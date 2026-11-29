@@ -3,8 +3,8 @@ Command functions are bound as module attributes — the function current at run
 """
 from __future__ import annotations
 
-from common.cli_parser import JSONArgumentParser, _BadArgsExit
-from common.emit import emit
+# Shared runner: --brief / --field(s), the newer-version notice and next in every error JSON (#660 needs are covered there)
+from common.cli_parser import JSONArgumentParser, _BadArgsExit, run_cli  # noqa: F401
 
 from oss_consult.commands import collect, get_output_path, label, list_repos, local_facts, repo_update
 from oss_consult.commands.list_repos import _DEFAULT_LIMIT
@@ -75,24 +75,6 @@ def build_parser() -> JSONArgumentParser:
     p.set_defaults(func=label.cmd_label)
 
     return parser
-
-
-def run_cli(parser: JSONArgumentParser, argv=None) -> int:
-    """Like common.cli_parser.run_cli but **fills next in every error JSON** (#660)."""
-    try:
-        args = parser.parse_args(argv)
-    except _BadArgsExit as e:
-        return emit({"ok": False, "code": "bad_args", "summary": e.message, "error": e.message,
-                     "next": f"Run `{e.parser.prog} --help` to check the arguments, fix them and run again"})
-    if not hasattr(args, "func"):
-        return emit({"ok": False, "code": "bad_args", "summary": "No subcommand given",
-                     "next": "Run `oss_cli.py --help` to see the subcommands"})
-    try:
-        return args.func(args)
-    except Exception as e:  # noqa: BLE001 — return any failure as JSON
-        return emit({"ok": False, "code": "handler_error", "summary": f"{type(e).__name__}: {e}",
-                     "error": f"{type(e).__name__}: {e}",
-                     "next": "Check the input and run again. If it keeps failing, report the error to the user"})
 
 
 def main() -> int:
