@@ -52,7 +52,7 @@ Flutter 워크플로와 이름이 같아서 스택을 바꿔도 설정을 그대
 | `ENV_FILE` | 모든 빌드 | 선택 (앱 `.env`로 기록) |
 | `GOOGLE_SERVICES_JSON`, `GOOGLE_SERVICE_INFO_PLIST` | Android·iOS 빌드 | 선택 (Firebase) |
 
-선택 레포 변수: `NODE_VERSION`, `JAVA_VERSION`, `XCODE_VERSION`, `IOS_RUNNER`(iOS 27 SDK는 `xcode-27`),
+선택 레포 변수: `NODE_VERSION`, `JAVA_VERSION`, `XCODE_VERSION`, `IOS_RUNNER`(기본 `xcode-27` = iOS 27 SDK, Xcode 26은 `macos-26`),
 `ANDROID_PROMOTE_TO_CLOSED_TESTING`(기본 `true`), `ANDROID_CLOSED_TESTING_TRACK`(기본 `alpha`),
 `ANDROID_RELEASE_STATUS`(`completed` 또는 `draft`), `ANDROID_PACKAGE_NAME`.
 

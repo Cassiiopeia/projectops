@@ -38,9 +38,10 @@ _STABLE_VERSION_RE = re.compile(r"^\d+(\.\d+)*$")
 # App Store minimum SDK (ITMS-90725): uploads need the iOS 27 SDK (Xcode 27+) from this date
 REQUIRED_XCODE_MAJOR = 27
 REQUIRED_SDK_DEADLINE = "April 2027"
-# Repo variable read by runs-on in the iOS jobs; the hosted image that ships Xcode 27
+# Repo variable read by runs-on in the iOS jobs: default xcode-27 (hosted image with Xcode 27), macos-26 = Xcode 26 only
 IOS_RUNNER_VARIABLE = "IOS_RUNNER"
 XCODE_27_RUNNER = "xcode-27"
+XCODE_26_RUNNER = "macos-26"
 # Flutter iOS app plist under APP_ROOT; UIScene lifecycle is declared by this key
 FLUTTER_INFO_PLIST = Path("ios") / "Runner" / "Info.plist"
 SCENE_MANIFEST_KEY = "UIApplicationSceneManifest"
@@ -139,16 +140,16 @@ def check_sdk_requirement(version: str, plist_path: Path) -> dict:
     if major < REQUIRED_XCODE_MAJOR:
         return {"verdict": "sdk_too_old", "is_blocking": False,
                 "summary": f"Xcode {version} builds with an iOS {major} SDK. From {REQUIRED_SDK_DEADLINE} App Store Connect "
-                           f"accepts only iOS {REQUIRED_XCODE_MAJOR} SDK builds (ITMS-90725). Set the repo variable "
-                           f"{IOS_RUNNER_VARIABLE}={XCODE_27_RUNNER} to build on the Xcode 27 runner "
-                           "(the app must use the UIScene lifecycle first)."}
+                           f"accepts only iOS {REQUIRED_XCODE_MAJOR} SDK builds (ITMS-90725). Delete the repo variable "
+                           f"{IOS_RUNNER_VARIABLE} (or set it to {XCODE_27_RUNNER}) to build on the Xcode 27 runner, "
+                           "and clear a 26.x XCODE_VERSION pin (the app must use the UIScene lifecycle first)."}
     # iOS 27 SDK: an app without the UIScene lifecycle does not launch, so stop before uploading it
     if has_scene_manifest(plist_path) is False:
         return {"verdict": "scene_missing", "is_blocking": True,
                 "summary": f"Xcode {version} builds with the iOS {major} SDK, but {plist_path} has no {SCENE_MANIFEST_KEY}. "
                            "Apps built with this SDK must use the UIScene lifecycle or they quit at launch. "
                            "Migrate the app (Flutter 3.38+: flutter.dev/go/uiscene-migration), or build on the older "
-                           f"runner until then by setting {IOS_RUNNER_VARIABLE}=macos-26."}
+                           f"runner until then by setting {IOS_RUNNER_VARIABLE}={XCODE_26_RUNNER}."}
     return {"verdict": "ok", "is_blocking": False, "summary": f"Xcode {version} meets the App Store SDK requirement."}
 
 

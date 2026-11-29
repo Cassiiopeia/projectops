@@ -121,5 +121,13 @@
     "message": "The personal-infrastructure skill pro-synology-expose was removed from the core projectops plugin and moved to the optional plugin projectops-extras (the core now has 14 skills). [Claude Code] Install it with 'claude plugin install projectops-extras@projectops-marketplace --scope user'. [Codex] Run 'codex plugin marketplace add Cassiiopeia/projectops', then install projectops-extras from the Codex plugin list (it is not installed by default). [Cursor, Gemini, pi] There is no extras install path, so this skill is removed at the next 'npx projectops' sync — if you need it, copy both the plugins/projectops-extras/skills/pro-synology-expose folder and the plugins/projectops-extras/skills/references/ folder from the repository yourself.",
     "title_ko": "pro-synology-expose가 projectops-extras 플러그인으로 이동",
     "message_ko": "개인 인프라용 스킬 pro-synology-expose가 코어 projectops 플러그인에서 빠지고 선택 플러그인 projectops-extras로 옮겨졌습니다(코어는 14종). [Claude Code] 'claude plugin install projectops-extras@projectops-marketplace --scope user' 로 설치하세요. [Codex] 'codex plugin marketplace add Cassiiopeia/projectops' 후 Codex 플러그인 목록에서 projectops-extras를 설치하세요(기본 설치 대상이 아닙니다). [Cursor·Gemini·pi] extras 설치 경로가 없어 다음 'npx projectops' 동기화 때 이 스킬이 제거됩니다 — 필요하면 레포의 plugins/projectops-extras/skills/pro-synology-expose 폴더와 plugins/projectops-extras/skills/references/ 폴더를 둘 다 직접 복사해 두세요."
+  },
+
+  "4.123.0": {
+    "severity": "warning",
+    "title": "iOS builds now run on the Xcode 27 runner by default",
+    "message": "The iOS jobs of PROJECT-FLUTTER-CI, PROJECT-FLUTTER-IOS-TESTFLIGHT, PROJECT-FLUTTER-IOS-TEST-TESTFLIGHT and PROJECT-REACT-NATIVE-EXPO-IOS-TESTFLIGHT now default to the xcode-27 runner (iOS 27 SDK, required by App Store Connect from April 2027, ITMS-90725). A Flutter app whose ios/Runner/Info.plist has no UIApplicationSceneManifest now stops at the Xcode step, because an app built with the iOS 27 SDK without the UIScene lifecycle quits at launch. Migrate it (flutter.dev/go/uiscene-migration), or keep building on Xcode 26 until then by setting the repository variable IOS_RUNNER=macos-26. Clear a 26.x XCODE_VERSION pin.",
+    "title_ko": "iOS 빌드 기본 러너가 Xcode 27로 바뀜",
+    "message_ko": "PROJECT-FLUTTER-CI, PROJECT-FLUTTER-IOS-TESTFLIGHT, PROJECT-FLUTTER-IOS-TEST-TESTFLIGHT, PROJECT-REACT-NATIVE-EXPO-IOS-TESTFLIGHT의 iOS 작업이 기본으로 xcode-27 러너(iOS 27 SDK, 2027년 4월부터 App Store Connect 필수, ITMS-90725)에서 돕니다. ios/Runner/Info.plist에 UIApplicationSceneManifest가 없는 Flutter 앱은 Xcode 선택 단계에서 멈춥니다(UIScene 없이 iOS 27 SDK로 빌드하면 실행 직후 꺼짐). UIScene으로 옮기거나(flutter.dev/go/uiscene-migration), 그 전까지 레포 변수 IOS_RUNNER=macos-26으로 Xcode 26에서 빌드하세요. XCODE_VERSION을 26.x로 고정했다면 비우세요."
   }
 }

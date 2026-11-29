@@ -52,7 +52,7 @@ Names are the same as the Flutter workflows, so switching stacks keeps the setup
 | `ENV_FILE` | All builds | No (written to the app's `.env`) |
 | `GOOGLE_SERVICES_JSON`, `GOOGLE_SERVICE_INFO_PLIST` | Android, iOS builds | No (Firebase) |
 
-Optional repository variables: `NODE_VERSION`, `JAVA_VERSION`, `XCODE_VERSION`, `IOS_RUNNER` (`xcode-27` for the iOS 27 SDK),
+Optional repository variables: `NODE_VERSION`, `JAVA_VERSION`, `XCODE_VERSION`, `IOS_RUNNER` (default `xcode-27` = iOS 27 SDK, `macos-26` for Xcode 26),
 `ANDROID_PROMOTE_TO_CLOSED_TESTING` (default `true`), `ANDROID_CLOSED_TESTING_TRACK` (default `alpha`),
 `ANDROID_RELEASE_STATUS` (`completed` or `draft`), `ANDROID_PACKAGE_NAME`.
 

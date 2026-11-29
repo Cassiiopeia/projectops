@@ -106,7 +106,7 @@ env:
   APP_ROOT: "."  # @wizard auto:flutter-root
   # Repo variables FLUTTER_VERSION/JAVA_VERSION take precedence over the values below (kept across template updates, #758)
   FLUTTER_VERSION: "3.38.9"
-  XCODE_VERSION: ""  # empty = auto-select the runner's latest Xcode; enter something like "26.6" only to pin (#758)
+  XCODE_VERSION: ""  # empty = auto-select the runner's latest Xcode; enter something like "27.2" only to pin (#758)
   PROJECT_TYPE: "flutter"
 
   # ============================================
@@ -157,7 +157,7 @@ env:
 jobs:
   prepare-build:
     name: Set up and prepare
-    runs-on: ${{ vars.IOS_RUNNER || 'macos-26' }}  # repo variable IOS_RUNNER=xcode-27 builds with the iOS 27 SDK (ITMS-90725)
+    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
     defaults:
       run:
         shell: bash
@@ -355,7 +355,7 @@ jobs:
   # A rejected number requires redoing everything from the archive, so build and deploy share one job (#643).
   build-upload-ios:
     name: iOS build and TestFlight upload
-    runs-on: ${{ vars.IOS_RUNNER || 'macos-26' }}  # repo variable IOS_RUNNER=xcode-27 builds with the iOS 27 SDK (ITMS-90725)
+    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
     defaults:
       run:
         shell: bash
