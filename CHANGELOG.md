@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.122.0  
-**Last updated:** 2026-11-29T12:21:29Z  
+**Current version:** 4.122.1  
+**Last updated:** 2026-11-29T13:37:07Z  
+
+---
+
+## [4.122.1] - 2026-11-29
+
+**PR:** #1302  
+
+**Documentation**
+- Clearer comment in the installer prompt engine
+
+**Other**
+- Four more starter issues for first-time contributors
 
 ---
 

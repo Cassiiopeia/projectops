@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-11-29T12:21:29Z",
-    "currentVersion": "4.122.0",
+    "lastUpdated": "2026-11-29T13:37:07Z",
+    "currentVersion": "4.122.1",
     "projectType": "basic",
-    "totalReleases": 444,
+    "totalReleases": 445,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.122.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-11-29",
+      "pr_number": 1302,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Documentation**\n  * Clearer comment in the installer prompt engine\n\n* **Other**\n  * Four more starter issues for first-time contributors",
+      "parsed_changes": {
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Clearer comment in the installer prompt engine"
+          ]
+        },
+        "other": {
+          "title": "Other",
+          "items": [
+            "Four more starter issues for first-time contributors"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.122.0",
       "project_type": "basic",
