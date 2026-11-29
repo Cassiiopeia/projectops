@@ -103,6 +103,34 @@ class MacBackend(desktop_input.DesktopBackend):
     def readiness(self) -> dict:
         return macos_system.readiness()
 
+    def secure_prompt_verdict(self, ready: dict) -> dict:
+        """Classify the secure windows on screen (SecurityAgent · loginwindow) from their readable text (#1226)."""
+        return macos_nodes.classify_secure_screen(self._secure_prompts(), bool(ready.get("locked")))
+
+    def _secure_prompts(self) -> list[dict]:
+        """{owner, pid, texts} per secure-owner process with a visible window. Password field values are never read."""
+        prompts: dict[int, dict] = {}
+        for r in macos_system.cg_windows():
+            if r["owner"] in macos_nodes.SECURE_OWNERS and r["frame"][2] > 0 and r["frame"][3] > 0:
+                prompts.setdefault(r["pid"], {"owner": r["owner"], "pid": r["pid"], "texts": [r["title"]]})
+        for prompt in prompts.values():
+            if prompt["owner"] == macos_nodes.SECURITY_AGENT_OWNER:
+                prompt["texts"] += self._prompt_texts(prompt["pid"])
+        return list(prompts.values())
+
+    def _prompt_texts(self, pid: int) -> list[str]:
+        """Titles, labels and help texts of a SecurityAgent process's windows. Empty when unreadable (stays blocked)."""
+        texts: list[str] = []
+        try:
+            for win in _ax_windows(_app_element(pid)):
+                texts.append(_attr(win, "AXTitle") or "")
+                for node, _, _ in self._walk([(win, [])], "", macos_nodes.SECURE_PROMPT_MAX_NODES,
+                                             macos_nodes.SECURE_PROMPT_MAX_DEPTH):
+                    texts += [node.get("text") or "", node.get("desc") or ""]
+        except Exception:   # noqa: BLE001 — an unreadable prompt is classified unknown, never allowed
+            return []
+        return texts
+
     def screens(self) -> list[macos_nodes.Screen]:
         if self._screens is None:
             self._screens = macos_system.screens()

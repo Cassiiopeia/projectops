@@ -42,5 +42,5 @@ def configure(p) -> None:
 
 
 ACTION = Action(name="press", needs="nothing", run=execute, configure=configure,
-                options=("window", "shot", "confirm"), device_use="mutate",
+                options=("window", "shot", "confirm", "keychain"), device_use="mutate",
                 help="Send a key to the window in front", example="desktop press --key enter")

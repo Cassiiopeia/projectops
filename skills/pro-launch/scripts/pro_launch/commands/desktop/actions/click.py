@@ -88,6 +88,6 @@ def configure(p) -> None:
 
 
 ACTION = Action(name="click", needs="nothing", run=execute, configure=configure,
-                options=("window", "shot", "confirm"), device_use="mutate",
+                options=("window", "shot", "confirm", "keychain"), device_use="mutate",
                 help="Press an element by ref (no mouse when possible); --at only for screens without elements",
                 example="desktop click --ref 3 --shot after_next")

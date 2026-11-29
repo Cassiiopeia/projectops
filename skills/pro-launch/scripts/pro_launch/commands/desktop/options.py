@@ -37,8 +37,14 @@ def _confirm(p) -> None:
                    help="Press a button that changes something (install, agree, delete, save…) — only after the user approved")
 
 
+def _keychain(p) -> None:
+    p.add_argument("--allow-keychain-prompt", action="store_true",
+                   help="macOS only: act while a keychain-access prompt is in front — only after the user said yes "
+                        "in this conversation for this prompt. Never unlocks login, lock screen or admin prompts (#1226)")
+
+
 SHARED_OPTIONS = {"window": _window, "root": _root, "shot": _shot, "timeout": _timeout,
-                  "limits": _limits, "confirm": _confirm}
+                  "limits": _limits, "confirm": _confirm, "keychain": _keychain}
 # Attached to every action
 ALWAYS_OPTIONS = ("root",)
 # Seconds cap — same as web and app

@@ -78,6 +78,6 @@ def configure(p) -> None:
 
 
 ACTION = Action(name="type", needs="nothing", run=execute, configure=configure,
-                options=("shot",), device_use="mutate",
+                options=("shot", "keychain"), device_use="mutate",
                 help="Put text into an input field (password fields only via --cred / --text-env)",
                 example="desktop type --ref 2 --text \"hello\" --submit")

@@ -12,8 +12,28 @@ DIALOG_SUBROLES = ("AXSystemDialog", "AXDialog")
 NOTIFICATION_SUBROLES = ("AXNotificationCenterBanner", "AXNotificationCenterAlert")
 # Menu bar row height (points) — floating windows in this row are menu bar icons
 MENU_BAR_HEIGHT_POINTS = 40
-# Owners of windows only a person can answer when on screen (password · admin rights · login screen)
-SECURE_OWNERS = ("SecurityAgent", "loginwindow")
+# Owners of secure windows (password · admin rights · login screen): person-only, except a keychain prompt by flag (#1226)
+SECURITY_AGENT_OWNER = "SecurityAgent"
+LOGIN_WINDOW_OWNER = "loginwindow"
+SECURE_OWNERS = (SECURITY_AGENT_OWNER, LOGIN_WINDOW_OWNER)
+
+# Secure prompt kinds — only KEYCHAIN can be unlocked, by --allow-keychain-prompt (#1226)
+SECURE_PROMPT_KEYCHAIN = "keychain"
+SECURE_PROMPT_ADMIN = "admin_auth"
+SECURE_PROMPT_LOGIN = "login_window"
+SECURE_PROMPT_LOCKED = "lock_screen"
+SECURE_PROMPT_UNKNOWN = "unknown"
+# Data the classifier compares against the prompt's readable text (lowercased substrings, English + Korean macOS)
+# Keychain access: "<app> wants to use your confidential information stored in "<item>" in your keychain"
+KEYCHAIN_WORDS = ("keychain", "키체인")
+KEYCHAIN_ACCESS_WORDS = ("wants to use", "wants to access", "stored in", "in your keychain",
+                         "사용하려고", "접근하려고", "저장된")
+# Administrator authentication wins over keychain wording (the System keychain itself needs an admin password)
+ADMIN_WORDS = ("wants to make changes", "administrator", "privileged", "install", "system keychain",
+               "system roots", "변경하려고", "관리자", "설치", "시스템 키체인")
+# Elements read per SecurityAgent window to classify it (the prompt holds about 10)
+SECURE_PROMPT_MAX_NODES = 200
+SECURE_PROMPT_MAX_DEPTH = 15
 
 # AX role → short names matching desktop_input.CLICKABLE_ROLES
 ROLE_MAP = {
@@ -201,3 +221,41 @@ def readiness_from(session: dict | None, owners_on_screen: list[str], is_ax_trus
     return {"locked": bool(session.get("CGSSessionScreenIsLocked")),
             "secure_desktop": any(o in SECURE_OWNERS for o in owners_on_screen),
             "permissions": {"accessibility": bool(is_ax_trusted), "screen_recording": bool(is_capture_allowed)}}
+
+
+# ── Secure prompts (#1226) ──
+
+def _first_word(text: str, words: tuple[str, ...]) -> str | None:
+    return next((w for w in words if w in text), None)
+
+
+def classify_secure_prompt(owner: str, texts: list[str]) -> tuple[str, str]:
+    """One secure window's owner + readable texts > (kind, reason). Anything not positively keychain stays blocked."""
+    if owner == LOGIN_WINDOW_OWNER:
+        return SECURE_PROMPT_LOGIN, "the login window is on screen"
+    if owner != SECURITY_AGENT_OWNER:
+        return SECURE_PROMPT_UNKNOWN, f"window owner {owner!r} is not SecurityAgent"
+    joined = " ".join(t for t in texts if isinstance(t, str)).lower()
+    if not joined.strip():
+        return SECURE_PROMPT_UNKNOWN, "the prompt text could not be read"
+    admin = _first_word(joined, ADMIN_WORDS)
+    if admin:
+        return SECURE_PROMPT_ADMIN, f"administrator wording {admin!r}"
+    keychain, access = _first_word(joined, KEYCHAIN_WORDS), _first_word(joined, KEYCHAIN_ACCESS_WORDS)
+    if keychain and access:
+        return SECURE_PROMPT_KEYCHAIN, f"keychain-access wording {keychain!r} + {access!r}"
+    return SECURE_PROMPT_UNKNOWN, "no keychain-access wording in the prompt"
+
+
+def classify_secure_screen(prompts: list[dict], is_locked: bool) -> dict:
+    """Every secure window on screen ({owner, pid, texts}) must be a keychain prompt; the first other one decides the refusal."""
+    if is_locked:
+        return {"kind": SECURE_PROMPT_LOCKED, "reason": "the screen is locked"}
+    if not prompts:
+        return {"kind": SECURE_PROMPT_UNKNOWN, "reason": "no readable secure prompt window"}
+    verdicts = [(p, *classify_secure_prompt(p.get("owner") or "", p.get("texts") or [])) for p in prompts]
+    for prompt, kind, reason in verdicts:
+        if kind != SECURE_PROMPT_KEYCHAIN:
+            return {"kind": kind, "reason": reason, "owner": prompt.get("owner")}
+    return {"kind": SECURE_PROMPT_KEYCHAIN, "reason": verdicts[0][2],
+            "pids": sorted({p["pid"] for p, _, _ in verdicts if p.get("pid") is not None})}

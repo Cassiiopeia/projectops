@@ -23,5 +23,5 @@ def execute(args) -> int:
                 "summary": f"{window['title'][:50]} is in front", "next": "desktop tree"})
 
 
-ACTION = Action(name="focus", needs="nothing", run=execute, options=("window",), device_use="mutate",
+ACTION = Action(name="focus", needs="nothing", run=execute, options=("window", "keychain"), device_use="mutate",
                 help="Bring a window to the front", example="desktop focus --window \"Setup\"")

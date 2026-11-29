@@ -163,6 +163,10 @@ class DesktopBackend:
         """Permission, lock-screen and secure-desktop state. {"locked": bool, "secure_desktop": bool, "permissions": {...}}"""
         raise NotImplementedError
 
+    def secure_prompt_verdict(self, ready: dict) -> dict:
+        """Kind of secure prompt in front: {"kind", "reason", "pids"?}. Only macOS reads keychain prompts (#1226)."""
+        return {"kind": "unknown", "reason": f"only a macOS keychain prompt can be approved, not {self.name}'s secure desktop"}
+
     def windows(self) -> list[dict]:
         """Open windows: {handle, pid, app, title, bounds, foreground, elevated}."""
         raise NotImplementedError

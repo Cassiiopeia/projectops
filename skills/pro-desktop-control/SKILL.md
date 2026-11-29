@@ -50,6 +50,8 @@ If that file is missing or answers `scripts_not_found`, find the scripts with th
 |---|---|
 | `mutating_blocked` | Tell the user in one line what pressing it changes (installs X, agrees to terms, deletes, saves). Press with `--confirm-mutating` only after they say yes, **for that one click** |
 | `needs_user` · `screen_locked` · `elevated_window` | Relay `ask_user`. Wait until the user says it is done. Do not try to get around it |
+| `needs_user` with `keychain_hint` (macOS keychain-access prompt) | If the user cannot reach the computer, ask in one line which app wants which keychain item. Only after a yes in this conversation for this prompt, repeat with `--allow-keychain-prompt` (text only via `--cred` / `--text-env`). Never set it on your own or reuse an earlier yes |
+| `secure_prompt_not_keychain` | Admin, login, lock or unreadable prompt — person only. Relay `ask_user`; do not retry |
 | `user_interrupted` | The user moved the mouse or typed. Stop. Ask whether to continue. `desktop session resume` only after a yes |
 | `secret_requires_cred` | The field is a password. Use a saved credential (`--cred`) or `--text-env`. Never ask the user to paste a password into the chat |
 

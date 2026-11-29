@@ -33,6 +33,7 @@ desktop app settings. Pages inside a browser stay with `web` (it reads the DOM, 
 {PYTHON} {SCRIPTS}/launch_cli.py desktop wait --text "Completed" --timeout 120
 {PYTHON} {SCRIPTS}/launch_cli.py desktop wait --window overlay --text "Apple" --timeout 60   # macOS notification / system dialog → matches with ref
 {PYTHON} {SCRIPTS}/launch_cli.py desktop click --ref 1 --action "<name>"      # a banner's hidden button, name from named_actions (UI language)
+PW=... {PYTHON} {SCRIPTS}/launch_cli.py desktop type --ref 1 --text-env PW --allow-keychain-prompt   # macOS keychain prompt, only after the user said yes (#1226)
 {PYTHON} {SCRIPTS}/launch_cli.py desktop session stop                # always, when done
 ```
 
@@ -94,7 +95,9 @@ because it throws work away.
 | Situation | code | What to say |
 |---|---|---|
 | UAC consent, sign-in, Ctrl+Alt+Del (the secure desktop) | `needs_user` | relay `ask_user`, wait for "done", then `desktop windows` |
-| macOS password prompts owned by `SecurityAgent` (keychain access, administrator password) and the login window | `needs_user` | same. `find` can still read the prompt, but click, type and press are refused; no option overrides it (#1226). A user away from the computer answers it through their own remote desktop |
+| macOS prompts owned by `SecurityAgent` (keychain access, administrator password) and the login window | `needs_user` | same. `find` can still read the prompt, but click, type, press and focus are refused. Exception below for keychain access only |
+| macOS **keychain-access** prompt (an app asks to use an item in the user's keychain) and the user cannot reach the computer | `needs_user` (with `keychain_hint`) | Ask: "<app> asks for your keychain password to use <item>. Shall I enter it?" Only after a yes **in this conversation for this prompt**, repeat the call with `--allow-keychain-prompt` (#1226). Text only through `--cred` or `--text-env`; buttons (Allow, Always Allow, Deny) by `click --ref` on the prompt need no `--confirm-mutating` too. The result says `secure_prompt: "keychain"`, `approved_by_flag: true`. Never set the flag on your own, from an earlier yes, or for another prompt |
+| Anything the flag cannot positively classify as keychain access: administrator authentication ("wants to make changes", installs, the System keychain), the login window, the lock screen, Windows UAC or secure desktop, an unreadable prompt | `secure_prompt_not_keychain` (`secure_prompt`, `reason`) | Person only — relay `ask_user`. Do not retry with other options |
 | Locked screen | `screen_locked` | ask the user to unlock |
 | The window runs as administrator and this session does not (Windows blocks the input) | `elevated_window` | ask the user to press it |
 | A password field | `secret_requires_cred` for plain `--text` | use `--cred <name>` or `--text-env VAR`; never paste the value into the command |
@@ -162,9 +165,10 @@ The full recipe (web sign-in, the alert in old and new wording, Allow, the code 
 | `desktop_session_required` · `desktop_busy` | `desktop session start` · another session holds the keyboard and mouse — wait or ask |
 | `user_interrupted` | The user moved the mouse or typed (`input_detected`). Stop, ask, and `desktop session resume` only after they agree |
 | `needs_user` · `screen_locked` · `elevated_window` | UAC / sign-in prompt · locked screen · an administrator window. Only a person can answer — relay `ask_user` |
+| `secure_prompt_not_keychain` | `--allow-keychain-prompt` was set but the prompt is not a keychain-access prompt (`secure_prompt`: `admin_auth` · `login_window` · `lock_screen` · `unknown`, plus `reason`). Person only — relay `ask_user` |
 | `mutating_blocked` | Relay `ask_user`; after approval, the `next` command |
 | `not_found` · `window_not_found` · `ref_stale` | Pick from `candidates` · the screen changed since `find` — `find` again |
-| `secret_requires_cred` | Password field: `--cred <name>` or `--text-env VAR` |
+| `secret_requires_cred` | Password field, or any text for an approved keychain prompt: `--cred <name>` or `--text-env VAR` |
 | `tree_unavailable` | `desktop shot`, read it, `click --at x,y --confirm-mutating` after asking |
 | `focus_failed` | See [Common pitfalls](#common-pitfalls) |
 
