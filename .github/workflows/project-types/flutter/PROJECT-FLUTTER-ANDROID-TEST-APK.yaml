@@ -957,26 +957,38 @@ jobs:
           echo "$FIREBASE_SA_BASE64" | base64 --decode > firebase-service-account.json
           echo "✅ Firebase service account JSON file created"
 
-      # The release notes testers see also follow the repo language (#769). English if the lookup fails
+      # Tester notes: one layout for every test build, in the repo language (#1303, #769).
+      # The script comes from the default branch so branches that have not merged it yet get the same notes;
+      # if it cannot run, a fixed English header is used and the upload still happens
       - name: Compose Firebase release notes
         id: firebase_notes
         if: needs.prepare-test-build.outputs.firebase_available == 'true'
         working-directory: ${{ github.workspace }}
         env:
           BUILD_NUMBER: ${{ needs.prepare-test-build.outputs.build_number }}
+          VERSION: ${{ needs.prepare-test-build.outputs.version }}
           BRANCH_NAME: ${{ needs.prepare-test-build.outputs.branch_name }}
-          COMMIT_HASH: ${{ needs.prepare-test-build.outputs.commit_hash }}
+          COMMIT_SHA: ${{ needs.prepare-test-build.outputs.commit_sha }}
           ISSUE_NUMBER: ${{ needs.prepare-test-build.outputs.issue_number }}
           ISSUE_TITLE: ${{ needs.prepare-test-build.outputs.issue_title }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          NOTES=$(python3 .github/scripts/i18n/messages.py get test_apk.firebase.release_notes \
-            --var build_number="$BUILD_NUMBER" --var branch="$BRANCH_NAME" --var commit="$COMMIT_HASH" \
-            --var issue_number="$ISSUE_NUMBER" --var issue_title="$ISSUE_TITLE" 2>/dev/null) \
-            || NOTES=$(printf 'Test build #%s\nBranch: %s\nCommit: %s\nIssue: #%s %s' \
-                 "$BUILD_NUMBER" "$BRANCH_NAME" "$COMMIT_HASH" "$ISSUE_NUMBER" "$ISSUE_TITLE")
+          NOTES_FILE="$RUNNER_TEMP/firebase-release-notes.txt"
+          NOTES_SCRIPTS="$RUNNER_TEMP/notes-scripts"
+          mkdir -p "$NOTES_SCRIPTS"
+          git archive "origin/$BASE_BRANCH" .github/scripts 2>/dev/null | tar -x -C "$NOTES_SCRIPTS" 2>/dev/null || true
+          NOTES_SCRIPT="$NOTES_SCRIPTS/.github/scripts/test_build_notes.py"
+          [ -f "$NOTES_SCRIPT" ] || NOTES_SCRIPT=".github/scripts/test_build_notes.py"
+          python3 "$NOTES_SCRIPT" write --target firebase --output "$NOTES_FILE" \
+            --branch "$BRANCH_NAME" --commit "$COMMIT_SHA" --build-number "$BUILD_NUMBER" --version "$VERSION" \
+            --issue-number "$ISSUE_NUMBER" --issue-title "$ISSUE_TITLE" --default-branch "$BASE_BRANCH" || true
+          if [ ! -s "$NOTES_FILE" ]; then
+            printf 'Test build #%s\nBranch: %s\nCommit: %s\n' "$BUILD_NUMBER" "$BRANCH_NAME" "${COMMIT_SHA:0:7}" > "$NOTES_FILE"
+          fi
+          cat "$NOTES_FILE"
           {
             echo "notes<<__PROJECTOPS_NOTES__"
-            echo "$NOTES"
+            cat "$NOTES_FILE"
             echo "__PROJECTOPS_NOTES__"
           } >> "$GITHUB_OUTPUT"
 

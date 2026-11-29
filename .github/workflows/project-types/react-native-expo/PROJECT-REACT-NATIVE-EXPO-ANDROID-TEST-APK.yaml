@@ -6,7 +6,8 @@
 #   - Manual run (workflow_dispatch, branch input)
 #   - `@projectops app build` / `@projectops apk build` comment on an issue or PR
 #     (PROJECT-REACT-NATIVE-EXPO-PROJECTOPS-APP-BUILD-TRIGGER > repository_dispatch build-android-app)
-# Not uploaded to a store. The APK is kept as a run artifact for 7 days.
+# Not uploaded to a store. The APK is kept as a run artifact for 7 days, and goes to Firebase App Distribution
+# when FIREBASE_SERVICE_ACCOUNT_JSON_BASE64 and FIREBASE_APP_ID are set (tester notes: test_build_notes.py, #1303).
 #
 # No EAS: `expo prebuild` generates android/ on the runner, Gradle builds it. Only Actions minutes are used.
 # Signing: release keystore if the secrets exist, else the debug key of the generated project.
@@ -23,12 +24,14 @@
 # RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD
 # ENV_FILE                  : contents of the app .env file
 # GOOGLE_SERVICES_JSON      : contents of google-services.json (Firebase), written to the app folder
+# FIREBASE_SERVICE_ACCOUNT_JSON_BASE64 : Firebase service account JSON (base64) for App Distribution uploads
 # ==========================================================================================
 # 🔧 Per-project settings
 # ==========================================================================================
 # APP_ROOT              : Expo app folder relative to the repo root
 # NODE_VERSION / JAVA_VERSION : repo variables NODE_VERSION / JAVA_VERSION win
 # ANDROID_ARCHITECTURES : ABIs to build (comma separated). One ABI keeps test builds fast; empty = all four
+# FIREBASE_APP_ID / FIREBASE_TESTER_GROUP : repo variables of the same name win (App Distribution only)
 # ==========================================================================================
 
 name: PROJECT-REACT-NATIVE-EXPO-ANDROID-TEST-APK
@@ -63,6 +66,8 @@ env:
   JAVA_VERSION: "17"
   ANDROID_ARCHITECTURES: "arm64-v8a"
   ENV_FILE_PATH: ".env"
+  FIREBASE_APP_ID: ""            # Firebase Android app ID (1:123:android:abc); empty = no upload
+  FIREBASE_TESTER_GROUP: "testers"
 
 jobs:
   build-apk:
@@ -86,9 +91,11 @@ jobs:
           fi
           echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
 
+      # Full history: the tester notes list the branch commits since the base branch
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
+          fetch-depth: 0
           ref: ${{ steps.target.outputs.branch }}
 
       # Comment text follows version.yml options.language (#769)
@@ -211,6 +218,67 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # Firebase App Distribution (only when the service account secret and app ID exist)
+      - name: Prepare the Firebase upload
+        id: firebase
+        env:
+          FIREBASE_SA_BASE64: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON_BASE64 }}
+          FIREBASE_APP_ID_VARIABLE: ${{ vars.FIREBASE_APP_ID }}
+        run: |
+          APP_ID="${FIREBASE_APP_ID_VARIABLE:-$FIREBASE_APP_ID}"
+          if [ -z "$FIREBASE_SA_BASE64" ] || [ -z "$APP_ID" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "ℹ️ Firebase secret or app ID not set, skipping App Distribution"
+            exit 0
+          fi
+          printf '%s' "$FIREBASE_SA_BASE64" | base64 --decode > firebase-service-account.json
+          chmod 600 firebase-service-account.json
+          # uses: actions resolve paths from the repo root and do not expand globs, so pass the real relative path
+          APK_PATH=$(ls "$APP_ROOT"/android/app/build/outputs/apk/release/*.apk | head -n 1)
+          echo "available=true" >> "$GITHUB_OUTPUT"
+          echo "app_id=$APP_ID" >> "$GITHUB_OUTPUT"
+          echo "apk_path=${APK_PATH#./}" >> "$GITHUB_OUTPUT"
+
+      # Tester notes: one layout for every test build, in the repo language (#1303)
+      - name: Compose Firebase release notes
+        id: firebase_notes
+        if: steps.firebase.outputs.available == 'true'
+        env:
+          BRANCH_NAME: ${{ steps.target.outputs.branch }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          NOTES_FILE="$RUNNER_TEMP/firebase-release-notes.txt"
+          python3 .github/scripts/test_build_notes.py write --target firebase --output "$NOTES_FILE" \
+            --branch "$BRANCH_NAME" --commit HEAD --build-number "$BUILD_NUMBER" --version "$VERSION" \
+            --default-branch "$BASE_BRANCH" || true
+          if [ ! -s "$NOTES_FILE" ]; then
+            printf 'Test build #%s\nBranch: %s\nCommit: %s\n' "$BUILD_NUMBER" "$BRANCH_NAME" "${GITHUB_SHA:0:7}" > "$NOTES_FILE"
+          fi
+          cat "$NOTES_FILE"
+          {
+            echo "notes<<__PROJECTOPS_NOTES__"
+            cat "$NOTES_FILE"
+            echo "__PROJECTOPS_NOTES__"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload to Firebase App Distribution
+        id: firebase_upload
+        if: steps.firebase.outputs.available == 'true'
+        continue-on-error: true
+        uses: wzieba/Firebase-Distribution-Github-Action@bd494989dd4bec0343f78adee87fe66e48279ad6 # v1
+        with:
+          appId: ${{ steps.firebase.outputs.app_id }}
+          serviceCredentialsFile: firebase-service-account.json
+          groups: ${{ vars.FIREBASE_TESTER_GROUP || env.FIREBASE_TESTER_GROUP }}
+          file: ${{ steps.firebase.outputs.apk_path }}
+          releaseNotes: ${{ steps.firebase_notes.outputs.notes }}
+
+      - name: Remove the Firebase credentials (success or failure)
+        if: always()
+        run: rm -f firebase-service-account.json
+
       - name: Update the progress comment
         if: always() && steps.progress.outputs.comment_id != ''
         continue-on-error: true
@@ -223,6 +291,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
           ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+          FIREBASE_OUTCOME: ${{ steps.firebase_upload.outcome }}
         with:
           script: |
             const { t, elapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -235,7 +304,9 @@ jobs:
             };
             let body;
             if (process.env.JOB_STATUS === 'success') {
-              body = [t('test_apk.heading.success'), '', t('test_apk.success.result', values), '',
+              const firebaseLines = process.env.FIREBASE_OUTCOME === 'success' ? [t('test_apk.firebase.installable'), '']
+                : process.env.FIREBASE_OUTCOME === 'failure' ? [t('test_apk.firebase.upload_failed'), ''] : [];
+              body = [t('test_apk.heading.success'), '', t('test_apk.success.result', values), '', ...firebaseLines,
                 t('test_apk.artifact_download', { url: process.env.ARTIFACT_URL || runUrl }), t('test_apk.run_log', { url: runUrl })].join('\n');
             } else if (process.env.JOB_STATUS === 'cancelled') {
               body = [t('test_apk.heading.cancelled'), '', t('test_apk.cancelled.details', values)].join('\n');
@@ -253,10 +324,12 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
           JOB_STATUS: ${{ job.status }}
+          FIREBASE_OUTCOME: ${{ steps.firebase_upload.outcome }}
         run: |
           {
             echo "### Expo Android test APK: $JOB_STATUS"
             echo "- Branch: \`$BRANCH_NAME\`"
             echo "- Version: $VERSION ($BUILD_NUMBER)"
             echo "- ABIs: ${ANDROID_ARCHITECTURES:-all}"
+            echo "- Firebase App Distribution: ${FIREBASE_OUTCOME:-skipped}"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -288,6 +288,36 @@ TestFlight 앱에서 최신 빌드를 확인하세요.
 
 iOS 빌드가 실패하면 댓글에 `**사유**: ...` 한 줄이 함께 표시됩니다 (예: 닫힌 버전으로 거부됨, 재시도 횟수 초과, 번들 번호 불일치).
 
+### 테스터 노트 (Firebase, TestFlight)
+
+모든 테스트 빌드는 테스터에게 같은 형식의 노트를 레포 언어로 보냅니다(`.github/scripts/test_build_notes.py`):
+
+```text
+테스트 빌드 #128 · v1.4.2
+브랜치: 20261129_#45_로그인_화면
+커밋: a1b2c3d · 2026-11-29 14:02
+이슈: #45 로그인 화면 개선
+https://github.com/owner/repo/issues/45
+
+변경 내역 (2건)
+- 로그인 버튼 위치 조정
+- 자동 로그인 실패 시 재시도
+```
+
+- **이슈** 줄은 브랜치에 이슈 번호가 있을 때만 들어갑니다. TestFlight는 빌드 번호를 직접 보여 주므로 제목에서 뺍니다.
+- **변경 내역**은 개발 브랜치 이후의 브랜치 커밋입니다(개발 브랜치를 빌드하면 기본 브랜치 이후). merge·`[skip ci]` 커밋은 빼고, `제목 : type :` 앞부분과 URL은 지웁니다. 기본 브랜치에서는 해당 버전의 CHANGELOG 항목을 씁니다.
+- 길이 제한(Firebase 4000자, TestFlight 4000바이트)을 넘으면 줄 단위로 자르고 나머지는 "외 N건"으로 표시합니다.
+- 넣을 묶음과 커밋 개수는 `version.yml`에서 고릅니다(템플릿 업데이트 후에도 유지):
+
+```yaml
+metadata:
+  template:
+    options:
+      test_build_notes:
+        sections: [build, issue, changes]   # 빼거나 순서 변경
+        max_changes: 20
+```
+
 ---
 
 ## 필요한 설정

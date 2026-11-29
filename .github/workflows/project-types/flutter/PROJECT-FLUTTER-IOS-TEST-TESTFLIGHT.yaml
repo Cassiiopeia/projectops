@@ -541,53 +541,28 @@ jobs:
             fi
           fi
 
-      # Build the release notes
+      # Tester notes: one layout for every test build, in the repo language (#1303, #769).
+      # Script: default branch copy (CI_SCRIPTS_DIR), else the branch's own; if neither runs, a fixed English header.
+      # The build number is decided at archive time, so it is not written here (TestFlight shows the number itself)
       - name: Create release notes
         id: release_notes
-        # ⚠️ No heredoc here (#597).
-        #    The terminator of `<< EOF` must be at **column 0**, but inside an if block it gets indented.
-        #    Then the shell cannot find it, reads to the end of the script and dies with `syntax error: unexpected
-        #    end of file`. Switching to `<<-` allows only tabs, so it does not help.
-        #    (The accompanying `sed -E 's/^ {10}//'` did nothing either — YAML's `run: |`
-        #     already strips the common indentation.)
         env:
-          # Inlining the issue title in shell source breaks the string or runs commands
-          # when it contains double quotes or $(...). Pass it as a value and read "$VAR".
+          # Issue title and branch go via env: inlined in shell source they break on quotes or $(...)
           ISSUE_NUMBER: ${{ steps.issue_info.outputs.issue_number }}
           ISSUE_TITLE: ${{ steps.issue_info.outputs.issue_title }}
-          ISSUE_URL: ${{ steps.issue_info.outputs.issue_url }}
           BRANCH_NAME: ${{ steps.issue_info.outputs.branch_name }}
+          COMMIT_SHA: ${{ steps.commit.outputs.commit_sha }}
+          VERSION: ${{ steps.test_version.outputs.version }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          COMMIT_SHA="${{ steps.commit.outputs.commit_sha }}"
-          COMMIT_SHORT=$(echo "$COMMIT_SHA" | cut -c1-7)
-          BUILD_DATE=$(date '+%Y-%m-%d %H:%M:%S')
-
-          # Testers see this text, so it follows the repo language (#769). version.yml is relative to the repo root; English if unreadable
-          msg() { (cd "$GITHUB_WORKSPACE" && python3 .github/scripts/i18n/messages.py get "$@" 2>/dev/null); }
-          NOTES_TITLE=$(msg test_testflight.notes.title) || NOTES_TITLE="Test build"
-          NOTES_BRANCH=$(msg test_testflight.notes.branch --var "branch=$BRANCH_NAME") || NOTES_BRANCH="Branch: $BRANCH_NAME"
-          NOTES_COMMIT=$(msg test_testflight.notes.commit --var "commit=$COMMIT_SHORT") || NOTES_COMMIT="Commit: $COMMIT_SHORT"
-          NOTES_DATE=$(msg test_testflight.notes.date --var "date=$BUILD_DATE") || NOTES_DATE="Date: $BUILD_DATE"
-          NOTES_ISSUE=$(msg test_testflight.notes.related_issue) || NOTES_ISSUE="Related issue:"
-
-          # The build number is decided at archive time, so it is not written here (TestFlight shows the number itself)
-          {
-            echo "$NOTES_TITLE"
-            echo ""
-            echo "$NOTES_BRANCH"
-            echo "$NOTES_COMMIT"
-            echo "$NOTES_DATE"
-            echo ""
-          } > final_release_notes.txt
-
-          # Add issue info if present
-          if [ -n "$ISSUE_NUMBER" ]; then
-            {
-              echo "$NOTES_ISSUE"
-              echo "- #$ISSUE_NUMBER: $ISSUE_TITLE"
-              echo "- URL: $ISSUE_URL"
-              echo ""
-            } >> final_release_notes.txt
+          NOTES_SCRIPT="${CI_SCRIPTS_DIR:-$GITHUB_WORKSPACE/.github/scripts}/test_build_notes.py"
+          [ -f "$NOTES_SCRIPT" ] || NOTES_SCRIPT="$GITHUB_WORKSPACE/.github/scripts/test_build_notes.py"
+          rm -f final_release_notes.txt
+          python3 "$NOTES_SCRIPT" write --target testflight --output "$PWD/final_release_notes.txt" \
+            --repo-root "$GITHUB_WORKSPACE" --branch "$BRANCH_NAME" --commit "$COMMIT_SHA" --version "$VERSION" \
+            --issue-number "$ISSUE_NUMBER" --issue-title "$ISSUE_TITLE" --default-branch "$BASE_BRANCH" || true
+          if [ ! -s final_release_notes.txt ]; then
+            printf 'Test build\nBranch: %s\nCommit: %s\n' "$BRANCH_NAME" "${COMMIT_SHA:0:7}" > final_release_notes.txt
           fi
 
           echo "📋 Release notes:"
@@ -1222,7 +1197,7 @@ jobs:
             echo "$RELEASE_NOTES"
           else
             # Default text testers see, so it uses the repo language (#769)
-            RELEASE_NOTES=$(python3 .github/scripts/i18n/messages.py get test_testflight.notes.title 2>/dev/null) || RELEASE_NOTES="Test build"
+            RELEASE_NOTES=$(python3 .github/scripts/i18n/messages.py get test_build_notes.title 2>/dev/null) || RELEASE_NOTES="Test build"
             echo "📝 Default release notes: $RELEASE_NOTES"
           fi
 

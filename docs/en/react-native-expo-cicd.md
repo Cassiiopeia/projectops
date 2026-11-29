@@ -51,10 +51,11 @@ Names are the same as the Flutter workflows, so switching stacks keeps the setup
 | `IOS_BUNDLE_ID` | TestFlight | No (overrides `expo.ios.bundleIdentifier`) |
 | `ENV_FILE` | All builds | No (written to the app's `.env`) |
 | `GOOGLE_SERVICES_JSON`, `GOOGLE_SERVICE_INFO_PLIST` | Android, iOS builds | No (Firebase) |
+| `FIREBASE_SERVICE_ACCOUNT_JSON_BASE64` | Test APK | No (Firebase App Distribution upload, with the repo variable `FIREBASE_APP_ID`) |
 
 Optional repository variables: `NODE_VERSION`, `JAVA_VERSION`, `XCODE_VERSION`, `IOS_RUNNER` (default `xcode-27` = iOS 27 SDK, `macos-26` for Xcode 26),
 `ANDROID_PROMOTE_TO_CLOSED_TESTING` (default `true`), `ANDROID_CLOSED_TESTING_TRACK` (default `alpha`),
-`ANDROID_RELEASE_STATUS` (`completed` or `draft`), `ANDROID_PACKAGE_NAME`.
+`ANDROID_RELEASE_STATUS` (`completed` or `draft`), `ANDROID_PACKAGE_NAME`, `FIREBASE_APP_ID` and `FIREBASE_TESTER_GROUP` (default `testers`) for the test APK upload. Tester notes follow the same layout as the Flutter test builds ([tester notes](./flutter-test-build-trigger.md#tester-notes-firebase-testflight)).
 
 ## First-time setup
 

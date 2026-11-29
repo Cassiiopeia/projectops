@@ -53,6 +53,8 @@ export function copyScripts(tempDir, targetRoot = ".") {
     "store_deploy_config.py",
     // Prepares store release notes per language (#829). Does nothing without store_locales in version.yml.
     "store_notes.py",
+    // Tester notes for Firebase App Distribution and TestFlight test builds (#1303). Imports i18n/messages.py.
+    "test_build_notes.py",
     // Restores Firebase config files from secrets in the Flutter build workflows (CI, Android, iOS) (#1288).
     "firebase_config_files.py",
     // Flutter CI toolchain version check (#1288).

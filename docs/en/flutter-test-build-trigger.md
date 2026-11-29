@@ -292,6 +292,36 @@ Check the latest build in the TestFlight app.
 
 When an iOS build fails, the comment also shows a `**Reason**: ...` line (for example: rejected because the version is closed, retry limit exceeded, bundle number mismatch).
 
+### Tester notes (Firebase, TestFlight)
+
+Every test build sends testers the same notes, in the repo language (`.github/scripts/test_build_notes.py`):
+
+```text
+Test build #128 · v1.4.2
+Branch: 20261129_#45_login_screen
+Commit: a1b2c3d · 2026-11-29 14:02
+Issue: #45 Login screen improvement
+https://github.com/owner/repo/issues/45
+
+Changes (2)
+- Move the login button
+- Retry when auto sign-in fails
+```
+
+- **Issue** lines appear only when the branch has an issue number. TestFlight omits the build number (it shows its own).
+- **Changes** are the branch commits since the development branch (since the default branch when you build the development branch), without merges and `[skip ci]` commits, with the `title : type :` prefix and URLs removed. On the default branch it is the CHANGELOG entry of the version.
+- Notes are cut by whole lines to the limit (Firebase 4000 characters, TestFlight 4000 bytes); the rest becomes "and N more".
+- Choose sections and the commit count in `version.yml` (kept on template updates):
+
+```yaml
+metadata:
+  template:
+    options:
+      test_build_notes:
+        sections: [build, issue, changes]   # drop or reorder
+        max_changes: 20
+```
+
 ---
 
 ## Required setup
