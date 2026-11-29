@@ -34,6 +34,12 @@ indexing and schedules as separate states. Installed does not mean connected; co
    file alone. Never print raw connection strings or credential material.
 3. For each selected harness, use setup's dry-run to identify target, scope, owner and hooks. A hosted-connection
    refusal means an existing connection must be examined, not overwritten. Verify with the supported harness doctor.
+   Several Claude Code profiles (#1286): doctor's `claude_profiles` lists each one (default = `CLAUDE_CONFIG_DIR` unset,
+   `~/.claude.json`; others = `~/.claude-*`) with its personal entry, team entries, gbrain hooks and whether a scheduler
+   ingests its transcripts. `manage harness --harness claude-code --all-profiles` (or `--config-dir DIR`, repeatable)
+   wires every one: on a hosted brain it copies the `gbrain` entry and the read hooks (SessionStart, UserPromptSubmit)
+   from another profile of the same machine, after backing up `settings.json`; on a local brain it runs setup per
+   profile. A hosted profile shows `hosted_connection` with an MCP initialize check instead of a setup failure.
 4. Inspect sources, sync state, existing workflows and the selected host's scheduler/autopilot status. An unreachable
    host is unknown, not absent. Do not install a duplicate job merely because local detection cannot see the host.
 5. Recommend repo documents, personal brain, existing team brain or a combination. Ask only unresolved questions,

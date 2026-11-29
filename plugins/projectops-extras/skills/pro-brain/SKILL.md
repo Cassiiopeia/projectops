@@ -193,6 +193,8 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py connect --team --apply --
 It reads `team_brain` from `version.yml` and the token from the credential entry (`--token-cred` > the registry's
 `infra.brains.<name>.token_cred` > the MCP name), then runs `claude mcp add --scope user --transport http <name> <url>
 --header "Authorization: Bearer ..."` with the token passed to that process only. Output shows `<token>` instead.
+Several Claude Code profiles on one machine (`CLAUDE_CONFIG_DIR` folders): add `--all-profiles` (`~/.claude` and every
+`~/.claude-*`) or `--config-dir DIR` (repeatable) to plan or apply once per profile; `profiles[]` has one result each.
 
 | `code` | Do |
 |---|---|

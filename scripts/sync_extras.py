@@ -16,6 +16,9 @@ COPIES = [
     ("scripts/common/proc.py", "skills/pro-brain/scripts/brain/proc.py"),  # PGLite owner-lock liveness (a signal-0 probe kills on Windows)
     ("scripts/common/credentials.py", "skills/pro-brain/scripts/brain/credentials.py"),  # credential store accessor (team brain token, #1265)
     ("scripts/common/credentials.py", "skills/pro-gbrain/scripts/gbrain_ops/credentials.py"),  # provisioner admin key by credential name (#1271)
+    # Claude Code profile discovery: original lives in pro-brain, pro-gbrain wires the same profiles (#1286)
+    ("plugins/projectops-extras/skills/pro-brain/scripts/brain/claude_profiles.py",
+     "skills/pro-gbrain/scripts/gbrain_ops/claude_profiles.py"),
 ]
 
 if __name__ == "__main__":

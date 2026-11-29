@@ -107,6 +107,10 @@ def build_parser() -> JsonArgumentParser:
     link.add_argument("--project-mcp-json", action="store_true",
                       help="--team: also write .mcp.json with ${GBRAIN_<PROJECT>_TOKEN} (no secret in the file)")
     link.add_argument("--no-probe", action="store_true", help="--team: skip the URL probe (offline)")
+    link.add_argument("--all-profiles", action="store_true",
+                      help="--team: every Claude Code profile on this machine (~/.claude and each ~/.claude-*)")
+    link.add_argument("--config-dir", action="append", metavar="DIR",
+                      help="--team: this Claude Code config folder only (repeatable; ~/.claude = the default profile)")
     link.add_argument("--apply", action="store_true", help="run gbrain sources add and sync, or claude mcp add with --team (needs --yes)")
     link.add_argument("--yes", action="store_true", help="the user agreed in this conversation")
 

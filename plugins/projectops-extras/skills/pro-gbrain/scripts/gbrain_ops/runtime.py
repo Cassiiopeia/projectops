@@ -145,7 +145,7 @@ def require_stored_credential(args) -> None:
                                "store it with hidden input: projectops_cli.py launch cred set --name NAME --prompt")
 
 
-def plan_or_run(argv: list[str], args, *, effects: list[str], timeout=600) -> dict:
+def plan_or_run(argv: list[str], args, *, effects: list[str], timeout=600, env: dict | None = None) -> dict:
     require_stored_credential(args)
     plan = {"ok": True, "code": "plan", "argv": ["gbrain", *argv], "effects": effects,
             "gbrain_home": getattr(args, "gbrain_home", None), "summary": "review the selected target and effects",
@@ -154,4 +154,4 @@ def plan_or_run(argv: list[str], args, *, effects: list[str], timeout=600) -> di
         return plan
     if not getattr(args, "yes", False):
         raise common.StepError("needs_consent", "applying this plan requires --yes", plan["next"])
-    return {**run(argv, args, timeout=timeout), "effects": effects}
+    return {**run(argv, args, timeout=timeout, env=env), "effects": effects}

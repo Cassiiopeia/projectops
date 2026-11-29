@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import common, context, credentials, pro_brain, runtime
+from . import claude_profiles, common, context, credentials, pro_brain, profile_wiring, runtime
 
 
 def required(args, field):
@@ -32,6 +32,7 @@ def doctor(args):
         result["version"] = runtime.run(["--version"], args)
         for harness in ("claude-code", "codex"):
             result["harnesses"][harness] = runtime.run(["setup", harness, "--dry-run", "--json"], args)
+        result["harnesses"]["claude-code"] = _hosted_preview(result["harnesses"]["claude-code"])
         result["automation"] = runtime.run(["autopilot", "--status", "--json"], args)
         if args.probe:
             result["health"] = runtime.run(["doctor", "--fast", "--json"], args, timeout=120)
@@ -46,8 +47,27 @@ def doctor(args):
         result["harness_targets"] = summarize_harness_targets(result["harnesses"])
     # Existing runners first: a second scheduler for the same brain duplicates maintenance
     result["existing_runners"] = detect_existing_runners()
-    result["next_steps"] = recommend_next_steps(result)
+    # Every Claude Code profile on this machine, not only the one this process runs in (#1286)
+    result["claude_profiles"] = profile_wiring.inventory()
+    result["next_steps"] = recommend_next_steps(result) + profile_wiring.next_steps(result["claude_profiles"])
     return result
+
+
+def _hosted_preview(preview: dict) -> dict:
+    """setup refuses a profile already on a hosted brain: report it as wired (checked by MCP initialize), not as a failure"""
+    data = preview.get("result")
+    if preview.get("ok") or not isinstance(data, dict) or data.get("code") != profile_wiring.HOSTED_CONNECTION_CODE:
+        return preview
+    entry = profile_wiring.personal_entry(claude_profiles.current_profile())
+    if not profile_wiring.is_hosted(entry):
+        return preview
+    check = profile_wiring.check_hosted_entry(entry)
+    target = {"kind": "hosted", **claude_profiles.describe_entry(entry)}
+    return {"ok": check["reachable"] is not False, "code": "hosted_connection", "check": check,
+            "result": {"target": {"brain": target}, "steps": []},
+            "summary": "this profile reads a hosted brain; gbrain's local health document does not apply, MCP initialize "
+                       + ("answered" if check["reachable"] else "did not answer" if check["reachable"] is False else "was not tried"),
+            "next": None if check["reachable"] is not False else "check the entry's URL and token (pro-brain doctor)"}
 
 
 def detect_existing_runners() -> list[dict]:
@@ -149,9 +169,32 @@ def initialize(args):
 
 
 def harness(args):
-    target = required(args, "harness")
-    argv = ["setup", target, "--json", "--shape", "none", "--no-providers"]
+    """One profile (the current one), or every profile with --all-profiles / --config-dir (#1286)"""
+    required(args, "harness")
+    if args.all_profiles or args.config_dir:
+        return profile_wiring.harness_profiles(args, _run_setup)
     env, _ = runtime.environment(args)
+    result = _run_setup(args, env)
+    data = result.get("result")
+    if args.harness == "claude-code" and isinstance(data, dict) and data.get("code") == profile_wiring.HOSTED_CONNECTION_CODE:
+        # gbrain setup will not touch a hosted entry: check the read hooks instead of failing with no summary
+        profile = claude_profiles.current_profile()
+        profiles = claude_profiles.discover_profiles()
+        plan = profile_wiring.plan_hosted(profile, profiles)
+        if args.apply and plan["code"] == "plan":
+            if not args.yes:
+                raise common.StepError("needs_consent", "applying this plan requires --yes", "repeat with --apply --yes")
+            plan = profile_wiring.apply_hosted(plan, profile, profiles)
+        return {"ok": plan["code"] in ("up_to_date", "plan", "wired"), **plan,
+                "next": "repeat with --apply --yes" if plan["code"] == "plan" and not args.apply else
+                        "--all-profiles wires every Claude Code profile on this machine"}
+    return result
+
+
+def _run_setup(args, env: dict) -> dict:
+    """gbrain setup for one harness with this environment (CLAUDE_CONFIG_DIR picks the profile): preview, then apply"""
+    target = args.harness
+    argv = ["setup", target, "--json", "--shape", "none", "--no-providers"]
     launcher = runtime.executable(env)
     if launcher:
         # Windows hosts cannot resolve an absolute launcher on their own (setup exits 2)
@@ -161,7 +204,7 @@ def harness(args):
         argv.append("--no-hooks")
     if args.source:
         argv += ["--source", args.source]
-    preview = runtime.run([*argv, "--dry-run"], args)
+    preview = runtime.run([*argv, "--dry-run"], args, env=env)
     if not preview["ok"] and "absolute gbrain launcher" in (preview.get("diagnostics") or ""):
         # GBrain 0.60 setup rejects every launcher on Windows; register the stdio server by hand instead
         serve = f'"{launcher or "gbrain"}" serve --surface starter --advertise verbs'
@@ -172,9 +215,9 @@ def harness(args):
                 "summary": "gbrain setup cannot resolve its launcher on this host", "next": manual}
     if not preview["ok"] or not args.apply:
         return {**preview, "code": "plan" if preview["ok"] else preview["code"], "next": "review target; repeat with --apply --yes"}
-    result = runtime.plan_or_run(argv, args, effects=[f"wire {target} MCP, selected hooks and instructions"])
+    result = runtime.plan_or_run(argv, args, effects=[f"wire {target} MCP, selected hooks and instructions"], env=env)
     if result["ok"]:
-        result["verification"] = runtime.run(["doctor", "--only", "harness_wiring", "--json"], args)
+        result["verification"] = runtime.run(["doctor", "--only", "harness_wiring", "--json"], args, env=env)
     return result
 
 

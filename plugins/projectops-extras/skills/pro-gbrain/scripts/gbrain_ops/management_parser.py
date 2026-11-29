@@ -14,6 +14,10 @@ def register(sub):
     parser.add_argument("--harness", choices=("claude-code", "codex"))
     parser.add_argument("--capture", action="store_true")
     parser.add_argument("--no-hooks", action="store_true")
+    parser.add_argument("--all-profiles", action="store_true",
+                        help="harness: every Claude Code profile on this machine (~/.claude and each ~/.claude-*)")
+    parser.add_argument("--config-dir", action="append", metavar="DIR",
+                        help="harness: this Claude Code config folder only (repeatable; ~/.claude = the default profile)")
     parser.add_argument("--source")
     parser.add_argument("--query")
     parser.add_argument("--semantic", action="store_true")

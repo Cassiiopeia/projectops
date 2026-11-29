@@ -11,6 +11,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from . import claude_profiles
+
 # Usage modes, in question order: 1 repo only, 2 own local GBrain, 3 own remote GBrain, 4 team brain, 5 install guide
 USAGE_MODES = ("repo-only", "local-gbrain", "remote-gbrain", "team-brain", "install-guide")
 PERSONAL_MODES = ("local-gbrain", "remote-gbrain")
@@ -136,14 +138,8 @@ def personal_sources_for_repo(detected: dict, repo_root: Path, source_id: str) -
 
 def claude_mcp_server_names() -> list[str] | None:
     """MCP server names in the Claude Code user config (names only), None when unreadable"""
-    config_folder = os.environ.get("CLAUDE_CONFIG_DIR")
-    path = Path(config_folder) / ".claude.json" if config_folder else Path.home() / ".claude.json"
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    servers = data.get("mcpServers") if isinstance(data, dict) else None
-    return sorted(servers) if isinstance(servers, dict) else []
+    servers = claude_profiles.mcp_servers(claude_profiles.current_profile())
+    return None if servers is None else sorted(servers)
 
 
 def validate_team_brain(team: dict) -> str | None:

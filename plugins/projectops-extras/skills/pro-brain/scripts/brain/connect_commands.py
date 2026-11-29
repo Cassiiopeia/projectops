@@ -3,14 +3,17 @@ Same resolver as write and doctor: the team brain's URL and token name come from
 """
 from __future__ import annotations
 
-from . import brain_usage, gbrain_connect, install_guide, mcp_probe, resolver, team_connect
+from . import brain_usage, claude_profiles, gbrain_connect, install_guide, mcp_probe, resolver, team_connect
 from .commands import NeedsConsent, repo_context
 
 
 def cmd_connect(args) -> dict:
-    """Personal GBrain: plan (default) or --apply --yes to add the source and sync it; --team: the team brain MCP entry"""
+    """Personal GBrain: plan (default) or --apply --yes to add the source and sync it; --team: the team brain MCP entry
+    (one Claude Code profile, or each with --all-profiles / --config-dir)"""
     context = repo_context(args.repo)
     if args.team:
+        if args.all_profiles or args.config_dir:
+            return _connect_team_profiles(args, context)
         return _connect_team(args, context)
     knowledge_path = context["switch"].get("path", "knowledge/")
     result = gbrain_connect.plan(context["root"], knowledge_path, context["project"], context["default_branch"],
@@ -78,6 +81,24 @@ def _connect_team(args, context: dict) -> dict:
     return {**result, **outcome, "after_restart": after_restart if outcome["ok"] else None,
             "next": (f"restart the agent session so the MCP entry loads, then run {after_restart}; commit .mcp.json with "
                      "pro-commit if it was written" if outcome["ok"] else next_by_code.get(code, "report the failed step"))}
+
+
+def _connect_team_profiles(args, context: dict) -> dict:
+    """--team for several Claude Code profiles (#1286): the same plan or apply once per profile, probe once"""
+    profiles = claude_profiles.discover_profiles(args.config_dir)
+    results = []
+    for index, profile in enumerate(profiles):
+        # The URL answers the same for every profile: probe it once
+        args.no_probe = args.no_probe or index > 0
+        with claude_profiles.activated(profile):
+            outcome = _connect_team(args, context)
+        results.append({"profile": profile.name, "config_dir": str(profile.config_dir), **outcome})
+    codes = [result["code"] for result in results]
+    is_ok = all(result.get("ok", True) is not False for result in results)
+    return {"ok": is_ok, "code": "profiles" if is_ok else "profiles_partial", "profiles": results,
+            "summary": ", ".join(f"{result['profile']}: {result['code']}" for result in results),
+            "next": "restart each agent session that was connected, then brain_cli.py doctor --to team in it"
+                    if "connected" in codes else results[0].get("next") if results else "no Claude Code profile found"}
 
 
 def cmd_install(args) -> dict:

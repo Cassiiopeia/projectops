@@ -86,6 +86,7 @@ For installation, harness wiring, ingestion, search, embeddings, publication and
 | Register a brain server | `registry add-provisioner --name N --base-url URL --credential CRED [--apply --yes]` | private registry |
 | Copy brains from another machine | `registry export --out FILE` there, `registry import --file FILE [--apply --yes]` here | private registry |
 | Detach | `remove --project KEY [--apply --confirm KEY]` | renames sync.sh, flags registry |
+| Every Claude Code profile on this machine | `manage doctor` (`claude_profiles`), `manage harness --harness claude-code --all-profiles [--apply --yes]` | profile settings (backed up) |
 
 Flow options: `--capture MODE`, `--claude-md add|decline`, `--contact WHO`, `--write direct|sync` (team),
 `--mcp-url URL --mcp-name NAME` (team brain without a provisioner), `--no-first-sync`, `--steps a,b`.
