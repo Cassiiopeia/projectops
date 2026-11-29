@@ -4,7 +4,7 @@
 //   Zero external dependencies → safe on internal networks too.
 //
 // Contract: ESC returns the CANCEL symbol (callers treat it as "skip / keep the default").
-//   Ctrl+C stops the whole run (#1275) — it used to return CANCEL too, so the wizard kept going with defaults.
+//   Ctrl+C stops the whole run (#1275): callers read CANCEL as "keep the default", so it must not return CANCEL.
 //   Every function is async.
 import { emitKeypressEvents } from "node:readline";
 import { stdin, stdout } from "node:process";
