@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-11-26T22:43:05Z",
-    "currentVersion": "4.120.2",
+    "lastUpdated": "2026-11-29T12:12:58Z",
+    "currentVersion": "4.121.0",
     "projectType": "basic",
-    "totalReleases": 442,
+    "totalReleases": 443,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.121.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-11-29",
+      "pr_number": 1291,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Connect every Claude Code profile on one computer to your brains in one command\n  * Brain check shows each profile's brain entries, hooks and transcript coverage\n\n* **Bug fixes**\n  * A profile on a hosted brain no longer reports a failed setup with no explanation",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Connect every Claude Code profile on one computer to your brains in one command",
+            "Brain check shows each profile's brain entries, hooks and transcript coverage"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A profile on a hosted brain no longer reports a failed setup with no explanation"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.120.2",
       "project_type": "basic",

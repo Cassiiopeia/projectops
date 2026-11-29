@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.120.2  
-**Last updated:** 2026-11-26T22:43:05Z  
+**Current version:** 4.121.0  
+**Last updated:** 2026-11-29T12:12:58Z  
+
+---
+
+## [4.121.0] - 2026-11-29
+
+**PR:** #1291  
+
+**New features**
+- Connect every Claude Code profile on one computer to your brains in one command
+- Brain check shows each profile's brain entries, hooks and transcript coverage
+
+**Bug fixes**
+- A profile on a hosted brain no longer reports a failed setup with no explanation
 
 ---
 
