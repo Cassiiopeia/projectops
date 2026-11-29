@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-11-29T12:12:58Z",
-    "currentVersion": "4.121.0",
+    "lastUpdated": "2026-11-29T12:21:29Z",
+    "currentVersion": "4.122.0",
     "projectType": "basic",
-    "totalReleases": 443,
+    "totalReleases": 444,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.122.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-11-29",
+      "pr_number": 1297,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * With your yes, the agent can answer a macOS keychain password prompt for you when you are away\n  * New starter issues for first-time contributors\n\n* **Bug fixes**\n  * Open-source consulting commands accept the usual --field, --fields and --brief options",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "With your yes, the agent can answer a macOS keychain password prompt for you when you are away",
+            "New starter issues for first-time contributors"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Open-source consulting commands accept the usual --field, --fields and --brief options"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.121.0",
       "project_type": "basic",

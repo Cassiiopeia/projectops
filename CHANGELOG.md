@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.121.0  
-**Last updated:** 2026-11-29T12:12:58Z  
+**Current version:** 4.122.0  
+**Last updated:** 2026-11-29T12:21:29Z  
+
+---
+
+## [4.122.0] - 2026-11-29
+
+**PR:** #1297  
+
+**New features**
+- With your yes, the agent can answer a macOS keychain password prompt for you when you are away
+- New starter issues for first-time contributors
+
+**Bug fixes**
+- Open-source consulting commands accept the usual --field, --fields and --brief options
 
 ---
 
