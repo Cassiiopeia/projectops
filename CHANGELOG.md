@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.122.1  
-**Last updated:** 2026-11-29T13:37:07Z  
+**Current version:** 4.123.0  
+**Last updated:** 2026-11-29T14:21:19Z  
+
+---
+
+## [4.123.0] - 2026-11-29
+
+**PR:** #1305  
+
+**New features**
+- Test builds send testers one notes layout: build, issue and branch changes
+- Choose tester note sections and commit count in version.yml
+- Expo test APK can upload to Firebase App Distribution
+- iOS builds use the Xcode 27 runner by default (iOS 27 SDK)
 
 ---
 

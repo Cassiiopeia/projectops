@@ -1,14 +1,36 @@
 {
   "metadata": {
-    "lastUpdated": "2026-11-29T13:37:07Z",
-    "currentVersion": "4.122.1",
+    "lastUpdated": "2026-11-29T14:21:19Z",
+    "currentVersion": "4.123.0",
     "projectType": "basic",
-    "totalReleases": 445,
+    "totalReleases": 446,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.123.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-11-29",
+      "pr_number": 1305,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Test builds send testers one notes layout: build, issue and branch changes\n  * Choose tester note sections and commit count in version.yml\n  * Expo test APK can upload to Firebase App Distribution\n  * iOS builds use the Xcode 27 runner by default (iOS 27 SDK)",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Test builds send testers one notes layout: build, issue and branch changes",
+            "Choose tester note sections and commit count in version.yml",
+            "Expo test APK can upload to Firebase App Distribution",
+            "iOS builds use the Xcode 27 runner by default (iOS 27 SDK)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.122.1",
       "project_type": "basic",
