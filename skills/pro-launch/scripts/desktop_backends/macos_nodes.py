@@ -25,9 +25,10 @@ SECURE_PROMPT_LOCKED = "lock_screen"
 SECURE_PROMPT_UNKNOWN = "unknown"
 # Data the classifier compares against the prompt's readable text (lowercased substrings, English + Korean macOS)
 # Keychain access: "<app> wants to use your confidential information stored in "<item>" in your keychain"
+# Keychain unlock: "<app> wants to use the "<name>" keychain" (Korean: "… 키체인을 사용하고자 합니다")
 KEYCHAIN_WORDS = ("keychain", "키체인")
 KEYCHAIN_ACCESS_WORDS = ("wants to use", "wants to access", "stored in", "in your keychain",
-                         "사용하려고", "접근하려고", "저장된")
+                         "사용하려고", "접근하려고", "사용하고자", "접근하고자", "저장된")
 # Administrator authentication wins over keychain wording (the System keychain itself needs an admin password)
 ADMIN_WORDS = ("wants to make changes", "administrator", "privileged", "install", "system keychain",
                "system roots", "변경하려고", "관리자", "설치", "시스템 키체인")
