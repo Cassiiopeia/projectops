@@ -716,7 +716,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1
         with:
-          ruby-version: "3.4.1"
+          ruby-version: "3.4"  # newest 3.4.x for the runner image; 3.4.1 has no ubuntu-26.04 build (#1317)
 
       - name: Install Fastlane
         working-directory: ${{ env.APP_ROOT }}/android
