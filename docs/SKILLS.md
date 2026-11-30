@@ -1,6 +1,6 @@
 # Agent Skills 가이드
 
-> **이 레포는 Claude Code, Cursor, Gemini CLI, Codex CLI에서 사용할 수 있는 Agent Skill 패키지입니다.**
+> **이 레포는 Claude Code, Cursor, Gemini CLI, Codex CLI, GitHub Copilot, PI, omp(oh-my-pi)에서 사용할 수 있는 Agent Skill 패키지입니다.**
 > GitHub Actions 자동화 템플릿과 더불어, 개발/DevOps Skill 18종을 제공합니다.
 
 ---
@@ -112,6 +112,40 @@ cmd /c mklink /J "%USERPROFILE%\.agents\skills\projectops" "%USERPROFILE%\.codex
 ```
 
 Codex에서는 slash command UI가 아니라 `AGENTS.md`와 설치된 `skills/`를 통해 관련 `SKILL.md`를 읽는 방식으로 사용합니다.
+
+### omp (oh-my-pi)
+
+omp는 자체 플러그인 관리자(`omp plugin`)로 Claude Code와 같은 marketplace를 읽습니다.
+
+```bash
+omp plugin marketplace add Cassiiopeia/projectops
+omp plugin install projectops@projectops-marketplace
+```
+
+마법사 설치:
+
+```bash
+npx projectops --mode skills
+```
+
+`omp` 명령이 있으면 설치 대상에 `omp (oh-my-pi)`가 나타납니다. 이미 설치돼 있으면 marketplace 목록을 새로 받은 뒤 플러그인을 올리고, `projectops-extras`도 깔려 있으면 같이 올립니다.
+
+업데이트:
+
+```bash
+omp plugin marketplace update projectops-marketplace
+omp plugin upgrade projectops@projectops-marketplace
+```
+
+설치 후 omp를 다시 켜고 `omp plugin list`로 확인하세요. 채팅창에서 `/pro-review`처럼 호출합니다.
+
+omp는 기본 설정(`marketplace.autoUpdate: notify`)에서 새 버전을 디버그 로그에만 남기고 플러그인을 올리지 않습니다. 켤 때마다 자동으로 올리려면 한 번 실행하세요.
+
+```bash
+omp config set marketplace.autoUpdate auto
+```
+
+프로필을 여러 개(`PI_CODING_AGENT_DIR`) 쓰면 설정은 프로필마다 따로지만, 플러그인 설치 위치(`~/.omp/plugins`)는 모든 프로필이 같이 씁니다. 설치는 한 번이면 되고, 위 설정은 프로필마다 넣어야 합니다.
 
 ---
 
@@ -486,6 +520,7 @@ Skill이 내 스타일로 씁니다. 선호는 `~/.projectops/config/config.json
 # Claude Code
 claude plugin install projectops-extras@projectops-marketplace --scope user
 # Codex CLI: `codex plugin marketplace add Cassiiopeia/projectops` 후 플러그인 목록에서 projectops-extras 설치
+# omp: omp plugin install projectops-extras@projectops-marketplace
 ```
 
 Cursor·Gemini CLI·pi에는 extras 설치 경로가 없고, `npx projectops` 동기화 때 이 스킬이 제거됩니다. 계속 쓰려면 레포의 `plugins/projectops-extras/skills/<스킬 폴더>`와 `plugins/projectops-extras/skills/references/`를 둘 다 직접 복사하세요.

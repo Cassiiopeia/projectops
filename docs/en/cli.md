@@ -31,7 +31,7 @@ The wizard asks in this order. Most defaults are the recommended values, so pres
 | 7 | Deploy branch | The branch whose push runs the deploy workflows (store upload, server deploy). Defaults to the default branch; you can name a separate one such as `deploy`. If it does not exist, the wizard says so and asks whether to create it (default no), and warns that the first push to it runs the deploys |
 | 8 | Secret server backup | Whether to include the Secret server backup workflow |
 | 9 | Deployment environment values | Service name, domain, JDK version, etc. You can choose "Install everything with the defaults above" |
-| 10 | AI agent skills | Whether to also install them for Claude Code, Cursor, Gemini CLI, Codex CLI and PI |
+| 10 | AI agent skills | Whether to also install them for Claude Code, Cursor, Gemini CLI, Codex CLI, GitHub Copilot, PI and omp (oh-my-pi) |
 
 Every selected value is stored in `metadata.template.options.*` of `version.yml`, so the next run (update) does not ask again.
 

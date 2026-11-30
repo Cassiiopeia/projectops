@@ -10,7 +10,7 @@ For an overview of the whole project, read the [root README](https://github.com/
 |------|------|
 | [Compared with other tools](./compare.md) | How projectops compares with release-please, semantic-release and changesets, and when a smaller tool fits better |
 | [NPX wizard guide](./npx-wizard.md) | Integrate or update the template in an existing project with `npx projectops`. Project kind (intent), the two deploy/publish axes, automatic legacy migration |
-| [Agent Skills guide](./skills.md) | The 18 Skills used in Claude Code / Cursor / Gemini CLI / Codex CLI |
+| [Agent Skills guide](./skills.md) | The 18 Skills used in Claude Code / Cursor / Gemini CLI / Codex CLI / omp |
 | [Integration script guide](./template-integrator.md) | End of support and removal of the old `template_integrator.sh`/`.ps1` |
 
 ---

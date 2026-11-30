@@ -1,6 +1,6 @@
 # Agent Skills guide
 
-> **This repository is an Agent Skill package you can use with Claude Code, Cursor, Gemini CLI, and Codex CLI.**
+> **This repository is an Agent Skill package you can use with Claude Code, Cursor, Gemini CLI, Codex CLI, GitHub Copilot, PI and omp (oh-my-pi).**
 > Along with the GitHub Actions automation template, it provides 18 development/DevOps Skills.
 
 ---
@@ -112,6 +112,40 @@ cmd /c mklink /J "%USERPROFILE%\.agents\skills\projectops" "%USERPROFILE%\.codex
 ```
 
 In Codex there is no slash command UI. You use Skills by having it read the relevant `SKILL.md` through `AGENTS.md` and the installed `skills/`.
+
+### omp (oh-my-pi)
+
+omp reads the same marketplace as Claude Code through its own plugin manager (`omp plugin`).
+
+```bash
+omp plugin marketplace add Cassiiopeia/projectops
+omp plugin install projectops@projectops-marketplace
+```
+
+Wizard install:
+
+```bash
+npx projectops --mode skills
+```
+
+`omp (oh-my-pi)` shows up as a target when the `omp` command is on the PATH. If the plugin is already installed, the wizard refreshes the marketplace catalog and upgrades it, along with `projectops-extras` when that is installed too.
+
+Update:
+
+```bash
+omp plugin marketplace update projectops-marketplace
+omp plugin upgrade projectops@projectops-marketplace
+```
+
+After installing, restart omp and check with `omp plugin list`. Call skills in the chat, for example `/pro-review`.
+
+With the default setting (`marketplace.autoUpdate: notify`), omp only writes new versions to its debug log and does not upgrade plugins. To upgrade on every start, run this once:
+
+```bash
+omp config set marketplace.autoUpdate auto
+```
+
+If you run several profiles (`PI_CODING_AGENT_DIR`), settings are per profile but the plugin store (`~/.omp/plugins`) is shared. Install once, and set the option in each profile.
 
 ---
 
@@ -483,6 +517,7 @@ Skills write in your style. Put your preferences in `~/.projectops/config/config
 # Claude Code
 claude plugin install projectops-extras@projectops-marketplace --scope user
 # Codex CLI: run `codex plugin marketplace add Cassiiopeia/projectops`, then install projectops-extras from the plugin list
+# omp: omp plugin install projectops-extras@projectops-marketplace
 ```
 
 Cursor, Gemini CLI and pi have no extras install path. `npx projectops` removes the skill on its next sync. To keep it, copy both `plugins/projectops-extras/skills/<skill folder>` and `plugins/projectops-extras/skills/references/` from this repository by hand.

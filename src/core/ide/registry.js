@@ -12,6 +12,7 @@ import { codexAdapter } from "./adapters/codex.js";
 import { copilotAdapter } from "./adapters/copilot.js";
 import { piAdapter } from "./adapters/pi.js";
 import { piHarnessAdapter } from "./adapters/pi-harness.js";
+import { ompAdapter } from "./adapters/omp.js";
 
 // Sort by order ascending + check the contract.
 export const ADAPTERS = [
@@ -22,6 +23,7 @@ export const ADAPTERS = [
   copilotAdapter,
   piAdapter,
   piHarnessAdapter,
+  ompAdapter,
 ].map(assertAdapter).sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
 
 export function adapterById(id) {

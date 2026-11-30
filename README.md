@@ -88,7 +88,7 @@ Every card above is a real record from this repository. You open an issue (or `/
   <img src="https://raw.githubusercontent.com/Cassiiopeia/projectops/main/docs/images/readme-skills.webp" alt="18 agent skills in three groups: the cycle, build and verify, design, media and upkeep" width="100%">
 </picture>
 
-**Agent Skills** (18) run in Claude Code, Codex CLI, Gemini CLI, Cursor and GitHub Copilot, and write in your style (`~/.projectops/config/config.json`, see the [Skills guide](https://cassiiopeia.github.io/projectops/skills)). Design, planning and implementation are left to `superpowers` (brainstorming → writing-plans → executing-plans).
+**Agent Skills** (18) run in Claude Code, Codex CLI, Gemini CLI, Cursor, GitHub Copilot and omp (oh-my-pi), and write in your style (`~/.projectops/config/config.json`, see the [Skills guide](https://cassiiopeia.github.io/projectops/skills)). Design, planning and implementation are left to `superpowers` (brainstorming → writing-plans → executing-plans).
 
 <details>
 <summary>See all 18 Agent Skills and how to install them</summary>
@@ -124,6 +124,9 @@ claude plugin install projectops@projectops-marketplace --scope user
 gemini extensions install https://github.com/Cassiiopeia/projectops
 # Codex CLI (macOS / Linux)
 codex plugin marketplace add Cassiiopeia/projectops
+# omp (oh-my-pi)
+omp plugin marketplace add Cassiiopeia/projectops
+omp plugin install projectops@projectops-marketplace
 # Cursor, GitHub Copilot and the full menu
 npx projectops --mode skills
 ```
