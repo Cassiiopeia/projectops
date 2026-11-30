@@ -58,7 +58,7 @@ def _harness_inventory(adapter, args) -> dict:
     """Official harness: setup preview. Bridge: its status, plus official_available once GBrain wires it itself"""
     if adapter.official:
         env, _ = runtime.environment(args)
-        preview = runtime.run(["setup", adapter.name, "--dry-run", "--json", *runtime.setup_launcher_arguments(env)], args)
+        preview = runtime.run(["setup", adapter.name, "--dry-run", "--json", *runtime.setup_launcher_arguments(env, is_msys_form_allowed=True)], args)
         if runtime.is_launcher_unresolved(preview):
             return _wiring_without_setup(adapter.name, env)
         return preview

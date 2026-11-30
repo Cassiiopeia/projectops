@@ -30,12 +30,14 @@ def to_msys_path(path: str) -> str:
     return "/" + drive[0].lower() + rest.replace("\\", "/")
 
 
-def setup_launcher_arguments(env: dict) -> list[str]:
-    """--gbrain-bin for gbrain setup; setup accepts only launchers starting with "/", so Windows gets the MSYS form"""
+def setup_launcher_arguments(env: dict, is_msys_form_allowed: bool = False) -> list[str]:
+    """--gbrain-bin for gbrain setup; setup accepts only launchers starting with "/"
+    MSYS form on Windows only when allowed (read-only checks): a written stdio command may not run outside Git Bash"""
     launcher = executable(env)
     if not launcher:
         return []
-    return ["--gbrain-bin", to_msys_path(launcher) if os.name == "nt" else launcher]
+    is_msys_form = is_msys_form_allowed and os.name == "nt"
+    return ["--gbrain-bin", to_msys_path(launcher) if is_msys_form else launcher]
 
 
 def is_launcher_unresolved(result: dict) -> bool:

@@ -124,7 +124,7 @@ Old pro-brain versions write repo files and explicitly report `pending_commit_an
 
 | Code | Action |
 |---|---|
-| `harness_launcher_unresolved` | GBrain setup refused the launcher even in the MSYS form (`/c/...`) passed on Windows. `harness` gives the manual MCP registration in `next`; `doctor` reads the MCP entry (and Claude Code hooks) from the harness config into `wiring` and stays ok when the entry exists |
+| `harness_launcher_unresolved` | GBrain setup refused the launcher. On Windows `doctor` previews with the MSYS form (`/c/...`), which setup accepts, and on refusal reads the MCP entry (and Claude Code hooks) from the harness config into `wiring`, staying ok when the entry exists. `harness` keeps the native path, so a written stdio command runs outside Git Bash, and gives the manual MCP registration in `next` |
 | `windows_supervisor_unsupported` | GBrain autopilot has no Windows service: use the Task Scheduler line in `next`, or on-demand ingest |
 | `credential_missing` | Store the credential with hidden input under that name, then repeat |
 | `pglite_single_writer` | Keep on-demand ingest, or move the brain to Postgres before installing a runner |
