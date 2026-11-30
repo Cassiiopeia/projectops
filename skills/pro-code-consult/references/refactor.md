@@ -35,7 +35,7 @@ Run the existing tests at the end of each step. If they fail, revert only that s
 
 - Deletion first: deleting comes before new abstractions
 - No new dependencies (unless the user asks)
-- Fix only comments attached to code you changed. If a comment above describes old behavior, fix it; leave comments on untouched code as they are
+- Fix only comments attached to code you changed. If a comment above describes old behavior or carries an issue number, fix it; leave comments on untouched code as they are. New comments follow the repo's comment style (conventions §7.2)
 
 ## 4. Compare (after fixing)
 

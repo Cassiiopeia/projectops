@@ -1,4 +1,4 @@
-# History comments in English: state the reason (WHY) in the present tense, keep history in commits and issues (conventions §7.5, 7.6)
+# History comments in English: state the reason (WHY) in the present tense, keep history in commits and issues (conventions §7.4)
 # The Korean rules (no-history-comment, -variants) miss these now that comments are English (#1212)
 description=No history narration in English comments ("previously", "formerly", "used to be", "in the past", "we changed", "the old code")
 paths=src/,scripts/,skills/,plugins/,.github/scripts/

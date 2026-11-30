@@ -156,84 +156,55 @@ If the same logo lives separately in Flutter assets, the iOS launch screen, Andr
 
 ## 7. Comments
 
-Comments hold **only the needed information, not prose**. Write them in the project's working language, and end them with a noun phrase or short phrase, not a full sentence (no "This method will ..." style; in Korean, no "~합니다" or "~하기 위해서는" endings).
-Skimming the code top to bottom, **the comments alone should show the processing flow**.
+A comment is for the next reader, who has the code but not your session, your issue tracker or your memory.
+It holds what the code cannot say by itself. Everything else belongs in names, commits or PR descriptions.
 
-### 7.1 Method and class doc comments: a one-line summary
-- Say what it does in one line. If there are steps, write the flow with `>`.
-- Write conversions and mappings as `input > output`.
+### 7.1 What a comment holds
+- What this code does now, when the name and signature are not enough.
+- A reason the code cannot show (a constraint, a trade-off, an external quirk), in one line.
+- The meaning of values, codes, flags and units, next to them: `// mode: 1 practice, 2 exam, 3 all`, `// max upload size (10 MB)`.
+- Places that must change together: `// build.gradle.kts reads this path relative to android/app`.
+- For a long function, a short header per block, so the headers alone read as the algorithm.
+
+### 7.2 Match the style the repo already uses
+- Use the repo's comment language, doc comment form (JSDoc, docstring, Javadoc, `///`) and typical length. `scan` reports them in `comment_style`.
+- Follow the surrounding file first, then the repo. Do not introduce a second style.
+- Only when the repo has no clear style (no `comment_style.by_language` entry), use 7.7.
+
+### 7.3 Values and linked locations
+- Put the unit in the name when possible: `TOKEN_VALID_SECONDS`, `MAX_UPLOAD_BYTES`.
+- For config keys, say where the value lives and what its values mean.
+- For paths and formats, give the real shape: `// backup: {home}/backup/{name}_{yyyyMMddHHmmss}`.
+
+### 7.4 Do not write
+- **Issue or PR numbers** (`#123`, `(#123)`, `issue 42`). History lives in commits, PRs and `git blame`.
+  A link to an external bug or upstream issue is fine when the code works around it.
+- **History**: old behavior, what changed, what was fixed or refactored (`// previously X, now Y`, `// no longer`).
+- **Conversation leftovers**: `// as discussed`, `// per your request`, `// we decided`. The reader was not in the session.
+- **Filler**: `// This function handles ...`, `// Note that ...`, `// It is important ...`, "ensures", "robust", "seamless".
+- Comments that restate the name (`// saves the user` above `saveUser()`), comments longer than the code they describe,
+  a comment on every line, decorative banners, authors, commented-out code.
+
+### 7.5 Reasons (WHY)
+- Write a reason only when the code cannot show it, in one line, in the present tense.
+- State the constraint, not the story of how it was found: `// Windows cmd.exe needs one quoted command string`.
+
+### 7.6 When you change code
+- Do not rewrite comments on code you did not touch.
+- Check the comment above the code you changed and the enclosing function's doc comment. A comment that describes old
+  behavior is worse than none. Remove issue numbers and history from those comments while you are there.
+
+### 7.7 Example style (only when the repo has none)
+One way to keep comments short. It is an example, not a rule; the repo's own style (7.2) wins.
 ```java
 /**
  * Grade one answer: validate > run in sandbox > compare results > save score
  */
-/**
- * Difficulty code (1, 2, 3) > display name (easy, normal, hard)
- */
-/**
- * Clean a value for logging (control chars and non-ASCII > ?, 100-char limit)
- */
-```
-
-- Keep class doc comments to two lines. The first line is `target: responsibility1, responsibility2, responsibility3`; the second is one line on how it works.
-```java
-/**
- * External integration API common: usage condition check, token issue, token validation
- * 3 usage conditions (site, usage option, allowed IPs) > settings read per request
- */
-```
-- When there are several conditions or targets, give the count and the list: `3 conditions: A, B, C`
-- State what it does not do as a scope line: `other states not recorded`
-
-### 7.2 Step comments inside logic: a header per block
-- Put a one-line header before each meaningful block. Reading only these in order gives the algorithm.
-- **List what it handles** in parentheses.
-```java
 // Validate request (required fields, allowed characters, size, duplicates)
-// Process each item
 // Refresh cache once if anything was saved
-// Restore backup on failure
 ```
-
-### 7.3 The meaning of values and codes, right next to them
-- Write the meaning of code values, status values and flags in place.
-```java
-// mode required: 1 practice, 2 exam, 3 all
-// is_applied: 1 if used by a policy, otherwise 0
-```
-- Give constants their purpose and unit: `// maximum upload file size (10MB)`
-- Put the unit in the name when possible: `TOKEN_VALID_SECONDS`, `MAX_UPLOAD_BYTES`
-- For config key constants, write **where the value lives, what it is, and what its values mean**.
-```java
-// app_settings: external API enabled (1: on, 0: off)
-private static final String SETTING_KEY_EXTERNAL_API_ENABLED = "externalApiEnabled";
-// app_settings: allowed caller IPs (comma-separated)
-private static final String SETTING_KEY_EXTERNAL_API_ALLOWED_IPS = "externalApiAllowedIps";
-private static final String ALLOWED_IP_DELIMITER = ",";
-```
-- Keep related constants together, side by side (a key, then the delimiter for its value, and so on).
-- For paths and formats, give the real shape as an example: `// backup: {home}/backup/{fileName}_{yyyyMMddHHmmss}`
-
-### 7.4 Order and exception conditions
-- Note order and conditions such as "always runs" in short parentheses: `(private key first)`, `(success and failure)`, `(recorded even on exception)`.
-- Write comparisons as `A <-> B`: `// certificate public key <-> public key computed from the private key`
-
-### 7.5 WHY and linked locations
-- Write a reason only when the code alone cannot show it. Even then, one line.
-- For values tied to another place that must change together, write that location: `// build.gradle.kts reads this relative to android/app`
-- Leave the issue number behind the decision: `(#453)`
-
-### 7.6 Comment problems AI often creates (forbidden)
-- **Do not edit or rewrite existing comments on code you did not touch.** Touch only comments attached to code you changed.
-- **When you change logic, check the comment above it and the enclosing function's doc comment.** A comment that describes old behavior is worse than none.
-- Do not write a multi-line explanation for what fits in one line. If a comment is longer than the code, it is wrong.
-- Do not comment every line. Use block headers (7.2) only.
-- Do not leave work history in comments: `// previously X, now Y`, `// fixed the old bug`, `// refactored`. History belongs in commits and issues.
-- Do not stress the obvious: `// Important!`, `// Note: this function saves the user`.
-- Do not end comments in full-sentence style (in Korean, "~합니다/~입니다/~하기 위함" endings).
-
-### 7.7 Comments not to write
-- Comments that repeat the name: `// saves the user` above `saveUser()`
-- Multi-line explanations, change history, authors, commented-out old code
+- Doc comments as one line; steps written with `>`; conversions as `input > output`.
+- Lists of handled cases in parentheses; counts when there are several: `3 conditions: A, B, C`.
 
 ### 7.8 Log messages
 - Write logs in English with a fixed feature prefix: `[question grade] rejected 400 : answer is empty`
@@ -248,7 +219,7 @@ When you open a file and see any of the following, it is a refactoring target. H
 
 | Signal | Change it like this |
 |---|---|
-| One method mixes several steps | Split each step into a named private method. The public method shows the flow through step calls alone (`validate > process > result` from 7.1) |
+| One method mixes several steps | Split each step into a named private method. The public method shows the flow through step calls alone (`validate > process > result`, see 7.7) |
 | Validation is scattered through the main logic | Gather it into a validation method at the start. Return immediately on failure (guard clause). Per-item validation returns a failure reason string to log |
 | A check returns a boolean, so callers work out again why it was rejected | Make the check method return **a result that carries the rejection reason** (status code, reason enum, reason string). One success, failures distinguished by reason |
 | Usage condition or permission checks are copied into several entry points | Gather them into one condition-check method that every entry point (issue, validate, etc.) goes through |
@@ -285,6 +256,6 @@ Keep behavior the same and change only structure. Use existing tests as the safe
 - [ ] Boolean names start with `is/has/can/should`
 - [ ] No abbreviations or meaningless names
 - [ ] I did not create new files over 300 lines
-- [ ] Comments are one-line summaries, step headers and value meanings, not prose
+- [ ] New comments follow the repo's comment style and hold no issue numbers, history, conversation leftovers or filler (7.2, 7.4)
 - [ ] The processing flow is visible from the public methods alone (step-by-step private methods)
 - [ ] I actually checked it in light and dark and on each platform

@@ -56,7 +56,7 @@ Assign one separate audit agent to cross-stack issues (asset copies, drift in to
 ## 5. Report · freeze proposal
 
 1. `get-output-path PATH --title "<title>"` → write in the `report-template.md` format (it only returns the path — the folder is created when you write the report. If `previous_audits` exists, carry it over)
-2. For each repeated pattern, append a **candidate rule to freeze** (a `.rule` draft) at the end of the report. Start from "First rule candidates" in `stacks/<stack>.md`, but fit the pattern and `paths` to **this repo's real repeated problems** (`bypassed_components`, the audit Top 10). Check each draft's current violation count with a `ledger` verdict; if it is 0, the rule blocks nothing, so drop it or fix the path
+2. For each repeated pattern, append a **candidate rule to freeze** (a `.rule` draft) at the end of the report. Start from "First rule candidates" in `stacks/<stack>.md`, but fit the pattern and `paths` to **this repo's real repeated problems** (`bypassed_components`, the audit Top 10). Check each draft's current violation count with a `ledger` verdict; if it is 0, the rule blocks nothing, so drop it or fix the path. When `issue_ref_comments` is high, offer the ready-made `templates/rule-tests/no-issue-ref-comment.rule`
 3. Show the user the report summary and the candidate list, and create **only the approved rules**
 4. For each rule, run `ledger PATH freeze --rule <id>` → confirm `ledger PATH check` passes
 5. If there are no rule tests yet, propose `install-tests` (`init.md` step 5)

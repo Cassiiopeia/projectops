@@ -28,7 +28,7 @@ Write it in the language the project's documents use.
 
 When writing or changing code, follow `docs/architecture/CONVENTIONS.md` and `docs/architecture/stacks/<stack>.md`.
 - Before creating something new, look for something similar. Read the model file of the same layer first
-- Comments hold only a one-line summary, step headers and the meaning of values. History and issue background go in commits
+- Comments state the current behavior, a reason the code cannot show, or the meaning of values, in the style the repo already uses. No issue numbers, history or conversation leftovers; those go in commits
 - When you change logic, make the comment above it match the current behavior. Do not edit comments on code you did not touch
 - Never add lines to `docs/architecture/rules/*.allow` (frozen lists)
 ```
