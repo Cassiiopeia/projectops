@@ -103,19 +103,41 @@ def read_deploy_trigger_branch(project_root: Path) -> str | None:
     return m.group(1) if m else None
 
 
+def has_workflow_triggered_by_branch(project_root: Path, branch: str) -> bool:
+    """Whether any workflow lists the branch under branches: (inline list or block list item)"""
+    name = re.escape(branch)
+    inline_re = re.compile(rf"^\s*branches\s*:\s*\[[^\]\n]*(?<![\w./-]){name}(?![\w./-])", re.MULTILINE)
+    block_re = re.compile(rf"^\s*branches\s*:\s*\n(?:\s*-\s*[^\n]*\n)*?\s*-\s*[\"']?{name}[\"']?\s*(?:#[^\n]*)?$", re.MULTILINE)
+    workflows_dir = project_root / ".github" / "workflows"
+    if not workflows_dir.is_dir():
+        return False
+    for path in sorted(workflows_dir.glob("*.y*ml")):
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if inline_re.search(text) or block_re.search(text):
+            return True
+    return False
+
+
 def detect_release_shape(project_root: Path, branches: dict, check: dict) -> dict:
     """Release layout: standard (development > default) | deploy_branch (default > deploy, #970) | three_tier (development > default > deploy, #1114)
 
     Deploy-branch layout if the development branch is not on origin and origin/deploy exists.
-    Three tiers if the development branch exists and the deploy branch (deploy_trigger_branch, else deploy) is on origin too. Otherwise standard
+    Three tiers if the development branch exists and the deploy branch is on origin too. Otherwise standard
+    Deploy branch: deploy_trigger_branch, else deploy only when a workflow is triggered by it (a leftover deploy branch is not a tier)
     """
     is_deploy_branch_shape = (not check.get("head_exists")
                               and branches["head"] != DEPLOY_BRANCH_NAME
                               and _ref_exists(project_root, f"origin/{DEPLOY_BRANCH_NAME}"))
     if is_deploy_branch_shape:
         return _deploy_branch_shape(branches)
-    trigger = read_deploy_trigger_branch(project_root) or DEPLOY_BRANCH_NAME
+    configured_trigger = read_deploy_trigger_branch(project_root)
+    trigger = configured_trigger or DEPLOY_BRANCH_NAME
+    is_trigger_in_use = configured_trigger is not None or has_workflow_triggered_by_branch(project_root, trigger)
     is_three_tier_shape = (check.get("head_exists")
+                           and is_trigger_in_use
                            and trigger not in (branches["head"], branches["base"])
                            and _ref_exists(project_root, f"origin/{trigger}"))
     if is_three_tier_shape:
