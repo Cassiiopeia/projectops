@@ -10,8 +10,8 @@ import re
 from .naming_smells import (boolean_function_names_in_line, boolean_names_in_line,  # noqa: F401 — diff_review compatibility
                             file_type_name_mismatch, naming_findings_in_line, without_string_literals)
 
-# History comments (work history belongs in commits and issues — conventions §7.6)
-# Noun-form endings (추가함, 삭제함) also describe current behavior (the form conventions §7 recommends), so they are not included
+# History comments (work history belongs in commits and issues — conventions §7.4)
+# Noun-form endings (추가함, 삭제함) also describe current behavior, so they are not included
 HISTORY_COMMENT_PATTERN = re.compile(
     r"기존에는|예전(?:에는|엔)|원래는|이전에는|이제는|"
     r"리팩터링으로|리팩토링으로|이전\s*버그|문제가\s*있었|그대로\s*옮(?:겼|김)|통합\s*후|"
@@ -30,14 +30,34 @@ NOT_HISTORY_PATTERN = re.compile(
     r"(?:사용자|관리자|유저|운영자|누군가|상대)(?:가|이)\s|"
     r"(?:바꿨|바꾸었|변경했|수정했|추가했|삭제했|제거했|고쳤|바뀌었|옮겼|되돌렸)(?:을|는지|어도|나[\s.?」)]|나$|는데|으면|다면|다고|더라도|을지)"
 )
+# Purpose phrasing at a sentence start ("Used to pick a title") is removed before the history check
+PURPOSE_USED_TO_PATTERN = re.compile(r"(?:^|[.;:(]\s*)[\"'`]?used to (?!be\b)[a-z]+", re.IGNORECASE)
+# Issue and PR references (history lives in commits and PRs). Links to other hosts are removed before matching
+ISSUE_REFERENCE_PATTERN = re.compile(
+    r"(?<![\w&#/])#\d{2,5}\b|\b(?:issues|pull)/\d+\b|\b(?:issue|PR|pull request)\s+#?\d{2,5}\b|이슈\s*#?\d{2,5}", re.IGNORECASE)
+URL_PATTERN = re.compile(r"\S+://\S+")
+# Conversation leftovers: the comment talks to or about the session instead of the code
+SESSION_TALK_PATTERN = re.compile(
+    r"\bas (?:discussed|requested|agreed|we discussed)\b|\bper (?:your|the user'?s) request\b|"
+    r"\byou (?:asked|mentioned|wanted|requested)\b|\bwe (?:decided|agreed|discussed)\b|"
+    r"\bin (?:the previous|our|this) (?:conversation|chat)\b|"
+    r"요청하신|말씀하신|요청대로|사용자\s*요청(?:으로|에\s*따라)|논의한\s*대로|대화에서",
+    re.IGNORECASE)
+# Filler phrasing typical of generated comments (English only)
+AI_TONE_PATTERN = re.compile(
+    r"^(?:This|The following) (?:function|method|class|module|file|helper|script|code) "
+    r"(?:is responsible|will|handles|ensures|provides|serves|is used)\b|"
+    r"\bNote that\b|\bIt(?:'s| is) (?:important|crucial|worth noting)\b|\bensures? that\b|"
+    r"\brobust(?:ly)?\b|\bseamless(?:ly)?\b|\bleverag(?:e|es|ing)\b|\bcomprehensive\b",
+    re.IGNORECASE)
 # Decorative banners (// ====, # ----)
 BANNER_COMMENT_PATTERN = re.compile(r"[=\-*#~]{4,}")
-# Full-sentence endings (end with a noun form or short phrase — conventions §7)
+# Full-sentence endings (a low-priority hint: the example style in conventions §7.7 ends with a short phrase)
 PROSE_ENDING_PATTERN = re.compile(
     r"(?:합니다|입니다|됩니다|있습니다|없습니다|습니다|하기\s*위해|하기\s*위함|위한\s*것)\s*[.)]?\s*(?:\*/)?\s*$"
 )
 
-# A comment block this long or longer is a "long block" (class doc comments stay within 2 lines — conventions §7.1)
+# A comment block this long or longer is a "long block" (no comment longer than the code — conventions §7.4)
 LONG_COMMENT_BLOCK_LINES = 5
 # Commented-out code: 3+ lines with 60%+ looking like code
 COMMENTED_CODE_MINIMUM_LINES = 3
@@ -112,17 +132,24 @@ LINT_DISABLED_PATTERN = re.compile(
 
 
 def comment_phrase_findings(content: str) -> list[str]:
-    """Issue kinds for one comment line: history / banner / prose_ending"""
+    """Issue kinds for one comment line: history / banner / prose_ending / issue_ref / session_talk / ai_tone"""
     kinds = []
+    body = content.lstrip("/#*!\"' ").rstrip("*/\"' ")
     if not NOT_HISTORY_PATTERN.search(content):
         is_one_line_doc = content.startswith("/**") and content.endswith("*/")
-        if HISTORY_COMMENT_PATTERN.search(content) or (WEAK_HISTORY_COMMENT_PATTERN.search(content) and not is_one_line_doc):
+        history_text = PURPOSE_USED_TO_PATTERN.sub(" ", body)
+        if HISTORY_COMMENT_PATTERN.search(history_text) or (WEAK_HISTORY_COMMENT_PATTERN.search(history_text) and not is_one_line_doc):
             kinds.append("history")
-    body = content.lstrip("/#*! ").rstrip("*/ ")
     if BANNER_COMMENT_PATTERN.search(body) and len(re.sub(r"[=\-*#~\s]", "", body)) < len(body) // 2:
         kinds.append("banner")
     if PROSE_ENDING_PATTERN.search(content):
         kinds.append("prose_ending")
+    if ISSUE_REFERENCE_PATTERN.search(URL_PATTERN.sub(" ", body)):
+        kinds.append("issue_ref")
+    if SESSION_TALK_PATTERN.search(body):
+        kinds.append("session_talk")
+    if AI_TONE_PATTERN.search(body):
+        kinds.append("ai_tone")
     return kinds
 
 

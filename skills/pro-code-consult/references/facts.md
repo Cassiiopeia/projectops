@@ -37,15 +37,21 @@
 | `duplicate_constants` | Constants with the same value in 2 or more files (strings grouped by value, numbers by name + value) | Config keys and prefixes need a single source even at 2 places. Ignore short strings that are equal by chance |
 | `long_files` · `long_functions` | Over 300 lines (over 500 is `must_split_files`) · functions over 60 lines | Data and constant-table files. Function length is approximated from braces and indentation. Markup inflates UI components, so only look at those of 150+ lines or that mix data fetching and error handling |
 | `file_type_mismatch` | Dart file name ≠ type name, TSX file name ≠ exported component (case-insensitive) | Bundle files (`_parts`, etc.) and files owned by top-level functions are already excluded |
-| `history_comments` | History wording ("previously", "no longer", "used to", "migrated from"; Korean: "기존에는", "옮겼다", "~에서 전환") | Noun-form endings (Korean "삭제함", "deleted"), user and admin actions, and conditionals are already excluded. Explaining migration logic is fine |
-| `commented_out_code` | Comment blocks of 3+ lines where 60%+ looks like code | conventions §7.7 "commented-out old code" — delete it |
+| `history_comments` | History wording ("previously", "no longer", "used to", "migrated from"; Korean: "기존에는", "옮겼다", "~에서 전환") | Noun-form endings (Korean "삭제함", "deleted"), user and admin actions, conditionals and purpose phrasing ("Used to pick ...") are already excluded. Explaining migration logic is fine |
+| `session_talk_comments` | Conversation leftovers ("as discussed", "per your request", "we decided", and the Korean equivalents) | conventions §7.4. Rewrite as the fact it records, or delete |
+| `issue_ref_comments` | Issue and PR numbers in comments (`#123`, `(#123)`, `issue 42`, `issues/123`; links to other hosts are not counted) | conventions §7.4. Keep the reason in present tense, drop the number. Often clustered: fix per file when the code around it changes |
+| `commented_out_code` | Comment blocks of 3+ lines where 60%+ looks like code | conventions §7.4 "commented-out code" — delete it |
 | `long_comment_blocks` | Comments of 5+ lines. `kind`: `prose` / `api_doc` (doc comments with @param or HTML tags) | `prose` comes first. If `api_doc` is over 80%, it is team culture: summarize it in one line and sample only `prose`. License headers are already excluded |
 | `comment_heavy_files` | Comment lines > code lines | `is_declaration_only` (interfaces, abstract classes, `.d.ts`) is often fine |
-| `banner_comments` · `prose_ending_comments` | `// ====` decoration · full-sentence endings (Korean "~합니다" style) | Low priority. Banners disappear when you split the file |
+| `ai_tone_comments` | Filler phrasing ("This function handles ...", "Note that", "It is important", "ensures that", "robust", "seamless") | English only. "robust" can be a domain term (statistics); read before fixing |
+| `banner_comments` · `prose_ending_comments` | `// ====` decoration · full-sentence endings (Korean "~합니다" style) | Low priority. Banners disappear when you split the file. Full sentences are fine when the repo writes comments that way (`comment_style`) |
 | `boolean_functions` | Boolean-returning functions not phrased as questions | override, `exists`/`contains`/`equals`/`matches`, React hooks and function types are already excluded. For action functions that return success, look at the return design (a result carrying the reason) rather than the name |
 | `boolean_names` | Booleans without is/has/can/should | `contract` tags (dto, config binding, JPA, serialization) break JSON, config keys or columns if renamed — put them under "needs a migration plan", not "to fix" |
 | `abbreviations` · `meaningless_names` | Abbreviated words · bare `data`, `result`, `info`, single-letter local variables | Compounds such as `memberInfo` and `JwtUtil` are allowed (conventions §2.2). Domain terms (`repo` meaning a repository itself) and type names (`class Item`, variable name = type name) are fine. Conventional `result` (AOP, callbacks) is low |
 | `hardcoded_tokens` | Direct use of colors, non-zero spacing, font sizes, asset paths | Token and theme files (`*_colors.dart`, `tailwind.config.*`) are excluded. It also flags design components (components must use tokens too) |
+
+`comment_style` (not a category; always present): the comment style of owned production files, for writing new comments the same way (conventions §7.2).
+`language` (`en`, `ko`, `mixed`) with `korean_line_share`; `by_language.<language>`: `blocks`, `forms` (`docstring`, `block_doc` = `/** */`, `triple_slash` = `///`, `block`, `line`, most used first), `median_words` per block, `share_one_line_doc`. A language with fewer than 20 comment blocks has no entry.
 
 ## Before trusting totals (check for false-positive clusters)
 

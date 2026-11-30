@@ -12,8 +12,8 @@ REVIEW_ORDER = (
     ("behavior risk", ("unhandled_catch", "test_code_in_production", "swallowed_catch", "hardcoded_urls", "lint_disabled_files")),
     ("common code and single source", ("bypassed_components", "common_call_candidates", "duplicate_constants")),
     ("structure", ("long_files", "long_functions", "file_type_mismatch")),
-    ("comments", ("history_comments", "commented_out_code", "long_comment_blocks", "comment_heavy_files",
-             "banner_comments", "prose_ending_comments")),
+    ("comments", ("history_comments", "session_talk_comments", "issue_ref_comments", "commented_out_code",
+             "long_comment_blocks", "comment_heavy_files", "ai_tone_comments", "banner_comments", "prose_ending_comments")),
     ("names and tokens", ("boolean_functions", "boolean_names", "abbreviations", "meaningless_names", "hardcoded_tokens")),
 )
 CROSS_FILE_CATEGORIES = ("bypassed_components", "common_call_candidates", "duplicate_constants")
