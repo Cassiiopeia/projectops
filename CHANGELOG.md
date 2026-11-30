@@ -1,7 +1,23 @@
 # Changelog
 
-**Current version:** 4.126.2  
-**Last updated:** 2026-11-30T06:38:44Z  
+**Current version:** 4.127.0  
+**Last updated:** 2026-11-30T10:36:09Z  
+
+---
+
+## [4.127.0] - 2026-11-30
+
+**PR:** #1332  
+
+**New features**
+- Secret file upload can sign in with an SSH key
+
+**Bug fixes**
+- Quoting the app build command in a comment no longer starts a build
+- Issue comment builds find the issue branch even when its name has type tags
+- Desktop recognizes the Korean keychain prompt
+- gbrain doctor on Windows no longer reports wired harnesses as failed
+- Release detection no longer treats a leftover deploy branch as a deploy tier
 
 ---
 
