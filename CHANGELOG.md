@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.126.1  
-**Last updated:** 2026-11-30T06:03:53Z  
+**Current version:** 4.126.2  
+**Last updated:** 2026-11-30T06:38:44Z  
+
+---
+
+## [4.126.2] - 2026-11-30
+
+**PR:** #1326  
+
+**Documentation**
+- README says who projectops is for and shows the wizard right under Get started
+- New SUPPORT page points questions to Discussions and bugs to the issue forms
 
 ---
 
