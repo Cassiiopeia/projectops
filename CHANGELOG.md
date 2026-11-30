@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.123.0  
-**Last updated:** 2026-11-29T14:21:19Z  
+**Current version:** 4.124.0  
+**Last updated:** 2026-11-30T04:11:06Z  
+
+---
+
+## [4.124.0] - 2026-11-30
+
+**PR:** #1307  
+
+**New features**
+- The skills installer can now install, update and remove the skills in omp (oh-my-pi)
+
+**Documentation**
+- Skills guide explains the omp install and how to turn on plugin auto-update
+- Added knowledge notes for the Firebase notes script and the Xcode 27 runner change
 
 ---
 

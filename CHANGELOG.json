@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-11-29T14:21:19Z",
-    "currentVersion": "4.123.0",
+    "lastUpdated": "2026-11-30T04:11:06Z",
+    "currentVersion": "4.124.0",
     "projectType": "basic",
-    "totalReleases": 446,
+    "totalReleases": 447,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.124.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-11-30",
+      "pr_number": 1307,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * The skills installer can now install, update and remove the skills in omp (oh-my-pi)\n\n* **Documentation**\n  * Skills guide explains the omp install and how to turn on plugin auto-update\n  * Added knowledge notes for the Firebase notes script and the Xcode 27 runner change",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "The skills installer can now install, update and remove the skills in omp (oh-my-pi)"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Skills guide explains the omp install and how to turn on plugin auto-update",
+            "Added knowledge notes for the Firebase notes script and the Xcode 27 runner change"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.123.0",
       "project_type": "basic",
