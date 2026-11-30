@@ -1,5 +1,5 @@
 """Argument contract for management commands: secrets are never accepted, only credential names"""
-from . import manage, triggers
+from . import harnesses, manage, triggers
 
 
 def register(sub):
@@ -11,13 +11,15 @@ def register(sub):
     parser.add_argument("--yes", action="store_true")
     parser.add_argument("--probe", action="store_true")
     parser.add_argument("--engine", choices=("pglite", "postgres"), default="pglite")
-    parser.add_argument("--harness", choices=("claude-code", "codex"))
+    parser.add_argument("--harness", choices=harnesses.names())
+    parser.add_argument("--remove", action="store_true", help="harness: undo a projectops bridge (only what it wrote)")
     parser.add_argument("--capture", action="store_true")
     parser.add_argument("--no-hooks", action="store_true")
     parser.add_argument("--all-profiles", action="store_true",
-                        help="harness: every Claude Code profile on this machine (~/.claude and each ~/.claude-*)")
+                        help="harness: every profile of that harness on this machine (Claude Code: ~/.claude and each "
+                             "~/.claude-*; omp: ~/.omp/agent and PI_CODING_AGENT_DIR)")
     parser.add_argument("--config-dir", action="append", metavar="DIR",
-                        help="harness: this Claude Code config folder only (repeatable; ~/.claude = the default profile)")
+                        help="harness: this config folder only, repeatable (Claude Code config dir, or omp agent dir)")
     parser.add_argument("--source")
     parser.add_argument("--query")
     parser.add_argument("--semantic", action="store_true")

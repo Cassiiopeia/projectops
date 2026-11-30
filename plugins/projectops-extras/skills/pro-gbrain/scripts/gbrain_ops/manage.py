@@ -1,6 +1,7 @@
 """Management actions delegated to the official GBrain CLI: plan by default, explicit target and effects"""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -8,7 +9,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import claude_profiles, common, context, credentials, pro_brain, profile_wiring, runtime
+from . import claude_profiles, common, context, credentials, harnesses, pro_brain, profile_wiring, runtime
 
 
 def required(args, field):
@@ -30,8 +31,8 @@ def doctor(args):
               "summary": "installation, engine, harness and automation are separate checks"}
     if binary:
         result["version"] = runtime.run(["--version"], args)
-        for harness in ("claude-code", "codex"):
-            result["harnesses"][harness] = runtime.run(["setup", harness, "--dry-run", "--json"], args)
+        for name, adapter in harnesses.ADAPTERS.items():
+            result["harnesses"][name] = _harness_inventory(adapter, args)
         result["harnesses"]["claude-code"] = _hosted_preview(result["harnesses"]["claude-code"])
         result["automation"] = runtime.run(["autopilot", "--status", "--json"], args)
         if args.probe:
@@ -51,6 +52,14 @@ def doctor(args):
     result["claude_profiles"] = profile_wiring.inventory()
     result["next_steps"] = recommend_next_steps(result) + profile_wiring.next_steps(result["claude_profiles"])
     return result
+
+
+def _harness_inventory(adapter, args) -> dict:
+    """Official harness: setup preview. Bridge: its status, plus official_available once GBrain wires it itself"""
+    if adapter.official:
+        return runtime.run(["setup", adapter.name, "--dry-run", "--json"], args)
+    support = harnesses.official_support(adapter, args)
+    return {**adapter.status(args), "official_available": support["supported"], "official_name": support["name"]}
 
 
 def _hosted_preview(preview: dict) -> dict:
@@ -95,8 +104,13 @@ def detect_existing_runners() -> list[dict]:
 
 
 def _harness_needs_setup(preview: dict | None) -> bool:
-    """setup --dry-run result > True when a step would write (mcp, hooks, receipt); unknown shapes > False"""
-    data = (preview or {}).get("result")
+    """setup --dry-run or bridge status > True when wiring would write something; unknown shapes > False"""
+    preview = preview or {}
+    if preview.get("code") == "bridge_status":
+        return preview.get("official_available") or any(
+            step.get("step") in ("add_mcp_entry", "write_extension")
+            for profile in preview.get("profiles") or [] for step in profile.get("steps") or [])
+    data = preview.get("result")
     if not isinstance(data, dict):
         return False
     return any(isinstance(step, dict) and step.get("action") == "write" for step in data.get("steps") or [])
@@ -169,8 +183,29 @@ def initialize(args):
 
 
 def harness(args):
-    """One profile (the current one), or every profile with --all-profiles / --config-dir (#1286)"""
-    required(args, "harness")
+    """Official harnesses run gbrain setup; a bridge harness runs only while GBrain does not wire it itself"""
+    adapter = harnesses.get(required(args, "harness"))
+    if adapter.official:
+        if args.remove:
+            raise common.StepError("remove_unsupported", f"{adapter.label} wiring is owned by GBrain",
+                                   "remove its entries with the harness's own MCP and hook settings")
+        return _official_harness(args)
+    support = harnesses.official_support(adapter, args)
+    if support["code"] == "gbrain_missing":
+        raise common.StepError("gbrain_missing", "GBrain is not installed or executable", "manage install")
+    if args.remove or not support["supported"]:
+        return adapter.remove(args) if args.remove else adapter.wire(args)
+    # GBrain now wires this harness: retire the bridge (only what it wrote), then hand over to gbrain setup
+    retired = adapter.remove(args)
+    official = _official_harness(argparse.Namespace(**{**vars(args), "harness": support["name"]}))
+    return {"ok": retired["ok"] and official.get("ok", False), "code": "official_handover",
+            "official_name": support["name"], "bridge_removal": retired, "official": official,
+            "summary": f"GBrain wires {support['name']} itself; the projectops bridge steps aside",
+            "next": official.get("next") or retired.get("next")}
+
+
+def _official_harness(args):
+    """One profile (the current one), or every profile with --all-profiles / --config-dir"""
     if args.all_profiles or args.config_dir:
         return profile_wiring.harness_profiles(args, _run_setup)
     env, _ = runtime.environment(args)

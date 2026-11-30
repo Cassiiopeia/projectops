@@ -12,6 +12,7 @@ version-dependent operations. No installation, database, provider or public publ
 | Install GBrain | pro-brain `install --choice ...` produces a recipe; inspect it, execute authorized non-secret steps, then re-run detection |
 | Create / connect the project | Existing `plan` and `add`; retain the current repo/own/team modes |
 | Wire Claude Code or Codex | GBrain `setup <harness> --dry-run --json`, review target and ownership, then the authorized setup and harness doctor |
+| Wire omp (oh-my-pi) | `manage harness --harness omp`: a projectops bridge while GBrain does not wire omp; it steps aside when GBrain does (`management-cli.md`) |
 | Store a decision / report / issue | pro-brain note workflow; use its installed `write` capability when available |
 | Import or refresh documents | `manage source` (register once), then `manage ingest` preview and apply; search a known document |
 | Diagnose / repair | Project status, pro-brain doctor when supported, GBrain doctor and source status; fix only the diagnosed target |
@@ -40,6 +41,8 @@ indexing and schedules as separate states. Installed does not mean connected; co
    wires every one: on a hosted brain it copies the `gbrain` entry and the read hooks (SessionStart, UserPromptSubmit)
    from another profile of the same machine, after backing up `settings.json`; on a local brain it runs setup per
    profile. A hosted profile shows `hosted_connection` with an MCP initialize check instead of a setup failure.
+   Harnesses GBrain does not wire yet (omp) go through a projectops bridge with the same plan > `--apply --yes`
+   flow. Official support always wins: a bridge is never installed for a harness `gbrain setup` accepts.
 4. Inspect sources, sync state, existing workflows and the selected host's scheduler/autopilot status. An unreachable
    host is unknown, not absent. Do not install a duplicate job merely because local detection cannot see the host.
 5. Recommend repo documents, personal brain, existing team brain or a combination. Ask only unresolved questions,

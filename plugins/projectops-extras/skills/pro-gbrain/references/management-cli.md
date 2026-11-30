@@ -33,6 +33,22 @@ paid provider setup. Add `--no-hooks` for MCP only or `--capture` only when auto
 Hosted ownership conflicts are reported rather than replaced.
 
 ```bash
+{PYTHON} {SCRIPTS}/gbrain_cli.py manage harness --harness omp                          # plan for the current omp profile
+{PYTHON} {SCRIPTS}/gbrain_cli.py manage harness --harness omp --all-profiles --apply --yes
+{PYTHON} {SCRIPTS}/gbrain_cli.py manage harness --harness omp --remove --apply --yes   # undo
+```
+A bridge for a harness GBrain does not wire yet. Every run asks `gbrain setup <name> --dry-run` first: while GBrain
+answers `setup_harness_unsupported`, the bridge adds a stdio `gbrain` entry to `<agent>/mcp.json` and
+`<agent>/extensions/gbrain-recall.ts`, which runs GBrain's own `gbrain hook user-prompt` before each main-session
+prompt. No transcript capture. Profiles: `--config-dir DIR` (repeatable), else `--gbrain-home H` (`H/omp/agent`), else
+`PI_CODING_AGENT_DIR`, else `~/.omp/agent`; `--all-profiles` = `~/.omp/agent` plus `PI_CODING_AGENT_DIR`.
+An existing `gbrain` MCP entry is kept; another extension that mentions gbrain means the profile already has its own
+recall (`custom_extension`), so no second one is added. What the bridge wrote is recorded in
+`~/.projectops/gbrain/harnesses/omp/`; `--remove` deletes only files and entries that still match that record.
+Once GBrain wires the harness itself, `manage harness` returns `official_handover`: it plans removal of the bridge
+and runs `gbrain setup` instead; `manage doctor` shows `official_available: true` on the bridge.
+
+```bash
 {PYTHON} {SCRIPTS}/gbrain_cli.py manage source --source project-knowledge --path /path/to/committed-docs-repo
 {PYTHON} {SCRIPTS}/gbrain_cli.py manage source --source project-knowledge --path /path/to/committed-docs-repo --apply --yes
 {PYTHON} {SCRIPTS}/gbrain_cli.py manage source --source project-knowledge

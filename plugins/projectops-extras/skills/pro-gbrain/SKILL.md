@@ -87,6 +87,7 @@ For installation, harness wiring, ingestion, search, embeddings, publication and
 | Copy brains from another machine | `registry export --out FILE` there, `registry import --file FILE [--apply --yes]` here | private registry |
 | Detach | `remove --project KEY [--apply --confirm KEY]` | renames sync.sh, flags registry |
 | Every Claude Code profile on this machine | `manage doctor` (`claude_profiles`), `manage harness --harness claude-code --all-profiles [--apply --yes]` | profile settings (backed up) |
+| Connect omp (oh-my-pi), which GBrain does not wire yet | `manage harness --harness omp [--config-dir DIR] [--apply --yes]`, undo with `--remove --apply --yes` | omp `mcp.json` (backed up), `extensions/gbrain-recall.ts` |
 
 Flow options: `--capture MODE`, `--claude-md add|decline`, `--contact WHO`, `--write direct|sync` (team),
 `--mcp-url URL --mcp-name NAME` (team brain without a provisioner), `--no-first-sync`, `--steps a,b`.

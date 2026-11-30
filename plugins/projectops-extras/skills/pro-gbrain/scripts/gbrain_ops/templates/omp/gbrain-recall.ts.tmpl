@@ -1,0 +1,42 @@
+// GBrain recall for omp, installed by projectops pro-gbrain (`manage harness --harness omp --remove` undoes it).
+// Runs GBrain's own UserPromptSubmit hook and adds its context to the turn as a hidden message.
+// Every failure is silent: no recall, never a blocked session.
+import { spawn } from "node:child_process";
+import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+
+const GBRAIN_LAUNCHER = __GBRAIN_LAUNCHER__;
+// omp stops extension handlers after 30 seconds; give up before that
+const HOOK_TIMEOUT_MS = 20_000;
+
+function runUserPromptHook(input: object, cwd: string): Promise<string> {
+	return new Promise(resolve => {
+		const child = spawn(GBRAIN_LAUNCHER, ["hook", "user-prompt"], { cwd, windowsHide: true, timeout: HOOK_TIMEOUT_MS });
+		let output = "";
+		child.stdout.on("data", chunk => (output += chunk));
+		child.on("error", () => resolve(""));
+		child.on("close", () => resolve(output));
+		child.stdin.end(JSON.stringify(input));
+	});
+}
+
+export default function gbrainRecall(pi: ExtensionAPI) {
+	pi.setLabel("GBrain recall");
+	pi.on("before_agent_start", async (event, ctx) => {
+		try {
+			// Main session prompts only: subagents would multiply the same lookup
+			if (event.reason !== "prompt" || ctx.agent?.kind === "sub" || !event.prompt.trim()) return;
+			const input = {
+				hook_event_name: "UserPromptSubmit",
+				prompt: event.prompt,
+				session_id: ctx.sessionManager.getSessionId(),
+				cwd: ctx.cwd,
+			};
+			const parsed = JSON.parse((await runUserPromptHook(input, ctx.cwd)) || "{}");
+			const context = parsed?.hookSpecificOutput?.additionalContext;
+			if (typeof context !== "string" || !context.trim()) return;
+			return { message: { customType: "gbrain-recall", content: context, display: false } };
+		} catch {
+			return;
+		}
+	});
+}
