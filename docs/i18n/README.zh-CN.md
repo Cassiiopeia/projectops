@@ -8,6 +8,8 @@
 
 **一次安装，从 Issue → 分支 → 发布 PR → 部署，每一步都有 Agent Skills 配合驱动。**
 
+面向在 GitHub 上发布应用或服务的个人开发者和小团队，无需手动搭建版本管理、发布说明和 CI/CD。
+
 [한국어](README.ko.md) | [English](../../README.md) | **简体中文** | [日本語](README.ja.md)
 
 [![npm](https://img.shields.io/npm/v/projectops?label=npm)](https://www.npmjs.com/package/projectops) [![Release](https://img.shields.io/github/v/release/Cassiiopeia/projectops?label=release)](https://github.com/Cassiiopeia/projectops/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE) [![Docs](https://img.shields.io/badge/docs-site-4f46e5)](https://cassiiopeia.github.io/projectops/)
@@ -29,12 +31,7 @@ npx projectops
 
 需要 Node.js 20.12+ 和 Git（Agent Skills 还需要 Python 3）。npm 的 `latest` 与 `main` 分支完全一致。全部选项：[CLI 参考](https://cassiiopeia.github.io/projectops/cli)（英文）。
 
-<details>
-<summary>观看向导运行（示例 Spring 项目的真实录制）</summary>
-
 ![npx projectops 交互式向导](https://raw.githubusercontent.com/Cassiiopeia/projectops/main/docs/images/cli-wizard.gif)
-
-</details>
 
 ## 一个改动如何发布
 

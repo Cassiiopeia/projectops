@@ -7,6 +7,8 @@
 
 **One install: issue → branch → release PR → deploy, with agent skills that drive each step.**
 
+For solo developers and small teams who ship apps or services from GitHub and would rather not wire versioning, release notes and CI/CD by hand.
+
 [한국어](docs/i18n/README.ko.md) | **English** | [简体中文](docs/i18n/README.zh-CN.md) | [日本語](docs/i18n/README.ja.md)
 
 [![npm](https://img.shields.io/npm/v/projectops?label=npm)](https://www.npmjs.com/package/projectops) [![Release](https://img.shields.io/github/v/release/Cassiiopeia/projectops?label=release)](https://github.com/Cassiiopeia/projectops/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Docs](https://img.shields.io/badge/docs-site-4f46e5)](https://cassiiopeia.github.io/projectops/)
@@ -28,12 +30,7 @@ npx projectops
 
 Needs Node.js 20.12+ and Git (Agent Skills also need Python 3). npm `latest` is exactly what is on `main`. Every flag: [CLI reference](https://cassiiopeia.github.io/projectops/cli).
 
-<details>
-<summary>Watch the wizard run (real recording on a sample Spring project)</summary>
-
 ![npx projectops interactive wizard](https://raw.githubusercontent.com/Cassiiopeia/projectops/main/docs/images/cli-wizard.gif)
-
-</details>
 
 ## How one change ships
 

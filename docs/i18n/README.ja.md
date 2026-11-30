@@ -8,6 +8,8 @@
 
 **一度のインストールで Issue → ブランチ → リリース PR → デプロイまで、各ステップをエージェントスキルが動かします。**
 
+GitHub でアプリやサービスを公開する個人開発者と小さなチーム向けです。バージョン管理、リリースノート、CI/CD を手作業でつなぐ必要はありません。
+
 [한국어](README.ko.md) | [English](../../README.md) | [简体中文](README.zh-CN.md) | **日本語**
 
 [![npm](https://img.shields.io/npm/v/projectops?label=npm)](https://www.npmjs.com/package/projectops) [![Release](https://img.shields.io/github/v/release/Cassiiopeia/projectops?label=release)](https://github.com/Cassiiopeia/projectops/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE) [![Docs](https://img.shields.io/badge/docs-site-4f46e5)](https://cassiiopeia.github.io/projectops/)
@@ -29,12 +31,7 @@ npx projectops
 
 Node.js 20.12 以上と Git が必要です（Agent Skills には Python 3 も必要）。npm の `latest` は `main` ブランチと完全に同じです。すべてのオプション：[CLI リファレンス](https://cassiiopeia.github.io/projectops/cli)（英語）。
 
-<details>
-<summary>ウィザードの動きを見る（サンプル Spring プロジェクトでの実録）</summary>
-
 ![npx projectops 対話型ウィザード](https://raw.githubusercontent.com/Cassiiopeia/projectops/main/docs/images/cli-wizard.gif)
-
-</details>
 
 ## 1 つの変更がリリースされるまで
 

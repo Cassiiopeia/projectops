@@ -8,6 +8,8 @@
 
 **설치 한 번으로 이슈 → 브랜치 → 릴리스 PR → 배포까지, 단계마다 에이전트 스킬이 함께 움직입니다.**
 
+GitHub에서 앱이나 서비스를 내는 1인 개발자와 작은 팀을 위한 도구입니다. 버전 관리, 릴리스 노트, CI/CD를 손으로 엮지 않아도 됩니다.
+
 **한국어** | [English](../../README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
 [![npm](https://img.shields.io/npm/v/projectops?label=npm)](https://www.npmjs.com/package/projectops) [![Release](https://img.shields.io/github/v/release/Cassiiopeia/projectops?label=release)](https://github.com/Cassiiopeia/projectops/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE) [![Docs](https://img.shields.io/badge/docs-site-4f46e5)](https://cassiiopeia.github.io/projectops/ko/)
@@ -29,12 +31,7 @@ npx projectops
 
 Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필요). npm `latest`는 `main` 브랜치와 정확히 같습니다. 모든 옵션: [CLI 레퍼런스](https://cassiiopeia.github.io/projectops/ko/cli).
 
-<details>
-<summary>마법사가 도는 모습 보기 (예시 Spring 프로젝트 실제 녹화)</summary>
-
 ![npx projectops 대화형 마법사](https://raw.githubusercontent.com/Cassiiopeia/projectops/main/docs/images/cli-wizard.ko.gif)
-
-</details>
 
 ## 변경 하나가 배포되기까지
 

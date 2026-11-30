@@ -201,6 +201,7 @@ CLEANUP_TARGETS = [
     ("LICENSE", "Remove LICENSE"),
     ("CONTRIBUTING.md", "Remove CONTRIBUTING.md"),
     ("SECURITY.md", "Remove SECURITY.md"),
+    ("SUPPORT.md", "Remove SUPPORT.md (this repository's help channels)"),
     ("CODE_OF_CONDUCT.md", "Remove CODE_OF_CONDUCT.md (this repository's own report contact)"),
     ("ARCHITECTURE.md", "Remove ARCHITECTURE.md"),
     (".github/CODEOWNERS", "Remove CODEOWNERS (owners of this repository)"),
