@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-11-30T06:03:45Z",
-    "currentVersion": "4.126.0",
+    "lastUpdated": "2026-11-30T06:03:53Z",
+    "currentVersion": "4.126.1",
     "projectType": "basic",
-    "totalReleases": 449,
+    "totalReleases": 450,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.126.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-11-30",
+      "pr_number": 1319,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Android test and Play Store builds start again on the newest Ubuntu runner\n  * Tester notes list only the changes of the branch being built\n  * Long commit titles are shortened in tester notes",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Android test and Play Store builds start again on the newest Ubuntu runner",
+            "Tester notes list only the changes of the branch being built",
+            "Long commit titles are shortened in tester notes"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.126.0",
       "project_type": "basic",

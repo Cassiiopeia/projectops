@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 4.126.0  
-**Last updated:** 2026-11-30T06:03:45Z  
+**Current version:** 4.126.1  
+**Last updated:** 2026-11-30T06:03:53Z  
+
+---
+
+## [4.126.1] - 2026-11-30
+
+**PR:** #1319  
+
+**Bug fixes**
+- Android test and Play Store builds start again on the newest Ubuntu runner
+- Tester notes list only the changes of the branch being built
+- Long commit titles are shortened in tester notes
 
 ---
 
