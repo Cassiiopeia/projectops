@@ -8,6 +8,8 @@ A fully automated GitHub project management template
 
 **Language: this is an open-source repository. Code comments, docstrings, commit messages, issues and rule documents are written in English (this overrides any personal convention of Korean comments). Korean stays only in localization catalogs, Korean docs-site pages and README translations, compatibility strings and historical records.**
 
+**Comments** follow `skills/pro-code-consult/references/conventions.md` §7: the current behavior, a reason the code cannot show, or the meaning of values, in the style of the surrounding file. No issue or PR numbers, history or conversation leftovers in comments; those go in the commit message. `docs/architecture/rules/no-issue-ref-comment.rule` blocks new issue numbers in CI.
+
 ---
 
 ## ⚠️ Working branch rules (agent must read)

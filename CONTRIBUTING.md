@@ -110,7 +110,9 @@ Before you open a PR:
 ## Code conventions
 
 - **Installer (`src/`)**: ES modules, standard library only. Prompts go through `src/ui/`, messages through `src/i18n/`.
-  Comments explain why, not what.
+- **Comments** (all code): say what the code does now or why, in the style of the surrounding file. No issue or PR
+  numbers, no history of how the code changed, no notes from a chat with an AI tool. Put those in the commit message or
+  the PR. CI rejects new issue numbers in comments (`docs/architecture/rules/no-issue-ref-comment.rule`).
 - **Scripts and skills (Python)**: standard library first. A skill CLI prints JSON and takes its input from arguments or
   environment variables, never from heredocs or temporary files.
 - **Workflows**: do not rename or delete a shipped workflow without registering it in `src/core/migrations/registry.js`,
