@@ -21,6 +21,10 @@ from i18n import messages  # noqa: E402
 
 DEFAULT_SECTIONS = ["build", "issue", "changes"]
 DEFAULT_MAX_CHANGES = 20
+# One change line at most this long (paragraph-long commit subjects stay readable)
+MAX_CHANGE_LINE_CHARACTERS = 120
+# Usual issue-branch parents, tried besides the development and default branches
+COMMON_BASE_BRANCHES = ["develop"]
 # Tester notes limit per target: (maximum, unit)
 TARGET_LIMITS = {"firebase": (4000, "char"), "testflight": (4000, "byte")}
 GITHUB_SERVER_URL = "https://github.com"
@@ -86,7 +90,10 @@ def to_change_line(subject: str) -> str:
     for pattern in (_PROJECTOPS_SUBJECT, _CONVENTIONAL_SUBJECT):
         match = pattern.match(text)
         if match:
-            return match.group("content").strip()
+            text = match.group("content").strip()
+            break
+    if len(text) > MAX_CHANGE_LINE_CHARACTERS:
+        text = text[:MAX_CHANGE_LINE_CHARACTERS - 1].rstrip() + "…"
     return text
 
 
@@ -117,13 +124,24 @@ def collect_release_changes(repo_root: str, version: str) -> list[str]:
     return [to_change_line(entry) for entry in items]
 
 
-def pick_base_ref(repo_root: str, branch: str, default_branch: str, development_branch: str) -> str:
-    """Branch to compare with: development branch for issue branches, default branch for the development branch"""
-    candidates = [development_branch, default_branch] if branch not in (development_branch, default_branch) else [default_branch]
-    for candidate in candidates:
-        if candidate != branch and _git(repo_root, "rev-parse", "--verify", "--quiet", f"origin/{candidate}"):
-            return f"origin/{candidate}"
-    return ""
+def pick_base_ref(repo_root: str, commit: str, branch: str, default_branch: str, development_branch: str) -> str:
+    """Nearest parent branch: of develop, the development branch and the default branch on origin, the one fewest
+    commits behind the build commit (version.yml can name a branch the issue branch was not cut from, #1318).
+    Building the default branch itself > "" (the CHANGELOG entry is used)"""
+    if branch == default_branch:
+        return ""
+    candidates = []
+    for name in [*COMMON_BASE_BRANCHES, development_branch, default_branch]:
+        if name == branch or name in candidates:
+            continue
+        if _git(repo_root, "rev-parse", "--verify", "--quiet", f"origin/{name}"):
+            candidates.append(name)
+    counts = {}
+    for name in candidates:
+        count = _git(repo_root, "rev-list", "--count", f"origin/{name}..{commit}")
+        if count.isdigit():
+            counts[name] = int(count)
+    return f"origin/{min(counts, key=counts.get)}" if counts else ""
 
 
 def build_section(context: dict) -> list[str]:
@@ -200,7 +218,7 @@ def command_write(args: argparse.Namespace) -> dict:
     # Change list (branch commits, else the release entry on the default branch)
     changes, heading = [], ""
     if "changes" in options["sections"]:
-        base_ref = pick_base_ref(repo_root, args.branch, args.default_branch, read_development_branch(version_yml_text))
+        base_ref = pick_base_ref(repo_root, args.commit, args.branch, args.default_branch, read_development_branch(version_yml_text))
         if base_ref:
             changes = collect_branch_changes(repo_root, args.commit, base_ref)
             heading = messages.t("test_build_notes.changes", lang, count=len(changes))
