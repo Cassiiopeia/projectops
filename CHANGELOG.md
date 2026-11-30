@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.125.0  
-**Last updated:** 2026-11-30T05:08:45Z  
+**Current version:** 4.126.0  
+**Last updated:** 2026-11-30T06:03:45Z  
+
+---
+
+## [4.126.0] - 2026-11-30
+
+**PR:** #1320  
+
+**New features**
+- GBrain can now be connected to omp, and the connection steps aside once GBrain supports omp itself
 
 ---
 
