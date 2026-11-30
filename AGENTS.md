@@ -80,6 +80,7 @@ No slash-command UI is needed; read the file directly.
 | Attach a repo to GBrain in one command (team brain on a brain server, own brain or repo only); team brain status, repair, teammate access | `pro-gbrain` (optional `projectops-extras` plugin) |
 | Audit or refactor AI-written code, check a diff for stale comments, install coding conventions | `pro-code-consult` |
 | Create, review or improve a skill | `pro-skill-creator` |
+| Not sure which skill applies, or starting work in a repo that uses projectops (routing and shared rules) | `using-projectops` |
 
 ## Installing the skills
 

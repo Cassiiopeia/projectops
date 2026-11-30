@@ -149,6 +149,12 @@ If you run several profiles (`PI_CODING_AGENT_DIR`), settings are per profile bu
 
 ---
 
+## Where to start: `using-projectops`
+
+When you are not sure which Skill to use, point the agent at `using-projectops`. It is an entry Skill that maps requests to Skills and lists the rules every Skill shares (CLI entry point, JSON answers, approval steps, settings file). It is not counted in the Skill totals below.
+
+---
+
 ## Full Skill list (18)
 
 By purpose, they fall into four groups:

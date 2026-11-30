@@ -149,6 +149,12 @@ omp config set marketplace.autoUpdate auto
 
 ---
 
+## 어디서 시작하나요: `using-projectops`
+
+어떤 Skill을 써야 할지 모를 때는 `using-projectops`부터 읽게 하세요. 요청별로 맞는 Skill과 모든 Skill이 함께 지키는 규칙(CLI 진입점, JSON 응답, 승인 단계, 설정 파일 위치)을 한 장에 정리한 시작점 Skill입니다. 아래 Skill 수에는 넣지 않습니다.
+
+---
+
 ## Skill 전체 목록 (18종)
 
 용도에 따라 네 그룹으로 나뉩니다:

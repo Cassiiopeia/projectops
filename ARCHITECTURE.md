@@ -124,6 +124,7 @@ Use the `pro-skill-creator` skill to write the skill itself. Then register it ev
 | 1 | `skills/pro-<name>/SKILL.md` (+ `references/`, `scripts/`) | The skill. Description in English, 300 characters or fewer, saying what it does and when to use it | `scripts/tests/test_skill_docs.py` |
 | 2 | `scripts/projectops_cli.py` | Add the skill to `SKILL_CLIS` **and** raise `RESOLVER_REVISION` by 1. Without the raise, installed entry points keep refusing the new skill with `bad_args` (#1080) | — |
 | 3 | `AGENTS.md` | One row in the skills routing table | `test/options-schema.test.js` |
+| 3a | `skills/using-projectops/SKILL.md` | One row in its "Request > skill" table | — |
 | 4 | `CLAUDE.md` | One row in the skills table and, if users ask for it in words, one row in "Skill routing" | `test/rename-consistency.test.js` |
 | 5 | `README.md` + `docs/i18n/README.{ko,ja,zh-CN}.md` | One row in the skills table of each, and the skill count wherever it appears | `test/rename-consistency.test.js` |
 | 6 | `docs/SKILLS.md` + `docs/en/skills.md`, `docs/README.md` + `docs/en/readme.md` | A `### /pro-<name>` section in both skill guides, and the skill count in both docs READMEs | `test/rename-consistency.test.js` (`docs/SKILLS.md` sections and the counts) |

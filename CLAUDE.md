@@ -210,6 +210,8 @@ claude plugin install projectops@projectops-marketplace --scope user
 
 > Design, planning and implementation are handled by `superpowers` (brainstorming → writing-plans → executing-plans), not by this plugin. The table below (core 18 + extras 7) has no analysis, planning or implementation skills.
 
+> Entry skill: `skills/using-projectops/SKILL.md` maps requests to skills and states the rules every skill shares. It is not counted in the skill totals. When you add or rename a skill, update its routing table too.
+
 | Command | Purpose |
 |--------|------|
 | `review` | Code review |
@@ -266,6 +268,7 @@ Skill call rules available in this project:
 | **Open-source audit, repo consulting, to get on trending, make it more open-source-like, audit all my repos, are the README, labels and license OK?** | `pro-oss-consult` |
 | **Implement a Figma design, build it to the mockup, check it matches the mockup, did it come out as designed, are any shadows missing** | `pro-figma` |
 | **Design and planning (what and why)** | **`superpowers:brainstorming`** |
+| **Not sure which projectops skill applies** | `using-projectops` |
 | **Implementation plan (how)** | **`superpowers:writing-plans`** |
 | **Executing the plan** | **`superpowers:executing-plans`** |
 
