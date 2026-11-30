@@ -91,11 +91,13 @@ function replaceBlock(documentText, blockName, content, documentPath) {
 
 const isCheckMode = process.argv.includes("--check");
 const stalePaths = [];
-// Write only when changed; in check mode record and leave the file alone
+// Write only when changed; in check mode record and leave the file alone.
+// Line endings are ignored: Git for Windows (core.autocrlf) checks files out with CRLF.
+const withLf = (text) => text.replace(/\r\n/g, "\n");
 function syncFile(relativePath, nextText) {
   const absolutePath = join(repositoryRoot, relativePath);
   const currentText = existsSync(absolutePath) ? readFileSync(absolutePath, "utf8") : null;
-  if (currentText === nextText) return;
+  if (currentText !== null && withLf(currentText) === withLf(nextText)) return;
   stalePaths.push(relativePath);
   if (!isCheckMode) writeFileSync(absolutePath, nextText);
 }
