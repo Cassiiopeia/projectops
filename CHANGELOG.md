@@ -1,7 +1,27 @@
 # Changelog
 
-**Current version:** 4.124.0  
-**Last updated:** 2026-11-30T04:11:06Z  
+**Current version:** 4.125.0  
+**Last updated:** 2026-11-30T05:08:45Z  
+
+---
+
+## [4.125.0] - 2026-11-30
+
+**PR:** #1315  
+
+**New features**
+- Code consulting flags issue numbers, chat leftovers and filler phrasing in comments
+- Code scan reports the repo's comment style so new comments match it
+- New using-projectops entry skill that points to the right skill for each request
+- Skill tables and skill counts are generated from one catalog
+
+**Bug fixes**
+- Project type check no longer fails on Windows checkouts with CRLF line endings
+- Purpose comments such as "Used to pick ..." are no longer reported as history
+
+**Documentation**
+- Comment standard rewritten as a short, general rule set that follows each repo's own style
+- Contributor guide explains the comment rule and how to add a skill
 
 ---
 

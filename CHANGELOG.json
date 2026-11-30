@@ -1,14 +1,50 @@
 {
   "metadata": {
-    "lastUpdated": "2026-11-30T04:11:06Z",
-    "currentVersion": "4.124.0",
+    "lastUpdated": "2026-11-30T05:08:45Z",
+    "currentVersion": "4.125.0",
     "projectType": "basic",
-    "totalReleases": 447,
+    "totalReleases": 448,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.125.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-11-30",
+      "pr_number": 1315,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Code consulting flags issue numbers, chat leftovers and filler phrasing in comments\n  * Code scan reports the repo's comment style so new comments match it\n  * New using-projectops entry skill that points to the right skill for each request\n  * Skill tables and skill counts are generated from one catalog\n\n* **Bug fixes**\n  * Project type check no longer fails on Windows checkouts with CRLF line endings\n  * Purpose comments such as \"Used to pick ...\" are no longer reported as history\n\n* **Documentation**\n  * Comment standard rewritten as a short, general rule set that follows each repo's own style\n  * Contributor guide explains the comment rule and how to add a skill",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Code consulting flags issue numbers, chat leftovers and filler phrasing in comments",
+            "Code scan reports the repo's comment style so new comments match it",
+            "New using-projectops entry skill that points to the right skill for each request",
+            "Skill tables and skill counts are generated from one catalog"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Project type check no longer fails on Windows checkouts with CRLF line endings",
+            "Purpose comments such as \"Used to pick ...\" are no longer reported as history"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Comment standard rewritten as a short, general rule set that follows each repo's own style",
+            "Contributor guide explains the comment rule and how to add a skill"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.124.0",
       "project_type": "basic",
