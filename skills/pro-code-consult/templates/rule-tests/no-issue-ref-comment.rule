@@ -1,0 +1,6 @@
+# Issue and PR numbers in comments: keep the reason in the present tense, history lives in commits and PRs (conventions §7.4)
+# Copy to docs/architecture/rules/, adjust paths and extensions, then run `ledger PATH freeze --rule no-issue-ref-comment`
+description=No issue or PR numbers in code comments ("#123", "(#123)")
+paths=
+extensions=.js,.jsx,.mjs,.ts,.tsx,.py,.java,.kt,.dart
+pattern=^[ \t]*(?:#|//|/?\*)[^\n]*(?<![\w&#/])#\d{2,5}\b
