@@ -10,7 +10,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from . import code_smells, naming_smells, scan_report, structure_smells
+from . import code_smells, comment_style, naming_smells, scan_report, structure_smells
 from .origins import SourceInventory
 from .source_files import classify_lines, comment_blocks
 
@@ -30,6 +30,7 @@ def scan_project(root: Path, limit: int, is_including_all: bool = False,
     inventory = SourceInventory(root, is_including_all)
     findings = {category: [] for category in PER_FILE_CATEGORIES}
     cross_file_inputs, files_by_origin, files_by_language = [], {}, {}
+    style = comment_style.CommentStyleCollector()
 
     # Collect per file (path filter applied during collection — so a sub-agent gets only that folder's facts)
     for relative, language, text, origin in inventory.files:
@@ -37,7 +38,7 @@ def scan_project(root: Path, limit: int, is_including_all: bool = False,
             continue
         files_by_origin[origin] = files_by_origin.get(origin, 0) + 1
         files_by_language[language] = files_by_language.get(language, 0) + 1
-        code_lines = _collect_file(relative, language, text, origin, findings)
+        code_lines = _collect_file(relative, language, text, origin, findings, style)
         if origin != "test":
             cross_file_inputs.append((relative, language, code_lines))
 
@@ -56,6 +57,7 @@ def scan_project(root: Path, limit: int, is_including_all: bool = False,
         "excluded": inventory.excluded_summary(),
         "owned_tooling": inventory.owned_tooling,
         **report,
+        "comment_style": style.profile(),
         "summary_text": scan_report.summary_text(files_by_origin, report["counts"], report["test_counts"],
                                                  inventory.excluded_summary(), inventory.not_analyzed_languages),
     }
@@ -71,7 +73,8 @@ def record_metrics(root: Path, summary: dict, rule_counts: dict) -> Path:
     return path
 
 
-def _collect_file(relative: str, language: str, text: str, origin: str, findings: dict) -> list:
+def _collect_file(relative: str, language: str, text: str, origin: str, findings: dict,
+                  style: comment_style.CommentStyleCollector) -> list:
     """Add one file's smells to findings and return its code lines [(number, line)] for cross-file checks"""
     tag = {} if origin == "production" else {"origin": origin}  # only test goes to test_counts (scan_report)
     classified = classify_lines(text, language)
@@ -90,7 +93,10 @@ def _collect_file(relative: str, language: str, text: str, origin: str, findings
         findings["long_functions"].append({"path": relative, **function, **tag})
 
     # Comment blocks: commented-out code separately, licenses skipped, the rest as long blocks tagged with kind
-    for start, length, contents in comment_blocks(classified):
+    blocks = comment_blocks(classified)
+    if origin == "production":
+        style.add(language, blocks)
+    for start, length, contents in blocks:
         block_kind = code_smells.comment_block_kind(start, contents)
         if block_kind == "commented_code":
             findings["commented_out_code"].append({"path": relative, "line": start, "length": length, **tag})
