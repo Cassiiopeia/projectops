@@ -7,7 +7,7 @@
 #   - `@projectops app build` / `@projectops apk build` comment on an issue or PR
 #     (PROJECT-REACT-NATIVE-EXPO-PROJECTOPS-APP-BUILD-TRIGGER > repository_dispatch build-android-app)
 # Not uploaded to a store. The APK is kept as a run artifact for 7 days, and goes to Firebase App Distribution
-# when FIREBASE_SERVICE_ACCOUNT_JSON_BASE64 and FIREBASE_APP_ID are set (tester notes: test_build_notes.py, #1303).
+# when FIREBASE_SERVICE_ACCOUNT_JSON_BASE64 and FIREBASE_APP_ID are set (tester notes: test_build_notes.py).
 #
 # No EAS: `expo prebuild` generates android/ on the runner, Gradle builds it. Only Actions minutes are used.
 # Signing: release keystore if the secrets exist, else the debug key of the generated project.
@@ -239,7 +239,7 @@ jobs:
           echo "app_id=$APP_ID" >> "$GITHUB_OUTPUT"
           echo "apk_path=${APK_PATH#./}" >> "$GITHUB_OUTPUT"
 
-      # Tester notes: one layout for every test build, in the repo language (#1303)
+      # Tester notes: one layout for every test build, in the repo language
       - name: Compose Firebase release notes
         id: firebase_notes
         if: steps.firebase.outputs.available == 'true'

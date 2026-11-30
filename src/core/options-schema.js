@@ -134,7 +134,7 @@ export const VERSION_YML = [
     values: [...CHANGELOG_PROVIDERS], default: "commit",
     description: "Release note generator. 'commit' is free and always works; AI keys are picked up automatically when registered as secrets.", edit: "by hand" },
   { path: "metadata.template.options.changelog.base_url", parserKey: "changelogBaseUrl", type: "string", description: "Only for provider ollama.", edit: "by hand" },
-  // Read by .github/scripts/test_build_notes.py, not by the wizard: kept verbatim on updates like issue_helper (#1303)
+  // Read by .github/scripts/test_build_notes.py, not by the wizard: kept verbatim on updates like issue_helper
   { path: "metadata.template.options.test_build_notes", type: "map",
     description: "Tester notes of Firebase App Distribution and TestFlight test builds: sections (build, issue, changes; order kept) and max_changes (default 20).",
     edit: "by hand" },

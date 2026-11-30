@@ -541,7 +541,7 @@ jobs:
             fi
           fi
 
-      # Tester notes: one layout for every test build, in the repo language (#1303, #769).
+      # Tester notes: one layout for every test build, in the repo language.
       # Script: default branch copy (CI_SCRIPTS_DIR), else the branch's own; if neither runs, a fixed English header.
       # The build number is decided at archive time, so it is not written here (TestFlight shows the number itself)
       - name: Create release notes

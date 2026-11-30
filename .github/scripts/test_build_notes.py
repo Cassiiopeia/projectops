@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tester notes for every test build (#1303): sections build > issue > changes, one layout, stdlib only.
+"""Tester notes for every test build: sections build > issue > changes, one layout, stdlib only.
 
 Option: version.yml options.test_build_notes (sections, max_changes). Limits: firebase 4000 chars, testflight 4000 bytes.
 Never exits non-zero, so notes never fail a build.
@@ -126,7 +126,7 @@ def collect_release_changes(repo_root: str, version: str) -> list[str]:
 
 def pick_base_ref(repo_root: str, commit: str, branch: str, default_branch: str, development_branch: str) -> str:
     """Nearest parent branch: of develop, the development branch and the default branch on origin, the one fewest
-    commits behind the build commit (version.yml can name a branch the issue branch was not cut from, #1318).
+    commits behind the build commit (version.yml can name a branch the issue branch was not cut from).
     Building the default branch itself > "" (the CHANGELOG entry is used)"""
     if branch == default_branch:
         return ""
