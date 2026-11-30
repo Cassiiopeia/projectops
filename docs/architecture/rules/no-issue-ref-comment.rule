@@ -1,0 +1,5 @@
+# Issue and PR numbers in comments: keep the reason in the present tense, history lives in commits and PRs (conventions §7.4)
+description=No issue or PR numbers in code comments ("#123", "(#123)")
+paths=src/,scripts/,skills/,plugins/,.github/scripts/
+extensions=.js,.mjs,.py
+pattern=^[ \t]*(?:#|//|/?\*)[^\n]*(?<![\w&#/])#\d{2,5}\b
