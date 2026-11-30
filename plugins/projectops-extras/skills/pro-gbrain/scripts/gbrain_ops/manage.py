@@ -57,9 +57,55 @@ def doctor(args):
 def _harness_inventory(adapter, args) -> dict:
     """Official harness: setup preview. Bridge: its status, plus official_available once GBrain wires it itself"""
     if adapter.official:
-        return runtime.run(["setup", adapter.name, "--dry-run", "--json"], args)
+        env, _ = runtime.environment(args)
+        preview = runtime.run(["setup", adapter.name, "--dry-run", "--json", *runtime.setup_launcher_arguments(env)], args)
+        if runtime.is_launcher_unresolved(preview):
+            return _wiring_without_setup(adapter.name, env)
+        return preview
     support = harnesses.official_support(adapter, args)
     return {**adapter.status(args), "official_available": support["supported"], "official_name": support["name"]}
+
+
+def _wiring_without_setup(target: str, env: dict) -> dict:
+    """setup cannot preview on this host: report the MCP entry (and Claude Code hooks) as written in the harness config"""
+    if target == "claude-code":
+        config_dir = env.get(claude_profiles.CONFIG_DIR_ENV)
+        profile = claude_profiles.profile_for_folder(config_dir) if config_dir else claude_profiles.current_profile()
+        entry = profile_wiring.personal_entry(profile)
+        wiring = {"config": str(profile.user_config_file), "hook_events": sorted(claude_profiles.gbrain_hooks(profile))}
+    else:
+        codex_home = Path(env.get("CODEX_HOME") or common.home() / ".codex")
+        entry = _codex_mcp_entry(codex_home / "config.toml")
+        wiring = {"config": str(codex_home / "config.toml")}
+    result = _launcher_unresolved(target, runtime.executable(env))
+    if not entry:
+        return {**result, "wiring": {**wiring, "mcp_entry": None}}
+    described = claude_profiles.describe_entry(entry)
+    brain = {"kind": "hosted" if profile_wiring.is_hosted(entry) else "local", **described}
+    return {**result, "ok": True, "wiring": {**wiring, "mcp_entry": described},
+            "result": {"target": {"brain": brain}, "steps": []},
+            "summary": "wired (MCP entry found in the harness config); gbrain setup cannot preview on this host", "next": None}
+
+
+def _codex_mcp_entry(config_file: Path) -> dict | None:
+    """[mcp_servers.gbrain] of the Codex config.toml; None when absent or unreadable"""
+    try:
+        import tomllib
+        data = tomllib.loads(config_file.read_text(encoding="utf-8"))
+    except (ImportError, OSError, ValueError):
+        return None
+    entry = (data.get("mcp_servers") or {}).get(profile_wiring.PERSONAL_MCP_NAME)
+    return entry if isinstance(entry, dict) else None
+
+
+def _launcher_unresolved(target: str, launcher: str | None) -> dict:
+    """gbrain setup refused the launcher: manual stdio registration with the native path"""
+    serve = f'"{launcher or "gbrain"}" serve --surface starter --advertise verbs'
+    manual = (f"claude mcp add --scope user gbrain -- {serve}" if target == "claude-code"
+              else f'add [mcp_servers.gbrain] command = "{launcher or "gbrain"}", '
+                   'args = ["serve", "--surface", "starter", "--advertise", "verbs"] to the Codex config.toml')
+    return {"ok": False, "code": "harness_launcher_unresolved", "launcher": launcher,
+            "summary": "gbrain setup cannot resolve its launcher on this host", "next": manual}
 
 
 def _hosted_preview(preview: dict) -> dict:
@@ -106,6 +152,8 @@ def detect_existing_runners() -> list[dict]:
 def _harness_needs_setup(preview: dict | None) -> bool:
     """setup --dry-run or bridge status > True when wiring would write something; unknown shapes > False"""
     preview = preview or {}
+    if preview.get("code") == "harness_launcher_unresolved":
+        return not (preview.get("wiring") or {}).get("mcp_entry")
     if preview.get("code") == "bridge_status":
         return preview.get("official_available") or any(
             step.get("step") in ("add_mcp_entry", "write_extension")
@@ -230,24 +278,17 @@ def _run_setup(args, env: dict) -> dict:
     """gbrain setup for one harness with this environment (CLAUDE_CONFIG_DIR picks the profile): preview, then apply"""
     target = args.harness
     argv = ["setup", target, "--json", "--shape", "none", "--no-providers"]
-    launcher = runtime.executable(env)
-    if launcher:
-        # Windows hosts cannot resolve an absolute launcher on their own (setup exits 2)
-        argv += ["--gbrain-bin", launcher]
+    # GUI hosts inherit no PATH, so setup needs the launcher spelled out
+    argv += runtime.setup_launcher_arguments(env)
     argv += ["--capture" if args.capture else "--no-capture"]
     if args.no_hooks:
         argv.append("--no-hooks")
     if args.source:
         argv += ["--source", args.source]
     preview = runtime.run([*argv, "--dry-run"], args, env=env)
-    if not preview["ok"] and "absolute gbrain launcher" in (preview.get("diagnostics") or ""):
-        # GBrain 0.60 setup rejects every launcher on Windows; register the stdio server by hand instead
-        serve = f'"{launcher or "gbrain"}" serve --surface starter --advertise verbs'
-        manual = (f"claude mcp add --scope user gbrain -- {serve}" if target == "claude-code"
-                  else f'add [mcp_servers.gbrain] command = "{launcher or "gbrain"}", '
-                       'args = ["serve", "--surface", "starter", "--advertise", "verbs"] to the Codex config.toml')
-        return {"ok": False, "code": "harness_launcher_unresolved", "launcher": launcher,
-                "summary": "gbrain setup cannot resolve its launcher on this host", "next": manual}
+    if runtime.is_launcher_unresolved(preview):
+        # Launcher still refused (even in MSYS form on Windows): register the stdio server by hand instead
+        return _launcher_unresolved(target, runtime.executable(env))
     if not preview["ok"] or not args.apply:
         return {**preview, "code": "plan" if preview["ok"] else preview["code"], "next": "review target; repeat with --apply --yes"}
     result = runtime.plan_or_run(argv, args, effects=[f"wire {target} MCP, selected hooks and instructions"], env=env)

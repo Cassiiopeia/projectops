@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import ntpath
 import os
 import re
 import shutil
@@ -15,6 +16,30 @@ def executable(env: dict | None = None) -> str | None:
     env = env or common.gbrain_environment()
     explicit = env.get("PRO_BRAIN_GBRAIN")
     return shutil.which(explicit or "gbrain", path=env.get("PATH"))
+
+
+# stderr of gbrain setup when it rejects --gbrain-bin (or finds none)
+LAUNCHER_UNRESOLVED_TEXT = "absolute gbrain launcher"
+
+
+def to_msys_path(path: str) -> str:
+    """Windows drive path > MSYS form (C:\\a\\b > /c/a/b); other paths unchanged"""
+    drive, rest = ntpath.splitdrive(path)
+    if len(drive) != 2 or drive[1] != ":":
+        return path
+    return "/" + drive[0].lower() + rest.replace("\\", "/")
+
+
+def setup_launcher_arguments(env: dict) -> list[str]:
+    """--gbrain-bin for gbrain setup; setup accepts only launchers starting with "/", so Windows gets the MSYS form"""
+    launcher = executable(env)
+    if not launcher:
+        return []
+    return ["--gbrain-bin", to_msys_path(launcher) if os.name == "nt" else launcher]
+
+
+def is_launcher_unresolved(result: dict) -> bool:
+    return not result.get("ok") and LAUNCHER_UNRESOLVED_TEXT in (result.get("diagnostics") or "") + (result.get("output") or "")
 
 
 def redact(value, secrets=()):
