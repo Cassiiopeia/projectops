@@ -57,10 +57,11 @@ Rules that apply everywhere:
 Skill bodies live at `skills/{name}/SKILL.md`. If one applies, read it and follow it before you act.
 No slash-command UI is needed; read the file directly.
 
+<!-- generated: skill-catalog:routing -->
 | Intent | Skill |
 |--------|-------|
-| Commit with the issue number filled in | `pro-commit` |
 | Create or manage GitHub issues, PRs, comments, labels, secrets, Actions logs | `pro-github` |
+| Commit with the issue number filled in | `pro-commit` |
 | Open the release PR from develop to main, retrigger automerge | `pro-changelog-deploy` |
 | Write the implementation report for an issue or PR | `pro-report` |
 | Review code | `pro-review` |
@@ -75,12 +76,17 @@ No slash-command UI is needed; read the file directly.
 | Generate QA test cases | `pro-testcase` |
 | Create a git worktree for an issue | `pro-init-worktree` |
 | Run commands on a remote server over SSH | `pro-ssh` |
+| Audit or refactor AI-written code, check comments and names before committing, install coding conventions | `pro-code-consult` |
+| Create, review or improve a skill | `pro-skill-creator` |
 | Expose a Synology service on a domain | `pro-synology-expose` (optional `projectops-extras` plugin) |
+| Report a suspected projectops skill bug from any session | `pro-skill-bug` (optional `projectops-extras` plugin) |
+| Find and clear reclaimable disk space safely | `pro-disk-cleanup` (optional `projectops-extras` plugin) |
+| Give one link to open Orca or Paseo on this computer from outside | `pro-remote-link` (optional `projectops-extras` plugin) |
+| Start, align or look up a project with the owner's project standard | `pro-project-blueprint` (optional `projectops-extras` plugin) |
 | Keep decisions, reasons and cautions (per issue, change set or merge) as knowledge notes in the repo for a team brain; list merged work with no note | `pro-brain` (optional `projectops-extras` plugin) |
 | Attach a repo to GBrain in one command (team brain on a brain server, own brain or repo only); team brain status, repair, teammate access | `pro-gbrain` (optional `projectops-extras` plugin) |
-| Audit or refactor AI-written code, check a diff for stale comments, install coding conventions | `pro-code-consult` |
-| Create, review or improve a skill | `pro-skill-creator` |
 | Not sure which skill applies, or starting work in a repo that uses projectops (routing and shared rules) | `using-projectops` |
+<!-- /generated -->
 
 ## Installing the skills
 

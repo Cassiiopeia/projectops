@@ -117,21 +117,19 @@ See [`docs/TRANSLATING.md`](docs/TRANSLATING.md). Three places hold the language
 
 ## How to add a skill
 
-Use the `pro-skill-creator` skill to write the skill itself. Then register it everywhere below. This list comes from the commits that added `pro-image` and `pro-presentation`; the guard checks catch most misses, but only after they fail.
+Use the `pro-skill-creator` skill to write the skill itself. Then add one catalog entry and run the generator; the rest of the list is the hand-written part. The guard checks catch most misses, but only after they fail.
 
 | # | File | What to change | Caught by |
 |---|---|---|---|
 | 1 | `skills/pro-<name>/SKILL.md` (+ `references/`, `scripts/`) | The skill. Description in English, 300 characters or fewer, saying what it does and when to use it | `scripts/tests/test_skill_docs.py` |
-| 2 | `scripts/projectops_cli.py` | Add the skill to `SKILL_CLIS` **and** raise `RESOLVER_REVISION` by 1. Without the raise, installed entry points keep refusing the new skill with `bad_args` (#1080) | — |
-| 3 | `AGENTS.md` | One row in the skills routing table | `test/options-schema.test.js` |
-| 3a | `skills/using-projectops/SKILL.md` | One row in its "Request > skill" table | — |
+| 2 | `scripts/skill-catalog.json`, then `node scripts/build_skill_catalog.mjs` | One entry (`name`, `plugin`: `core` or `extras`, `intent`: one line on when to use it). The generator rewrites the routing tables in `AGENTS.md` and `skills/using-projectops/SKILL.md` and every skill count (READMEs in 4 languages, both skill guides and docs READMEs, `CLAUDE.md`, the three plugin manifests) | `test/options-schema.test.js` (`--check`) |
+| 3 | `scripts/projectops_cli.py` | Add the skill to `SKILL_CLIS` **and** raise `RESOLVER_REVISION` by 1. Without the raise, installed entry points keep refusing the new skill with `bad_args` | — |
 | 4 | `CLAUDE.md` | One row in the skills table and, if users ask for it in words, one row in "Skill routing" | `test/rename-consistency.test.js` |
-| 5 | `README.md` + `docs/i18n/README.{ko,ja,zh-CN}.md` | One row in the skills table of each, and the skill count wherever it appears | `test/rename-consistency.test.js` |
-| 6 | `docs/SKILLS.md` + `docs/en/skills.md`, `docs/README.md` + `docs/en/readme.md` | A `### /pro-<name>` section in both skill guides, and the skill count in both docs READMEs | `test/rename-consistency.test.js` (`docs/SKILLS.md` sections and the counts) |
-| 7 | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.codex-plugin/plugin.json` | The skill count in the description | `test/rename-consistency.test.js` |
-| 8 | `scripts/common/paths.py` `DOCUMENT_SKILLS` | Only if the skill saves documents under the output folder | — |
-| 9 | `skills/config.json.example` + `skills/references/config-rules.md` | Only if the skill has settings. A secret goes in the credential store and the section holds only its name (`config-rules.md` §9, `scripts/common/credentials.py`) | — |
-| 10 | `scripts/tests/korean_line_budget.json` | Only to lower counts. English skill text must not add Korean lines | `scripts/tests/test_korean_line_budget.py` |
+| 5 | `README.md` + `docs/i18n/README.{ko,ja,zh-CN}.md` | One row in the skills table of each | `test/rename-consistency.test.js` (`README.md`) |
+| 6 | `docs/SKILLS.md` + `docs/en/skills.md` | A `### /pro-<name>` section in both skill guides | `test/rename-consistency.test.js` |
+| 7 | `scripts/common/paths.py` `DOCUMENT_SKILLS` | Only if the skill saves documents under the output folder | — |
+| 8 | `skills/config.json.example` + `skills/references/config-rules.md` | Only if the skill has settings. A secret goes in the credential store and the section holds only its name (`config-rules.md` §9, `scripts/common/credentials.py`) | — |
+| 9 | `scripts/tests/korean_line_budget.json` | Only to lower counts. English skill text must not add Korean lines | `scripts/tests/test_korean_line_budget.py` |
 
 New files are counted by the guard checks only once git tracks them: run `git add -N <new files>` before `npm test` and `python3 -m pytest scripts/tests/`.
 

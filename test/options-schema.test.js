@@ -228,6 +228,11 @@ test("generated project type copies and doc blocks are current", () => {
   execFileSync("node", ["scripts/build_project_types.mjs", "--check"], { encoding: "utf8", stdio: "pipe" });
 });
 
+test("generated skill routing tables and skill counts are current", () => {
+  // Throws (exit 1) when a skill folder has no catalog entry, or a routing table or count phrase is stale
+  execFileSync("node", ["scripts/build_skill_catalog.mjs", "--check"], { encoding: "utf8", stdio: "pipe" });
+});
+
 test("every registry version handler exists in version_manager.py", () => {
   // Handler table keys, read as text so the check stays in Node: "name": VersionFormat(... / "name": sync_...
   const versionManagerText = readFileSync(".github/scripts/version_manager.py", "utf8");

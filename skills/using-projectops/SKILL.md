@@ -24,29 +24,37 @@ When two rows match, the more specific one wins; GitHub work always goes through
 
 ## Request > skill
 
+<!-- generated: skill-catalog:routing -->
 | Request | Skill |
 |---|---|
-| Any GitHub issue, PR, comment, label, assignee, Actions log or secret; "make an issue", "close the issue" | `pro-github` |
-| Commit with the issue number in the message | `pro-commit` (only if the repo uses the projectops commit format) |
+| Create or manage GitHub issues, PRs, comments, labels, secrets, Actions logs | `pro-github` |
+| Commit with the issue number filled in | `pro-commit` |
+| Open the release PR from develop to main, retrigger automerge | `pro-changelog-deploy` |
 | Write the implementation report for an issue or PR | `pro-report` |
-| Deploy: release PR from the development branch to the default branch, retrigger automerge | `pro-changelog-deploy` |
-| Review code or a diff | `pro-review` |
-| Audit or refactor AI-written code, check comments and names before committing, install coding conventions | `pro-code-consult` |
-| Create a git worktree for an issue | `pro-init-worktree` |
-| Write QA test cases (documents only) | `pro-testcase` |
-| Actually run the app, web or server end to end and look for bugs | `pro-agent-test` |
-| Launch and capture an emulator, simulator, browser or server | `pro-launch` |
-| Drive an installer, OS dialog or desktop app on this computer's screen | `pro-desktop-control` |
+| Review code | `pro-review` |
+| Run the app / server / browser and look for bugs end to end | `pro-agent-test` |
+| Launch an emulator, simulator, browser or server and capture it | `pro-launch` |
+| Drive an installer wizard, OS dialog or desktop app on this computer's screen (not a web page or emulator) | `pro-desktop-control` |
+| Compare an implementation with a Figma design | `pro-figma` |
 | Show UI mockups to compare and pick, or request a design | `pro-ui-design` |
-| Implement or compare against a Figma design | `pro-figma` |
-| Make an image asset in the project's style | `pro-image` |
-| Build or rehearse a presentation | `pro-presentation` |
-| Audit a repository as an open source project | `pro-oss-consult` |
+| Make an image asset (background, character, icon, illustration, item) in the project's own style, or compare styles | `pro-image` |
+| Prepare a talk: build or import the deck as HTML, rehearse it slide by slide, export PDF and editable PPT | `pro-presentation` |
+| Diagnose a repository as an open source project | `pro-oss-consult` |
+| Generate QA test cases | `pro-testcase` |
+| Create a git worktree for an issue | `pro-init-worktree` |
 | Run commands on a remote server over SSH | `pro-ssh` |
+| Audit or refactor AI-written code, check comments and names before committing, install coding conventions | `pro-code-consult` |
 | Create, review or improve a skill | `pro-skill-creator` |
-| Expose a Synology service, report a projectops skill bug, free disk space, remote Orca/Paseo link, project blueprint, knowledge notes, GBrain | `pro-synology-expose`, `pro-skill-bug`, `pro-disk-cleanup`, `pro-remote-link`, `pro-project-blueprint`, `pro-brain`, `pro-gbrain` (optional `projectops-extras` plugin; only when installed) |
+| Expose a Synology service on a domain | `pro-synology-expose` (optional `projectops-extras` plugin) |
+| Report a suspected projectops skill bug from any session | `pro-skill-bug` (optional `projectops-extras` plugin) |
+| Find and clear reclaimable disk space safely | `pro-disk-cleanup` (optional `projectops-extras` plugin) |
+| Give one link to open Orca or Paseo on this computer from outside | `pro-remote-link` (optional `projectops-extras` plugin) |
+| Start, align or look up a project with the owner's project standard | `pro-project-blueprint` (optional `projectops-extras` plugin) |
+| Keep decisions, reasons and cautions (per issue, change set or merge) as knowledge notes in the repo for a team brain; list merged work with no note | `pro-brain` (optional `projectops-extras` plugin) |
+| Attach a repo to GBrain in one command (team brain on a brain server, own brain or repo only); team brain status, repair, teammate access | `pro-gbrain` (optional `projectops-extras` plugin) |
 | Something is broken, find the cause | `superpowers:systematic-debugging` |
-| Design or plan new work | `superpowers:brainstorming`, then `superpowers:writing-plans` |
+| Design or plan new work | `superpowers:brainstorming, then superpowers:writing-plans` |
+<!-- /generated -->
 
 ## What every pro skill shares
 

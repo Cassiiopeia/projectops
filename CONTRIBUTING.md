@@ -115,6 +115,9 @@ Before you open a PR:
   the PR. CI rejects new issue numbers in comments (`docs/architecture/rules/no-issue-ref-comment.rule`).
 - **Scripts and skills (Python)**: standard library first. A skill CLI prints JSON and takes its input from arguments or
   environment variables, never from heredocs or temporary files.
+- **New or renamed skills**: add or change one entry in `scripts/skill-catalog.json` and run
+  `node scripts/build_skill_catalog.mjs`; it rewrites the routing tables and every skill count. The rest of the
+  checklist is in `ARCHITECTURE.md` ("How to add a skill").
 - **Workflows**: do not rename or delete a shipped workflow without registering it in `src/core/migrations/registry.js`,
   otherwise existing installs keep the old file.
 - Files that only make sense in this repository must be excluded from user installs in both

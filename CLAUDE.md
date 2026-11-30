@@ -210,7 +210,7 @@ claude plugin install projectops@projectops-marketplace --scope user
 
 > Design, planning and implementation are handled by `superpowers` (brainstorming → writing-plans → executing-plans), not by this plugin. The table below (core 18 + extras 7) has no analysis, planning or implementation skills.
 
-> Entry skill: `skills/using-projectops/SKILL.md` maps requests to skills and states the rules every skill shares. It is not counted in the skill totals. When you add or rename a skill, update its routing table too.
+> Entry skill: `skills/using-projectops/SKILL.md` maps requests to skills and states the rules every skill shares. It is not counted in the skill totals. Its routing table, the one in `AGENTS.md` and every skill count are generated from `scripts/skill-catalog.json` by `node scripts/build_skill_catalog.mjs`.
 
 | Command | Purpose |
 |--------|------|

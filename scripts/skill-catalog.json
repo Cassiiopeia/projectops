@@ -1,0 +1,34 @@
+{
+  "skills": [
+    { "name": "pro-github", "plugin": "core", "intent": "Create or manage GitHub issues, PRs, comments, labels, secrets, Actions logs" },
+    { "name": "pro-commit", "plugin": "core", "intent": "Commit with the issue number filled in" },
+    { "name": "pro-changelog-deploy", "plugin": "core", "intent": "Open the release PR from develop to main, retrigger automerge" },
+    { "name": "pro-report", "plugin": "core", "intent": "Write the implementation report for an issue or PR" },
+    { "name": "pro-review", "plugin": "core", "intent": "Review code" },
+    { "name": "pro-agent-test", "plugin": "core", "intent": "Run the app / server / browser and look for bugs end to end" },
+    { "name": "pro-launch", "plugin": "core", "intent": "Launch an emulator, simulator, browser or server and capture it" },
+    { "name": "pro-desktop-control", "plugin": "core", "intent": "Drive an installer wizard, OS dialog or desktop app on this computer's screen (not a web page or emulator)" },
+    { "name": "pro-figma", "plugin": "core", "intent": "Compare an implementation with a Figma design" },
+    { "name": "pro-ui-design", "plugin": "core", "intent": "Show UI mockups to compare and pick, or request a design" },
+    { "name": "pro-image", "plugin": "core", "intent": "Make an image asset (background, character, icon, illustration, item) in the project's own style, or compare styles" },
+    { "name": "pro-presentation", "plugin": "core", "intent": "Prepare a talk: build or import the deck as HTML, rehearse it slide by slide, export PDF and editable PPT" },
+    { "name": "pro-oss-consult", "plugin": "core", "intent": "Diagnose a repository as an open source project" },
+    { "name": "pro-testcase", "plugin": "core", "intent": "Generate QA test cases" },
+    { "name": "pro-init-worktree", "plugin": "core", "intent": "Create a git worktree for an issue" },
+    { "name": "pro-ssh", "plugin": "core", "intent": "Run commands on a remote server over SSH" },
+    { "name": "pro-code-consult", "plugin": "core", "intent": "Audit or refactor AI-written code, check comments and names before committing, install coding conventions" },
+    { "name": "pro-skill-creator", "plugin": "core", "intent": "Create, review or improve a skill" },
+    { "name": "pro-synology-expose", "plugin": "extras", "intent": "Expose a Synology service on a domain" },
+    { "name": "pro-skill-bug", "plugin": "extras", "intent": "Report a suspected projectops skill bug from any session" },
+    { "name": "pro-disk-cleanup", "plugin": "extras", "intent": "Find and clear reclaimable disk space safely" },
+    { "name": "pro-remote-link", "plugin": "extras", "intent": "Give one link to open Orca or Paseo on this computer from outside" },
+    { "name": "pro-project-blueprint", "plugin": "extras", "intent": "Start, align or look up a project with the owner's project standard" },
+    { "name": "pro-brain", "plugin": "extras", "intent": "Keep decisions, reasons and cautions (per issue, change set or merge) as knowledge notes in the repo for a team brain; list merged work with no note" },
+    { "name": "pro-gbrain", "plugin": "extras", "intent": "Attach a repo to GBrain in one command (team brain on a brain server, own brain or repo only); team brain status, repair, teammate access" },
+    { "name": "using-projectops", "plugin": "entry", "intent": "Not sure which skill applies, or starting work in a repo that uses projectops (routing and shared rules)" }
+  ],
+  "workflow_rows": [
+    { "intent": "Something is broken, find the cause", "skill": "superpowers:systematic-debugging" },
+    { "intent": "Design or plan new work", "skill": "superpowers:brainstorming, then superpowers:writing-plans" }
+  ]
+}
