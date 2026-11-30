@@ -124,8 +124,11 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             // Keyword detection is lowercase (case-insensitive); the branch name is captured from the original body (case kept)
-            const comment = context.payload.comment.body.toLowerCase();
-            const rawComment = context.payload.comment.body;
+            // Code blocks and `inline code` are not commands: reports and docs quote the command there
+            const rawComment = context.payload.comment.body
+              .replace(/```[\s\S]*?```/g, ' ')
+              .replace(/`[^`\n]*`/g, ' ');
+            const comment = rawComment.toLowerCase();
 
             let buildAndroid = false;
             let buildIos = false;
@@ -364,6 +367,7 @@ jobs:
         uses: actions/github-script@v7
         env:
           BRANCH_NAME: ${{ steps.source_info.outputs.branchName }}
+          CUSTOM_BRANCH: ${{ steps.build_type.outputs.customBranch }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -382,7 +386,25 @@ jobs:
               });
               console.log(`✅ Branch exists: ${branchName}`);
               core.setOutput('exists', 'true');
+              core.setOutput('branchName', branchName);
             } catch (error) {
+              // Guide name missing: the branch may carry the same YYYYMMDD_#N_ with another title slug
+              // (agents keep the issue type tags the guide drops). One remote match is used; none or several stay an error
+              const issueMatch = branchName.match(/^(?:.*\/)?\d{8}_#(\d+)_/);
+              if (error.status === 404 && !(process.env.CUSTOM_BRANCH || '').trim() && issueMatch) {
+                const sameIssuePattern = new RegExp(`^(?:.*/)?\\d{8}_#${issueMatch[1]}_`);
+                const branches = await github.paginate(github.rest.repos.listBranches, {
+                  owner: context.repo.owner, repo: context.repo.repo, per_page: 100
+                });
+                const sameIssue = branches.map((b) => b.name).filter((name) => sameIssuePattern.test(name));
+                if (sameIssue.length === 1) {
+                  console.log(`✅ Guide branch missing, using the issue's branch: ${sameIssue[0]}`);
+                  core.setOutput('exists', 'true');
+                  core.setOutput('branchName', sameIssue[0]);
+                  return;
+                }
+                console.log(`ℹ️ Branches for issue #${issueMatch[1]}: ${sameIssue.join(', ') || 'none'}`);
+              }
               if (error.status === 404) {
                 console.log(`❌ Branch not found: ${branchName}`);
                 core.setOutput('exists', 'false');
@@ -493,7 +515,7 @@ jobs:
         env:
           SOURCE_TYPE: ${{ steps.source_info.outputs.sourceType }}
           SOURCE_NUMBER: ${{ steps.source_info.outputs.sourceNumber }}
-          BRANCH_NAME: ${{ steps.source_info.outputs.branchName }}
+          BRANCH_NAME: ${{ steps.check_branch.outputs.branchName }}
           RELATED_ISSUE_NUMBER: ${{ steps.source_info.outputs.relatedIssueNumber }}
           BUILD_NUMBER: ${{ steps.build_number_calc.outputs.buildNumber }}
         with:
@@ -537,7 +559,7 @@ jobs:
         env:
           SOURCE_TYPE: ${{ steps.source_info.outputs.sourceType }}
           SOURCE_NUMBER: ${{ steps.source_info.outputs.sourceNumber }}
-          BRANCH_NAME: ${{ steps.source_info.outputs.branchName }}
+          BRANCH_NAME: ${{ steps.check_branch.outputs.branchName }}
           RELATED_ISSUE_NUMBER: ${{ steps.source_info.outputs.relatedIssueNumber }}
           BUILD_NUMBER: ${{ steps.build_number_calc.outputs.buildNumber }}
         with:
@@ -577,7 +599,7 @@ jobs:
         if: steps.source_info.outputs.found == 'true' && steps.check_branch.outputs.exists == 'true'
         env:
           BUILD_NUMBER: ${{ steps.build_number_calc.outputs.buildNumber }}
-          BRANCH_NAME: ${{ steps.source_info.outputs.branchName }}
+          BRANCH_NAME: ${{ steps.check_branch.outputs.branchName }}
         run: |
           echo "✅ Build workflows triggered"
           echo "📦 Build number: $BUILD_NUMBER"
