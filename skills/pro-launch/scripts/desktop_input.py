@@ -31,7 +31,7 @@ CLICKABLE_ROLES = {"button", "checkbox", "radiobutton", "menuitem", "hyperlink",
 ACTION_NAMES = ("invoke", "toggle", "select", "expand", "set_value")
 # Do not input if the user moved the mouse more than this (pixels) — trackpad jitter is ignored
 CURSOR_DRIFT_PIXELS = 4
-# Only input arriving this many seconds after our last input counts as the user's — absorbs synthetic-input lag and clock skew (#985)
+# Only input arriving this many seconds after our last input counts as the user's — absorbs synthetic-input lag and clock skew
 USER_INPUT_GRACE_SECONDS = 0.5
 # Windows GetTickCount is 32-bit ms — wraps to 0 about every 49.7 days
 TICK_WRAP_MILLISECONDS = 1 << 32

@@ -38,7 +38,7 @@ def load_commands() -> list[Command]:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="launch_cli",
                                      description="Launch, drive and capture apps, web and servers")
-    # Output shape options (#898) — actually taken out by _pop_output_options before parsing. Listed here for help
+    # Output shape options — actually taken out by _pop_output_options before parsing. Listed here for help
     parser.add_argument("--brief", action="store_true",
                         help="Output only the core keys: ok·code·summary·next·error·known_fix·memory·learn_hint·journal·harness, "
                              "plus the read result (lines·text·stdout·stderr·rows·json)")
@@ -134,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
         return emit_shaped({"ok": False, "code": "bad_args", "error": f"Invalid arguments: {option_error}",
                             "next": "launch_cli.py <subcommand> --help"})
     raw, tail = _split_tail(raw, load_commands())
-    # Empty values ('' — unset $VAR) pass the parser but become odd errors in the action. Attach the offending option to the failure response (#886)
+    # Empty values ('' — unset $VAR) pass the parser but become odd errors in the action. Attach the offending option to the failure response
     INPUT_CTX.clear()
     INPUT_CTX.update(raw=raw, empty_values=empty_value_options(raw))
     err = io.StringIO()
@@ -151,12 +151,12 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as e:
         if e.code in (0, None):
             raise
-        # argparse usage is not echoed: printed before the JSON it hid the did_you_mean hint under `| head` (#1224)
+        # argparse usage is not echoed: printed before the JSON it hid the did_you_mean hint under `| head`
         reason = err.getvalue().strip().splitlines()[-1] if err.getvalue().strip() else ""
         payload = {"ok": False, "code": "bad_args",
                    "error": f"Invalid arguments: {reason}",
                    "next": "launch_cli.py <subcommand> --help"}
-        # What was wrong · similar names · this command's options · example (#886)
+        # What was wrong · similar names · this command's options · example
         diagnosis = diagnose(parser, raw, reason)
         payload.update(diagnosis)
         payload["summary"] = ("Argument error: unknown " + " ".join(diagnosis["unknown"])
@@ -168,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
             payload["next"] = f"Fix the name and call again ({fixes})"
         elif diagnosis.get("example"):
             payload["next"] = f"e.g. {diagnosis['example']}"
-        # PowerShell splits a --json value with non-ASCII text or quotes into several argv items (#1282)
+        # PowerShell splits a --json value with non-ASCII text or quotes into several argv items
         if "--json" in raw and "unrecognized arguments" in reason:
             payload["next"] = ("--json was split into several arguments: save the JSON to a UTF-8 file and pass "
                                "--json-file PATH instead")
@@ -183,11 +183,11 @@ def main(argv: list[str] | None = None) -> int:
     TARGET_CTX.clear()
     try:
         return args.func(args)
-    except subprocess.TimeoutExpired as e:   # a device tool (adb, simctl, ...) hung: not an input error (#1223)
+    except subprocess.TimeoutExpired as e:   # a device tool (adb, simctl, ...) hung: not an input error
         payload = tool_timeout_payload(e)
         attach_known_fix(payload)
         return emit_shaped(payload)
-    except Exception as e:   # so unexpected input never ends in a traceback — the agent reads only JSON (#705)
+    except Exception as e:   # so unexpected input never ends in a traceback — the agent reads only JSON
         payload = {"ok": False, "code": "handler_error", "error": f"{type(e).__name__}: {e}",
                    "next": "Check the input (paths, values) and call again"}
         attach_known_fix(payload)

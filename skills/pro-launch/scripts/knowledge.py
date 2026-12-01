@@ -32,13 +32,13 @@ AREAS = ("ios", "android", "web", "server", "desktop")
 SCOPES = ("repo", "machine")
 MAX_ENTRIES = 30        # cap per scope — lowest-scoring entries are removed first when exceeded
 MAX_HOW = 200           # max characters per entry (keeps one recall to a few hundred tokens)
-MAX_DETAIL = 4000       # max characters of a --detail note — long lessons like history or reasons that do not fit one line (#863)
+MAX_DETAIL = 4000       # max characters of a --detail note — long lessons like history or reasons that do not fit one line
 NOTES_DIR = "notes"     # note location: <memory file folder>/notes/<key>.md
 MAX_KEY = 60
 DEFAULT_LIMIT = 5
 STALE_DAYS = memory.STALE_DAYS
 
-# Forbidden methods memory can never override: moving the host mouse to click screen coordinates (#640).
+# Forbidden methods memory can never override: moving the host mouse to click screen coordinates.
 # Blocked on both save and recall — must also be filtered when it comes from hand-edited or old files.
 FORBIDDEN = re.compile(
     r"(?i)\bcliclick\b|\bxdotool\b|CGEvent|System\s*Events.*(click|keystroke)|osascript.*click")
@@ -73,7 +73,7 @@ def load(path: Path) -> list[dict]:
                    "last_seen": str(r.get("last_seen") or "")}
             if r.get("detail"):
                 row["detail"] = str(r["detail"])
-            # Version at record time · superseded marker (#932)
+            # Version at record time · superseded marker
             for extra in ("plugin_version", "superseded_by", "superseded_reason"):
                 if r.get(extra):
                     row[extra] = str(r[extra])
@@ -252,12 +252,12 @@ def area_summary(paths: dict[str, Path]) -> dict[str, dict]:
     return summary
 
 
-# ── Dedup · scope promotion · exposure log (#833) ──────────────────────────────
+# ── Dedup · scope promotion · exposure log ──────────────────────────────
 #
 # The same knowledge piled up per repo under different keys (observed: ASC iframe sign-in in 4 places). Repo-independent
 # knowledge must live in one place at this-computer scope (_machine) so other repos can use it right away.
 
-# Similarity and exposure-cap rules must match pro-agent-test note, so common/memory.py is the single source (#837).
+# Similarity and exposure-cap rules must match pro-agent-test note, so common/memory.py is the single source.
 # Keep this module's public names (SIMILAR·RELATED·overlap·similar …) — launch_cli and tests use them.
 SIMILAR = memory.SIMILAR
 RELATED = memory.RELATED

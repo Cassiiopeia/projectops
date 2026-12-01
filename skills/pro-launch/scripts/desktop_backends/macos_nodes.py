@@ -12,12 +12,12 @@ DIALOG_SUBROLES = ("AXSystemDialog", "AXDialog")
 NOTIFICATION_SUBROLES = ("AXNotificationCenterBanner", "AXNotificationCenterAlert")
 # Menu bar row height (points) — floating windows in this row are menu bar icons
 MENU_BAR_HEIGHT_POINTS = 40
-# Owners of secure windows (password · admin rights · login screen): person-only, except a keychain prompt by flag (#1226)
+# Owners of secure windows (password · admin rights · login screen): person-only, except a keychain prompt by flag
 SECURITY_AGENT_OWNER = "SecurityAgent"
 LOGIN_WINDOW_OWNER = "loginwindow"
 SECURE_OWNERS = (SECURITY_AGENT_OWNER, LOGIN_WINDOW_OWNER)
 
-# Secure prompt kinds — only KEYCHAIN can be unlocked, by --allow-keychain-prompt (#1226)
+# Secure prompt kinds — only KEYCHAIN can be unlocked, by --allow-keychain-prompt
 SECURE_PROMPT_KEYCHAIN = "keychain"
 SECURE_PROMPT_ADMIN = "admin_auth"
 SECURE_PROMPT_LOGIN = "login_window"
@@ -224,7 +224,7 @@ def readiness_from(session: dict | None, owners_on_screen: list[str], is_ax_trus
             "permissions": {"accessibility": bool(is_ax_trusted), "screen_recording": bool(is_capture_allowed)}}
 
 
-# ── Secure prompts (#1226) ──
+# ── Secure prompts ──
 
 def _first_word(text: str, words: tuple[str, ...]) -> str | None:
     return next((w for w in words if w in text), None)

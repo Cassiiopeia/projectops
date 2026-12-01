@@ -22,7 +22,7 @@ from typing import Callable
 #   state_online   run(args, state, state_file)   — needs info on the running browser but does not connect
 #   page           run(page, args, state) -> dict — attaches and drives one page. Returns a result dict
 NEEDS = ("nothing", "launch", "state_offline", "state_online", "page")
-# How the action uses the device (#953). The dispatcher checks ownership and records with this value
+# How the action uses the device. The dispatcher checks ownership and records with this value
 #   mutate  changes device or app state — refused without --yes if another session owns it
 #   read    read-only — only a warning if another session owns it
 #   none    does not use the device, or the action judges it itself
@@ -56,7 +56,7 @@ class Action:
     options: tuple[str, ...] | None = None
     # Actions of device-using commands (app) must declare it (DEVICE_USES) — the test catches omissions
     device_use: str | None = None
-    # dest of the option that can also be given as a bare value (e.g. "url" > `web goto http://…`). One per action (#622 · #1149)
+    # dest of the option that can also be given as a bare value (e.g. "url" > `web goto http://…`). One per action
     positional: str | None = None
 
     def __post_init__(self) -> None:
@@ -111,7 +111,7 @@ def discover_actions(package) -> dict[str, Action]:
     return dict(sorted(found.items()))
 
 
-# ── Per-action parsers (#896) ────────────────────────────────────────────────────
+# ── Per-action parsers ────────────────────────────────────────────────────
 #
 # Putting every shared option on one parser shows 30 in `web type --help` and silently accepts options the action does not use.
 # Each action gets a subparser with only the shared options it declares + its own options.

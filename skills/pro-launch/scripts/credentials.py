@@ -152,7 +152,7 @@ def save_credential(name: str, fields: dict, replace: bool = False) -> Path:
         # File exists but cannot be read = broken. Overwriting would wipe all PAT and server info.
         raise CredError("config_unreadable", "Could not read config.json (it may be corrupted). It was not overwritten")
     if "login_policy" in fields:
-        # Policy needs key/value validation and per-key merge > only through its own path (#905)
+        # Policy needs key/value validation and per-key merge > only through its own path
         raise CredError("use_cred_policy", "login_policy is not changed with cred set",
                         next_hint=f"cred policy set --name {name} --key <key> --value <ask|always|never>")
     data = data or {}
@@ -176,7 +176,7 @@ def delete_credential(name: str) -> bool:
     return True
 
 
-# ── Login interstitial policy (#905) ─────────────────────────────────────────
+# ── Login interstitial policy ─────────────────────────────────────────
 # Resolution: account launch.credentials.<name>.login_policy > global launch.login_policy > ask
 # 3 screens: trust device (don't ask again) · stay signed in · prompts like adding a passkey or contact
 LOGIN_POLICY_KEYS = ("trust_device", "keep_signed_in", "skip_nags")

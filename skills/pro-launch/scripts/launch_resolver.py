@@ -22,7 +22,7 @@ from pathlib import Path
 RESOLVER_REVISION = 4
 STABLE_ENTRYPOINT_NAME = "launch_cli.py"
 SCRIPTS_OVERRIDE_ENV = "PROJECTOPS_LAUNCH_SCRIPTS"
-# Overridden Claude Code config folder (e.g. ~/.claude-b) — installs also live under its plugins/cache (#920)
+# Overridden Claude Code config folder (e.g. ~/.claude-b) — installs also live under its plugins/cache
 CLAUDE_CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR"
 # On Windows python3 may be the Microsoft Store stub
 STABLE_ENTRYPOINT_COMMAND = f"{'python' if sys.platform == 'win32' else 'python3'} ~/.projectops/bin/launch_cli.py"

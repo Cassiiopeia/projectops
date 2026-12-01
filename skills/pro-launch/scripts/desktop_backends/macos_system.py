@@ -80,7 +80,7 @@ def frontmost_pid() -> int | None:
         err, pid = AXUIElementGetPid(app, None)
         if err == 0:
             return int(pid)
-    # On macOS 27 system element queries always return -25204 (kAXErrorCannotComplete) — ask per app (#1002)
+    # On macOS 27 system element queries always return -25204 (kAXErrorCannotComplete) — ask per app
     return _frontmost_pid_by_app_attribute()
 
 
