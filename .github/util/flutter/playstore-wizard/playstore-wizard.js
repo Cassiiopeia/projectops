@@ -1289,64 +1289,6 @@ function generateKeystoreCreationCommand() {
 }
 
 // ============================================
-// Step 2: Keytool Command Generation (legacy - kept for compatibility)
-// ============================================
-
-function generateKeytoolCommand() {
-    // Legacy function - no longer used but kept for compatibility
-    // generateKeystoreCreationCommand() is what is actually used
-    showToast(translate('step2.useGenerateButton'));
-    generateKeystoreCreationCommand();
-    return;
-    
-    // The code below is unused (kept for compatibility)
-    const alias = getInputValue('keyAlias') || 'release-key';
-    const storePass = getInputValue('storePassword') || 'changeit';
-    const keyPass = getInputValue('keyPassword') || storePass;
-    
-    // Handle the validity period (from state or from the input field)
-    let validity = state.validityDays || getInputValue('validityDays') || '99999';
-    if (validity === 'custom') {
-        // Use the custom value
-        const customValidity = getInputValue('validityDaysCustom');
-        if (customValidity && parseInt(customValidity) > 0) {
-            validity = customValidity;
-        } else {
-            validity = '99999'; // fall back to the default
-        }
-    }
-
-    const cn = getInputValue('certCN') || 'Unknown';
-    const o = getInputValue('certO') || 'Unknown';
-    const l = getInputValue('certL') || 'Unknown';
-    const c = getInputValue('certC') || 'KR';
-
-    state.keyAlias = alias;
-    state.storePassword = storePass;
-    state.keyPassword = keyPass;
-    state.certCN = cn;
-    state.certO = o;
-    state.certL = l;
-    state.certC = c;
-
-    const dname = `CN=${cn}, O=${o}, L=${l}, C=${c}`;
-
-    const command = `keytool -genkey -v \\
-  -keystore release-key.jks \\
-  -keyalg RSA \\
-  -keysize 2048 \\
-  -validity ${validity} \\
-  -alias ${alias} \\
-  -storepass "${storePass}" \\
-  -keypass "${keyPass}" \\
-  -dname "${dname}"`;
-
-    setElementText('keytoolCommandText', command);
-    document.getElementById('keytoolCommand').classList.remove('hidden');
-    saveState();
-}
-
-// ============================================
 // Step 4: Fastlane Content Generation
 // ============================================
 
