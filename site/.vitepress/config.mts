@@ -101,7 +101,10 @@ const SECTIONS = [
   {
     en: 'Agent Skills',
     ko: 'Skills',
-    pages: [{ slug: 'skills', en: 'Skills guide', ko: 'Agent Skills 가이드' }],
+    pages: [
+      { slug: 'skills', en: 'Skills guide', ko: 'Agent Skills 가이드' },
+      { slug: 'harness-patterns', en: 'Harness patterns', ko: '하네스 패턴' },
+    ],
   },
   {
     en: 'Workflows',
@@ -253,7 +256,6 @@ export default defineConfig({
     'suh-template/**',
     'i18n/**',
     'architecture/**',
-    'HARNESS-PATTERNS.md',
     'recording/**',
   ],
   cleanUrls: true,
