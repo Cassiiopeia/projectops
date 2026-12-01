@@ -57,7 +57,7 @@ def update_issue(
     if state_reason is not None:
         payload["state_reason"] = state_reason
     if labels is not None:
-        # PATCH creates missing labels, so first replace them with an alias name that exists in the repo (#776)
+        # PATCH creates missing labels, so first replace them with an alias name that exists in the repo
         labels = client.resolve_label_aliases(labels, client.list_labels(owner, repo, pat))
         payload["labels"] = labels
     if assignees is not None:
@@ -122,7 +122,7 @@ def add_comment(
             pat,
         )
     except (GitHubAPIError, urllib.error.URLError, TimeoutError, ConnectionError) as error:
-        # Resending a POST would duplicate it, so instead of retrying, check whether it was posted despite the failure response (#941)
+        # Resending a POST would duplicate it, so instead of retrying, check whether it was posted despite the failure response
         posted = _find_just_posted_comment(owner, repo, issue_number, body, pat) \
             if is_transient_error(error) else None
         if posted is None:

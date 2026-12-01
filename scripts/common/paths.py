@@ -57,7 +57,7 @@ def build_output_path(
 
 
 # ===================================================================
-# Output path resolution (#525): single Layer 1 implementation
+# Output path resolution: single Layer 1 implementation
 # ===================================================================
 # This function is the only implementation; every skill CLI (report, review, etc.) calls it,
 # so output file names cannot diverge between skills.
@@ -108,7 +108,7 @@ def _join_output_root(project_root: Union[str, Path], configured: str) -> Path:
 
 
 # ===================================================================
-# Untracked outputs (#621): evidence must not pile up in the repository
+# Untracked outputs: evidence must not pile up in the repository
 # ===================================================================
 # Skill outputs come in two kinds. Mixing them makes one side wrong.
 #
@@ -117,22 +117,22 @@ def _join_output_root(project_root: Union[str, Path], configured: str) -> Path:
 #   Evidence — screenshots, screen dumps, renders, diff images. Regenerated and heavy.
 #           **Must not be tracked.** Measured: one repo's agent-test was 9.3MB.
 #
-# Each folder carries its own ignore rule (same approach as #561); touching the repo root
+# Each folder carries its own ignore rule; touching the repo root
 # .gitignore conflicts with rules from other sessions and tools.
 #
 # **When you add a new output skill, put it in the set below.** If missed, evidence
 # starts getting committed silently, and by the time anyone notices it is already in history.
 EVIDENCE_SKILLS = frozenset({
     "agent-test",     # screenshots · device logs
-    # Dumps, mockup exports, app renders, diff images. Renamed figma-verify → figma in #854.
+    # Dumps, mockup exports, app renders, diff images. Renamed from figma-verify.
     # Old figma-verify/ folders are left alone: evidence is rebuilt every round so nothing re-reads it,
     # and it carries its own .gitignore so it is never committed. Hence no read fallback.
     "figma",
-    "launch",         # app·web captures · http responses (#629)
-    "ui-design",   # request boards · per-state captures (#634)
+    "launch",         # app·web captures · http responses
+    "ui-design",   # request boards · per-state captures
 })
 
-# Removed skills (note·analyze·plan·implement·design-analyze·refactor-analyze·ppt·troubleshoot·pr) were dropped (#822).
+# Removed skills (note·analyze·plan·implement·design-analyze·refactor-analyze·ppt·troubleshoot·pr) were dropped.
 # If kept, output folders would still be created under nonexistent skill names.
 DOCUMENT_SKILLS = frozenset({
     "issue", "oss-consult", "presentation", "report", "review", "testcase",
@@ -198,7 +198,7 @@ def resolve_output_path(skill_id: str, forced_title: Optional[str] = None,
     import subprocess
     from datetime import date
 
-    # Only registered skills are accepted. Blocks values like `../../escape` from leaving the output root (#713)
+    # Only registered skills are accepted. Blocks values like `../../escape` from leaving the output root
     if skill_id not in EVIDENCE_SKILLS and skill_id not in DOCUMENT_SKILLS:
         return {
             "ok": False,

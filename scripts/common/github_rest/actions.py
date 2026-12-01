@@ -95,7 +95,7 @@ def get_job_log(
         "lines": [l[:300] for l in matched[-tail:]],
     }
     if save_to:
-        # Full log goes to a file: not all of it fits in the response, but it can be grepped later (#939)
+        # Full log goes to a file: not all of it fits in the response, but it can be grepped later
         from pathlib import Path
         Path(save_to).write_text(text, encoding="utf-8")
         result["saved_to"] = save_to
@@ -152,7 +152,7 @@ def list_failed_runs(owner: str, repo: str, pat: str, limit: int = 10) -> list[d
     return [client._run_summary(r) for r in data.get("workflow_runs", [])]
 
 
-# Events that still find a PR's runs after its head SHA changed (RELEASE runs on an old SHA, #970)
+# Events that still find a PR's runs after its head SHA changed (RELEASE runs on an old SHA)
 _PR_RUN_EVENTS = ("pull_request", "pull_request_target")
 
 
@@ -216,7 +216,7 @@ def resolve_branch_runs(owner: str, repo: str, branch: str, pat: str, limit: int
     return [client._run_summary(r) for r in data.get("workflow_runs", [])]
 
 
-# ── Run, rerun and wait for workflows (#939) ──
+# ── Run, rerun and wait for workflows ─────────
 
 # wait polling interval (seconds)
 _RUN_POLL_SECONDS = 10

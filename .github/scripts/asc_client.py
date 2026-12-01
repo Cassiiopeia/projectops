@@ -29,7 +29,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-# AscError text reaches PR comments as a reason, so it follows the repo language (#769). Warning logs are English
+# AscError text reaches PR comments as a reason, so it follows the repo language. Warning logs are English
 from i18n.messages import t as message  # noqa: E402
 
 BASE_URL = "https://api.appstoreconnect.apple.com"

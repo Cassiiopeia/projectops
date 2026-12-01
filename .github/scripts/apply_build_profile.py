@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ===================================================================
-# apply_build_profile.py — applies a build profile to both layers together (#603)
+# apply_build_profile.py — applies a build profile to both layers together
 # ===================================================================
 #
 # Cross-platform (Windows/macOS/Linux), standard library only — no PyYAML/jq.
@@ -98,7 +98,7 @@ def read_env_lines(env_file: Path):
         fail(f"No .env file: {env_file}")
     # Do not crash on non-ASCII values — do not rely on the runner locale.
     # Reading with replace and writing back permanently turns the original bytes into U+FFFD,
-    # so read with surrogateescape and restore the same bytes on write (#693).
+    # so read with surrogateescape and restore the same bytes on write.
     return env_file.read_text(encoding="utf-8", errors="surrogateescape").splitlines()
 
 
@@ -196,7 +196,7 @@ def define_tokens(dart_define: dict):
 
 
 def build_flags(dart_define: dict) -> str:
-    # The workflow drops this into a shell command line as is, so quote spaces and metacharacters (#693)
+    # The workflow drops this into a shell command line as is, so quote spaces and metacharacters
     return " ".join(shlex.quote(t) for t in define_tokens(dart_define))
 
 

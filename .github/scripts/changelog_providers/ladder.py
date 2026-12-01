@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OPENAI_FAMILY = ("openai", "gemini", "claude", "groq", "mistral", "ollama")
 
 
-# Dedicated Secret name per service (#569).
+# Dedicated Secret name per service.
 # With a single MODEL_API_KEY neither people nor code could tell "which service the key is for".
 # The name alone should tell what to put in it.
 KEY_ENVS = [
@@ -87,7 +87,7 @@ def build_rungs(provider):
                  "MODEL_API_KEY": os.environ.get(key_env or "", "")}) if has_key else None
 
     if provider == "commit":
-        # Registering a key is itself a statement of "I want AI" (#569).
+        # Registering a key is itself a statement of "I want AI".
         # commit is the default for "not configured", not "never use AI",
         # so with a key AI is tried first. To run without AI, do not register a key.
         #
@@ -139,7 +139,7 @@ def run_rung(script, extra_env):
 def main():
     provider = os.environ.get("CHANGELOG_PROVIDER") or "commit"
     if provider == "github-ai":
-        # Retired service — absorbed silently for existing repos that still store it (#566).
+        # Retired service — absorbed silently for existing repos that still store it.
         print("ℹ️ Skipping github-ai because the service was shut down (GitHub Models, 2026-07-30)", file=sys.stderr)
         provider = "commit"
     rungs = build_rungs(provider)

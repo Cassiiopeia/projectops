@@ -14,7 +14,7 @@
 #   - project_paths map supports monorepo subfolders
 # ===================================================================
 
-# Lets the macOS default python3 (3.9) start without evaluating `str | None` annotations (#695)
+# Lets the macOS default python3 (3.9) start without evaluating `str | None` annotations
 from __future__ import annotations
 
 import json
@@ -23,7 +23,7 @@ import re
 import sys
 from pathlib import Path
 
-# \Z: `$` allows a trailing newline ("1.2.3\n"), so it is not used. Leading zeros (01.02.03) are rejected too (#685)
+# \Z: `$` allows a trailing newline ("1.2.3\n"), so it is not used. Leading zeros (01.02.03) are rejected too
 VERSION_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\Z")
 VERSION_YML = Path("version.yml")
 
@@ -32,7 +32,7 @@ class VersionError(Exception):
     """Update/read failure. Ends the run with an error message and exit 1, never a success log."""
 
 
-# ── Project type registry (#1244) ────────────────────────────────────────────
+# ── Project type registry ────────────────────────────────────────────────────
 # .github/config/project-types.json: generated copy of projectops src/core/project-types.json, copied with .github/config.
 # Read here (not in a separate module) so an older installer that copies only the scripts it knows still works.
 REGISTRY_PATH = Path(__file__).resolve().parent.parent / "config" / "project-types.json"
@@ -71,7 +71,7 @@ def log_debug(msg):
         print(f"🔍 DEBUG: {msg}", file=sys.stderr)
 
 
-# ── File read/write (byte-preserving — newlines and encoding untouched, #675 #682) ──
+# ── File read/write (byte-preserving — newlines and encoding untouched) ─────────────
 def read_text(path: Path) -> str:
     """Read without newline conversion (CRLF kept). A BOM character is kept too."""
     try:
@@ -397,7 +397,7 @@ def read_json(path: Path):
 
 
 # JSON is not rewritten with json.dumps; only the string span of the version value is replaced.
-# Rewriting would change tabs/4-space indent, one-line arrays, trailing newline and CRLF (#682).
+# Rewriting would change tabs/4-space indent, one-line arrays, trailing newline and CRLF.
 def _json_ws(t: str, i: int) -> int:
     while i < len(t) and t[i] in " \t\r\n":
         i += 1
@@ -665,7 +665,7 @@ BUILD_NUMBER_HANDLERS = {
 
 
 # pyproject.toml: only the version key inside the [project] (PEP 621) or [tool.poetry] table is the project version.
-# Replacing without regard to tables overwrites version in other tables such as [tool.foo] (#681).
+# Replacing without regard to tables overwrites version in other tables such as [tool.foo].
 TOML_VERSION_TABLES = ("project", "tool.poetry")
 _TOML_HEADER_RE = re.compile(r"^[ \t]*\[([^\[\]]+)\][ \t]*(#.*)?$")
 _TOML_VERSION_RE = re.compile(r"""^([ \t]*version[ \t]*=[ \t]*)("[^"\r\n]*"|'[^'\r\n]*')(.*)$""", re.DOTALL)
@@ -744,7 +744,7 @@ def _sync_spring(type_name: str, base_dir: Path, type_path: str, new_version: st
         log_warning(f"spring: no build.gradle(.kts) in {type_path} — skipping")
     for gradle in candidates:
         # Only fix `version = '...'` at line start (project version assignment). Without the anchor it would
-        # overwrite other assignments such as ext.kotlin_version = '1.9.0' or comments and break the build (#680).
+        # overwrite other assignments such as ext.kotlin_version = '1.9.0' or comments and break the build.
         results = {
             sub_file(gradle, r"^([ \t]*version[ \t]*=[ \t]*)'[^']*'", lambda m: f"{m.group(1)}'{new_version}'"),
             sub_file(gradle, r'^([ \t]*version[ \t]*=[ \t]*)"[^"]*"', lambda m: f'{m.group(1)}"{new_version}"'),
@@ -822,11 +822,11 @@ def _sync_expo(type_name: str, base_dir: Path, type_path: str, new_version: str)
         log_success(f"Updated: {app_json.as_posix()}")
 
 
-# ── Version formats (#1244) ──────────────────────────────────────────────────
+# ── Version formats ──────────────────────────────────────────────────────────
 # The registry names a format per type (version.format); each format knows its file, how to read it and how to write it.
 # Adding a type with an existing format needs no change here; a new format = one handler below.
 def _resolve_gradle(p: str) -> str:
-    # Also read projects that only have Kotlin DSL (build.gradle.kts) (#680)
+    # Also read projects that only have Kotlin DSL (build.gradle.kts)
     if not Path(f"{p}/build.gradle").is_file() and Path(f"{p}/build.gradle.kts").is_file():
         return f"{p}/build.gradle.kts"
     return f"{p}/build.gradle"
@@ -882,7 +882,7 @@ class VersionFormat:
         self.resolve_file = resolve_file
         self.read_version = read_version
         self.sync = sync
-        # JSON files are parsed before any write (#683)
+        # JSON files are parsed before any write
         self.is_json = is_json
 
 
@@ -1110,7 +1110,7 @@ def _main(argv):
         print(value if value is not None else (argv[3] if len(argv) > 3 else ""))
         return 0
     if command == "get-types":
-        # Print project_types as csv — replaces workflows grepping only one-line arrays and missing block lists (#851)
+        # Print project_types as csv — replaces workflows grepping only one-line arrays and missing block lists
         print(",".join(parse_project_types()))
         return 0
     if command == "get":

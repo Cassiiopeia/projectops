@@ -35,7 +35,7 @@ for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8", errors="replace")
 
-# Used in the release step, so it must not crash on old installs without the i18n folder (#787).
+# Used in the release step, so it must not crash on old installs without the i18n folder.
 # In that case it keeps the old Korean headers.
 try:
     from i18n.messages import resolve_language, t
@@ -84,7 +84,7 @@ def _clean_summary_noise(text: str) -> str:
     return text.strip()
 
 
-# ----------------------- Per-language store notes (#829) -----------------------
+# ----------------------- Per-language store notes ------------------------------
 #
 # Translation drafts are appended to the end of the PR body in this block. The Korean parser (_parse_summary_markdown)
 # and _clean_summary_noise strip HTML comments/tags and read items into categories,
@@ -312,7 +312,7 @@ def cmd_update_from_summary() -> int:
         pr_number = None
 
     # Find the input file.
-    # Check PR_BODY_PATH first (#564): the workflow puts the temp file outside the working tree
+    # Check PR_BODY_PATH first: the workflow puts the temp file outside the working tree
     # ($RUNNER_TEMP). At the repo root it would ride along with the release commit's git add -A
     # and pollute the repo. Without the env, look in cwd as before (backward compatible).
     candidates = []
@@ -334,7 +334,7 @@ def cmd_update_from_summary() -> int:
         print(f"📄 Input file: {input_file}")
         print(f"📝 File size: {len(content)} bytes")
 
-        # Cut the per-language notes block before the Korean parser sees it (#829)
+        # Cut the per-language notes block before the Korean parser sees it
         content, store_notes = extract_store_notes(content)
         if store_notes:
             print(f"🌐 Store notes by language: {', '.join(store_notes)}")
@@ -557,7 +557,7 @@ def cmd_export_release_notes(version: str, output_path: str | None) -> int:
     return 0
 
 
-# --------------------- semver bump decision (issue #546) ---------------------
+# --------------------- semver bump decision ----------------------------------
 #
 # Separate from release-notes rendering (the changelog_providers ladder). This only decides
 # "major, minor or patch" without building buckets or polishing text. Merging the two paths
@@ -604,7 +604,7 @@ def classify_bump_level(lines: list[str]) -> str:
 
         if breaking:
             return 'major'  # highest level, no need to look further
-        if commit_type.lower() == 'feat':  # case-insensitive (#686)
+        if commit_type.lower() == 'feat':  # case-insensitive
             level = 'minor'
 
     return level

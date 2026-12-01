@@ -31,7 +31,7 @@ def get_branch_name() -> str:
   Returns:
       str: Branch name (may be empty)
   """
-  # Check the environment variable first on every platform (macOS/Linux callers may also pass an empty argv, #944)
+  # Check the environment variable first on every platform (macOS/Linux callers may also pass an empty argv)
   if not IS_WINDOWS:
     branch_name = os.environ.get('GIT_BRANCH_NAME', '').strip()
     if branch_name:

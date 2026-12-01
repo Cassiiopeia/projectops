@@ -30,7 +30,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import github_api
-from i18n.contracts import BRANCH_HEADING, LEGACY_COMMENT, LEGACY_SIGNATURE  # contract strings that are never translated (#787)
+from i18n.contracts import BRANCH_HEADING, LEGACY_COMMENT, LEGACY_SIGNATURE  # contract strings that are never translated
 from i18n.messages import resolve_language, t
 
 # ── Default config (when version.yml has no issue_helper section) ─────────────────
@@ -50,7 +50,7 @@ DEFAULT_CONFIG = {
 
 # Title tag -> commit type (based on the title tags of the 4 issue templates). Config commit_type_map is merged in.
 # Always knows both Korean and English tags: must work regardless of the template language (options.language),
-# and it only adds entries, so existing repos are unaffected (#769).
+# and it only adds entries, so existing repos are unaffected.
 DEFAULT_COMMIT_TYPE_MAP = {
     "버그": "fix",
     "기능요청": "feat",
@@ -217,7 +217,7 @@ def load_config(repo_root: str = ".") -> dict:
 # ── Dynamic guide — mention only workflows that exist in the repo (no false guidance) ────
 # ⚠️ Extension rule: when a new workflow depends on the branch rule (YYYYMMDD_#number_), add one line here.
 #    Based on file existence, so it follows type changes made in the wizard setting automatically.
-# Values are message catalog keys, not text (i18n/en.json, #787). version.yml decides the language.
+# Values are message catalog keys, not text (i18n/en.json). version.yml decides the language.
 GUIDE_LINES = [
     ("PROJECT-FLUTTER-PROJECTOPS-APP-BUILD-TRIGGER.yaml", "issue_helper.guide.app_build"),
     ("PROJECT-FLUTTER-ANDROID-TEST-APK.yaml", "issue_helper.guide.test_apk"),

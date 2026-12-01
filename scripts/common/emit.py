@@ -121,7 +121,7 @@ def _write(payload: Any) -> None:
         sys.stdout.write((payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)) + "\n")
         sys.stdout.flush()
     except BrokenPipeError:
-        # Reader (head etc.) exited first > send later output and exit flush to devnull (prevents re-emit and exit-warning tracebacks, #1010)
+        # Reader (head etc.) exited first > send later output and exit flush to devnull (prevents re-emit and exit-warning tracebacks)
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 

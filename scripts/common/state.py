@@ -28,13 +28,13 @@ LAUNCH_OWNED = ("devices.json", "browser.json", "access.json", ".browser-profile
 _BROWSER_FILES = ("browser.json", ".browser-profile")
 
 
-# Machine-wide bucket used when the repo is unknown (called from a skill or plugin cache folder) (#836)
+# Machine-wide bucket used when the repo is unknown (called from a skill or plugin cache folder)
 MACHINE_BUCKET = "_machine"
 
 # Where skills and plugins live. Called from here without a git remote, it is not a user project.
 _SKILL_PATH_MARKERS = ("/skills/pro-", "/plugins/cache/")
 
-# Bucket for folders with no git and no project marker (scratchpad · /tmp · jobs/tmp): <kind>/_scratch/<folder name>-<8-char path hash> (#932)
+# Bucket for folders with no git and no project marker (scratchpad · /tmp · jobs/tmp): <kind>/_scratch/<folder name>-<8-char path hash>
 SCRATCH_BUCKET = "_scratch"
 # If this file is at the root, treat it as a user project even without git (folder-name key kept)
 PROJECT_MARKER_FILES = ("pubspec.yaml", "package.json", "pyproject.toml", "build.gradle", "build.gradle.kts",
@@ -110,7 +110,7 @@ def repo_key(root: Path) -> str:
         return f"{m.group(1)}__{m.group(2)}"
     # Repository without a remote: if the folder name already uses only safe characters, keep the old key (preserve existing state).
     # Non-ASCII names like Hangul lose their characters when replaced and collapse to `unknown`/`repo`, so different
-    # repositories would share state; only then append the absolute path hash to tell them apart (#702).
+    # repositories would share state; only then append the absolute path hash to tell them apart.
     name = Path(root).name
     slug = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-")
     if slug and slug == name:

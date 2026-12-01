@@ -247,7 +247,7 @@ def cmd_dispatch(args) -> int:
     }
     # Human-readable logs go to stderr — keeps the contract that stdout is one JSON line.
     _log(out)
-    # If nothing could be woken, do not pass silently (#555)
+    # If nothing could be woken, do not pass silently
     if failed and not dispatched:
         _notify_pr(args.repo, os.environ.get("PR_NUMBER", ""), token, out)
     print(json.dumps(out, ensure_ascii=False))

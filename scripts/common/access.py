@@ -17,7 +17,7 @@ ACCESS_FILE = "access.json"
 # What must never enter the record. The file stays plain text and is reread on every run,
 # so once in, it stays exposed — blocking before the write is the only sure way.
 # We block the 'value', not the word (password) alone — a selector `#password_text_field` or
-# a description like "tap the password field" got blocked and login knowledge was lost (#882).
+# a description like "tap the password field" got blocked and login knowledge was lost.
 # Patterns with a value group mask only the value when reported: `password=***`.
 
 # A value starting with a selector or env-var reference is not a secret (#id, .class, [attr], $VAR, <placeholder>, {template})
@@ -30,7 +30,7 @@ SECRET_PATTERNS = [
     (r'[\w.+-]+@[\w-]+\.[\w.]{2,}', "email address"),
     (r'01[016-9][-\s]?\d{3,4}[-\s]?\d{4}', "phone number"),
     (r'eyJ[\w-]{10,}\.[\w-]{10,}', "JWT token"),
-    # key=value · key: value · JSON {"password": "x"} (#589)
+    # key=value · key: value · JSON {"password": "x"}
     (r'(?i)["\']?\b' + _PASSWORD_WORD + r'\b["\']?\s*[:=]\s*["\']?(?P<value>' + _NOT_VALUE_START
      + r'[^\s"\',;]{4,})', "password"),
     # Value right after the word with no separator (password hunter2) — only values mixing letters and digits (prose passes)
@@ -90,7 +90,7 @@ def save_access(root: Path, data: dict) -> Path:
     return f
 
 
-# ── Track record of connection methods (#836) ─────────────────────────────
+# ── Track record of connection methods ────────────────────────────────────
 #
 # Records whether a saved connection method still works (memory principles 2 and 4). Only results the tool checked itself.
 # access.json keeps the human-written values as is; results pile up in a side file — some keys hold plain strings

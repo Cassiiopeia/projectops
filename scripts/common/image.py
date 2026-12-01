@@ -188,7 +188,7 @@ def shrink(paths: list[Path], max_side: int = SHOT_MAX_SIDE,
     missing = [str(p) for p in paths if not p.exists()]
     if missing:
         return {"ok": False, "code": "file_not_found", "error": f"files not found: {missing}"}
-    # Reject directories and negative sizes before reaching the tool — JSON error instead of a traceback (#705)
+    # Reject directories and negative sizes before reaching the tool — JSON error instead of a traceback
     not_files = [str(p) for p in paths if not p.is_file()]
     if not_files:
         return {"ok": False, "code": "not_a_file", "error": f"not a file: {not_files}",

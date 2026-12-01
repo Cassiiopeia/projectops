@@ -9,9 +9,9 @@ from typing import Optional, Tuple
 _WORKTREE_PATTERN = re.compile(r"\d{8}_(\d+)_")
 
 # The branch rule is `YYYYMMDD_#number_title`, so the first 8 digits are a **date**. Searching for
-# the number without stripping it catches the date as the issue number (#613). The worktree pattern above
+# the number without stripping it catches the date as the issue number. The worktree pattern above
 # skips the date by design, so working in a worktree hid this bug.
-# With a prefix like `feature/` the date is no longer first, so strip the date after `/` too (#697).
+# With a prefix like `feature/` the date is no longer first, so strip the date after `/` too.
 _DATE_PREFIX = re.compile(r"(^|/)\d{8}(?=[_/-])")
 
 # `#` is accepted as a separator too — the rule puts `#` before the number, but some branches lack it.

@@ -8,7 +8,7 @@ from common import gh_client as client
 from common.github_rest.transport import _API_BASE
 
 
-# Korean status labels and the English standard labels (#776) are the same labels. During the transition, map to the name present in the repo.
+# Korean status labels and the English standard labels are the same labels. During the transition, map to the name present in the repo.
 LABEL_ALIAS_GROUPS = [
     ("작업전", "status: todo"),
     ("작업중", "status: in progress"),
@@ -95,7 +95,7 @@ def remove_issue_label(
     If the issue does not have that label, it returns 404, so the caller handles it idempotently.
     Returns: list of label names left on the issue after removal.
     """
-    # Korean/English alias: remove using the name actually on the issue (#776)
+    # Korean/English alias: remove using the name actually on the issue
     for group in LABEL_ALIAS_GROUPS:
         if name in group:
             on_issue = client.get_issue_labels(owner, repo, issue_number, pat)

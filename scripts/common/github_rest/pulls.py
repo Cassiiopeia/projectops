@@ -49,7 +49,7 @@ def update_pull_request(
     return {"number": data["number"], "url": data["html_url"]}
 
 
-# Retry count and interval (seconds) for the transient error when head is not yet on GitHub right after push (#724)
+# Retry count and interval (seconds) for the transient error when head is not yet on GitHub right after push
 _PR_HEAD_RETRIES = 3
 _PR_HEAD_WAIT = 3
 _sleep = time.sleep  # split out so tests can inject it and not actually wait
@@ -125,7 +125,7 @@ def get_pull_detail(owner: str, repo: str, pr_number: int, pat: str) -> dict:
         "title": pr.get("title"),
         "state": pr["state"],
         "merged": pr.get("merged", False),
-        # Branch name (same key name as list_pulls, #1180)
+        # Branch name (same key name as list_pulls)
         "base": (pr.get("base") or {}).get("ref"),
         "head": (pr.get("head") or {}).get("ref"),
         "mergeable_state": pr.get("mergeable_state"),

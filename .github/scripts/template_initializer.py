@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ===================================================================
-# template_initializer.py — GitHub template initialization (Python port of the .sh, #448)
+# template_initializer.py — GitHub template initialization (Python port of the .sh)
 # ===================================================================
 #
 # Runs when a new project is created with GitHub "Use this template" and sets the project
@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from version_manager import load_project_types  # noqa: E402  registry reader shared with version_manager (#1244)
+from version_manager import load_project_types  # noqa: E402  registry reader shared with version_manager
 
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 

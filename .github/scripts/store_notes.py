@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ===================================================================
-# store_notes.py — prepares store release notes per language (#829)
+# store_notes.py — prepares store release notes per language
 # ===================================================================
 #
 # Why it exists

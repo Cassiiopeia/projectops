@@ -11,21 +11,21 @@ import re
 import subprocess
 import sys
 
-# The catalog (#787) is one level above the script folder — set the path so imports work when a provider runs directly
+# The catalog is one level above the script folder — set the path so imports work when a provider runs directly
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from i18n.messages import resolve_language, t  # noqa: E402
 
 HEADER = "<!-- This is an auto-generated comment: release notes by coderabbit.ai -->"
 FOOTER = "<!-- end of auto-generated comment: release notes by coderabbit.ai -->"
 
-# Release-notes section order. Display names come from the catalog in the repo language (#793)
+# Release-notes section order. Display names come from the catalog in the repo language
 SECTION_ORDER = ["feat", "fix", "improve", "docs", "etc"]
-# Rules for extracting the type from a commit subject — both conventions are recognized (#566).
+# Rules for extracting the type from a commit subject — both conventions are recognized.
 #   tier-1: "title : feat : text"     <- projectops standard (type in the middle)
 #   tier-2: "feat: text"              <- Conventional Commits
 # tier-1 is checked first. The tier-2 regex looks only at line start, so it missed tier-1 entirely,
 # and commits following our own convention all fell into "other".
-# Uses the same criteria as changelog_manager.classify_bump_level() (#546).
+# Uses the same criteria as changelog_manager.classify_bump_level().
 _TYPES = "feat|fix|refactor|docs|chore|style|test|perf|ci|build|revert"
 _TIER1_RE = re.compile(rf"^(?P<title>.+?)\s:\s*(?P<type>{_TYPES})!?\s*:\s*(?P<body>.+)$", re.IGNORECASE)
 _TIER2_RE = re.compile(rf"^(?P<type>{_TYPES})(?:\([^)]*\))?!?:\s*(?P<body>.+)$", re.IGNORECASE)
@@ -79,7 +79,7 @@ def collect_commits(range_expr, limit=60, fallback_count=30):
             if out.returncode != 0:
                 return []
             return [s for s in out.stdout.splitlines() if s.strip() and "[skip ci]" not in s
-                    and not s.strip().startswith("Merge ")]  # same criteria as the bump decision (#686)
+                    and not s.strip().startswith("Merge ")]  # same criteria as the bump decision
         except OSError:
             return []
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ===================================================================
-# truncate_release_notes.py — release notes length limit (Python move of the .sh, #448)
+# truncate_release_notes.py — release notes length limit (Python move of the .sh)
 # ===================================================================
 #
 # Safely truncates text to each store's release notes (changelog) length
@@ -9,7 +9,7 @@
 # pipeline.
 #
 # Background: Google Play (500 chars), TestFlight (4000 bytes), Firebase, etc.
-# limits and units (chars/bytes) differ per platform. Related issue: #347
+# limits and units (chars/bytes) differ per platform.
 #
 # Usage:
 #   python truncate_release_notes.py <input file> <max length> <mode> [output file]

@@ -7,7 +7,7 @@ from datetime import date
 
 
 # Keep Unicode letters and digits (including Hangul, kana, CJK and accented Latin); replace the rest with _.
-# ⚠️ The source of truth is _KEEP in `.github/scripts/issue_helper.py` (#717). It ships on a different path
+# ⚠️ The source of truth is _KEEP in `.github/scripts/issue_helper.py`. It ships on a different path
 # and cannot be imported, so the same rule is duplicated; test_branch_name_parity.py keeps them in sync.
 _KEEP_PATTERN = re.compile(r"[^\w]")
 
@@ -69,7 +69,7 @@ def strip_issue_decorations(title: str) -> str:
         The title without decorations. If stripping leaves an empty string, return the original
         (losing the whole title is worse).
     """
-    # Emoji and tags can alternate (📄[Docs]🚀[Improvement]), so repeat until nothing changes (#982)
+    # Emoji and tags can alternate (📄[Docs]🚀[Improvement]), so repeat until nothing changes
     stripped = title
     while True:
         next_stripped = _LEADING_TAGS.sub("", _LEADING_EMOJI.sub("", stripped))
@@ -119,7 +119,7 @@ def infer_commit_type(issue_title: str, type_map: dict | None = None) -> str:
     merged = dict(COMMIT_TYPE_MAP)
     if type_map:
         merged.update(type_map)
-    lowered = {k.lower(): v for k, v in merged.items()}  # English tags ignore case (#769)
+    lowered = {k.lower(): v for k, v in merged.items()}  # English tags ignore case
     for tag in _TAG_PATTERN.findall(issue_title):
         key = tag.strip()
         commit_type = merged.get(key) or lowered.get(key.lower())

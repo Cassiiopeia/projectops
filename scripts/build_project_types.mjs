@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Build project type outputs from src/core/project-types.json (#1244): byte copies + generated doc blocks
+// Build project type outputs from src/core/project-types.json: byte copies + generated doc blocks
 //
 //   node scripts/build_project_types.mjs          # rewrite copies and blocks
 //   node scripts/build_project_types.mjs --check  # check freshness only, no writes (exit 1 if stale)

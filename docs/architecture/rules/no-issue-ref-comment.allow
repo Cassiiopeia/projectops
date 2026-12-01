@@ -1,34 +1,4 @@
 # no-issue-ref-comment freeze list: lines can only be removed, never added
 # Remove a file from this list once it is fixed (the rule test flags leftover lines)
-.github/scripts/apply_build_profile.py
-.github/scripts/asc_client.py
-.github/scripts/changelog_manager.py
-.github/scripts/changelog_providers/_common.py
-.github/scripts/changelog_providers/ladder.py
-.github/scripts/changelog_providers/openai_compatible.py
-.github/scripts/dispatch_downstream.py
-.github/scripts/ios_release.py
-.github/scripts/issue_helper.py
-.github/scripts/store_deploy_config.py
-.github/scripts/store_notes.py
 .github/scripts/template_initializer.py
-.github/scripts/truncate_release_notes.py
-.github/scripts/version_manager.py
-scripts/build_project_types.mjs
-scripts/common/access.py
-scripts/common/emit.py
-scripts/common/gh_branch.py
-scripts/common/github_rest/actions.py
-scripts/common/github_rest/issues.py
-scripts/common/github_rest/labels.py
-scripts/common/github_rest/pulls.py
-scripts/common/github_rest/transport.py
-scripts/common/image.py
-scripts/common/issue_number.py
-scripts/common/paths.py
-scripts/common/state.py
-scripts/git_worktree/branch_input.py
-scripts/sync_extras.py
-scripts/tests/test_korean_line_budget.py
-scripts/tests/test_skill_docs.py
 skills/pro-launch/scripts/pro_launch/runtime/render_scaffold.py

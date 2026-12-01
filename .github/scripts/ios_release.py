@@ -207,7 +207,7 @@ def _archive_and_export(cfg: _Cfg, version: str, number: int) -> Path:
     shutil.rmtree(build_dir / "Runner.xcarchive", ignore_errors=True)
     shutil.rmtree(build_dir / "ipa", ignore_errors=True)
 
-    # One profile for single-target apps; multi-target apps keep per-target profiles (#1288)
+    # One profile for single-target apps; multi-target apps keep per-target profiles
     profile_settings, profile_note = provisioning_profile_override(cfg.profile, cfg.ios_dir / "ExportOptions.plist")
     if profile_note:
         print(f"info: {profile_note}", file=sys.stderr)
@@ -345,7 +345,7 @@ def _phase_upload(cfg: _Cfg, info: dict) -> None:
         env = dict(os.environ)
         env.update(IPA_PATH=str(ipa), BUILD_NUMBER=str(number), APP_VERSION=version)
         if cfg.mode == "test":
-            # Pin it even if another value is already set, so a test build never goes as far as review submission (#601)
+            # Pin it even if another value is already set, so a test build never goes as far as review submission
             env["DEPLOY_MODE"] = "store_only"
         rc, out = run_cmd(["bundle", "exec", "fastlane", "deploy"], str(cfg.ios_dir), env)
         try:

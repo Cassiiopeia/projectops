@@ -50,7 +50,7 @@ EXCLUDED_PATTERNS = (
 EXCLUDED_REGEXES = tuple((re.compile(pattern), reason) for pattern, reason in EXCLUDED_PATTERNS)
 
 # Line-level exclusion: only "*_ko" JSON key lines are skipped (the English key of the same entry still counts)
-# breaking-changes.json: title/message English source + title_ko/message_ko Korean (#988, English source checked by test/breaking.test.js)
+# breaking-changes.json: title/message English source + title_ko/message_ko Korean (English source checked by test/breaking.test.js)
 KOREAN_SIBLING_KEY_RE = re.compile(r'^\s*"[A-Za-z0-9_]+_ko"\s*:')
 KOREAN_SIBLING_KEY_FILES = {".github/config/breaking-changes.json"}
 

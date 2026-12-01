@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _common import collect_commits, release_commit_range, write_pr_body, fail, resolve_language, t  # noqa: E402
 
 # base_url + default model. Model names **use aliases, not pinned versions** — pinned names
-# retire within 1-2 years (measured: gemini-1.5-flash was dead with 404, #566).
+# retire within 1-2 years (measured: gemini-1.5-flash was dead with 404).
 # gemini defaults to the lite alias. On the free tier the higher Flash has RPD 20 while Lite has 500,
 # so only Lite is usable for automation (measured).
 PRESETS = {

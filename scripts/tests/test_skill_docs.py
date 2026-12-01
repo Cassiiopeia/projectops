@@ -112,7 +112,7 @@ def test_github_skill_docs_use_suh_command_instead_of_direct_curl_recipes():
 def test_script_invocation_documents_3layer_architecture():
     """script-invocation.md (canonical invocation standard, #1133) must state the 3-layer architecture and the skill CLI mapping."""
     text = (ROOT / "skills" / "references" / "script-invocation.md").read_text(encoding="utf-8")
-    # issue_cli.py was removed by the pro-issue merge (#464) — absorbed by github_cli. note_cli.py left with pro-note's removal (#853).
+    # issue_cli.py was removed by the pro-issue merge — absorbed by github_cli. note_cli.py left with pro-note's removal.
     for cli in ["github_cli.py", "report_cli.py",
                 "review_cli.py", "changelog_cli.py"]:
         assert cli in text, f"{cli} mapping missing from script-invocation.md"

@@ -77,10 +77,10 @@ def _error_message(e: urllib.error.HTTPError, body_bytes: bytes) -> str:
     return msg
 
 
-# Request timeout (seconds): set on every request so a dropped network does not wait forever (#700)
+# Request timeout (seconds): set on every request so a dropped network does not wait forever
 _DEFAULT_TIMEOUT = 30
 
-# Transient error retry (#941): how many extra tries and how many seconds to wait before each
+# Transient error retry: how many extra tries and how many seconds to wait before each
 _TRANSIENT_RETRY_WAITS_SECONDS = (1, 3)
 # Server-side transient error status codes
 _TRANSIENT_HTTP_STATUS = (500, 502, 503, 504)

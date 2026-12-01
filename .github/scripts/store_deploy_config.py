@@ -44,7 +44,7 @@ import os
 import sys
 
 DEFAULT_PATH = ".github/config/store-deploy.json"
-# Production stages that lead to review. Not used on push without auto_submit_on_push (#816).
+# Production stages that lead to review. Not used on push without auto_submit_on_push.
 REVIEW_MODES = {"store_prepare", "store_submit", "appstore_prepare", "appstore_submit"}
 DEFAULT_REVIEW_COOLDOWN_HOURS = 48
 DEPLOY_MODES = {"store_only", "store_prepare", "store_submit",
@@ -111,7 +111,7 @@ def resolve(data: dict | None, platform: str, input_deploy_mode: str = "",
     if section.get("promote_closed_testing") is not None:
         if platform != "android":
             raise ConfigError("promote_closed_testing is for android only")
-        # Choosing true/false in a manual run wins for that run only (default or empty lets the file win, #1005)
+        # Choosing true/false in a manual run wins for that run only (default or empty lets the file win)
         if (input_promote_closed or "").strip() not in ("true", "false"):
             out["PROMOTE_TO_CLOSED_TESTING"] = "true" if section["promote_closed_testing"] else "false"
     hours = section.get("review_cooldown_hours")
@@ -229,7 +229,7 @@ def main(argv=None) -> int:
         print(f"❌ {e}", file=sys.stderr)
         return 1
 
-    # On push block review stages — whether they came from a repo variable (already in env) or the config file (#816)
+    # On push block review stages — whether they came from a repo variable (already in env) or the config file
     effective = (os.environ.get("INPUT_DEPLOY_MODE") or values.get("DEPLOY_MODE")
                  or os.environ.get("DEPLOY_MODE", "store_only"))
     override, note = push_policy(data, a.platform, os.environ.get("GITHUB_EVENT_NAME", ""), effective)
