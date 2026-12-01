@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { PATHS } from "../core/paths.js";
-import { parseExisting } from "../core/version-yml.js";
+import { parseExisting, readDevelopmentBranch } from "../core/version-yml.js";
 import { verifyInstall } from "../core/verify.js";
 import { readBaseline } from "../core/baseline.js";
 import { detectRepoName, isValidBranchName } from "../core/detect-fs.js";
@@ -81,6 +81,56 @@ function findInvalidBranchLines(wfDir, workflowFiles, versionFilePath) {
   for (const file of workflowFiles) {
     readLines(join(wfDir, file)).forEach((text, index) => {
       if (!/^\s*#/.test(text) && text.includes(GIT_REMOTE_PLACEHOLDER)) found.push({ file, line: index + 1, text: text.trim() });
+    });
+  }
+  return found;
+}
+
+// Branch names the installed setup depends on > [{ name, file, line }]
+// Sources 2: version.yml branch keys, workflow on.push / on.pull_request(_target) `branches:` (inline or block list).
+// Glob and negation patterns and values that are not branch names (already reported by the "Branch names" row) are skipped.
+const BRANCH_TRIGGER_EVENT_RE = /^(\s+)(push|pull_request|pull_request_target):/;
+const BRANCH_LIST_KEY_RE = /^(\s+)branches:\s*(.*)$/;
+const BRANCH_PATTERN_CHARS_RE = /[*?[\]!]/;
+const cleanBranchEntry = (entry) => entry.replace(/\s+#.*$/, "").trim().replace(/^["']|["']$/g, "").trim();
+export function collectTriggerBranches(cwd = ".") {
+  const found = [];
+  const readLines = (path) => { try { return readFileSync(path, "utf8").split(/\r?\n/); } catch { return []; } };
+  const addBranch = (name, file, line) => {
+    if (name && !BRANCH_PATTERN_CHARS_RE.test(name) && isValidBranchName(name)) found.push({ name, file, line });
+  };
+
+  readLines(join(cwd, PATHS.versionFile)).forEach((text, index) => {
+    const match = text.match(BRANCH_KEY_LINE_RE);
+    if (match) addBranch(match[2].trim(), PATHS.versionFile, index + 1);
+  });
+
+  const wfDir = join(cwd, PATHS.workflowsDir);
+  const workflowFiles = existsSync(wfDir) ? readdirSync(wfDir).filter((f) => /\.ya?ml$/.test(f)) : [];
+  for (const file of workflowFiles) {
+    const lines = readLines(join(wfDir, file));
+    let eventIndent = -1;   // indent of the enclosing push/pull_request key, -1 = outside one
+    lines.forEach((text, index) => {
+      if (/^\s*(#.*)?$/.test(text)) return;
+      const indent = text.match(/^\s*/)[0].length;
+      if (eventIndent >= 0 && indent <= eventIndent) eventIndent = -1;
+      const eventMatch = text.match(BRANCH_TRIGGER_EVENT_RE);
+      if (eventMatch) { eventIndent = eventMatch[1].length; return; }
+      const listMatch = eventIndent >= 0 && text.match(BRANCH_LIST_KEY_RE);
+      if (!listMatch) return;
+      const inlineValue = listMatch[2].replace(/\s+#.*$/, "").trim();
+      // Inline list: branches: ["main", develop]
+      if (inlineValue.startsWith("[")) {
+        inlineValue.replace(/^\[|\]$/g, "").split(",").forEach((entry) => addBranch(cleanBranchEntry(entry), file, index + 1));
+        return;
+      }
+      // Block list: following "- name" lines indented deeper than the key
+      for (let next = index + 1; next < lines.length; next++) {
+        const item = lines[next].match(/^(\s+)-\s*(.+)$/);
+        if (/^\s*(#.*)?$/.test(lines[next])) continue;
+        if (!item || item[1].length <= listMatch[1].length) break;
+        addBranch(cleanBranchEntry(item[2]), file, next + 1);
+      }
     });
   }
   return found;
@@ -343,6 +393,50 @@ export async function remoteChecks(slug, token, requiredSecrets = [], undeclared
   return rows;
 }
 
+// Every branch of the repo, paginated. null when the list cannot be fetched completely.
+const BRANCH_PAGE_SIZE = 100;
+const BRANCH_PAGE_LIMIT = 50;   // 5000 branches; past that the list is treated as unknown
+async function fetchRemoteBranchNames(slug, token) {
+  const names = new Set();
+  for (let page = 1; page <= BRANCH_PAGE_LIMIT; page++) {
+    const response = await gh(`/repos/${slug}/branches?per_page=${BRANCH_PAGE_SIZE}&page=${page}`, token);
+    if (!response.ok || !Array.isArray(response.data)) return null;
+    response.data.forEach((branch) => names.add(branch.name));
+    if (response.data.length < BRANCH_PAGE_SIZE) return names;
+  }
+  return null;
+}
+
+// Trigger branches that do not exist on the remote — a typo such as "mian" passes every local check and the workflow never runs.
+// The development branch is often created after integration, so a missing one is only noted, not warned about.
+export async function remoteBranchCheck(slug, token, cwd = ".") {
+  const triggerBranches = collectTriggerBranches(cwd);
+  if (!triggerBranches.length) return [];
+  const row = { name: t("doctor.rb.name"), purpose: t("doctor.rb.purpose") };
+  const remoteNames = await fetchRemoteBranchNames(slug, token);
+  if (!remoteNames) return [{ ...row, status: "INFO", value: t("doctor.rm.failed"), detail: [t("doctor.rb.listFailed")] }];
+
+  const versionFilePath = join(cwd, PATHS.versionFile);
+  const developmentBranch = existsSync(versionFilePath) ? readDevelopmentBranch(readFileSync(versionFilePath, "utf8")) : null;
+  const missing = triggerBranches.filter((branch) => !remoteNames.has(branch.name));
+  const missingOthers = missing.filter((branch) => branch.name !== developmentBranch);
+  const notes = missing.length > missingOthers.length ? [t("doctor.rb.devNotPushed", { name: developmentBranch })] : [];
+  if (!missingOthers.length) {
+    return [{ ...row, status: notes.length ? "INFO" : "OK", value: notes.length ? t("doctor.rb.devNotPushedValue") : t("doctor.none"),
+              detail: notes.length ? notes : null }];
+  }
+  return [{
+    ...row, status: "WARN", value: t("doctor.cases", { n: missingOthers.length }),
+    detail: [
+      t("doctor.rb.l1"),
+      ...missingOthers.slice(0, 8).map((branch) => `  ${branch.file}:${branch.line}  ${branch.name}`),
+      ...(missingOthers.length > 8 ? [t("doctor.unres.more", { n: missingOthers.length - 8 })] : []),
+      ...notes,
+      t("doctor.rb.fix"),
+    ],
+  }];
+}
+
 // ── Render ──────────────────────────────────────────────────────────────
 const ICON = { OK: "✅", WARN: "⚠️", FAIL: "❌", INFO: "ℹ️" };
 
@@ -382,6 +476,7 @@ export async function runDoctor({ cwd = ".", token = process.env.GITHUB_TOKEN ||
   if (slug && token) {
     const v = verifyInstall(cwd);
     rows.push(...await remoteChecks(slug, token, [...v.secrets.keys()], workflowsWithoutPermissions(cwd)));
+    rows.push(...await remoteBranchCheck(slug, token, cwd));
   } else if (slug) {
     rows.push({ name: t("doctor.skip.name"), purpose: t("doctor.skip.purpose"), status: "INFO",
                 value: t("doctor.skip.value"),
