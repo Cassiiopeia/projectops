@@ -40,6 +40,7 @@ without asking anyone. Do not reproduce or analyze yourself; collect facts so th
    If it says `alarm_not_found`, use `B excerpt --session-id ID --around <word>` instead.
 2. `B excerpt --session-id ID --tool-use-id <alarm.tool_use_id>` → `anchor` (the failed call and its **full** result), `flow` (every tool call around it,
    including the workaround and its result), `agent_notes` (what the agent said it was doing), `setup_commands` (earlier projectops commands that built the state).
+   A call made in a subagent is read from that subagent's transcript; `path` names the file read.
 3. `B context --session-id ID` → OS, Python, the working folder at the time and whether it is a git repo, CLI path and version, installed versions, Claude Code version.
 4. Write the body with the **automatic report template** below, then do Steps 4–7 (images, redact, look for duplicates, send) without asking anyone.
    Your final message is one line: the issue link and whether it was new or a comment.

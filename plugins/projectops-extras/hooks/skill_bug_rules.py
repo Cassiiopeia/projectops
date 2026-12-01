@@ -122,15 +122,16 @@ def is_missing_feature_code(code: str | None) -> bool:
     return bool(code) and (code in MISSING_FEATURE_CODES or code.startswith(MISSING_FEATURE_CODE_PREFIXES))
 
 
-def evaluate(state: dict, call: dict, command: str) -> list[dict]:
-    """Update session state + rules fired by this call > [alarm] (after cap and dedup)"""
+def evaluate(state: dict, call: dict, command: str, agent_id: str = "") -> list[dict]:
+    """Update session state + rules fired by this call > [alarm] (after cap and dedup)
+    agent_id: hook input's subagent id ("" for the main agent); pending workarounds are tracked per agent"""
     state.setdefault("counts", {})
     state.setdefault("reported_keys", [])
     state.setdefault("report_count", 0)
     if call["kind"] == "other":
-        fired = _check_workaround(state, command)
+        fired = _check_workaround(state, command, agent_id)
     else:
-        fired = _check_projectops_call(state, call)
+        fired = _check_projectops_call(state, {**call, "agent_id": agent_id}, agent_id)
     accepted = []
     for alarm in fired:
         if state["report_count"] >= MAX_REPORTS_PER_SESSION or alarm["key"] in state["reported_keys"]:
@@ -141,10 +142,15 @@ def evaluate(state: dict, call: dict, command: str) -> list[dict]:
     return accepted
 
 
-def _check_projectops_call(state: dict, call: dict) -> list[dict]:
+def _pending_failures(state: dict) -> dict:
+    """Pending failure per agent: parallel subagents share one session id, so one agent's raw command never pairs with another agent's failure"""
+    return state.setdefault("pending_failures", {})
+
+
+def _check_projectops_call(state: dict, call: dict, agent_id: str) -> list[dict]:
     """projectops call: check exception, missing feature, repeated usage error, repeated same failure; register a pending workaround on failure"""
     name = f"{call['skill']}:{call['subcommand']}"
-    _advance_workaround_window(state, call)
+    _advance_workaround_window(state, call, agent_id)
     if not call["is_failure"]:
         state["counts"].pop(f"same:{name}", None)
         return []
@@ -170,15 +176,16 @@ def _check_projectops_call(state: dict, call: dict) -> list[dict]:
         alarms.append(_alarm("same_failure_repeated", call, same_count))
     # Pending workaround: only skills with a workaround group
     if call["group"]:
-        state["pending_failure"] = {key: call[key] for key in
-                                    ("skill", "subcommand", "group", "code", "failure_kind", "tool_use_id", "excerpt")}
-        state["pending_failure"].update({"failure_count": same_count, "calls_seen": 0})
+        pending = {key: call[key] for key in
+                   ("skill", "subcommand", "group", "code", "failure_kind", "tool_use_id", "excerpt", "agent_id")}
+        pending.update({"failure_count": same_count, "calls_seen": 0})
+        _pending_failures(state)[agent_id] = pending
     return alarms
 
 
-def _advance_workaround_window(state: dict, call: dict) -> None:
-    """projectops calls also count toward the workaround window (window used up, same command succeeds, or new device lease succeeds > clear pending, #1022·#1128)"""
-    pending = state.get("pending_failure")
+def _advance_workaround_window(state: dict, call: dict, agent_id: str) -> None:
+    """projectops calls also count toward the same agent's workaround window (window used up, same command succeeds, or new device lease succeeds > clear pending, #1022·#1128)"""
+    pending = _pending_failures(state).get(agent_id)
     if not pending:
         return
     pending["calls_seen"] = pending.get("calls_seen", 0) + 1
@@ -188,22 +195,23 @@ def _advance_workaround_window(state: dict, call: dict) -> None:
     is_fresh_start = (not call["is_failure"] and call["group"] == pending.get("group")
                       and call["subcommand"] in FRESH_START_SUBCOMMANDS_BY_GROUP.get(call["group"], ()))
     if is_same_skill_recovered or is_fresh_start or pending["calls_seen"] >= WORKAROUND_WINDOW_CALLS:
-        state.pop("pending_failure", None)
+        _pending_failures(state).pop(agent_id, None)
 
 
-def _check_workaround(state: dict, command: str) -> list[dict]:
-    """Non-projectops call: if a recent failure is pending, check whether it is a raw command of the same group"""
-    pending = state.get("pending_failure")
+def _check_workaround(state: dict, command: str, agent_id: str) -> list[dict]:
+    """Non-projectops call: if this agent has a recent pending failure, check whether it is a raw command of the same group"""
+    pending_failures = _pending_failures(state)
+    pending = pending_failures.get(agent_id)
     if not pending or not pending.get("group"):
-        state.pop("pending_failure", None)
+        pending_failures.pop(agent_id, None)
         return []
     pending["calls_seen"] = pending.get("calls_seen", 0) + 1
     if is_workaround_command(command, pending["group"]):
-        state.pop("pending_failure", None)
+        pending_failures.pop(agent_id, None)
         return [_alarm("workaround_after_failure", pending, pending.get("failure_count", 1),
                        workaround=command[:1000], calls_between=pending["calls_seen"] - 1)]
     if pending["calls_seen"] >= WORKAROUND_WINDOW_CALLS:
-        state.pop("pending_failure", None)
+        pending_failures.pop(agent_id, None)
     return []
 
 
@@ -258,6 +266,9 @@ def _alarm(rule: str, source: dict, failure_count: int, workaround: str | None =
              "skill": source["skill"], "subcommand": source["subcommand"], "code": source.get("code"),
              "kind": source.get("failure_kind"), "tool_use_id": source.get("tool_use_id"),
              "excerpt": source.get("excerpt", ""), "failure_count": failure_count, "at": int(time.time())}
+    # Subagent that made the failed call: bug_cli excerpt reads <session>/subagents/agent-<id>.jsonl
+    if source.get("agent_id"):
+        alarm["agent_id"] = source["agent_id"]
     if workaround:
         alarm["workaround"] = workaround
         alarm["calls_between"] = calls_between

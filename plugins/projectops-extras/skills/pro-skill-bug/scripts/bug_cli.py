@@ -70,13 +70,29 @@ def cmd_excerpt(args) -> dict:
         return failure
     result = excerpt.build_excerpt(list(transcript.iter_events(path)), args.last, args.max_chars, args.around,
                                    args.tool_use_id, args.window)
+    session_path = path
+    # Hook alarms from subagent calls carry the parent session id: look in its subagent transcripts too
+    subagent_paths = [] if _is_excerpt_matched(args, result) else transcript.subagent_transcripts(path)
+    for subagent_path in subagent_paths:
+        subagent_result = excerpt.build_excerpt(list(transcript.iter_events(subagent_path)), args.last, args.max_chars,
+                                                args.around, args.tool_use_id, args.window)
+        if _is_excerpt_matched(args, subagent_result):
+            path, result = subagent_path, subagent_result
+            break
     if not result["steps"]:
         summary = "No projectops commands in this transcript"
     else:
         summary = (f"{len(result['steps'])} of {result['total_projectops_calls']} projectops calls, "
                    f"{len(result['user_messages'])} user messages, {len(result['images'])} images")
-    return {"path": str(path), "session_id": path.stem, **result, "summary": summary,
+    return {"path": str(path), "session_id": session_path.stem, **result, "summary": summary,
             "next": "draft-path  # then write the issue body; raise --last if the start of the story is missing"}
+
+
+def _is_excerpt_matched(args, result: dict) -> bool:
+    """Whether the requested anchor (--tool-use-id) or --around text was found; True when neither was asked for"""
+    if args.tool_use_id:
+        return bool(result.get("anchor_matched"))
+    return bool(result.get("around_matched")) if args.around else True
 
 
 def cmd_alarm(args) -> dict:

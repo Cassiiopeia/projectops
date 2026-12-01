@@ -56,11 +56,12 @@ def build_response(payload: dict) -> dict | None:
     if call is None:
         return None
     state = load_state(state_path)
-    alarms = skill_bug_rules.evaluate(state, call, command)
+    # agent_id is present only for calls made inside a subagent
+    alarms = skill_bug_rules.evaluate(state, call, command, str(payload.get("agent_id") or ""))
     first_alarm_number = len(state.get("alarms") or []) + 1
     if alarms:
         state["alarms"] = ((state.get("alarms") or []) + alarms)[-STATE_ALARMS_KEPT:]
-    if call["kind"] == "projectops" or state.get("pending_failure") or alarms:
+    if call["kind"] == "projectops" or state.get("pending_failures") or alarms:
         save_state(state_path, state)
     if not alarms:
         return None

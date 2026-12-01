@@ -54,6 +54,11 @@ def find_transcript(session_id: str | None, cwd: Path | None = None,
     return None
 
 
+def subagent_transcripts(path: Path) -> list[Path]:
+    """Subagent transcripts of a session: <session>.jsonl > <session>/subagents/agent-*.jsonl"""
+    return sorted((path.parent / path.stem / "subagents").glob("agent-*.jsonl"))
+
+
 def _tool_use_text(block: dict) -> str:
     tool_input = block.get("input") or {}
     if block.get("name") == "Skill":
