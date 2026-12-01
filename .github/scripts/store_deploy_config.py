@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Reads store deploy settings from code (.github/config/store-deploy.json) (#767) — stdlib only.
 
-The deploy mode used to be decided as `manual run input || repo variable || default`. Repo variables
-can only be changed in the GitHub settings page, leave no history in git, and do not follow
-a moved or forked repo, so it **silently** reverts to the default.
+The config file ranks above repo variables: repo variables live only in the GitHub settings page, leave
+no history in git and do not follow a moved or forked repo, so the mode would **silently** fall back to the default.
 
 Priority (highest first):
   1. Manual run input   — that run only

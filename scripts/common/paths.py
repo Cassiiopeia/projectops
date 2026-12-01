@@ -59,10 +59,8 @@ def build_output_path(
 # ===================================================================
 # Output path resolution (#525): single Layer 1 implementation
 # ===================================================================
-# Several CLIs (report, review, etc.) used to each carry a copy of this logic,
-# and the other output skills had no way to compute it at all ("the agent computes it"). With the rule not
-# enforced in code, nobody could notice when file names diverged between skills.
-# This function is the only implementation; every skill CLI calls it.
+# This function is the only implementation; every skill CLI (report, review, etc.) calls it,
+# so output file names cannot diverge between skills.
 
 DEFAULT_OUTPUT_ROOT = "docs/projectops"
 

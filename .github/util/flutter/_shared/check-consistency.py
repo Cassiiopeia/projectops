@@ -3,8 +3,8 @@
 
 Why it exists
 -----------
-Only the iOS (testflight) wizard used to get improvements, which never spread to the other two,
-so the same class name ended up meaning opposite things, or features existed on one side only.
+An improvement made in one wizard does not spread to the others on its own, so the same class name can
+come to mean opposite things, or a feature can exist on one side only.
 This script catches that drift immediately in CI and locally.
 
 Checks

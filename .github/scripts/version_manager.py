@@ -29,7 +29,7 @@ VERSION_YML = Path("version.yml")
 
 
 class VersionError(Exception):
-    """Update/read failure. Used to end with an error message and exit 1 instead of a success log (#678)."""
+    """Update/read failure. Ends the run with an error message and exit 1, never a success log."""
 
 
 # ── Project type registry (#1244) ────────────────────────────────────────────
