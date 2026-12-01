@@ -1,4 +1,4 @@
-// Non-interactive development (release source) branch creation (#715) — only when --create-development-branch is given.
+// Non-interactive development (release source) branch creation — only when --create-development-branch is given.
 // Reuses the interactive ensureDeployBranch as "yes to every question": one code path for existence check, creation and push.
 // Never throws on failure — leaves a manual command instead of failing the whole integration.
 import { ensureDeployBranch } from "./options-ask.js";
@@ -27,7 +27,7 @@ function manualCommandFor(state, branch, base) {
  */
 export async function createDevelopmentBranchUnattended({ targetRoot = ".", branch = "develop", defaultBranch = "", say = () => {} }) {
   const answerYes = { confirm: async () => true };
-  // Unattended run: fail instead of asking for credentials, sending it to the failed path (manual command) (#988)
+  // Unattended run: fail instead of asking for credentials, sending it to the failed path (manual command)
   const outcome = await ensureDeployBranch({ targetRoot, deployBranch: branch, defaultBranch, io: answerYes, say, isNonInteractive: true });
   const status = STATUS_BY_STATE[outcome.state] ?? "failed";
   return {

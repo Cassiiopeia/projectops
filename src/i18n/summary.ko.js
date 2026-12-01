@@ -33,7 +33,7 @@ export default {
   "done.notInstalled.deleted-by-user": "예전에 직접 지운 파일",
   "done.notInstalled.no-dev-branch": "{branch} 브랜치에서만 실행되는데 이 레포에는 그 브랜치가 없음",
   "done.notInstalledHint": "그래도 쓰려면 위에 적힌 파일을 복사하세요. 안내를 그만 보려면 version.yml 의 options.excluded_workflows 에 추가하세요.",
-  // #1248 입력한 브랜치 값
+  // 입력한 브랜치 값
   "done.branchSyncedTitle": "직접 수정한 워크플로 {count}개에 브랜치 설정을 반영했습니다: 브랜치 이름만 달랐습니다 (원본은 .bak 으로 백업)",
   "done.branchNotAppliedTitle": "입력한 브랜치 값 {count}개를 반영하지 못했습니다",
   "done.branchKind.development": "개발 브랜치 '{branch}'",

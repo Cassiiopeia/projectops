@@ -1,4 +1,4 @@
-// Deploy/publish axes (#439) + secret backup opt-in questions.
+// Deploy/publish axes + secret backup opt-in questions.
 //
 // io injection contract (readline-engine signatures):
 //   io.confirm({message, initialValue})            → bool | CANCEL(symbol)
@@ -15,17 +15,17 @@ import { branchStatus, createBranch, pushBranch } from "./git-branch.js";
 import { DEPLOY_TARGETS, PUBLISH_TARGETS, CHANGELOG_PROVIDERS, DEFAULT_CODE_REVIEW_CODERABBIT } from "./constants.js";
 import { PROJECT_TYPES } from "./project-types.js";
 
-// Check the development (release) branch exists + offer to create it (#477) — interactive only.
+// Check the development (release) branch exists + offer to create it — interactive only.
 // If missing locally and missing (or unknown) on the remote, offer to create it from the default branch, then ask whether to push.
 // No git, not a repo, or cannot ask (no io.confirm) → pass quietly — never block the wizard.
-// Returns ready (#490 — lets the finish summary decide whether to drop the "create the branch" reminder):
+// Returns ready (lets the finish summary decide whether to drop the "create the branch" reminder):
 //   true  = the branch already existed or was created in this run → no creation notice in the summary
 //   false = missing and the user declined or creation failed → keep the notice
 //   null  = could not check at all (not a repo, cannot ask) → keep the notice (conservative)
-// Returns state (#715 — for recording non-interactive results): not-checked · not-a-repo · exists-local · exists-remote ·
+// Returns state (for recording non-interactive results): not-checked · not-a-repo · exists-local · exists-remote ·
 //   declined · create-failed · push-declined · pushed · push-failed
-// isNonInteractive: blocks credential prompts in remote lookup and push (#988 — interactive unchanged)
-// missingMessageKey · createInitialValue · pushInitialValue: the deploy branch (#1248) reuses this flow with its own
+// isNonInteractive: blocks credential prompts in remote lookup and push (interactive unchanged)
+// missingMessageKey · createInitialValue · pushInitialValue: the deploy branch reuses this flow with its own
 //   notice and both answers defaulting to no (its first push runs the deploy workflows)
 export async function ensureDeployBranch({
   targetRoot = ".", deployBranch = "", defaultBranch = "", io = {}, say = () => {}, isNonInteractive = false,
@@ -50,7 +50,7 @@ export async function ensureDeployBranch({
     return { created: false, pushed: false, ready: false, state: "create-failed" };
   }
   say(msg("options.branch.created", { branch: deployBranch }));
-  // #481 — name the branch in the push question (avoids "which branch is being pushed" confusion)
+  // Name the branch in the push question (avoids "which branch is being pushed" confusion)
   const up = await io.confirm({ message: msg("options.branch.pushPrompt", { branch: deployBranch }), initialValue: pushInitialValue });
   if (up !== true) return { created: true, pushed: false, ready: true, state: "push-declined" };
   if (pushBranch(targetRoot, deployBranch, { isNonInteractive })) {
@@ -67,7 +67,7 @@ export { parseTemplateOptions };
 // core/constants.js owns the value lists. Re-exported so existing import paths keep working.
 export { DEPLOY_TARGETS, PUBLISH_TARGETS, CHANGELOG_PROVIDERS };
 
-// #498 — deploy/publish targets applicable per type.
+// Deploy/publish targets applicable per type.
 // Empty array = the axis does not apply to that type. Mobile apps (flutter/react-native/expo) always include store deploy
 // (Play Store/TestFlight/Firebase, etc.) workflows in the type itself, so the server deploy axis does not
 // apply and there is no registry publish either. If only types with both axes empty are selected, the questions are skipped.
@@ -76,7 +76,7 @@ export { DEPLOY_TARGETS, PUBLISH_TARGETS, CHANGELOG_PROVIDERS };
 export const TYPE_DEPLOY_TARGETS = Object.fromEntries(PROJECT_TYPES.map((type) => [type.id, [...type.axes.deploy]]));
 export const TYPE_PUBLISH_TARGETS = Object.fromEntries(PROJECT_TYPES.map((type) => [type.id, [...type.axes.publish]]));
 
-// Applicable targets = union over the selected types (#498). 'none' is always allowed, so it is left out of the list.
+// Applicable targets = union over the selected types. 'none' is always allowed, so it is left out of the list.
 // Undeclared types allow everything conservatively (question kept); registered types always declare their axes.
 export function applicableTargets(types = []) {
   const deployAll = DEPLOY_TARGETS.filter((t) => t !== "none");
@@ -85,13 +85,13 @@ export function applicableTargets(types = []) {
     publish: PUBLISH_TARGETS.filter((t) => types.some((ty) => (TYPE_PUBLISH_TARGETS[ty] ?? PUBLISH_TARGETS).includes(t))),
   };
 }
-// changelog generator provider (#455, reworked in #566).
+// changelog generator provider.
 // Default is commit — no external dependency, so it works in any environment. To use AI,
 // register a per-service key (GEMINI_API_KEY, etc.) and the ladder picks it up (the wizard does not ask).
 // MODEL_API_KEY is the old name and is read only for backward compatibility.
 // github-ai was dropped because GitHub Models shut down (2026-07-30).
 
-// Move saved values that no longer work to working ones (#566).
+// Move saved values that no longer work to working ones.
 // The only way an existing repo escapes a dead setting just by running an update.
 const RETIRED_PROVIDERS = { "github-ai": "commit" };
 export function migrateProvider(saved) {
@@ -132,7 +132,7 @@ async function askOptionalWorkflow({ dir, icon, short, desc, current, force, tty
 }
 
 /**
- * Deploy (trigger) branch question (#1248): explain the 3 branches > typed value > existence check (create only if asked)
+ * Deploy (trigger) branch question: explain the 3 branches > typed value > existence check (create only if asked)
  * Default = current value, else the default branch. Answering the default branch means no separate deploy branch ("").
  * Returns { deployTriggerBranch, deployTriggerBranchReady }
  */
@@ -155,18 +155,18 @@ async function askDeployTriggerBranch({ targetRoot, defaultBranch, current, io, 
   return { deployTriggerBranch: typed, deployTriggerBranchReady: br.ready };
 }
 
-// Axis keys of the option questions (#483 edit scope unit) — the edit menu re-asks one axis at a time.
-// intent (#485) is the project nature — re-asking it re-derives the deploy/publish axes.
+// Axis keys of the option questions (edit scope unit) — the edit menu re-asks one axis at a time.
+// intent is the project nature — re-asking it re-derives the deploy/publish axes.
 export const OPTION_AXES = ["intent", "deploy", "publish", "code-review", "changelog", "release-branch", "secret"];
 
-// intent → which deploy axes to ask (#485). manual asks both (old sequential questions); the rest are derived.
+// intent → which deploy axes to ask. manual asks both (old sequential questions); the rest are derived.
 const INTENT_ASKS_DEPLOY = { app: true, both: true, manual: true, library: false, none: false };
 const INTENT_ASKS_PUBLISH = { library: true, both: true, manual: true, app: false, none: false };
 
 // Ask the deploy/publish axes + secret backup in order.
 // tempDir: template download root — project-types is at {tempDir}/.github/workflows/project-types
 // current: { deploy: string|null, publish: string[]|null, secretBackup: bool|null } — explicit CLI values
-// scope: null means all axes (initial integration, re-ask all). A Set/array limits forceAsk to those axes (#483 edit menu isolation).
+// scope: null means all axes (initial integration, re-ask all). A Set/array limits forceAsk to those axes (edit menu isolation).
 //        Axes outside the scope keep current/saved values even with forceAsk and are not asked again.
 // Returns { deploy, publish, secretBackup, codeReviewCoderabbit, aiPrSummary, changelogProvider, changelogBaseUrl, deployBranch, deployTriggerBranch }
 export async function askAllOptionalWorkflows({
@@ -184,14 +184,14 @@ export async function askAllOptionalWorkflows({
   let aiPrSummary = current.aiPrSummary ?? null;
   let changelogProvider = current.changelogProvider ?? null;
   let changelogBaseUrl = current.changelogBaseUrl ?? null;
-  let deployBranch = current.deployBranch ?? null; // #456 release PR head branch
-  let deployBranchReady = null; // #490 — whether the branch was confirmed/created in this run (null = not checked)
-  let deployBranchCreated = null; // #493 — whether the wizard created it in this run (for the guide record)
-  let deployTriggerBranch = current.deployTriggerBranch ?? null; // #1248 deploy branch ("" = the default branch)
-  let deployTriggerBranchReady = null; // #1248 — same meaning as deployBranchReady
-  let intent = current.intent ?? null; // #485 project nature (app/library/both/none/manual)
+  let deployBranch = current.deployBranch ?? null; // Release PR head branch
+  let deployBranchReady = null; // Whether the branch was confirmed/created in this run (null = not checked)
+  let deployBranchCreated = null; // Whether the wizard created it in this run (for the guide record)
+  let deployTriggerBranch = current.deployTriggerBranch ?? null; // Deploy branch ("" = the default branch)
+  let deployTriggerBranchReady = null; // Same meaning as deployBranchReady
+  let intent = current.intent ?? null; // Project nature (app/library/both/none/manual)
 
-  // Type combinations with both axes empty (#498 — basic alone, or a mobile app like flutter alone) have neither server deploy
+  // Type combinations with both axes empty (basic alone, or a mobile app like flutter alone) have neither server deploy
   // nor library publish. Skip every question and settle quietly on none·[]
   // (mobile store deploy is always included by the type workflows, so no notice is needed — re-asked when the type changes).
   // A generalization of the old isBasicOnly special case.
@@ -216,33 +216,33 @@ export async function askAllOptionalWorkflows({
         secretBackup = saved.secretBackup;
         say(msg("options.saved.secret", { value: secretBackup }));
       }
-      // #455 reuse saved changelog/code_review values
+      // Reuse saved changelog/code_review values
       if (codeReviewCoderabbit === null && saved.codeReviewCoderabbit !== null) codeReviewCoderabbit = saved.codeReviewCoderabbit;
       if (aiPrSummary === null && saved.aiPrSummary != null) aiPrSummary = saved.aiPrSummary;
       if (changelogProvider === null && saved.changelogProvider !== null) changelogProvider = saved.changelogProvider;
       if (changelogBaseUrl === null && saved.changelogBaseUrl !== null) changelogBaseUrl = saved.changelogBaseUrl;
-      // #456 reuse the saved development branch
+      // Reuse the saved development branch
       if (deployBranch === null && saved.deployBranch != null) deployBranch = saved.deployBranch;
       if (deployTriggerBranch === null && saved.deployTriggerBranch != null) deployTriggerBranch = saved.deployTriggerBranch;
-      // #485 reuse the saved intent — if missing, infer it from saved deploy/publish (compat with old version.yml)
+      // Reuse the saved intent — if missing, infer it from saved deploy/publish (compat with old version.yml)
       if (intent === null) intent = saved.intent ?? inferIntent(saved.deploy, saved.publish);
     }
   }
 
-  // Quietly clean up non-applicable targets (#498) — meaningless values saved by old versions (e.g. flutter alone + docker-ssh)
+  // Quietly clean up non-applicable targets — meaningless values saved by old versions (e.g. flutter alone + docker-ssh)
   // produce the same copy result anyway, so they are reduced to none/the intersection without warning (SSOT — no meaningless leftovers).
   if (deploy !== null && deploy !== "none" && !applicable.deploy.includes(deploy)) deploy = "none";
   if (Array.isArray(publish)) publish = publish.filter((t) => applicable.publish.includes(t));
 
-  // ── ② intent (project nature) first → derive the deploy axes (#485) ──
-  // For type combinations with both axes empty, intent does not apply: skip the question and settle on none/[] (#498).
+  // ── ② intent (project nature) first → derive the deploy axes ──
+  // For type combinations with both axes empty, intent does not apply: skip the question and settle on none/[].
   if (noAxes) {
     if (deploy === null) deploy = "none";
     if (publish === null) publish = [];
     intent = "none";
   } else {
     // When the edit menu targets only the deploy/publish axis (that axis in scope, no intent),
-    // skip the intent question and gating and edit that axis directly (#483 isolation). intent keeps its value or is inferred.
+    // skip the intent question and gating and edit that axis directly (isolation). intent keeps its value or is inferred.
     const scopedAxisOnly = scopeSet !== null && !scopeSet.has("intent");
     if (scopedAxisOnly) {
       if (intent === null) intent = inferIntent(deploy, publish) ?? "manual";
@@ -252,7 +252,7 @@ export async function askAllOptionalWorkflows({
       if (askIntent) {
         if (force || !tty || typeof io.select !== "function") {
           // Non-interactive: if the CLI gave no intent, infer from deploy/publish; failing that, manual (old behavior)
-          // If the axes are not set yet, infer from the same default axes as non-interactive (resolve-options.js) (#851).
+          // If the axes are not set yet, infer from the same default axes as non-interactive (resolve-options.js).
           // Inferring from null would record "manual", splitting the results of the two paths for the same repo.
           const defaultDeploy = applicable.deploy.includes("docker-ssh") ? "docker-ssh" : "none";
           intent = intent ?? inferIntent(deploy ?? defaultDeploy, publish ?? []) ?? "manual";
@@ -279,7 +279,7 @@ export async function askAllOptionalWorkflows({
         if (INTENT_ASKS_PUBLISH[intent] && ask("intent")) publish = null;
       }
     }
-    // Once intent is set, decide per axis whether to ask, by the derivation rules (#485).
+    // Once intent is set, decide per axis whether to ask, by the derivation rules.
     // With scopedAxisOnly (single axis from the edit menu), ignore the intent gate and edit that axis.
     const deployGate = scopedAxisOnly ? true : INTENT_ASKS_DEPLOY[intent];
     const publishGate = scopedAxisOnly ? true : INTENT_ASKS_PUBLISH[intent];
@@ -288,14 +288,14 @@ export async function askAllOptionalWorkflows({
     // Axes not asked by derivation get their defaults.
     if (!deployGate && deploy === null) deploy = "none";
     if (!publishGate && publish === null) publish = [];
-    // When manual (pick yourself) asks both, explain once that the two axes are separate (carried over from #480).
+    // When manual (pick yourself) asks both, explain once that the two axes are separate.
     if (intent === "manual" && willAskDeploy && willAskPublish && tty && typeof io.select === "function") {
       say("");
       say(msg("options.axes.intro"));
       say(msg("options.axes.one"));
       say(msg("options.axes.two"));
     }
-    // Non-interactive/fallback default (#498) — docker-ssh only when applicable, else none.
+    // Non-interactive/fallback default — docker-ssh only when applicable, else none.
     const deployDefault = applicable.deploy.includes("docker-ssh") ? "docker-ssh" : "none";
     if (willAskDeploy) {
       if (force || !tty || typeof io.select !== "function") {
@@ -304,7 +304,7 @@ export async function askAllOptionalWorkflows({
         say("");
         say(msg("options.deploy.intro"));
         say(msg("options.deploy.hint"));
-        // Filter choices to applicable targets (#498) — 'none' is always shown.
+        // Filter choices to applicable targets — 'none' is always shown.
         const deployLabels = [
           { value: "docker-ssh", label: msg("options.deploy.dockerSsh") },
           { value: "vercel", label: "Vercel" },
@@ -329,7 +329,7 @@ export async function askAllOptionalWorkflows({
         say("");
         say(msg("options.publish.intro"));
         say(msg("options.publish.hint"));
-        // Filter choices to applicable targets (#498)
+        // Filter choices to applicable targets
         const publishLabels = [
           { value: "nexus", label: msg("options.publish.nexus") },
           { value: "npm", label: msg("options.publish.npm") },
@@ -349,7 +349,7 @@ export async function askAllOptionalWorkflows({
     }
   }
 
-  // ── pr_comment: review and summary posted on PRs (merged in #566) ──
+  // ── pr_comment: review and summary posted on PRs ──
   // CodeRabbit and the AI change summary compete for the same spot (PR comments), so they are chosen together
   // (asking separately leaves repos with neither).
   if (ask("code-review") || codeReviewCoderabbit === null || aiPrSummary === null) {
@@ -379,7 +379,7 @@ export async function askAllOptionalWorkflows({
       codeReviewCoderabbit = pick === "coderabbit" || pick === "both";
       aiPrSummary = pick === "summary" || pick === "both";
       say(msg("options.pr.chosen", { value: msg(`options.pr.label.${pick}`) }));
-      // #481 — "use" alone is not enough. Reviews appear only with the app installed and repo access granted.
+      // "use" alone is not enough. Reviews appear only with the app installed and repo access granted.
       if (codeReviewCoderabbit) {
         say(msg("options.pr.crWarn"));
         say(msg("options.pr.crStep1"));
@@ -389,14 +389,14 @@ export async function askAllOptionalWorkflows({
     }
   }
 
-  // ── changelog: the generator is not asked (#566) ──
+  // ── changelog: the generator is not asked ──
   // The user wants "good release notes", not a provider choice. Nobody knew what to pick,
   // and even the default (github-ai) was dead. Now the workflow finds the best option
   // itself — respect the PR body → Copilot → external AI (if a key exists) → commit analysis.
   // Saved values stay; only dead values are moved to working ones.
   changelogProvider = migrateProvider(changelogProvider) ?? "commit";
 
-  // Ask base_url only when ollama is chosen (other providers get a preset base_url — #455)
+  // Ask base_url only when ollama is chosen (other providers get a preset base_url)
   if (changelogProvider === "ollama" && (ask("changelog") || changelogBaseUrl === null || changelogBaseUrl === "")) {
     if (force || !tty || typeof io.text !== "function") {
       changelogBaseUrl = changelogBaseUrl ?? "";
@@ -409,15 +409,15 @@ export async function askAllOptionalWorkflows({
     changelogBaseUrl = "";
   }
 
-  // ── Release source (development) branch (#456, version.yml development_branch — #915) ──
+  // ── Release source (development) branch (version.yml development_branch) ──
   //    This is the head of the release PR (development → default), the branch that collects work and goes up to the default branch.
-  //    Not a "deploy branch" — deploys run on the default branch side. See #482.
+  //    Not a "deploy branch" — deploys run on the default branch side.
   if (ask("release-branch") || deployBranch === null) {
     if (force || !tty || typeof io.text !== "function") {
-      // Do not make up a value when we could not ask (#851) — if empty, nothing is recorded and skills fall back to develop.
+      // Do not make up a value when we could not ask — if empty, nothing is recorded and skills fall back to develop.
       deployBranch = deployBranch ?? "";
     } else {
-      const base = defaultBranch || "main"; // Default branch detected via git (#481 dynamic notice)
+      const base = defaultBranch || "main"; // Default branch detected via git (dynamic notice)
       say("");
       say(msg("options.devBranch.intro"));
       say(msg("options.devBranch.detected", { base }));
@@ -425,12 +425,12 @@ export async function askAllOptionalWorkflows({
       const ans = await io.text({ message: msg("options.devBranch.prompt"), initialValue: deployBranch ?? "develop" });
       deployBranch = (typeof ans === "string" && !isCancel(ans) && ans.trim()) ? ans.trim() : (deployBranch ?? "develop");
       say(msg("options.devBranch.chosen", { value: deployBranch }));
-      // Check the branch exists + offer to create it (#477) — otherwise the release pipeline sits idle silently
-      // #490 — pass the result (ready) to the finish summary so an already created/confirmed branch is not re-requested
+      // Check the branch exists + offer to create it — otherwise the release pipeline sits idle silently
+      // Pass the result (ready) to the finish summary so an already created/confirmed branch is not re-requested
       const br = await ensureDeployBranch({ targetRoot, deployBranch, defaultBranch, io, say });
       deployBranchReady = br.ready;
       deployBranchCreated = br.created;
-      // Deploy branch right after the development branch (#1248) — typed by the user, never created without asking
+      // Deploy branch right after the development branch — typed by the user, never created without asking
       ({ deployTriggerBranch, deployTriggerBranchReady } = await askDeployTriggerBranch({
         targetRoot, defaultBranch: base, current: deployTriggerBranch, io, say }));
     }
@@ -445,23 +445,23 @@ export async function askAllOptionalWorkflows({
     current: secretBackup, force, tty, io, forceAsk: ask("secret"), say,
   });
 
-  // The final fallback also uses applicable targets (#498) — so docker-ssh does not leak into mobile/basic combinations.
+  // The final fallback also uses applicable targets — so docker-ssh does not leak into mobile/basic combinations.
   const finalDeploy = deploy ?? (applicable.deploy.includes("docker-ssh") ? "docker-ssh" : "none");
   const finalPublish = publish ?? [];
   return {
     deploy: finalDeploy, publish: finalPublish, secretBackup: secretBackup === true,
     codeReviewCoderabbit: codeReviewCoderabbit === true,
-    // #566 — whether the AI change summary workflow is included. Default true (works with no extra setup).
+    // Whether the AI change summary workflow is included. Default true (works with no extra setup).
     aiPrSummary: aiPrSummary !== false,
     changelogProvider: changelogProvider ?? "commit",
     changelogBaseUrl: changelogBaseUrl ?? "",
     deployBranch: deployBranch ?? "",
-    deployBranchReady, // #490 — true = confirmed/created, false = declined/failed, null = not checked
-    deployBranchCreated, // #493 — true = created by the wizard in this run, null = not checked
-    deployTriggerBranch: deployTriggerBranch ?? "", // #1248 — "" = deploys run on the default branch
-    deployTriggerBranchReady, // #1248 — null = not asked or not checked
+    deployBranchReady, // true = confirmed/created, false = declined/failed, null = not checked
+    deployBranchCreated, // true = created by the wizard in this run, null = not checked
+    deployTriggerBranch: deployTriggerBranch ?? "", // "" = deploys run on the default branch
+    deployTriggerBranchReady, // null = not asked or not checked
 
-    // #485 intent — settled value first, else inferred from the final deploy/publish (fixes basic and non-interactive paths)
+    // intent — settled value first, else inferred from the final deploy/publish (fixes basic and non-interactive paths)
     intent: intent ?? inferIntent(finalDeploy, finalPublish) ?? "manual",
   };
 }

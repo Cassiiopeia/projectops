@@ -1,4 +1,4 @@
-// Branch-only diff check (#1248) — tells "the user edited this workflow" apart from "only the branch names changed".
+// Branch-only diff check — tells "the user edited this workflow" apart from "only the branch names changed".
 // A kept user-modified workflow whose sole difference from the incoming render is branch names would leave the
 // release pipeline on the old branch (e.g. head.ref == 'main'), so the copy engine applies those files instead of skipping.
 import { readDevelopmentBranch } from "./version-yml.js";

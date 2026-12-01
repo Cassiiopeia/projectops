@@ -26,7 +26,7 @@ export function collectBreaking(json, current, target) {
 }
 
 // Entry text > screen language: ko uses title_ko/message_ko; missing or other languages use the English original (title/message)
-// English keys are the source of truth — old CLIs read only title/message from this file on main (#988)
+// English keys are the source of truth — old CLIs read only title/message from this file on main
 export function localizeBreakingEntry(entry, lang) {
   const pickField = (field) => {
     const koreanText = lang === "ko" ? entry?.[`${field}_ko`] : null;

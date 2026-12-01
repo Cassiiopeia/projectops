@@ -1,4 +1,4 @@
-// doctor command (#558) — diagnoses integration state and repo settings. Read-only, touches no files.
+// doctor command — diagnoses integration state and repo settings. Read-only, touches no files.
 //
 // Output design:
 //   ① Item names carry their purpose ("what the setting is for"). Seeing only `actions: write`
@@ -55,7 +55,7 @@ function detectSlug(cwd) {
   }
 }
 
-// Optional keys that polish release notes with AI: workflows name them, but nothing requires them (#569)
+// Optional keys that polish release notes with AI: workflows name them, but nothing requires them
 // Secret name > provider label shown in the "AI summary key registered" row. Single source for every AI key check.
 // Labels are functions so a translated label follows the language active at call time.
 const AI_KEY_LABELS = {
@@ -167,7 +167,7 @@ export function localChecks(cwd = ".") {
         detail: files.length ? null : [t("doctor.wf.none"),
                                        t("doctor.wf.noneHint")] });
 
-  // Substitution and secret checks use the same module as post-install verification (#549) — two copies would split the criteria.
+  // Substitution and secret checks use the same module as post-install verification — two copies would split the criteria.
   const v = verifyInstall(cwd);
   add({
     name: t("doctor.unres.name"), purpose: t("doctor.unres.purpose"),
@@ -181,7 +181,7 @@ export function localChecks(cwd = ".") {
     ],
   });
 
-  // Automatic trigger + sample values (#662) — your-project-style values slip past the unreplaced token check and keep producing failed runs
+  // Automatic trigger + sample values — your-project-style values slip past the unreplaced token check and keep producing failed runs
   const autoPlaceholders = scanPlaceholderTriggers(wfDir);
   add({
     name: t("doctor.ph.name"), purpose: t("doctor.ph.purpose"),
@@ -197,7 +197,7 @@ export function localChecks(cwd = ".") {
     ] : null,
   });
 
-  // Branch names that cannot be real branches (#1236): saved in version.yml or substituted into workflow triggers
+  // Branch names that cannot be real branches: saved in version.yml or substituted into workflow triggers
   const invalidBranchLines = findInvalidBranchLines(wfDir, files, vyPath);
   add({
     name: t("doctor.br.name"), purpose: t("doctor.br.purpose"),
@@ -211,7 +211,7 @@ export function localChecks(cwd = ".") {
     ] : null,
   });
 
-  // AI summary keys are optional and explained in their own row below, so they stay out of this list (#1237)
+  // AI summary keys are optional and explained in their own row below, so they stay out of this list
   const secretNames = [...v.secrets.keys()].filter((n) => !AI_KEY_NAMES.includes(n));
   add({
     name: t("doctor.sec.name"), purpose: t("doctor.sec.purpose"),
@@ -222,7 +222,7 @@ export function localChecks(cwd = ".") {
     ] : null,
   });
 
-  // AI summary keys (#569) — there was no way to check "I registered it, does it work?".
+  // AI summary keys — there was no way to check "I registered it, does it work?".
   // Repo secrets cannot be read locally, so this tells which names to use
   // and that not registering is fine. Whether they are actually registered is checked remotely.
   const hasSummaryWf = files.some((f) => /AI-PR-SUMMARY|RELEASE-CHANGELOG/.test(f));
@@ -242,10 +242,10 @@ export function localChecks(cwd = ".") {
     });
   }
 
-  // Check permissions declarations in workflow files (#558).
+  // Check permissions declarations in workflow files.
   // Repo settings (Settings > Actions) are "the maximum that can be requested", while a workflow's
   // permissions block is "what is actually requested". They are different layers, so even with healthy repo settings
-  // a missing declaration gets a 403 from the API — exactly the #555 accident.
+  // a missing declaration gets a 403 from the API.
   const needsActionsWrite = [];
   for (const f of files) {
     const body = readFileSync(join(wfDir, f), "utf8");
@@ -270,7 +270,7 @@ export function localChecks(cwd = ".") {
     });
   }
 
-  // Retired old-generation workflows (#809) — updates only detect and leave them, so they run alongside the new ones.
+  // Retired old-generation workflows — updates only detect and leave them, so they run alongside the new ones.
   // Logging alone would make doctor report "no problems", so they are caught here.
   const legacy = detectMigrations(cwd).confirm;
   add({
@@ -301,7 +301,7 @@ export function localChecks(cwd = ".") {
 
 // ── Remote checks ─────────────────────────────────────────────────────────
 // Workflows that never declare a permissions block — only then do the repo default permissions (Settings) apply as is.
-// With a declaration, it runs with the declared scope even if the repo default is read (measured on release automerge with an org read default, #723).
+// With a declaration, it runs with the declared scope even if the repo default is read (measured on release automerge with an org read default).
 export function workflowsWithoutPermissions(cwd = ".") {
   const wfDir = join(cwd, PATHS.workflowsDir);
   if (!existsSync(wfDir)) return [];
@@ -364,7 +364,7 @@ export async function remoteChecks(slug, token, requiredSecrets = [], undeclared
     } else {
       const have = new Set((sec.data?.secrets || []).map((s) => s.name));
 
-      // Whether AI summary keys are actually registered (#569) — if so, also shows which service.
+      // Whether AI summary keys are actually registered — if so, also shows which service.
       const foundAi = AI_KEY_NAMES.filter((n) => have.has(n)).map((n) => [n, AI_KEY_LABELS[n]()]);
       rows.push({
         name: t("doctor.air.name"), purpose: t("doctor.ai.purpose"),
@@ -375,7 +375,7 @@ export async function remoteChecks(slug, token, requiredSecrets = [], undeclared
           t("doctor.air.l2"),
         ],
       });
-      // AI keys are optional items covered separately above — mixing them into the unregistered 'needed for deploy' list makes them read as required (#723)
+      // AI keys are optional items covered separately above — mixing them into the unregistered 'needed for deploy' list makes them read as required
       const missing = requiredSecrets.filter((n) => !have.has(n) && !AI_KEY_NAMES.includes(n));
       add({
         name: t("doctor.sr.name"), purpose: t("doctor.sr.purpose"),

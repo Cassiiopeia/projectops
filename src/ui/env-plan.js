@@ -31,8 +31,8 @@ export function scopeString(usages = []) {
 // tempDir: downloaded source root. types: list of types to install.
 // opts:
 //   resolvers      - for resolving @-prefixed defaults (@repo, etc.) (resolved at collection time)
-//   deployTarget   - #439 deploy axis: scan server-deploy only for docker-ssh (default) (matches the copy engine)
-//   publishTargets - #439 publish axis: scan publish/<target>/ of the selected targets
+//   deployTarget   - deploy axis: scan server-deploy only for docker-ssh (default) (matches the copy engine)
+//   publishTargets - publish axis: scan publish/<target>/ of the selected targets
 //   prompts        - wizard-labels parsed object (for workflow display names; null falls back to stripping the extension)
 // Returns { keys:[], defaults:Map<key,default>, typeDefaults:Map<"type|key",default>,
 //        usages:Map<key,[{type,workflowName}]> }
@@ -62,7 +62,7 @@ export function collectAsks(tempDir, types = [], opts = {}) {
           const p = parseWizardLine(line); // KEY regex [A-Z_]+
           if (!p || p.action !== "ask") continue;
           // Per-type default: resolve via resolver if @-prefixed, else literal
-          // #489 — global tokens like __PROJECT_NAME__ are resolved before showing the card.
+          // Global tokens like __PROJECT_NAME__ are resolved before showing the card.
           //        Not showing the same value as the install (global substitution when copying files)
           //        would make users think "the literal gets written as is?".
           const typeDefault = resolveGlobalTokens(

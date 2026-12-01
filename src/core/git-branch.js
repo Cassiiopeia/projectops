@@ -1,4 +1,4 @@
-// Branch existence check and creation helpers (#477) — used by the wizard's offer to create the development branch.
+// Branch existence check and creation helpers — used by the wizard's offer to create the development branch.
 // Every function quietly returns false/null on failure (so the wizard survives no git, no repo, or no remote).
 import { execFileSync } from "node:child_process";
 
@@ -9,7 +9,7 @@ function git(root, args, env = undefined) {
 }
 
 /**
- * Environment for non-interactive remote access (#988): block credential prompts > fail at once > show manual command
+ * Environment for non-interactive remote access: block credential prompts > fail at once > show manual command
  * 4 blocks: terminal prompt, askpass (GIT_/SSH_), Git Credential Manager window, ssh password prompt
  * ssh is forced to BatchMode only when there is no user-set command (GIT_SSH_COMMAND, GIT_SSH, core.sshCommand)
  */
@@ -47,7 +47,7 @@ export function createBranch(root, name, fromBranch = "") {
 }
 
 // Push a branch to the remote (origin) with -u. false on credential/network failure.
-// Non-interactive fails right away without asking for credentials (#988 — asking stalls an unattended run)
+// Non-interactive fails right away without asking for credentials (asking stalls an unattended run)
 export function pushBranch(root, name, { isNonInteractive = false } = {}) {
   return git(root, ["push", "-u", "origin", name], remoteEnv(root, isNonInteractive)) !== null;
 }

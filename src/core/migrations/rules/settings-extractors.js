@@ -1,4 +1,4 @@
-// Settings migrator (#470 extension, #478) — moves custom settings of old workflows into version.yml before neutralizing.
+// Settings migrator — moves custom settings of old workflows into version.yml before neutralizing.
 // Rules: migrate only values that differ from defaults / leave an existing issue_helper section untouched (new form wins, idempotent)
 //       / skip if there is no version.yml / never block neutralization on failure (caller uses try-catch).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

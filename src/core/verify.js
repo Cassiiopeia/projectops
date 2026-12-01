@@ -1,4 +1,4 @@
-// Post-install verification (#549) — rereads installed workflows to see "will this run as is".
+// Post-install verification — rereads installed workflows to see "will this run as is".
 //
 // Why after, not before install: substitution happens scattered per file, and auto tokens depend on
 // resolver results. Looking at the final disk content is the only way to see what will actually deploy.
@@ -68,9 +68,9 @@ const AUTO_SECRETS = new Set(["GITHUB_TOKEN"]);
 
 // Secrets the workflow runs without — the fallback is documented. Mixing them with required ones under "needed to work"
 // would make the notice itself untrustworthy, so they are kept separate.
-//   MODEL_API_KEY      → if registered, external AI summary; otherwise Copilot → commit analysis (#455·#566 ladder)
-//   _GITHUB_PAT_TOKEN  → if missing, merge with GITHUB_TOKEN and wake follow-up workflows directly (#551)
-//   APPLE_EXTENSION_PROVISIONING_PROFILE_BASE64 → only for iOS apps with an extension target; skipped when empty (#1288)
+//   MODEL_API_KEY      → if registered, external AI summary; otherwise Copilot → commit analysis (ladder)
+//   _GITHUB_PAT_TOKEN  → if missing, merge with GITHUB_TOKEN and wake follow-up workflows directly
+//   APPLE_EXTENSION_PROVISIONING_PROFILE_BASE64 → only for iOS apps with an extension target; skipped when empty
 export const OPTIONAL_SECRETS = new Set(["MODEL_API_KEY", "_GITHUB_PAT_TOKEN", "APPLE_EXTENSION_PROVISIONING_PROFILE_BASE64"]);
 
 const SECRET_RE = /secrets\.([A-Z_][A-Z0-9_]*)/g;

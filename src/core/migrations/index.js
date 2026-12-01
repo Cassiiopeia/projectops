@@ -1,4 +1,4 @@
-// Legacy migration entry point (#470) — signal-based and idempotent.
+// Legacy migration entry point — signal-based and idempotent.
 // Detect (registry × rules) → show plan → confirm safe tier once → apply → notice for the confirm tier.
 // Version numbers are not trusted: half of legacy repos have no template metadata in version.yml (measured).
 import { MIGRATIONS } from "./registry.js";
@@ -14,7 +14,7 @@ const RULES = {
   workflow: workflowRule,
   "root-file": rootFileRule,
   "legacy-dir": legacyDirRule,
-  "util-file": rootFileRule, // #500 — obsolete files inside util modules: exact-path delete (reuses the root-file rule)
+  "util-file": rootFileRule, // Obsolete files inside util modules: exact-path delete (reuses the root-file rule)
 };
 
 // Detect legacy leftovers in the target repo. Returns { safe: [entry], confirm: [entry], ask: [entry] }
@@ -48,9 +48,9 @@ export function applySafeMigrations(targetRoot, entries) {
 // Wizard wiring entry point.
 //   askYesNo - async(msg, defaultYes)→bool. null means non-interactive (--force): safe applied automatically
 //   log      - one-line output function (default console.log)
-//   removeLegacy - when true, also neutralize the confirm tier (old-generation deploy workflows) as .bak (--remove-legacy, #809)
+//   removeLegacy - when true, also neutralize the confirm tier (old-generation deploy workflows) as .bak (--remove-legacy)
 // Returns { applied: [results], confirmPending: [entry], askPending: [entry] }
-// Settings moved from obsolete workflows > lines for the screen and run log (lets the user confirm settings moved, #1060)
+// Settings moved from obsolete workflows > lines for the screen and run log (lets the user confirm settings moved)
 export function describeCarriedSettings(results) {
   const lines = [];
   for (const result of results) {
@@ -89,7 +89,7 @@ export async function runMigrations({ targetRoot = ".", askYesNo = null, log = c
     }
   }
 
-  // ask tier (#476) — old-name folders holding user documents: interactive moves after confirmation, non-interactive only notifies
+  // ask tier — old-name folders holding user documents: interactive moves after confirmation, non-interactive only notifies
   let askPending = [];
   if (ask.length > 0) {
     log(t("migrate.dir.found", { n: ask.length }));
@@ -122,7 +122,7 @@ export async function runMigrations({ targetRoot = ".", askYesNo = null, log = c
       const arrow = e.replacedBy ? t("migrate.confirm.newer", { name: e.replacedBy }) : "";
       log(`   • ${e.file}${arrow}: ${reasonOf(e)}`);
     }
-    // When old and new generations run together, they react twice to the same event (#809 — two PREVIEWs on every PR close).
+    // When old and new generations run together, they react twice to the same event (two PREVIEWs on every PR close).
     // It may be the live deploy, so it is left alone by default, but moved aside as .bak (restorable) with the explicit flag or interactive confirmation.
     const yes = removeLegacy
       ? true

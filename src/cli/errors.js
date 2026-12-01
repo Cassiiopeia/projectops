@@ -1,6 +1,6 @@
 import { t } from "../i18n/index.js";
 
-// Turns unexpected exceptions into a readable one-line error + action hint (#672).
+// Turns unexpected exceptions into a readable one-line error + action hint.
 // A stack trace is not something users can fix, so it is shown only when the DEBUG env var is set.
 
 // err → { message, hint }. Classified by the err.code / message format Node throws.

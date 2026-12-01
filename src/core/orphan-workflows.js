@@ -1,4 +1,4 @@
-// Orphan type workflow detection and cleanup (#487) — detects template workflows of types dropped from the selection
+// Orphan type workflow detection and cleanup — detects template workflows of types dropped from the selection
 // by a type change and neutralizes them as .bak (same approach as the legacy migration).
 // Safety rule: only exact file name matches against the template inventory — no prefix matching
 // (avoids hitting user custom workflows). common/ is not a type, so it is skipped in the loop.
@@ -26,10 +26,10 @@ function typeInventory(projectTypesDir, type) {
   return files;
 }
 
-// Folders under common/ that are "copied only when selected" (#566).
+// Folders under common/ that are "copied only when selected".
 // Turning one on makes the copy engine add it, but turning it off left the existing files in place, still running.
 // For a user who turned the axis off that means "I turned it off, why does it run" — caught here as orphans.
-// On/off is read from the same table as the copy engine (workflow-groups.js) (#851).
+// On/off is read from the same table as the copy engine (workflow-groups.js).
 function commonOptionalOrphans(commonDir, opts) {
   const out = [];
   for (const group of commonOptionalGroups(commonDir, opts)) {

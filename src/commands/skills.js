@@ -33,7 +33,7 @@ export function formatStatuses(rows, templateVersion) {
 }
 
 // Shared entry for interactive/non-interactive. opts: {io, templateVersion, sourceSkillsDir, tempDir, interactive, ui, installedOnly}
-// installedOnly (#502 — update mode): limits non-interactive apply to already-installed adapters.
+// installedOnly (update mode): limits non-interactive apply to already-installed adapters.
 // Never installs into IDEs not yet installed — an update's contract is "bring what exists up to date".
 export async function runSkills(opts = {}) {
   const io = opts.io || defaultIo();
@@ -52,7 +52,7 @@ export async function runSkills(opts = {}) {
     for (const { adapter, status } of rows) {
       if (opts.installedOnly && !status.installed) continue;
       safe(() => adapter.apply(io, ctx), false);
-      // Each adapter runs synchronously (spawnSync, file copies): let a Ctrl+C stop the run before the next one (#1275)
+      // Each adapter runs synchronously (spawnSync, file copies): let a Ctrl+C stop the run before the next one
       await yieldToSignals();
     }
     return 0;

@@ -166,7 +166,7 @@ export async function resolveProjectPaths({
       continue;
     }
 
-    // ── ⑤-b interactive: branch by candidate count + type escape hatch (#487) ──
+    // ── ⑤-b interactive: branch by candidate count + type escape hatch ──
     const EXCLUDE = "이 타입 제외"; // Sentinel — exposed as a Korean value (same pattern as the existing "직접 입력")
     let excluded = false;
     if (candidates.length === 1) {
@@ -206,7 +206,7 @@ export async function resolveProjectPaths({
       say(msg("paths.notFound", { prog, type: t }));
     }
 
-    // ── Manual input loop (when not settled above) — includes the exclude escape hatch (#487) ──
+    // ── Manual input loop (when not settled above) — includes the exclude escape hatch ──
     while (!chosen && !excluded) {
       const hintMarker = existingMarkerInDir(t, root);
       let prompt = msg("paths.inputPrompt", { type: t, marker: hintMarker });
@@ -268,7 +268,7 @@ export async function resolveProjectPaths({
   return result;
 }
 
-// Apply types excluded at the path step (#487) — remove non-basic types missing from paths.
+// Apply types excluded at the path step — remove non-basic types missing from paths.
 // If all are excluded, fall back to basic (zero types is not allowed). No-op for non-interactive, which cannot exclude.
 export function filterExcludedTypes(types, paths) {
   const kept = types.filter((t) => t === "basic" || paths.has(t));

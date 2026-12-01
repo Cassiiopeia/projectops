@@ -1,4 +1,4 @@
-// CI minutes saver substitution (#1114) — only with version.yml options.ci_minutes_saver: true.
+// CI minutes saver substitution — only with version.yml options.ci_minutes_saver: true.
 // Private repos pay for Actions minutes. Cuts CI that runs twice on the same commit, CI on doc-only changes, and macOS runners (10x per minute).
 // Not called when off (install output byte-identical). If a pattern is not found (user-edited file), only that transform is skipped.
 // Runs before branch substitution — patterns match the raw template (develop).

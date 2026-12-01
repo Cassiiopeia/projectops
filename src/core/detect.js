@@ -105,7 +105,7 @@ export function extraMarkers(type) {
   return typeById(type)?.path_search.files.slice(1) ?? [];
 }
 
-// Extension frequency scan recommendation (step 2 when there are no markers, #458).
+// Extension frequency scan recommendation (step 2 when there are no markers).
 // Secondary recommendation used only when there are no markers at all (= basic fallback). files = pruned relative paths.
 // Thresholds come from registry detect.extensions; a fallback_only type is suggested only when nothing else is.
 export function suggestTypesByExtScan(files) {

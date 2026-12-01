@@ -5,65 +5,65 @@ import { PATHS } from "../paths.js";
 import { exists, copyFileSync, copyDirSync, writeText } from "../fsutil.js";
 import { collectReferencedScripts } from "./script-references.js";
 
-// .github/scripts/.gitignore: Python bytecode caches made when the scripts run (#1288)
+// .github/scripts/.gitignore: Python bytecode caches made when the scripts run
 const SCRIPTS_GITIGNORE = "__pycache__/\n*.pyc\n";
 
 // Always overwrite only the version management/release note scripts + chmod +x.
-// version_manager is a .sh (delegating shim) + .py (real logic) pair — both must be copied to work (#448).
-// The changelog provider ladder (5 .py files, #455) is called by the RELEASE-CHANGELOG workflow fallback-summary,
+// version_manager is a .sh (delegating shim) + .py (real logic) pair — both must be copied to work.
+// The changelog provider ladder (5 .py files) is called by the RELEASE-CHANGELOG workflow fallback-summary,
 // so it must be copied too for release note generation to work in user projects.
-// issue_helper.py is called by the SUH-ISSUE-HELPER workflow — must be copied with it (#478).
+// issue_helper.py is called by the SUH-ISSUE-HELPER workflow — must be copied with it.
 export function copyScripts(tempDir, targetRoot = ".") {
   const scripts = [
     "version_manager.sh", "version_manager.py",
     "changelog_manager.py",
     "truncate_release_notes.sh", "truncate_release_notes.py",
     "issue_helper.py",
-    // Shared GitHub REST calls (#914). issue_helper, changelog_notice, pr_summary_comment, dispatch_downstream,
+    // Shared GitHub REST calls. issue_helper, changelog_notice, pr_summary_comment, dispatch_downstream,
     // close_issues_on_release and store_deploy_config import it, so without it all those workflows break.
     "github_api.py",
-    // Called when the release workflow merges without a PAT and then wakes follow-up workflows (#551).
+    // Called when the release workflow merges without a PAT and then wakes follow-up workflows.
     "dispatch_downstream.py",
-    // Called when the AI PR SUMMARY workflow writes or updates the summary comment (#553).
+    // Called when the AI PR SUMMARY workflow writes or updates the summary comment.
     "pr_summary_comment.py",
-    // Called when the QA issue bot builds its post text (#787). Language is options.language in version.yml.
+    // Called when the QA issue bot builds its post text. Language is options.language in version.yml.
     "qa_bot_messages.py",
-    // Reports how the release notes were made and suggests alternatives when AI was unavailable (#566).
+    // Reports how the release notes were made and suggests alternatives when AI was unavailable.
     "changelog_notice.py",
-    // Called when the Flutter build workflow settles .env and dart-define in one place (#603).
+    // Called when the Flutter build workflow settles .env and dart-define in one place.
     // Does nothing in repos without the config (.github/config/build-profile.json).
     "apply_build_profile.py",
-    // Build number rules for iOS/Android test builds and iOS releases (#643). The only home of the numbering rules.
+    // Build number rules for iOS/Android test builds and iOS releases. The only home of the numbering rules.
     "build_number.py",
     // Step outputs ($GITHUB_OUTPUT) + JSON result line, imported by build_number, ios_release and expo_app
     "github_output.py",
-    // App Store Connect lookups (#643). Used by ios_release.py, so it must be copied with it.
+    // App Store Connect lookups. Used by ios_release.py, so it must be copied with it.
     "asc_client.py",
-    // iOS version pre-check, upload rejection classification, retries from archive to upload (#643).
+    // iOS version pre-check, upload rejection classification, retries from archive to upload.
     "ios_release.py",
-    // Pure rules imported by ios_release.py (version closing, upload error classification, IPA check), copied with it (#1232).
+    // Pure rules imported by ios_release.py (version closing, upload error classification, IPA check), copied with it.
     "ios_release_rules.py",
-    // Xcode selection for Flutter iOS builds (empty = latest on the runner) and missing SDK diagnosis (#758). The only home of the selection rules.
+    // Xcode selection for Flutter iOS builds (empty = latest on the runner) and missing SDK diagnosis. The only home of the selection rules.
     "select_xcode.py",
-    // React Native Expo build helpers: package manager, app config, version into app.json, iOS signing files (#1240)
+    // React Native Expo build helpers: package manager, app config, version into app.json, iOS signing files
     "expo_app.py",
-    // Closes issues labelled done when a release is merged (#771). Works only in repos with the close_on_release option on.
+    // Closes issues labelled done when a release is merged. Works only in repos with the close_on_release option on.
     "close_issues_on_release.py",
-    // Reads the Play Store/TestFlight deploy mode from the code config (.github/config/store-deploy.json) (#767).
+    // Reads the Play Store/TestFlight deploy mode from the code config (.github/config/store-deploy.json).
     "store_deploy_config.py",
-    // Prepares store release notes per language (#829). Does nothing without store_locales in version.yml.
+    // Prepares store release notes per language. Does nothing without store_locales in version.yml.
     "store_notes.py",
     // Tester notes for Firebase App Distribution and TestFlight test builds Imports i18n/messages.py.
     "test_build_notes.py",
-    // Restores Firebase config files from secrets in the Flutter build workflows (CI, Android, iOS) (#1288).
+    // Restores Firebase config files from secrets in the Flutter build workflows (CI, Android, iOS).
     "firebase_config_files.py",
-    // Flutter CI toolchain version check (#1288).
+    // Flutter CI toolchain version check.
     "toolchain_versions.py",
     "changelog_providers/_common.py", "changelog_providers/ladder.py",
     "changelog_providers/commit.py", "changelog_providers/copilot.py",
     "changelog_providers/openai_compatible.py",
   ];
-  // Guard (#1288): any script a template workflow calls, and the local files it loads, is copied even when
+  // Guard: any script a template workflow calls, and the local files it loads, is copied even when
   // the list above misses it. The list stays the documented set; add new scripts to it with a reason.
   const scriptsToCopy = new Set([...scripts, ...collectReferencedScripts(tempDir)]);
   let copied = 0;
@@ -76,7 +76,7 @@ export function copyScripts(tempDir, targetRoot = ".") {
       copied++;
     }
   }
-  // Message catalog (#787): scripts read it at runtime. Copying the whole folder instead of a list
+  // Message catalog: scripts read it at runtime. Copying the whole folder instead of a list
   // lets a translator add a single json file without changing anything else.
   const i18nSrc = join(tempDir, PATHS.scriptsDir, "i18n");
   if (exists(i18nSrc)) {
@@ -87,7 +87,7 @@ export function copyScripts(tempDir, targetRoot = ".") {
     }
   }
   // The scripts folder carries its own ignore rule (same pattern as logs/ and incoming/, root .gitignore untouched):
-  // running the scripts writes __pycache__ next to them, which commit steps staging everything would pick up (#1288)
+  // running the scripts writes __pycache__ next to them, which commit steps staging everything would pick up
   writeText(join(targetRoot, PATHS.scriptsDir, ".gitignore"), SCRIPTS_GITIGNORE);
   return copied;
 }
@@ -100,7 +100,7 @@ export function copyConfigFolder(tempDir, targetRoot = ".") {
   return true;
 }
 
-// Remove the assignees line from issue templates copied into the user repo (#782).
+// Remove the assignees line from issue templates copied into the user repo.
 // The source names this repo's owner, who must not become the assignee of new issues in someone else's repo.
 // Assignees are set by the issue helper and QA bot from version.yml settings.
 // Only lines in the front matter (between the first and second ---) — the same text in the body is left alone.
@@ -125,7 +125,7 @@ export function stripIssueTemplateAssignees(targetRoot = ".") {
 // Overwrite all of .github/ISSUE_TEMPLATE/ + PULL_REQUEST_TEMPLATE.md.
 export function copyIssueTemplates(tempDir, targetRoot = ".") {
   const srcIssue = join(tempDir, ".github", "ISSUE_TEMPLATE");
-  // Files starting with `projectops-` are this repo's (projectops itself) issue forms and are not copied to user repos (#797).
+  // Files starting with `projectops-` are this repo's (projectops itself) issue forms and are not copied to user repos.
   if (exists(srcIssue)) copyDirSync(srcIssue, join(targetRoot, ".github", "ISSUE_TEMPLATE"), { filter: (src) => !basename(src).startsWith("projectops-") });
   const srcPr = join(tempDir, ".github", "PULL_REQUEST_TEMPLATE.md");
   if (exists(srcPr)) copyFileSync(srcPr, join(targetRoot, ".github", "PULL_REQUEST_TEMPLATE.md"));

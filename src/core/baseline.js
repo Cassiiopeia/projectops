@@ -1,4 +1,4 @@
-// Install-time baseline (#557) — the reference point that tells, during an update, "who changed it".
+// Install-time baseline — the reference point that tells, during an update, "who changed it".
 //
 // Why: isUnchanged() compares the template (theirs) with the installed copy (ours) 2-way.
 // With no base, a one-character upstream fix makes a file the user never touched fall into changed,

@@ -1,7 +1,7 @@
-// Migration guide (#493) — Layer 1 curated document.
+// Migration guide — Layer 1 curated document.
 // When a wizard run (full/workflows) ends, writes to the target repo's .github/.projectops/logs/PROJECTOPS-MIGRATION-GUIDE.md
 // "a fixed header (first time only) + a run entry (append-only)". Each entry holds a dynamic checklist for people
-// and yaml metadata for AI agents, consuming run-trace (#494) events as the single source.
+// and yaml metadata for AI agents, consuming run-trace events as the single source.
 import { join } from "node:path";
 import { existsSync, readFileSync, appendFileSync } from "node:fs";
 import { writeText } from "./fsutil.js";
@@ -52,7 +52,7 @@ export function deriveWorkflowLists(events = []) {
     added: pick("copied"),
     replacedBak: pick("replaced-bak"),
     skippedConflict: pick("skipped-conflict"),
-    // #654 — per skipped file, the new template copy path and diff line counts (derived from event detail)
+    // Per skipped file, the new template copy path and diff line counts (derived from event detail)
     skippedConflictDetails: events.filter((e) => e.phase === "copy" && e.action === "skipped-conflict")
       .map((e) => ({ file: e.target, incoming: e.detail?.incoming ?? "", added: e.detail?.added ?? null, removed: e.detail?.removed ?? null })),
     templateAdded: pick("template-added"),
@@ -75,7 +75,7 @@ export function deriveEnvApplied(events = []) {
 // Render a run entry. report:
 //   { now, mode, types, repoName, templateFrom, templateTo,
 //     options: {deploy, publish, secretBackup, coderabbit, changelogProvider, intent},
-//     branches: {defaultBranch, deployBranch, ready, created, result},  // result: #715 non-interactive creation result | null
+//     branches: {defaultBranch, deployBranch, ready, created, result},  // result: non-interactive creation result | null
 //     breaking: {current, target, critical:[], warnings:[]} | null,
 //     migrations: {applied:[], confirmPending:[], askPending:[]} | null,
 //     orphans: {cleaned:[], pending:[]} | null,
@@ -115,7 +115,7 @@ export function renderGuideEntry(report) {
   }
   if (wf.skippedConflict.length) {
     checklist.push(`- [ ] **Kept ${wf.skippedConflict.length} modified file(s), review a merge with the new template**: ${wf.skippedConflict.map((f) => `\`${f}\``).join(", ")}`);
-    // #654 — when a new template copy exists, also explain how to compare
+    // When a new template copy exists, also explain how to compare
     for (const d of wf.skippedConflictDetails.filter((x) => x.incoming)) {
       const cnt = d.added != null && d.removed != null ? ` (+${d.added} / -${d.removed} lines)` : "";
       checklist.push(`  - \`${d.file}\`${cnt}: \`diff -u .github/workflows/${d.file} ${d.incoming}\``);
@@ -130,14 +130,14 @@ export function renderGuideEntry(report) {
       for (const [k, v] of kv) checklist.push(`  - ${t} \`${k}\` = \`${v}\``);
     }
   }
-  // #843 — multi-language store but store_locales unset. Notice only (the key is not written)
+  // Multi-language store but store_locales unset. Notice only (the key is not written)
   const storeHint = r.storeLocalesHint ?? null;
   if (storeHint) {
     checklist.push(`- [ ] **Decide whether to turn on per-language store release notes**: ${storeHint.locales.length} store languages found (${storeHint.locales.map((l) => `\`${l}\``).join(", ")}) but \`store_locales\` is not set, so every language gets the same text. To use per-language text from \`store_notes\` in CHANGELOG.json, add \`metadata.template.options.store_locales: ["ko-KR", "en-US", ...]\` to version.yml (first = default language). Found in:`);
     for (const s of storeHint.signals) checklist.push(`  - \`${s.path}\` (${s.source}: ${s.locales.join(", ")})`);
   }
   const devBranch = r.branches?.deployBranch ?? "develop";
-  const devBranchResult = r.branches?.result ?? null; // #715 --create-development-branch result
+  const devBranchResult = r.branches?.result ?? null; // --create-development-branch result
   if (devBranchResult?.status === "created") {
     checklist.push(`- [x] Development (release source) branch \`${devBranch}\`: created from \`${devBranchResult.base || "HEAD"}\` and pushed (--create-development-branch)`);
   } else if (devBranchResult?.status === "skipped") {

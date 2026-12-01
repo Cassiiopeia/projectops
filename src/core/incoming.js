@@ -1,4 +1,4 @@
-// Store for new templates of skipped workflows (#654).
+// Store for new templates of skipped workflows.
 // Workflows the user modified are kept, not overwritten. Instead, a copy goes to an untracked place
 // so the user can compare how the new template differs.
 // Never write to .github/workflows — files there run as real workflows on GitHub.

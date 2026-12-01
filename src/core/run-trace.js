@@ -1,4 +1,4 @@
-// Wizard run trace (#494) — Layer 2 (JSONL events) + Layer 3 (terminal mirror) of the 3-layer record.
+// Wizard run trace — Layer 2 (JSONL events) + Layer 3 (terminal mirror) of the 3-layer record.
 // Records every wizard decision and action as one event line, so people and AI agents can later trace
 // "everything the wizard did to this file" in time order with one file name grep (automates the v4.2.15 manual log-copy diagnosis).
 // Layer 1 (curated guide) is migration-guide.js — it consumes this module's events as the single source.
@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { writeText } from "./fsutil.js";
 import { getLang } from "../i18n/index.js";
 
-// Diagnostic log location (#561). Kept outside the tracked docs/ — this record is not a document for people
+// Diagnostic log location. Kept outside the tracked docs/ — this record is not a document for people
 // but material for agents to check "what happened in the last run".
 // A .gitignore is written inside the folder so it carries its own rule (root .gitignore untouched).
 // The sibling .github/.projectops/baseline.json is shared with the team, so it stays tracked.
@@ -20,7 +20,7 @@ export const LOGS_GITIGNORE = [
 ].join("\n");
 export const TRACE_SCHEMA = 1;
 
-// Sensitive value guard — PATs, tokens, secrets and passwords never go into any event (#494 safety rule).
+// Sensitive value guard — PATs, tokens, secrets and passwords never go into any event (safety rule).
 const SENSITIVE_KEY_RE = /pat|token|secret|password|credential/i;
 export function scrubDetail(detail) {
   if (detail == null || typeof detail !== "object" || Array.isArray(detail)) return detail;
@@ -37,7 +37,7 @@ function elapsed(t0, clockIso) {
   return clockIso ? {} : { ms: Date.now() - t0 };
 }
 
-// Turn an event into one server-log style line (#561).
+// Turn an event into one server-log style line.
 //   [time] LEVEL phase/action  target  key=value ...
 // The level is inferred from action — only what needs action (unreplaced, cancelled, failed) should stand out.
 // Levels split by "what to look at first".
@@ -52,7 +52,7 @@ const ERROR_ACTIONS = new Set(["error", "failed"]);
 const WARN_ACTIONS = new Set([
   "unresolved", "cancelled", "skipped-conflict", "leftover-old-gen",
   "neutralized", "detected", "replaced-bak", "incoming-failed", "baseline-failed",
-  "branch-synced", "not-applied", "not-recorded", // #1248 typed branch values
+  "branch-synced", "not-applied", "not-recorded", // Typed branch values
 ]);
 const DEBUG_ACTIONS = new Set([
   "copied", "skipped-unchanged", "excluded", "substituted", "branch-substituted",
@@ -79,7 +79,7 @@ export function formatLogLine(e) {
   return parts.join("") + "\n";
 }
 
-// Strip color and cursor control sequences (#561). Log files are read by editors and agents, so leftover
+// Strip color and cursor control sequences. Log files are read by editors and agents, so leftover
 // escapes get in the way. Terminal output itself is untouched (only the copy is cleaned).
 // eslint-disable-next-line no-control-regex
 const ANSI_RE = /\u001b\[[0-9;]*[A-Za-z]/g;
@@ -94,7 +94,7 @@ export function stampFromNow(now) {
   return `${digits.slice(0, 8)}_${digits.slice(8, 14)}`;
 }
 
-// Let a pending Ctrl+C be handled between synchronous steps (#1275).
+// Let a pending Ctrl+C be handled between synchronous steps.
 // Signal handlers run only when the event loop turns; a run of sync steps (file copies, spawnSync) up to
 // disarming would drop the signal, and the cancelled run would finish as a success.
 export const yieldToSignals = () => new Promise((resolve) => setImmediate(resolve));
@@ -114,7 +114,7 @@ export function createRunTrace({ clockIso = null } = {}) {
     lines,
 
     // Record one event. detail is stored after scrubbing sensitive keys.
-    // Also writes it as a human-readable log line (#561) — internal behavior not shown in the terminal
+    // Also writes it as a human-readable log line — internal behavior not shown in the terminal
     // must be traceable in time order in the one .log file so problems can be handled right away.
     event(phase, action, target = "", detail = null) {
       const e = { ts: nowIso(), phase, action, target };
@@ -155,7 +155,7 @@ export function createRunTrace({ clockIso = null } = {}) {
       if (restore) { restore(); restore = null; }
     },
 
-    // Step wrapper (#561) — records "where it entered, when it left and how long it took" automatically,
+    // Step wrapper — records "where it entered, when it left and how long it took" automatically,
     // like a server log. Scattering start/done over call sites always misses some.
     // On an exception, records failed and rethrows — never swallows.
     step(name, fn, detail = null) {
@@ -185,11 +185,11 @@ export function createRunTrace({ clockIso = null } = {}) {
       }
     },
 
-    // Leave a record even on forced exit (Ctrl+C) (#561).
+    // Leave a record even on forced exit (Ctrl+C).
     // If SIGINT's default kills the process, finally never runs — yet when the user cuts it off is exactly when
     // "how far did it get" matters most, so missing it here halves the log's value.
     // The handler records, shows the cancel notice (opts.onCancel), then exits as before.
-    // opts may be a function: versions and the timestamp settle after arming, so they are read at signal time (#1275).
+    // opts may be a function: versions and the timestamp settle after arming, so they are read at signal time.
     armSignals(opts = {}) {
       if (signalsArmed) return () => {};
       signalsArmed = true;
@@ -214,7 +214,7 @@ export function createRunTrace({ clockIso = null } = {}) {
       };
     },
 
-    // Leave a record however it ends (#561) — normal finish, mid-run cancel, exception, forced exit.
+    // Leave a record however it ends — normal finish, mid-run cancel, exception, forced exit.
     // When the user cuts it off midway is exactly when "how far did it get" matters most,
     // so a record kept only on a full run is half as useful.
     //

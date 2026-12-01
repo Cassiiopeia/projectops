@@ -1,16 +1,16 @@
-// Workflow branch substitution (#477) — when the target repo's branch strategy differs from the standard (main/develop),
+// Workflow branch substitution — when the target repo's branch strategy differs from the standard (main/develop),
 // replace branch literals in the copied workflows with the configured values.
 // For standard values the input is returned as is (no-op) — staying byte-identical to the template keeps
 // the isUnchanged skip logic and the "standard repo stays unchanged" contract intact.
 //
-// Only patterns found by a full survey (#477) are substituted (no globs or blanket replace — avoids collateral damage):
+// Only patterns found by a full survey are substituted (no globs or blanket replace — avoids collateral damage):
 //   1) inline trigger:     branches: ["main"] / [develop] / [ develop ] / ["develop"]
 //   2) multi-line trigger: "  - main" / "  - develop" alone on a line (trailing comment allowed)
 //   3) release guard:      == 'develop'  (RELEASE-CHANGELOG automerge head guard)
 //   4) inside a step:      git fetch origin main  (RELEASE-CHANGELOG commit analysis)
-//   5) deploy trigger (#1114): deploy workflow files only, main > deployTriggerBranch (DEPLOY_TRIGGER_WORKFLOWS below)
-//   6) branch check in deploy scripts (#1114): [ "$BRANCH" == "main" ] (REACT-CICD allowed-branch check)
-//   7) CI minutes saver (#1114): with ciMinutesSaver, ci-minutes-sub.js (before branch substitution, on the raw template)
+//   5) deploy trigger: deploy workflow files only, main > deployTriggerBranch (DEPLOY_TRIGGER_WORKFLOWS below)
+//   6) branch check in deploy scripts: [ "$BRANCH" == "main" ] (REACT-CICD allowed-branch check)
+//   7) CI minutes saver: with ciMinutesSaver, ci-minutes-sub.js (before branch substitution, on the raw template)
 
 import { substituteCiMinutesSaver } from "./ci-minutes-sub.js";
 import { deployTriggerWorkflows } from "./project-types.js";
@@ -53,7 +53,7 @@ function subDeployTrigger(s, trigger) {
 // Returns content with the branch settings (+ CI minutes saver) applied. Unchanged when branches is unset or standard.
 // Two-stage placeholder substitution prevents value collisions (e.g. in a repo whose default branch is develop, the main→develop
 // result would otherwise be caught again by the following develop→X substitution).
-// filename: limits the deploy trigger substitution (#1114) to deploy workflow files. Without it, that substitution is skipped.
+// filename: limits the deploy trigger substitution to deploy workflow files. Without it, that substitution is skipped.
 export function substituteBranches(content, branches = null, filename = "") {
   if (!branches) return content;
   const db = branches.defaultBranch || "main";

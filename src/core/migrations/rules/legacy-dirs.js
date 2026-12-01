@@ -1,4 +1,4 @@
-// legacy-dir category rule (#476) — move old-name output folders to the new name.
+// legacy-dir category rule — move old-name output folders to the new name.
 // The folder holds user-written documents (issues, reports), so it is never deleted or neutralized — lossless move only.
 // If the target folder exists, merge recursively, leaving conflicting files in place (respects the user's judgment).
 import { existsSync, statSync, readdirSync, renameSync, mkdirSync, rmdirSync } from "node:fs";

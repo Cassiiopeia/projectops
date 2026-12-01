@@ -6,7 +6,7 @@ import { exists, copyDirSync } from "../fsutil.js";
 
 // Returns {copied:bool, moduleCount:number}. Skipped when not force (non-TTY).
 // ⚠️ This is an overlay copy — old files deleted/renamed in the template are not removed here.
-//    Cleaning up old util files is the job of the migrations registry (util-file category) (#500).
+//    Cleaning up old util files is the job of the migrations registry (util-file category).
 export function copyUtilModules(tempDir, type, { force = false } = {}, targetRoot = ".") {
   const src = join(tempDir, ".github", "util", type);
   if (!exists(src)) return { copied: false, moduleCount: 0 };

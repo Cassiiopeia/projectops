@@ -1,4 +1,4 @@
-// Screen shown when the user cuts the run off with Ctrl+C (#1275):
+// Screen shown when the user cuts the run off with Ctrl+C:
 // says the run stopped, whether repository files were already changed, and how to review them.
 import { MIGRATION_DIR } from "../core/run-trace.js";
 import { t } from "../i18n/index.js";

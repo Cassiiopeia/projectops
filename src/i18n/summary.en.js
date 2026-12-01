@@ -33,7 +33,7 @@ export default {
   "done.notInstalled.deleted-by-user": "you deleted it earlier",
   "done.notInstalled.no-dev-branch": "only runs on {branch}, which this repo does not have",
   "done.notInstalledHint": "To install one anyway, copy the file shown above. To stop being told, add it to options.excluded_workflows in version.yml.",
-  // #1248 typed branch values
+  // Typed branch values
   "done.branchSyncedTitle": "Applied the branch settings to {count} workflow(s) you had modified: only branch names differed (originals saved as .bak)",
   "done.branchNotAppliedTitle": "{count} typed branch value(s) were not applied",
   "done.branchKind.development": "Development branch '{branch}'",

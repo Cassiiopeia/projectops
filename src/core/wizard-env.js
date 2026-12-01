@@ -33,7 +33,7 @@ export function setEnvLine(line, key, value) {
   return out + cr;
 }
 
-// Extract real env values from the installed copy (#502 — update mode carryover).
+// Extract real env values from the installed copy (update mode carryover).
 // Substitution drops the @wizard comment but keeps the `KEY: "value"` line (setEnvLine) — collect that value.
 // No template knowledge needed: substituteEnv looks up values only for ask keys, so unrelated keys are harmless.
 // Empty values ("") are excluded — substituteEnv also ignores an empty choice and uses the default (same rule).
@@ -46,7 +46,7 @@ export function extractEnvValues(installedContent) {
   return values;
 }
 
-// Sample defaults (#810) — deployed as is, requests would go to someone else's domain.
+// Sample defaults — deployed as is, requests would go to someone else's domain.
 // On paths where the user picked no value (--force, defaults), leave __KEY__ unfilled.
 // Post-install verification (verify.js) then flags it as unreplaced and the finish screen shows it as "fill in yourself".
 export function isPlaceholderDefault(value) {
@@ -60,7 +60,7 @@ export function resolveToken(name, type, resolvers = {}) {
   return typeof fn === "function" ? (fn(type) ?? "") : "";
 }
 
-// Leftover global token substitution — the file body, collected values (#489) and card display all use this rule.
+// Leftover global token substitution — the file body, collected values and card display all use this rule.
 // The single point that keeps values written to files and the version.yml deploy block memory in sync.
 export function resolveGlobalTokens(s, repoName = "") {
   if (typeof s !== "string" || (!s.includes("__PROJECT_NAME__") && !s.includes("__APP_ARTIFACT_NAME__"))) return s;
@@ -76,7 +76,7 @@ export function resolveGlobalTokens(s, repoName = "") {
 //   resolvers     - for resolveToken
 //   repoName      - value for __PROJECT_NAME__/__APP_ARTIFACT_NAME__
 //   projectPath   - for paths-anchor substitution ('.' leaves the anchor unchanged)
-//   collectSubs   - if an array, push {key, action, before, after} per substitution (for the #494 trace)
+//   collectSubs   - if an array, push {key, action, before, after} per substitution (for the run trace)
 export function substituteEnv(content, opts = {}) {
   const { type = "", values = new Map(), useDefaults = true, resolvers = {}, repoName = "", projectPath = ".", collectAsks = null, collectSubs = null } = opts;
   if (!content.includes("@wizard")) return content;
@@ -95,14 +95,14 @@ export function substituteEnv(content, opts = {}) {
       let def = p.arg.startsWith("@") ? resolveToken(p.arg.slice(1), type, resolvers) : p.arg;
       const chosen = values.get(p.key);
       if (chosen != null && chosen !== "" && !useDefaults) val = chosen;
-      else if (isPlaceholderDefault(def)) continue; // Sample values are not written — token and marker stay (#810)
+      else if (isPlaceholderDefault(def)) continue; // Sample values are not written — token and marker stay
       else val = def;
       // Collect ask keys only (auto is not saved). For the deploy block.
-      // #489 — the file body goes through the global token substitution below, so collected values get the same substitution
+      // The file body goes through the global token substitution below, so collected values get the same substitution
       //        to keep the version.yml deploy block byte-identical to the installed copy.
       if (collectAsks) collectAsks.set(p.key, resolveGlobalTokens(val, repoName));
     }
-    // #494 trace — record before/after values (after resolves global tokens too, matching the final file)
+    // Trace — record before/after values (after resolves global tokens too, matching the final file)
     if (Array.isArray(collectSubs) && val !== "" && val != null) {
       const before = (lines[i].match(/:\s*"([^"]*)"/) || [])[1] ?? "";
       collectSubs.push({ key: p.key, action: p.action, before, after: resolveGlobalTokens(val, repoName) });
@@ -130,7 +130,7 @@ export function substituteEnv(content, opts = {}) {
 
 // Unchanged check: byte-compare the installed copy with the original "virtually substituted with defaults".
 export function isUnchanged(templateContent, installedContent, opts = {}) {
-  // Branch substitution (#477) is part of the virtual comparison — otherwise substituted installs are misjudged as "changed" and
+  // Branch substitution is part of the virtual comparison — otherwise substituted installs are misjudged as "changed" and
   // recopied on every update (.bak churn). No-op when opts.branches is unset or standard.
   const virtual = substituteBranches(
     substituteEnv(templateContent, { ...opts, useDefaults: true }),

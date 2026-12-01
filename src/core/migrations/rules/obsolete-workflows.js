@@ -1,4 +1,4 @@
-// workflow category rule (#470) — neutralize old template workflows in .github/workflows/ as .bak.
+// workflow category rule — neutralize old template workflows in .github/workflows/ as .bak.
 // GitHub Actions runs only .yaml/.yml, so a .bak rename = instant neutralization + restorable.
 import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";

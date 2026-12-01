@@ -128,14 +128,14 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
     err(`     ${t("done.semverOff")}`);
   }
 
-  // Several store languages but no store_locales (#843): every language still gets the same text. Notice only.
+  // Several store languages but no store_locales: every language still gets the same text. Notice only.
   if (ctx?.storeLocalesHint) {
     err("");
     err(`  ${CYAN}ℹ️  ${t("done.storeLocalesTitle", { locales: ctx.storeLocalesHint.locales.join(", ") })}${NC}`);
     err(`     ${t("done.storeLocalesHint")}`);
   }
 
-  // Workflows left out on purpose (#810): deleted by the user, listed in excluded_workflows, or needing a branch this repo lacks.
+  // Workflows left out on purpose: deleted by the user, listed in excluded_workflows, or needing a branch this repo lacks.
   const skippedNew = ctx?.notInstalled ?? [];
   if (skippedNew.length > 0) {
     err("");
@@ -147,7 +147,7 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
     err(`     ${t("done.notInstalledHint")}`);
   }
 
-  // Kept user-modified workflows that differed only in branch names were applied (#1248).
+  // Kept user-modified workflows that differed only in branch names were applied.
   const branchSynced = ctx?.branchSynced ?? [];
   if (branchSynced.length > 0) {
     err("");
@@ -155,7 +155,7 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
     for (const f of branchSynced) err(`     🔀 .github/workflows/${f}  (.bak)`);
   }
 
-  // Typed branch values this run could not apply, with the reason (#1248) — never keep the old branch silently.
+  // Typed branch values this run could not apply, with the reason — never keep the old branch silently.
   const unappliedBranches = ctx?.unappliedBranches ?? [];
   if (unappliedBranches.length > 0) {
     err("");
@@ -163,7 +163,7 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
     for (const entry of unappliedBranches) printUnappliedBranch(entry, ctx?.defaultBranch || "main", err);
   }
 
-  // Retired old-generation workflows still installed: they run next to their replacements (#809).
+  // Retired old-generation workflows still installed: they run next to their replacements.
   const legacy = ctx?.legacyLeftover ?? [];
   if (legacy.length > 0) {
     err("");
@@ -276,7 +276,7 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
   err("     → Secret Name: _GITHUB_PAT_TOKEN / Scopes: repo, workflow");
   err("");
   // Do not re-instruct a task the wizard already did.
-  const branchResult = ctx?.developmentBranchResult ?? null; // #715 --create-development-branch outcome
+  const branchResult = ctx?.developmentBranchResult ?? null; // --create-development-branch outcome
   if (branchResult?.status === "created") {
     err(`  2️⃣  ✅ ${t("done.todo.branchCreated", { branch: deployBranchName, base: branchResult.base || "HEAD" })}`);
   } else if (branchResult?.status === "skipped") {

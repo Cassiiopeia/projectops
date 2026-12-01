@@ -1,6 +1,6 @@
-// Install stable entry points: ~/.projectops/bin/{projectops_cli.py, launch_cli.py} (#942·#897)
+// Install stable entry points: ~/.projectops/bin/{projectops_cli.py, launch_cli.py}
 // SKILL.md calls these entry points first. The Python side installs them only after a CLI runs once, so
-// home-copy installs (Cursor, Copilot) lay them down at install time so the first call finds its way (#200).
+// home-copy installs (Cursor, Copilot) lay them down at install time so the first call finds its way.
 // Same rule as Python refresh_stable_entrypoint: overwrite only when the source RESOLVER_REVISION is higher than the installed one.
 import { join } from "node:path";
 import { existsSync, readFileSync, mkdirSync, writeFileSync, chmodSync, renameSync } from "node:fs";

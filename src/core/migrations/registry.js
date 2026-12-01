@@ -1,4 +1,4 @@
-// Single registry for legacy migrations (#470) — the only place to manage them.
+// Single registry for legacy migrations — the only place to manage them.
 //
 // ⚠️ When the template renames or retires a workflow/root file, always add the old name here in one line.
 //    (test/migrations.test.js automatically checks "registry entries do not overlap the current shipped set")
@@ -12,8 +12,8 @@
 //                            → auto-neutralize (.bak) / delete after one confirmation
 //                "confirm" : may be a deploy pipeline (possibly the repo's only live deploy)
 //                            → left alone by default; only listed in the finish summary and doctor.
-//                              Neutralized as .bak only with --remove-legacy (non-interactive) or interactive confirmation (default no) (#809)
-//                "ask"     : folders holding user content etc. — a lossless move, but owned by the user (#476)
+//                              Neutralized as .bak only with --remove-legacy (non-interactive) or interactive confirmation (default no)
+//                "ask"     : folders holding user content etc. — a lossless move, but owned by the user
 //                            → interactive: move after confirmation / non-interactive: notice only, no automatic action
 //   file       - exact file name (no globs — key to protecting user customizations)
 //   replacedBy - replacement new file name (null if none)
@@ -107,7 +107,7 @@ export const MIGRATIONS = [
   { id: "wf-syn-secret-upload", category: "workflow", tier: "confirm",
     file: "PROJECT-COMMON-SYNOLOGY-SECRET-FILE-UPLOAD.yaml", replacedBy: "PROJECT-COMMON-SECRET-FILE-UPLOAD.yaml",
     since: "3.0.137", reasonKey: "migrate.reason.synSecret" },
-  // #661 — release workflow gone from the template but not caught as legacy. Its trunk-based branch
+  // Release workflow gone from the template but not caught as legacy. Its trunk-based branch
   // calls `changelog_manager.py ai-summary`, which no longer exists, and fails on release. It may be the repo's only
   // release path, so it is not touched automatically, only reported. A content marker double-checks it so a user file
   // with the same name is not misdetected.
@@ -169,12 +169,12 @@ export const MIGRATIONS = [
     since: "2.x", reasonKey: "migrate.reason.guideOld",
     contentMarker: "SUH" }, // Generic file name, so owned only when the content has the template marker
 
-  // ── legacy-dir / ask — old-name output folders (moved, keeping user documents, #476) ────────
+  // ── legacy-dir / ask — old-name output folders (moved, keeping user documents) ────────
   { id: "dir-docs-suh-template", category: "legacy-dir", tier: "ask",
     file: "docs/suh-template", replacedBy: "docs/projectops",
     since: "4.2.9", reasonKey: "migrate.reason.docsDir" },
 
-  // ── util-file / safe — Flutter wizard scripts unified into Python (#500) ──────────
+  // ── util-file / safe — Flutter wizard scripts unified into Python ──────────
   // Local tools, so no risk of duplicate CI runs, but alongside the new py a user could run an old script
   // and see diverging behavior. The wizard folders hold no user state, so deletion is the expected behavior.
   { id: "util-playstore-setup-sh", category: "util-file", tier: "safe",

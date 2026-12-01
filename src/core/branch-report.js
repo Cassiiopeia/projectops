@@ -1,4 +1,4 @@
-// Typed branch values the run could not apply (#1248) — the run summary lists each with its reason instead of
+// Typed branch values the run could not apply — the run summary lists each with its reason instead of
 // silently keeping the old branch. Reasons 4: version-yml-missing, missing-on-remote, not-pushed, kept-user-modified
 import { branchStatus } from "./git-branch.js";
 

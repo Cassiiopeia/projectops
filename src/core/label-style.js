@@ -1,4 +1,4 @@
-// Status label style (#776): English standard ("en") and legacy Korean ("ko").
+// Status label style: English standard ("en") and legacy Korean ("ko").
 // The template source is English only. Korean mode renames back right after copying —
 // a separate Korean copy would drift from the English one.
 import { join } from "node:path";
@@ -69,7 +69,7 @@ export function applyLabelStyle(targetRoot, style) {
     }
   }
 
-  // Discussion template default labels (#988): only the "- name" lines of the top labels: list
+  // Discussion template default labels: only the "- name" lines of the top labels: list
   const discussionDir = join(gh, "DISCUSSION_TEMPLATE");
   if (existsSync(discussionDir)) {
     for (const name of readdirSync(discussionDir).filter((f) => /\.ya?ml$/.test(f))) {

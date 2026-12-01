@@ -1,4 +1,4 @@
-// Scripts the template workflows run, plus the local files those scripts load (#1288).
+// Scripts the template workflows run, plus the local files those scripts load.
 // Workflows > referenced script paths > closure over local imports and sibling file names.
 // The copy list in simple.js stays the documented set; this closure is the guard that keeps
 // a script a workflow calls from being left out of user repos when the list falls behind.
@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { PATHS } from "../paths.js";
 import { exists } from "../fsutil.js";
 
-// Workflow call forms: `.github/scripts/<path>` and `$SCRIPTS_DIR/<path>` / `${CI_SCRIPTS_DIR...}/<path>` (default-branch copy, #1006)
+// Workflow call forms: `.github/scripts/<path>` and `$SCRIPTS_DIR/<path>` / `${CI_SCRIPTS_DIR...}/<path>` (default-branch copy)
 const WORKFLOW_SCRIPT_REFERENCE = /(?:\.github\/scripts|SCRIPTS_DIR\}?)\/([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*\.(?:py|sh))/g;
 // Inside a script: `import a, b` / `from a import x` (first module segment only)
 const PYTHON_IMPORT = /^[ \t]*(?:from[ \t]+([A-Za-z_][A-Za-z0-9_]*)[\w.]*[ \t]+import|import[ \t]+([A-Za-z_][A-Za-z0-9_, \t]*))/gm;

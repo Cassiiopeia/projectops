@@ -1,13 +1,13 @@
-// The single place that decides whether optional workflow groups are on or off (#851).
+// The single place that decides whether optional workflow groups are on or off.
 //
 // Copy (copy/workflows.js), the conflict list (listWorkflowConflicts) and orphan detection (orphan-workflows.js) share these conditions.
-// Keeping separate copies means fixing only one, giving "turned on but not installed" or "turned off but still runs" (#567).
+// Keeping separate copies means fixing only one, giving "turned on but not installed" or "turned off but still runs".
 // Add one line here for each new conditional folder. All three places follow.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { exists } from "./fsutil.js";
 
-// Server deploy (<type>/server-deploy/) is installed only for docker-ssh (#439)
+// Server deploy (<type>/server-deploy/) is installed only for docker-ssh
 export const SERVER_DEPLOY_DIR = "server-deploy";
 export function serverDeployEnabled(deployTarget) {
   return (deployTarget || "docker-ssh") === "docker-ssh";
@@ -33,9 +33,9 @@ export function commonOptionalGroups(commonDir, opts = {}) {
       copyLabel: "common-deploy", orphanLabel: `deploy/${name}` });
   }
   groups.push(
-    // #566 — AI change summary. Works with no setup
+    // AI change summary. Works with no setup
     { dir: "pr-summary", enabled: aiPrSummary === true, policy: "bak-replace", copyLabel: "pr-summary", orphanLabel: "pr-summary" },
-    // #716 — Projects board sync. Needs secrets and variables, so off by default for new installs
+    // Projects board sync. Needs secrets and variables, so off by default for new installs
     { dir: "projects-sync", enabled: projectsSync === true, policy: "bak-replace", copyLabel: "projects-sync", orphanLabel: "projects-sync" },
     // Secret server backup
     { dir: "secret-backup", enabled: includeSecretBackup === true, policy: "new-only", copyLabel: "secret-backup", orphanLabel: "secret-backup" },

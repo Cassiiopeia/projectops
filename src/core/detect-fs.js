@@ -23,7 +23,7 @@ function gitOut(root, args) {
 const SCAN_PRUNE = new Set([
   "node_modules", ".git", "build", "dist", ".dart_tool",
   "android", "ios", ".gradle", "venv", ".venv", "__pycache__",
-  // Keeps the template's own .github/scripts/*.py from being misdetected as python (#671)
+  // Keeps the template's own .github/scripts/*.py from being misdetected as python
   ".github",
   // Template download folder of this installer (holds the template's own scripts)
   ".template_download_temp",
@@ -47,7 +47,7 @@ export function listScanFiles(root, maxDepth = 3) {
   return files;
 }
 
-// Monorepo marker scan: folders up to 2 levels down, a folder with markers is a project (not descended into) (#1243)
+// Monorepo marker scan: folders up to 2 levels down, a folder with markers is a project (not descended into)
 const MONOREPO_MARKER_DEPTH = 2;
 // Registry order = root scan order (first = primary type)
 const MARKER_TYPE_ORDER = VALID_TYPES;
@@ -75,13 +75,13 @@ export function detectTypesInSubfolders(root, maxDepth = MONOREPO_MARKER_DEPTH) 
 }
 
 // Type detection — version.yml project_types first (source of truth), else a marker scan.
-// No root markers: markers in subfolders (monorepo, #1243), then a recommendation from extension frequency (#458).
+// No root markers: markers in subfolders (monorepo), then a recommendation from extension frequency.
 export function detectTypes(root) {
   const vy = join(root, "version.yml");
   if (existsSync(vy)) {
     const { types } = parseExisting(readFileSync(vy, "utf8"));
     if (types.length) return types; // Includes basic; use as is when explicit
-    // Singular project_type key from before v4.1.0 (#718) — restore the explicit value even without markers.
+    // Singular project_type key from before v4.1.0 — restore the explicit value even without markers.
     // Otherwise a repo without markers drops to basic and the existing type's workflows are orphaned.
     const legacy = (convertLegacySingularType(readFileSync(vy, "utf8")) || "").match(/^project_types: \["([a-z-]+)"\]/m);
     if (legacy && VALID_TYPES.includes(legacy[1])) return [legacy[1]];
@@ -106,7 +106,7 @@ export function detectVersion(root, { hasJq } = {}) {
 }
 
 // Not a usable branch name: characters git forbids in a ref, plus parentheses —
-// an empty remote makes `git remote show origin` print the placeholder `HEAD branch: (unknown)` (#1236)
+// an empty remote makes `git remote show origin` print the placeholder `HEAD branch: (unknown)`
 const INVALID_BRANCH_NAME_RE = /[\s~^:?*[\\()]|\.\.|@\{/;
 export const isValidBranchName = (name) => Boolean(name) && !INVALID_BRANCH_NAME_RE.test(name);
 
@@ -117,7 +117,7 @@ export function detectDefaultBranch(root) {
   const show = gitOut(root, ["remote", "show", "origin"]);
   const m = show.match(/HEAD branch:\s*(\S+)/);
   if (m && isValidBranchName(m[1])) return m[1];
-  // Local repo without origin (#477) — the current HEAD branch is the best guess (fixable in the interactive edit menu)
+  // Local repo without origin — the current HEAD branch is the best guess (fixable in the interactive edit menu)
   const head = gitOut(root, ["branch", "--show-current"]);
   if (head) return head;
   return "main";

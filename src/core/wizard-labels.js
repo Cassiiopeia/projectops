@@ -19,7 +19,7 @@ function unquote(s) {
 // Returns { fields: Map<lookup key, {label?,help?,example?,label_ko?...}>, workflowNames: [{key,value}],
 //         workflowNamesByLang: Map<language, [{key,value}]> }
 //  - lookup key: "PROJECT_NAME" or "flutter.APP_ARTIFACT_NAME" (dotted type override)
-//  - per-language text (#976): label/help/example = English original, label_ko etc. = translation. _workflow_names_ko = translation block
+//  - per-language text: label/help/example = English original, label_ko etc. = translation. _workflow_names_ko = translation block
 //  - old one-line form (KEY: "label") is absorbed as the label in fields (label only)
 export function parseWizardPrompts(text) {
   const fields = new Map();

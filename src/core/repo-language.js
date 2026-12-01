@@ -1,4 +1,4 @@
-// Repo text language (#769): English ("en") is the source, Korean ("ko") is an overlay.
+// Repo text language: English ("en") is the source, Korean ("ko") is an overlay.
 // Keeping a Korean copy next to every file lets the two drift, so the Korean version lives only in .github/i18n/ko/
 // and, with language: ko, is copied over the same relative paths right after the copy.
 import { join, relative, dirname } from "node:path";

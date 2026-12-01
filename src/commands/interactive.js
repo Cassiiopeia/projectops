@@ -1,4 +1,4 @@
-// Interactive wizard (#446 UI, 5 layers).
+// Interactive wizard (UI, 5 layers).
 // Testable via io injection. A real run passes the src/ui/prompts.js functions as io.
 // The new visual layers (banner/detectionLog/analysisCard/ideStatus/installKind/summary) and the low-level engine (engineIo) are
 // "optional members" of io — if a stub omits one, only that layer is skipped and the run contract stays the same.
@@ -43,13 +43,13 @@ const isCancel = (v) => v === CANCEL || typeof v === "symbol";
 // skills = injection point for runSkills (so tests do not touch real IDE CLIs). Default is the real runSkills.
 export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { type: "git" }, clock, io = prompts, skills = runSkills } = {}) {
   const tempDir = join(cwd, PATHS.tempDir);
-  // Run trace (#494) — the terminal mirror is on only in the real CLI (io=prompts) (test stub io records events only).
+  // Run trace — the terminal mirror is on only in the real CLI (io=prompts) (test stub io records events only).
   const trace = createRunTrace();
-  // The record stays even when cut off with Ctrl+C (#561) — people often stop the interactive wizard midway.
-  // Values used when recording in finally — kept outside because a cancel may come before try settles them (#561).
+  // The record stays even when cut off with Ctrl+C — people often stop the interactive wizard midway.
+  // Values used when recording in finally — kept outside because a cancel may come before try settles them.
   let traceFrom = "";
   let traceTo = "";
-  // Timestamp in the record file names: one value for the announced paths and the files written (#1275)
+  // Timestamp in the record file names: one value for the announced paths and the files written
   let recordNow = clock?.now || "";
   const recordOptions = () => ({ targetRoot: cwd, fromVersion: traceFrom, toVersion: traceTo, now: recordNow });
   const disarmSignals = trace.armSignals(() => ({
@@ -64,12 +64,12 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
   if (io === prompts) trace.mirrorStart();
   try {
     // Fetch the template first — the banner shows the real template version
-    // Interactive also installs/updates skills at the end > keep scripts/common (#994)
+    // Interactive also installs/updates skills at the end > keep scripts/common
     trace.step("acquire-template", () => acquireTemplate({ tempDir, source, keep: [SHARED_SCRIPTS_DIR_NAME] }), { source: source?.type || "git" });
     const templateVersion = readTemplateVersion(tempDir);
     traceTo = templateVersion;
 
-    // Layer 1 — start banner (#446 settled mockup A). Stubs have no banner → intro fallback.
+    // Layer 1 — start banner (settled mockup A). Stubs have no banner → intro fallback.
     if (io.banner) io.banner({ version: templateVersion, modeLabel: t("banner.interactive") });
     else io.intro?.(`projectops, ${t("banner.interactive")}`);
 
@@ -78,23 +78,23 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     const existing = existsSync(vyPath) ? parseExisting(readFileSync(vyPath, "utf8")) : null;
     traceFrom = existing?.templateVersion || "";
 
-    // Layer 4 — current IDE skills status · Layer 5 — new vs. update (#446)
+    // Layer 4 — current IDE skills status · Layer 5 — new vs. update
     io.installKind?.({ currentTemplateVersion: existing?.templateVersion || "", templateVersion });
 
-    // 1) Mode selection — for an already integrated repo, show the update item at the top (#502)
+    // 1) Mode selection — for an already integrated repo, show the update item at the top
     const updateInfo = existing?.templateVersion ? { from: existing.templateVersion, to: templateVersion } : null;
-    // Run boundary (#561) — for interactive, what the person chose is the key record.
+    // Run boundary — for interactive, what the person chose is the key record.
     trace.event("run", "start", "interactive", { templateVersion, isUpdate: !!updateInfo });
     const picked = await io.selectMode(updateInfo ? { update: updateInfo } : {});
     trace.event("prompt", "mode", String(picked ?? ""), { update: !!updateInfo });
     if (picked === CANCEL || picked == null) { trace.event("run", "cancelled", "mode-select", { reason: "user-cancel" }); io.cancelMessage?.(t("flow.cancelInstall")); return 0; }
-    // Update mode (#502): re-runs the saved integration scope (templateMode, full if missing),
+    // Update mode: re-runs the saved integration scope (templateMode, full if missing),
     // and the updateRun branches below minimize questions ("apply the saved settings as is" is the contract).
     const updateRun = picked === "update";
     const mode = updateRun ? (existing?.templateMode || "full") : picked;
 
     // Breaking changes gate (all modes; interactive asks for confirmation)
-    let breakingReport = null; // #493 — embeds the full action steps of entries in range into the guide
+    let breakingReport = null; // Embeds the full action steps of entries in range into the guide
     const proceed = await trace.stepAsync("breaking-check", () => runBreakingCheck({
       cwd, tempDir, templateVersion,
       askYesNo: (msg, def) => io.askYesNo(msg, def),
@@ -113,7 +113,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     // issues mode runs right away without gathering info
     if (mode === "issues") {
       // Existing repos keep the saved template language and label style. Starting from an empty baseCtx would make both null,
-      // applying runIssues' default (en) and silently switching existing Korean repos without the key to English (#769).
+      // applying runIssues' default (en) and silently switching existing Korean repos without the key to English.
       const ctx = createContext({
         ...baseCtx, mode, force: true,
         language: resolveRepoLanguage({ flag: null, stored: existing?.options?.language, existing: !!existing }),
@@ -127,7 +127,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
 
     // full/version/workflows — detection (version: existing version.yml first)
     let types = detectTypes(cwd);
-    // Update mode — saved types first (so re-detection does not shake the type set, #502)
+    // Update mode — saved types first (so re-detection does not shake the type set)
     if (updateRun && existing?.types?.length) {
       const saved = existing.types.filter((t) => VALID_TYPES.includes(t));
       if (saved.length) types = saved;
@@ -136,7 +136,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     let branch = detectDefaultBranch(cwd);
     const repoName = detectRepoName(cwd);
     const versionCode = existing?.versionCode ?? 1; // Keep the existing build number
-    // Initial option values come from resolve-options.js, same as non-interactive (#851).
+    // Initial option values come from resolve-options.js, same as non-interactive.
     // Modes that skip questions (version, etc.) record these values as is, so they must already include the type applicability cleanup.
     const { values: init, sources: initSources } = resolveOptions({ existing, types, cwd });
     let deployTarget = init.deployTarget;
@@ -146,20 +146,20 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     let codeReviewCoderabbit = init.codeReviewCoderabbit;
     let changelogProvider = init.changelogProvider;
     let changelogBaseUrl = init.changelogBaseUrl;
-    let deployBranch = init.deployBranch; // #456 — not recorded when empty. Only a value picked in the question is kept
-    let deployBranchReady = null; // #490 — whether the development branch was confirmed/created in this run
-    let deployBranchCreated = null; // #493 — whether the wizard created it (for the guide record)
-    let deployTriggerBranch = init.deployTriggerBranch; // #1248 — asked right after the development branch ("" = the default branch)
-    let intent = init.intent; // #485 project nature
+    let deployBranch = init.deployBranch; // Not recorded when empty. Only a value picked in the question is kept
+    let deployBranchReady = null; // Whether the development branch was confirmed/created in this run
+    let deployBranchCreated = null; // Whether the wizard created it (for the guide record)
+    let deployTriggerBranch = init.deployTriggerBranch; // Asked right after the development branch ("" = the default branch)
+    let intent = init.intent; // Project nature
     // Values not asked — the saved-value rule lives in resolve-options.js
     const { semverAuto, appRelease, closeOnRelease, excludedWorkflows, storeLocales, storeLocalesIos, storeLocalesPlay, projectsSync, ciMinutesSaver } = init;
     const semverAutoNewlyOn = initSources.semverAutoNewlyOn;
-    // Repo text language (#769) and label style (#776): existing repos get the English switch offered only once (below).
+    // Repo text language and label style: existing repos get the English switch offered only once (below).
     let language = init.language;
     let labelStyle = init.labelStyle;
     const showOptional = mode === "full" || mode === "workflows";
     const realTty = process.stdout.isTTY === true;
-    // Existing repos with Korean labels get the English standard switch offered only once (#776). If declined, Korean is saved so it is not asked again.
+    // Existing repos with Korean labels get the English standard switch offered only once. If declined, Korean is saved so it is not asked again.
     // from_name in the label definitions carries over the labels attached to issues, so issue history is kept.
     if (existing && !existing.options?.labelStyle && realTty && showOptional && io.askYesNo) {
       const adopt = await io.askYesNo(t("labelStyle.propose"), false);
@@ -170,10 +170,10 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
       language = adopt ? "en" : "ko";
     }
 
-    // Layer 2 — detection log (#446)
+    // Layer 2 — detection log
     io.detectionLog?.({ types, version, branch });
 
-    // Deploy/publish axes + secret backup questions (#439 — full/workflows only)
+    // Deploy/publish axes + secret backup questions (full/workflows only)
     if (showOptional) {
       const r = await askAllOptionalWorkflows({
         tempDir, types, targetRoot: cwd, defaultBranch: branch,
@@ -198,20 +198,20 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
       publishTargets = r.publish;
       includeSecretBackup = r.secretBackup;
       codeReviewCoderabbit = r.codeReviewCoderabbit;
-      aiPrSummary = r.aiPrSummary; // #851 — was missing, so the PR summary choice was dropped
+      aiPrSummary = r.aiPrSummary; // Without this, the PR summary choice is dropped
       changelogProvider = r.changelogProvider;
       changelogBaseUrl = r.changelogBaseUrl;
       deployBranch = r.deployBranch;
-      deployBranchReady = r.deployBranchReady ?? deployBranchReady; // #490
-      deployBranchCreated = r.deployBranchCreated ?? deployBranchCreated; // #493
-      deployTriggerBranch = r.deployTriggerBranch; // #1248
+      deployBranchReady = r.deployBranchReady ?? deployBranchReady;
+      deployBranchCreated = r.deployBranchCreated ?? deployBranchCreated;
+      deployTriggerBranch = r.deployTriggerBranch;
       intent = r.intent;
     }
 
     // Confirm/edit loop — ESC means 'stay' (only an explicit 'no' exits)
     let paths = new Map();
     let confirmed = false;
-    // Update mode — show the card but skip the confirm loop (#502: changing settings belongs to the existing modes)
+    // Update mode — show the card but skip the confirm loop (changing settings belongs to the existing modes)
     if (updateRun) {
       if (io.analysisCard) {
         io.analysisCard({ mode, modeLabel: t("flow.updateScope", { scope: modeLabel(mode) }), types, version, branch, deployTarget, publishTargets, includeSecretBackup, showOptional, paths });
@@ -221,7 +221,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
       confirmed = true;
     }
     while (!confirmed) {
-      // Layer 3 — project analysis overview card (#446). Missing in stubs → note fallback.
+      // Layer 3 — project analysis overview card. Missing in stubs → note fallback.
       if (io.analysisCard) {
         io.analysisCard({ mode, modeLabel: modeLabel(mode), types, version, branch, deployTarget, publishTargets, includeSecretBackup, showOptional, paths });
       } else {
@@ -234,7 +234,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
       // edit loop
       let editing = true;
       while (editing) {
-        // #498 — hide deploy axis items that do not apply to the types (shown again from the next entry if types change)
+        // Hide deploy axis items that do not apply to the types (shown again from the next entry if types change)
         const what = await io.editMenu({ showOptional, axes: applicableTargets(types) });
         if (isCancel(what) || what === "done") { editing = false; break; }
         if (what === "type") {
@@ -257,7 +257,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
           const b = await io.askText(t("flow.askBranch"), branch);
           if (!isCancel(b) && b) branch = b;
         } else if (OPTION_AXES.includes(what)) {
-          // #483 — re-ask only the one chosen axis (scope). Other options keep their current values.
+          // Re-ask only the one chosen axis (scope). Other options keep their current values.
           const r = await askAllOptionalWorkflows({
             tempDir, types, targetRoot: cwd, defaultBranch: branch,
             current: {
@@ -276,13 +276,13 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
           publishTargets = r.publish;
           includeSecretBackup = r.secretBackup;
           codeReviewCoderabbit = r.codeReviewCoderabbit;
-          aiPrSummary = r.aiPrSummary; // #851
+          aiPrSummary = r.aiPrSummary;
           changelogProvider = r.changelogProvider;
           changelogBaseUrl = r.changelogBaseUrl;
           deployBranch = r.deployBranch;
-          deployBranchReady = r.deployBranchReady ?? deployBranchReady; // #490
-          deployBranchCreated = r.deployBranchCreated ?? deployBranchCreated; // #493
-          deployTriggerBranch = r.deployTriggerBranch; // #1248
+          deployBranchReady = r.deployBranchReady ?? deployBranchReady;
+          deployBranchCreated = r.deployBranchCreated ?? deployBranchCreated;
+          deployTriggerBranch = r.deployTriggerBranch;
           intent = r.intent;
         }
       }
@@ -294,7 +294,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
         root: cwd, types, paths, existingPaths: existing?.paths ?? new Map(),
         force: false, tty: realTty, io: io.engineIo ?? {},
       });
-      // Type escape hatch (#487) — types excluded at the path step are dropped from version.yml, copy and env steps
+      // Type escape hatch — types excluded at the path step are dropped from version.yml, copy and env steps
       types = filterExcludedTypes(types, paths);
     } else {
       for (const t of types) if (t !== "basic" && !paths.has(t)) paths.set(t, existing?.paths.get(t) || ".");
@@ -303,7 +303,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     // @wizard env plan questions (full/workflows only).
     // Skipped in update mode — new files get defaults; replaced files carry over existing values via carryover below.
     const resolvers = makeResolvers(cwd, repoName, paths);
-    // Multi-language store with store_locales unset: notice only (#843) — judged on the state before copying
+    // Multi-language store with store_locales unset: notice only — judged on the state before copying
     const storeLocalesHint = detectStoreLocalesHint({ root: cwd, existing, paths, trace });
     let envValues = new Map(), envUseDefaults = true;
     if (showOptional && !updateRun) {
@@ -315,7 +315,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
       envUseDefaults = plan.useDefaults;
     }
 
-    // Update mode conflict handling (#502) — one bulk confirmation (default Y: .bak backup then replace) instead of a 3-way choice per type.
+    // Update mode conflict handling — one bulk confirmation (default Y: .bak backup then replace) instead of a 3-way choice per type.
     // When replacing, real env values are extracted from the existing install and carried over into the new file —
     // the key to keeping values the user filled in (FIREBASE_APP_ID, etc.) from being reset by default re-substitution.
     let updateDecisions = null;
@@ -348,13 +348,13 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
       aiPrSummary, codeReviewCoderabbit, changelogProvider, changelogBaseUrl, deployBranch, intent, semverAuto, appRelease, labelStyle, closeOnRelease, projectsSync, language, excludedWorkflows, storeLocales, storeLocalesIos, storeLocalesPlay,
       deployTriggerBranch, ciMinutesSaver,
       repoName, templateVersion, resolvers, envValues, envUseDefaults, now, today,
-      // #502 — keeps version mode from downgrading an existing full record (full wins)
+      // Keeps version mode from downgrading an existing full record (full wins)
       recordMode: init.recordMode,
     });
     ctx.templateVersion = templateVersion;
 
     // 3-way choice for existing workflow conflicts — one decision per type, cached and applied to its files
-    // Update mode decided in bulk above (updateDecisions), so the 3-way choice is skipped (#502).
+    // Update mode decided in bulk above (updateDecisions), so the 3-way choice is skipped.
     let hooks = updateDecisions ? { decisions: updateDecisions } : {};
     if (showOptional && io.engineIo?.select && !updateRun) {
       const conflicts = listWorkflowConflicts(ctx, tempDir, cwd);
@@ -379,8 +379,8 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
       }
     }
 
-    // Legacy migration (#470) — only in modes that touch workflows. Interactive confirms the safe tier once.
-    let migrationsResult = null; // #493 — for the guide record
+    // Legacy migration — only in modes that touch workflows. Interactive confirms the safe tier once.
+    let migrationsResult = null; // For the guide record
     if (mode === "full" || mode === "workflows") {
       migrationsResult = await runMigrations({
         targetRoot: cwd,
@@ -390,11 +390,11 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
       for (const e of migrationsResult.confirmPending ?? []) trace.event("legacy", "leftover-old-gen", e.file, { replacement: e.replacedBy ?? "", reason: e.reason ?? "" });
     }
 
-    // Orphan type workflow cleanup (#487) — leftover workflows of types dropped from the selection by a type change
-    const orphanReport = { cleaned: [], pending: [] }; // #493 — for the guide record
+    // Orphan type workflow cleanup — leftover workflows of types dropped from the selection by a type change
+    const orphanReport = { cleaned: [], pending: [] }; // For the guide record
     if (mode === "full" || mode === "workflows") {
       const orphans = detectOrphanWorkflows({ tempDir, targetRoot: cwd, selectedTypes: types,
-        // Also catch workflows that were turned off but remain and keep running (#566)
+        // Also catch workflows that were turned off but remain and keep running
         options: { includeSecretBackup, aiPrSummary: aiPrSummary !== false, projectsSync, deployTarget } });
       if (orphans.length > 0) {
         io.note?.(
@@ -416,14 +416,14 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
       }
     }
 
-    // Last point where a Ctrl+C pressed during the questions stops the run before files are written (#1275)
+    // Last point where a Ctrl+C pressed during the questions stops the run before files are written
     await yieldToSignals();
     let result = null;
     if (mode === "full") result = trace.step("install-full", () => runFull(ctx, tempDir, cwd, { ...hooks, trace }));
     else if (mode === "version") result = trace.step("install-version", () => runVersion(ctx, tempDir, cwd));
     else if (mode === "workflows") result = trace.step("install-workflows", () => runWorkflows(ctx, tempDir, cwd, { ...hooks, trace }));
 
-    // Typed branch values not applied (#1248) — listed in the finish summary with the reason
+    // Typed branch values not applied — listed in the finish summary with the reason
     const unappliedBranches = (mode === "full" || mode === "workflows") ? listUnappliedBranchValues({
       targetRoot: cwd, defaultBranch: branch, deployBranch, deployTriggerBranch,
       workflowsResult: result?.workflows, isBranchRecorded: result?.isBranchRecorded !== false, trace,
@@ -431,7 +431,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
 
     await yieldToSignals();
     // IDE skills offer after integration (gate question first, default N)
-    // Update mode (#502): update only already-installed IDE skills without asking (IDEs not installed are left alone)
+    // Update mode: update only already-installed IDE skills without asking (IDEs not installed are left alone)
     if (updateRun) {
       await skills({ templateVersion, tempDir, interactive: false, installedOnly: true });
     } else {
@@ -440,10 +440,10 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     }
 
     await yieldToSignals();
-    // Migration record (#493/#494) — Layer 2/3 trace files + Layer 1 guide entry (full/workflows only)
+    // Migration record — Layer 2/3 trace files + Layer 1 guide entry (full/workflows only)
     let migrationGuidePath = null;
     recordArtifacts = mode === "full" || mode === "workflows";
-    // Compute paths first and delay the actual write until after the finish screen — so the summary is captured in the terminal mirror (#561)
+    // Compute paths first and delay the actual write until after the finish screen — so the summary is captured in the terminal mirror
     const files = recordArtifacts
       ? trace.paths({ fromVersion: existing?.templateVersion || "", toVersion: templateVersion, now })
       : null;
@@ -452,7 +452,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
         now, mode, types, repoName,
         templateFrom: existing?.templateVersion || "", templateTo: templateVersion,
         options: { deploy: deployTarget, publish: publishTargets, secretBackup: includeSecretBackup, coderabbit: codeReviewCoderabbit, changelogProvider, intent, semverAuto , appRelease, labelStyle, closeOnRelease, projectsSync, language, excludedWorkflows, storeLocales, storeLocalesIos, storeLocalesPlay },
-        storeLocalesHint,                        // #843 one checklist item
+        storeLocalesHint,                        // One checklist item
         branches: { defaultBranch: branch, deployBranch, ready: deployBranchReady, created: deployBranchCreated },
         breaking: breakingReport, migrations: migrationsResult, orphans: orphanReport,
         events: trace.events, counters: { skipped: result?.workflows?.skipped ?? 0 },
@@ -464,17 +464,17 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     const summaryCtx = {
       mode, types, version, deployBranch, deployBranchReady, migrationGuidePath,
       counters: { workflows: result?.workflows?.copied ?? 0, workflowFiles: result?.workflows?.copiedFiles ?? [], utilModules: 0 },
-      skippedConflicts: result?.workflows?.skippedConflicts ?? [],   // #654 merge notice
-      replacedBak: result?.workflows?.replacedBak ?? [],             // #673 notice for files replaced without a reference point
-      legacyLeftover: migrationsResult?.confirmPending ?? [],         // #809 notice for old and new generations running together
-      notInstalled: result?.workflows?.notInstalled ?? [],            // #810 notice for workflows not installed
-      branchSynced: result?.workflows?.branchSynced ?? [],            // #1248 kept files applied (branch-only diff)
-      unappliedBranches, defaultBranch: branch,                       // #1248 typed branch values not applied
+      skippedConflicts: result?.workflows?.skippedConflicts ?? [],   // Merge notice
+      replacedBak: result?.workflows?.replacedBak ?? [],             // Notice for files replaced without a reference point
+      legacyLeftover: migrationsResult?.confirmPending ?? [],         // Notice for old and new generations running together
+      notInstalled: result?.workflows?.notInstalled ?? [],            // Notice for workflows not installed
+      branchSynced: result?.workflows?.branchSynced ?? [],            // Kept files applied (branch-only diff)
+      unappliedBranches, defaultBranch: branch,                       // Typed branch values not applied
       semverAutoNewlyOn,
-      storeLocalesHint,                        // #843 multi-language store notice
-      verification: result?.verification,      // #549 install verification result
-      aiPrSummary, codeReviewCoderabbit,       // #569 — mention only what was picked
-      logDir: files ? MIGRATION_DIR : null,    // #561 record location notice
+      storeLocalesHint,                        // Multi-language store notice
+      verification: result?.verification,      // Install verification result
+      aiPrSummary, codeReviewCoderabbit,       // Mention only what was picked
+      logDir: files ? MIGRATION_DIR : null,    // Record location notice
       logFile: files?.logFile ?? null,
       traceFile: files?.traceFile ?? null,
     };
@@ -487,7 +487,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     }
     io.outro?.(t("flow.done", { mode }));
 
-    // Close in finally after printing the finish screen (#561) — closing here would drop the screen below from the record.
+    // Close in finally after printing the finish screen — closing here would drop the screen below from the record.
     trace.event("run", "end", mode || "", {
       workflowsCopied: result?.workflows?.copied ?? 0,
       workflowsSkipped: result?.workflows?.skipped ?? 0,
@@ -501,7 +501,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     });
     throw err;
   } finally {
-    // Leave a record however it exits (#561) — including mid-run cancel, exceptions and Ctrl+C.
+    // Leave a record however it exits — including mid-run cancel, exceptions and Ctrl+C.
     // The finish screen output must be inside try so it is captured in the mirror before closing here.
     if (skipRecord) trace.mirrorStop();
     else trace.finalize(recordOptions());

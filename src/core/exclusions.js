@@ -18,7 +18,7 @@ export const DOCS_TO_REMOVE = [
   "pr_body.md",
 ];
 
-// ⚠️ Do not add `.github/i18n` (Korean template overlay, #769) here. This list deletes entries from the downloaded
+// ⚠️ Do not add `.github/i18n` (Korean template overlay) here. This list deletes entries from the downloaded
 // template folder, but the overlay must be read from that folder for language: ko installs. It does not leak into user repos
 // because copyIssueTemplates copies only ISSUE_TEMPLATE/PULL_REQUEST_TEMPLATE.
 // (The "Use this template" path is cleaned up by template_initializer.py.)
@@ -33,7 +33,7 @@ export const PLUGIN_ITEMS_TO_REMOVE = [
   // this repository's pro-brain knowledge notes
   "knowledge",
   "plugins",
-  // Claude Code plugin hooks (#953) — kept apart from the user repo's hooks/
+  // Claude Code plugin hooks — kept apart from the user repo's hooks/
   "hooks",
   "bin",
   "src",

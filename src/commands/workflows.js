@@ -18,7 +18,7 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
 
   const vy = join(targetRoot, PATHS.versionFile);
 
-  // Minimal conversion of the pre-v4.1.0 singular project_type (#471) — the new version_manager copied here
+  // Minimal conversion of the pre-v4.1.0 singular project_type — the new version_manager copied here
   // rejects the singular key, so without converting, every version workflow fails in a broken state.
   if (existsSync(vy)) {
     const converted = convertLegacySingularType(readFileSync(vy, "utf8"));
@@ -28,24 +28,24 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   // update_version_yml_deploy: update the deploy block only when a version.yml exists and there are ask values
   if (existsSync(vy) && wf.deployValues && wf.deployValues.size) {
     const cur = readFileSync(vy, "utf8");
-    writeFileSync(vy, upsertDeployBlock(cur, mergeDeployValues(cur, wf.deployValues), context.language));   // Existing values first (#670)
+    writeFileSync(vy, upsertDeployBlock(cur, mergeDeployValues(cur, wf.deployValues), context.language));   // Existing values first
   }
 
-  // Branch keys (#1248) — workflows mode does not regenerate version.yml, so the typed branches are written here
+  // Branch keys — workflows mode does not regenerate version.yml, so the typed branches are written here
   // (same result as full mode). Without a version.yml there is nowhere to record them: the run summary says so.
   const isBranchRecorded = writeBranchKeys(vy, context, hooks.trace);
 
   copyScripts(tempDir, targetRoot);
   copyConfigFolder(tempDir, targetRoot);
-  applyLabelStyle(targetRoot, labelStyle); // #776 — aligns workflows (QA bot) and label definitions to the same style
+  applyLabelStyle(targetRoot, labelStyle); // Aligns workflows (QA bot) and label definitions to the same style
   for (const t of types) copyUtilModules(tempDir, t, { force }, targetRoot);
   copySetupGuide(tempDir, targetRoot);
   installAgentGuide(targetRoot, context.templateVersion);
 
-  // Post-install verification (#549) — all the more needed in a mode that installs only workflows.
+  // Post-install verification — all the more needed in a mode that installs only workflows.
   const verification = verifyInstall(targetRoot);
   // Mind the detail key names: the run-trace sensitive value guard filters pat|token|secret|password|credential
-  // out of keys (#494). These values are not secrets but "substitution placeholder names" and
+  // out of keys. These values are not secrets but "substitution placeholder names" and
   // "key names that need registering", so names that do not trip the guard are used — the guard itself is not bypassed.
   hooks.trace?.event("verify", "scan", "", {
     unresolved: verification.unresolved.length,
@@ -84,7 +84,7 @@ function writeBranchKeys(versionYmlPath, context, trace = null) {
 }
 
 // Remove the deploy: block from the existing version.yml and append a new one (idempotent).
-// language: resolved repo text language (en | ko), picks the deploy: line comment (#1214)
+// language: resolved repo text language (en | ko), picks the deploy: line comment
 export function upsertDeployBlock(content, deployValues, language) {
   // Remove the existing deploy: block (from the deploy: line up to the next top-level key)
   const lines = content.split(/\r?\n/);
@@ -93,7 +93,7 @@ export function upsertDeployBlock(content, deployValues, language) {
   for (const line of lines) {
     if (/^deploy:/.test(line)) { inDeploy = true; continue; }
     if (inDeploy) {
-      // Broken structure made by 4.28.0: a 2-space `template:` under deploy is a child of metadata, not deploy content (#670)
+      // Broken structure made by 4.28.0: a 2-space `template:` under deploy is a child of metadata, not deploy content
       if (/^ {2}template:/.test(line)) inDeploy = false;
       else if (/^\s/.test(line) || line === "") continue; // Indented/blank line = inside deploy
       else inDeploy = false;

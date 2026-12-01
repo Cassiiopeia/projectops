@@ -29,7 +29,7 @@ export async function loadBreakingJson(tempDir) {
 //   templateVersion - template version being installed (not the fixed DEFAULT_VERSION — design D2)
 //   askYesNo        - async(message, defaultYes)→bool. null means non-interactive: print a warning and proceed
 //   loader          - test injection (default loadBreakingJson)
-//   onItems         - (#493) callback with the entries in range ({current, target, critical, warnings}) —
+//   onItems         - callback with the entries in range ({current, target, critical, warnings}) —
 //                     the migration guide embeds the full action steps from it (called whether or not shown)
 export async function runBreakingCheck({ cwd, tempDir, templateVersion, askYesNo = null, loader = loadBreakingJson, onItems = null }) {
   const vy = join(cwd, "version.yml");
@@ -44,7 +44,7 @@ export async function runBreakingCheck({ cwd, tempDir, templateVersion, askYesNo
   if (critical.length || warnings.length) onItems?.({ current, target: templateVersion, critical, warnings });
   if (critical.length === 0 && warnings.length === 0) return true;
 
-  // Show a summary list (#473 — dumping the full text made a wall of text so CRITICAL went unread,
+  // Show a summary list (dumping the full text made a wall of text so CRITICAL went unread,
   // and wrapping long bodies broke the ║ box borders. One line per version and title; full text on request.)
   const e = (s = "") => process.stderr.write(s + "\n");
   // Screen text uses the screen language (entries passed to onItems for the guide stay in English — the run log is English)

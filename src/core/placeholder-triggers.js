@@ -1,4 +1,4 @@
-// Detect workflows that keep both an automatic trigger and sample values (#662)
+// Detect workflows that keep both an automatic trigger and sample values
 // Sample values (your-project, etc.) slip past the unreplaced token (__X__) check, so doctor passed while failed runs piled up on every push or label.
 // ⚠️ Line-based, no YAML parser (zero dependencies — the installer CLI has empty dependencies).
 import { join } from "node:path";

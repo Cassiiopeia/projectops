@@ -1,5 +1,5 @@
 // Shared legacy utilities for IDE adapters — version check + config root migration.
-// Shared when moving pre-rebrand (#459) installs (cassiiopeia/SUH-DEVOPS-TEMPLATE) to the new one (projectops).
+// Shared when moving pre-rebrand installs (cassiiopeia/SUH-DEVOPS-TEMPLATE) to the new one (projectops).
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { copyFileSync } from "../fsutil.js";

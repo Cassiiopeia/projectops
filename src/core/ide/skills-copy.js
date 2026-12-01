@@ -55,7 +55,7 @@ function copyEntriesWithoutTests(src, dest, skipNames = new Set()) {
   const copiedNames = [];
   for (const e of readdirSync(src, { withFileTypes: true })) {
     if (SKIP_IN_COPY.has(e.name) || TEST_PATH.test(e.name) || skipNames.has(e.name)) continue;
-    // Tests that check this repo's own code have no reason to go to someone else's computer (#591).
+    // Tests that check this repo's own code have no reason to go to someone else's computer.
     copyPathSync(join(src, e.name), join(dest, e.name), (p) => !TEST_PATH.test(relative(src, p)));
     copiedNames.push(e.name);
   }
@@ -68,7 +68,7 @@ function copyEntriesWithoutTests(src, dest, skipNames = new Set()) {
  */
 export function copySkillsTree(src, dest, metaFileName) {
   copyEntriesWithoutTests(src, dest);
-  // The copy is an overlay, so overwriting alone leaves **obsolete skills on users' computers forever**, still picked up (#500).
+  // The copy is an overlay, so overwriting alone leaves **obsolete skills on users' computers forever**, still picked up.
   // Others' skills are filtered out by prefix and left untouched.
   const srcNames = new Set(readdirSync(src));
   const obsoleteNames = [];
@@ -120,7 +120,7 @@ export function ownedEntries(dir, ctx, metaFileName) {
   let srcNames = new Set();
   const src = resolveSkillsSrc(ctx);
   if (src && existsSync(src)) srcNames = new Set(readdirSync(src));
-  // Obsolete skills are not in the source, so srcNames does not catch them (#619).
+  // Obsolete skills are not in the source, so srcNames does not catch them.
   return readdirSync(dir).filter((name) => srcNames.has(name) || OWNED_SKILL_NAME.test(name) || name === metaFileName);
 }
 

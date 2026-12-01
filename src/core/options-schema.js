@@ -138,7 +138,7 @@ export const VERSION_YML = [
   { path: "metadata.template.options.test_build_notes", type: "map",
     description: "Tester notes of Firebase App Distribution and TestFlight test builds: sections (build, issue, changes; order kept) and max_changes (default 20).",
     edit: "by hand" },
-  // Read by the extras skill pro-brain, not by the wizard: kept verbatim on updates like issue_helper (#835, #1259)
+  // Read by the extras skill pro-brain, not by the wizard: kept verbatim on updates like issue_helper
   { path: "metadata.template.options.knowledge", type: "map",
     description: "Knowledge capture switch for the pro-brain skill: enabled, path (default knowledge/), capture (issue-end | session-end | merge | manual), capture_events (report, issue-done, session-end, merge, deploy, manual), capture_runner (agent | existing-ci | server), capture_source (source id), optional claude_md, schema, repo_notes (false = notes go only to brains), sync_branch, team_brain (mcp_name, optional mcp_url, contact, write: sync | direct; never a token) or none, legacy brain_mcp, note_dir, template, rules, check, skip. Shared with everyone who clones the repo; personal destinations live in the user config.",
     edit: "by hand" },

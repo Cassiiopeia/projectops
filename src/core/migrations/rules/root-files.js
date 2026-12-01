@@ -1,4 +1,4 @@
-// root-file category rule (#470) — delete old template docs at the repo root.
+// root-file category rule — delete old template docs at the repo root.
 // They are docs, so no neutralization is needed; users deleted these leftovers by hand every time, so delete is expected.
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";

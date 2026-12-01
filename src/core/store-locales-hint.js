@@ -1,4 +1,4 @@
-// Store multi-language setup detection (#843): only finds and reports repos that push one text to many languages without store_locales.
+// Store multi-language setup detection: only finds and reports repos that push one text to many languages without store_locales.
 // Changes neither behavior nor version.yml. Output is one line on the finish screen + one migration guide checklist item.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";

@@ -54,7 +54,7 @@ ${TYPE_SYNC_LINES}
 # ===================================================================
 `;
 
-// Korean repos (options.language: ko) get Korean comments too (#811).
+// Korean repos (options.language: ko) get Korean comments too.
 // Every update (--force fixes the screen to en) turned the Korean comments English, making the version.yml diff 86 lines.
 const HEADER_KO = `# ===================================================================
 # 프로젝트 버전 관리 파일
@@ -139,7 +139,7 @@ const COMMENTS = {
 // Comment table for a repo language: ko > Korean, anything else > English
 export const commentsFor = (lang) => COMMENTS[lang === "ko" ? "ko" : "en"];
 
-// Decide last_updated_by (#811): the git user who ran it → existing value → template_integrator.
+// Decide last_updated_by: the git user who ran it → existing value → template_integrator.
 // Overwriting with "template_integrator" every time loses who made the change.
 export function resolveUpdatedBy(existingContent = "", cwd = ".") {
   try {
@@ -152,19 +152,19 @@ export function resolveUpdatedBy(existingContent = "", cwd = ".") {
 }
 
 // State-machine parse of metadata.template.options.
-// Returns (#439 deploy/publish axes): { deploy: string|null, publish: string[]|null, secretBackup: bool|null }
+// Returns (deploy/publish axes): { deploy: string|null, publish: string[]|null, secretBackup: bool|null }
 //   deploy: 'docker-ssh'|'vercel'|'none', publish: subset of ['nexus','npm','github-packages']. null = not set.
 // Old keys (nexus/npm_publish/synology) are migrated to the new axes on read (compat with files before v4.2.0):
 //   nexus:true → 'nexus' in publish + 'none' if deploy is unset (old behavior: nexus excluded server deploy)
 //   npm_publish:true → 'npm' in publish
-//   synology:true → secret_backup true if unset (#473 — the old Synology option included the secret upload, so
+//   synology:true → secret_backup true if unset (the old Synology option included the secret upload, so
 //                   without carrying it over, a non-interactive update silently loses the secret backup workflow)
 // (options-ask.js imports this function — defined here (version-yml) to avoid a circular import.)
 export function parseTemplateOptions(content) {
   const out = { deploy: null, publish: null, secretBackup: null,
                 changelogProvider: null, changelogBaseUrl: null, codeReviewCoderabbit: null, aiPrSummary: null, projectsSync: null,
                 deployBranch: null, deployTriggerBranch: null, ciMinutesSaver: null, intent: null, semverAuto: null, appRelease: null, labelStyle: null, closeOnRelease: null, language: null, excludedWorkflows: null, storeLocales: null, storeLocalesIos: null, storeLocalesPlay: null };
-  // The development branch sits directly under metadata (#456) — outside template.options, so scanned separately.
+  // The development branch sits directly under metadata — outside template.options, so scanned separately.
   out.deployBranch = readDevelopmentBranch(content);
   let legacyNexus = null;
   let legacyNpm = null;
@@ -179,13 +179,13 @@ export function parseTemplateOptions(content) {
     if (/^\s*template:/.test(line)) { inTemplate = true; continue; }
     if (inTemplate && /^\s+options:/.test(line)) { inOptions = true; continue; }
     if (inTemplate && inOptions) {
-      // Detect nested block headers (one level under options) — code_review / changelog (#455)
+      // Detect nested block headers (one level under options) — code_review / changelog
       if (/^\s+code_review:\s*$/.test(line)) { inCodeReview = true; inChangelog = false; continue; }
       if (/^\s+changelog:\s*$/.test(line)) { inChangelog = true; inCodeReview = false; continue; }
       if (inCodeReview) {
         const cm = line.match(/^\s+coderabbit:\s*(.+)/);
         if (cm) { const v = strip(cm[1]); if (v === "true") out.codeReviewCoderabbit = true; if (v === "false") out.codeReviewCoderabbit = false; continue; }
-        // #566 — whether the AI change summary workflow is included. A missing key stays null (unset)
+        // Whether the AI change summary workflow is included. A missing key stays null (unset)
         // so the wizard can ask once when an existing repo updates.
         const am = line.match(/^\s+ai_summary:\s*(.+)/);
         if (am) { const v = strip(am[1]); if (v === "true") out.aiPrSummary = true; if (v === "false") out.aiPrSummary = false; continue; }
@@ -196,7 +196,7 @@ export function parseTemplateOptions(content) {
         const bm = line.match(/^\s+base_url:\s*(.*)/);
         if (bm) { out.changelogBaseUrl = strip(bm[1]); continue; }
       }
-      // intent (project nature, #485) — matched before the deploy line (tells deploy: from intent:).
+      // intent (project nature) — matched before the deploy line (tells deploy: from intent:).
       // An inline comment (# ...) follows the value, so take only the quoted value or the first token.
       let im = line.match(/^\s+intent:\s*["']?([a-z]+)["']?/);
       if (im) {
@@ -229,7 +229,7 @@ export function parseTemplateOptions(content) {
         if (v === "false") out.secretBackup = false;
         continue;
       }
-      // Automatic semver bump (#546). null (unset) is read as ON (true) by the caller (#814). Only an explicit false turns it off.
+      // Automatic semver bump. null (unset) is read as ON (true) by the caller. Only an explicit false turns it off.
       // Capture is limited to true|false (same as intent) — if the trailing inline comment came along with the value,
       // strip() only removes quotes and spaces, leaving "true # ..." and the match fails silently.
       m = line.match(/^\s+semver_auto:\s*["']?(true|false)["']?/);
@@ -237,49 +237,49 @@ export function parseTemplateOptions(content) {
         out.semverAuto = m[1] === "true";
         continue;
       }
-      // Repo text language (#769) — en | ko. Unset signals an "existing integrated repo", which the caller reads as ko.
+      // Repo text language — en | ko. Unset signals an "existing integrated repo", which the caller reads as ko.
       m = line.match(LANGUAGE_RE);
       if (m) {
         out.language = m[1];
         continue;
       }
-      // Status label style (#776) — en (English standard) | ko (legacy Korean). Unset signals an "existing integrated repo", which the caller reads as ko.
+      // Status label style — en (English standard) | ko (legacy Korean). Unset signals an "existing integrated repo", which the caller reads as ko.
       m = line.match(LABEL_STYLE_RE);
       if (m) {
         out.labelStyle = m[1];
         continue;
       }
-      // Deploy trigger branch (#1114) — same as the default branch when unset.
+      // Deploy trigger branch — same as the default branch when unset.
       m = line.match(DEPLOY_TRIGGER_BRANCH_RE);
       if (m) {
         out.deployTriggerBranch = m[1];
         continue;
       }
-      // CI minutes saver (#1114) — off when unset.
+      // CI minutes saver — off when unset.
       m = line.match(CI_MINUTES_SAVER_RE);
       if (m) {
         out.ciMinutesSaver = m[1] === "true";
         continue;
       }
-      // Projects board sync (#716). null (unset) is read by the caller as "keep if already installed, else exclude".
+      // Projects board sync. null (unset) is read by the caller as "keep if already installed, else exclude".
       m = line.match(/^\s+projects_sync:\s*["']?(true|false)["']?/);
       if (m) {
         out.projectsSync = m[1] === "true";
         continue;
       }
-      // Close done issues on release (#771). null (unset) signals an "existing integrated repo" — the workflow does nothing.
+      // Close done issues on release. null (unset) signals an "existing integrated repo" — the workflow does nothing.
       m = line.match(/^\s+close_on_release:\s*["']?(true|false)["']?/);
       if (m) {
         out.closeOnRelease = m[1] === "true";
         continue;
       }
-      // Workflows not to install (#810) — inline array. The explicit way to keep updates from restoring deleted files.
+      // Workflows not to install — inline array. The explicit way to keep updates from restoring deleted files.
       m = line.match(/^\s+excluded_workflows:\s*\[([^\]]*)\]/);
       if (m) {
         out.excludedWorkflows = m[1].split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
         continue;
       }
-      // Store release note languages (#829) — inline array, first entry is the default. Unset keeps current behavior (one text for every language).
+      // Store release note languages — inline array, first entry is the default. Unset keeps current behavior (one text for every language).
       m = line.match(/^\s+store_locales:\s*\[([^\]]*)\]/);
       if (m) {
         out.storeLocales = m[1].split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
@@ -291,7 +291,7 @@ export function parseTemplateOptions(content) {
         out[m[1] === "ios" ? "storeLocalesIos" : "storeLocalesPlay"] = m[2].split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
         continue;
       }
-      // Project nature (#553) — whether the repo goes through app review. Workflows and skills read the same value.
+      // Project nature — whether the repo goes through app review. Workflows and skills read the same value.
       m = line.match(/^\s+app_release:\s*["']?(true|false)["']?/);
       if (m) {
         out.appRelease = m[1] === "true";
@@ -326,12 +326,12 @@ export function parseTemplateOptions(content) {
     }
     if (legacyNpm === true) out.publish.push("npm");
   }
-  // Old synology key → carry over to secret_backup (#473) — if the new key is explicit, it wins
+  // Old synology key → carry over to secret_backup — if the new key is explicit, it wins
   if (out.secretBackup === null && legacySynology === true) out.secretBackup = true;
   return out;
 }
 
-// Infer intent (project nature) back from saved deploy/publish values (#485 — compat with old version.yml without an intent key).
+// Infer intent (project nature) back from saved deploy/publish values (compat with old version.yml without an intent key).
 //   deploy≠none & publish=[]  → app     (server/app only)
 //   deploy=none & publish≠[]  → library (library only)
 //   deploy≠none & publish≠[]  → both
@@ -347,7 +347,7 @@ export function inferIntent(deploy, publish) {
   return "none";
 }
 
-// Minimal conversion of the pre-v4.1.0 singular project_type key → project_types array (#471).
+// Minimal conversion of the pre-v4.1.0 singular project_type key → project_types array.
 // On paths that do not regenerate version.yml (workflows mode), keeps it consistent with the new version_manager (which rejects
 // an explicit singular key) — replaces only that line and leaves the rest untouched.
 // If the array key already exists, only the leftover singular key is removed (4.1.0: singular ignored when both exist — cleanup).
@@ -370,7 +370,7 @@ export function convertLegacySingularType(content) {
   return lines.join("\n");
 }
 
-// Development (release source) branch = release PR head (#915)
+// Development (release source) branch = release PR head
 // 2 keys: development_branch (source of truth) > deploy_branch (old name — written too, as old skills read only that)
 // Returns the branch name, or null if neither exists
 export const DEVELOPMENT_BRANCH_KEYS = ["development_branch", "deploy_branch"];
@@ -387,7 +387,7 @@ export function readDevelopmentBranch(content) {
 }
 
 /**
- * Branch keys in an existing version.yml: development_branch + deploy_branch, deploy_trigger_branch (#1248)
+ * Branch keys in an existing version.yml: development_branch + deploy_branch, deploy_trigger_branch
  * For modes that do not regenerate version.yml (workflows), so flags and the wizard give the same file as full mode
  * deployBranch     : "" = leave as is
  * deployTriggerBranch : "" = remove the key (deploys follow the default branch), otherwise set
@@ -399,7 +399,7 @@ export function upsertBranchKeys(content, { deployBranch = "", deployTriggerBran
   const lines = String(content).split(/\r?\n/);
   const findLine = (re) => lines.findIndex((l) => !l.startsWith("#") && re.test(l));
 
-  // metadata.development_branch / deploy_branch (both keys, same value — #915)
+  // metadata.development_branch / deploy_branch (both keys, same value)
   if (deployBranch) {
     const developmentLine = `  development_branch: "${deployBranch}"`;
     const legacyLine = `  deploy_branch: "${deployBranch}"   # ${C.legacyDeployBranch}`;
@@ -463,7 +463,7 @@ export function parseExisting(content) {
       else if (/^\S/.test(l)) inPaths = false; // Indentation ends → end of block
     }
   }
-  // version + mode in the template: block (#502 — the integration scope that update mode re-runs)
+  // version + mode in the template: block (the integration scope that update mode re-runs)
   let templateVersion = "";
   let templateMode = null;
   let inTemplate = false;
@@ -477,7 +477,7 @@ export function parseExisting(content) {
       if (/^\S/.test(l)) break;
     }
   }
-  // Branch info (#456) — default_branch (repo default) and the development branch (release PR head) are separate.
+  // Branch info — default_branch (repo default) and the development branch (release PR head) are separate.
   const defaultBranch = line(/^\s*default_branch:\s*"([^"]*)"/);
   const deployBranch = readDevelopmentBranch(text);
   // Optional workflow options (metadata.template.options — nexus/secret_backup)
@@ -485,7 +485,7 @@ export function parseExisting(content) {
   return { version, versionCode, types, paths, templateVersion, templateMode, options, defaultBranch, deployBranch };
 }
 
-// ── Keep keys the generator does not know (#835) ─────────────────────────────────────────────
+// ── Keep keys the generator does not know ─────────────────────────────────────────────
 // version.yml is rewritten from scratch on every full/version run. Writing only known keys drops what the user added —
 // notably the documented `options.issue_helper` (branch prefix, commit template, time zone …) was silently reset on every update.
 // So known keys are built as now, and unknown keys are written back **verbatim** (including indentation and comments).
@@ -567,7 +567,7 @@ export function customYml(file) {
   }
 }
 
-// deploy block of the existing version.yml → Map<type, Map<key,value>> (#670 — keeps user edits on re-run).
+// deploy block of the existing version.yml → Map<type, Map<key,value>> (keeps user edits on re-run).
 // To also read the broken structure 4.28.0 produced (a 2-space indented template hanging under deploy),
 // the 2-space key `template` is treated as the end of the block, not a type.
 export function parseDeployBlock(content) {
@@ -587,7 +587,7 @@ export function parseDeployBlock(content) {
   return out;
 }
 
-// On re-run, merge with existing deploy values first (#670) — values the user edited in version.yml are not
+// On re-run, merge with existing deploy values first — values the user edited in version.yml are not
 // overwritten by template defaults. Existing values win; only keys newly asked this time are added.
 export function mergeDeployValues(existingContent, fresh) {
   const merged = parseDeployBlock(existingContent);
@@ -629,9 +629,9 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
   out += `  last_updated: "${now}"\n`;
   out += `  last_updated_by: "${String(updatedBy || "template_integrator").replace(/"/g, "")}"\n`;
   out += `  default_branch: "${branch}"\n`;
-  // Development (release source) branch = release PR head (#456). A separate concept from default_branch (repo default).
+  // Development (release source) branch = release PR head. A separate concept from default_branch (repo default).
   // Written only when set — if unset, skills fall back to develop.
-  // Also write deploy_branch: so old skills (changelog_cli) that read only that key do not fall back to develop (#915)
+  // Also write deploy_branch: so old skills (changelog_cli) that read only that key do not fall back to develop
   if (deployBranch) {
     out += `  development_branch: "${deployBranch}"\n`;
     out += `  deploy_branch: "${deployBranch}"   # ${C.legacyDeployBranch}\n`;
@@ -645,12 +645,12 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
             changelogProvider = "commit", changelogBaseUrl = "", codeReviewCoderabbit = true, aiPrSummary = true, intent = null, mode = null,
             semverAuto = true, appRelease = null, labelStyle = null, deployTriggerBranch = "", ciMinutesSaver = false, closeOnRelease = null, projectsSync = null, language = null, excludedWorkflows = null, storeLocales = null, storeLocalesIos = null, storeLocalesPlay = null } = templateOptions;
     const publishJson = `[${publishTargets.map((t) => `"${t}"`).join(",")}]`;
-    // intent (project nature, #485) — if unset, inferred from deploy/publish and recorded (skips the intro question on re-integration)
+    // intent (project nature) — if unset, inferred from deploy/publish and recorded (skips the intro question on re-integration)
     const intentVal = intent || inferIntent(deployTarget, publishTargets) || "manual";
     out += `  template:\n`;
     out += `    source: "projectops"\n`;
     out += `    version: "${templateVersion}"\n`;
-    // mode (#502) — the scope integrated into this repo. The basis for update mode re-running the same scope.
+    // mode — the scope integrated into this repo. The basis for update mode re-running the same scope.
     if (mode) out += `    mode: "${mode}"   # ${C.mode}\n`;
     out += `    integrated_date: "${optionsDate}"\n`;
     out += `    last_update_date: "${optionsDate}"\n`;
@@ -659,27 +659,27 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
     out += `      deploy: "${deployTarget}"\n`;
     out += `      publish: ${publishJson}\n`;
     out += `      secret_backup: ${includeSecretBackup}\n`;
-    // Automatic semver bump (#546) — on release, decides major/minor/patch from commit titles. false means always patch.
+    // Automatic semver bump — on release, decides major/minor/patch from commit titles. false means always patch.
     out += `      semver_auto: ${semverAuto}   # ${C.semverAuto}\n`;
-    // Projects board sync (#716) — no key written when unset.
+    // Projects board sync — no key written when unset.
     if (projectsSync !== null) out += `      projects_sync: ${projectsSync}   # ${C.projectsSync}\n`;
-    // Close done issues on release (#771) — no key written when unset (existing repos keep current behavior).
+    // Close done issues on release — no key written when unset (existing repos keep current behavior).
     if (closeOnRelease !== null) out += `      close_on_release: ${closeOnRelease}   # ${C.closeOnRelease}\n`;
-    // Status label style (#776) — no key written when unset (existing repos unchanged).
-    // Repo text language (#769) — no key written when unset (existing repos unchanged).
-    // Install exclusion list (#810) — full regeneration, so not rewriting it would drop the user's list.
+    // Status label style — no key written when unset (existing repos unchanged).
+    // Repo text language — no key written when unset (existing repos unchanged).
+    // Install exclusion list — full regeneration, so not rewriting it would drop the user's list.
     if (excludedWorkflows && excludedWorkflows.length) out += `      excluded_workflows: [${excludedWorkflows.map((f) => `"${f}"`).join(", ")}]   # ${C.excluded}\n`;
-    // Store release note languages (#829) — no key written when unset. Full regeneration, so not rewriting it would drop the user's value.
+    // Store release note languages — no key written when unset. Full regeneration, so not rewriting it would drop the user's value.
     if (storeLocales && storeLocales.length) out += `      store_locales: [${storeLocales.map((l) => `"${l}"`).join(", ")}]   # ${C.storeLocales}\n`;
     if (storeLocalesIos && storeLocalesIos.length) out += `      store_locales_ios: [${storeLocalesIos.map((l) => `"${l}"`).join(", ")}]   # App Store: ${C.storeLocalesStore}\n`;
     if (storeLocalesPlay && storeLocalesPlay.length) out += `      store_locales_play: [${storeLocalesPlay.map((l) => `"${l}"`).join(", ")}]   # Play: ${C.storeLocalesStore}\n`;
     if (language) out += `      language: ${language}   # ${C.language}\n`;
     if (labelStyle) out += `      label_style: ${labelStyle}   # ${C.labelStyle}\n`;
-    // Deploy trigger branch (#1114) — no key written when unset (existing repos unchanged).
+    // Deploy trigger branch — no key written when unset (existing repos unchanged).
     if (deployTriggerBranch) out += `      deploy_trigger_branch: "${deployTriggerBranch}"   # ${C.deployTriggerBranch}\n`;
-    // CI minutes saver (#1114) — written only when on (existing repos unchanged).
+    // CI minutes saver — written only when on (existing repos unchanged).
     if (ciMinutesSaver) out += `      ci_minutes_saver: true   # ${C.ciMinutesSaver}\n`;
-    // Whether the repo deploys through app review (#553) — no key written when unset (existing repos unchanged).
+    // Whether the repo deploys through app review — no key written when unset (existing repos unchanged).
     if (appRelease !== null) {
       out += `      app_release: ${appRelease}   # ${C.appRelease}\n`;
     }
@@ -689,13 +689,13 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
     out += `      changelog:\n`;
     out += `        provider: "${changelogProvider}"\n`;
     out += `        base_url: "${changelogBaseUrl}"\n`;
-    // Options the generator does not know (issue_helper, etc.) are written back as is (#835)
+    // Options the generator does not know (issue_helper, etc.) are written back as is
     for (const b of customOptionBlocks) out += `${b}\n`;
   }
 
   // deploy block. deployValues: Map<type, Map<key,value>>.
   // Only types with WF ask values. Must be a separate top-level key after template — placed between metadata and template,
-  // template would become a child of deploy and break the metadata.template.options structure (#670).
+  // template would become a child of deploy and break the metadata.template.options structure.
   const deployTypes = [...deployValues.keys()].filter((t) => deployValues.get(t) && deployValues.get(t).size > 0);
   if (deployTypes.length) {
     out += `\n`;
@@ -705,7 +705,7 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
       for (const [k, v] of deployValues.get(t)) out += `    ${k}: "${v}"\n`;
     }
   }
-  // Unknown top-level keys are also kept as is (#835)
+  // Unknown top-level keys are also kept as is
   for (const b of customTopBlocks) out += `\n${b}\n`;
   return out;
 }

@@ -8,7 +8,7 @@ import { VALID_TYPES } from "../core/project-types.js";
 export const CANCEL = engine.CANCEL;
 
 // Mode selection — localized labels, returns the internal key. CANCEL on cancel.
-// update (#502): { from, to } — when detected as an already integrated repo. Adds the update item at the top
+// update: { from, to } — when detected as an already integrated repo. Adds the update item at the top
 // as the default selection (first item = default). New repos (no update passed) keep the current 5 items.
 export async function selectMode({ update = null } = {}) {
   const options = [];
@@ -39,7 +39,7 @@ export async function confirmProjectMenu() {
 }
 
 // Edit menu — which item to change. showOptional exposes nexus/secret only for full/workflows.
-// axes (#498): applicableTargets(types) result — items for non-applicable axes are hidden (mobile app/basic alone, etc.).
+// axes: applicableTargets(types) result — items for non-applicable axes are hidden (mobile app/basic alone, etc.).
 // null shows everything as before (backward compat for test stubs).
 export async function editMenu({ showOptional = false, axes = null } = {}) {
   const options = [
@@ -50,9 +50,9 @@ export async function editMenu({ showOptional = false, axes = null } = {}) {
   if (showOptional) {
     const hasDeploy = axes == null || axes.deploy.length > 0;
     const hasPublish = axes == null || axes.publish.length > 0;
-    // #485 — project nature (intent): re-selecting re-derives the deploy/publish axes. Meaningless with no axes → hidden.
+    // Project nature (intent): re-selecting re-derives the deploy/publish axes. Meaningless with no axes → hidden.
     if (hasDeploy || hasPublish) options.push({ value: "intent", label: t("edit.intent") });
-    // #483 — per-item isolation: pick one axis and re-ask only that axis (splits the all-in-one "deploy/publish method")
+    // Per-item isolation: pick one axis and re-ask only that axis (splits the all-in-one "deploy/publish method")
     if (hasDeploy) options.push({ value: "deploy", label: t("edit.deploy") });
     if (hasPublish) options.push({ value: "publish", label: t("edit.publish") });
     options.push({ value: "code-review", label: t("edit.codeReview") });
@@ -93,7 +93,7 @@ export function outro(text) { engine.outro(text); }
 export function note(text, title) { engine.note(text, title); }
 export function cancelMessage(text = "Cancelled.") { engine.cancelMessage(text); }
 
-// ── #446 first-screen UI 5 layers + SP2-C interactive layer real io ─────────────────
+// ── First-screen UI 5 layers + SP2-C interactive layer real io ─────────────────
 // runInteractive calls io.<method>?.() optionally — test stubs omit these methods
 // to skip the visual layers and env questions (the run contract is the same).
 import { printBanner as _printBanner } from "./banner.js";

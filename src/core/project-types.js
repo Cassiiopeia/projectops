@@ -1,4 +1,4 @@
-// Project type registry (#1244): src/core/project-types.json is the only source of type facts.
+// Project type registry: src/core/project-types.json is the only source of type facts.
 // User repos and skills get generated copies (scripts/build_project_types.mjs); array order = detection and primary order.
 import { readFileSync } from "node:fs";
 

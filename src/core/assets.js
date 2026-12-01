@@ -12,7 +12,7 @@ import { TEMPLATE_REPO } from "./paths.js";
 //   {type:'git', repo?}   → git clone --depth 1 (default repo=TEMPLATE_REPO)
 //   {type:'local', path}  → copy a local tree (for offline equivalence checks)
 // Skip if tempDir/.github already exists (prevents duplicate calls). Calls applyExclusions automatically after fetching.
-// keep: exclusion entries to keep (skill install path needs scripts/common > ["scripts"], #994)
+// keep: exclusion entries to keep (skill install path needs scripts/common > ["scripts"])
 export function acquireTemplate({ tempDir, source = { type: "git" }, keep = [] }) {
   if (exists(join(tempDir, ".github"))) {
     applyExclusions(tempDir, { keep });
@@ -24,7 +24,7 @@ export function acquireTemplate({ tempDir, source = { type: "git" }, keep = [] }
   } else {
     const repo = source.repo || TEMPLATE_REPO;
     // clone discards stdio, so the cause of failure is lost — a read-only folder would be misreported as "could not download".
-    // Create it first so permission errors (EACCES/EPERM/EROFS) surface as is (#720). clone works into an empty folder.
+    // Create it first so permission errors (EACCES/EPERM/EROFS) surface as is. clone works into an empty folder.
     mkdirSync(tempDir, { recursive: true });
     execFileSync("git", ["clone", "-c", "core.longpaths=true", "--depth", "1", "--quiet", repo, tempDir], { stdio: ["ignore", "ignore", "pipe"] });
   }
