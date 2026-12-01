@@ -48,7 +48,7 @@ if it is wrong, read the code again and fix it with `access set` (fixing it clea
 |---|---|
 | `--method` | Default GET |
 | `--data` | Body. If it is JSON, `Content-Type` is added automatically. `@file` reads from a file |
-| `--header` | `'Name: value'` — can repeat |
+| `--header` | `'Name: value'` — can repeat. `User-Agent: projectops-launch-http/1` is sent by default (bot filters refuse Python's own); `--header "User-Agent: ..."` overrides it |
 | `--save` | Save the response body. A bare name saves under `$RUN_DIR/http/` |
 | `--expect-status` | `ok:false` if it differs |
 
