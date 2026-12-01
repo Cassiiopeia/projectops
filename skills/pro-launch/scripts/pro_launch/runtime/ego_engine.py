@@ -20,7 +20,7 @@ EGO_BROWSER_FALLBACK_PATH = Path.home() / ".local" / "bin" / EGO_BROWSER_COMMAND
 # Time limit for the readiness probe (seconds)
 EGO_PROBE_TIMEOUT_SECONDS = 20
 EGO_PROBE_READY_TEXT = "ego-browser ready"
-# Fields handed to the agent, in this order. The password itself, notes and every other credential field stay out (#1239)
+# Fields handed to the agent, in this order. The password itself, notes and every other credential field stay out
 HANDOFF_FIELD_NAMES = ("provider", "account", "password_file", "password_file_valid_seconds", "second_factor", "login_policy")
 # Same names `web login` accepts for the user id (commands/web/actions/login.py); the first one with a value is handed over as `account`
 IDENTIFIER_FIELD_CANDIDATES = ("username", "account", "email", "user", "login", "id")

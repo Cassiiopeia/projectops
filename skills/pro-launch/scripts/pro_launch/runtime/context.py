@@ -21,21 +21,21 @@ def state_home(root: Path) -> Path:
     return state_dir("launch", root)
 
 
-# ── When the repo cannot be known (#836) ──────────────────────────────────────────
+# ── When the repo cannot be known ──────────────────────────────────────────
 #
 # Called from a skill·plugin cache folder with no git remote means the project is unknown. Then state
 # goes to this computer's shared spot (_machine) (state.state_dir decides) and the response asks for --root.
 ROOT_CTX: dict = {}
 
 
-# ── Track record of recorded connection methods (#836) ──────────────────────────────────────
+# ── Track record of recorded connection methods ──────────────────────────────────────
 #
 # When logs·db·http run from an access record, the tool records the result itself (memory principle 2).
 # Environment-caused failures like missing installs or env vars are not the method's fault, so they are not counted.
 ACCESS_CTX: dict = {}
 
 
-# ── Attaching memory to responses (#833) ──────────────────────────────────────────
+# ── Attaching memory to responses ──────────────────────────────────────────
 #
 # Leaving reads to the agent's recall call meant memories were never read again (observed: all 14 entries ok=1).
 # So memory is attached directly to responses of area (ios·android·web·server) commands — shown regardless of harness.
@@ -51,7 +51,7 @@ MEMORY_CTX: dict = {}
 TARGET_CTX: dict = {}
 
 
-# ── Output shape (#898) ──────────────────────────────────────────────────────
+# ── Output shape ──────────────────────────────────────────────────────
 #
 # Reading results cut with head·cut·python discarded next·memory·known_fix (observed 636+275 times).
 # cli.main writes global --brief · --fields here, and out() reads them last to trim.
@@ -59,7 +59,7 @@ TARGET_CTX: dict = {}
 OUTPUT_CTX: dict = {}
 
 
-# ── Input markers (#886) ──────────────────────────────────────────────────────
+# ── Input markers ──────────────────────────────────────────────────────
 #
 # empty_values: options passed as empty strings. Attached to failed responses — the cause is often an unset $VAR
 INPUT_CTX: dict = {}
@@ -95,9 +95,9 @@ def _resolve_root(raw: str) -> tuple[Path, dict]:
             # state_dir redirects state to _machine. Just mark it so the response asks for --root
             return candidate, {"unknown": True, "path": str(candidate)}
         if is_scratch_root(candidate):
-            # Explicit root without git·markers (scratchpad etc.) — path-hash bucket, not kept as a recent root (#932)
+            # Explicit root without git·markers (scratchpad etc.) — path-hash bucket, not kept as a recent root
             return candidate, {"scratch": True, "path": str(candidate)}
-        # Explicit repo root: a failure here is not "called from the wrong folder" (#1154)
+        # Explicit repo root: a failure here is not "called from the wrong folder"
         return _remembered(candidate), {"explicit": True}
     if env_root:
         return _remembered(Path(env_root).expanduser().resolve()), {}
@@ -113,7 +113,7 @@ def _resolve_root(raw: str) -> tuple[Path, dict]:
 
 
 def _remembered(root: Path) -> Path:
-    # If a temp folder became the recent root, calls from outside the repo would use it (#932)
+    # If a temp folder became the recent root, calls from outside the repo would use it
     if not is_scratch_root(root):
         remember_root(root)
     return root

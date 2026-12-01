@@ -37,7 +37,7 @@ def kill_browser(pid: int, grace: float = 5.0) -> bool:
     """
     if sys.platform == "win32":
         return _kill_browser_windows(pid, grace)
-    # Graceful signal only to the main process — sending to the whole group ends it before cookies·sign-in are written to disk (observed, #956)
+    # Graceful signal only to the main process — sending to the whole group ends it before cookies·sign-in are written to disk (observed)
     # If it does not die, force-kill the whole group (launched in a new session, so pid is also the process group id)
     for sig, wait, is_group in ((signal.SIGTERM, grace, False), (signal.SIGKILL, 3.0, True)):
         _send_signal(pid, sig, is_group)

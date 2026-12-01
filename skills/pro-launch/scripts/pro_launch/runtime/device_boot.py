@@ -34,7 +34,7 @@ EMULATOR_APPEAR_TIMEOUT_SECONDS = 120
 EMULATOR_PORT_FIRST, EMULATOR_PORT_LAST = 5554, 5584
 # "No acceleration" signs in the emulator log — boot never finishes in this state
 EMULATOR_NO_ACCELERATION_MARKERS = ("hvf is not enabled", "qemu_mprotect__osdep: mprotect failed")
-# Host CPU virtualization itself is off (BIOS VT-x/AMD-V · Windows hypervisor · Linux KVM) — the emulator exits right away (#987)
+# Host CPU virtualization itself is off (BIOS VT-x/AMD-V · Windows hypervisor · Linux KVM) — the emulator exits right away
 EMULATOR_NO_VIRTUALIZATION_MARKERS = ("requires hardware acceleration", "kvm is required to run this avd",
                                       "/dev/kvm is not found", "/dev/kvm device: permission denied")
 # Log tail attached to failed responses (lines · max characters)

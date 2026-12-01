@@ -12,8 +12,8 @@ from pro_launch.runtime.context import state_home
 from pro_launch.runtime.output import add_response_fields
 from pro_launch.runtime.session_identity import session_identity
 
-# Run folder record left by get-output-path: <state folder>/last_run.json {"sessions": {session: {run_dir, screenshots, at}}} (#931)
-# Per-session records — so captures do not mix into the run folder of another session on the same repo (#972)
+# Run folder record left by get-output-path: <state folder>/last_run.json {"sessions": {session: {run_dir, screenshots, at}}}
+# Per-session records — so captures do not mix into the run folder of another session on the same repo
 LAST_RUN_FILE = "last_run.json"
 # Only records within this window are used — so today's captures do not land in a run folder from days ago (12 hours)
 LAST_RUN_VALID_SECONDS = 12 * 60 * 60
@@ -102,7 +102,7 @@ def shot_target(root: Path, name: str | None, ext: str = ".png") -> tuple[Path, 
     """(save path, was the path given directly). A bare name goes under SHOT_DIR."""
     if name and (os.sep in name or "/" in name):
         p = Path(name)
-        # Add an extension if missing — browser capture fails with unsupported mime type (#972)
+        # Add an extension if missing — browser capture fails with unsupported mime type
         if not p.suffix:
             p = p.with_name(p.name + ext)
         p.parent.mkdir(parents=True, exist_ok=True)

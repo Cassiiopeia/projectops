@@ -41,7 +41,7 @@ def out(payload: dict) -> int:
         payload["migrated"] = moved
     if warns:
         payload["migration_warnings"] = warns
-    # summary is always a string (#825) — a None breaks callers' parsing (observed).
+    # summary is always a string — a None breaks callers' parsing (observed).
     if not payload.get("summary"):
         payload["summary"] = default_summary(payload)
     _root_warning(payload)
@@ -74,17 +74,17 @@ GUIDANCE_KEYS = ("known_fix", "known_fix_note", "memory", "memory_note", "learn_
                  "journal", "journal_note", "journal_hint", "harness", "harness_note")
 # Version + old-install warning on failures and doctor only (including success, once) — kept in reports · kept when trimmed
 VERSION_KEYS = ("plugin_version", "newer_installed")
-# Main result of read commands (logs lines · web text · ssh/local stdout · db rows · http json/text) — dropping it loses the value read (#1188)
-# handoff: the `web signin` hand-over — without it the result has nothing to sign in with (#1231). It holds no secret value,
-# only the path of the password file (#1239)
+# Main result of read commands (logs lines · web text · ssh/local stdout · db rows · http json/text) — dropping it loses the value read
+# handoff: the `web signin` hand-over — without it the result has nothing to sign in with. It holds no secret value,
+# only the path of the password file
 PRIMARY_OUTPUT_KEYS = ("lines", "text", "stdout", "stderr", "rows", "json", "handoff")
 # Keys --brief keeps: head + error + cause + guidance + version + main result
 BRIEF_KEYS = (*HEAD_KEYS, "error", *CAUSE_KEYS, *GUIDANCE_KEYS, *VERSION_KEYS, *PRIMARY_OUTPUT_KEYS)
 # Extra keys --brief keeps for one action only — signin's engine choice and its reason, without growing every other brief result
 ACTION_BRIEF_KEYS = {"signin": ("engine", "reason")}
-# Keys kept in --brief on failure — the evidence next points to (#972)
+# Keys kept in --brief on failure — the evidence next points to
 FAILURE_BRIEF_KEYS = ("reasons", "output_tail", "non_device_consumers", "unused_options", "valid_options")
-# --fields aliases: requested name > actual key with the same meaning (capture path comes out as file, #972)
+# --fields aliases: requested name > actual key with the same meaning (capture path comes out as file)
 FIELD_ALIASES = {"path": "file", "file": "path"}
 
 
@@ -98,7 +98,7 @@ def shape_payload(payload: dict) -> dict:
     payload.setdefault("code", "ok" if payload["ok"] else "error")
     payload.setdefault("summary", None)
     payload.setdefault("next", None)
-    # Not included in success responses (smaller responses, #897)
+    # Not included in success responses (smaller responses)
     if payload["ok"] is False:
         payload.setdefault("plugin_version", plugin_version())
     newer_installed = take_newer_installed()
@@ -186,7 +186,7 @@ def _empty_value_warning(payload: dict) -> None:
                                     "the environment variable is set")
 
 
-# Common failures from picking the wrong root — attach candidate roots and the command to rerun (#885)
+# Common failures from picking the wrong root — attach candidate roots and the command to rerun
 ROOT_SENSITIVE_CODES = {"browser_not_open", "git_not_found"}
 
 
@@ -227,9 +227,9 @@ def _attach_root_candidates(payload: dict) -> None:
     if not candidates:
         return
     payload["root_candidates"] = candidates
-    # browser_not_open retries only roots with a live browser — sending it elsewhere gives the same error again (#999)
+    # browser_not_open retries only roots with a live browser — sending it elsewhere gives the same error again
     if payload.get("code") == "browser_not_open":
-        # --root named this repo: sending the agent to another repo's live browser drives the wrong project (#1154)
+        # --root named this repo: sending the agent to another repo's live browser drives the wrong project
         if ROOT_CTX.get("explicit"):
             return
         live = [c for c in candidates if c.get("has_live_browser")]
@@ -239,7 +239,7 @@ def _attach_root_candidates(payload: dict) -> None:
     else:
         retry_root = candidates[0]["path"]
     payload["retry"] = retry_command_with_root(retry_root)
-    # The browser_not_open retry root has a browser — appending the current root's web open would mix two roots (#999)
+    # The browser_not_open retry root has a browser — appending the current root's web open would mix two roots
     then = payload.get("next") if payload.get("code") != "browser_not_open" else None
     payload["next"] = (f"May have been called outside the repo — retry: {payload['retry']}"
                        + (f". Then: {then}" if then else ""))
@@ -386,7 +386,7 @@ def _harness_hooks(payload: dict) -> None:
         pass
 
 
-# Failure > success chain log (#863) — session-check points at "areas that got unstuck but were never learned"
+# Failure > success chain log — session-check points at "areas that got unstuck but were never learned"
 RESOLVED_FILE = "resolved.json"
 RESOLVED_KEEP = 20
 # Failure codes excluded from the learn_hint chain — condition waits, verdicts and misuse are not new methods to learn
@@ -403,7 +403,7 @@ def _track_attempt(f: Path, area: str, payload: dict) -> str | None:
     It counts failures and, once resolved, writes the chain (area · count · last failure code) to resolved.json.
     """
     ok = payload.get("ok", True) is not False and payload.get("code") in (None, "ok")
-    # Intended failures (wait timeout · arg error · missing target) are not being stuck — kept out of the chain (#972)
+    # Intended failures (wait timeout · arg error · missing target) are not being stuck — kept out of the chain
     if not ok and payload.get("code") in INTENDED_FAILURE_CODES:
         return None
     try:

@@ -10,7 +10,7 @@ import difflib
 import re
 
 # Option names coming from other CLIs·skills > this CLI's name (suggested only for commands that accept it)
-# Action names agents think of first > the real name (spelled too differently for difflib, #1149)
+# Action names agents think of first > the real name (spelled too differently for difflib)
 ACTION_ALIASES = {
     "screenshot": "shot", "capture": "shot", "snap": "shot",
     "navigate": "goto", "visit": "goto", "go": "goto",
@@ -24,7 +24,7 @@ OPTION_ALIASES = {
     "--size": "--viewport",
     # Pressing by text (click uses --selector 'text=…') · input value name mix-ups — --timeout was wrongly suggested in practice
     "--text": "--selector", "--value": "--text",
-    # A wait length: difflib offered the unrelated --steps (#1235)
+    # A wait length: difflib offered the unrelated --steps
     "--seconds": "--timeout", "--sleep": "--timeout", "--duration": "--timeout",
 }
 SIMILARITY_CUTOFF = 0.6

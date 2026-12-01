@@ -66,7 +66,7 @@ def _is_live_own(owner: dict | None, device_claims) -> bool:
     return bool(owner and owner.get("is_live") and owner.get("session") == device_claims.session_identity())
 
 
-# ── Role ↔ device (#583) ─────────────────────────────────────────────────
+# ── Role ↔ device ─────────────────────────────────────────────────
 #
 # Here we **only bind and compare**. adb is not wrapped — its surface is too wide; wrapping it becomes
 # an adb reimplementation, and any escape hatch lets commands without `-s` leak through again.
@@ -207,7 +207,7 @@ def no_device_response(dev: dict, want: str | None) -> int:
     if shutdown is not None:
         return out(shutdown)
     is_boot_suggested = not (dev["android"] or dev["ios_booted"])
-    # Check host memory before suggesting a new device boot — on critical, ask the user instead of booting (#883)
+    # Check host memory before suggesting a new device boot — on critical, ask the user instead of booting
     if is_boot_suggested:
         pressure_failure = critical_pressure_failure("device boot")
         if pressure_failure:

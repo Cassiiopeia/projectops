@@ -12,7 +12,7 @@ from pro_launch.runtime.context import state_home
 
 
 #
-# Rewriting the harness by hand on every run cost 80-150 tool calls (#948).
+# Rewriting the harness by hand on every run cost 80-150 tool calls.
 # This command creates the whole folder and refuses if it already exists — never overwrites someone else's work.
 # The created list is kept in a manifest (state folder outside the repo) for run's cleanup and retry decisions.
 SCAFFOLD_FOLDER = "test/_launch_render"
@@ -105,7 +105,7 @@ def _package_name(app: Path) -> str:
 
 
 # Font loader: app FontManifest (pubspec fonts·MaterialIcons·package icons) + SDK Roboto·MaterialIcons
-# The skeleton pre-empts the trap of icons rendering as □ (render.md) (#948)
+# The skeleton pre-empts the trap of icons rendering as □ (render.md)
 _FONT_CONFIG_DART = """\
 // Created by `launch_cli.py render scaffold` (#948) — deleted with this folder after render run.
 // Applies only to tests in this folder: loads real fonts so text and icons are not drawn as boxes.
@@ -179,7 +179,7 @@ Future<void> _loadSdkFonts(Set<String> loaded) async {
 }
 """
 
-# The test engine has no system font fallback (#1179): styles without fontFamily > test font (all □),
+# The test engine has no system font fallback: styles without fontFamily > test font (all □),
 # Korean glyphs missing from Roboto > □. On devices the system font fills in. renderTheme fills both from the theme
 _RENDER_THEME_DART = """\
 // Created by `launch_cli.py render scaffold` (#1179) — deleted with this folder after render run.

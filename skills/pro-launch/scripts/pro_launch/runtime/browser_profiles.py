@@ -26,7 +26,7 @@ PROFILE_ENV_VAR = "LAUNCH_WEB_PROFILE"
 # Repo memory file · name that goes back to the repo profile
 PROFILE_CHOICE_FILE = "web-profile.json"
 REPO_PROFILE_NAME = "repo"
-# web-profile.json: per-session picks {session: {name, at}} next to the repo default "name" (#1154)
+# web-profile.json: per-session picks {session: {name, at}} next to the repo default "name"
 SESSION_CHOICES_KEY = "sessions"
 # Sessions remembered per repo (oldest dropped first)
 MAX_SESSION_CHOICES = 32
@@ -48,7 +48,7 @@ def chosen_profile(root: Path) -> str | None:
     if from_env:
         return None if from_env == REPO_PROFILE_NAME else from_env
     choice = _read_choice(root)
-    # Per-session pick first: another session's --profile must not move this session to its browser (#1154)
+    # Per-session pick first: another session's --profile must not move this session to its browser
     session_entry = (choice.get(SESSION_CHOICES_KEY) or {}).get(session_identity())
     name = session_entry.get("name") if isinstance(session_entry, dict) else choice.get("name")
     if name == REPO_PROFILE_NAME:

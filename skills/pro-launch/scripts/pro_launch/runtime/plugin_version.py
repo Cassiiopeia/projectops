@@ -50,7 +50,7 @@ def _from_path(here: Path) -> str | None:
     return next((part for part in reversed(here.parts) if VERSION_FOLDER.match(part)), None)
 
 
-# Newer install notice {running, installed, use} — launch_cli sets it at startup and the first response takes it (#920)
+# Newer install notice {running, installed, use} — launch_cli sets it at startup and the first response takes it
 _NEWER_INSTALLED: dict = {}
 
 

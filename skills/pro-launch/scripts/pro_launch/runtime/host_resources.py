@@ -100,7 +100,7 @@ def pressure_level(memory: dict) -> str:
     """The worse of the numeric verdict and the OS verdict (macOS) > ok | high | critical | unknown."""
     available_percent = _percent(memory.get("available_mb"), memory.get("total_mb"))
     # When the OS reports the pressure level itself (macOS), swap ratio is ignored — macOS grows swap as it uses it, so it is always near 90%
-    # (observed in #964: swap 91% · OS verdict warning, yet it was raised to critical and blocked every boot)
+    # (observed: swap 91% · OS verdict warning, yet it was raised to critical and blocked every boot)
     is_swap_judged = memory.get("os_pressure") is None
     swap_used_percent = _percent(memory.get("swap_used_mb"), memory.get("swap_total_mb")) if is_swap_judged else None
     level = "unknown" if available_percent is None else "ok"
@@ -193,7 +193,7 @@ def pressure_advice(level: str) -> str | None:
     return None
 
 
-# The only flag that passes the memory risk gate (critical · device budget) — --yes does not pass it (#972)
+# The only flag that passes the memory risk gate (critical · device budget) — --yes does not pass it
 USER_APPROVED_FLAG = "--user-approved"
 # Next action when the risk gate trips (wording shared by acquire · boot)
 MEMORY_RISK_NEXT = (f"Show the user reasons (and non_device_consumers), and after they answer call again with {USER_APPROVED_FLAG}. "

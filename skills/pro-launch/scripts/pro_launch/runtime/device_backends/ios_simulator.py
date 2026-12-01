@@ -32,7 +32,7 @@ def form_of_name(name: str) -> str:
 class IosSimulatorBackend:
     name = "ios_simulator"
     platform = "ios"
-    # Clone observed (#955): only powered-off sources work · data and keychain files match · APFS clone, so 10MB disk · 8 s
+    # Clone observed: only powered-off sources work · data and keychain files match · APFS clone, so 10MB disk · 8 s
     capabilities = Capabilities(can_boot=True, can_shutdown=True, can_create=True, can_clone=True,
                                 can_clone_keep_marks=True)
 
@@ -55,7 +55,7 @@ class IosSimulatorBackend:
     def key_of_instance(self, instance: str) -> str | None:
         return instance if device_boot.is_udid(instance) else None
 
-    # ── Create · erase · delete (#954) ──
+    # ── Create · erase · delete ──
 
     def _simctl(self, *arguments: str) -> tuple[bool, str]:
         try:

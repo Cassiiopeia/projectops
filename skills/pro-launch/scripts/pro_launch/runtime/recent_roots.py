@@ -48,7 +48,7 @@ def load_recent_roots() -> list[dict]:
     except (OSError, json.JSONDecodeError):
         return []
     rows = data.get("roots") if isinstance(data, dict) else None
-    # Temp folders recorded earlier (jobs/tmp/formedit etc.) are excluded from candidates (#932)
+    # Temp folders recorded earlier (jobs/tmp/formedit etc.) are excluded from candidates
     return [r for r in rows or [] if isinstance(r, dict) and r.get("path") and Path(r["path"]).is_dir()
             and not is_scratch_root(Path(r["path"]))]
 

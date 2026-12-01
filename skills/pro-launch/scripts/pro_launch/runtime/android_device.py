@@ -33,7 +33,7 @@ DEVICE_TEMPORARY_FOLDER = "/data/local/tmp"
 _PING_TOKEN = "pro-launch-ping"
 # Text pm prints when the package service is not up yet right after boot
 _SERVICE_NOT_READY_MARKERS = ("Broken pipe", "Can't find service", "Failure calling service package")
-# Text when install fails because /data is full (#1175) — the last line is a different stack frame each time, so search everywhere
+# Text when install fails because /data is full — the last line is a different stack frame each time, so search everywhere
 _INSUFFICIENT_STORAGE_MARKERS = ("INSUFFICIENT_STORAGE", "resolveInstallVolume", "not enough space",
                                  "no room on allowed volumes", "No space left on device")
 # One cause line from pm output — earlier patterns win: Failure [...] > exception message (Exception: ...) > storage text

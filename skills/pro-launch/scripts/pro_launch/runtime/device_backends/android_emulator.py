@@ -115,7 +115,7 @@ def api_level_of_config(config: dict[str, str]) -> str | None:
 class AndroidEmulatorBackend:
     name = "android_emulator"
     platform = "android"
-    # Clone (#959): copy the whole AVD folder — qcow2 backing paths are relative so it is not tied to the original, and sign-in lives in userdata
+    # Clone: copy the whole AVD folder — qcow2 backing paths are relative so it is not tied to the original, and sign-in lives in userdata
     # so it survives even a cold boot when snapshots do not match. The clone's mark is passed on as unverified
     capabilities = Capabilities(can_boot=True, can_shutdown=True, can_create=True, can_clone=True,
                                 can_clone_keep_marks=True)
@@ -158,7 +158,7 @@ class AndroidEmulatorBackend:
     def key_of_instance(self, instance: str) -> str | None:
         return device_boot.emulator_avd_name(instance) if instance.startswith("emulator-") else None
 
-    # ── Create · wipe · delete (#954) ──
+    # ── Create · wipe · delete ──
 
     def _avdmanager(self, *arguments: str) -> tuple[bool, str]:
         """Run avdmanager > (success, error line or output). Uses the one from the emulator's SDK (Homebrew's on PATH sees a different SDK, observed)."""

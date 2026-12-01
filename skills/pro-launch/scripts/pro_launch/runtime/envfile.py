@@ -70,7 +70,7 @@ def write_env_sh(run_dir: Path, package: str | None,
         lines += ["", "# Default device for commands that do not use roles", 'export DEV="$DEV1"']
     else:
         # DEV is **always defined.** If empty, it becomes `adb -s ` and dies with a usage error.
-        # Devices held by other sessions are excluded — if undecided, leave it empty and point to acquire (#972)
+        # Devices held by other sessions are excluded — if undecided, leave it empty and point to acquire
         one = sole_device()
         lines += ["", "# Only one device is free of other sessions, so it is the default"
                       if one else

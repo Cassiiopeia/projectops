@@ -16,7 +16,7 @@ from pro_launch.runtime.context import state_home
 from pro_launch.runtime.procs import pid_alive, process_table
 
 
-# Considered "abandoned" this long after last use — grounds for telling whether another session is using it (#825)
+# Considered "abandoned" this long after last use — grounds for telling whether another session is using it
 _STALE_BROWSER_HOURS = 6
 
 
@@ -52,8 +52,8 @@ def open_browser_status(state_f: Path) -> dict | None:
 #   after → connect_over_cdp attaches to that browser and detaches (session·cookies kept)
 #
 # ⚠️ Some things live only while attached — console hooks · viewport · response overrides. They vanish
-# when the connection drops (observed in #625). So they are written to the state file and **reapplied on every attach.**
-# Browser state file name — shared by the repo bucket · shared profile folder (#956)
+# when the connection drops (observed). So they are written to the state file and **reapplied on every attach.**
+# Browser state file name — shared by the repo bucket · shared profile folder
 WEB_STATE_FILE_NAME = "browser.json"
 _WEB_STATE = WEB_STATE_FILE_NAME
 
@@ -142,7 +142,7 @@ def browser_choice() -> dict:
     return browser_pick.resolve(bundled_chromium_path())
 
 
-# ── Finding abandoned browsers (#921) ──────────────────────────────────────────
+# ── Finding abandoned browsers ──────────────────────────────────────────
 #
 # web open launches the browser as an orphan, independent process. If the state file is deleted (test temp folder)
 # or it is relaunched with another profile, nobody closes that browser — headless Chromes piled up and hijacked the user's
@@ -215,7 +215,7 @@ def _stale_reasons(process: dict, maximum_idle_hours: float) -> tuple[list[str],
         # A just-launched one may not have written the state file yet
         if is_starting:
             return [], info
-        # The state lost its pid but the profile is in recent use: the next web open on it reattaches (#1154)
+        # The state lost its pid but the profile is in recent use: the next web open on it reattaches
         if _is_adoptable_orphan(state, idle, maximum_idle_hours):
             return [], {**info, "adoptable": True}
         return ["state_not_pointing"], info
