@@ -41,7 +41,8 @@ engine when a current-engine profile is already marked signed in for that provid
 |---|---|---|
 | `code: ok`, `engine: ego` | Ego Lite will be used. `handoff` holds `provider`, `account`, `password_file`, `password_file_valid_seconds`, `second_factor`, `login_policy`. The password is never in the result | Sign in through `ego-browser` as below |
 | `code: ok`, `engine: legacy` | The current engine is used (`reason` says why: `requested`, `signed_in_profile`, `ego_not_found`, `ego_not_onboarded`, `ego_no_display`, `ego_probe_timeout`) | Follow the [Common flow](#common-flow) |
-| `code: ego_unavailable` | `--engine ego` was forced and Ego Lite cannot run | Open the Ego Lite app once to finish its setup, or use `--engine legacy` |
+| `code: ego_unavailable` | `--engine ego` was forced and Ego Lite cannot run (`reason`) | `ego_not_found`: install Ego Lite. `ego_not_onboarded`: open the app once to finish setup. `ego_no_display`: no display here, use `--engine legacy`. `ego_probe_timeout`: retry or use `--engine legacy` |
+| `code: signin_cred_incomplete` | The credential has no account or password (`missing_fields`) | Get the value from the user, `cred set`, then `web signin` again |
 
 When `engine` is `ego`, follow the `ego-browser` skill and drive the page yourself. There is no per-site script, so read each screen before acting:
 

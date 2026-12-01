@@ -557,7 +557,8 @@ Do not click by coordinates.
 | `expect_not_met` | The expected result did not come. Look at the current screen with `web text` and pick another candidate |
 | `mutating_blocked` | The read-only session blocked a risky button. Tell the user what would change and get approval |
 | `needs_user` | Hand the remaining login steps (2FA · device approval) to the user. Ask with `ask_user`; when they say they are done, run `web login --resume ...` from `next` |
-| `ego_unavailable` | `web signin --engine ego` was forced but Ego Lite cannot run (`reason`: `ego_not_found` · `ego_not_onboarded` · `ego_no_display` · `ego_probe_timeout`). Open the Ego Lite app once to finish setup, or run `web signin --cred <name> --engine legacy` |
+| `ego_unavailable` | `web signin --engine ego` was forced but Ego Lite cannot run. By `reason`: `ego_not_found` install Ego Lite · `ego_not_onboarded` open the app once to finish setup · `ego_no_display` no display here, use legacy · `ego_probe_timeout` retry or use legacy. Legacy: `web signin --cred <name> --engine legacy` (`next` carries the advice) |
+| `signin_cred_incomplete` | The credential `web signin` hands over has no account or password (`missing_fields`). Get the value from the user, save it with `cred set`, then run `web signin` again |
 | `no_matching_profile` | No browser profile has the `--need` state recorded. After a person logs in, run `web profile mark` |
 | `tab_gone` | The `LAUNCH_TAB` tab was closed. Run `web tab new --name <same name>` |
 | `playwright_missing` · `browser_not_open` · `browser_gone` | Ask the user and run `web setup` · run `web open` again |

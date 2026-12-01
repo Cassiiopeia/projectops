@@ -30,6 +30,10 @@ def _has_signed_in_current_profile(root, provider: str | None) -> bool:
 
 
 def execute(args) -> int:
+    # load_cred treats an empty name as "no credential" and returns nothing to read
+    if not (args.signin_cred or "").strip():
+        return out({"ok": False, "code": "bad_args", "action": "signin", "error": "--cred needs a saved credential name",
+                    "next": "cred list  # pick a name, then web signin --cred <name>"})
     credential, failure = load_cred(args.signin_cred)
     if failure:
         return out(failure)
@@ -46,7 +50,8 @@ def execute(args) -> int:
         return out({"ok": False, "code": "ego_unavailable", "action": "signin", "engine": "unavailable",
                     "reason": decision.reason,
                     "error": f"Ego Lite is not available ({decision.reason})",
-                    "next": f"web signin --cred {args.signin_cred} --engine legacy  # or finish the Ego Lite setup first (open the app once)"})
+                    "next": f"web signin --cred {args.signin_cred} --engine legacy  # or "
+                            + ego_engine.EGO_UNAVAILABLE_ADVICE_BY_REASON.get(decision.reason, "finish the Ego Lite setup first")})
     if decision.engine == "legacy":
         open_step = (f"web open --need login:{provider} --url <login url>" if decision.reason == "signed_in_profile"
                      else "web open --headed --url <login url>")

@@ -24,6 +24,13 @@ EGO_PROBE_READY_TEXT = "ego-browser ready"
 HANDOFF_FIELD_NAMES = ("provider", "account", "password_file", "password_file_valid_seconds", "second_factor", "login_policy")
 # Same names `web login` accepts for the user id (commands/web/actions/login.py); the first one with a value is handed over as `account`
 IDENTIFIER_FIELD_CANDIDATES = ("username", "account", "email", "user", "login", "id")
+# What to do when a forced --engine ego cannot run, per availability reason
+EGO_UNAVAILABLE_ADVICE_BY_REASON = {
+    "ego_not_found": "install Ego Lite (the ego-browser command was not found), then run web signin again",
+    "ego_not_onboarded": "open the Ego Lite app once to finish its setup, then run web signin again",
+    "ego_no_display": "there is no display here, so Ego Lite cannot run; use the current engine",
+    "ego_probe_timeout": "Ego Lite did not answer in time; retry, or use the current engine",
+}
 
 
 @dataclass(frozen=True)
@@ -99,15 +106,17 @@ def decide_engine(requested: str, availability: EgoAvailability, has_signed_in_c
 
 def build_signin_handoff(credential: dict, login_policy: dict,
                          write_secret_file=secret_handoff.write_secret_file) -> tuple[dict | None, dict | None]:
-    """(hand-over block, None), or (None, cred_field_missing payload) when account or password is empty.
+    """(hand-over block, None), or (None, signin_cred_incomplete payload) when account or password is empty.
+    Own code: cred_field_missing carries a --cred-field fix and lists existing fields, neither fits signin.
     The password goes to a short-lived owner-only file; the block carries its path, never the value (#1239)."""
     account = next((credential[field] for field in IDENTIFIER_FIELD_CANDIDATES if credential.get(field) not in (None, "")), None)
     missing = [field for field, value in (("account", account), ("password", credential.get("password"))) if not value]
     if missing:
         name = credential.get("name") or "<name>"
-        return None, {"ok": False, "code": "cred_field_missing",
-                      "error": f"'{name}' has no '{missing[0]}' value", "fields": missing,
-                      "next": f"cred set --name {name} --json '{{\"{missing[0]}\": \"...\"}}'"}
+        return None, {"ok": False, "code": "signin_cred_incomplete",
+                      "error": f"'{name}' has no {' or '.join(missing)} value", "missing_fields": missing,
+                      "next": f"cred set --name {name} --json '{{\"{missing[0]}\": \"...\"}}'  "
+                              f"# value from the user, then web signin --cred {name} again"}
     password_file = write_secret_file(str(credential["password"]))
     return {
         "provider": credential.get("provider"),

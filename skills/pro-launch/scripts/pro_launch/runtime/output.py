@@ -80,6 +80,8 @@ VERSION_KEYS = ("plugin_version", "newer_installed")
 PRIMARY_OUTPUT_KEYS = ("lines", "text", "stdout", "stderr", "rows", "json", "handoff")
 # Keys --brief keeps: head + error + cause + guidance + version + main result
 BRIEF_KEYS = (*HEAD_KEYS, "error", *CAUSE_KEYS, *GUIDANCE_KEYS, *VERSION_KEYS, *PRIMARY_OUTPUT_KEYS)
+# Extra keys --brief keeps for one action only — signin's engine choice and its reason, without growing every other brief result
+ACTION_BRIEF_KEYS = {"signin": ("engine", "reason")}
 # Keys kept in --brief on failure — the evidence next points to (#972)
 FAILURE_BRIEF_KEYS = ("reasons", "output_tail", "non_device_consumers", "unused_options", "valid_options")
 # --fields aliases: requested name > actual key with the same meaning (capture path comes out as file, #972)
@@ -106,7 +108,7 @@ def shape_payload(payload: dict) -> dict:
     ordered = {k: payload[k] for k in leading}
     ordered.update((k, v) for k, v in payload.items() if k not in ordered)
     field_names = _resolve_field_aliases(OUTPUT_CTX.get("field_names"), ordered)
-    kept_names = _kept_key_names(field_names, is_failed=ordered["ok"] is False)
+    kept_names = _kept_key_names(field_names, is_failed=ordered["ok"] is False, action=ordered.get("action"))
     if kept_names is None:
         return ordered
     return {**{k: v for k, v in ordered.items() if k in kept_names}, **_unknown_field_report(field_names, ordered)}
@@ -128,7 +130,7 @@ def _unknown_field_report(field_names: list[str] | None, ordered: dict) -> dict:
     return {"unknown_fields": unknown, "available_fields": list(ordered)}
 
 
-def _kept_key_names(field_names: list[str] | None, is_failed: bool) -> set[str] | None:
+def _kept_key_names(field_names: list[str] | None, is_failed: bool, action=None) -> set[str] | None:
     """Key names kept by --brief · --fields. None when neither is given (keep all); union when both are."""
     is_brief = bool(OUTPUT_CTX.get("is_brief"))
     if not is_brief and not field_names:
@@ -136,6 +138,7 @@ def _kept_key_names(field_names: list[str] | None, is_failed: bool) -> set[str] 
     kept_names = {*HEAD_KEYS, *GUIDANCE_KEYS, *VERSION_KEYS}
     if is_brief:
         kept_names.update(BRIEF_KEYS)
+        kept_names.update(ACTION_BRIEF_KEYS.get(action, ()) if isinstance(action, str) else ())
         if is_failed:
             kept_names.update(FAILURE_BRIEF_KEYS)
     if field_names:
