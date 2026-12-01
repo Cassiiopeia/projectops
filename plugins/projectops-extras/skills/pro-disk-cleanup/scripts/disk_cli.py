@@ -149,7 +149,7 @@ def cmd_plugin_versions(args) -> dict:
     if failure:
         return failure
 
-    candidates = cleaners.plugin_version_candidates(location)
+    candidates = cleaners.plugin_version_candidates(location, args.max_seconds)
     result = cleaners.delete_candidates(candidates, location.path, args.yes)
     return {
         **result,
@@ -223,6 +223,8 @@ def build_parser() -> JsonArgumentParser:
     plugin_versions = commands.add_parser("plugin-versions", help="Remove old plugin versions, keeping the newest two per plugin")
     plugin_versions.add_argument("key")
     plugin_versions.add_argument("--yes", action="store_true")
+    # None: default limit per version folder; a number: one budget shared by every folder (float, e.g. 0.05)
+    plugin_versions.add_argument("--max-seconds", type=float, default=None)
     plugin_versions.set_defaults(handler=cmd_plugin_versions)
     tool = commands.add_parser("tool")
     tool.add_argument("key")

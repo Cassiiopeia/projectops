@@ -50,7 +50,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/disk_cli.py <command
 | Sub-folders of a cache older than N days (DerivedData, Gradle, DeviceSupport...) | `aged KEY --older-than-days N [--yes]` |
 | A tool's own clean-up (npm, uv, pip, yarn, CocoaPods, Homebrew, unavailable simulators) | `tool KEY [--yes]` |
 | pro-launch browser caches, logins kept, running browsers skipped | `browser [--yes]` |
-| Old Claude Code plugin versions, keeping the newest two per plugin | `plugin-versions claude-plugin-cache [--yes]` |
+| Old Claude Code plugin versions, keeping the newest two per plugin | `plugin-versions claude-plugin-cache [--max-seconds N] [--yes]` (`--max-seconds`: one sizing budget for all versions) |
 | Docker facts · ordered clean-up | `docker` · `docker --volumes --images [--containers NAME ...] [--yes]` |
 
 Worktree search roots: `--roots` > `disk-cleanup.roots` in `~/.projectops/config/config.json` > the folder that holds the current repo.
