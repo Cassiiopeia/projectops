@@ -6,10 +6,9 @@ import hashlib
 import json
 import os
 import shutil
-import subprocess
 from pathlib import Path
 
-from . import claude_profiles, common, context, credentials, harnesses, pro_brain, profile_wiring, runtime
+from . import claude_profiles, common, context, credentials, harnesses, host_schedulers, pro_brain, profile_wiring, runtime
 
 
 def required(args, field):
@@ -47,9 +46,10 @@ def doctor(args):
     if result["harnesses"]:
         result["harness_targets"] = summarize_harness_targets(result["harnesses"])
     # Existing runners first: a second scheduler for the same brain duplicates maintenance
-    result["existing_runners"] = detect_existing_runners()
+    runners = host_schedulers.read_gbrain_runners()
+    result["existing_runners"] = [{"kind": runner["kind"], "name": runner["name"]} for runner in runners]
     # Every Claude Code profile on this machine, not only the one this process runs in (#1286)
-    result["claude_profiles"] = profile_wiring.inventory()
+    result["claude_profiles"] = profile_wiring.inventory(runners=runners)
     result["next_steps"] = recommend_next_steps(result) + profile_wiring.next_steps(result["claude_profiles"])
     return result
 
@@ -123,30 +123,6 @@ def _hosted_preview(preview: dict) -> dict:
             "summary": "this profile reads a hosted brain; gbrain's local health document does not apply, MCP initialize "
                        + ("answered" if check["reachable"] else "did not answer" if check["reachable"] is False else "was not tried"),
             "next": None if check["reachable"] is not False else "check the entry's URL and token (pro-brain doctor)"}
-
-
-def detect_existing_runners() -> list[dict]:
-    """Host schedulers that already mention gbrain: launchd plists, crontab lines, Windows tasks (read only)"""
-    runners = []
-    agents = common.home() / "Library" / "LaunchAgents"
-    if agents.is_dir():
-        runners += [{"kind": "launchd", "name": path.stem} for path in sorted(agents.glob("*.plist"))
-                    if "gbrain" in path.read_text(encoding="utf-8", errors="replace").lower()]
-    if os.name == "nt":
-        command = ["schtasks", "/Query", "/FO", "CSV", "/NH"]
-    elif shutil.which("crontab"):
-        command = ["crontab", "-l"]
-    else:
-        return runners
-    try:
-        completed = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace", timeout=20)
-    except (OSError, subprocess.TimeoutExpired):
-        return runners + [{"kind": command[0], "name": "unknown"}]
-    for line in (completed.stdout or "").splitlines():
-        if "gbrain" in line.lower() and not line.lstrip().startswith("#"):
-            name = line.split('","')[0].strip('"') if os.name == "nt" else line.strip()[:120]
-            runners.append({"kind": "schtasks" if os.name == "nt" else "crontab", "name": name})
-    return runners
 
 
 def _harness_needs_setup(preview: dict | None) -> bool:

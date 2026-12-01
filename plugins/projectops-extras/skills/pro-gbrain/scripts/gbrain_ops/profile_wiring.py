@@ -10,7 +10,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import claude_profiles, common, credentials, mcp_check, runtime
+from . import claude_profiles, common, credentials, host_schedulers, mcp_check, runtime
 
 PERSONAL_MCP_NAME = "gbrain"
 TEAM_MCP_PREFIX = "gbrain-"
@@ -24,25 +24,6 @@ HOSTED_CONNECTION_CODE = "setup_hosted_connection"
 
 # ── Inventory ──
 
-def _runner_texts() -> list[str]:
-    """Full text of host schedulers that mention gbrain (launchd plists, crontab), to see which folders they ingest"""
-    texts = []
-    agents = common.home() / "Library" / "LaunchAgents"
-    if agents.is_dir():
-        for path in sorted(agents.glob("*.plist")):
-            text = path.read_text(encoding="utf-8", errors="replace")
-            if "gbrain" in text.lower():
-                texts.append(text)
-    if os.name != "nt" and shutil.which("crontab"):
-        try:
-            completed = subprocess.run(["crontab", "-l"], capture_output=True, encoding="utf-8", errors="replace", timeout=20)
-            texts += [line for line in (completed.stdout or "").splitlines()
-                      if "gbrain" in line.lower() and not line.lstrip().startswith("#")]
-        except (OSError, subprocess.TimeoutExpired):
-            pass
-    return texts
-
-
 def personal_entry(profile: claude_profiles.Profile) -> dict | None:
     """The profile's `gbrain` MCP entry (raw, may hold a token: never print it)"""
     entry = (claude_profiles.mcp_servers(profile) or {}).get(PERSONAL_MCP_NAME)
@@ -53,9 +34,11 @@ def is_hosted(entry: dict | None) -> bool:
     return isinstance(entry, dict) and bool(entry.get("url"))
 
 
-def inventory(profiles: list[claude_profiles.Profile] | None = None) -> list[dict]:
-    """Per profile: personal brain entry, team brain entries, gbrain hooks, transcript ingestion (no secrets)"""
-    runner_texts = _runner_texts()
+def inventory(profiles: list[claude_profiles.Profile] | None = None, runners: list[dict] | None = None) -> list[dict]:
+    """Per profile: personal brain entry, team brain entries, gbrain hooks, transcript ingestion (no secrets)
+    runners: host_schedulers.read_gbrain_runners() already read by the caller (None: read here)
+    """
+    runner_texts = [runner["text"] for runner in (host_schedulers.read_gbrain_runners() if runners is None else runners)]
     rows = []
     for profile in profiles or claude_profiles.discover_profiles():
         servers = claude_profiles.mcp_servers(profile)
