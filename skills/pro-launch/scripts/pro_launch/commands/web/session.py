@@ -15,7 +15,7 @@ from pro_launch.runtime.procs import pid_alive
 CONNECT_TIMEOUT_SECONDS = 20
 
 
-# Console errors happen **while the page loads**. Adding the listener after load is too late (#625).
+# Console errors happen **while the page loads**. Adding the listener after load is too late.
 _CONSOLE_HOOK = r"""
 (() => {
   if (window.__projectops_console) return;
@@ -118,11 +118,11 @@ def web_connect(state: dict, allow_missing_tab: bool = False):
     sync_playwright, err = require_playwright()
     if err:
         return None, err
-    # Detect a hung browser first — a Playwright connection waits a long time on an unresponsive CDP (#887)
+    # Detect a hung browser first — a Playwright connection waits a long time on an unresponsive CDP
     is_process_alive = bool(state.get("pid")) and pid_alive(int(state["pid"]))
     if is_process_alive and not cdp_responds(state["cdp"]):
         return None, _hung_failure(state, f"Browser did not respond within {HUNG_PROBE_SECONDS:g}s (the process exists but is hung)")
-    # The watchdog bounds the attach phase separately — even when CDP answers, connect or tab listing has hung (#921)
+    # The watchdog bounds the attach phase separately — even when CDP answers, connect or tab listing has hung
     with connect_phase():
         pw = sync_playwright().start()
         try:
@@ -132,13 +132,13 @@ def web_connect(state: dict, allow_missing_tab: bool = False):
             # Alive but timed out means hung — reporting browser_gone would make the dispatcher drop the pid and orphan it
             if is_process_alive and "timeout" in str(e).lower():
                 return None, _hung_failure(state, f"Could not attach to the browser within {CONNECT_TIMEOUT_SECONDS}s (connection hung)")
-            # Alive but attach failed: not gone. Reporting browser_gone made the caller drop a live pid (#1154)
+            # Alive but attach failed: not gone. Reporting browser_gone made the caller drop a live pid
             if is_process_alive:
                 return None, {"ok": False, "code": "browser_attach_failed", "pid": state.get("pid"), "url": None,
                               "error": f"The browser is running but attaching failed: {str(e)[:300]}",
                               "hint": "Often transient (the page was redirecting or closing tabs). The browser and its state are kept",
                               "next": "Retry the same command; if it keeps failing, web open"}
-            # Why it ended is unknown — the profile's exit_type stays Crashed even after a normal window close (#1094, observed)
+            # Why it ended is unknown — the profile's exit_type stays Crashed even after a normal window close (observed)
             return None, {"ok": False, "code": "browser_gone", "last_used": state.get("last_used"), "idle_hours": idle_hours(state),
                           "hint": "A closed window, a crash and another session's web close look the same from here",
                           "error": f"The browser is gone (last used {state.get('last_used')}). Attach error: {e}",

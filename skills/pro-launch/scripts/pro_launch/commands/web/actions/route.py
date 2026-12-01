@@ -52,7 +52,7 @@ def _web_route(args, state: dict, state_f: Path) -> int:
         if bf.is_file():
             body = bf.read_text(encoding="utf-8")
         elif _looks_like_path(args.body):
-            # A mistyped path silently becoming a fake response body would skew the whole staging (#711)
+            # A mistyped path silently becoming a fake response body would skew the whole staging
             return out({"ok": False, "code": "body_not_found",
                         "error": f"--body file not found: {args.body}",
                         "next": "Check the path. To use the text itself as the body, use --body-text"})

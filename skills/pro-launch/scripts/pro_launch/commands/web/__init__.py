@@ -38,7 +38,7 @@ ACTIONS = discover_actions(_actions)
 
 
 def configure(p) -> None:
-    # Per-action subparsers — `web <action> --help` shows only the options that action uses (#896)
+    # Per-action subparsers — `web <action> --help` shows only the options that action uses
     add_action_parsers(p, ACTIONS, SHARED_OPTIONS, always=ALWAYS_OPTIONS)
     p.formatter_class = argparse.RawDescriptionHelpFormatter
     p.description = "Drive the browser, one action per call — options per action: web <action> --help"
@@ -93,11 +93,11 @@ def cmd_web(args) -> int:
     set_area("web", project_root(args))
     # Attach the harness (guide) matching this URL to the response — actions without a URL use the current page URL (projectops#1023)
     set_target(url=getattr(args, "url", None), root=project_root(args), area="web")
-    # A --timeout given in milliseconds would hold the shared browser for 50 minutes — reject before attaching (#931)
+    # A --timeout given in milliseconds would hold the shared browser for 50 minutes — reject before attaching
     too_large = timeout_failure(args)
     if too_large:
         return out(too_large)
-    # A password in --text is stored in plain text in the session log (#604) — take it via --text-env
+    # A password in --text is stored in plain text in the session log — take it via --text-env
     secret_value, err = _resolve_secret_text(args)
     if err:
         return out(err)
@@ -107,14 +107,14 @@ def cmd_web(args) -> int:
         return action.run(args)
 
     root = project_root(args)
-    # web open --profile / --need: decide this repo's profile first (#956) — the state file location follows the profile
+    # web open --profile / --need: decide this repo's profile first — the state file location follows the profile
     if args.action == "open" and (choice_error := apply_profile_choice(args, root)):
         return out(choice_error)
     if args.action == "open":
-        # This session keeps the profile it opened, whatever other sessions in the repo pick later (#1154)
+        # This session keeps the profile it opened, whatever other sessions in the repo pick later
         browser_profiles.pin_session_profile(root)
     state_f = browser_profiles.web_state_path(root)
-    # Time limit for the whole command — if attach or the action hangs, report browser_hung and exit (#921)
+    # Time limit for the whole command — if attach or the action hangs, report browser_hung and exit
     watchdog = Watchdog(args.action, deadline_seconds(args, action.needs), state_f).start()
     try:
         return _dispatch(args, action, root, state_f, secret_value)
@@ -136,7 +136,7 @@ def _dispatch(args, action, root, state_f, secret_value: str | None) -> int:
         return action.run(args, state, state_f)
 
     if not state.get("cdp"):
-        # Keep the main keys even on failure — a json.load(...)["url"] pipe died with KeyError (#931)
+        # Keep the main keys even on failure — a json.load(...)["url"] pipe died with KeyError
         return out({"ok": False, "code": "browser_not_open", "action": args.action, "url": None,
                     "error": "No browser is open",
                     "next": f"web open --root {root} --url <url>"})
@@ -147,7 +147,7 @@ def _dispatch(args, action, root, state_f, secret_value: str | None) -> int:
     conn, err = web_connect(state)
     if err:
         # State writes below go to the fresh file and only if it still points to this browser —
-        # another session may have relaunched it meanwhile (#1154)
+        # another session may have relaunched it meanwhile
         if err.get("code") == "browser_gone":
             # Clear only the dead browser's info. Viewport and rules were set by a person, so keep them
             update_state_for_browser(state_f, state.get("pid"), _forget_browser)
@@ -156,14 +156,14 @@ def _dispatch(args, action, root, state_f, secret_value: str | None) -> int:
             update_state_for_browser(state_f, state.get("pid"), _mark_hung)
         return out(err)
     pw, _browser, page = conn
-    # Warn if the tab changed though this session did not move — another session is using the same tab (#878)
+    # Warn if the tab changed though this session did not move — another session is using the same tab
     tab_warning = drift_warning(page, state)
     reloaded = reload_notice(page, state)
-    # Last-used time — tells a long-abandoned browser apart from one in use (#825)
+    # Last-used time — tells a long-abandoned browser apart from one in use
     state["last_used"] = time.strftime("%Y-%m-%d %H:%M:%S")
     update_state_for_browser(state_f, state.get("pid"), lambda fresh: fresh.update(last_used=state["last_used"]))
 
-    # Requests this action caused — did the save really reach the server (#930)
+    # Requests this action caused — did the save really reach the server
     capture = RequestCapture().attach(page) if getattr(args, "capture_requests", False) else None
     try:
         try:
@@ -186,7 +186,7 @@ def _dispatch(args, action, root, state_f, secret_value: str | None) -> int:
     if reloaded and isinstance(payload, dict):
         attach_reload_notice(payload, reloaded)
     _attach_dialog_event(payload, state, state_f)
-    # For login input, include the interstitial-screen policy (#905)
+    # For login input, include the interstitial-screen policy
     if args.action == "type" and secret_value:
         with_login_policy(payload, getattr(args, "cred", None))
     elif args.action == "login":

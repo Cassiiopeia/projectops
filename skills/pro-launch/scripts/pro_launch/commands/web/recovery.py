@@ -73,7 +73,7 @@ def recover_recorded_browser(previous_state: dict, profile: Path) -> tuple[str, 
     pid = previous_state.get("pid")
     cdp = previous_state.get("cdp")
     if pid and pid_alive(int(pid)):
-        # hung_at: the last command hung while attaching or acting — even if CDP answers, reattaching would hang again (#921)
+        # hung_at: the last command hung while attaching or acting — even if CDP answers, reattaching would hang again
         if cdp and cdp_responds(cdp) and not previous_state.get(HUNG_MARK_KEY):
             return "reuse", recovered
         if kill_browser(int(pid), grace=HUNG_KILL_GRACE_SECONDS):

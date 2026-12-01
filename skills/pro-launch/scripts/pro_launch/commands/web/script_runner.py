@@ -58,7 +58,7 @@ def main() -> int:
     from pro_launch.commands.web.tabs import read_time_origin, reload_notice
     reloaded = reload_notice(page, request["state"])
     captured = io.StringIO()
-    # Non-GET requests the snippet caused (--capture-requests, #930)
+    # Non-GET requests the snippet caused (--capture-requests)
     from pro_launch.commands.web.request_capture import RequestCapture
     capture = RequestCapture().attach(page) if request.get("capture_requests") else None
     try:

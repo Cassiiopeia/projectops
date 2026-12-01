@@ -82,7 +82,7 @@ def execute(page, args, state: dict) -> dict:
     return {"action": "shot", "file": str(final), "url": page.url,
             "title": safe_title(page), "viewport": state.get("viewport"),
             "routes": len(state.get("routes") or []),
-            # Put the captured URL in the summary — so an agent reading only the summary notices a wrong tab even if an earlier goto failed (#1149)
+            # Put the captured URL in the summary — so an agent reading only the summary notices a wrong tab even if an earlier goto failed
             "summary": f"Captured the screen: {final.name} ({page.url})",
             "next": "Read the image and decide the next action"}
 

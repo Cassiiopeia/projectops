@@ -23,7 +23,7 @@ from pro_launch.runtime.session_identity import ANONYMOUS_SESSION, SESSION_ENV_V
 # Environment variable holding the tab name a session drives
 TAB_ENV_VAR = "LAUNCH_TAB"
 DEFAULT_TAB_KEY = "default"
-# State key: named tab each session got from `web open` (#1238)
+# State key: named tab each session got from `web open`
 SESSION_TABS_KEY = "session_tabs"
 # Guide tabs Chrome opens on its own. Not working tabs
 BROWSER_INTERNAL_PREFIXES = ("chrome://", "chrome-untrusted://", "devtools://", "edge://")
@@ -69,7 +69,7 @@ def tab_of_mark_key(key: str) -> str:
     return key.rsplit("@", 1)[0]
 
 
-# Other sessions that moved within this window count as still in use (6 hours, same as the browser-abandon check, #1094)
+# Other sessions that moved within this window count as still in use (6 hours, same as the browser-abandon check)
 OTHER_SESSION_ACTIVE_SECONDS = 6 * 3600
 # Retry count and interval while waiting for a new tab to appear in Playwright (about 3 seconds)
 BACKGROUND_TAB_WAIT_TRIES = 30

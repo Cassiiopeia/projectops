@@ -4,7 +4,7 @@ from __future__ import annotations
 from pro_launch.runtime.mutating import NAV_ROLES, is_mutating_label
 
 
-# ── Let the agent drive the browser on its own (#825) ───────────────────────────
+# ── Let the agent drive the browser on its own ───────────────────────────
 #
 # With only screenshots and "is it there (assert)" the agent couldn't read the screen, so it **guessed** selectors.
 # Guessed clicks hit the wrong menu and still returned ok (observed in Play Console). So the loop changes.
@@ -18,7 +18,7 @@ from pro_launch.runtime.mutating import NAV_ROLES, is_mutating_label
 REF_ATTR = "data-pops-ref"
 
 
-# Blocking phrases and navigation element lists live in runtime/mutating.py — desktop uses the same rules (#985).
+# Blocking phrases and navigation element lists live in runtime/mutating.py — desktop uses the same rules.
 def is_mutating_target(info: dict) -> bool:
     """Decide using the element kind too. Links, tabs and rows navigate so they pass; only button-like elements are checked by text."""
     tag, role = (info.get("tag") or ""), (info.get("role") or "")
@@ -43,7 +43,7 @@ FIND_JS = """(o) => {
   document.querySelectorAll('[' + ATTR + ']').forEach(e => e.removeAttribute(ATTR));
   const visible = e => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
-  // Name: aria-label > aria-labelledby > title > inner img alt — tells icon buttons apart (#879)
+  // Name: aria-label > aria-labelledby > title > inner img alt — tells icon buttons apart
   const nameOf = e => { const by = e.getAttribute('aria-labelledby');
     const labelled = by ? by.split(/\\s+/).map(id => document.getElementById(id)).filter(Boolean).map(x => x.innerText).join(' ') : '';
     const img = e.querySelector('img[alt]');
@@ -129,7 +129,7 @@ FIND_JS = """(o) => {
 }"""
 
 
-# ── Form reading (#899) — shared by web inspect and the candidates shown on action failure (element.py, #888) ──
+# ── Form reading — shared by web inspect and the candidates shown on action failure (element.py) ──
 
 # Role name → elements to pick. all means everything
 ROLE_SELECTORS = {
@@ -142,7 +142,7 @@ ROLE_SELECTORS = {
     "link": "a[href],[role=link]",
 }
 ROLE_CHOICES = (*ROLE_SELECTORS, "all")
-# Commonly guessed role names > ROLE_SELECTORS keys. ARIA textbox alone missed a plain <input> (#930, observed with npm OTP)
+# Commonly guessed role names > ROLE_SELECTORS keys. ARIA textbox alone missed a plain <input> (observed with npm OTP)
 ROLE_ALIASES = {"textbox": "input", "searchbox": "input", "textarea": "input", "combobox": "select",
                 "radio": "checkbox", "switch": "checkbox"}
 
@@ -155,7 +155,7 @@ def role_selector(role: str | None) -> str | None:
     return ROLE_SELECTORS.get(key)
 
 
-# ── Selector syntax errors (#931) — every action uses the same hint ──
+# ── Selector syntax errors — every action uses the same hint ──
 # Playwright selector syntax error messages (css parse, querySelectorAll, unknown engine) — waiting won't fix them
 SELECTOR_SYNTAX_ERROR_MARKERS = ("while parsing", "is not a valid selector", "Unknown engine")
 SELECTOR_SYNTAX_HINT = ("Selector syntax error. Do not mix CSS and text= in one selector — for text use text=Login or "

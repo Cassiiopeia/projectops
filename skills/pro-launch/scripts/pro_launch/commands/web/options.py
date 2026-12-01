@@ -30,7 +30,7 @@ def _text(p) -> None:
 
 
 def _secret_text(p) -> None:
-    # A password in --text is stored in plain text in the session log (#604)
+    # A password in --text is stored in plain text in the session log
     p.add_argument("--cred", default=None, help="Type from a saved login (cred list). The value never appears on the command line")
     p.add_argument("--cred-field", dest="cred_field", default=None,
                    help="Field to type from --cred (default password, e.g. account)")
@@ -43,13 +43,13 @@ def _timeout(p) -> None:
 
 
 def _target_timeout(p) -> None:
-    # Cuts the full 10 seconds each guessed selector used to spend (#888). Defaults are computed in element.py *_wait_seconds
+    # Cuts the full 10 seconds each guessed selector used to spend. Defaults are computed in element.py *_wait_seconds
     p.add_argument("--timeout", type=int, default=None,
                    help="Wait limit (seconds). Default: 4 s for the target element, 10 s for the result after the press (--expect-*, downloads). If given, both use this value")
 
 
 def _frame(p) -> None:
-    # Login forms inside cross-origin iframes etc. — top-document selectors can't see inside (#877)
+    # Login forms inside cross-origin iframes etc. — top-document selectors can't see inside
     p.add_argument("--frame", default=None,
                    help="Act inside an iframe: frame name, iframe selector or part of its url (lists frames if not found)")
 
@@ -68,7 +68,7 @@ def _confirm_mutating(p) -> None:
 
 
 def _capture_requests(p) -> None:
-    # Replaces hand-written page.on("response") hooks to check that a save really reached the server (#930)
+    # Replaces hand-written page.on("response") hooks to check that a save really reached the server
     p.add_argument("--capture-requests", dest="capture_requests", action="store_true",
                    help="Add the non-GET requests this action caused (method · status · url) to the result's requests")
 
@@ -97,7 +97,7 @@ SHARED_OPTIONS = {
 ALWAYS_OPTIONS = ("root",)
 
 
-# --timeout upper bound (seconds). Above it, treat it as mistakenly given in milliseconds — 3000 is 50 minutes (#931, observed: held the shared browser for 50 minutes)
+# --timeout upper bound (seconds). Above it, treat it as mistakenly given in milliseconds — 3000 is 50 minutes (observed: held the shared browser for 50 minutes)
 MAXIMUM_TIMEOUT_SECONDS = 300
 
 

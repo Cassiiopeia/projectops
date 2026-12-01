@@ -18,9 +18,9 @@ MAXIMUM_LIMIT = 100
 
 
 def _web_inspect(page, args) -> dict:
-    args.role = ROLE_ALIASES.get(args.role, args.role)   # common names like textbox · searchbox (#930)
+    args.role = ROLE_ALIASES.get(args.role, args.role)   # common names like textbox · searchbox
     limit = max(1, min(args.limit, MAXIMUM_LIMIT))
-    # With --frame, the form inside that iframe (#877)
+    # With --frame, the form inside that iframe
     scope, failure = frame_scope(page, args, "inspect")
     if failure:
         return failure

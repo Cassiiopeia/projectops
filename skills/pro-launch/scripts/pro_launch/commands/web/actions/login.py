@@ -153,7 +153,7 @@ def execute(page, args, state: dict) -> dict:
             if failure:
                 return failure
         if not _wait_for_condition(page, args):
-            # Include the interstitial screen policy in the user handoff too (#905)
+            # Include the interstitial screen policy in the user handoff too
             return with_login_policy(_handoff_payload(page, args, state, filled), args.login_cred)
     except Exception as e:
         return {"ok": False, "code": "web_action_failed", "action": "login", "filled": filled,
@@ -163,7 +163,7 @@ def execute(page, args, state: dict) -> dict:
     result = {"action": "login", "url": url, "title": title, "filled": filled, "resumed": bool(args.resume),
               "summary": "Login steps done" + (" (condition confirmed)" if (args.until_url or args.until_text) else ""),
               "next": "web text  # read the screen after login"}
-    # Include the interstitial screen policy in the login result (#905)
+    # Include the interstitial screen policy in the login result
     return with_login_policy(result, args.login_cred)
 
 

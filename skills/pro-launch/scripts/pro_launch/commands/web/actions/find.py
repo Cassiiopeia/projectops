@@ -12,12 +12,12 @@ ALL_LIMIT = 500
 
 
 def _web_find(page, args) -> dict:
-    # With --frame, search inside that iframe's document (#877)
+    # With --frame, search inside that iframe's document
     scope, failure = frame_scope(page, args, "find")
     if failure:
         return failure
     limit = ALL_LIMIT if args.all else args.limit
-    # textbox · searchbox · input become real element selectors so plain <input> without an ARIA role is matched too (#930)
+    # textbox · searchbox · input become real element selectors so plain <input> without an ARIA role is matched too
     mapped_selector = role_selector(args.role) if args.role and not args.selector else None
     res = scope.evaluate(FIND_JS, {"attr": REF_ATTR, "clickable": CLICKABLE, "text": args.text,
                                    "role": None if mapped_selector else args.role,
@@ -26,7 +26,7 @@ def _web_find(page, args) -> dict:
     for it in items:
         it["mutating"] = is_mutating_target(it)
     if not items:
-        # Keep the main key even on failure — json.load(...)["items"] pipes died with KeyError (#931)
+        # Keep the main key even on failure — json.load(...)["items"] pipes died with KeyError
         failure = {"ok": False, "code": "nothing_found", "action": "find", "items": [], "total": 0, "shown": 0,
                    "url": page.url, "title": safe_title(page),
                    "error": "No visible element matches",

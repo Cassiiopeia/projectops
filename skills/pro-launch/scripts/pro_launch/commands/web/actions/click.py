@@ -8,7 +8,7 @@ from pro_launch.commands.web.element import (is_timeout_error, locate_target, no
                                              outcome_wait_seconds, target_wait_seconds)
 from pro_launch.registry import Action
 
-# What covers the element's center point — checks whether a fixed header, footer or overlay intercepts the click (#879).
+# What covers the element's center point — checks whether a fixed header, footer or overlay intercepts the click.
 # Scroll it into view first if off screen; a cover that is the element itself, a descendant or an ancestor does not count
 COVERING_ELEMENT_JS = """(e, shouldCenter) => {
   if (shouldCenter) e.scrollIntoView({block: 'center', inline: 'center'});
@@ -23,7 +23,7 @@ COVERING_ELEMENT_JS = """(e, shouldCenter) => {
 }"""
 
 
-# Fingerprint for spotting a change on the same screen: element count, open dialog count, visible text length (#1048)
+# Fingerprint for spotting a change on the same screen: element count, open dialog count, visible text length
 PAGE_FINGERPRINT_JS = """() => [document.querySelectorAll('*').length,
   document.querySelectorAll('dialog[open]').length, (document.body ? document.body.innerText : '').length].join(':')"""
 
@@ -34,7 +34,7 @@ MAXIMUM_FINGERPRINTED_FRAMES = 10
 UNREADABLE_FRAME_MARK = "?"
 
 
-# Watcher counting whether the press actually reached the page: capture phase of the element's window (#1048)
+# Watcher counting whether the press actually reached the page: capture phase of the element's window
 # Observed: in a long-running shared browser a tab can drop all CDP mouse/key input > do not silently report "no change"
 INPUT_PROBE_EVENT_TYPES = "['pointerdown', 'mousedown', 'click']"
 # Internal value passed inside recovery: number of events that arrived (not in the response)
@@ -140,7 +140,7 @@ def click_with_cover_recovery(page, element, args, info: dict) -> tuple[dict, di
             read_delivered_input_count(element)
         if not is_timeout_error(error):
             raise
-        # If the page navigates after the press and the element disappears, it looks like a timeout: navigated means success (#1074)
+        # If the page navigates after the press and the element disappears, it looks like a timeout: navigated means success
         if page.url != url_before_click:
             recovery["navigated_during_click"] = True
             return recovery, None

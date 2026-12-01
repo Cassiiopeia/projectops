@@ -48,7 +48,7 @@ def _goto_failed(error: Exception) -> dict:
 def _pick_tab(ctx, page, state: dict, args):
     """Tab this open will drive > (page, tab name, whether auto-split).
     If no name was given and the chosen tab is in use by another session, do not take it over; open a new tab for this session at the end (#1094)."""
-    # Only an explicit name reuses a tab: the tab an earlier open bound to this session must not swallow --new-tab (#1238)
+    # Only an explicit name reuses a tab: the tab an earlier open bound to this session must not swallow --new-tab
     name = args.tab_name or tabs.env_tab_name()
     if name:
         existing = tabs.named_tab_page(ctx, state, name)
@@ -201,12 +201,12 @@ def _start_failed(proc, profile: Path, stderr_log: Path, recovered: list[str]) -
 # Settings that only apply at browser launch. A browser already running does not pick them up.
 # Add one line here and launch args, state record and restart warning all follow
 LAUNCH_ONLY_SETTINGS = (
-    # window.open after a server response is blocked as null (a flag Playwright launch adds by default, #987)
+    # window.open after a server response is blocked as null (a flag Playwright launch adds by default)
     {"flag": "--disable-popup-blocking", "state_key": "popup_blocking_off",
      "warning": "This browser was started before popup blocking was turned off — a window opened after a server "
                 "response can be blocked. Run web close, then web open again"},
     # While attached, Playwright overrides prefers-color-scheme to light (CDP connect has no option to change it) and reverts on disconnect.
-    # On a dark-mode PC the theme flipped twice per command, so sites that reload on theme change (YouTube Studio) reloaded every time (#1094 observed).
+    # On a dark-mode PC the theme flipped twice per command, so sites that reload on theme change (YouTube Studio) reloaded every time (observed).
     # Pinning the browser's real value to light means nothing flips
     {"flag": "--blink-settings=preferredColorScheme=1", "state_key": "light_color_scheme",
      "warning": "This browser was started before the color scheme was pinned — on a dark-mode PC, sites that reload on a theme "
@@ -225,7 +225,7 @@ def _launch_command(exe: str, port: int, profile: Path, args, use_stealth: bool)
         cmd.append("--ignore-certificate-errors")
     if not args.headed:
         cmd.append("--headless=new")
-    # ⚠️ Passing the destination here finishes the first load **before the hooks are installed** (#625).
+    # ⚠️ Passing the destination here finishes the first load **before the hooks are installed**.
     cmd.append("about:blank")
     return cmd
 
@@ -235,7 +235,7 @@ def _web_open(args, root: Path, state_f: Path) -> int:
     if err:
         return out(err)
     prev = read_state(state_f)
-    # Repo profile or the chosen shared profile (#956)
+    # Repo profile or the chosen shared profile
     profile = browser_profiles.profile_home(root) / browser_profiles.PROFILE_FOLDER_NAME
     adopted = _adopt_running_browser(prev, profile, root)
     if adopted is not None:
@@ -246,7 +246,7 @@ def _web_open(args, root: Path, state_f: Path) -> int:
     decision, recovered = recover_recorded_browser(prev, profile)
     if adopted is not None:
         recovered = ["adopted_running_browser", *recovered]
-    # If already running, attach instead of launching (#825). Launching again fails on the profile lock
+    # If already running, attach instead of launching. Launching again fails on the profile lock
     if decision == "reuse":
         reused = _reuse(args, prev, state_f, recovered, stale_closed)
         if reused is not None:
@@ -292,7 +292,7 @@ def _web_open(args, root: Path, state_f: Path) -> int:
              "stealth": use_stealth, "profile": str(profile), "opened_at": now, **{setting["state_key"]: True for setting in LAUNCH_ONLY_SETTINGS},
              "browser": pick["label"], "browser_source": pick["source"],
              "last_used": now, "readonly": bool(args.readonly),
-             # At session end, close only browsers this session launched (#956)
+             # At session end, close only browsers this session launched
              "opened_by_session": session_identity(), "profile_name": browser_profiles.chosen_profile(root),
              "viewport": prev.get("viewport"), "routes": prev.get("routes") or []}
     write_state(state_f, state)
@@ -302,7 +302,7 @@ def _web_open(args, root: Path, state_f: Path) -> int:
     loaded_url, loaded_title = None, None
     conn, cerr = web_connect(state, allow_missing_tab=True)
     if cerr and args.url:
-        # The browser started but the URL never loaded: an ok reply naming that URL would be false (#1238)
+        # The browser started but the URL never loaded: an ok reply naming that URL would be false
         return out({**cerr, "action": "open", "url": None, "requested_url": args.url, "pid": proc.pid, "cdp": cdp})
     if not cerr:
         _pw, _br, page = conn

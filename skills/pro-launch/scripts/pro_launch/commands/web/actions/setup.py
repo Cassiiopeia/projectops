@@ -24,7 +24,7 @@ def _web_setup(force: bool = False) -> dict:
     # Install Pillow too — a way to shrink captures without touching the system
     pip_ok = pip_install(vpy, ["playwright", "pillow"], steps)
     if not pip_ok:
-        # Internal networks: if the index is blocked but system Python already has Playwright, go with it (#857)
+        # Internal networks: if the index is blocked but system Python already has Playwright, go with it
         if importlib.util.find_spec("playwright") is None:
             return {"ok": False, "code": "pip_failed", "steps": steps,
                     "error": "Could not install playwright",

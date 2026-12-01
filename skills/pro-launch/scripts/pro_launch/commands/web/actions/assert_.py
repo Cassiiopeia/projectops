@@ -8,12 +8,12 @@ from pro_launch.registry import Action
 
 
 def execute(page, args, state: dict) -> dict:
-    # With --frame, text and elements are checked inside that iframe (#877). The URL is always the tab URL
+    # With --frame, text and elements are checked inside that iframe. The URL is always the tab URL
     scope, failure = frame_scope(page, args, "assert")
     if failure:
         return failure
     checks = []
-    # Compare the URL without ?query and #fragment (same rule as wait --url-contains, #1191)
+    # Compare the URL without ?query and #fragment (same rule as wait --url-contains)
     if args.url:
         checks.append({"expect_url": args.url, "got": page.url,
                        "ok": args.url in url_without_query(page.url, args.url)})

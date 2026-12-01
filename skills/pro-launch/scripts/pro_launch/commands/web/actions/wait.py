@@ -116,7 +116,7 @@ def execute(page, args, state: dict) -> dict:
                     "error": f"Conditions not met within {args.timeout}s: {', '.join(unmet)}",
                     "next": "web text  # look at the current screen. If it is waiting for approval, do not navigate; call web wait again"}
         page.wait_for_timeout(POLL_INTERVAL_MILLISECONDS)
-        # Screens that only change on reload (PR state · deploy result) — reload at the set interval (#930)
+        # Screens that only change on reload (PR state · deploy result) — reload at the set interval
         if reload_seconds and time.monotonic() - last_reload >= reload_seconds and time.monotonic() < deadline:
             reload_count += reload_page(page)
             last_reload = time.monotonic()

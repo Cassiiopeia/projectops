@@ -9,7 +9,7 @@ from pro_launch.commands.web.candidates import attach_candidates
 from pro_launch.commands.web.frames import frame_scope
 from pro_launch.commands.web.targets import REF_ATTR, is_mutating_target
 
-# Default wait for the target element (seconds) — only this much is spent when a guess misses (#888, was 10)
+# Default wait for the target element (seconds) — only this much is spent when a guess misses
 TARGET_WAIT_SECONDS = 4
 # Default wait (seconds) for the result after clicking (--expect-*, download start, loading)
 OUTCOME_WAIT_SECONDS = 10
@@ -60,7 +60,7 @@ def locate_target(page, args, state: dict, action: str, *, should_wait: bool = F
         return None, None, {"ok": False, "code": "target_required", "action": action,
                             "error": "--ref or --selector is required",
                             "next": "web inspect  # get numbered input and button candidates, then pick one with --ref"}
-    # With --frame, search only inside that iframe (#877). Candidates are picked there too
+    # With --frame, search only inside that iframe. Candidates are picked there too
     scope, failure = frame_scope(page, args, action)
     if failure:
         return None, None, failure
@@ -84,13 +84,13 @@ def locate_target(page, args, state: dict, action: str, *, should_wait: bool = F
             scope, args.selector, action)
     element = locator.first
     info = element.evaluate(DESCRIBE_STATE_JS)
-    # The element actually picked and the match count — exposes comma selectors that hit the wrong first element yet returned ok (#931)
+    # The element actually picked and the match count — exposes comma selectors that hit the wrong first element yet returned ok
     info["matches"] = locator.count()
     if args.ref is not None:
         info["ref"] = args.ref
     if getattr(args, "frame", None):
         info["frame"] = args.frame
-    # Visible but disabled won't help even if we wait out the timeout — report right away (#888)
+    # Visible but disabled won't help even if we wait out the timeout — report right away
     if info.get("visible") and info.get("disabled"):
         return None, info, {"ok": False, "code": "element_disabled", "action": action, "target": info,
                             "url": page.url,

@@ -6,7 +6,7 @@ from pro_launch.registry import Action
 
 
 def execute(page, args, state: dict) -> dict:
-    # **Read what was collected**, not listen (#625)
+    # **Read what was collected**, not listen
     try:
         logs = page.evaluate("window.__projectops_console || null")
     except Exception:

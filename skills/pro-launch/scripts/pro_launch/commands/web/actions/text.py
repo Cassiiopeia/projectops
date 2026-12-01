@@ -25,7 +25,7 @@ def grep_lines(lines: list[str], needle: str, around: int) -> tuple[str, int]:
 
 
 def _web_text(page, args) -> dict:
-    # With --frame, the text of that iframe's document (#877)
+    # With --frame, the text of that iframe's document
     scope, failure = frame_scope(page, args, "text")
     if failure:
         return failure

@@ -100,7 +100,7 @@ def execute(args, state: dict, state_f: Path) -> int:
     if getattr(args, "session_end", False):
         return _close_session_browsers()
     if state.get("pid"):
-        # Do not connect first — on an unresponsive browser both connect and close hang (#712)
+        # Do not connect first — on an unresponsive browser both connect and close hang
         return _web_close(state, state_f)
     return _close_by_connection(state, state_f)
 

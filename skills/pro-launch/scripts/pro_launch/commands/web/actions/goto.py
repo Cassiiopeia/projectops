@@ -13,7 +13,7 @@ def execute(page, args, state: dict) -> dict:
     nav_status = resp.status if resp is not None else None
     settle(page, state, args.timeout)
     payload = done_payload(args.action, page)
-    # Landing on a 404 or 500 page still counts as navigation — include the status code and let the caller decide (#711)
+    # Landing on a 404 or 500 page still counts as navigation — include the status code and let the caller decide
     payload["status"] = nav_status
     if nav_status is not None and nav_status >= 400:
         payload["summary"] += f" (HTTP {nav_status} — error response)"

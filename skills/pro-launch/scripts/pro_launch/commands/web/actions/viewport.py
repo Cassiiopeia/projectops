@@ -21,7 +21,7 @@ def _web_viewport(args, state: dict, state_f: Path) -> int:
         return out({"action": "viewport", "viewport": None,
                     "summary": "Viewport cleared (follows the window size)"})
     preset = args.preset or ""
-    # --width/--height is a commonly guessed form — same meaning as 390x844 (#931)
+    # --width/--height is a commonly guessed form — same meaning as 390x844
     if args.width or args.height:
         if not (args.width and args.height):
             return out({"ok": False, "code": "bad_viewport", "viewport": None,
