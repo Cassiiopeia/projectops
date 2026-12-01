@@ -56,7 +56,17 @@ function detectSlug(cwd) {
 }
 
 // Optional keys that polish release notes with AI: workflows name them, but nothing requires them (#569)
-const AI_KEY_NAMES = ["GEMINI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GROQ_API_KEY", "MISTRAL_API_KEY"];
+// Secret name > provider label shown in the "AI summary key registered" row. Single source for every AI key check.
+// Labels are functions so a translated label follows the language active at call time.
+const AI_KEY_LABELS = {
+  GEMINI_API_KEY: () => "Gemini",
+  OPENAI_API_KEY: () => "OpenAI",
+  ANTHROPIC_API_KEY: () => "Anthropic",
+  GROQ_API_KEY: () => "Groq",
+  MISTRAL_API_KEY: () => "Mistral",
+  MODEL_API_KEY: () => t("doctor.air.legacy"),   // old name, read only for backward compatibility
+};
+const AI_KEY_NAMES = Object.keys(AI_KEY_LABELS);
 
 // version.yml branch keys and workflow `branches:` entries whose value is not a usable branch name > [{ file, line, text }]
 const BRANCH_KEY_LINE_RE = /^\s*(default_branch|development_branch|deploy_branch|deploy_trigger_branch):\s*"?([^"#]*?)"?\s*(#.*)?$/;
@@ -305,9 +315,7 @@ export async function remoteChecks(slug, token, requiredSecrets = [], undeclared
       const have = new Set((sec.data?.secrets || []).map((s) => s.name));
 
       // Whether AI summary keys are actually registered (#569) — if so, also shows which service.
-      const AI_KEYS = { GEMINI_API_KEY: "Gemini", OPENAI_API_KEY: "OpenAI", ANTHROPIC_API_KEY: "Anthropic",
-                        GROQ_API_KEY: "Groq", MISTRAL_API_KEY: "Mistral", MODEL_API_KEY: t("doctor.air.legacy") };
-      const foundAi = Object.entries(AI_KEYS).filter(([n]) => have.has(n));
+      const foundAi = AI_KEY_NAMES.filter((n) => have.has(n)).map((n) => [n, AI_KEY_LABELS[n]()]);
       rows.push({
         name: t("doctor.air.name"), purpose: t("doctor.ai.purpose"),
         status: "INFO",
@@ -318,7 +326,7 @@ export async function remoteChecks(slug, token, requiredSecrets = [], undeclared
         ],
       });
       // AI keys are optional items covered separately above — mixing them into the unregistered 'needed for deploy' list makes them read as required (#723)
-      const missing = requiredSecrets.filter((n) => !have.has(n) && !(n in AI_KEYS));
+      const missing = requiredSecrets.filter((n) => !have.has(n) && !AI_KEY_NAMES.includes(n));
       add({
         name: t("doctor.sr.name"), purpose: t("doctor.sr.purpose"),
         status: missing.length ? "WARN" : "OK",
