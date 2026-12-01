@@ -186,3 +186,5 @@ When finishing an issue in a repository with `knowledge.capture_events`, route t
 update the same issue record from verified facts and deliver with `--note FILE --apply --yes` under the configured
 capture authorization. Disabled events return `skipped`. Knowledge delivery failures remain explicit follow-up work;
 do not reopen or close an issue merely to retry capture. The event never closes an issue itself.
+`/pro-gbrain` is a projectops-extras skill, not a `projectops_cli.py` skill: load it and run its
+`{SCRIPTS}/gbrain_cli.py event ...` (its SKILL.md finds `{SCRIPTS}`).

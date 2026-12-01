@@ -127,6 +127,8 @@ Before finishing, when `knowledge.capture_events` is present, use `/pro-gbrain` 
 of the legacy capture-mode check below. It returns `skipped` or facts for one stable note; author/update the note, then
 call `event report --issue N --note FILE --apply --yes` within the configured capture authorization. Report failures
 without pretending ingestion succeeded. This does not install a CI runner. Do not execute both capture paths.
+`/pro-gbrain` is a projectops-extras skill, not a `projectops_cli.py` skill: load it and run its
+`{SCRIPTS}/gbrain_cli.py event ...` (its SKILL.md finds `{SCRIPTS}`).
 
 Legacy policy only (no `capture_events`): if `version.yml` has `metadata.template.options.knowledge.enabled: true` with `capture` `issue-end` (or no `capture`) and `/pro-brain` (projectops-extras) is installed, run `/pro-brain` first.
 
