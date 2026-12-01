@@ -25,7 +25,7 @@ FAILURE_PATTERN = re.compile(r'"ok":\s*false')
 USAGE_ERROR_PATTERN = re.compile(r"usage: \w+_cli|error: (argument|unrecognized arguments|the following arguments)"
                                  r"|invalid choice")
 CODE_PATTERN = re.compile(r'"code":\s*"([\w-]+)"')
-# Help request (-h/--help): normal when argparse prints usage: without an error line (#1003)
+# Help request (-h/--help): normal when argparse prints usage: without an error line
 HELP_FLAG_PATTERN = re.compile(r"(?:^|\s)(?:-h|--help)(?=[\s;|&)]|$)")
 ARGPARSE_ERROR_LINE_PATTERN = re.compile(r"^\S*: error: |\berror: ", re.MULTILINE)
 # Exceptions raised inside projectops files (pipe parsers the agent added, <stdin>/<string>, excluded)
@@ -58,13 +58,13 @@ WORKAROUND_RULES_BY_GROUP = {
     "figma": {"segment_pattern": re.compile(r"^curl\b.*api\.figma\.com"),
               "command_pattern": re.compile(r"(?s)(?=.*api\.figma\.com)(?=.*\b(?:urllib|requests)\b)")},
 }
-# Subcommands whose success clears the group's pending workaround: a new device leased via the skill > later raw tool calls target that device (#1128)
+# Subcommands whose success clears the group's pending workaround: a new device leased via the skill > later raw tool calls target that device
 FRESH_START_SUBCOMMANDS_BY_GROUP = {"launch": ("device acquire",)}
 _SEGMENT_SEPARATOR_PATTERN =re.compile(r"&&|\|\||[;|\n()]")
 _ENV_ASSIGNMENT_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=\S*$")
 _COMMAND_PREFIX_WORDS = ("sudo", "env", "exec", "time", "timeout")
 
-# Thresholds: Bash calls watched for a workaround after a failure (including projectops calls, #1022), same usage-error count, same-code failure count, reports per session cap
+# Thresholds: Bash calls watched for a workaround after a failure (including projectops calls), same usage-error count, same-code failure count, reports per session cap
 WORKAROUND_WINDOW_CALLS = 7
 USAGE_ERROR_REPEAT_COUNT = 2
 SAME_FAILURE_REPEAT_COUNT = 3
@@ -177,8 +177,8 @@ def _check_projectops_call(state: dict, call: dict, agent_id: str) -> list[dict]
         alarms.append(_alarm("cli_crash", call, same_count))
     if is_missing_feature_code(call["code"]):
         alarms.append(_alarm("missing_feature_reported", call, same_count))
-    # Calls with an unreadable subcommand (shell function wrappers "$@" etc.) lump different calls under one key and look repeated > not counted (#1003)
-    # The alarm's failure_count is the usage-error count this rule tracked (writing same_count reads as "2-hit rule fired after 1 hit", #1016)
+    # Calls with an unreadable subcommand (shell function wrappers "$@" etc.) lump different calls under one key and look repeated > not counted
+    # The alarm's failure_count is the usage-error count this rule tracked (writing same_count reads as "2-hit rule fired after 1 hit")
     if call["is_usage_error"] and call["subcommand"]:
         usage_error_count = _increment(state, f"usage:{name}")
         if usage_error_count >= USAGE_ERROR_REPEAT_COUNT:
@@ -200,7 +200,7 @@ def _advance_workaround_window(state: dict, call: dict, agent_id: str) -> None:
     if not pending:
         return
     pending["calls_seen"] = pending.get("calls_seen", 0) + 1
-    # For commit, checking usage then succeeding with another subcommand is normal: success in the same skill resolves it (#1072)
+    # For commit, checking usage then succeeding with another subcommand is normal: success in the same skill resolves it
     is_same_skill_recovered = (not call["is_failure"] and call["skill"] == pending.get("skill")
                                and (call["subcommand"] == pending.get("subcommand") or pending.get("group") == "commit"))
     is_fresh_start = (not call["is_failure"] and call["group"] == pending.get("group")
@@ -238,7 +238,7 @@ def is_workaround_command(command: str, group: str) -> bool:
             continue
         if words[0].strip("\"'").rsplit("/", 1)[-1] in rules.get("tools", ()):
             return True
-        # git commit --no-edit: finishes a merge, which pro-commit cannot do (#1072)
+        # git commit --no-edit: finishes a merge, which pro-commit cannot do
         if words[0] == "git" and "--no-edit" not in words and _is_git_subcommand(words, rules.get("git", ())):
             return True
         segment_pattern = rules.get("segment_pattern")

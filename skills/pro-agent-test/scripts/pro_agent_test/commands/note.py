@@ -45,7 +45,7 @@ def cmd_note(args) -> int:
                 "runs": notes.get("runs", [])[-30:],
             }
         else:
-            # Summary — nobody reads all of a 23KB dump (#837, measured)
+            # Summary — nobody reads all of a 23KB dump (measured)
             body = {
                 "constraints": [_brief(i, e, _SHOW_CHARS, today) for i, e in _ranked(cons, today)[:_SHOW_MAX]],
                 "pitfalls": [_brief(i, e, _SHOW_CHARS, today) for i, e in _ranked(pits, today)[:_SHOW_MAX]],
@@ -221,7 +221,7 @@ def cmd_note(args) -> int:
 
     elif args.action == "run":
         if not (args.name or args.text):
-            # Called without arguments it only piles up "(not specified)/(no record)" junk lines (#706)
+            # Called without arguments it only piles up "(not specified)/(no record)" junk lines
             return emit({"ok": False, "code": "args_required",
                          "error": "--name (scenario) or --text (result summary) is required"})
         notes.setdefault("runs", []).append({

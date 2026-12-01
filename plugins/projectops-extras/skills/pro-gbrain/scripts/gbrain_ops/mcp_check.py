@@ -139,7 +139,7 @@ def _probe_page_revision(session: McpSession, tool_names: list) -> str | None:
 
 def _write_probe_arguments(session: McpSession, tool_names: list, write_tool: str) -> dict:
     if write_tool != "put_page":
-        # remember requires provenance on current gbrain; without it the call errors and reads as "refused" (#1285)
+        # remember requires provenance on current gbrain; without it the call errors and reads as "refused"
         return {"fact": "pro-gbrain write probe", "visibility": "world", "kind": "fact",
                 "provenance": f"{USER_AGENT} write check"}
     arguments = {"slug": WRITE_PROBE_SLUG, "content": "pro-gbrain write probe", "content_origin": "inferred",

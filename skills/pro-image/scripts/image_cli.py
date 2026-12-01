@@ -27,7 +27,7 @@ class JsonArgumentParser(argparse.ArgumentParser):
         raise _BadArgumentsExit(message)
 
 
-# Global output options (same contract as scripts/common/emit.py, #1181) — this CLI does not use common, so a small copy
+# Global output options (same contract as scripts/common/emit.py) — this CLI does not use common, so a small copy
 # Guidance keys kept by --brief / identity keys of list rows
 _BRIEF_GUIDE_KEYS = ("ok", "code", "summary", "next", "error", "hint", "usage", "example", "count", "warning", "warnings")
 _BRIEF_ROW_KEYS = ("number", "id", "run_id", "job_id", "title", "name", "state", "status", "conclusion")
@@ -116,7 +116,7 @@ def _add_generation_commands(commands_parser) -> None:
     run.add_argument("--prompt", required=True, help="prompt file the agent wrote")
     run.add_argument("--size", required=True, help="final size, e.g. 1536x1024")
     run.add_argument("--alpha", action="store_true", help="transparent background required")
-    # extend: repeated --ref accumulates instead of overwriting the earlier list (#1183)
+    # extend: repeated --ref accumulates instead of overwriting the earlier list
     run.add_argument("--ref", nargs="+", action="extend", help="reference images to attach (repeatable)")
     run.add_argument("--provider", help="tool to use (default: first ready one in image.priority)")
     run.add_argument("--key-color", help="background key for tools without transparency (default #00FF00)")

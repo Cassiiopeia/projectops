@@ -33,7 +33,7 @@ def _location_row(location: catalog.Location, max_seconds: int) -> dict:
     row.update({"size_gb": sizes.to_gigabytes(byte_count), "size_bytes": byte_count or 0, "is_partial_size": is_partial,
                 "next": hint.format(key=location.key) if hint else None})
     if location.kind == "plugin-versions":
-        # Per-version sizing spends what is left of this location's budget, not a fresh default per folder (#1255)
+        # Per-version sizing spends what is left of this location's budget, not a fresh default per folder
         remaining_seconds = max(max_seconds - (time.monotonic() - started), 0)
         candidates = cleaners.plugin_version_candidates(location, remaining_seconds)
         old_versions = [item for item in candidates if item["skip_reason"] is None]

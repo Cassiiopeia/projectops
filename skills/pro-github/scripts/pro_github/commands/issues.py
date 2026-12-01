@@ -52,7 +52,7 @@ def cmd_get_issues(args, api) -> int:
             issues.append({"number": number, "error": str(e), "code": f"github_api_{e.status_code}"})
     failed = [i for i in issues if "error" in i]
     if issues and len(failed) == len(issues):
-        # If all fail but ok:true, the caller mistakes a missing issue for an existing one (#699)
+        # If all fail but ok:true, the caller mistakes a missing issue for an existing one
         return emit({
             "ok": False,
             "code": "all_failed",
@@ -162,7 +162,7 @@ def cmd_update_issue(args, api) -> int:
     labels = split_csv(args.labels) if args.labels else None
     assignees = split_csv(args.assignees) if args.assignees else None
 
-    # If there is nothing to change, do not PATCH; say so — never misreport it as "updated" (#699)
+    # If there is nothing to change, do not PATCH; say so — never misreport it as "updated"
     if all(v is None for v in (args.title, body, args.state, labels, assignees)):
         return emit({
             "ok": False,
@@ -185,7 +185,7 @@ def cmd_close_issue(args, api) -> int:
     if not pat:
         return missing_pat()
     try:
-        # Record completed vs cancelled (not_planned) on GitHub too (#819)
+        # Record completed vs cancelled (not_planned) on GitHub too
         result = api.update_issue(args.owner, args.repo, args.number, pat,
                               state="closed", state_reason=args.reason)
         return emit({**result, "state_reason": args.reason,
@@ -241,7 +241,7 @@ def _configure_create_issue(parser) -> None:
     parser.add_argument("repo")
     parser.add_argument("title")
     add_body_file_arguments(parser)
-    # Labels may be omitted (only the template's default labels apply): as a required positional it caused bad_args when left out (#940)
+    # Labels may be omitted (only the template's default labels apply): as a required positional it caused bad_args when left out
     parser.add_argument("labels", nargs="?", default="", help="csv")
     parser.add_argument("--labels", dest="labels_option", default="", help="csv (same as the labels positional argument)")
     parser.add_argument("--assignees", help="assignees csv")

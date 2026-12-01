@@ -34,7 +34,7 @@ def _scenario_dir(root: Path, create: bool = False) -> Path:
     """Where scenarios and knowledge go.
 
     Kept in home, with projects told apart by git remote. A folder inside the project excluded by .gitignore
-    **is not copied into new worktrees**, so knowledge vanishes in the worktree-per-issue flow (#586).
+    **is not copied into new worktrees**, so knowledge vanishes in the worktree-per-issue flow.
     """
     home = _home_dir(root)
     if create and not home.is_dir():
@@ -48,7 +48,7 @@ def _scenario_files(d: Path) -> list[Path]:
     """
     if not d.is_dir():
         return []
-    # app-map is a bootstrap-era output, memory_seen records days memory was surfaced (#837)
+    # app-map is a bootstrap-era output, memory_seen records days memory was surfaced
     skip = {"app-map.json", _NOTE_FILE, _SEEN_FILE}
     out = [f for f in d.rglob("*.json")
            if f.name not in skip and not f.name.startswith("learned.broken-")]
@@ -58,7 +58,7 @@ def _scenario_files(d: Path) -> list[Path]:
 def _resolve_scenario(d: Path, name: str) -> Path | None:
     """Find a file by name. Accepts a path like `flows/auth/x` or just `x`."""
     direct = d / f"{name}.json"
-    # Files outside the folder (../x) are not scenarios (#707)
+    # Files outside the folder (../x) are not scenarios
     if direct.exists() and d.resolve() in direct.resolve().parents:
         return direct
     matches = [f for f in _scenario_files(d) if f.stem == name]

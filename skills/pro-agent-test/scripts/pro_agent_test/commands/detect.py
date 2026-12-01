@@ -67,7 +67,7 @@ def cmd_detect(args) -> int:
         # Show why it was decided too — the record must be re-checkable later
         payload["recorded_why"] = rec.get("why")
 
-    # version.yml only declares **what it is**, not what can be driven (#591).
+    # version.yml only declares **what it is**, not what can be driven.
     # If the server renders the screen itself, web must be driven too — that call is the agent's.
     if source == "version.yml" and not getattr(args, "target", None):
         payload["confirm"] = {
@@ -89,7 +89,7 @@ def cmd_detect(args) -> int:
             nxt = "pro-launch devices  # no device. Boot an AVD or a simulator"
     if not nxt and "web" in targets and not ((payload.get("web") or {}).get("playwright") or {}).get("ready"):
         nxt = "pro-launch web setup  # walking web needs a browser (ask the user first)"
-    # Include a few rules and pitfalls learned about this app — visible without calling note show (#837)
+    # Include a few rules and pitfalls learned about this app — visible without calling note show
     mem = _surface(root, "detect:" + ",".join(targets),
                    " ".join([*targets, *(_TARGET_WORDS.get(t, "") for t in targets)]))
     if mem:

@@ -39,7 +39,7 @@ def cmd_conform(args) -> int:
         return emit({"ok": False, "code": "image_unreadable",
                      "error": f"Cannot open the render image: {render} ({type(e).__name__})",
                      "next": "Check that it is an image file such as png or jpg"})
-    # A missing node or unknown check ending in "0 passed" is the same as not comparing (#710)
+    # A missing node or unknown check ending in "0 passed" is the same as not comparing
     checks = [c.strip() for c in args.check.split(",") if c.strip()] if args.check \
         else list(_ALL_CHECKS)
     bad = [c for c in checks if c not in _ALL_CHECKS]

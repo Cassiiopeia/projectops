@@ -23,7 +23,7 @@ from figma_tools.conform_probes import _ALL_CHECKS
 
 
 def build_parser() -> JSONArgumentParser:
-    # Argument errors also go out as JSON (bad_args) — the agent reads only stdout JSON (#708)
+    # Argument errors also go out as JSON (bad_args) — the agent reads only stdout JSON
     p = JSONArgumentParser(prog="figma_cli",
                            description="Compare a Figma design with the implemented screen")
     sub = p.add_subparsers(dest="command")
@@ -96,7 +96,7 @@ def build_parser() -> JSONArgumentParser:
                    help="Shift the render by ± this many pixels to tell whether the whole area is offset (0 = off)")
     d.set_defaults(func=cmd_diff)
 
-    # Fetch design · check for changes (#1017)
+    # Fetch design · check for changes
     ig = sub.add_parser("ingest", help="Save a get_figma_data result file as a dump and record its lastModified")
     ig.add_argument("--source", required=True, help="File the harness saved the get_figma_data result to")
     ig.add_argument("--file-key", dest="file_key", required=True, help="Figma file key from the link")
@@ -138,7 +138,7 @@ def build_parser() -> JSONArgumentParser:
     tk.add_argument("--name", default=None, help="Credential name to save as (default: the existing figma entry)")
     tk.set_defaults(func=cmd_token)
 
-    # Store image harness (#884): print the spec source / judge a folder
+    # Store image harness: print the spec source / judge a folder
     ss = sub.add_parser("store-specs", help="Print the store image specs (sizes, counts, formats, sources)")
     ss.add_argument("--store", choices=STORE_IDS, default=None, help="Only this store (omit for all)")
     ss.set_defaults(func=cmd_store_specs)
@@ -150,7 +150,7 @@ def build_parser() -> JSONArgumentParser:
     sc.add_argument("--root", default=".", help="Project root holding version.yml (default: current directory)")
     sc.set_defaults(func=cmd_store_check)
 
-    # Store image composition (#1021): scene file > per-language HTML + render script
+    # Store image composition: scene file > per-language HTML + render script
     sp = sub.add_parser("store-compose", help="Build per-locale store image HTML and a render script from scenes.json")
     sp.add_argument("--run-dir", dest="run_dir", required=True,
                     help="run_dir printed by get-output-path (everything is written under <run_dir>/store)")
@@ -161,7 +161,7 @@ def build_parser() -> JSONArgumentParser:
     sp.add_argument("--root", default=".", help="Project root holding version.yml (default: current directory)")
     sp.set_defaults(func=cmd_store_compose)
 
-    # Per-language landing pages (#1021): pages.json > site/ (hreflang · sitemap)
+    # Per-language landing pages: pages.json > site/ (hreflang · sitemap)
     pg = sub.add_parser("store-pages", help="Build per-locale landing pages with hreflang links and a sitemap")
     pg.add_argument("--run-dir", dest="run_dir", required=True,
                     help="run_dir printed by get-output-path (pages go to <run_dir>/store/site)")
@@ -169,7 +169,7 @@ def build_parser() -> JSONArgumentParser:
     pg.add_argument("--root", default=".", help="Project root (default: current directory)")
     pg.set_defaults(func=cmd_store_pages)
 
-    # Console upload checklist (#1021): upload is done by pro-launch web, only progress is tracked here
+    # Console upload checklist: upload is done by pro-launch web, only progress is tracked here
     up = sub.add_parser("store-upload-plan", help="Make the console upload checklist from a store-check ready folder")
     up.add_argument("--dir", required=True, help="Store image folder that passes store-check")
     up.add_argument("--locales", default=None, help="Comma-separated target locales (same as store-check)")

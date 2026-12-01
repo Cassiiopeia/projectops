@@ -7,7 +7,7 @@ from figma_tools.dump_reader import _is_hidden, _split_shadows
 
 
 # =========================================================================
-# corners — compare by property (#626)
+# corners — compare by property
 #
 # Pixel percentages say only **where** it differs, not **what differs and how**.
 # Real incident: a bottom sheet's top corners were square, and the tool reported that spot

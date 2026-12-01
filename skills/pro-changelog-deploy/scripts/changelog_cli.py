@@ -103,7 +103,7 @@ def cmd_update_pr(args) -> int:
     if args.body_file:
         body_path = _resolve_body_file(args.body_file)
         body = body_path.read_text(encoding="utf-8") if body_path else None
-    # Nothing to change: skip the PATCH and say so — never misreport "updated" (#699)
+    # Nothing to change: skip the PATCH and say so — never misreport "updated"
     if args.title is None and body is None and args.state is None:
         return emit({
             "ok": False,
@@ -128,7 +128,7 @@ def _normalize_provider(provider: str, project_root: Path) -> str:
     if not provider:
         provider = "coderabbit" if (project_root / ".coderabbit.yaml").is_file() else "commit"
     if provider == "github-ai":
-        # Service retired (2026-07-30) — absorbed into commit, same as ladder.py (#821).
+        # Service retired (2026-07-30) — absorbed into commit, same as ladder.py.
         # Passing it through would make the skill present a retired generator as a valid provider.
         provider = "commit"
     return provider
@@ -151,7 +151,7 @@ def _parse_release_branches(project_root: Path) -> tuple[dict, dict]:
         m = re.search(pattern, text, re.MULTILINE)
         return m.group(1) if m else None
 
-    # Development branch key: development_branch (canonical) > deploy_branch (old name) (#915)
+    # Development branch key: development_branch (canonical) > deploy_branch (old name)
     head = (_find(r"^\s*development_branch\s*:\s*[\"']?([A-Za-z0-9._/-]+)")
             or _find(r"^\s*deploy_branch\s*:\s*[\"']?([A-Za-z0-9._/-]+)"))
     base = _find(r"^\s*default_branch\s*:\s*[\"']?([A-Za-z0-9._/-]+)")
@@ -229,7 +229,7 @@ def cmd_detect_release_context(args) -> int:
     and a weak hint. No GitHub API, so no PAT needed (scans local files only)."""
     project_root = Path(args.project_root).resolve() if args.project_root else Path.cwd()
     if not project_root.is_dir():
-        # Treating a missing path as empty signals would misjudge it as "not an app review repo" (#713)
+        # Treating a missing path as empty signals would misjudge it as "not an app review repo"
         return emit({"ok": False, "code": "not_found",
                      "summary": "the --project-root path does not exist",
                      "error": f"the --project-root path does not exist: {project_root}"})
@@ -242,8 +242,8 @@ def cmd_detect_release_context(args) -> int:
         else "agent: backend_only; pass quietly, no warnings or questions"
     )
 
-    # Release branches · provider (#456) — the skill uses these instead of hardcoded develop/main.
-    # The canonical source is version.yml (#842). Reading the same place as the workflow keeps skill and workflow in agreement.
+    # Release branches · provider — the skill uses these instead of hardcoded develop/main.
+    # The canonical source is version.yml. Reading the same place as the workflow keeps skill and workflow in agreement.
     branches, explicit = _parse_release_branches(project_root)
     has_version_yml = (project_root / "version.yml").is_file()
 
@@ -283,7 +283,7 @@ def cmd_detect_release_context(args) -> int:
                      + next_hint)
 
     check = branches_check(project_root, branches["head"], branches["base"])
-    # Repos that release main > deploy without a development branch (#970)
+    # Repos that release main > deploy without a development branch
     shape = detect_release_shape(project_root, branches, check)
     if shape["release_shape"] == "deploy_branch":
         next_hint = ("agent: deploy-branch repo; follow release_steps with the head/base of release_branches "
@@ -294,7 +294,7 @@ def cmd_detect_release_context(args) -> int:
 
     return emit({
         "ok": True,
-        # Always a string (#970)
+        # Always a string
         "summary": (f"release {branches['head']} > {branches['base']} ({source}), app review hint={hint}"
                     if shape["release_shape"] == "standard" else
                     f"three-tier repo: release {branches['head']} > {branches['base']}, deploy "
@@ -316,7 +316,7 @@ def cmd_detect_release_context(args) -> int:
             "ignored_global_keys": view["ignored_global_keys"],
         },
         "hint": hint,
-        # Note language · title · store languages · fixed store text (#977) — read before writing notes
+        # Note language · title · store languages · fixed store text — read before writing notes
         "release_language": collect_release_language(project_root),
         "branches_check": check,
         **shape,
@@ -372,7 +372,7 @@ def build_parser() -> JSONArgumentParser:
     p_cp.add_argument("base")
     p_cp.add_argument("--allow-empty", action="store_true",
                       help="create the PR even if head has no commits ahead of base (default: refuse with nothing_to_deploy)")
-    # App review approval gate (#970): where app signals were judged and the user's approval marker
+    # App review approval gate: where app signals were judged and the user's approval marker
     p_cp.add_argument("--project-root", help="repo root to check for app review signals (default: cwd)")
     p_cp.add_argument("--user-approved", action="store_true",
                       help="add only when the user reviewed and approved the release notes in an app review repo (otherwise needs_user_approval)")
@@ -387,7 +387,7 @@ def build_parser() -> JSONArgumentParser:
     # Collect 'signals' of app store review relevance (judgement and confirmation by the agent). No PAT — scans local files only.
     p_drc = sub.add_parser("detect-release-context", help="collect signals that the repo feeds app store review (signals/hint JSON)")
     p_drc.add_argument("--project-root", help="absolute repo root path (default: cwd)")
-    # For config comparison (#842) — when omitted, uses the origin URL and fixed config path. config is read only.
+    # For config comparison — when omitted, uses the origin URL and fixed config path. config is read only.
     p_drc.add_argument("--owner", help="repo owner (default: taken from the origin URL)")
     p_drc.add_argument("--repo", help="repo name (default: taken from the origin URL)")
     p_drc.add_argument("--config", help="config.json path (default: ~/.projectops/config/config.json)")

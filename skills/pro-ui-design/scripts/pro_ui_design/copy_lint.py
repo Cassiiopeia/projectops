@@ -41,7 +41,7 @@ def lint_text(text: str, banned: list[str]) -> list[str]:
 
 
 # Particles that still count as the banned word when attached. Any other following Hangul makes a different word
-# (banning "아이" must not flag "아이콘" — real false positive, #636).
+# (banning "아이" must not flag "아이콘" — real false positive).
 _JOSA = ("은", "는", "이", "가", "을", "를", "의", "에", "에게", "께", "와", "과", "도", "만",
          "로", "으로", "랑", "이랑", "들", "한테", "보다", "처럼", "까지", "부터", "라고", "야", "아")
 

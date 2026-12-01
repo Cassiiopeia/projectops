@@ -13,7 +13,7 @@ from pro_agent_test.storage import _MACHINE, _NOTE_FILE, _scenario_dir
 # Learning notes — accumulate what only holds for this project
 # =========================================================================
 #
-# Memory principles: skills/references/memory-principles.md (#833 · #837)
+# Memory principles: skills/references/memory-principles.md
 #  - Reading is not left to agent calls → a few entries ride on detect · scenario show responses (_surface)
 #  - Look for similar entries before writing → merge when certain, show as related when unsure
 #  - Scores (ok·fail·last_seen) and staleness → never delete; mark verify and push back
@@ -29,8 +29,8 @@ def _machine_note_path() -> Path:
 
 
 # Schema version of this file. Bump only for changes that remove fields.
-# 2: added the variants axis to screens (#583)
-# 3: variants taps (pixels) → targets (elements·ratios), originals kept as legacy_taps (#838)
+# 2: added the variants axis to screens
+# 3: variants taps (pixels) → targets (elements·ratios), originals kept as legacy_taps
 _NOTE_SCHEMA = 3
 
 

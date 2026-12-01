@@ -49,7 +49,7 @@ def cmd_scenario(args) -> int:
             return emit({"ok": False, "code": "unknown_target",
                          "error": f"Unknown target '{args.target}'",
                          "hint": f"one of {'·'.join(TARGETS)}"})
-        # If the name becomes a path, the file is written outside the scenario folder (#707)
+        # If the name becomes a path, the file is written outside the scenario folder
         if not _SAFE_NAME.fullmatch(args.name) or ".." in args.name:
             return emit({"ok": False, "code": "bad_name",
                          "error": f"--name '{args.name}' contains characters that are not allowed",
@@ -106,7 +106,7 @@ def cmd_scenario(args) -> int:
         problems.append(
             f"{len(placeholders)} unfilled placeholder(s) — a scenario left as the template cannot run")
 
-    # Include a few rules and pitfalls overlapping this scenario (once a day per scenario, #837)
+    # Include a few rules and pitfalls overlapping this scenario (once a day per scenario)
     target = scenario_target(data)
     mem = _surface(root, f"scenario:{args.name}",
                    " ".join([json.dumps(data, ensure_ascii=False), _TARGET_WORDS.get(target, "")]))

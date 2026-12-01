@@ -22,7 +22,7 @@ TOPICS = [
     ("alternatives", "Alternatives"), ("copy", "Copy"), ("ui", "UI elements"), ("impact", "Dev impact"),
 ]
 
-# Where a capture came from. **A render stages a state; it is not evidence of fact** (#636) —
+# Where a capture came from. **A render stages a state; it is not evidence of fact** —
 # 7 claims written from renders alone differed from real devices (modal scrim, offline path, auto retry, device width, fixture values).
 SOURCE_TAG = {
     "render": ("Render · fake data", "src-render"),
@@ -35,7 +35,7 @@ SOURCE_TAG = {
 # Sources accepted as evidence for factual claims. render is excluded.
 FACT_BASIS = {"device": "Real device", "server": "Production API/config", "code": "Code", "design": "Design"}
 
-# Whether the state occurs in the current flow. Requesting a state that never occurs wastes designer work (#636, observed).
+# Whether the state occurs in the current flow. Requesting a state that never occurs wastes designer work (observed).
 REACHABLE_TAG = {
     "yes": ("Reachable now", "done"),
     "old_data": ("Old data only", "none"),

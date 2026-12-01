@@ -10,7 +10,7 @@ from pro_agent_test.notes.store import (_LOCATORS, _SIZE, _fmt_ratio, _locator, 
                                         _variant_key)
 
 
-# ── Screen targets (#838) ────────────────────────────────────────────────────
+# ── Screen targets ────────────────────────────────────────────────────
 
 class _TargetError(ValueError):
     def __init__(self, code: str, message: str, hint: str | None = None):
@@ -75,7 +75,7 @@ def _note_screen(args, notes: dict, today: str) -> dict:
     """Write a screen record (--target label=…) or record a score (--result + --target label). Returns ok=False on failure."""
     if not args.name:
         return {"ok": False, "code": "args_required", "error": "--name is required"}
-    # Junk left in learned.json is read on every later run — filter before writing (#706)
+    # Junk left in learned.json is read on every later run — filter before writing
     if args.screen_size and not _SIZE.fullmatch(args.screen_size):
         return {"ok": False, "code": "bad_screen_size",
                 "error": f"--screen-size '{args.screen_size}' must be widthxheight in numbers",
@@ -114,7 +114,7 @@ def _note_screen(args, notes: dict, today: str) -> dict:
         return {"ok": True, "graded": graded}
 
     if args.taps:
-        # Old input. Pixels are not stored — report the converted ratio (#838)
+        # Old input. Pixels are not stored — report the converted ratio
         conv = [f"{t.split('=', 1)[0]}=at:{_px_to_at(t.split('=', 1)[1], args.screen_size)}"
                 for t in args.taps if "=" in t and _px_to_at(t.split("=", 1)[1], args.screen_size)]
         return {"ok": False, "code": "pixels_rejected",

@@ -233,7 +233,7 @@ def cmd_diff(args) -> int:
         out_path = str(args.out)
 
     return emit({
-        # Sizes differ, so the render was scaled to design size before comparing — text size·spacing differences may be spurious (#949)
+        # Sizes differ, so the render was scaled to design size before comparing — text size·spacing differences may be spurious
         **({"size_mismatch": size_mismatch} if size_mismatch else {}),
         **({"data_excluded": {"kinds": list(parse_data_kinds(args.mask_data or "") or ()) + (["node"] if args.mask_node else []),
                               "missing_nodes": data_regions.get("missing_nodes", []),

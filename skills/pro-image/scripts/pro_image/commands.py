@@ -99,7 +99,7 @@ def cmd_run(args) -> dict:
             "name": args.name, "kind": args.kind, "provider": provider_name, "status": "candidate",
             "image": result["image"]["path"], "size": args.size, "alpha": args.alpha,
             "references": [str(path) for path in references], "prompt": prompt_text})
-    # References actually passed (so missing ones show in the response, #1183) + copied names (#1192)
+    # References actually passed (so missing ones show in the response) + copied names
     return {**result, "references": _reference_report(references, run_dir)}
 
 

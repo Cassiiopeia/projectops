@@ -69,7 +69,7 @@ def render_shell_html(state: SessionState) -> str:
 class ViewerRequestHandler(http.server.BaseHTTPRequestHandler):
     server_version = "ui-design"
     sys_version = ""
-    # Reuse connections + send buffered responses: a new connection per request costs tens of ms (worst on Windows, #1112)
+    # Reuse connections + send buffered responses: a new connection per request costs tens of ms (worst on Windows)
     protocol_version = "HTTP/1.1"
     timeout = IDLE_CONNECTION_SECONDS
     disable_nagle_algorithm = True

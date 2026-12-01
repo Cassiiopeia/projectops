@@ -16,7 +16,7 @@ OMITTED_COMMAND_MARKERS = (".projectops/config",)
 OMITTED_RESULT = "<omitted: projectops config file>"
 # Number of user reactions appended after the --around window
 USER_REACTIONS_AFTER_WINDOW = 3
-# Anchor call window: anchor raw output limit, flow output limit, agent text limit, number of earlier state commands (#1000)
+# Anchor call window: anchor raw output limit, flow output limit, agent text limit, number of earlier state commands
 ANCHOR_RESULT_MAX_CHARS = 20000
 FLOW_RESULT_MAX_CHARS = 2000
 AGENT_NOTE_MAX_CHARS = 500

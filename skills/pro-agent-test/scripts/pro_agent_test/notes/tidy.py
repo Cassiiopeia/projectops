@@ -13,7 +13,7 @@ from pro_agent_test.notes.store import _machine_note_path, _note_path, _read_not
 from pro_agent_test.storage import _MACHINE_SCOPES, _SHOW_CHARS, _repo_key
 
 
-# ── note tidy — move mixed-scope records to where they belong (#837) ────────────────
+# ── note tidy — move mixed-scope records to where they belong ────────────────
 #
 # Measured (one app): of 39 pitfalls, 18 flutter/platform ones only got a "promote to the skill" hint and piled up
 # in the repo, and tool usage (ASC login etc.) overlapped launch knowledge. Only moves, never deletes.

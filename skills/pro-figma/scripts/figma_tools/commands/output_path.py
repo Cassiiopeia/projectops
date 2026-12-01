@@ -10,7 +10,7 @@ from common.emit import emit
 # get-output-path — the tool decides where outputs go
 #
 # Without a fixed location, outputs pile up in a different place every time. In another skill
-# 8MB screenshots once piled up tracked in the wrong folder (#611).
+# 8MB screenshots once piled up tracked in the wrong folder.
 # =========================================================================
 
 # Candidate destinations for real assets. The framework is guessed from project markers.

@@ -25,7 +25,7 @@ def _template_for(target: str) -> dict:
     }
     if target == "app":
         # Fill only when there are two or more participants. Left empty, it runs on one device as before.
-        # Keys use the same value as the device subcommand's --role (#583).
+        # Keys use the same value as the device subcommand's --role.
         base["roles"] = {}
         base["reset"] = {
             "device": "pm clear",
@@ -159,7 +159,7 @@ def _validate(data: dict) -> list[str]:
 
 
 # Values are passed as ${name}. The scenario template already uses {braces} as a "fill this in" marker,
-# so using the same symbol would leave the validator unable to tell them apart (#583).
+# so using the same symbol would leave the validator unable to tell them apart.
 _CAPTURE_REF = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 

@@ -16,12 +16,12 @@ def _date_arg(value: str) -> str:
 
 
 def cmd_get_output_path(args, api) -> int:
-    # Path rules are owned only by common/paths.py (#525·#623) — issue docs are not assembled by hand either (#822).
+    # Path rules are owned only by common/paths.py — issue docs are not assembled by hand either.
     # A new issue has no number yet, so use a serial number instead of borrowing the current branch's issue number.
     from common.gh_branch import strip_issue_decorations
     from common.paths import resolve_output_path
     # No emoji or [tags] in file names — keeps a tag glued to the title from becoming `BugSkills_...`
-    # Positional allowed: both "issue <title>" and "<title>" (calls passing the title positionally hit bad_args, #1063)
+    # Positional allowed: both "issue <title>" and "<title>" (calls passing the title positionally hit bad_args)
     words = list(args.words)
     if words and words[0] == "issue":
         words = words[1:]
@@ -120,7 +120,7 @@ def _configure_create_branch_name(parser) -> None:
 
 
 def _configure_get_commit_template(parser) -> None:
-    # One pair of positionals read two ways (#622: no extra optional positional slots):
+    # One pair of positionals read two ways (no extra optional positional slots):
     # <issue_title> <issue_url>, or with --branch <owner> <repo>
     parser.add_argument("issue_title", nargs="?", metavar="issue_title|owner")
     parser.add_argument("issue_url", nargs="?", metavar="issue_url|repo")

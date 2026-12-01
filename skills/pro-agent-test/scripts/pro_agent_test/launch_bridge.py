@@ -11,7 +11,7 @@ from common.emit import emit
 
 
 # =========================================================================
-# Commands moved to pro-launch — hand-off layer (#631)
+# Commands moved to pro-launch — hand-off layer
 # =========================================================================
 #
 # Skills never import each other in Python. Call launch_cli.py in the same plugin as a

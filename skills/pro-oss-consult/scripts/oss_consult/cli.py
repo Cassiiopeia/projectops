@@ -3,7 +3,7 @@ Command functions are bound as module attributes — the function current at run
 """
 from __future__ import annotations
 
-# Shared runner: --brief / --field(s), the newer-version notice and next in every error JSON (#660 needs are covered there)
+# Shared runner: --brief / --field(s), the newer-version notice and next in every error JSON
 from common.cli_parser import JSONArgumentParser, _BadArgsExit, run_cli  # noqa: F401
 
 from oss_consult.commands import collect, get_output_path, label, list_repos, local_facts, repo_update

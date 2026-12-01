@@ -14,7 +14,7 @@ from common.gh_client import (  # noqa: E402
     GitHubAPIError, resolve_pr_runs, get_pull_detail, find_open_pr_by_base, get_branch_head, list_runs,
 )
 
-# An automerge wait beyond this is treated as blocked, not a normal wait (#945)
+# An automerge wait beyond this is treated as blocked, not a normal wait
 STUCK_AFTER_SECONDS = 600
 # --wait poll interval and maximum wait per call (so it ends within the harness command time limit)
 WAIT_POLL_SECONDS = 15
@@ -25,9 +25,9 @@ WORKFLOW_GRACE_SECONDS = 120
 _STILL_WAITING_VERDICTS = ("waiting_for_automerge", "waiting_for_workflow")
 # Run states before start / in progress
 _RUNNING_STATUSES = ("in_progress", "queued", "waiting", "requested", "pending")
-# RELEASE-CHANGELOG workflow files (new and old names, #455 rename)
+# RELEASE-CHANGELOG workflow files (new and old names)
 _RELEASE_WORKFLOW_PATHS = ("project-common-release-changelog.yaml", "project-common-auto-changelog-control.yaml")
-# Deploy-branch release PR (default > deploy): the RELEASE-CHANGELOG trigger does not accept this direction, so no automerge (#1077)
+# Deploy-branch release PR (default > deploy): the RELEASE-CHANGELOG trigger does not accept this direction, so no automerge
 _BRANCH_WITHOUT_RELEASE_WORKFLOW = "deploy"
 
 
@@ -154,18 +154,18 @@ def _deploy_status_once(args, pat) -> dict:
         except Exception:
             pr_age_sec = None
     pr_young = (pr_age_sec is not None and pr_age_sec < WORKFLOW_GRACE_SECONDS)
-    # No matching run: check the repo queue (run not picked up yet for lack of runners, #970)
+    # No matching run: check the repo queue (run not picked up yet for lack of runners)
     repo_queued_count = 0
     if workflow is None and not pr_young:
         repo_queued_count = _count_repository_queued_runs(args.owner, args.repo, pat)
 
     next_hint = f"deploy-status {args.owner} {args.repo} --pr {pr['number']}"
-    # Queue delay is not fixed by closing and reopening the PR — reopening only stacks another run (#970)
+    # Queue delay is not fixed by closing and reopening the PR — reopening only stacks another run
     wait_hint = (f"deploy-status {args.owner} {args.repo} --pr {pr['number']} --wait {WAIT_MAX_SECONDS} "
                  "(do not close or reopen the PR)")
     if pr["merged"]:
         verdict, summary = "merged", f"PR #{pr['number']} automerged"
-        # Prevent missing the post-merge wrap-up (#970)
+        # Prevent missing the post-merge wrap-up
         next_hint = (f"for each issue in the release (issue URLs in the PR #{pr['number']} commit messages): "
                      "post a report comment with pro-report > finish it with pro-github finish-issue")
     elif pr["mergeable_state"] == "dirty":
@@ -197,7 +197,7 @@ def _deploy_status_once(args, pat) -> dict:
         summary = f"PR #{pr['number']} {reason}; waiting for the workflow to start"
         next_hint = wait_hint
     elif workflow_conclusion == "skipped" or (workflow is None and args.base == _BRANCH_WITHOUT_RELEASE_WORKFLOW):
-        # Nobody will merge even if we wait: report right away instead of wasting time (#1077)
+        # Nobody will merge even if we wait: report right away instead of wasting time
         verdict = "manual_merge_needed"
         summary = f"PR #{pr['number']} will not automerge: no release workflow ran for {args.base}"
         next_hint = (f"Confirm with the user, then: github_cli.py merge-pr {args.owner} {args.repo} {pr['number']}. "
@@ -210,7 +210,7 @@ def _deploy_status_once(args, pat) -> dict:
         verdict = "waiting_for_automerge"
         summary = f"PR #{pr['number']} open, {pr['mergeable_state']}; waiting for automerge"
 
-    # Over the threshold: report blocked instead of waiting forever (#945)
+    # Over the threshold: report blocked instead of waiting forever
     pr_out["age_seconds"] = int(pr_age_sec) if pr_age_sec is not None else None
     stuck = _stuck_reason(pr_age_sec, workflow, workflow_running, pr["mergeable_state"]) \
         if verdict == "waiting_for_automerge" else None

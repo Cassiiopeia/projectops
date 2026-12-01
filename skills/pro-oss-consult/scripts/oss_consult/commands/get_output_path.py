@@ -9,7 +9,7 @@ from oss_consult.output import _fail, _out
 
 
 def cmd_get_output_path(args) -> int:
-    # Path rules are owned only by common/paths.py — do not reimplement here (#525)
+    # Path rules are owned only by common/paths.py — do not reimplement here
     from common.paths import resolve_output_path
     cwd = getattr(args, "cwd", None)
     if cwd:

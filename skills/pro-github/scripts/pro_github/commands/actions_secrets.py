@@ -27,7 +27,7 @@ def cmd_secrets(args, api) -> int:
                 return emit({"ok": False, "code": "missing_argument", "error": "name is required"})
             value = os.environ.get("SECRET_VALUE")
             if args.value_file:
-                # Multi-line values (a whole .env, etc.) come from a file: read as is with no shell escaping (#939)
+                # Multi-line values (a whole .env, etc.) come from a file: read as is with no shell escaping
                 try:
                     value = Path(args.value_file).read_text(encoding="utf-8")
                 except OSError as error:

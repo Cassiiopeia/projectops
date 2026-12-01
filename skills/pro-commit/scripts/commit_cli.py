@@ -92,7 +92,7 @@ def cmd_resolve_style(args) -> int:
     from common.repo_language import read_team_language
     prefs, style = _style(args)
     v = prefs["values"]
-    # Language: personal setting > team version.yml language (#977) > none (default behaviour)
+    # Language: personal setting > team version.yml language > none (default behaviour)
     team_language = read_team_language(getattr(args, "repo_root", None) or _toplevel())
     language = v.get("language") or team_language
     language_source = "preferences" if v.get("language") else ("version.yml" if team_language else None)
@@ -125,7 +125,7 @@ def cmd_sanitize_message(args) -> int:
     """
     cleaned, removed = _strip_trailing_mentions(args.message)
     if getattr(args, "raw", False):
-        # Only the cleaned message as is, so the shell need not unpack JSON (#940)
+        # Only the cleaned message as is, so the shell need not unpack JSON
         sys.stdout.write(cleaned)
         return 0
     return emit({

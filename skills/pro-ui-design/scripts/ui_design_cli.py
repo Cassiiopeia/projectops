@@ -62,7 +62,7 @@ from pro_ui_design.settings import MAX_PNG_WIDTH  # noqa: E402,F401
 # =========================================================================
 
 def build_parser() -> argparse.ArgumentParser:
-    # Shared parser: bad_args JSON (with usage), global --brief / --field(s) same as other CLIs (#1181)
+    # Shared parser: bad_args JSON (with usage), global --brief / --field(s) same as other CLIs
     parser = JSONArgumentParser(prog="ui_design_cli", description="See and pick UI mockups locally; assemble a design request for a designer")
     sub = parser.add_subparsers(dest="command", required=True)
 

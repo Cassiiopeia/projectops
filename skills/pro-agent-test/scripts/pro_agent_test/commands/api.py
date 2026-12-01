@@ -21,7 +21,7 @@ from pro_agent_test.storage import _expand, _resolve_scenario, _scenario_dir
 _SECRET_KEYS = ("password", "secret", "token", "key")
 
 
-# ── Server target: drive an API sequence (issue #586) ───────────────────────────
+# ── Server target: drive an API sequence ───────────────────────────
 #
 # Backends with no screen are verified with this skill too. The key is **pulling values from the previous
 # response into the next request** — without login every later request is 401 and nothing moves.

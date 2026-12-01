@@ -118,7 +118,7 @@ def cmd_api(args, api) -> int:
         except (OSError, ValueError) as error:
             return emit({"ok": False, "code": "body_file_invalid", "error": f"{args.body_file}: {error}"})
     try:
-        # With --out, receive bytes — also saves non-JSON responses such as artifact zips and zipballs (#987)
+        # With --out, receive bytes — also saves non-JSON responses such as artifact zips and zipballs
         data = api._request(method, f"https://api.github.com{path}", payload, pat, as_bytes=bool(args.out))
     except GitHubAPIError as e:
         return api_error(e)

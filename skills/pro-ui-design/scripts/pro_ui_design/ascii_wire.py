@@ -19,7 +19,7 @@ def text_width(s: str) -> int:
 
 
 def _fit(s: str, width: int, align: str) -> str:
-    # Empty s with negative width never ends — shrink only while s is non-empty (#709)
+    # Empty s with negative width never ends — shrink only while s is non-empty
     while s and text_width(s) > width:
         s = s[:-1]
     gap = width - text_width(s)

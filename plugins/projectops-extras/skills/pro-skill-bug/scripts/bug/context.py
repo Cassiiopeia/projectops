@@ -15,7 +15,7 @@ from bug.redact import redact_text
 CLI_PATH_PATTERN = re.compile(r"(~?/[^\s\"']*?_cli\.py)")
 # 2 plugin names to look up installed versions
 PLUGIN_NAMES = ("projectops", "projectops-extras")
-# Stable entry point: hands off to the newest installed script on every run (#942)
+# Stable entry point: hands off to the newest installed script on every run
 ENTRY_POINT_FILE_NAME = "projectops_cli.py"
 # Wait limit for external commands (seconds)
 COMMAND_TIMEOUT_SECONDS = 3

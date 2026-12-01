@@ -47,7 +47,7 @@ from pro_agent_test.storage import _expand, _home_dir, _repo_key, _resolve_scena
 
 
 def build_parser() -> JSONArgumentParser:
-    # Argument errors also return JSON (bad_args) — agents read only stdout JSON (#708)
+    # Argument errors also return JSON (bad_args) — agents read only stdout JSON
     parser = JSONArgumentParser(
         prog="e2e_cli",
         description="agent QA — walk the app, web or server to find bugs (running and capturing is pro-launch)",

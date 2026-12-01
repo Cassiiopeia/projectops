@@ -121,7 +121,7 @@ def cmd_actions(args, api) -> int:
                 "next": None if result.get("matched_count") else "no matches; pass --grep, or save the full log with --out and read it",
             })
         elif args.sub == "runs":
-            # Workflow file: positional argument or --workflow (#1009)
+            # Workflow file: positional argument or --workflow
             workflow_file = args.arg or args.workflow
             result = api.list_runs(args.owner, args.repo, pat, workflow=workflow_file, branch=args.on_branch,
                                    status=args.status, limit=args.limit, event=args.event, created=args.created)
@@ -135,7 +135,7 @@ def cmd_actions(args, api) -> int:
             inputs, bad = _parse_inputs(args.input)
             if bad:
                 return emit({"ok": False, "code": "bad_argument", "error": f"--input must be key=value: {bad}"})
-            # Block when a fixed checkout ref differs from --ref (avoids building another branch and burning a version, #1185)
+            # Block when a fixed checkout ref differs from --ref (avoids building another branch and burning a version)
             fixed_refs = None if args.force else check_dispatch_ref(api, args.owner, args.repo, args.arg, args.ref, pat)
             if fixed_refs:
                 refs = sorted({item["ref"] for item in fixed_refs})
@@ -264,7 +264,7 @@ def _configure_actions(parser) -> None:
     parser.add_argument("sub", metavar="{" + ",".join(ACTIONS_SUBCOMMANDS) + "}")
     parser.add_argument("owner")
     parser.add_argument("repo")
-    # ⚠️ There must be **one** positional argument (#622). argparse fills values **from the left**, so
+    # ⚠️ There must be **one** positional argument. argparse fills values **from the left**, so
     # with run_id·job_id·pr_number·branch as separate optional arguments, the first value always becomes run_id for every subcommand.
     parser.add_argument("arg", nargs="?",
                       help="run_id, job_id, pr_number or branch, depending on the action")

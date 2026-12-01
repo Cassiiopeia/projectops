@@ -65,7 +65,7 @@ def cmd_upload_image(args, api) -> int:
                 limit_error = e
                 failed.extend({"file": rest, "error": "release_asset_limit"} for rest in args.files[position:])
                 break
-            # Local path — ui-design rewrite-images matches by path instead of file name (#974)
+            # Local path — ui-design rewrite-images matches by path instead of file name
             images.append({**image, "file": str(Path(f).expanduser().resolve())})
             current_tag = image.get("tag", current_tag)
 

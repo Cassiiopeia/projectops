@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_context import APP_SIGNAL_HINTS, collect_app_signals, load_config, read_app_release  # noqa: E402
 from release_tools import read_repo_language, wrap_release_notes  # noqa: E402
 
-# Raw 422 text > meaningful code (#970)
+# Raw 422 text > meaningful code
 _NO_COMMITS_MESSAGE = "No commits between"
 _PR_EXISTS_MESSAGE = "pull request already exists"
 
@@ -157,7 +157,7 @@ def cmd_create_pr(args) -> int:
     try:
         result = create_pull_request(args.owner, args.repo, args.title, body, args.head, args.base, pat)
     except GitHubAPIError as e:
-        # Raw 422 that slipped past the pre-checks > code (#970)
+        # Raw 422 that slipped past the pre-checks > code
         if e.status_code == 422 and _NO_COMMITS_MESSAGE.lower() in e.message.lower():
             return emit(_nothing_to_deploy_response(args))
         if e.status_code == 422 and _PR_EXISTS_MESSAGE in e.message.lower():

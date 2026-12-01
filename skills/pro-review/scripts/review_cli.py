@@ -21,7 +21,7 @@ from common.cli_parser import JSONArgumentParser, run_cli  # noqa: E402
 
 
 def cmd_get_output_path(args) -> int:
-    # Path rules are owned solely by Layer 1 (common/paths.py) — not reimplemented here (#525)
+    # Path rules are owned solely by Layer 1 (common/paths.py) — not reimplemented here
     from common.paths import resolve_output_path
     return emit(resolve_output_path(args.skill_id, args.title, root=args.root, issue=args.issue))
 

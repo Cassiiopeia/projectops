@@ -15,7 +15,7 @@ from oss_consult.output import _api_fail, _bad_slug, _fail, _no_pat, _out, _spli
 MAX_LABEL_DESCRIPTION = 100
 # projectops Korean status labels drive Projects board sync by name — never touched at the code level
 PROTECTED_LABELS = {"작업전", "작업중", "담당자확인", "피드백", "작업완료", "보류", "취소", "긴급", "문서",
-                    # English standard (#776) — during the transition both Korean and English are protected
+                    # English standard — during the transition both Korean and English are protected
                     "status: todo", "status: in progress", "status: needs review", "status: feedback",
                     "status: done", "status: on hold", "status: cancelled", "priority: urgent", "documentation"}
 _COLOR_RE = re.compile(r"^[0-9a-f]{6}$")

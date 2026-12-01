@@ -112,7 +112,7 @@ def cmd_update_pr(args, api) -> int:
                 "error": f"body file for the update not found: {args.body_file}",
                 "path_attempted": str(body_path.resolve()),
             })
-    # Do not PATCH when there is nothing to change (#699)
+    # Do not PATCH when there is nothing to change
     if args.title is None and body is None and args.state is None:
         return emit({
             "ok": False,

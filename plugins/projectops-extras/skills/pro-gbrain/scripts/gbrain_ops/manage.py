@@ -48,7 +48,7 @@ def doctor(args):
     # Existing runners first: a second scheduler for the same brain duplicates maintenance
     runners = host_schedulers.read_gbrain_runners()
     result["existing_runners"] = [{"kind": runner["kind"], "name": runner["name"]} for runner in runners]
-    # Every Claude Code profile on this machine, not only the one this process runs in (#1286)
+    # Every Claude Code profile on this machine, not only the one this process runs in
     result["claude_profiles"] = profile_wiring.inventory(runners=runners)
     result["next_steps"] = recommend_next_steps(result) + profile_wiring.next_steps(result["claude_profiles"])
     return result
