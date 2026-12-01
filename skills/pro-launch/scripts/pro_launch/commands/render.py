@@ -61,7 +61,7 @@ def _split_cleanup_paths(values: list[str] | None) -> list[str]:
     return [part.strip() for value in values or [] for part in value.split(",") if part.strip()]
 
 
-# Files the render command creates as tool by-products (relative to --cwd) — only those absent before the command are removed (#1178)
+# Files the render command creates as tool by-products (relative to --cwd) — only those absent before the command are removed
 # flutter test recreates macos/Podfile every time on a macOS host
 _TOOL_GENERATED_FILES = ("macos/Podfile", "ios/Podfile")
 
@@ -98,7 +98,7 @@ def _cleanup(root: Path, paths: list[str]) -> tuple[list[str], list[str]]:
     return removed, refused
 
 
-# Find the first compile error (#901): errors appear early in the output and often not in output_tail (last 40 lines)
+# Find the first compile error: errors appear early in the output and often not in output_tail (last 40 lines)
 # Dart compiler: test/_launch_render/states_test.dart:12:5: Error: Undefined name 'MethodChannel'.
 _DART_COMPILE_ERROR = re.compile(r"^\S+\.dart:\d+:\d+: Error: ")
 # Other tools (gcc·javac·tsc etc.): "x.java:3: error: ...", "error TS2304: ..." — only when preceded by line start, space or colon
@@ -181,7 +181,7 @@ def cmd_render(args) -> int:
                     dst = _unique(shot_dir / f.name)
                     shutil.move(str(f), str(dst))
                     collected.append(str(dst))
-                    if dst.name != f.name:   # renamed because the name existed: report it so the old file is not mistaken for the new result (#1078)
+                    if dst.name != f.name:   # renamed because the name existed: report it so the old file is not mistaken for the new result
                         renamed.append(dst.name)
 
     # Clean up even on failure — a leftover temp test file is itself residue
@@ -193,7 +193,7 @@ def cmd_render(args) -> int:
         residue = [line for line in after if line not in before]
     if baseline_from == "snapshot":
         base_f.unlink(missing_ok=True)   # single use — the next render is not measured against a stale baseline
-    # If the scaffold folder was removed, clean up the manifest too (#948)
+    # If the scaffold folder was removed, clean up the manifest too
     scaffold_state = settle_scaffold_after_run(root)
 
     payload = {"exit_code": rc, "collected": collected, "saved_under_new_name": renamed or None, "removed": removed,

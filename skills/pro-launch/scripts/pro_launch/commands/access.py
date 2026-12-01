@@ -50,7 +50,7 @@ def cmd_access(args) -> int:
 
     if args.action == "unset":
         if not args.key:
-            # Require --key like set does. Without it, "None not found" is treated as success and misleads (#713)
+            # Require --key like set does. Without it, "None not found" is treated as success and misleads
             return out({"ok": False, "code": "key_required",
                         "error": "--key is required (db · logs · base_url, etc.)"})
         if args.key in data:

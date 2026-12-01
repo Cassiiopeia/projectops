@@ -147,7 +147,7 @@ def _bucket_rows(command_lines: str | None, now: float) -> list[dict]:
                 # Profile of a bucket left with only a profile and no state (data)
                 "is_orphan_profile": has_profile and not _bucket_has_data(path),
                 "is_browser_alive": live_pid is not None or (has_profile and _is_profile_in_use(profile, command_lines)),
-                # Profile with recorded effortful state such as a login (#956)
+                # Profile with recorded effortful state such as a login
                 "has_profile_marks": has_profile and path.name in marked_bucket_names,
             })
     return rows

@@ -57,7 +57,7 @@ def execute(args) -> int:
     if ok and args.submit:
         ok, detail = be.press("enter", [])
     if transport == "keys" or args.submit:
-        # Move the baseline past the keys we sent — otherwise the next action sees our keys as user input (#985)
+        # Move the baseline past the keys we sent — otherwise the next action sees our keys as user input
         desktop_state.touch_session()
     payload = {"ok": ok, "code": "ok" if ok else "type_failed", "transport": transport,
                "detail": masked(detail, value if is_secret else None), "secret": is_secret,

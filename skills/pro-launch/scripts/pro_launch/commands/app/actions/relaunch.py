@@ -23,7 +23,7 @@ def _app_relaunch(args) -> int:
     launched_epoch = time.time()
     ok, detail = launch_package(platform, dev_id, package)
     if ok:
-        # Confirm it is in the foreground after launch (#923)
+        # Confirm it is in the foreground after launch
         check = check_after_launch(platform, dev_id, package, launched_epoch)
         if check["state"] in ("not_foreground", "app_exited"):
             return launch_failure_response("relaunch", platform, dev_id, package, check, was_running=was_running)

@@ -37,7 +37,7 @@ def cmd_logs(args) -> int:
                     "error": "Do not know how to read the logs",
                     "hint": ('Read the code to find out, then record it. e.g. '
                              'access set --key logs --json \'{"command":"ssh u@h \\"docker logs --tail 200 app\\""}\'')})
-    # tail·grep are applied in Python, not piped (#704). Checking only the pipe's last exit code
+    # tail·grep are applied in Python, not piped. Checking only the pipe's last exit code
     # hides failures of earlier commands (missing command, ssh refused) and reports "0 log lines, success".
     try:
         r = subprocess.run([bash_executable(), "-lc", command], capture_output=True, text=True, errors="replace",

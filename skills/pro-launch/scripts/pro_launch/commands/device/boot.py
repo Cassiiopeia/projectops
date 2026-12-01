@@ -48,7 +48,7 @@ def _android_started(action: str, avd: str, launched: dict, mode: str, scale, **
         return out({"ok": False, "code": "emulator_no_acceleration" if appeared["problem"] else "emulator_start_failed",
                     "action": action, "device": serial, "avd": avd, "log": launched["log"],
                     "error": appeared["problem"] or "The emulator did not appear in adb", **extra,
-                    # Log tail and process liveness — judge the cause without opening the log file (#987)
+                    # Log tail and process liveness — judge the cause without opening the log file
                     "log_tail": appeared.get("log_tail", ""), "process_alive": appeared.get("process_alive"),
                     **android_device.host_pressure_fields(),
                     "next": f"Read the log: {launched['log']}"})
@@ -82,7 +82,7 @@ def run_boot(args) -> int:
     mode, scale, err = _window_options(args)
     if err is not None:
         return err
-    # Host memory before booting a new device — when critical, only user approval (--user-approved) passes (#883 · #972)
+    # Host memory before booting a new device — when critical, only user approval (--user-approved) passes
     if not is_user_approved(args) and (failure := critical_pressure_failure("device boot", is_user_approvable=True)):
         return out(failure)
     simulators = device_boot.find_ios_simulators(args.device)

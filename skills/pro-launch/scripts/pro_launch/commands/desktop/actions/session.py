@@ -12,7 +12,7 @@ from pro_launch.runtime.output import out
 
 START_WARNING = ("This session will now use this computer's keyboard and mouse. "
                  "Moving the mouse or typing pauses it.")
-# Environments without key-input detection — announce that only the mouse is watched (#985)
+# Environments without key-input detection — announce that only the mouse is watched
 START_WARNING_MOUSE_ONLY = ("This session will now use this computer's keyboard and mouse. "
                             "Moving the mouse pauses it (typing is not detected here).")
 

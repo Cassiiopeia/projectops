@@ -51,7 +51,7 @@ def cmd_doctor(args) -> int:
     memory = _memory_counts(root)
     payload = {
         "plugin_version": plugin_version(),
-        # SKILL.md · references location of the running script version — check you are not reading another version's docs (#920)
+        # SKILL.md · references location of the running script version — check you are not reading another version's docs
         "docs_dir": str(SKILL_DIR),
         "checks": checks,
         "browser": pw,
@@ -87,13 +87,13 @@ def _attach_resources(payload: dict) -> None:
     """--resources: memory pressure level · large processes · running virtual devices and their bound repos (#883). Report only."""
     report = host_resources.resource_report(list_devices())
     payload["resources"] = report
-    # Device boot budget (#964) — before measuring, the default and a recommendation to measure
+    # Device boot budget — before measuring, the default and a recommendation to measure
     capacity = device_capacity.capacity_view()
     payload["capacity"] = capacity
     payload["summary"] += f" · memory pressure {report['pressure']} · device budget {capacity['memory_budget_mb']}MB"
     advice = host_resources.pressure_advice(report["pressure"])
     if report["pressure"] == "critical":
-        # Do not poll waiting for pressure to ease — show consumers outside devices and ask the user (#972)
+        # Do not poll waiting for pressure to ease — show consumers outside devices and ask the user
         payload.update(host_resources.memory_risk_fields())
         payload["next"] = f"{advice} {host_resources.MEMORY_RISK_ASK_NEXT}"
     elif advice:

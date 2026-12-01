@@ -26,7 +26,7 @@ def execute(args) -> int:
                "summary": f"{be.name}: {len(windows)} windows" + (f", missing {', '.join(missing)}" if missing else ""),
                "next": "desktop windows" if not missing else None}
     if missing:
-        # Host app name, where to turn it on, and that only a person can (#1132)
+        # Host app name, where to turn it on, and that only a person can
         payload.update(permission_guidance(missing))
     return out(payload)
 

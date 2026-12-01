@@ -16,7 +16,7 @@ def _app_launch(args) -> int:
     launched_epoch = time.time()
     ok, detail = launch_package(platform, dev_id, package)
     if ok:
-        # What we asked to launch and what came to the front can differ (#923)
+        # What we asked to launch and what came to the front can differ
         check = check_after_launch(platform, dev_id, package, launched_epoch)
         if check["state"] in ("not_foreground", "app_exited"):
             return launch_failure_response("launch", platform, dev_id, package, check)

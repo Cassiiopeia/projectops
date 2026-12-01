@@ -181,7 +181,7 @@ def _cred_policy(args) -> int:
 
 def cmd_cred(args) -> int:
     """Save and read credentials. Values stay only in config.json and are masked in list and show."""
-    # The positional argument after show · set · unset is the name (cred show <name> == --name, #931)
+    # The positional argument after show · set · unset is the name (cred show <name> == --name)
     if args.policy_action and args.action in NAME_POSITIONAL_ACTIONS and not args.name:
         args.name, args.policy_action = args.policy_action, None
     elif args.policy_action and args.action in NAME_POSITIONAL_ACTIONS:
@@ -242,10 +242,10 @@ def cmd_cred(args) -> int:
                     return out(error_payload)
                 fields = {**(fields or {}), args.secret_field: secret_value}
             elif args.prompt:
-                # This Mac's sudo password (#784). Never taken via chat or pipe — the session log would keep it in plain text.
+                # This Mac's sudo password. Never taken via chat or pipe — the session log would keep it in plain text.
                 # The user types it in the terminal (input is hidden) and only that value is saved.
                 import getpass
-                # kind: ssh means the server login password (#946); otherwise this Mac's sudo password
+                # kind: ssh means the server login password; otherwise this Mac's sudo password
                 is_ssh_server = (fields or {}).get("kind") == "ssh"
                 pw = getpass.getpass("Server SSH password: " if is_ssh_server else "sudo password for this Mac: ")
                 if not pw:
@@ -276,7 +276,7 @@ def cmd_cred(args) -> int:
 def configure_cred(p) -> None:
     p.add_argument("action", choices=["list", "show", "set", "unset", "import-ssh", "policy", "check",
                                       "migrate-github-pat"])
-    # policy only: get · set · unset (login interstitial policy, #905). show·set·unset read it as the name (#931)
+    # policy only: get · set · unset (login interstitial policy). show·set·unset read it as the name
     p.add_argument("policy_action", nargs="?", default=None, metavar="policy_action|name")
     p.add_argument("--name", default=None)
     p.add_argument("--dry-run", dest="dry_run", action="store_true",

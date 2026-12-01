@@ -31,7 +31,7 @@ _SYNO_DOCKER = "/var/packages/ContainerManager/target/usr/bin/docker"
 
 _KNOWN_OS = ("Linux", "Darwin", "FreeBSD")
 
-# Remote output decode order: UTF-8 > CP949 (Korean Windows cmd) > UTF-8 with replacement (#933)
+# Remote output decode order: UTF-8 > CP949 (Korean Windows cmd) > UTF-8 with replacement
 _STRICT_ENCODINGS = ("utf-8", "cp949")
 _FALLBACK_ENCODING = "utf-8-replace"
 
@@ -142,7 +142,7 @@ def cmd_ssh(args) -> int:
         remote = ('export PATH=$PATH:/usr/local/bin; IFS= read -r PW; '
                   'SUDO() { echo "$PW" | sudo -S -p "" "$@"; }; ' + args.command)
         stdin = str(password) + "\n"
-    # Password delivery (sshpass > SSH_ASKPASS) — nothing attached for key / default-key logins (#987)
+    # Password delivery (sshpass > SSH_ASKPASS) — nothing attached for key / default-key logins
     with (password_transport(password, env) if password and not key_path
           else contextlib.nullcontext(([], {}))) as (argv_prefix, popen_options):
         try:
@@ -165,7 +165,7 @@ def cmd_ssh(args) -> int:
                 "'{\"kind\":\"ssh\",\"host\":…,\"port\":…,\"user\":…,\"use_when\":…}' and use just the name next time")
     return out({"ok": ok, "code": code, "exit_code": r.returncode,
                 "stdout": stdout[:args.max_output], "stdout_encoding": stdout_encoding,
-                # stderr is always a string — None would break the caller's slicing (#933)
+                # stderr is always a string — None would break the caller's slicing
                 "stderr": stderr.strip()[:1000],
                 "truncated": len(stdout) > args.max_output,
                 "summary": f"{label}: " + ("succeeded" if ok else f"{code} (exit code {r.returncode})"),

@@ -88,7 +88,7 @@ def _type_on_android(args, dev_id: str, value: str) -> int:
                                         if is_mismatch else credentials.mask(detail or "", entry)[:300] or None),
               "summary": f"Typed {len(value)} chars" + (" + Enter" if should_submit and ok else ""),
               "next": _next_after_android_type(ok, is_mismatch, ime_report)}
-    # For login input, attach the interstitial screen policy (#905)
+    # For login input, attach the interstitial screen policy
     return out(with_login_policy(result, getattr(args, "cred", None)))
 
 
@@ -127,7 +127,7 @@ def _type_with_backend(args, platform: str, dev_id: str, value: str) -> int:
               "next": "app shot  # check on screen that it was typed (password fields show masked)" if ok
                       else "Tap the field first with app tap to focus it, then try again"}
     with_session_advice(result, be, dev_id, args)
-    # For login input, attach the interstitial screen policy (#905)
+    # For login input, attach the interstitial screen policy
     return out(with_login_policy(result, getattr(args, "cred", None)))
 
 

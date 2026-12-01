@@ -17,7 +17,7 @@ from pro_launch.runtime.devices import no_device_response, pick_device
 from pro_launch.runtime.output import out
 from pro_launch.runtime.shots import finish_shot, shot_target
 
-# Env var for the Maestro iOS driver startup wait, and its value under overload (ms) — a user-set value is kept (#922)
+# Env var for the Maestro iOS driver startup wait, and its value under overload (ms) — a user-set value is kept
 DRIVER_STARTUP_TIMEOUT_ENV = "MAESTRO_DRIVER_STARTUP_TIMEOUT"
 OVERLOADED_DRIVER_STARTUP_TIMEOUT_MILLISECONDS = 180000
 # Memory pressure level at which host status is attached to failure responses
@@ -210,7 +210,7 @@ def gesture_result(args, be, dev_id, before, ok: bool, detail: str, fail_code: s
         auto_record_backend(be)
         res.update(after_shot(args, be, dev_id, before))
     res.update(finish_burst(args))
-    # Make the action cost visible — on iOS each call starts a new Maestro (JVM) and takes tens of seconds (#894)
+    # Make the action cost visible — on iOS each call starts a new Maestro (JVM) and takes tens of seconds
     res["elapsed_seconds"] = elapsed_seconds(args)
     if ok:
         if res.get("shot"):

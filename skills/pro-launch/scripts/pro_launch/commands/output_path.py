@@ -26,7 +26,7 @@ def cmd_output_path(args) -> int:
         return out({"ok": False, "code": "common_not_found",
                     "error": "scripts/common/paths.py not found",
                     "hint": "Check that the projectops installation is complete"})
-    # Compute the location from the repo --root points at. A missing path is not silently ignored (#713)
+    # Compute the location from the repo --root points at. A missing path is not silently ignored
     if args.root and args.root != ".":
         root_dir = Path(args.root).expanduser()
         if not root_dir.is_dir():
@@ -34,7 +34,7 @@ def cmd_output_path(args) -> int:
                         "error": f"--root path does not exist: {root_dir}"})
         os.chdir(root_dir)
     else:
-        # Even when called outside a repo, place it under $PROJECT_ROOT or the recently used root (#885) — otherwise git_not_found
+        # Even when called outside a repo, place it under $PROJECT_ROOT or the recently used root — otherwise git_not_found
         resolved = project_root(args)
         if resolved.is_dir() and resolved != Path.cwd().resolve():
             os.chdir(resolved)
@@ -61,7 +61,7 @@ def cmd_output_path(args) -> int:
     if package and package != known["package"]:
         save_devices(root, package, known["bindings"])
     env = write_env_sh(run_dir, package, known["bindings"], skill=skill)
-    # So captures from Bash calls that did not source env.sh also land in this run folder (#931)
+    # So captures from Bash calls that did not source env.sh also land in this run folder
     record_last_run(root, run_dir, run_dir / "screenshots")
     state = r.get("gitignore")
     return out({

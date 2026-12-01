@@ -50,7 +50,7 @@ def cmd_device(args) -> int:
 
 
 def configure_devices(p) -> None:
-    # Accept --root like other commands — rejecting it mixes usage into stderr (#972)
+    # Accept --root like other commands — rejecting it mixes usage into stderr
     p.add_argument("--root", default=".")
 
 

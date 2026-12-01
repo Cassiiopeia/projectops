@@ -13,7 +13,7 @@ from pro_launch.runtime.output import out
 def run_devices(args) -> int:
     dev = list_devices()
     n = len(dev["android"]) + len(dev["ios_booted"])
-    # Host memory pressure summary — shown before booting more devices (#883). Details via doctor --resources
+    # Host memory pressure summary — shown before booting more devices. Details via doctor --resources
     resources = host_resources.memory_summary()
     advice = host_resources.pressure_advice(resources["pressure"])
     return out({**dev, "resources": resources, "owners": owners_by_device(),
@@ -76,7 +76,7 @@ def run_binding_action(args) -> int:
     # list — attached devices + roles + installed builds
     dev = list_devices()
     by_role = {b["serial"]: b for b in bindings}
-    # Device ownership (device claim) — shows devices held by other sessions directly in the list (#925)
+    # Device ownership (device claim) — shows devices held by other sessions directly in the list
     owners = owners_by_device()
     rows = []
     for serial in dev["android"]:

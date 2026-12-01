@@ -126,7 +126,7 @@ def _run_in_one_flow(be, dev_id: str, steps: list[dict],
     return False, results, "\n".join((reason or lines)[-FAILURE_DETAIL_LINE_COUNT:])
 
 
-# ── iOS persistent session: one run per step (#894 phase 2) ──────────────
+# ── iOS persistent session: one run per step ──────────────
 
 def _run_each_step_in_session(be, dev_id: str, steps: list[dict]) -> tuple[bool, list[dict], str]:
     """A session run gives no per-step status — calling once per step (about 1s each) shows exactly which step failed.

@@ -116,7 +116,7 @@ def cmd_kb(args) -> int:
 
 def configure_kb(p) -> None:
     p.add_argument("action", choices=list(KB_ACTIONS))
-    # One positional argument (#622): search phrase for search, entry id for show
+    # One positional argument: search phrase for search, entry id for show
     p.add_argument("query", nargs="?", default=None, help="search: error text · show: entry id")
     p.add_argument("--code", default=None, help="search: the code of the failed response")
     p.add_argument("--area", choices=list(troubleshoot.AREAS), default=None, help="list·propose: area")

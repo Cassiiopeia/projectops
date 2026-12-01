@@ -122,7 +122,7 @@ def cmd_forget(args) -> int:
 
 
 def configure_recall(p) -> None:
-    # --platform is an alias of --area (a name often guessed, #931)
+    # --platform is an alias of --area (a name often guessed)
     p.add_argument("--area", "--platform", dest="area", choices=list(knowledge.AREAS), default=None)
     p.add_argument("--limit", type=int, default=knowledge.DEFAULT_LIMIT)
     p.add_argument("--match", default=None, help="only entries whose key·method·note contain this word (e.g. swipe)")

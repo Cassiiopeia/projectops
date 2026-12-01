@@ -18,7 +18,7 @@ from pro_launch.runtime.output import out, set_target
 from pro_launch.runtime.shots import add_shot_args
 
 ACTIONS = discover_actions(_actions)
-# Actions that read the shared positional word; any other action rejects a stray word (#1224)
+# Actions that read the shared positional word; any other action rejects a stray word
 POSITIONAL_WORD_ACTIONS = ("session", "record", "swipe")
 # (action, word) pairs that only read saved state: no ownership refusal on a device another session holds
 READ_ONLY_WORDS = (("record", "status"),)
@@ -27,7 +27,7 @@ READ_ONLY_WORDS = (("record", "status"),)
 def configure(p) -> None:
     # Options shared by several actions. Options used by one action live in that action's configure
     p.add_argument("action", choices=sorted(ACTIONS))
-    # Shared positional word, checked by the action that reads it (#1224)
+    # Shared positional word, checked by the action that reads it
     p.add_argument("positional_word", nargs="?", default=None, metavar="WORD",
                    help="session: start · stop · status / record: start · stop · status / swipe: up · down · left · right")
     p.add_argument("--shot", default=None, help="tap·swipe·back·run: take a shot right after (name or path) — saves a separate shot call")

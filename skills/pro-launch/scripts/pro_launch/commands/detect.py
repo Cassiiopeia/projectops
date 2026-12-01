@@ -21,7 +21,7 @@ from pro_launch.runtime.output import out
 KINDS = ("app", "web", "server")
 
 
-# projectops project type → what can be launched (registry launch_kinds, #1244). One type can yield several.
+# projectops project type → what can be launched (registry launch_kinds). One type can yield several.
 # "next" was merged into react in v4.1.0; old version.yml files may still name it.
 _TYPE_TO_KIND = {**launch_kinds_by_type(), "next": ["web"]}
 
@@ -183,7 +183,7 @@ def cmd_detect(args) -> int:
     if "web" in kinds:
         payload["web"] = {"base_urls": _web_base_urls(root), "playwright": playwright_state()}
     if "server" in kinds:
-        # Where config lives and how to connect is **not guessed here** (#589).
+        # Where config lives and how to connect is **not guessed here**.
         saved = load_access(root)
         bu = saved.get("base_url")
         payload["server"] = {

@@ -173,10 +173,10 @@ def _acquire_attempts(request: AcquireRequest, args, wait_seconds: float) -> dic
                     "owners": list(decision.busy_owners),
                     "next": identity_next("Call device acquire again with --wait 90, or do other work first")}
         if decision.verdict == "ask":
-            # On memory risk only --user-approved passes (--yes does not, #972)
+            # On memory risk only --user-approved passes (--yes does not)
             return {"ok": False, "code": "needs_user", **base, "owners": list(decision.busy_owners),
                     "is_memory_risk": decision.is_memory_risk, **android_device.host_pressure_fields(),
-                    # When stopped for memory, also show large consumers outside devices (#964)
+                    # When stopped for memory, also show large consumers outside devices
                     "non_device_consumers": device_benchmark.non_device_consumers(),
                     "next": (MEMORY_RISK_NEXT if decision.is_memory_risk
                              else "Show the reasons to the user as is and ask what to do")}
@@ -209,7 +209,7 @@ def run_acquire(args) -> int:
     if args.platform not in ("ios", "android"):
         return out({"ok": False, "code": "args_required", "error": "--platform ios or android is required",
                     "next": "device acquire --platform ios --purpose '#issue'"})
-    # --reason is an alias of --purpose (confused with create, #972)
+    # --reason is an alias of --purpose (confused with create)
     request = AcquireRequest(platform=args.platform, form=args.form or "phone", os_minimum=args.os,
                              device=args.device, purpose=args.purpose or getattr(args, "reason", None),
                              needs=tuple(getattr(args, "need", None) or ()),

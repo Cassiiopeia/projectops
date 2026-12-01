@@ -113,7 +113,7 @@ def cmd_harness(args) -> int:
 
 def configure(p) -> None:
     p.add_argument("action", choices=list(HARNESS_ACTIONS))
-    # One positional argument (#622): the name for show · new
+    # One positional argument: the name for show · new
     p.add_argument("name", nargs="?", default=None, help="show · new: harness name (folder name)")
     p.add_argument("--description", default=None, help="new: one line on what this harness is for")
     # match takes one value; new can repeat

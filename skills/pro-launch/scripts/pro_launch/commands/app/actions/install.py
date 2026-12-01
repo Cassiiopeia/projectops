@@ -44,7 +44,7 @@ def _invalid_path(code: str, error: str, hint: str) -> int:
 
 def _app_install(args) -> int:
     if not getattr(args, "path", None):
-        # --file parses on the shared app parser (it belongs to app flow), so say it is not the install option (#1235)
+        # --file parses on the shared app parser (it belongs to app flow), so say it is not the install option
         error = "--path is required" + (" (--file is the app flow option; install takes the build with --path)"
                                         if getattr(args, "file", None) else "")
         return _invalid_path("args_required", error,

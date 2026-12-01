@@ -97,7 +97,7 @@ def _session_gate(be, ready: dict) -> dict | None:
                 "ask_user": "Please unlock the screen, then tell me when it is done"}
     missing = [k for k, granted in (ready.get("permissions") or {}).items() if not granted]
     if missing:
-        # Click and type compare screens before/after, so screen recording is needed too — hosts with only Accessibility on stop here (#1132)
+        # Click and type compare screens before/after, so screen recording is needed too — hosts with only Accessibility on stop here
         return {"ok": False, "code": "permission_missing", "missing": missing,
                 "error": f"macOS has not granted {', '.join(missing)} to {host_app_label(find_host_app())}. "
                          "click · type · press · focus need both Accessibility and Screen Recording",

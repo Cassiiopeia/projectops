@@ -35,7 +35,7 @@ def cmd_http(args) -> int:
         use_access(root, "base_url")
     set_target(url=url, root=root, area="server")
 
-    # Own User-Agent: bot filters (Cloudflare error 1010) refuse the default Python-urllib one (#1285). --header wins
+    # Own User-Agent: bot filters (Cloudflare error 1010) refuse the default Python-urllib one. --header wins
     headers = {"Accept": "application/json", "User-Agent": DEFAULT_USER_AGENT}
     cred, err = load_cred(getattr(args, "cred", None))
     if err:
