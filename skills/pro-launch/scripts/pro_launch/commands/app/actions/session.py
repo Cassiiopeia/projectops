@@ -37,7 +37,8 @@ def _app_session(args) -> int:
         return out({"ok": False, "code": "session_verb_required",
                     "error": "One of start · stop · status is required",
                     "next": "app session start --device <UDID>"})
-    be, dev_id, err = backend_for(args)
+    # stop and status must still work while another device's driver holds the port
+    be, dev_id, err = backend_for(args, should_check_driver_port=(verb == "start"))
     if err is not None:
         return err
     if be.name != "ios":

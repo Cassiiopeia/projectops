@@ -112,7 +112,7 @@ def _next_after_android_type(ok: bool, is_mismatch: bool, ime_report: dict) -> s
 
 def _type_with_backend(args, platform: str, dev_id: str, value: str) -> int:
     """iOS — input_text of the control backend (Maestro). If the tool is missing, ios_tool_missing (same code as tap and swipe)."""
-    be, err = backend_on(platform, args)
+    be, err = backend_on(platform, args, dev_id)
     if err is not None:
         return err
     should_submit = bool(getattr(args, "submit", False))

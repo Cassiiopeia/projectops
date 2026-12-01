@@ -8,6 +8,7 @@ Classification (one process > owner)
   orphan   the top parent of the Maestro process chain is 1 (the caller is gone) · a Runner when no driver is attached
   active   anything else — the caller is alive (may be another session's run > report only)
 Auto cleanup only touches old orphan drivers·JVMs pointing at the same device (UDID). Anything else via `app session stop --kill-stale`.
+Driver port check: a Runner of another simulator holding DRIVER_HOST_PORT means Maestro would drive that device > callers refuse.
 Listing only works when ps exists (empty on Windows) — top level uses only the standard library.
 """
 from __future__ import annotations
@@ -30,6 +31,9 @@ AUTO_CLEAN_MINIMUM_AGE_SECONDS = 60
 TERMINATE_GRACE_SECONDS = 2.0
 # What this process ended automatically (launch_cli is a new process per call)
 CLEANED_DRIVERS: list[dict] = []
+# Host TCP port of the iOS driver Runner. Every simulator's Runner binds 127.0.0.1 on the shared host loopback and
+# `maestro mcp` has no option to change it, so one Runner owns it and Maestro reuses whichever Runner answers there
+DRIVER_HOST_PORT = 22087
 UDID_PATTERN = r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"
 # 4 places on the command line that point at the device: -destination id= · --device · --udid · simulator folder
 UDID_CONTEXT = re.compile(rf"(?:id=|--device[= ]|--udid[= ]|/Devices/)({UDID_PATTERN})")
@@ -212,6 +216,30 @@ def kill_stale(device: str, is_dry_run: bool = False) -> dict:
     return {"stale_found": [public_entry(d) for d in targets],
             "killed": [d["pid"] for d in targets if d["pid"] in killed],
             "other_maestro_processes": [public_entry(d) for d in drivers if d["owner"] == "active"]}
+
+
+def driver_port_holder(port: int = DRIVER_HOST_PORT) -> dict | None:
+    """Process listening on the driver port > {pid, udid} (udid None if unreadable). None if free or lsof is missing."""
+    if not shutil.which("lsof"):
+        return None
+    try:
+        listing = subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"], capture_output=True,
+                                 text=True, encoding="utf-8", errors="replace", timeout=5).stdout or ""
+    except (OSError, subprocess.SubprocessError):
+        return None
+    pids = [int(line) for line in listing.split() if line.isdigit()]
+    if not pids:
+        return None
+    by_pid = {row["pid"]: row for row in list_processes()}
+    command = by_pid.get(pids[0], {}).get("command", "")
+    return {"pid": pids[0], "udid": udid_of(command)}
+
+
+def foreign_driver_holder(device: str | None, holder: dict | None) -> dict | None:
+    """The driver port holder when it runs on another simulator than device. None if free, ours or not decidable."""
+    if not holder or not holder.get("udid") or not device or device == "booted":
+        return None
+    return holder if holder["udid"] != device.upper() else None
 
 
 def failure_fields(device: str | None) -> dict:

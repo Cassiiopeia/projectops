@@ -207,6 +207,7 @@ Instead of starting Maestro (JVM) on every call, start `maestro mcp` once and re
 | code | Next action |
 |---|---|
 | `session_start_failed` | Check `reason` (`device_unreachable` · `maestro_mcp_start_failed` · `session_start_timeout`). You can keep working without a session |
+| `driver_device_mismatch` | Every iOS simulator's Maestro driver shares host port 22087; another simulator's driver (`driver_device`) holds it, so Maestro would act on that device. All iOS actions and `session start` refuse. If `driver_device_owner` is set it is another session's: do not stop it, wait and retry |
 | `session_tools_missing` | This Maestro version uses different MCP tool names (`tools_available`). Work without a session |
 | `session_starting` | Another call is starting it. Check `status` shortly |
 | `session_needs_udid` · `session_verb_required` · `bad_idle_minutes` | Fix the arguments |

@@ -10,7 +10,7 @@ import maestro_drivers
 import maestro_runs
 import node_match
 
-from pro_launch.runtime import host_resources
+from pro_launch.runtime import device_claims, host_resources
 from pro_launch.commands.app.burst import finish_burst, start_burst
 from pro_launch.runtime.context import project_root
 from pro_launch.runtime.devices import no_device_response, pick_device
@@ -34,17 +34,20 @@ def elapsed_seconds(args) -> float | None:
     return round(time.monotonic() - started, 1) if started is not None else None
 
 
-def backend_for(args):
+def backend_for(args, should_check_driver_port: bool = True):
     """(backend, device id, error response). Fills the error response if no device can be picked or the tool is missing."""
     platform, dev_id, dev = pick_device(args.device)
     if not platform:
         return None, None, no_device_response(dev, args.device)
-    be, err = backend_on(platform, args, dev_id)
+    be, err = backend_on(platform, args, dev_id, should_check_driver_port)
     return be, (dev_id if be else None), err
 
 
-def backend_on(platform: str, args, dev_id: str | None = None):
-    """(backend, error response) — for actions that already picked a device. Fills the error response if there is no backend or tool."""
+def backend_on(platform: str, args, dev_id: str | None = None, should_check_driver_port: bool = True):
+    """(backend, error response) — for actions that already picked a device. Fills the error response if there is no backend or tool.
+
+    iOS: refused with driver_device_mismatch when another simulator's driver holds the Maestro port (it would be driven instead).
+    """
     be = app_input.get_backend(platform, getattr(args, "pkg", None) or os.environ.get("PKG"))
     if be is None:
         return None, out({"ok": False, "code": "platform_unsupported",
@@ -55,7 +58,31 @@ def backend_on(platform: str, args, dev_id: str | None = None):
                           "error": f"{be.name} control tool is missing", "next": be.install_hint})
     if be.name == "ios":
         prepare_ios_maestro(dev_id)
+        mismatch = driver_mismatch_response(dev_id) if should_check_driver_port else None
+        if mismatch is not None:
+            return None, mismatch
     return be, None
+
+
+def driver_mismatch_response(dev_id: str | None) -> int | None:
+    """Error response when the Maestro driver port belongs to another simulator. None when free, ours or not decidable."""
+    try:
+        holder = maestro_drivers.foreign_driver_holder(dev_id, maestro_drivers.driver_port_holder())
+    except Exception:   # noqa: BLE001 — an unreadable port must not block the action
+        return None
+    if holder is None:
+        return None
+    other_owner = device_claims.check_device_owner(holder["udid"])
+    port = maestro_drivers.DRIVER_HOST_PORT
+    next_hint = (f"Another session's driver on {holder['udid']} holds port {port}. Do not stop it — wait until it is released, "
+                 "then retry" if other_owner else
+                 f"app session stop --device {holder['udid']}  # if that session is yours, then retry (check `lsof -iTCP:{port}`)")
+    return out({"ok": False, "code": "driver_device_mismatch", "device": dev_id, "driver_device": holder["udid"],
+                "driver_pid": holder["pid"], "driver_port": port,
+                **({"driver_device_owner": other_owner} if other_owner else {}),
+                "error": f"The Maestro iOS driver on port {port} runs on simulator {holder['udid']}, not {dev_id} — "
+                         "Maestro would read and tap that device instead",
+                "next": next_hint})
 
 
 def prepare_ios_maestro(dev_id: str | None) -> None:
