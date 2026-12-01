@@ -6,10 +6,13 @@ from __future__ import annotations
 import re
 import time
 
-# projectops CLI call: {tool}_cli.py {word1} [{word2}] [{word3}]
+# projectops CLI call: {tool}_cli.py {word1} [{word2}] [{word3}] on one line (a newline ends the call)
 PROJECTOPS_CLI_PATTERN = re.compile(
     r"\b(launch_cli|projectops_cli|github_cli|commit_cli|changelog_cli|report_cli|e2e_cli|figma_cli|worktree_cli"
-    r"|ui_design_cli|oss_cli|review_cli|testcase_cli)\.py\s+([a-z][\w-]*)(?:\s+([a-z][\w-]*))?(?:\s+([a-z][\w-]*))?")
+    r"|ui_design_cli|oss_cli|review_cli|testcase_cli)\.py[\"']?[ \t]+([a-z][\w-]*)(?:[ \t]+([a-z][\w-]*))?"
+    r"(?:[ \t]+([a-z][\w-]*))?")
+# Shell variable holding a CLI path (L=~/.projectops/bin/launch_cli.py) > "$L web ..." is read as the path itself
+CLI_PATH_VARIABLE_PATTERN = re.compile(r"\b([A-Za-z_]\w*)=[\"']?([^\s\"';|&]*_cli\.py)\b")
 # Calls made by the report itself (prevents recursion)
 REPORT_CALL_MARKERS = ("bug_cli.py", "Cassiiopeia projectops", "pro-skill-bug")
 # Failure codes that are normal by design (waiting for user confirmation, etc.)
@@ -23,7 +26,7 @@ USAGE_ERROR_PATTERN = re.compile(r"usage: \w+_cli|error: (argument|unrecognized 
                                  r"|invalid choice")
 CODE_PATTERN = re.compile(r'"code":\s*"([\w-]+)"')
 # Help request (-h/--help): normal when argparse prints usage: without an error line (#1003)
-HELP_FLAG_PATTERN = re.compile(r"(?:^|\s)(?:-h|--help)(?:\s|$)")
+HELP_FLAG_PATTERN = re.compile(r"(?:^|\s)(?:-h|--help)(?=[\s;|&)]|$)")
 ARGPARSE_ERROR_LINE_PATTERN = re.compile(r"^\S*: error: |\berror: ", re.MULTILINE)
 # Exceptions raised inside projectops files (pipe parsers the agent added, <stdin>/<string>, excluded)
 CLI_CRASH_PATTERN = re.compile(r'File "[^"]*(?:_cli\.py|/pro_[a-z_]+/|/scripts/common/|/git_worktree/|/figma_tools/|/oss_consult/)[^"]*", line')
@@ -74,6 +77,7 @@ def classify_call(command: str, output: str, tool_use_id: str | None = None) -> 
     """One Bash call > {kind: projectops|other, skill, subcommand, group, is_failure, failure_kind, code, ...} (None for report calls)"""
     if any(marker in command for marker in REPORT_CALL_MARKERS):
         return None
+    command = _expand_cli_path_variables(command)
     match = PROJECTOPS_CLI_PATTERN.search(command)
     if not match:
         return {"kind": "other"}
@@ -92,6 +96,13 @@ def classify_call(command: str, output: str, tool_use_id: str | None = None) -> 
             "failure_kind": _failure_kind(head, code, is_usage_error, is_crash) if is_failure else None,
             "code": code, "is_usage_error": is_failure and is_usage_error, "is_crash": is_failure and is_crash,
             "tool_use_id": tool_use_id, "excerpt": head[:EXCERPT_CHARS]}
+
+
+def _expand_cli_path_variables(command: str) -> str:
+    """$NAME / ${NAME} > the CLI path assigned to NAME in the same command (other variables untouched)"""
+    for name, path in CLI_PATH_VARIABLE_PATTERN.findall(command):
+        command = re.sub(r"\$(?:\{" + name + r"\}|" + name + r"\b)", lambda _match: path, command)
+    return command
 
 
 def _skill_and_subcommand(tool: str, words: list[str]) -> tuple[str, str]:
