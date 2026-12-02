@@ -15,7 +15,7 @@ The reader should see what you saw without asking. **Attach without being told.*
 - **Where to find them:** a pasted image's path appears in its message (`[Image: source: <path>]`). Captures are in the paths your tool results returned. That file may be temporary and disappear later, so upload it early in the work. If it has no path anywhere, or the file is gone, write the rest first, then ask for it once.
 - **Choose:** one image per claim, final state only, no near-duplicates. Before and after beats ten screens. For motion or a flow, use a GIF. A change with nothing to show gets no filler image.
 - **E2E results:** one table row per scenario with the actual result, including failures and what was not run. Never only "tests passed".
-- **Closing depends on it:** `finish-issue --outcome done` checks the issue for result evidence (image, run link, log excerpt, result table, or an `Evidence: none — <reason>` line) and warns or, with `evidence.level: block` in `version.yml`, refuses to close. Acceptable evidence per change type: `common-rules.md` §Issue state rules. Run `github_cli.py evidence-gaps {owner} {repo}` to list closed issues that still lack it.
+- **Closing depends on it:** `finish-issue --outcome done` checks the issue comments (not the body) for result evidence (image, run link, log excerpt, result table, or an `Evidence: none — <reason>` line) and warns or, with `evidence.level: block` in `version.yml`, refuses to close. Acceptable evidence per change type: `common-rules.md` §Issue state rules. Run `github_cli.py evidence-gaps {owner} {repo}` to list closed issues that still lack it.
 
 ## Check every item before posting
 

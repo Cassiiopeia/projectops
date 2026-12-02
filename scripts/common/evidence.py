@@ -1,4 +1,4 @@
-"""Result evidence on an issue: kind registry, detection in issue and comment bodies, per-repo level from version.yml
+"""Result evidence on an issue: kind registry, detection in issue comment bodies, per-repo level from version.yml
 
 A new kind is one EvidenceKind entry in EVIDENCE_KINDS; finish-issue, evidence-gaps and pro-report read the registry.
 Setting: version.yml metadata.template.options.evidence { level: warn | block | off, kinds: [...] } (missing = warn, every kind)

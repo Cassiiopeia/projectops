@@ -47,7 +47,7 @@ Korean one next to it.
   `add-labels` only adds, so `status: todo` stays and the issue ends up with two states.
 - If `finish-issue` fails only some steps, redo only the steps listed in `failed_steps` (use `set-labels` only when you pass the full list read with `get-issue`, with just the status label swapped).
 - The completion recipe is in `pro-github/SKILL.md` §"Completing an issue". `pro-report` follows it after posting the report.
-- **Done means the result evidence is on the issue**, and the report explains that evidence. `finish-issue --outcome done` looks for it in the body and comments (kinds in `scripts/common/evidence.py`). The repo's `version.yml` `metadata.template.options.evidence.level` decides what happens without it: `warn` (default) warns and closes, `block` refuses with `evidence_missing`, `off` skips. When nothing can be shown, the report says so in one line: `Evidence: none — <reason>`.
+- **Done means the result evidence is on the issue**, and the report explains that evidence. `finish-issue --outcome done` looks for it in the issue comments, not the body (kinds in `scripts/common/evidence.py`). The repo's `version.yml` `metadata.template.options.evidence.level` decides what happens without it: `warn` (default) warns and closes, `block` refuses with `evidence_missing`, `off` skips. When nothing can be shown, the report says so in one line: `Evidence: none — <reason>`.
 
 | Change type | Acceptable evidence |
 |---|---|

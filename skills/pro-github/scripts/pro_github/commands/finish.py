@@ -98,9 +98,8 @@ def _review_completion(args, api, pat: str) -> dict:
     warnings = list(settings["warnings"])
     try:
         comments = api.get_issue_comments(args.owner, args.repo, args.number, pat)
-        issue_body = api.get_issue(args.owner, args.repo, args.number, pat).get("body") if settings["level"] != LEVEL_OFF else ""
     except LOOKUP_ERRORS as error:
-        warnings.append(f"could not read the issue and its comments to check the report and evidence: {error}")
+        warnings.append(f"could not read the issue comments to check the report and evidence: {error}")
         evidence = {"level": settings["level"], "kinds_checked": settings["kinds"], "evidence_found": [],
                     "is_missing": None, "origin": settings["origin"]}
         return {"is_blocked": False, "evidence": evidence, "warnings": warnings}
@@ -109,7 +108,8 @@ def _review_completion(args, api, pat: str) -> dict:
     if not any(is_report_comment(body) for body in comment_bodies):
         warnings.append(f"#{args.number} has no report comment (heuristic: the marker {REPORT_COMMENT_MARKER} or the "
                         f"'## 개요' + '## 변경 사항' headings). Check that a report was posted with pro-report")
-    evidence = dict(check_bodies([issue_body or ""] + comment_bodies, settings), origin=settings["origin"])
+    # Result evidence counts from comments only: the issue body describes the problem, not the result
+    evidence = dict(check_bodies(comment_bodies, settings), origin=settings["origin"])
     if evidence["is_missing"] and settings["level"] == LEVEL_WARN:
         warnings.append(f"#{args.number} has no result evidence (checked: {', '.join(settings['kinds'])}): {EVIDENCE_HINT}")
     return {"is_blocked": bool(evidence["is_missing"]) and settings["level"] == LEVEL_BLOCK,

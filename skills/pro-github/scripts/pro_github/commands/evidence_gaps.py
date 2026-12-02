@@ -1,4 +1,4 @@
-"""evidence-gaps: closed done issues with no result evidence on the body or comments, for backfilling. Read-only."""
+"""evidence-gaps: closed done issues with no result evidence in their comments, for backfilling. Read-only."""
 from __future__ import annotations
 
 import argparse
@@ -50,7 +50,7 @@ def cmd_evidence_gaps(args, api) -> int:
     settings = load_repo_evidence_settings(api, args.owner, args.repo, pat)
     kind_settings = dict(settings, level=LEVEL_WARN) if settings["level"] == LEVEL_OFF else settings
 
-    # Closed issues > done only > body + comments > kinds found
+    # Closed issues > done only > comments (the body is the problem, not the result) > kinds found
     try:
         closed = api.list_closed_issues(args.owner, args.repo, pat, since=args.since, limit=args.scan)
     except GitHubAPIError as error:
@@ -58,12 +58,13 @@ def cmd_evidence_gaps(args, api) -> int:
     done_issues = [issue for issue in closed if is_done_issue(issue)][:args.limit]
     gaps, with_evidence, warnings = [], 0, list(settings["warnings"])
     for issue in done_issues:
-        bodies = [issue["body"]]
+        bodies: list[str] = []
         if issue["comments_count"]:
             try:
-                bodies += [comment.get("body", "") for comment in api.get_issue_comments(args.owner, args.repo, issue["number"], pat)]
+                bodies = [comment.get("body", "") for comment in api.get_issue_comments(args.owner, args.repo, issue["number"], pat)]
             except GitHubAPIError as error:
-                warnings.append(f"#{issue['number']}: could not read comments ({error}); checked the body only")
+                warnings.append(f"#{issue['number']}: could not read comments ({error}); left out of the result")
+                continue
         result = check_bodies(bodies, kind_settings)
         if result["is_missing"]:
             gaps.append({"number": issue["number"], "title": issue["title"], "url": issue["url"], "closed_at": issue["closed_at"]})

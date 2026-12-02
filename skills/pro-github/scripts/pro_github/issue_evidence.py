@@ -1,4 +1,4 @@
-"""Issue evidence check shared by finish-issue and evidence-gaps: repo setting lookup > detection over body + comments"""
+"""Issue evidence check shared by finish-issue and evidence-gaps: repo setting lookup > detection over issue comments"""
 from __future__ import annotations
 
 import urllib.error
