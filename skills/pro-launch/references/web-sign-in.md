@@ -9,7 +9,7 @@ interstitial screens, profiles) apply; this file only adds the order and the pro
 
 ## Contents
 
-- [Common flow](#common-flow) · [Ego Lite engine](#ego-lite-engine) · [Two-factor kinds](#two-factor-kinds) · [Rules](#rules)
+- [Common flow](#common-flow) · [Ego Lite engine](#ego-lite-engine) ([Two-step forms](#two-step-forms)) · [Two-factor kinds](#two-factor-kinds) · [Rules](#rules)
 - Providers: [Google](#google) · [Apple](#apple) · [Naver](#naver) · [Kakao](#kakao) · [GitHub](#github)
 - [macOS permissions for the desktop part](#macos-permissions-for-the-desktop-part) · [Out of scope](#out-of-scope)
 
@@ -48,16 +48,10 @@ When `engine` is `ego`, follow the `ego-browser` skill and drive the page yourse
 
 1. Open one Ego space for the goal (`taskSpace`), go to the provider's sign-in page, and take a snapshot.
 2. Enter the account, continue, read the next screen, then enter the password once and continue. The password is the whole content of
-   `handoff.password_file` (UTF-8, no newline). Read it inside the Ego script, delete the file, and fill the field in the same script.
-   Write the path into the script as text: Ego scripts do not inherit shell environment variables, so `$CRED_*` and `--text-env` do not reach them.
-
-   ```js
-   const fs = await import("node:fs/promises");
-   const passwordFile = "<handoff.password_file>";
-   const password = await fs.readFile(passwordFile, "utf8");
-   await fs.unlink(passwordFile);
-   await page.fill("<password input>", password);
-   ```
+   `handoff.password_file` (UTF-8, no newline). Read it inside the Ego script and fill the field in the same script; delete the file only after
+   `page.fill` has resolved (it resolves once the field holds the value). Write the path into the script as text: Ego scripts do not inherit shell
+   environment variables, so `$CRED_*` and `--text-env` do not reach them. When the password field appears only after "Continue" (Apple, and any
+   other account-first form), use [Two-step forms](#two-step-forms); it prints one `state` that says whether the file is still usable.
 3. Read the result. Answer interstitial screens (trust this device, stay signed in, passkey nags) only as `login_policy` allows; ask when it says `ask`.
 4. At a second factor, report its kind (compare `second_factor` with the screen) and wait for the person; see [Two-factor kinds](#two-factor-kinds). A passkey challenge may offer "try another way" with a phone prompt.
 5. When the page shows the signed-in state, finish the space.
@@ -69,9 +63,92 @@ Engine rules:
 - If the job goes on with other `web` actions after the sign-in (`shot`, `assert`, `route`, `console`, `click` and so on), call `web signin --cred <name> --engine legacy`: those actions only drive the current engine, whose profile must hold the sign-in.
 - The result never holds the password. Never read `password_file` with a shell command (`cat`, `type`, `Get-Content`) or the Read tool, and never
   `console.log` it or return it from the script: any of these puts the value into the conversation. Only the Ego script that fills the field reads it.
-- The file is owner-only (mode 600; on Windows it sits under the user profile), used once, and removed by itself after
-  `password_file_valid_seconds` (10 minutes). File gone or sign-in not started in time → call `web signin` again for a new one.
+- The file is owner-only (mode 600; on Windows it sits under the user profile), deleted by the Ego script once the fill is confirmed, and removed
+  by itself after `password_file_valid_seconds` (10 minutes). File gone or sign-in not started in time → call `web signin` again for a new one.
   A new file is not a retry: a password the site rejected is still never typed twice.
+
+### Two-step forms
+
+Account-first forms show the account field and "Continue", then the password field on a second screen. Two traps break a naive script:
+
+- **A hidden password field can exist before "Continue".** Filling it is wrong or fails (`none can receive input`). Wait for the field to be
+  **visible** after "Continue", then fill.
+- **Snapshot refs (`@N`) die when the frame navigates.** A ref belongs to the snapshot that printed it; after "Continue" the iframe loads a new
+  document and the old ref fails with `Stale ref: @N; take a new snapshot`. Use stable selectors (`loc=css:` or `loc=role:`) that resolve again on
+  every call. Ego actions search iframes (also cross-origin) when the top document has no match, so no frame handle is needed.
+
+Fill in the selectors from the provider table below (confirm them with one snapshot first), the space id, `handoff.account` and
+`handoff.password_file`, then run the whole script in one `ego-browser nodejs` call:
+
+```js
+const fs = await import("node:fs/promises");
+const task = await taskSpace(<space id>);
+const page = task.page("p1");
+const account = "<handoff.account>";
+const passwordFile = "<handoff.password_file>";
+// Provider selectors (Apple shown). Stable selectors only: they resolve again after each navigation
+const form = {
+  account: "loc=css:#account_name_text_field",
+  password: "loc=css:#password_text_field",
+  next: "loc=css:#sign-in",        // "Continue" on the first screen, "Sign In" on the second
+  stepTimeoutMilliseconds: 15000,
+};
+
+// state: submitted | password_kept | password_file_missing | password_consumed
+async function signInTwoStep() {
+  let password = "";
+  let isPasswordFilled = false;
+  const hide = (message) => (password ? String(message).replaceAll(password, "***") : String(message));
+  try {
+    // Screen 1: account > Continue
+    await page.fill(form.account, account);
+    await page.click(form.next, { label: "continue after account" });
+    // Screen 2: the visible password field in the new document (the hidden one from screen 1 does not count)
+    await page.waitForSelector(form.password, { state: "visible", timeout: form.stepTimeoutMilliseconds });
+    try {
+      password = await fs.readFile(passwordFile, "utf8");
+    } catch {
+      return { state: "password_file_missing", next: "call web signin --cred <name> again for a new file; nothing was typed" };
+    }
+    await page.fill(form.password, password);
+    isPasswordFilled = true;
+    // The field holds the value: the file is no longer needed
+    await fs.unlink(passwordFile).catch(() => {});
+    await page.click(form.next, { label: "submit password" });
+    // Advanced = the password field left the screen (next page, code page or error)
+    await page.waitForSelector(form.password, { state: "hidden", timeout: form.stepTimeoutMilliseconds });
+    return { state: "submitted", next: "take a snapshot and read the screen: signed in, second factor or an error" };
+  } catch (error) {
+    if (!isPasswordFilled) {
+      return { state: "password_kept", error: hide(error.message),
+               next: "the file is still there until it expires; take a snapshot, fix the selector or wait, and run the script again" };
+    }
+    return { state: "password_consumed", error: hide(error.message),
+             next: "the file is deleted; take a snapshot. The field still filled and no error shown → click Sign In once more. Field empty → web signin for a new file. Error shown → stop and ask" };
+  } finally {
+    password = "";
+  }
+}
+
+console.log(JSON.stringify(await signInTwoStep()));
+console.log(await page.snapshot());
+```
+
+| `state` | File | Do |
+|---|---|---|
+| `submitted` | Deleted | Read the snapshot: signed in, a second factor ([Two-factor kinds](#two-factor-kinds)) or an error (stop and ask, no retry) |
+| `password_kept` | Kept | Nothing secret was typed. Fix the cause the snapshot shows and run again before `password_file_valid_seconds` runs out |
+| `password_file_missing` | Gone | Expired or already used. Call `web signin --cred <name>` for a new file |
+| `password_consumed` | Deleted | The value reached the field but the form did not visibly move. Follow `next`; never type a password the site rejected again |
+
+If the account step already ran in an earlier round, drop the two screen-1 lines and keep the rest. The script prints the password nowhere:
+errors pass through `hide` before they are printed.
+
+Provider selectors for this pattern (add a row per provider once confirmed with a snapshot):
+
+| Provider | `account` | `password` | `next` | Note |
+|---|---|---|---|---|
+| Apple | `loc=css:#account_name_text_field` | `loc=css:#password_text_field` | `loc=css:#sign-in` | Form in the `Widget` iframe; the password field exists hidden before "Continue". Never press `#swp` (passkey) |
 - Never copy the account or the file path into issues, commits, reports, `learn`, `journal` or captures.
 - Ego Lite's readiness probe opens its setup window when onboarding is not finished; that is why `ego_not_onboarded` can make a window appear.
 
@@ -113,7 +190,7 @@ Covers developer.apple.com/account, App Store Connect and Apple Account pages. M
 |---|---|
 | Login URL | `https://developer.apple.com/account` (redirects to `idmsa.apple.com/IDMSWebAuth/signin`) · `https://appstoreconnect.apple.com/login` |
 | Frame | The form is in an iframe named `Widget` (url `idmsa.apple.com/appleauth/auth/signin?widgetKey=...`). Use `--frame Widget` on every command |
-| Inputs | `#account_name_text_field`, `#password_text_field` (the password box may stay hidden until "Continue") |
+| Inputs | `#account_name_text_field`, `#password_text_field` (the password box may stay hidden until "Continue"; with Ego Lite see [Two-step forms](#two-step-forms)) |
 | Buttons | `#sign-in` (label "Continue", then "Sign In"), `#swp` (sign in with a passkey — do not press) |
 | Code page | Six `tel` inputs labeled "code digit 1..6" in the UI language. Click box 1, then `web type --frame Widget --keys <code> --delay-ms 120` |
 | After | "Trust this browser?" → `login_policy` `trust_device`. With `ask`, ask the user |

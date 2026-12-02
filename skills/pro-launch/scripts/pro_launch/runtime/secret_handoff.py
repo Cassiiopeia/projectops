@@ -1,6 +1,6 @@
 """Short-lived secret file: hand a stored secret to another tool without putting it in a reply (#1239).
 
-A CLI reply lands in the agent's transcript, so the reply carries only the file path. The consumer reads the file and deletes it.
+A CLI reply lands in the agent's transcript, so the reply carries only the file path. The consumer reads the file and deletes it once the value is in place.
 Files nobody read are removed three ways: by the consumer > by a detached timer after SECRET_FILE_VALID_SECONDS > by the sweep at the next hand-over.
 Location: {state root}/launch/_machine/secret-handoff/<random>.secret (under the user's home, never a shared temp folder).
 """
