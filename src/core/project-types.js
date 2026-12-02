@@ -4,13 +4,15 @@ import { readFileSync } from "node:fs";
 
 // Allowed keys per level. Unknown keys are errors so a typo cannot silently do nothing
 const ENTRY_KEYS = ["id", "label", "description", "detect", "path_search", "version", "axes", "is_app",
-  "launch_kinds", "root_resolver", "deploy_trigger_workflows"];
+  "launch_kinds", "root_resolver", "deploy_trigger_workflows", "setup_wizards"];
 const DETECT_KEYS = ["markers", "package_json", "fallback_only", "extensions", "secondary"];
 const PACKAGE_JSON_KEYS = ["requires_any", "requires_any_prefix", "requires_all", "excludes_any", "excludes_any_prefix"];
 const EXTENSIONS_KEYS = ["patterns", "min_count"];
 const PATH_SEARCH_KEYS = ["files", "require_dir", "exclude_parts", "gradle_settings_root"];
 const VERSION_KEYS = ["format", "build_number", "display", "comment", "example"];
 const AXES_KEYS = ["deploy", "publish"];
+// setup_wizards (optional): wizard id, name, repo-relative page, docs slug, secrets it produces, app-root files it writes
+const SETUP_WIZARD_KEYS = ["id", "label", "web_page", "guide", "secrets", "files"];
 // Type id shape: lowercase words joined by hyphens (also the workflow folder name)
 const TYPE_ID_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
@@ -22,6 +24,23 @@ function unknownKeyProblems(value, allowedKeys, where) {
 
 function isStringList(value) {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+// setup_wizards: absent = none. Each wizard needs every field (strings, string lists for secrets and files)
+function setupWizardProblems(wizards, where) {
+  if (wizards === undefined) return [];
+  if (!Array.isArray(wizards)) return [`${where}: setup_wizards must be a list`];
+  return wizards.flatMap((wizard, index) => {
+    const at = `${where}.setup_wizards[${wizard?.id ?? index}]`;
+    const problems = unknownKeyProblems(wizard, SETUP_WIZARD_KEYS, at);
+    for (const key of ["id", "label", "web_page", "guide"]) {
+      if (typeof wizard?.[key] !== "string" || !wizard[key]) problems.push(`${at}: ${key} is required`);
+    }
+    for (const key of ["secrets", "files"]) {
+      if (!isStringList(wizard?.[key])) problems.push(`${at}: ${key} must be a list of strings`);
+    }
+    return problems;
+  });
 }
 
 /**
@@ -65,6 +84,7 @@ export function validateRegistry(entries) {
     for (const key of ["display", "comment", "example"]) {
       if (entry.version && typeof entry.version[key] !== "string") problems.push(`${where}.version: ${key} is required`);
     }
+    problems.push(...setupWizardProblems(entry.setup_wizards, where));
     problems.push(...unknownKeyProblems(entry.axes, AXES_KEYS, `${where}.axes`));
     if (entry.axes && !(isStringList(entry.axes.deploy) && isStringList(entry.axes.publish))) {
       problems.push(`${where}.axes: deploy and publish must be lists of strings`);
@@ -88,6 +108,13 @@ export const VALID_TYPES = Object.freeze(PROJECT_TYPES.map((type) => type.id));
 
 export function typeById(typeId) {
   return PROJECT_TYPES.find((type) => type.id === typeId);
+}
+
+/**
+ * Setup wizards of the given types, in registry order (setup guide links, store readiness check)
+ */
+export function setupWizardsForTypes(typeIds) {
+  return PROJECT_TYPES.filter((type) => typeIds.includes(type.id)).flatMap((type) => type.setup_wizards ?? []);
 }
 
 /**

@@ -20,6 +20,38 @@ def list_secrets(owner: str, repo: str, pat: str) -> list[dict]:
     ]
 
 
+# Page size of the Actions secret and variable list endpoints (GitHub maximum)
+_NAMES_PAGE_SIZE = 100
+
+
+def _list_names(path: str, collection_key: str, pat: str) -> list[str]:
+    """Paged list endpoint > item names only (values are never requested)"""
+    names: list[str] = []
+    page = 1
+    while True:
+        data = client._request("GET", f"{_API_BASE}{path}?per_page={_NAMES_PAGE_SIZE}&page={page}", None, pat)
+        items = data.get(collection_key, []) if isinstance(data, dict) else []
+        names.extend(item["name"] for item in items if isinstance(item, dict) and item.get("name"))
+        if len(items) < _NAMES_PAGE_SIZE:
+            return names
+        page += 1
+
+
+def list_secret_names(owner: str, repo: str, pat: str) -> list[str]:
+    """Repository Actions secret names (every page)"""
+    return _list_names(f"/repos/{owner}/{repo}/actions/secrets", "secrets", pat)
+
+
+def list_organization_secret_names(owner: str, repo: str, pat: str) -> list[str]:
+    """Organization secret names shared with this repository (GitHubAPIError for personal repos or missing access)"""
+    return _list_names(f"/repos/{owner}/{repo}/actions/organization-secrets", "secrets", pat)
+
+
+def list_variable_names(owner: str, repo: str, pat: str) -> list[str]:
+    """Repository Actions variable names (workflows may fall back to vars.NAME)"""
+    return _list_names(f"/repos/{owner}/{repo}/actions/variables", "variables", pat)
+
+
 def _load_nacl_public():
     """Load PyNaCl. If missing, try installing it once."""
     try:

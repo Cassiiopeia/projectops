@@ -42,6 +42,6 @@ export function runVersion(context, tempDir, targetRoot = ".") {
   copyConfigFolder(tempDir, targetRoot);
   applyLabelStyle(targetRoot, labelStyle);
   ensureGitignore(targetRoot);
-  copySetupGuide(tempDir, targetRoot);
+  copySetupGuide(tempDir, targetRoot, types);
   installAgentGuide(targetRoot, templateVersion);
 }

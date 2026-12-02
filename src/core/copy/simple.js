@@ -139,11 +139,50 @@ export function copyDiscussionTemplates(tempDir, targetRoot = ".") {
   return true;
 }
 
-// Overwrite PROJECTOPS-SETUP-GUIDE.md at the root. Skip if missing.
+// Overwrite PROJECTOPS-SETUP-GUIDE.md at the root, keeping only the type-tagged lines of the repo's types. Skip if missing.
 export const SETUP_GUIDE_NAME = "PROJECTOPS-SETUP-GUIDE.md";
-export function copySetupGuide(tempDir, targetRoot = ".") {
+export function copySetupGuide(tempDir, targetRoot = ".", typeIds = []) {
   const src = join(tempDir, SETUP_GUIDE_NAME);
   if (!exists(src)) return false;
-  copyFileSync(src, join(targetRoot, SETUP_GUIDE_NAME));
+  writeText(join(targetRoot, SETUP_GUIDE_NAME), filterSetupGuideByTypes(readFileSync(src, "utf8"), typeIds));
   return true;
+}
+
+// Section markers: <!-- projectops:<name> --> ... <!-- /projectops:<name> -->, removed whole when no tagged line is kept
+const GUIDE_SECTION_START = /^<!-- projectops:[a-z-]+ -->$/;
+const GUIDE_SECTION_END = /^<!-- \/projectops:[a-z-]+ -->$/;
+const GUIDE_TYPE_TAG = / <!-- type:([a-z0-9-]+) -->$/;
+// Generated block bounds: template-only, meaningless in the installed guide
+const GUIDE_GENERATED_MARKER = /^<!-- (generated: [^>]+|\/generated) -->$/;
+
+/**
+ * Guide text > guide for these types: tagged lines of other types dropped, tags and markers removed,
+ * sections left with no tagged line removed whole
+ */
+export function filterSetupGuideByTypes(text, typeIds = []) {
+  const output = [];
+  let section = null; // { lines, keptTaggedCount } while inside a section
+  for (const line of text.split("\n")) {
+    if (GUIDE_SECTION_START.test(line)) {
+      section = { lines: [], keptTaggedCount: 0 };
+      continue;
+    }
+    if (section && GUIDE_SECTION_END.test(line)) {
+      if (section.keptTaggedCount > 0) output.push(...section.lines);
+      section = null;
+      continue;
+    }
+    if (GUIDE_GENERATED_MARKER.test(line)) continue;
+    const target = section ? section.lines : output;
+    const tag = line.match(GUIDE_TYPE_TAG);
+    if (!tag) {
+      target.push(line);
+      continue;
+    }
+    if (!typeIds.includes(tag[1])) continue;
+    target.push(line.slice(0, tag.index));
+    if (section) section.keptTaggedCount += 1;
+  }
+  if (section) output.push(...section.lines);
+  return output.join("\n");
 }

@@ -39,7 +39,7 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   copyConfigFolder(tempDir, targetRoot);
   applyLabelStyle(targetRoot, labelStyle); // Aligns workflows (QA bot) and label definitions to the same style
   for (const t of types) copyUtilModules(tempDir, t, { force }, targetRoot);
-  copySetupGuide(tempDir, targetRoot);
+  copySetupGuide(tempDir, targetRoot, types);
   installAgentGuide(targetRoot, context.templateVersion);
 
   // Post-install verification — all the more needed in a mode that installs only workflows.

@@ -66,6 +66,15 @@ function renderDetectionRows() {
   });
 }
 
+// Setup guide wizard lines: one per wizard, tagged with its type so the installer keeps only the repo's types
+// (filterSetupGuideByTypes in src/core/copy/simple.js). Links point at the Korean docs because the guide is Korean
+function renderSetupWizardLines() {
+  const lines = PROJECT_TYPES.flatMap((type) => (type.setup_wizards ?? []).map((wizard) =>
+    `- **${wizard.label}**: [${code(wizard.web_page)}](${wizard.web_page}) · ` +
+    `[guide](https://cassiiopeia.github.io/projectops/ko/${wizard.guide}) <!-- type:${type.id} -->`));
+  return `\n${lines.join("\n")}\n`;
+}
+
 // Document > generated blocks it holds (block name > renderer; inline blocks keep surrounding text on the same line)
 const DOCUMENT_BLOCKS = [
   { path: "README.md", blocks: { "types-list": () => renderTypeList(", ") } },
@@ -76,6 +85,7 @@ const DOCUMENT_BLOCKS = [
   { path: "docs/en/version-control.md", blocks: { "version-files": () => renderTable(renderVersionFileRows()) } },
   { path: "docs/VERSION-CONTROL.md", blocks: { "version-files": () => renderTable(renderVersionFileRows()) } },
   { path: "skills/references/project-detection.md", blocks: { detection: () => renderTable(renderDetectionRows()) } },
+  { path: "PROJECTOPS-SETUP-GUIDE.md", blocks: { "setup-wizards": () => renderSetupWizardLines() } },
 ];
 
 // Replace one named block (error if its markers are missing)

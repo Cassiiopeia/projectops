@@ -23,3 +23,9 @@ def app_type_ids() -> tuple[str, ...]:
 def launch_kinds_by_type() -> dict[str, list[str]]:
     """Type id > what pro-launch can start for it (app, web, server)"""
     return {entry["id"]: list(entry["launch_kinds"]) for entry in load_project_types()}
+
+
+def setup_wizards() -> tuple[dict, ...]:
+    """Every type's setup wizards with the owning type added: {project_type, id, label, web_page, guide, secrets, files}"""
+    return tuple({"project_type": entry["id"], **wizard}
+                 for entry in load_project_types() for wizard in entry.get("setup_wizards", []))

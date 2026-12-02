@@ -1,6 +1,6 @@
 # GitHub Actions secret management
 
-> When to read: for requests such as "update the BACKEND_ENV_FILE secret", "change the secret", "upload the env file as a secret", "register an Actions secret" (Korean: "secret 업데이트해줘", "secret 바꿔줘", "환경변수 secret 올려줘", "Actions secret 등록해줘").
+> When to read: for requests such as "is store deploy ready?", "which secrets are missing?", "update the BACKEND_ENV_FILE secret", "change the secret", "upload the env file as a secret", "register an Actions secret" (Korean: "secret 업데이트해줘", "secret 바꿔줘", "환경변수 secret 올려줘", "Actions secret 등록해줘").
 
 Commands have the form `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py secrets <list|set> ...` (SKILL.md "Find the scripts").
 
@@ -38,6 +38,25 @@ Pass the value through the `SECRET_VALUE` environment variable. A multi-line `.e
 ```bash
 SECRET_VALUE="{secret_value}" PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py secrets set {owner} {repo} {secret_name}
 ```
+
+## Store and deploy readiness (read-only)
+
+Answers "can these workflows deploy?" without reading any value: it reads the local checkout's installed workflows and compares them with the repo's registered secret and variable names (plus organization secret names when GitHub shares them).
+
+```bash
+PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py secrets check {owner} {repo} --project-root "{PROJECT_ROOT}"
+```
+
+Output (shortened): `{"ok": true, "verdict": "missing", "summary": "owner/repo: 3 of 9 workflow(s) are missing secrets or files; wizards to run: iOS TestFlight wizard", "workflows": [{"file": "PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml", "status": "missing", "trigger": {"push_branches": ["deploy"]}, "missing_required": [{"secrets": ["APPLE_CERTIFICATE_BASE64"], "wizards": ["flutter-testflight"]}], "missing_files": [{"path": "ios/ExportOptions.plist"}]}], "wizards": [{"id": "flutter-testflight", "web_page": "...", "guide": "https://...", "missing_secrets": [...], "missing_files": [...]}], "project_findings": [...]}`
+
+- `verdict`: `ready` (every workflow has what it needs) · `missing` · `no_workflows` (nothing installed uses secrets).
+- Per workflow: `missing_required` blocks a run; `missing_optional` carries the `reason` it is not required (header says optional, the step skips when empty, a committed file replaces it, or not documented as required). A group with several `secrets`/`variables` is satisfied by any one of them.
+- `wizards`: what to tell the user. Each has the page to open in a browser (`web_page`, repo-relative) and the guide URL, with the secrets and committed files it produces. `unmapped_missing_secrets` are required secrets no wizard produces: ask the user for those values.
+- `project_findings`: repo problems a wizard fixes (for example the Android release build still signed with the debug key).
+- `registered` holds counts only. `null` means GitHub refused that list (personal repos have no organization secrets), not zero.
+- Wizards come from the project type registry (`setup_wizards` in `src/core/project-types.json`); a new wizard is one entry there.
+
+After the user runs a wizard, register its secrets with `secrets set` (never paste values into the chat), commit the files, then run `secrets check` again.
 
 ## Errors
 

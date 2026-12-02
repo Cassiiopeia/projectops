@@ -151,6 +151,25 @@ Projects 상태 동기화 같은 라벨 기반 자동화도 동작하지 않습�
 
 ---
 
+<!-- projectops:setup-wizards -->
+## 📱 스토어·배포 설정 마법사 (스토어 배포를 쓴다면)
+
+스토어 배포 워크플로우는 아래 마법사가 만드는 Secret과 커밋 파일이 있어야 동작합니다.
+마법사 페이지를 브라우저로 열어 단계대로 진행하고, 안내 문서에서 Secret 목록과 문제 해결을 확인하세요.
+
+<!-- generated: project-types:setup-wizards -->
+- **iOS TestFlight wizard**: [`.github/util/flutter/testflight-wizard/testflight-wizard.html`](.github/util/flutter/testflight-wizard/testflight-wizard.html) · [guide](https://cassiiopeia.github.io/projectops/ko/flutter-testflight-wizard) <!-- type:flutter -->
+- **Android Play Store wizard**: [`.github/util/flutter/playstore-wizard/playstore-wizard.html`](.github/util/flutter/playstore-wizard/playstore-wizard.html) · [guide](https://cassiiopeia.github.io/projectops/ko/flutter-playstore-wizard) <!-- type:flutter -->
+- **Firebase App Distribution wizard**: [`.github/util/flutter/firebase-wizard/firebase-wizard.html`](.github/util/flutter/firebase-wizard/firebase-wizard.html) · [guide](https://cassiiopeia.github.io/projectops/ko/flutter-firebase-wizard) <!-- type:flutter -->
+- **Kakao and Google sign-in wizard**: [`.github/util/flutter/oauth-wizard/oauth-wizard.html`](.github/util/flutter/oauth-wizard/oauth-wizard.html) · [guide](https://cassiiopeia.github.io/projectops/ko/flutter-oauth-wizard) <!-- type:flutter -->
+<!-- /generated -->
+
+**빠진 것 확인**: 에이전트에게 "스토어 배포 준비됐는지 확인해줘"라고 하면 `pro-github`의 `secrets check`가
+워크플로우별로 빠진 Secret과 파일, 그것을 만드는 마법사를 알려 줍니다 (Secret 값은 읽지 않습니다).
+
+---
+<!-- /projectops:setup-wizards -->
+
 ## 🛠️ IDE 도구 (Skills) 설치 (선택)
 
 npx projectops로 통합 시 자동 안내되지만, 수동으로도 설치할 수 있습니다.

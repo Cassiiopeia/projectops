@@ -16,6 +16,7 @@ Trigger phrases (English, with the Korean phrases users also type):
 - Add / change / remove labels, add an assignee (라벨 추가/바꿔줘/빼줘, 담당자 추가해줘)
 - `/github`, `/issue`, show my repos, explore the repo list, fetch the README, show {repo name} info, explore org repos (내 레포 보여줘, 레포 목록 탐색해줘, README 가져와줘, {레포명} 정보 봐줘, Org 레포 탐색해줘)
 - Update a secret, register an Actions secret, upload an env-file secret, update BACKEND_ENV_FILE (secret 업데이트해줘, Actions secret 등록해줘, 환경변수 secret 올려줘, BACKEND_ENV_FILE 업데이트)
+- Is store deploy ready, which secrets or files are missing, which wizard do I run
 
 This is a standalone GitHub control skill. It does all issue/PR/repo/Actions/secret work without other skills.
 Other skills (pro-report, pro-changelog-deploy and so on) also call this script.
@@ -53,6 +54,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py <subco
 | Change repo visibility (**`--confirm` only after the user asked in this conversation**) | `update-repo {owner} {repo} --visibility public\|private [--dry-run] [--confirm]` | `references/explore.md` |
 | Delete a repository (**destructive, irreversible; dry run first, `--confirm` only after the user asked**) | `delete-repo {owner} {repo} [--dry-run] [--confirm {owner}/{repo}]` | `references/explore.md` |
 | List · create/update Actions secrets | `secrets list\|set` | `references/secrets.md` |
+| Store and deploy readiness (read-only: workflows' secrets and files vs registered names, wizard per gap) | `secrets check {owner} {repo} [--project-root PATH]` | `references/secrets.md` |
 
 ## Calling the CLI
 

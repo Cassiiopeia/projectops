@@ -29,6 +29,7 @@ from common.github_rest.repository import (  # noqa: F401
 )
 from common.github_rest.actions_secrets import (  # noqa: F401
     list_secrets, _load_nacl_public, _encrypt_secret, set_secret,
+    list_secret_names, list_organization_secret_names, list_variable_names,
 )
 from common.github_rest.pulls import (  # noqa: F401
     list_pulls, update_pull_request, create_pull_request, merge_pull_request,

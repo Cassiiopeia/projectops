@@ -25,6 +25,43 @@
       "PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml",
       "PROJECT-FLUTTER-ANDROID-SELFHOSTED-CICD.yaml",
       "PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml"
+    ],
+    "setup_wizards": [
+      {
+        "id": "flutter-testflight",
+        "label": "iOS TestFlight wizard",
+        "web_page": ".github/util/flutter/testflight-wizard/testflight-wizard.html",
+        "guide": "flutter-testflight-wizard",
+        "secrets": ["APPLE_CERTIFICATE_BASE64", "APPLE_CERTIFICATE_PASSWORD", "APPLE_PROVISIONING_PROFILE_BASE64",
+          "APPLE_EXTENSION_PROVISIONING_PROFILE_BASE64", "IOS_PROVISIONING_PROFILE_NAME", "IOS_BUNDLE_ID",
+          "APP_STORE_CONNECT_API_KEY_ID", "APP_STORE_CONNECT_ISSUER_ID", "APP_STORE_CONNECT_API_KEY_BASE64"],
+        "files": ["ios/ExportOptions.plist", "ios/fastlane/Fastfile"]
+      },
+      {
+        "id": "flutter-playstore",
+        "label": "Android Play Store wizard",
+        "web_page": ".github/util/flutter/playstore-wizard/playstore-wizard.html",
+        "guide": "flutter-playstore-wizard",
+        "secrets": ["RELEASE_KEYSTORE_BASE64", "RELEASE_KEYSTORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD",
+          "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64"],
+        "files": ["android/fastlane/Fastfile.playstore"]
+      },
+      {
+        "id": "flutter-firebase",
+        "label": "Firebase App Distribution wizard",
+        "web_page": ".github/util/flutter/firebase-wizard/firebase-wizard.html",
+        "guide": "flutter-firebase-wizard",
+        "secrets": ["FIREBASE_SERVICE_ACCOUNT_JSON_BASE64", "GOOGLE_SERVICES_JSON"],
+        "files": []
+      },
+      {
+        "id": "flutter-oauth",
+        "label": "Kakao and Google sign-in wizard",
+        "web_page": ".github/util/flutter/oauth-wizard/oauth-wizard.html",
+        "guide": "flutter-oauth-wizard",
+        "secrets": ["GOOGLE_SERVICES_JSON", "GOOGLE_SERVICE_INFO_PLIST"],
+        "files": []
+      }
     ]
   },
   {

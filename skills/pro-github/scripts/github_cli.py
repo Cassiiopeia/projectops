@@ -46,7 +46,7 @@ from common.gh_client import (  # noqa: E402,F401  (handler dependency — tests
     get_user_type, list_repos, get_repo_detail, get_readme, get_languages, list_commits, create_repo,
     update_repo_visibility, delete_repo, list_tree_paths, get_repo_file_text,
     upload_evidence_image, delete_release_asset, is_repo_private, EVIDENCE_TAG,
-    list_secrets, set_secret,
+    list_secrets, set_secret, list_secret_names, list_organization_secret_names, list_variable_names,
     _request, get_run, get_job_log, list_failed_runs, resolve_pr_runs, resolve_branch_runs,
     list_runs, dispatch_workflow, rerun_run, wait_for_run, wait_for_runs, cancel_run,
     ReleaseAssetLimitError,

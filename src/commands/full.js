@@ -88,7 +88,7 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
   step("copy-coderabbit", () => copyCoderabbit(tempDir, { force, enabled: codeReviewCoderabbit }, targetRoot),
     { enabled: codeReviewCoderabbit });
   step("ensure-gitignore", () => ensureGitignore(targetRoot));
-  step("copy-setup-guide", () => copySetupGuide(tempDir, targetRoot));
+  step("copy-setup-guide", () => copySetupGuide(tempDir, targetRoot, types));
   step("install-agent-guide", () => installAgentGuide(targetRoot, templateVersion)); // Tells agents how to check options
 
   // Status label style — the template source is English, so Korean repos rename back after copying is done.
