@@ -22,7 +22,7 @@ TestFlight 마법사는 웹 UI를 통해 iOS 배포에 필요한 설정 파일�
 
 **위치:** `.github/util/flutter/testflight-wizard/`
 
-**버전:** 1.5.0 (정확한 값은 마법사 헤더의 버전 배지 또는 `version.json` 참조)
+**버전:** 1.8.0 (정확한 값은 마법사 헤더의 버전 배지 또는 `version.json` 참조)
 
 **호환성:**
 - Flutter >= 3.0.0
@@ -43,6 +43,7 @@ TestFlight 마법사는 웹 UI를 통해 iOS 배포에 필요한 설정 파일�
 - **Apple Distribution** 인증서 필요
 - Keychain Access 또는 Xcode에서 생성
 - `.p12` 파일로 내보내기
+- 이미 이 Mac 키체인에 쓸 수 있는 인증서가 있으면 새로 만들지 말고 [기존 인증서 재사용](#기존-인증서-재사용-export-certificate)을 쓰세요 (계정당 개수 제한이 작고, 폐기하면 그 인증서를 쓰는 다른 레포 CI가 깨집니다)
 
 ### 3. App ID 등록
 - Identifiers에서 App ID 생성
@@ -127,6 +128,41 @@ python3 .github/util/flutter/testflight-wizard/testflight-wizard.py setup \
 > `--dry-run`은 실제 실행과 **동일한 판단 경로**를 탑니다. 적용 전 점검용으로 신뢰할 수 있습니다.
 >
 > 구 위치인자 형식(`setup PROJECT_PATH BUNDLE_ID TEAM_ID PROFILE_NAME`)도 계속 동작합니다. 이미 복사해 둔 명령어를 고칠 필요는 없습니다.
+
+#### Xcode 서명 설정 범위
+
+`setup`은 `ios/Runner.xcodeproj/project.pbxproj`에서 **Runner 타깃의 Release·Profile 빌드 구성만** 고칩니다.
+구성 블록을 이름으로 찾아 아래 값을 넣고, 끝에 구성별로 바뀐 값(`이전 → 이후`)을 출력합니다.
+
+| 설정 | Release · Profile | Debug |
+|------|-------------------|-------|
+| `CODE_SIGN_STYLE` | `Manual` | 손대지 않음 (자동 서명 유지) |
+| `CODE_SIGN_IDENTITY`, `CODE_SIGN_IDENTITY[sdk=iphoneos*]` | `Apple Distribution` | 손대지 않음 (`iPhone Developer`) |
+| `DEVELOPMENT_TEAM` | 입력한 Team ID | 손대지 않음 |
+| `PROVISIONING_PROFILE_SPECIFIER` | 입력한 프로파일 이름 | 손대지 않음 |
+
+프로젝트 수준 설정, RunnerTests 타깃, 플레이버 구성(`Release-prod` 등)도 그대로 둡니다. 그래서 기기에서 Debug 실행은 계속 자동 서명으로 됩니다.
+번들 ID 변경만은 예전처럼 모든 구성에 적용됩니다.
+
+### 기존 인증서 재사용 (export-certificate)
+
+이 Mac 키체인에 개인키가 있는 Apple Distribution 인증서가 이미 있으면 새로 발급하거나 폐기하지 않고 그대로 씁니다.
+
+```bash
+python3 .github/util/flutter/testflight-wizard/testflight-wizard.py export-certificate
+```
+
+1. `security find-identity -p codesigning -v`로 유효한 Apple Distribution 인증서를 찾아 SHA-1·시리얼·만료일과 함께 보여 줍니다. 만료일로 Apple Developer 인증서 목록과 맞춰 보세요.
+2. 번호로 하나를 고르면 **그 인증서와 개인키만** `.p12`로 내보냅니다. `security export -t identities`처럼 키체인의 모든 인증서를 담지 않습니다. macOS가 개인키 내보내기 허용을 위해 로그인 암호를 물을 수 있습니다.
+3. 비밀번호는 무작위로 만들고, `.p12`와 `<파일>.password.txt` 둘 다 권한 600으로 저장합니다. 비밀번호는 화면에 출력하지 않습니다.
+4. 설정할 Secret(`APPLE_CERTIFICATE_BASE64`, `APPLE_CERTIFICATE_PASSWORD`)과 복사 명령을 출력합니다. 프로비저닝 프로파일도 같은 인증서로 만들어야 합니다.
+
+| 옵션 | 설명 |
+|------|------|
+| `--identity` | 내보낼 인증서의 SHA-1 (`--non-interactive`에서는 필수) |
+| `--output` | 만들 `.p12` 경로 (기본 `~/Downloads/apple_distribution.p12`, 이미 있으면 덮어쓰지 않음) |
+| `--keychain` | 기본 검색 목록 대신 읽을 키체인 파일 |
+| `--dry-run` | 목록과 선택만 하고 파일은 만들지 않음 |
 
 ---
 

@@ -8,10 +8,20 @@
     <script type="application/json" id="versionJson">
 {
   "name": "iOS TestFlight Setup Wizard",
-  "version": "1.7.2",
+  "version": "1.8.0",
   "description": "Setup wizard for deploying a Flutter iOS app to TestFlight",
-  "lastUpdated": "2026-11-19",
+  "lastUpdated": "2026-12-02",
   "changelog": [
+    {
+      "version": "1.8.0",
+      "date": "2026-12-02",
+      "changes": [
+        "setup signs only the Runner target's Release and Profile configurations; Debug keeps automatic signing and the iPhone Developer identity, and project-level settings are left alone (projectops#1337)",
+        "setup prints a per-configuration summary of the build settings it changed",
+        "New export-certificate command reuses an existing Apple Distribution certificate: lists valid identities, exports only the chosen one to a .p12 with a random password (files mode 600) and never creates or revokes certificates (projectops#1337)",
+        "Step 2 shows the reuse command as an alternative to creating a new certificate"
+      ]
+    },
     {
       "version": "1.7.2",
       "date": "2026-11-19",
@@ -520,6 +530,24 @@
                         <span class="text-orange-400 font-bold" data-i18n="step2.checkMissingTitle">If you only see "Apple Development", or nothing</span>
                         <div class="text-slate-400 mt-1" data-i18n="step2.checkMissingBody">You have no distribution certificate. <span class="text-yellow-400">Start from 2-1</span>. (A Development certificate can't distribute.)</div>
                     </div>
+                </div>
+                <!-- Reuse path: exports one existing identity, never creates or revokes -->
+                <div class="mt-3 p-3 bg-slate-800/50 rounded border-l-4 border-blue-500">
+                    <p class="text-xs text-blue-300 font-bold mb-1" data-i18n="step2.reuseTitle">♻️ Reuse an existing certificate (nothing is created or revoked)</p>
+                    <p class="text-[11px] text-slate-400 mb-2" data-i18n="step2.reuseBody">
+                        At the limit, or other repos' CI already depends on a certificate? Run this from the repo root instead of 2-1 to 2-3.
+                        It lists your valid Apple Distribution identities, exports <span class="text-yellow-400">only the one you pick</span>
+                        to <code class="text-slate-300">~/Downloads/apple_distribution.p12</code> with a random password (both files mode 600),
+                        and prints the GitHub Secrets to set.
+                    </p>
+                    <div class="code-block">
+                        <button class="copy-btn absolute top-2 right-2 px-3 py-1 bg-slate-700 hover:bg-slate-600 rounded text-xs text-slate-300 transition" onclick="copyCode(this)" data-i18n="step2.reuseCopy">Copy</button>
+                        <pre>python3 .github/util/flutter/testflight-wizard/testflight-wizard.py export-certificate</pre>
+                    </div>
+                    <p class="text-[10px] text-slate-500 mt-1" data-i18n="step2.reuseNext">
+                        Then upload that .p12 below and paste the content of <code class="text-slate-400">apple_distribution.p12.password.txt</code> as the password.
+                        The profile in step 4 must use this same certificate.
+                    </p>
                 </div>
                 <div class="mt-3 p-3 bg-red-900/30 border border-red-700 rounded">
                     <p class="text-xs text-red-300 font-bold mb-1" data-i18n="step2.limitTitle">⚠️ Limit: at most 3 Apple Distribution certificates per account</p>
@@ -1757,7 +1785,7 @@
                 </ul>
                 <p class="text-sm text-yellow-200 mt-3 mb-1" data-i18n="step8.modifiedFilesTitle">Existing files that change:</p>
                 <ul class="text-xs text-slate-300 list-disc list-inside">
-                    <li><code class="text-slate-400">ios/Runner.xcodeproj/project.pbxproj</code> — Bundle ID, Manual Signing, Team ID</li>
+                    <li data-i18n="step8.filePbxproj"><code class="text-slate-400">ios/Runner.xcodeproj/project.pbxproj</code> — Bundle ID, plus Team ID and Manual Signing on the Runner target's Release and Profile (Debug keeps automatic signing)</li>
                     <li data-i18n="step8.fileInfoPlist"><code class="text-slate-400">ios/Runner/Info.plist</code> — encryption setting (ITSAppUsesNonExemptEncryption)</li>
                     <li data-i18n="step8.fileGitignore"><code class="text-slate-400">ios/.gitignore</code> — adds Gemfile.lock</li>
                 </ul>

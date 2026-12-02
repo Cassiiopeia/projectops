@@ -20,6 +20,7 @@
 #
 # Usage:
 #   python3 testflight-wizard.py setup PROJECT_PATH BUNDLE_ID TEAM_ID PROFILE_NAME [USES_ENCRYPTION]
+#   python3 testflight-wizard.py export-certificate [--identity SHA1] [--output PATH]
 #
 # Examples:
 #   python3 testflight-wizard.py setup /path/to/project com.example.myapp ABC1234DEF "MyApp Distribution"
@@ -29,8 +30,11 @@
 #   - ios/Gemfile                    (Fastlane dependencies)
 #   - ios/fastlane/Fastfile          (TestFlight upload settings) ★ core
 #   - ios/ExportOptions.plist        (IPA export settings) ★ core
-#   - ios/Runner.xcodeproj           (Manual Signing patch) ★ core
+#   - ios/Runner.xcodeproj           (Manual Signing on Runner Release/Profile only) ★ core
 #   - ios/Runner/Info.plist          (encryption setting)
+#
+# export-certificate writes one .p12 and its password file (mode 600) for an existing
+# Apple Distribution identity; it never creates or revokes certificates.
 #
 # Note: a 1:1 Python port of the old bash script (logic/text/exit codes preserved).
 #       sed-based substitutions became string/regex substitutions, and patterns that sed
@@ -38,9 +42,13 @@
 # ===================================================================
 
 import argparse
+import ctypes
+import hashlib
 import os
 import re
+import secrets
 import shutil
+import subprocess
 import sys
 
 # Force UTF-8 so Korean/emoji output does not break on cp949 consoles, etc.
@@ -275,8 +283,13 @@ def show_help():
   - ios/Gemfile                    Fastlane dependencies
   - ios/fastlane/Fastfile          TestFlight upload setup ★
   - ios/ExportOptions.plist        IPA export settings ★
-  - ios/Runner.xcodeproj           Manual Signing patch ★
+  - ios/Runner.xcodeproj           Manual Signing on Runner Release/Profile ★ (Debug untouched)
   - ios/Runner/Info.plist          Encryption setting (ITSAppUsesNonExemptEncryption)
+
+{BLUE}Reuse an existing distribution certificate:{NC}
+  python3 testflight-wizard.py export-certificate [--identity SHA1] [--output PATH] [--keychain PATH]
+  Lists valid Apple Distribution identities, exports only the one you pick to a .p12
+  with a random password (both files mode 600). Nothing is created or revoked.
 """)
 
 
@@ -587,18 +600,233 @@ def update_bundle_id():
     return 0
 
 
-def _replace_profile_specifier(content):
-    """"PROVISIONING_PROFILE_SPECIFIER" = "..."; value updated to PROFILE_NAME."""
-    return re.sub(
-        r'"PROVISIONING_PROFILE_SPECIFIER" = "[^"\n]*";',
-        lambda m: f'"PROVISIONING_PROFILE_SPECIFIER" = "{PROFILE_NAME}";',
-        content,
-    )
+# ===================================================================
+# project.pbxproj signing patch
+# ===================================================================
+# Only the Runner target's distribution configurations get manual signing.
+# Debug and the project-level configurations stay as they are, so on-device
+# debug runs keep automatic signing with the development identity.
+
+# Configurations of the Runner target that CI archives or profiles
+SIGNED_CONFIGURATION_NAMES = ("Release", "Profile")
+RUNNER_TARGET_NAME = "Runner"
+DISTRIBUTION_IDENTITY = "Apple Distribution"
+
+# pbxproj object header: <24 hex id> /* comment */ = {
+_PBX_OBJECT_HEADER = re.compile(r"^[ \t]*([0-9A-Fa-f]{24})(?: /\*.*?\*/)? = \{", re.M)
+# Bare pbxproj values; anything else is written quoted
+_PBX_BARE_VALUE = re.compile(r"^[A-Za-z0-9_$/:.\-]+$")
+_PBX_BARE_KEY = re.compile(r"^[A-Za-z0-9_]+$")
 
 
-# Add DEVELOPMENT_TEAM and Manual Signing to the Xcode project (required for CI builds)
+def _distribution_signing_settings():
+    """Build settings for Release/Profile: (key, value) in pbxproj key order"""
+    return [
+        ("CODE_SIGN_IDENTITY", DISTRIBUTION_IDENTITY),
+        ("CODE_SIGN_IDENTITY[sdk=iphoneos*]", DISTRIBUTION_IDENTITY),
+        ("CODE_SIGN_STYLE", "Manual"),
+        ("DEVELOPMENT_TEAM", TEAM_ID),
+        ("PROVISIONING_PROFILE_SPECIFIER", PROFILE_NAME),
+    ]
+
+
+def _find_matching_brace(content, open_index):
+    """Index of the } closing content[open_index] (skips strings and /* */ comments), -1 if none"""
+    depth = 0
+    index = open_index
+    length = len(content)
+    while index < length:
+        char = content[index]
+        if char == '"':
+            index += 1
+            while index < length and content[index] != '"':
+                index += 2 if content[index] == "\\" else 1
+        elif content.startswith("/*", index):
+            end = content.find("*/", index + 2)
+            if end < 0:
+                return -1
+            index = end + 1
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return index
+        index += 1
+    return -1
+
+
+def _find_pbx_object(content, object_id):
+    """(open brace index, close brace index) of the object with this id, or None"""
+    for match in _PBX_OBJECT_HEADER.finditer(content):
+        if match.group(1) == object_id:
+            open_index = match.end() - 1
+            close_index = _find_matching_brace(content, open_index)
+            return (open_index, close_index) if close_index > 0 else None
+    return None
+
+
+def _find_build_settings_span(content, open_index, close_index):
+    """(open, close) brace indexes of buildSettings inside one object, or None"""
+    match = re.compile(r"\bbuildSettings = \{").search(content, open_index, close_index)
+    if not match:
+        return None
+    settings_open = match.end() - 1
+    settings_close = _find_matching_brace(content, settings_open)
+    return (settings_open, settings_close) if settings_close > 0 else None
+
+
+def _object_attribute(block, key):
+    """Top-level scalar attribute of an object block (buildSettings content excluded)"""
+    settings_match = re.search(r"\bbuildSettings = \{", block)
+    if settings_match:
+        settings_close = _find_matching_brace(block, settings_match.end() - 1)
+        block = block[:settings_match.start()] + block[settings_close + 1:]
+    match = re.search(r"(?:^|[{;\s])" + re.escape(key) + r" = ([^;\n]*);", block)
+    return _unquote_pbx_value(match.group(1)) if match else None
+
+
+def _unquote_pbx_value(raw_value):
+    value = raw_value.strip()
+    if len(value) >= 2 and value.startswith('"') and value.endswith('"'):
+        return re.sub(r"\\(.)", r"\1", value[1:-1])
+    return value
+
+
+def _quote_pbx_value(value):
+    if _PBX_BARE_VALUE.match(value):
+        return value
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _format_pbx_key(key):
+    return key if _PBX_BARE_KEY.match(key) else f'"{key}"'
+
+
+def _find_runner_configurations(content):
+    """Runner target configurations: [(name, object id)] in list order, or None if not found"""
+    configuration_list_id = None
+    for match in _PBX_OBJECT_HEADER.finditer(content):
+        open_index = match.end() - 1
+        close_index = _find_matching_brace(content, open_index)
+        block = content[open_index:close_index + 1]
+        if (_object_attribute(block, "isa") == "PBXNativeTarget"
+                and _object_attribute(block, "name") == RUNNER_TARGET_NAME):
+            configuration_list_id = _object_attribute(block, "buildConfigurationList")
+            break
+    if not configuration_list_id:
+        return None
+
+    configuration_list_id = configuration_list_id.split()[0]
+    span = _find_pbx_object(content, configuration_list_id)
+    if not span:
+        return None
+    list_block = content[span[0]:span[1] + 1]
+    ids_match = re.search(r"buildConfigurations = \((.*?)\);", list_block, re.S)
+    if not ids_match:
+        return None
+
+    configurations = []
+    for configuration_id in re.findall(r"\b([0-9A-Fa-f]{24})\b", ids_match.group(1)):
+        configuration_span = _find_pbx_object(content, configuration_id)
+        if not configuration_span:
+            continue
+        block = content[configuration_span[0]:configuration_span[1] + 1]
+        configurations.append((_object_attribute(block, "name") or "?", configuration_id))
+    return configurations
+
+
+def _set_build_setting(settings_body, key, value):
+    """Set one key inside a buildSettings body > (new body, old value or None if added)"""
+    formatted_line_value = f"{_format_pbx_key(key)} = {_quote_pbx_value(value)};"
+    key_pattern = re.compile(r"^([ \t]*)\"?" + re.escape(key) + r"\"? = (.*);[ \t]*$", re.M)
+    existing = key_pattern.search(settings_body)
+    if existing:
+        old_value = _unquote_pbx_value(existing.group(2))
+        if old_value == value:
+            return settings_body, old_value
+        new_line = existing.group(1) + formatted_line_value
+        return settings_body[:existing.start()] + new_line + settings_body[existing.end():], old_value
+
+    # New key: inserted at its sorted position among the top-level keys (Xcode keeps them sorted)
+    key_lines = list(re.finditer(r'^([ \t]+)(?:"([^"\n]+)"|([^\s=]+)) = ', settings_body, re.M))
+    indent = min((m.group(1) for m in key_lines), key=len) if key_lines else "\t\t\t\t"
+    top_level_lines = [m for m in key_lines if m.group(1) == indent]
+    insert_at = None
+    for line_match in top_level_lines:
+        if (line_match.group(2) or line_match.group(3)) > key:
+            insert_at = line_match.start()
+            break
+    if insert_at is None:
+        insert_at = settings_body.rfind("\n") + 1
+    new_line = f"{indent}{formatted_line_value}\n"
+    return settings_body[:insert_at] + new_line + settings_body[insert_at:], None
+
+
+def _apply_signing_to_configuration(content, configuration_id, settings):
+    """Apply settings to one XCBuildConfiguration > (new content, [(key, old, new)] changed)"""
+    span = _find_pbx_object(content, configuration_id)
+    settings_span = _find_build_settings_span(content, span[0], span[1]) if span else None
+    if not settings_span:
+        return content, None
+    body_start, body_end = settings_span[0] + 1, settings_span[1]
+    settings_body = content[body_start:body_end]
+    changes = []
+    for key, value in settings:
+        settings_body, old_value = _set_build_setting(settings_body, key, value)
+        if old_value != value:
+            changes.append((key, old_value, value))
+    return content[:body_start] + settings_body + content[body_end:], changes
+
+
+def _read_signing_settings(content, configuration_id, keys):
+    """Current values of keys in one configuration's buildSettings: {key: value or None}"""
+    span = _find_pbx_object(content, configuration_id)
+    settings_span = _find_build_settings_span(content, span[0], span[1]) if span else None
+    body = content[settings_span[0] + 1:settings_span[1]] if settings_span else ""
+    values = {}
+    for key in keys:
+        match = re.search(r"^[ \t]*\"?" + re.escape(key) + r"\"? = (.*);[ \t]*$", body, re.M)
+        values[key] = _unquote_pbx_value(match.group(1)) if match else None
+    return values
+
+
+def _print_signing_summary(summary, untouched_names):
+    """Per-configuration summary of changed build settings"""
+    print("")
+    print(f"{CYAN}Signing changes in the {RUNNER_TARGET_NAME} target:{NC}")
+    for configuration_name, changes in summary:
+        if not changes:
+            print(f"  • {configuration_name}: already set, nothing changed")
+            continue
+        print(f"  • {configuration_name}:")
+        for key, old_value, new_value in changes:
+            before = "(not set)" if old_value is None else old_value
+            print(f"      {key}: {before} → {new_value}")
+    for configuration_name in untouched_names:
+        print(f"  • {configuration_name}: unchanged")
+    print("")
+
+
+def _warn_manual_debug_signing(content, configurations):
+    """Hint when Debug already uses manual distribution signing (left as is, but breaks device runs)"""
+    for configuration_name, configuration_id in configurations:
+        if configuration_name != "Debug":
+            continue
+        debug_settings = _read_signing_settings(content, configuration_id, ("CODE_SIGN_STYLE", "CODE_SIGN_IDENTITY"))
+        if debug_settings["CODE_SIGN_STYLE"] == "Manual" or debug_settings["CODE_SIGN_IDENTITY"] == DISTRIBUTION_IDENTITY:
+            print_warning("Debug already uses manual/distribution signing, so on-device debug runs may fail to sign.")
+            print_info("  Xcode → Runner → Signing & Capabilities → Debug → turn on 'Automatically manage signing'")
+
+
+def _restore_pbxproj_backup(pbxproj_path):
+    if path_exists(f"{pbxproj_path}.bak"):
+        move_file(f"{pbxproj_path}.bak", pbxproj_path)
+
+
+# Manual signing on the Runner target's Release/Profile only (required for CI builds)
 def patch_xcode_project():
-    print_step("Setting DEVELOPMENT_TEAM and Manual Signing in the Xcode project...")
+    print_step("Setting manual distribution signing on Runner Release and Profile...")
 
     pbxproj_path = f"{PROJECT_PATH}/ios/Runner.xcodeproj/project.pbxproj"
 
@@ -606,174 +834,385 @@ def patch_xcode_project():
         print_error(f"project.pbxproj not found: {pbxproj_path}")
         return 1
 
-    # Update the Bundle ID first
-    # (in sh, set -e ended the script at once if update_bundle_id failed — handled the same way)
+    # Bundle ID first (stops the script on failure)
     rc = update_bundle_id()
     if rc != 0:
         sys.exit(rc)
 
-    # Create a backup
     backup_file(pbxproj_path)
-    print_info(f"Backup created: {pbxproj_path}.bak")
-
     content = read_text(pbxproj_path)
 
-    # Check whether DEVELOPMENT_TEAM already exists
-    if f"DEVELOPMENT_TEAM = {TEAM_ID}" in content:
-        print_info("DEVELOPMENT_TEAM is already set")
-        # Check CODE_SIGN_STYLE too and add it if needed
-        if "CODE_SIGN_STYLE = Manual" not in content:
-            print_info("Adding CODE_SIGN_STYLE = Manual...")
-            # Change Automatic to Manual or add it
-            if "CODE_SIGN_STYLE = Automatic" in content:
-                content = content.replace("CODE_SIGN_STYLE = Automatic;", "CODE_SIGN_STYLE = Manual;")
-            else:
-                # Add CODE_SIGN_STYLE after the DEVELOPMENT_TEAM line
-                content = content.replace(
-                    f"DEVELOPMENT_TEAM = {TEAM_ID};",
-                    f"DEVELOPMENT_TEAM = {TEAM_ID};\n\t\t\t\tCODE_SIGN_STYLE = Manual;",
-                )
-            print_success("CODE_SIGN_STYLE = Manual set")
-
-        # Update PROVISIONING_PROFILE_SPECIFIER
-        if "PROVISIONING_PROFILE_SPECIFIER" in content:
-            content = _replace_profile_specifier(content)
-            print_success("PROVISIONING_PROFILE_SPECIFIER updated")
-
-        write_text(pbxproj_path, content)
-        remove_file(f"{pbxproj_path}.bak")
-        print_success("Xcode project checked")
-        return 0
-
-    # Replace DEVELOPMENT_TEAM if it exists with a different value
-    if "DEVELOPMENT_TEAM = " in content:
-        print_info("Updating the existing DEVELOPMENT_TEAM value")
-        content = re.sub(r"DEVELOPMENT_TEAM = [^;\n]*;", f"DEVELOPMENT_TEAM = {TEAM_ID};", content)
-        print_success("DEVELOPMENT_TEAM updated")
-
-        # Set CODE_SIGN_STYLE = Manual
-        if "CODE_SIGN_STYLE = Automatic" in content:
-            content = content.replace("CODE_SIGN_STYLE = Automatic;", "CODE_SIGN_STYLE = Manual;")
-            print_success("CODE_SIGN_STYLE = Manual set")
-        elif "CODE_SIGN_STYLE = Manual" not in content:
-            content = content.replace(
-                f"DEVELOPMENT_TEAM = {TEAM_ID};",
-                f"DEVELOPMENT_TEAM = {TEAM_ID};\n\t\t\t\tCODE_SIGN_STYLE = Manual;",
-            )
-            print_success("CODE_SIGN_STYLE = Manual added")
-
-        # Set CODE_SIGN_IDENTITY
-        if 'CODE_SIGN_IDENTITY = "Apple Distribution"' not in content:
-            content = content.replace(
-                "CODE_SIGN_STYLE = Manual;",
-                'CODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";',
-            )
-            print_success("CODE_SIGN_IDENTITY = Apple Distribution added")
-
-        # Set PROVISIONING_PROFILE_SPECIFIER (core!)
-        if "PROVISIONING_PROFILE_SPECIFIER" not in content:
-            content = content.replace(
-                'CODE_SIGN_IDENTITY = "Apple Distribution";',
-                'CODE_SIGN_IDENTITY = "Apple Distribution";\n\t\t\t\t'
-                f'"PROVISIONING_PROFILE_SPECIFIER" = "{PROFILE_NAME}";',
-            )
-            print_success(f"PROVISIONING_PROFILE_SPECIFIER = {PROFILE_NAME} added")
-        else:
-            # Update an existing value
-            content = _replace_profile_specifier(content)
-            print_success("PROVISIONING_PROFILE_SPECIFIER updated")
-
-        # Update the old CODE_SIGN_IDENTITY setting
-        if '"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer"' in content:
-            content = content.replace(
-                '"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer"',
-                '"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution"',
-            )
-            print_success("CODE_SIGN_IDENTITY[sdk=iphoneos*] updated")
-
-        write_text(pbxproj_path, content)
-        remove_file(f"{pbxproj_path}.bak")
-        return 0
-
-    # Add DEVELOPMENT_TEAM to the Runner target's buildSettings
-    # Add after the PRODUCT_BUNDLE_IDENTIFIER line
-    print_info("Adding DEVELOPMENT_TEAM...")
-
-    # Check the Bundle ID exists (update_bundle_id already handled it, so it must exist)
-    if f"PRODUCT_BUNDLE_IDENTIFIER = {BUNDLE_ID};" not in content:
-        print_error("Bundle ID not found in project.pbxproj!")
-        print("")
-        print_error("┌─────────────────────────────────────────────────────────────────┐")
-        print_error(f"│ Bundle ID you entered: {BUNDLE_ID}")
-        print_error("├─────────────────────────────────────────────────────────────────┤")
-        print_error("│ Bundle IDs found in project.pbxproj:")
-        # Print the Bundle IDs that actually exist
-        found_ids = []
-        for line in content.splitlines():
-            if "PRODUCT_BUNDLE_IDENTIFIER = " in line:
-                value = re.sub(r".*= ", "  • ", line)
-                value = re.sub(r";$", "", value)
-                found_ids.append(value)
-        for entry in sorted(set(found_ids)):
-            # sh's `while read line` strips surrounding spaces, so strip the same way
-            print_error(f"│ {entry.strip()}")
-        print_error("└─────────────────────────────────────────────────────────────────┘")
-        print("")
-        print_error("How to fix:")
-        print_info("1. Find the exact Bundle ID in the list above (case-sensitive!)")
-        print_info("2. Run the script again with the correct Bundle ID")
-        print_info(f'   e.g. python3 testflight-wizard.py setup "{PROJECT_PATH}" "exact.bundle.id" "{TEAM_ID}" "{PROFILE_NAME}"')
-        move_file(f"{pbxproj_path}.bak", pbxproj_path)
+    # Locate the Runner target's configurations by name
+    configurations = _find_runner_configurations(content)
+    if not configurations:
+        print_error(f"Could not find the {RUNNER_TARGET_NAME} target's build configurations in project.pbxproj")
+        print_warning("To set it manually:")
+        print_info("  Open Xcode → Runner target → Signing & Capabilities → Release/Profile → Manual, choose the Team and profile")
+        _restore_pbxproj_backup(pbxproj_path)
         return 1
 
-    # Add all Manual Signing settings after the Runner app's Bundle ID line
-    # - DEVELOPMENT_TEAM: Apple team ID
-    # - CODE_SIGN_STYLE: Manual (disables automatic signing)
-    # - CODE_SIGN_IDENTITY: Apple Distribution (distribution certificate)
-    # - PROVISIONING_PROFILE_SPECIFIER: provisioning profile name
-    content = content.replace(
-        f"PRODUCT_BUNDLE_IDENTIFIER = {BUNDLE_ID};",
-        f"PRODUCT_BUNDLE_IDENTIFIER = {BUNDLE_ID};\n"
-        f"\t\t\t\tDEVELOPMENT_TEAM = {TEAM_ID};\n"
-        "\t\t\t\tCODE_SIGN_STYLE = Manual;\n"
-        '\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";\n'
-        f'\t\t\t\t"PROVISIONING_PROFILE_SPECIFIER" = "{PROFILE_NAME}";',
-    )
+    signed = [(name, cid) for name, cid in configurations if name in SIGNED_CONFIGURATION_NAMES]
+    untouched_names = [name for name, _ in configurations if name not in SIGNED_CONFIGURATION_NAMES]
+    if not any(name == "Release" for name, _ in signed):
+        print_error(f"The {RUNNER_TARGET_NAME} target has no Release configuration (found: {', '.join(n for n, _ in configurations)})")
+        _restore_pbxproj_backup(pbxproj_path)
+        return 1
 
-    # Change an old CODE_SIGN_IDENTITY setting to Apple Distribution
-    if '"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer"' in content:
-        content = content.replace(
-            '"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer"',
-            '"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution"',
-        )
-        print_success("CODE_SIGN_IDENTITY[sdk=iphoneos*] updated")
+    # Edit each signed configuration's buildSettings
+    settings = _distribution_signing_settings()
+    summary = []
+    for configuration_name, configuration_id in signed:
+        content, changes = _apply_signing_to_configuration(content, configuration_id, settings)
+        if changes is None:
+            print_error(f"{configuration_name} has no buildSettings block")
+            _restore_pbxproj_backup(pbxproj_path)
+            return 1
+        summary.append((configuration_name, changes))
 
     write_text(pbxproj_path, content)
 
-    # Verify the change
-    if f"DEVELOPMENT_TEAM = {TEAM_ID}" in content and "CODE_SIGN_STYLE = Manual" in content:
-        print_success(f"DEVELOPMENT_TEAM added: {TEAM_ID}")
-        print_success("CODE_SIGN_STYLE = Manual set")
-        remove_file(f"{pbxproj_path}.bak")
-    else:
-        print_error("Failed to add DEVELOPMENT_TEAM or CODE_SIGN_STYLE!")
-        print("")
-        print_error("Debug info:")
-        print_info(f"  • Bundle ID you entered: {BUNDLE_ID}")
-        print_info(f"  • Team ID you entered: {TEAM_ID}")
-        print_info(f"  • project.pbxproj path: {pbxproj_path}")
-        print("")
-        print_error("Possible causes:")
-        print_info("  1. The text replacement failed")
-        print_info("  2. No write permission for the file")
-        print("")
-        print_warning("To set it manually:")
-        print_info("  Open Xcode → Runner target → Signing & Capabilities → choose the Team")
-        move_file(f"{pbxproj_path}.bak", pbxproj_path)
+    # Read back and verify every signed configuration
+    written = read_text(pbxproj_path)
+    expected = dict(settings)
+    for configuration_name, configuration_id in signed:
+        actual = _read_signing_settings(written, configuration_id, expected.keys())
+        mismatched = [key for key, value in expected.items() if actual.get(key) != value]
+        if mismatched:
+            print_error(f"Verification failed for {configuration_name}: {', '.join(mismatched)}")
+            print_info(f"  • project.pbxproj path: {pbxproj_path}")
+            _restore_pbxproj_backup(pbxproj_path)
+            return 1
+
+    remove_file(f"{pbxproj_path}.bak")
+    _print_signing_summary(summary, untouched_names)
+    _warn_manual_debug_signing(written, configurations)
+    if any(name != "Debug" for name in untouched_names):
+        print_warning("Configurations other than Debug, Release and Profile (for example flavors) were left as they are.")
+    print_success("Xcode project configured (manual signing on Release and Profile only)")
+    return 0
+
+
+# ===================================================================
+# Reuse an existing distribution certificate (export-certificate)
+# ===================================================================
+# Exports exactly one Apple Distribution identity (certificate + private key) to a .p12.
+# `security export -t identities` would export every identity in the keychain, so the
+# chosen identity is exported through the Security framework (SecItemExport) instead.
+# This path never creates or revokes certificates on the Apple Developer portal.
+
+DISTRIBUTION_IDENTITY_PREFIXES = ("Apple Distribution:", "iPhone Distribution:")
+DEFAULT_CERTIFICATE_OUTPUT = os.path.join("~", "Downloads", "apple_distribution.p12")
+CERTIFICATE_PASSWORD_SUFFIX = ".password.txt"
+# Random .p12 password length in bytes before URL-safe base64 (32 characters)
+CERTIFICATE_PASSWORD_BYTES = 24
+SECRET_FILE_MODE = 0o600
+# security find-identity row: "  1) <40 hex SHA-1> "Apple Distribution: Name (TEAMID)""
+_FIND_IDENTITY_ROW = re.compile(r'^\s*\d+\)\s+([0-9A-Fa-f]{40})\s+"(.+?)"')
+
+# Security framework constants
+_SEC_FORMAT_PKCS12 = 12              # SecExternalFormat kSecFormatPKCS12
+_SEC_KEY_PARAMS_VERSION = 0          # SEC_KEY_IMPORT_EXPORT_PARAMS_VERSION
+_CF_STRING_ENCODING_UTF8 = 0x08000100
+_ERR_SEC_ITEM_NOT_FOUND = -25300
+
+
+def list_valid_distribution_identities(keychain_path=None):
+    """security find-identity -p codesigning -v > [(sha1, name)] for distribution identities only"""
+    command = ["security", "find-identity", "-p", "codesigning", "-v"]
+    if keychain_path:
+        # security resolves bare names against ~/Library/Keychains, so pass an absolute path
+        command.append(os.path.abspath(os.path.expanduser(keychain_path)))
+    completed = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace")
+    if completed.returncode != 0:
+        raise RuntimeError((completed.stderr or completed.stdout).strip() or "security find-identity failed")
+    identities, seen_sha1 = [], set()
+    for line in (completed.stdout or "").splitlines():
+        match = _FIND_IDENTITY_ROW.match(line)
+        if not match:
+            continue
+        sha1, name = match.group(1).upper(), match.group(2)
+        if name.startswith(DISTRIBUTION_IDENTITY_PREFIXES) and sha1 not in seen_sha1:
+            seen_sha1.add(sha1)
+            identities.append((sha1, name))
+    return identities
+
+
+def describe_certificate(certificate_der):
+    """Certificate DER > (serial, expiry) via openssl, '?' when unreadable"""
+    completed = subprocess.run(
+        ["openssl", "x509", "-inform", "DER", "-noout", "-serial", "-enddate"],
+        input=certificate_der, capture_output=True,
+    )
+    serial, expiry = "?", "?"
+    for line in completed.stdout.decode("utf-8", "replace").splitlines():
+        if line.startswith("serial="):
+            serial = line.split("=", 1)[1].strip()
+        elif line.startswith("notAfter="):
+            expiry = line.split("=", 1)[1].strip()
+    return serial, expiry
+
+
+class _KeyExportParameters(ctypes.Structure):
+    # SecItemImportExportKeyParameters
+    _fields_ = [
+        ("version", ctypes.c_uint32),
+        ("flags", ctypes.c_uint32),
+        ("passphrase", ctypes.c_void_p),
+        ("alertTitle", ctypes.c_void_p),
+        ("alertPrompt", ctypes.c_void_p),
+        ("accessRef", ctypes.c_void_p),
+        ("keyUsage", ctypes.c_void_p),
+        ("keyAttributes", ctypes.c_void_p),
+    ]
+
+
+class _KeychainIdentities:
+    """Keychain identities through the Security framework: SHA-1 lookup, single-identity PKCS#12 export"""
+
+    def __init__(self, keychain_path=None):
+        void_p = ctypes.c_void_p
+        self.core = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        self.security = ctypes.CDLL("/System/Library/Frameworks/Security.framework/Security")
+        core, security = self.core, self.security
+
+        core.CFStringCreateWithCString.restype = void_p
+        core.CFStringCreateWithCString.argtypes = [void_p, ctypes.c_char_p, ctypes.c_uint32]
+        core.CFDictionaryCreate.restype = void_p
+        core.CFDictionaryCreate.argtypes = [void_p, ctypes.POINTER(void_p), ctypes.POINTER(void_p), ctypes.c_long, void_p, void_p]
+        core.CFArrayCreate.restype = void_p
+        core.CFArrayCreate.argtypes = [void_p, ctypes.POINTER(void_p), ctypes.c_long, void_p]
+        core.CFArrayGetCount.restype = ctypes.c_long
+        core.CFArrayGetCount.argtypes = [void_p]
+        core.CFArrayGetValueAtIndex.restype = void_p
+        core.CFArrayGetValueAtIndex.argtypes = [void_p, ctypes.c_long]
+        core.CFDataGetLength.restype = ctypes.c_long
+        core.CFDataGetLength.argtypes = [void_p]
+        core.CFDataGetBytePtr.restype = void_p
+        core.CFDataGetBytePtr.argtypes = [void_p]
+        core.CFRelease.restype = None
+        core.CFRelease.argtypes = [void_p]
+        security.SecItemCopyMatching.restype = ctypes.c_int32
+        security.SecItemCopyMatching.argtypes = [void_p, ctypes.POINTER(void_p)]
+        security.SecIdentityCopyCertificate.restype = ctypes.c_int32
+        security.SecIdentityCopyCertificate.argtypes = [void_p, ctypes.POINTER(void_p)]
+        security.SecCertificateCopyData.restype = void_p
+        security.SecCertificateCopyData.argtypes = [void_p]
+        security.SecKeychainOpen.restype = ctypes.c_int32
+        security.SecKeychainOpen.argtypes = [ctypes.c_char_p, ctypes.POINTER(void_p)]
+        security.SecItemExport.restype = ctypes.c_int32
+        security.SecItemExport.argtypes = [void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(_KeyExportParameters), ctypes.POINTER(void_p)]
+
+        self._owned = []          # CF objects released in close()
+        self.identity_by_sha1 = {}  # SHA-1 (upper hex) -> (SecIdentityRef, certificate DER)
+        self._load_identities(keychain_path)
+
+    def _symbol(self, library, name):
+        return ctypes.c_void_p.in_dll(library, name).value
+
+    def _cf_string(self, text):
+        ref = self.core.CFStringCreateWithCString(None, text.encode("utf-8"), _CF_STRING_ENCODING_UTF8)
+        self._owned.append(ref)
+        return ref
+
+    def _cf_data_bytes(self, data_ref):
+        return ctypes.string_at(self.core.CFDataGetBytePtr(data_ref), self.core.CFDataGetLength(data_ref))
+
+    def _load_identities(self, keychain_path):
+        core, security = self.core, self.security
+        keys = [self._symbol(security, "kSecClass"), self._symbol(security, "kSecMatchLimit"), self._symbol(security, "kSecReturnRef")]
+        values = [self._symbol(security, "kSecClassIdentity"), self._symbol(security, "kSecMatchLimitAll"), self._symbol(core, "kCFBooleanTrue")]
+
+        # Optional keychain file instead of the default search list
+        if keychain_path:
+            keychain_ref = ctypes.c_void_p()
+            absolute_path = os.path.abspath(os.path.expanduser(keychain_path))
+            status = security.SecKeychainOpen(absolute_path.encode("utf-8"), ctypes.byref(keychain_ref))
+            if status != 0:
+                raise RuntimeError(f"SecKeychainOpen failed ({status})")
+            self._owned.append(keychain_ref.value)
+            keychain_values = (ctypes.c_void_p * 1)(keychain_ref.value)
+            array_callbacks = ctypes.addressof(ctypes.c_char.in_dll(core, "kCFTypeArrayCallBacks"))
+            search_list = core.CFArrayCreate(None, keychain_values, 1, array_callbacks)
+            self._owned.append(search_list)
+            keys.append(self._symbol(security, "kSecMatchSearchList"))
+            values.append(search_list)
+
+        key_array = (ctypes.c_void_p * len(keys))(*keys)
+        value_array = (ctypes.c_void_p * len(values))(*values)
+        query = core.CFDictionaryCreate(
+            None, key_array, value_array, len(keys),
+            ctypes.addressof(ctypes.c_char.in_dll(core, "kCFTypeDictionaryKeyCallBacks")),
+            ctypes.addressof(ctypes.c_char.in_dll(core, "kCFTypeDictionaryValueCallBacks")),
+        )
+        self._owned.append(query)
+
+        result = ctypes.c_void_p()
+        status = security.SecItemCopyMatching(query, ctypes.byref(result))
+        if status == _ERR_SEC_ITEM_NOT_FOUND:
+            return
+        if status != 0:
+            raise RuntimeError(f"SecItemCopyMatching failed ({status})")
+        self._owned.append(result.value)
+
+        # Index identities by the SHA-1 of their certificate (same value find-identity prints)
+        for index in range(core.CFArrayGetCount(result.value)):
+            identity_ref = core.CFArrayGetValueAtIndex(result.value, index)
+            certificate_ref = ctypes.c_void_p()
+            if security.SecIdentityCopyCertificate(identity_ref, ctypes.byref(certificate_ref)) != 0:
+                continue
+            self._owned.append(certificate_ref.value)
+            data_ref = security.SecCertificateCopyData(certificate_ref.value)
+            if not data_ref:
+                continue
+            certificate_der = self._cf_data_bytes(data_ref)
+            core.CFRelease(data_ref)
+            sha1 = hashlib.sha1(certificate_der).hexdigest().upper()
+            self.identity_by_sha1.setdefault(sha1, (identity_ref, certificate_der))
+
+    def export_pkcs12(self, sha1, password):
+        """One identity (certificate + private key) > PKCS#12 bytes protected by password"""
+        identity_ref, _ = self.identity_by_sha1[sha1]
+        parameters = _KeyExportParameters()
+        parameters.version = _SEC_KEY_PARAMS_VERSION
+        parameters.passphrase = self._cf_string(password)
+        exported = ctypes.c_void_p()
+        status = self.security.SecItemExport(identity_ref, _SEC_FORMAT_PKCS12, 0, ctypes.byref(parameters), ctypes.byref(exported))
+        if status != 0 or not exported.value:
+            raise RuntimeError(f"SecItemExport failed ({status}); the keychain may have refused the private key export")
+        try:
+            return self._cf_data_bytes(exported.value)
+        finally:
+            self.core.CFRelease(exported.value)
+
+    def close(self):
+        for ref in reversed(self._owned):
+            if ref:
+                self.core.CFRelease(ref)
+        self._owned = []
+
+
+def _write_secret_file(path, data):
+    """New file with mode 600 (refuses to overwrite) — plan only in dry-run"""
+    if DRY_RUN:
+        _dry(f"write: {path} ({len(data)} bytes, mode 600)")
+        return
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, SECRET_FILE_MODE)
+    with os.fdopen(descriptor, "wb") as handle:
+        handle.write(data)
+    os.chmod(path, SECRET_FILE_MODE)
+
+
+def _choose_identity(candidates, requested_sha1, is_interactive):
+    """Candidate list + --identity / prompt > chosen (sha1, name, serial, expiry) or None"""
+    if requested_sha1:
+        wanted = requested_sha1.replace(" ", "").upper()
+        for candidate in candidates:
+            if candidate[0] == wanted:
+                return candidate
+        print_error(f"No valid Apple Distribution identity with SHA-1 {wanted}")
+        return None
+    if not is_interactive:
+        print_error("Several identities may match; pass --identity <SHA-1> in non-interactive mode.")
+        return None
+    while True:
+        answer = input(f"Pick the certificate to reuse [1-{len(candidates)}] (q to quit): ").strip().lower()
+        if answer in ("q", "quit", ""):
+            return None
+        if answer.isdigit() and 1 <= int(answer) <= len(candidates):
+            return candidates[int(answer) - 1]
+        print_warning("Enter one of the numbers above.")
+
+
+def _print_certificate_next_steps(output_path, password_path):
+    print("")
+    print(f"{GREEN}✓ Exported one identity{NC}")
+    print(f"  • .p12 file:      {output_path} (mode 600)")
+    print(f"  • password file:  {password_path} (mode 600)")
+    print("")
+    print(f"{YELLOW}Set these GitHub Secrets:{NC}")
+    print(f"  • APPLE_CERTIFICATE_BASE64    ← base64 -i \"{output_path}\" | pbcopy")
+    print(f"  • APPLE_CERTIFICATE_PASSWORD  ← pbcopy < \"{password_path}\"")
+    print("")
+    print("  The provisioning profile must be signed with this same certificate")
+    print("  (Apple Developer → Profiles → edit → pick the certificate with this expiry).")
+    print("  Never commit these files; delete them after saving the secrets somewhere safe.")
+
+
+def cmd_export_certificate(argv):
+    """Reuse path: list identities > pick one > export only it to .p12 + password file (mode 600)"""
+    global DRY_RUN
+    parser = argparse.ArgumentParser(
+        prog="testflight-wizard.py export-certificate",
+        description="Export one existing Apple Distribution identity to a .p12 (no certificate is created or revoked)",
+    )
+    parser.add_argument("--identity", help="SHA-1 of the identity to export (from security find-identity)")
+    parser.add_argument("--output", default=DEFAULT_CERTIFICATE_OUTPUT, help="Path of the .p12 to create (default: ~/Downloads/apple_distribution.p12)")
+    parser.add_argument("--keychain", help="Keychain file to read instead of the default search list")
+    parser.add_argument("--dry-run", action="store_true", help="List and pick without writing any file")
+    parser.add_argument("--non-interactive", action="store_true", help="Never prompt; requires --identity")
+    options = parser.parse_args(argv)
+    DRY_RUN = options.dry_run
+
+    if sys.platform != "darwin":
+        print_error("export-certificate needs macOS (it reads the login keychain).")
         return 1
 
-    print_success("Xcode project configured (Manual Signing applied)")
-    return 0
+    output_path = os.path.abspath(os.path.expanduser(options.output))
+    password_path = output_path + CERTIFICATE_PASSWORD_SUFFIX
+    for path in (output_path, password_path):
+        if os.path.exists(path):
+            print_error(f"Already exists, not overwriting: {path} (choose another --output)")
+            return 1
+
+    # Valid distribution identities (find-identity) joined with keychain refs (Security framework)
+    print_step("Looking for Apple Distribution identities with a private key...")
+    try:
+        valid_identities = list_valid_distribution_identities(options.keychain)
+        keychain = _KeychainIdentities(options.keychain)
+    except (OSError, RuntimeError) as error:
+        print_error(f"Could not read the keychain: {error}")
+        return 1
+
+    try:
+        candidates = []
+        for sha1, name in valid_identities:
+            if sha1 in keychain.identity_by_sha1:
+                serial, expiry = describe_certificate(keychain.identity_by_sha1[sha1][1])
+                candidates.append((sha1, name, serial, expiry))
+        if not candidates:
+            print_error("No valid Apple Distribution identity with a private key in this keychain.")
+            print_info("Create one with the wizard's certificate step, or import the .p12 from the Mac that made it.")
+            return 1
+
+        for number, (sha1, name, serial, expiry) in enumerate(candidates, 1):
+            print(f"  {number}) {name}")
+            print(f"     SHA-1 {sha1}  serial {serial}  expires {expiry}")
+        print_info("Match the expiry date with the Certificates list on developer.apple.com.")
+
+        chosen = _choose_identity(candidates, options.identity, not options.non_interactive)
+        if not chosen:
+            return 1
+        print_info(f"Exporting only: {chosen[1]} (SHA-1 {chosen[0]})")
+        print_info("macOS may ask for your login password to allow the private key export.")
+        sys.stdout.flush()
+
+        if DRY_RUN:
+            _write_secret_file(output_path, b"")
+            _write_secret_file(password_path, b"")
+            return 0
+
+        password = secrets.token_urlsafe(CERTIFICATE_PASSWORD_BYTES)
+        try:
+            pkcs12_bytes = keychain.export_pkcs12(chosen[0], password)
+        except RuntimeError as error:
+            print_error(str(error))
+            return 1
+        _write_secret_file(output_path, pkcs12_bytes)
+        _write_secret_file(password_path, password.encode("utf-8"))
+        _print_certificate_next_steps(output_path, password_path)
+        return 0
+    finally:
+        keychain.close()
 
 
 # Completion message
@@ -796,14 +1235,14 @@ def print_completion():
     print("  ✅ ios/Gemfile                    (Fastlane dependencies)")
     print("  ✅ ios/fastlane/Fastfile          (TestFlight upload) ★ used directly by the workflow")
     print("  ✅ ios/ExportOptions.plist        (IPA export settings) ★ key file")
-    print("  ✅ ios/Runner.xcodeproj           (Manual Signing patch) ★ key file")
+    print("  ✅ ios/Runner.xcodeproj           (Manual Signing on Release/Profile) ★ key file")
     print("  ✅ ios/Runner/Info.plist          (encryption setting)")
     print("")
     print(f"{CYAN}Configured values:{NC}")
     print(f"  • Bundle ID: {BUNDLE_ID}")
     print(f"  • Team ID: {TEAM_ID}")
     print(f"  • Profile Name: {PROFILE_NAME}")
-    print("  • Code Sign Style: Manual")
+    print("  • Code Sign Style: Manual (Release, Profile) / Debug unchanged")
     print(f"  • Encryption: {encryption_display}")
     print("")
     print(f"{CYAN}Build pipeline:{NC}")
@@ -979,12 +1418,19 @@ def main(argv=None):
         add_help=False,
         help="Create the iOS TestFlight deployment setup (PROJECT_PATH BUNDLE_ID TEAM_ID PROFILE_NAME [USES_ENCRYPTION])",
     )
+    subparsers.add_parser(
+        "export-certificate",
+        add_help=False,
+        help="Export one existing Apple Distribution identity to a .p12 (no create or revoke)",
+    )
 
     # Arguments after setup are passed through positionally, like the old sh.
     # (argparse REMAINDER has a known problem swallowing a leading -h etc., so routing is manual)
     if argv and argv[0] == "setup":
         cmd_setup(argv[1:])
         return
+    if argv and argv[0] == "export-certificate":
+        sys.exit(cmd_export_certificate(argv[1:]))
 
     if argv:
         parser.parse_args(argv)  # -h/--help and unknown argument handling

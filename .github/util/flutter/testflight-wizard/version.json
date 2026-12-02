@@ -1,9 +1,19 @@
 {
   "name": "iOS TestFlight Setup Wizard",
-  "version": "1.7.2",
+  "version": "1.8.0",
   "description": "Setup wizard for deploying a Flutter iOS app to TestFlight",
-  "lastUpdated": "2026-11-19",
+  "lastUpdated": "2026-12-02",
   "changelog": [
+    {
+      "version": "1.8.0",
+      "date": "2026-12-02",
+      "changes": [
+        "setup signs only the Runner target's Release and Profile configurations; Debug keeps automatic signing and the iPhone Developer identity, and project-level settings are left alone (projectops#1337)",
+        "setup prints a per-configuration summary of the build settings it changed",
+        "New export-certificate command reuses an existing Apple Distribution certificate: lists valid identities, exports only the chosen one to a .p12 with a random password (files mode 600) and never creates or revokes certificates (projectops#1337)",
+        "Step 2 shows the reuse command as an alternative to creating a new certificate"
+      ]
+    },
     {
       "version": "1.7.2",
       "date": "2026-11-19",
