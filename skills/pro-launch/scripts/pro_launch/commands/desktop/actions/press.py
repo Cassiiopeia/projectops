@@ -20,7 +20,7 @@ def execute(args) -> int:
         return out({"ok": False, "code": "mutating_blocked", "error": f"{'+'.join([*mods, key])} closes or saves something",
                     "ask_user": f"Pressing {'+'.join([*mods, key])} may close or save something. Shall I?",
                     "next": f"desktop press --key {key} --mods {','.join(mods)} --confirm-mutating"})
-    window, failure = pick_window(be, args.window)
+    window, failure = pick_window(be, args.window, args.window_id)
     if failure:
         return out(failure)
     failure = ensure_front(be, window) or keys_target_refusal(be, window)

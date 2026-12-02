@@ -20,7 +20,7 @@ def read_nodes(args, window: dict | None = None) -> tuple[dict | None, list[dict
     """(window, nodes to show, failure result, seconds read). Reads the given window if window is set."""
     be = args.backend
     if window is None:
-        window, failure = pick_window(be, args.window)
+        window, failure = pick_window(be, args.window, args.window_id)
         if failure:
             return None, None, failure, 0.0
     else:
@@ -63,10 +63,10 @@ def _filter(nodes: list[dict], args, field: str | None, value: str | None) -> li
 
 def _search(args, field, value):
     """(window, nodes, matches, failure, seconds). overlay means the first window with a match — so banners are found even with a dialog open."""
-    if args.window != OVERLAY_QUERY:
+    if args.window != OVERLAY_QUERY or args.window_id is not None:
         window, nodes, failure, elapsed = read_nodes(args)
         return window, nodes, (_filter(nodes, args, field, value) if nodes is not None else []), failure, elapsed
-    windows, failure = windows_to_search(args.backend, args.window)
+    windows, failure = windows_to_search(args.backend, args.window, args.window_id)
     if failure:
         return None, None, [], failure, 0.0
     first = None

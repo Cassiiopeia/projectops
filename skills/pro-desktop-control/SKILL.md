@@ -29,12 +29,17 @@ If that file is missing or answers `scripts_not_found`, find the scripts with th
 
 1. `desktop doctor`. On `desktop_deps_missing`, ask the user, then `desktop setup`. On `unsupported_on_platform`, say that this computer's OS is not supported yet and stop.
    On macOS `permission_missing`, relay `ask_user` and `grant` (desktop.md, section macOS). Only a person can grant it; you cannot do it for your own host.
+   Read `warnings`: a pending permission prompt (`permission_prompts`) — ask the user before Allow; the agent environment (`agent_environment`) —
+   open any terminal for sign-in work with its `recipe` (desktop.md, "Opening a terminal for the user").
 2. `desktop session start --purpose "<issue or task>"`. **Relay `tell_user` to the user as is** — they need to know the keyboard and mouse are in use and that moving the mouse pauses the work.
    On `desktop_busy`, another session holds them: tell the user and wait.
 
 ### Phase 1 — Read, pick, press
 
 1. `desktop windows` → pick the window (`--window "<part of the title>"`). If the window in front is a browser, the page belongs to `web`.
+   On `ambiguous_window`, pick from `candidates` and use `--window-id <window_id>`. For keys into a terminal or chat window, prefer `--window-id`
+   and check `window_id` in the result.
+   Wrap every `osascript` in `timeout 20` — a first-time Automation prompt makes it wait for a person.
    macOS notifications and system dialogs are `overlay` windows: use `--window overlay` (see `../pro-launch/references/desktop.md`, section macOS).
 2. `desktop find --window "<title>" --text "<button text>"` → pick a `ref` from `items`. Use `tree` only when you do not know the text.
 3. `desktop click --ref N` (or `type --ref N ...`). Read `transport` and `screen_changed`:

@@ -10,9 +10,10 @@ from pro_launch.runtime.output import out
 
 def execute(args) -> int:
     be = args.backend
-    if not args.window:
-        return out({"ok": False, "code": "target_required", "error": "Needs --window", "next": "desktop windows"})
-    window, failure = pick_window(be, args.window)
+    if not args.window and args.window_id is None:
+        return out({"ok": False, "code": "target_required", "error": "Needs --window or --window-id",
+                    "next": "desktop windows"})
+    window, failure = pick_window(be, args.window, args.window_id)
     if failure:
         return out(failure)
     failure = ensure_front(be, window)

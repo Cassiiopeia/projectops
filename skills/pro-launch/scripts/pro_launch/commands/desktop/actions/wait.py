@@ -22,14 +22,17 @@ def _matches(be, args, window) -> list[dict]:
     return node_match.find_nodes(listed_nodes(nodes), "text", args.text)[0]
 
 
-def _first_with_text(be, args) -> tuple[dict | None, list[dict]]:
-    """(window with the text, matching nodes). Otherwise the first window and an empty list — (None, []) if there are no windows."""
-    windows, _ = windows_to_search(be, args.window)
+def _first_with_text(be, args) -> tuple[dict | None, list[dict], dict | None]:
+    """(window with the text, matching nodes, ambiguous_window failure). Otherwise the first window and an empty list —
+    (None, []) if there are no windows. A missing window is not a failure here: it may open while waiting."""
+    windows, failure = windows_to_search(be, args.window, args.window_id)
+    if failure and failure.get("code") == "ambiguous_window":
+        return None, [], failure
     for window in windows:
         found = _matches(be, args, window)
         if found:
-            return window, found
-    return (windows[0] if windows else None), []
+            return window, found, None
+    return (windows[0] if windows else None), [], None
 
 
 def execute(args) -> int:
@@ -38,7 +41,7 @@ def execute(args) -> int:
         return out({"ok": False, "code": "target_required", "error": "Needs --text (with or without --gone) or --settle"})
     started = time.monotonic()
     if args.settle:
-        window, failure = pick_window(be, args.window)
+        window, failure = pick_window(be, args.window, args.window_id)
         if failure:
             return out(failure)
         changed, waited = settle(be, window["bounds"], screen_digest(be, window["bounds"]))
@@ -46,7 +49,9 @@ def execute(args) -> int:
                     "summary": "Screen settled", "next": "desktop tree"})
     while time.monotonic() - started < args.timeout:
         # Re-pick each time since windows may open or close (next step window of an installer)
-        window, found = _first_with_text(be, args)
+        window, found, ambiguous = _first_with_text(be, args)
+        if ambiguous:
+            return out(ambiguous)
         # If the window itself closed, the text is gone too (closed banner, installer window)
         if (window is not None or args.gone) and bool(found) != args.gone:
             payload = {"ok": True, "code": "ok", "waited_seconds": round(time.monotonic() - started, 2),

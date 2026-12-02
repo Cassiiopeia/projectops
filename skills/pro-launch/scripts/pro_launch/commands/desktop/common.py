@@ -14,12 +14,14 @@ import desktop_input
 from pro_launch.runtime.context import project_root
 from pro_launch.runtime.creds import cred_field
 from pro_launch.runtime.mutating import is_mutating_label
-from pro_launch.runtime.output import set_target
+from pro_launch.runtime.output import add_response_fields, set_target
 from pro_launch.runtime.shots import finish_shot, shot_target
 
 # --window reserved word: system dialogs and notification banners rather than the front window (macOS)
 OVERLAY_QUERY = "overlay"
 OVERLAY_ORDER = ("dialog", "notification")
+# Most windows listed in ambiguous_window / window_not_found candidates
+MAX_WINDOW_CANDIDATES = 15
 # Kinds excluded from the danger check — notification banners only open
 DESKTOP_NAV_ROLES = {"notification"}
 # Interval (s) after which the screen counts as settled, and max wait (s)
@@ -55,16 +57,30 @@ def deps_missing(key: str, missing: list[str], be=None) -> dict:
 
 
 def target_window(window: dict | None) -> dict | None:
-    """Window this command handles — attaches the harness (guide) matching its title / program name to the response (projectops#1024)."""
+    """Window this command handles — attaches the harness (guide) matching its title / program name to the response,
+    and window_id (the handle) to every result of this call."""
     if window:
         set_target(window=[window.get("title"), window.get("app")], area="desktop")
+        add_response_fields({"window_id": window.get("handle")})
     return window
 
 
-def pick_window(be, query: str | None) -> tuple[dict | None, dict | None]:
-    """--window (part of title, pid, handle, overlay) or the front window. (window, failure result)"""
-    window, failure = _pick_window(be, query)
+def pick_window(be, query: str | None, window_id: int | None = None) -> tuple[dict | None, dict | None]:
+    """--window-id (exact handle) > --window (title, app, pid, handle, overlay) > the front window. (window, failure result)"""
+    if window_id is not None:
+        window, failure = _pick_by_id(be.windows(), window_id)
+    else:
+        window, failure = _pick_window(be, query)
     return target_window(window), failure
+
+
+def _pick_by_id(wins: list[dict], window_id: int) -> tuple[dict | None, dict | None]:
+    hit = next((w for w in wins if w["handle"] == window_id), None)
+    if hit:
+        return hit, None
+    return None, {"ok": False, "code": "window_not_found", "error": f"No window has id {window_id}",
+                  "candidates": [window_candidate(w) for w in wins[:MAX_WINDOW_CANDIDATES]],
+                  "next": "desktop windows  # window ids change when a window closes and reopens"}
 
 
 def _pick_window(be, query: str | None) -> tuple[dict | None, dict | None]:
@@ -80,18 +96,38 @@ def _pick_window(be, query: str | None) -> tuple[dict | None, dict | None]:
         return None, {"ok": False, "code": "window_not_found", "error": "No window is in front",
                       "candidates": [w["title"] for w in wins[:15]],
                       "next": "desktop windows  # then pass --window"}
-    if query.isdigit():
-        n = int(query)
-        hit = next((w for w in wins if n in (w["handle"], w["pid"])), None)
-        if hit:
-            return hit, None
-    lowered = query.lower()
-    hits = [w for w in wins if lowered in w["title"].lower() or lowered == (w.get("app") or "").lower()]
-    if hits:
-        return hits[0], None
+    for hits in _match_tiers(wins, query):
+        if len(hits) == 1:
+            return hits[0], None
+        if hits:
+            return None, ambiguous_window(query, hits)
     return None, {"ok": False, "code": "window_not_found", "error": f"No window matches {query!r}",
                   "candidates": [w["title"] for w in wins[:15]],
                   "next": "desktop windows  # pick a title from candidates"}
+
+
+def _match_tiers(wins: list[dict], query: str) -> list[list[dict]]:
+    """Match tiers, strongest first: handle > pid > exact title > exact app > part of the title.
+    The first tier with any hit decides; several hits in it are ambiguous, never a silent first pick."""
+    lowered = query.lower()
+    number = int(query) if query.isdigit() else None
+    return [[w for w in wins if number is not None and w["handle"] == number],
+            [w for w in wins if number is not None and w["pid"] == number],
+            [w for w in wins if w["title"].lower() == lowered],
+            [w for w in wins if (w.get("app") or "").lower() == lowered],
+            [w for w in wins if lowered in w["title"].lower()]]
+
+
+def window_candidate(w: dict) -> dict:
+    return {"title": w["title"], "app": w.get("app"), "window_id": w["handle"]}
+
+
+def ambiguous_window(query: str, hits: list[dict]) -> dict:
+    """Several windows match --window: list them so the caller picks one by --window-id."""
+    return {"ok": False, "code": "ambiguous_window",
+            "error": f"{len(hits)} windows match {query!r}; nothing was done to any of them",
+            "candidates": [window_candidate(w) for w in hits[:MAX_WINDOW_CANDIDATES]],
+            "next": "repeat the same command with --window-id <window_id from candidates> (instead of --window)"}
 
 
 def ordered_overlays(wins: list[dict]) -> list[dict]:
@@ -107,20 +143,23 @@ def _pick_overlay(wins: list[dict]) -> tuple[dict | None, dict | None]:
                   "next": "desktop windows"}
 
 
-def windows_to_search(be, query: str | None) -> tuple[list[dict], dict | None]:
+def windows_to_search(be, query: str | None, window_id: int | None = None) -> tuple[list[dict], dict | None]:
     """Windows that text-based actions (find, wait) scan. overlay means all — so banners are found even with a dialog open."""
-    if query == OVERLAY_QUERY:
+    if query == OVERLAY_QUERY and window_id is None:
         found = ordered_overlays(be.windows())
         if found:
             target_window(found[0])
         return (found, None) if found else ([], _pick_overlay([])[1])
-    window, failure = pick_window(be, query)
+    window, failure = pick_window(be, query, window_id)
     return ([window] if window else []), failure
 
 
 def public_window(w: dict) -> dict:
-    return {k: w[k] for k in ("handle", "pid", "app", "title", "bounds", "foreground", "minimized", "elevated",
-                              "overlay", "overlay_kind") if k in w}
+    shown = {k: w[k] for k in ("handle", "pid", "app", "title", "bounds", "foreground", "minimized", "elevated",
+                               "overlay", "overlay_kind") if k in w}
+    # window_id is the handle under the name --window-id takes
+    shown["window_id"] = w.get("handle")
+    return shown
 
 
 def listed_nodes(nodes: list[dict]) -> list[dict]:

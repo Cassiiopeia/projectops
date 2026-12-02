@@ -15,18 +15,20 @@ desktop app settings. Pages inside a browser stay with `web` (it reads the DOM, 
 - [The input session](#the-input-session)
 - [What is blocked until the user approves](#what-is-blocked-until-the-user-approves)
 - [What only a person can do](#what-only-a-person-can-do)
+- [Picking the window](#picking-the-window)
 - [Reading cheaply](#reading-cheaply)
 - [Setup](#setup)
-- [macOS](#macos) — permissions, system windows (`overlay`), hidden buttons, banners, keys, browsers
+- [macOS](#macos) — permissions, system windows (`overlay`), permission prompts and `osascript`, hidden buttons, banners, keys, browsers
+- [Opening a terminal for the user](#opening-a-terminal-for-the-user)
 - [Failure code → next action](#failure-code--next-action)
 - [Common pitfalls](#common-pitfalls)
 
 ## Commands
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py desktop doctor                      # packages · security prompt · input session
+{PYTHON} {SCRIPTS}/launch_cli.py desktop doctor                      # packages · permissions · permission prompts · agent environment · input session
 {PYTHON} {SCRIPTS}/launch_cli.py desktop session start --purpose "#985 installer"   # tell the user: keyboard and mouse in use
-{PYTHON} {SCRIPTS}/launch_cli.py desktop windows                     # titles for --window
+{PYTHON} {SCRIPTS}/launch_cli.py desktop windows                     # titles for --window, window_id for --window-id
 {PYTHON} {SCRIPTS}/launch_cli.py desktop find --window "Setup" --text "Next"   # candidates with ref · mutating
 {PYTHON} {SCRIPTS}/launch_cli.py desktop click --ref 3 --shot after_next      # transport: invoke (no mouse) or mouse
 {PYTHON} {SCRIPTS}/launch_cli.py desktop type --ref 2 --cred <name>           # password fields only via --cred / --text-env
@@ -102,6 +104,16 @@ because it throws work away.
 | The window runs as administrator and this session does not (Windows blocks the input) | `elevated_window` | ask the user to press it |
 | A password field | `secret_requires_cred` for plain `--text` | use `--cred <name>` or `--text-env VAR`; never paste the value into the command |
 
+## Picking the window
+
+`--window <text>` is matched in tiers, strongest first: handle, pid, **exact title**, **exact app name**, then part of a title.
+The first tier with a hit decides. One hit is used; **several hits return `ambiguous_window`** with `candidates`
+(`title`, `app`, `window_id`) and nothing is read or pressed. Repeat the command with `--window-id <window_id>`.
+`--window-id` is the exact handle from `desktop windows` (`window_id`) and wins over `--window`.
+
+Every result that picked a window carries `window_id`. Before keys go into a terminal or chat window, check it is the one you meant —
+two windows of the same app often share a word in their titles (a session name, a folder).
+
 ## Reading cheaply
 
 - Start with `find --text "<what you want>"`. `tree` lists everything up to 150 elements and says `truncated` when there is more.
@@ -131,6 +143,13 @@ System Settings → Privacy & Security → Accessibility **and** Screen & System
 `desktop windows` lists them with `overlay: true` and `overlay_kind: "dialog" | "notification"`. Name them with `--window overlay`:
 `find` and `wait` search every overlay (dialogs first, then Notification Center); `tree` and `shot` take the first one.
 
+**Permission prompts and `osascript`**: the first `osascript` that controls another app (`tell application "Terminal"`) opens a system
+prompt "<host app> wants to control <app>" and **`osascript` waits until someone answers it** (minutes, then error -1712).
+- Always wrap it: `timeout 20 osascript -e '...'`. On a timeout, run `desktop doctor`.
+- `desktop doctor` lists such prompts in `checks` → `permission_prompts` (`prompts`: `window_id`, `app`, `text`) with `next`.
+  Allowing gives the host app lasting control of that app: **ask the user before Allow**, and never press Don't Allow on your own either
+  (macOS remembers it). While the prompt is up, other windows cannot come to the front (`focus_failed`).
+
 **Hidden buttons**: a banner's Close · Show · Allow · Don't Allow appear in `named_actions` without hovering. Press one with
 `click --ref N --action "<name>"`. The decision uses the action name only — the banner body is content, and opening a banner is not blocked.
 
@@ -156,6 +175,22 @@ If the page belongs to a `pro-launch web` session, use `web` instead.
 The full recipe (web sign-in, the alert in old and new wording, Allow, the code window, split code boxes, failure branches) is in
 [`web-sign-in.md` → Apple](web-sign-in.md#apple). Ask the user before Allow; approve only the sign-in this session just started.
 
+## Opening a terminal for the user
+
+A terminal the agent opens inherits the agent's environment. `CLAUDE_CONFIG_DIR` selects the agent's account profile, so a `/login`
+there signs in the wrong profile, and `CLAUDE_CODE_CHILD_SESSION` turns off transcript saving. Strip the agent's variables and let the
+user's shell set its own again:
+
+```bash
+env -u CLAUDE_CONFIG_DIR -u CLAUDE_CODE_CHILD_SESSION -u CLAUDECODE -u PASEO_HOME ... zsh -ic '<command or alias>'
+timeout 20 osascript -e 'tell application "Terminal" to do script "env -u CLAUDE_CONFIG_DIR ... zsh -ic <alias>"'
+```
+
+- The names to strip are every variable starting with one of `AGENT_ENV_PREFIXES` (`CLAUDE_`, `CLAUDECODE`, `PASEO_`, `CODEX_`) in
+  `scripts/pro_launch/runtime/agent_env.py` — that list is the single source.
+- `desktop doctor` warns (`checks` → `agent_environment`) when `CLAUDE_CONFIG_DIR` or `CLAUDE_CODE_CHILD_SESSION` is set, and its `recipe`
+  is the full command with this environment's names filled in. Use it before any account or sign-in work in a terminal.
+
 ## Failure code → next action
 
 | code | Next action |
@@ -167,6 +202,7 @@ The full recipe (web sign-in, the alert in old and new wording, Allow, the code 
 | `needs_user` · `screen_locked` · `elevated_window` | UAC / sign-in prompt · locked screen · an administrator window. Only a person can answer — relay `ask_user` |
 | `secure_prompt_not_keychain` | `--allow-keychain-prompt` was set but the prompt is not a keychain-access prompt (`secure_prompt`: `admin_auth` · `login_window` · `lock_screen` · `unknown`, plus `reason`). Person only — relay `ask_user` |
 | `mutating_blocked` | Relay `ask_user`; after approval, the `next` command |
+| `ambiguous_window` | Several windows match `--window`; nothing was done. Pick the intended one from `candidates` and repeat with `--window-id <window_id>` |
 | `not_found` · `window_not_found` · `ref_stale` | Pick from `candidates` · the screen changed since `find` — `find` again |
 | `secret_requires_cred` | Password field, or any text for an approved keychain prompt: `--cred <name>` or `--text-env VAR` |
 | `tree_unavailable` | `desktop shot`, read it, `click --at x,y --confirm-mutating` after asking |

@@ -9,7 +9,11 @@ from pro_launch.runtime.shots import add_shot_args
 def _window(p) -> None:
     p.add_argument("--window", default=None,
                    help="Window to use: part of the title, pid, handle, or 'overlay' for a system dialog / "
-                        "notification (default: the window in front)")
+                        "notification (default: the window in front). Exact title or app wins over part of a title; "
+                        "several matches give ambiguous_window with candidates")
+    p.add_argument("--window-id", type=int, default=None,
+                   help="Exact window by its window_id (handle) from desktop windows or ambiguous_window candidates; "
+                        "wins over --window")
 
 
 def _root(p) -> None:

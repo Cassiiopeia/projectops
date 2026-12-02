@@ -18,7 +18,7 @@ def _click_at(be, args) -> int:
     if not at:
         return out({"ok": False, "code": "bad_ratio",
                     "error": "--at is a 0-1 ratio inside the window (e.g. 0.5,0.8). Pixels are not accepted"})
-    window, failure = pick_window(be, args.window)
+    window, failure = pick_window(be, args.window, args.window_id)
     if failure:
         return out(failure)
     failure = ensure_front(be, window)
@@ -29,7 +29,7 @@ def _click_at(be, args) -> int:
         return out({"ok": False, "code": "mutating_blocked", "reason": "unknown_target",
                     "error": "A ratio click cannot tell what it presses",
                     "ask_user": "I need to click a spot I cannot read as a button. Shall I click it?",
-                    "next": f"desktop click --at {args.at} --window \"{window['title'][:40]}\" --confirm-mutating"})
+                    "next": f"desktop click --at {args.at} --window-id {window['handle']} --confirm-mutating"})
     region = window["bounds"]
     before = before_digest(be, region)
     x, y = desktop_input.ratio_point(region, *at)

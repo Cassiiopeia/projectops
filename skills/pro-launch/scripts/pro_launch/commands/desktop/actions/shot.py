@@ -24,7 +24,7 @@ def execute(args) -> int:
         return out({"ok": False, "code": "bad_region", "error": "--region is x1,y1,x2,y2 in screen pixels"})
     window = None
     if region is None and not args.screen:
-        window, failure = pick_window(be, args.window)
+        window, failure = pick_window(be, args.window, args.window_id)
         if failure:
             return out(failure)
         region = window["bounds"]

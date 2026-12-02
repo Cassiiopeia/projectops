@@ -107,6 +107,7 @@
     "skills/pro-launch/references/web.md": 2,
     "skills/pro-launch/scripts/desktop_backends/macos_nodes.py": 3,
     "skills/pro-launch/scripts/harness_store.py": 1,
+    "skills/pro-launch/scripts/pro_launch/commands/desktop/actions/doctor.py": 1,
     "skills/pro-launch/scripts/pro_launch/runtime/mutating.py": 2,
     "skills/pro-oss-consult/SKILL.md": 3,
     "skills/pro-oss-consult/references/remediation.md": 1,
