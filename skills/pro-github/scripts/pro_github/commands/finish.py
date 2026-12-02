@@ -1,4 +1,4 @@
-"""finish-issue: swap the status label and close in one command. Reports how far it got even if a step fails (#941).
+"""finish-issue: swap the status label and close in one command. Reports how far it got even if a step fails.
 
 With --outcome done it first checks the report comment and result evidence (common/evidence.py, per-repo level)."""
 from __future__ import annotations
