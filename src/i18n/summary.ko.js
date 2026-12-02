@@ -75,6 +75,7 @@ export default {
   "done.todo.pat1": "없어도 릴리스는 정상 동작합니다. 등록하면 릴리스 후 후속 워크플로우가",
   "done.todo.pat2": "더 확실하게 이어지고, 브랜치 보호 규칙이 있어도 자동 머지가 가능합니다.",
   "done.todo.branchReady": "{branch} 브랜치 준비 완료: 마법사가 확인 및 생성했습니다 (추가 작업 불필요)",
+  "done.todo.branchIsDefault": "개발은 기본 브랜치 {branch}에서 합니다: 따로 만들 개발 브랜치가 없습니다",
   "done.todo.branch": "{branch} 브랜치 생성 (아직 없다면)",
   "done.todo.branchCreated": "{branch} 브랜치를 {base}에서 만들고 origin에 push했습니다 (--create-development-branch)",
   "done.todo.branchExists": "{branch} 브랜치가 이미 있어 아무것도 바꾸지 않았습니다 (--create-development-branch)",

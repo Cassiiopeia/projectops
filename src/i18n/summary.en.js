@@ -75,6 +75,7 @@ export default {
   "done.todo.pat1": "Releases work without it. Registering it makes follow-up workflows run more reliably",
   "done.todo.pat2": "and allows automerge even with branch protection rules.",
   "done.todo.branchReady": "Branch {branch} is ready: the wizard checked and created it (nothing to do)",
+  "done.todo.branchIsDefault": "Development happens on the default branch {branch}: there is no separate development branch to create",
   "done.todo.branch": "Create the {branch} branch (if it does not exist yet)",
   "done.todo.branchCreated": "Branch {branch} was created from {base} and pushed to origin (--create-development-branch)",
   "done.todo.branchExists": "Branch {branch} already exists: nothing was changed (--create-development-branch)",

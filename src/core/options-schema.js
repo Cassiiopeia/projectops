@@ -205,8 +205,8 @@ export const FLAG_DETAILS = {
     example: "npx projectops --mode workflows --force --type node --publish npm",
   },
   "--deploy-trigger-branch": {
-    when: "Only if deploys must run from a branch other than the default branch (for example develop > main > deploy).",
-    effect: "Writes metadata.template.options.deploy_trigger_branch and rewrites main to that branch in the deploy workflows only: push trigger, checkout ref, git pull, branch check. Version bump, README version, release notes and issue closing keep following the default branch. Written in every mode, including workflows. The branch is NOT created by this flag; if it is missing on origin, the run summary says so. The interactive wizard asks this right after the development branch.",
+    when: "Only if deploys must run from a branch other than the default branch (for example develop > main > deploy, or main > deploy with --deploy-branch main).",
+    effect: "Writes metadata.template.options.deploy_trigger_branch and rewrites main to that branch in the deploy workflows only: push trigger, checkout ref, git pull, branch check. Version bump, README version, release notes and issue closing keep following the default branch, except with no separate development branch (--deploy-branch equal to the default branch): then the release PR base, the direct-push version guard and the README version move to this branch too, so releases are PRs from the default branch into it. Written in every mode, including workflows. The branch is NOT created by this flag; if it is missing on origin, the run summary says so. The interactive wizard asks this right after the development branch.",
     omitted: "The deploy workflows follow the default branch, unchanged.",
     example: "npx projectops --mode workflows --force --deploy-trigger-branch deploy",
   },

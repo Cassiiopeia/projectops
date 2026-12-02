@@ -13,7 +13,7 @@ from common.project_types import app_type_ids
 
 # Workflow file name keywords that lead straight to app store review (case-insensitive substring match).
 # For a new store or platform, adding a keyword here extends detection (no change to SKILL.md or decision logic).
-_STORE_WORKFLOW_KEYWORDS = ("PLAYSTORE", "TESTFLIGHT", "APPSTORE", "APP-STORE")
+STORE_WORKFLOW_KEYWORDS = ("PLAYSTORE", "TESTFLIGHT", "APPSTORE", "APP-STORE")
 # Project types with a strong app (store release) nature: registry is_app
 _APP_PROJECT_TYPES = app_type_ids()
 # Hints that count as app review signals
@@ -50,7 +50,7 @@ def _scan_store_workflows(project_root: Path) -> list[str]:
     try:
         for entry in sorted(os.listdir(wf_dir)):
             upper = entry.upper()
-            if any(kw in upper for kw in _STORE_WORKFLOW_KEYWORDS):
+            if any(kw in upper for kw in STORE_WORKFLOW_KEYWORDS):
                 found.append(entry)
     except OSError:
         return []

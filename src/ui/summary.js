@@ -286,6 +286,9 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
     err(`     → ${branchResult.manualCommand}`);
   } else if (deployBranchReady) {
     err(`  2️⃣  ✅ ${t("done.todo.branchReady", { branch: deployBranchName })}`);
+  } else if (ctx?.defaultBranch && deployBranchName === ctx.defaultBranch) {
+    // Development on the default branch: it exists already, so there is nothing to create
+    err(`  2️⃣  ✅ ${t("done.todo.branchIsDefault", { branch: deployBranchName })}`);
   } else {
     err(`  2️⃣  ${t("done.todo.branch", { branch: deployBranchName })}`);
     err(`     → git checkout -b ${deployBranchName} && git push -u origin ${deployBranchName}`);

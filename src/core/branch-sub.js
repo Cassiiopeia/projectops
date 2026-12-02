@@ -11,6 +11,8 @@
 //   5) deploy trigger: deploy workflow files only, main > deployTriggerBranch (DEPLOY_TRIGGER_WORKFLOWS below)
 //   6) branch check in deploy scripts: [ "$BRANCH" == "main" ] (REACT-CICD allowed-branch check)
 //   7) CI minutes saver: with ciMinutesSaver, ci-minutes-sub.js (before branch substitution, on the raw template)
+//   8) release landing: development = default branch + deploy trigger branch (main > deploy layout), release workflow
+//      files only (RELEASE_LANDING_WORKFLOWS below), main and the default-branch checkout expression > deployTriggerBranch
 
 import { substituteCiMinutesSaver } from "./ci-minutes-sub.js";
 import { deployTriggerWorkflows } from "./project-types.js";
@@ -50,6 +52,30 @@ function subDeployTrigger(s, trigger) {
   return s;
 }
 
+// Workflows that act on a finished release (release PR base, direct-push version guard, README version).
+// With no development branch, releases are PRs from the default branch into the deploy trigger branch, so the deploy
+// branch takes the place main has in the standard layout. Issue closing stays on the default branch (work lands there).
+export const RELEASE_LANDING_WORKFLOWS = new Set([
+  "PROJECT-COMMON-RELEASE-CHANGELOG.yaml",
+  "PROJECT-COMMON-VERSION-CONTROL.yaml",
+  "PROJECT-COMMON-README-VERSION-UPDATE.yaml",
+]);
+
+// Release landing substitution: deploy trigger patterns + the checkout/push target that reads the repo default branch
+function subReleaseLanding(s, trigger) {
+  s = subDeployTrigger(s, trigger);
+  s = s.replace(/\$\{\{\s*github\.event\.repository\.default_branch \|\| 'main'\s*\}\}/g, trigger);
+  return s;
+}
+
+// main > deploy layout: no separate development branch, and deploys run from their own branch
+export function isDefaultToDeployLayout(branches) {
+  const db = branches?.defaultBranch || "main";
+  const dev = branches?.deployBranch || "develop";
+  const trigger = branches?.deployTriggerBranch || "";
+  return Boolean(trigger) && dev === db && trigger !== db;
+}
+
 // Returns content with the branch settings (+ CI minutes saver) applied. Unchanged when branches is unset or standard.
 // Two-stage placeholder substitution prevents value collisions (e.g. in a repo whose default branch is develop, the main→develop
 // result would otherwise be caught again by the following develop→X substitution).
@@ -66,6 +92,7 @@ export function substituteBranches(content, branches = null, filename = "") {
   const T_TRIGGER = "__PJOPS_TRIGGER__";
   // main in deploy workflows goes to the deploy trigger branch, not the default branch (moved out to a placeholder first)
   if (trigger && DEPLOY_TRIGGER_WORKFLOWS.has(filename)) s = subDeployTrigger(s, T_TRIGGER);
+  else if (isDefaultToDeployLayout(branches) && RELEASE_LANDING_WORKFLOWS.has(filename)) s = subReleaseLanding(s, T_TRIGGER);
   if (dev !== "develop") s = subDeploy(s, T_DEV);
   if (db !== "main") s = subDefault(s, T_DB);
   return s.replaceAll(T_TRIGGER, trigger).replaceAll(T_DEV, dev).replaceAll(T_DB, db);

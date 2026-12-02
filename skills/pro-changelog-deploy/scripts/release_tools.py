@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 
 from common.emit import emit
+from deploy_workflows import does_release_workflow_target, list_deploy_push_workflows
 from release_language import BUILT_IN_HEADINGS, load_headings, resolve_notes_language
 
 NOTES_MARKER = "Summary by CodeRabbit"
@@ -124,56 +125,79 @@ def has_workflow_triggered_by_branch(project_root: Path, branch: str) -> bool:
 def detect_release_shape(project_root: Path, branches: dict, check: dict) -> dict:
     """Release layout: standard (development > default) | deploy_branch (default > deploy, #970) | three_tier (development > default > deploy, #1114)
 
-    Deploy-branch layout if the development branch is not on origin and origin/deploy exists.
-    Three tiers if the development branch exists and the deploy branch is on origin too. Otherwise standard
+    Deploy-branch layout if there is no separate development branch (not on origin, or the same as the default branch)
+    and the deploy branch is on origin. Three tiers if a separate development branch exists and the deploy branch is on origin too.
     Deploy branch: deploy_trigger_branch, else deploy only when a workflow is triggered by it (a leftover deploy branch is not a tier)
     """
-    is_deploy_branch_shape = (not check.get("head_exists")
-                              and branches["head"] != DEPLOY_BRANCH_NAME
-                              and _ref_exists(project_root, f"origin/{DEPLOY_BRANCH_NAME}"))
-    if is_deploy_branch_shape:
-        return _deploy_branch_shape(branches)
     configured_trigger = read_deploy_trigger_branch(project_root)
     trigger = configured_trigger or DEPLOY_BRANCH_NAME
+    is_development_on_default = branches["head"] == branches["base"]
+    is_deploy_branch_shape = (trigger not in (branches["head"], branches["base"])
+                              and (not check.get("head_exists") or is_development_on_default)
+                              and _ref_exists(project_root, f"origin/{trigger}"))
+    if is_deploy_branch_shape:
+        return _deploy_branch_shape(project_root, branches, trigger)
     is_trigger_in_use = configured_trigger is not None or has_workflow_triggered_by_branch(project_root, trigger)
     is_three_tier_shape = (check.get("head_exists")
                            and is_trigger_in_use
                            and trigger not in (branches["head"], branches["base"])
                            and _ref_exists(project_root, f"origin/{trigger}"))
     if is_three_tier_shape:
-        return _three_tier_shape(branches, trigger)
+        return _three_tier_shape(project_root, branches, trigger)
     return {"release_shape": "standard"}
 
 
-def _deploy_branch_shape(branches: dict) -> dict:
+def _deploy_push_facts(project_root: Path, deploy_branch: str) -> dict:
+    """What a push to the deploy branch runs (installed workflows) + whether the release PR into it automerges"""
+    workflows = list_deploy_push_workflows(project_root, deploy_branch)
+    return {
+        "deploy_push_workflows": workflows,
+        "deploy_push_summary": (f"a push to {deploy_branch} runs {len(workflows)} workflow(s): "
+                                + ", ".join(w["file"] for w in workflows)) if workflows else
+                               f"no installed workflow runs on a push to {deploy_branch} (deploys need a manual run)",
+    }
+
+
+def _deploy_branch_shape(project_root: Path, branches: dict, deploy_branch: str) -> dict:
     # Development happens on the default branch; the release PR is default > deploy
-    head = branches["base"] if branches["base"] != DEPLOY_BRANCH_NAME else "main"
+    head = branches["base"] if branches["base"] != deploy_branch else "main"
+    is_automerge = does_release_workflow_target(project_root, deploy_branch) is True
+    merge_step = (f"Step 7: deploy-status --pr N --base {deploy_branch} (the installed release workflow targets "
+                  f"{deploy_branch}, so it automerges as usual)" if is_automerge else
+                  f"Step 7: deploy-status --pr N --base {deploy_branch} (no release workflow targets {deploy_branch}, "
+                  "so no automerge: manual_merge_needed tells you to merge)")
     return {
         "release_shape": "deploy_branch",
-        "release_branches": {"head": head, "base": DEPLOY_BRANCH_NAME},
+        "release_branches": {"head": head, "base": deploy_branch},
+        "release_automerge": is_automerge,
+        **_deploy_push_facts(project_root, deploy_branch),
         "release_steps": [
-            f"follow the deploy mode steps as written with HEAD_BRANCH={head}, BASE_BRANCH={DEPLOY_BRANCH_NAME} "
-            f"(do not use the missing {branches['head']} as head)",
-            f"Step 1-1: sync-base --head {head} --base {DEPLOY_BRANCH_NAME}",
-            f"Step 6: create-pr ... {head} {DEPLOY_BRANCH_NAME} (release notes in the body)",
-            f"Step 7: deploy-status --pr N --base {DEPLOY_BRANCH_NAME} (this shape has no automerge: manual_merge_needed tells you to merge)",
+            f"follow the deploy mode steps as written with HEAD_BRANCH={head}, BASE_BRANCH={deploy_branch} "
+            f"(do not use {branches['head']} as a separate head)",
+            f"Step 1-1: sync-base --head {head} --base {deploy_branch}",
+            f"Step 6: create-pr ... {head} {deploy_branch} (release notes in the body)",
+            merge_step,
+            "the merge pushes to the deploy branch: tell the user which deploy_push_workflows will run "
+            "(store ones upload in store_only mode unless the repo variable says otherwise)",
             "confirm the pair once with the user (without version.yml, record it in the per-repo config)",
         ],
     }
 
 
-def _three_tier_shape(branches: dict, trigger: str) -> dict:
+def _three_tier_shape(project_root: Path, branches: dict, trigger: str) -> dict:
     # The release PR (version finalize, notes) stays development > default; deploying runs separately as default > deploy branch
     head, base = branches["head"], branches["base"]
     return {
         "release_shape": "three_tier",
         "release_branches": {"head": head, "base": base},
         "promote_branches": {"head": base, "base": trigger},
+        **_deploy_push_facts(project_root, trigger),
         "release_steps": [
             f"run the normal deploy steps with HEAD_BRANCH={head}, BASE_BRANCH={base}: this release PR finalizes the version and notes, it does not deploy",
             f"after it merges, the deploy workflows run only when {base} reaches {trigger}: "
             f"create-pr ... {base} {trigger} (no release workflow runs on it, so it never automerges: merge it after the user confirms)",
-            f"ask the user before promoting {base} > {trigger}; app store repos need an explicit deploy request",
+            f"ask the user before promoting {base} > {trigger}; app store repos need an explicit deploy request "
+            "(deploy_push_workflows lists what that push runs)",
         ],
     }
 
