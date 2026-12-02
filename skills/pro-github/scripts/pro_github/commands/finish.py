@@ -1,11 +1,13 @@
-"""finish-issue: swap the status label and close in one command. Reports how far it got even if a step fails (#941)."""
+"""finish-issue: swap the status label and close in one command. Reports how far it got even if a step fails (#941).
+
+With --outcome done it first checks the report comment and result evidence (common/evidence.py, per-repo level)."""
 from __future__ import annotations
 
-import urllib.error
-
 from common.emit import emit
+from common.evidence import EVIDENCE_LEVELS, LEVEL_BLOCK, LEVEL_OFF, LEVEL_WARN, read_evidence_settings
 from common.gh_client import STATUS_LABEL_NAMES, GitHubAPIError
 from common.report_comment import REPORT_COMMENT_MARKER
+from pro_github.issue_evidence import EVIDENCE_HINT, LOOKUP_ERRORS, check_bodies, load_repo_evidence_settings
 from pro_github.registry import Command
 from pro_github.responses import missing_pat
 
@@ -26,6 +28,17 @@ def cmd_finish_issue(args, api) -> int:
         return missing_pat()
     status_label, close_reason = _OUTCOMES[args.outcome]
     steps: list[dict] = []
+
+    # Completion review before any change (done only): evidence level block refuses while labels are untouched
+    review = _review_completion(args, api, pat) if args.outcome == "done" else None
+    if review and review["is_blocked"]:
+        return emit({
+            "ok": False, "code": "evidence_missing", "steps": steps, "failed_steps": [],
+            "evidence_found": [], "evidence": review["evidence"], "warnings": review["warnings"],
+            "summary": f"#{args.number} not closed: no result evidence on the issue (evidence level block)",
+            "next": f"{EVIDENCE_HINT}, then run finish-issue again",
+        })
+
     try:
         current = api.get_issue_labels(args.owner, args.repo, args.number, pat)
     except GitHubAPIError as e:
@@ -52,17 +65,19 @@ def cmd_finish_issue(args, api) -> int:
             steps.append({"step": "close", "ok": False, "code": f"github_api_{e.status_code}", "detail": str(e)})
 
     failed = [step["step"] for step in steps if not step["ok"]]
-    # Closing without a report kept happening (40 closed in one batch) — warn, do not block
-    warnings = _report_warnings(args, api, pat) if args.outcome == "done" else []
+    warnings = review["warnings"] if review else []
     return emit({
         "ok": not failed,
         "code": "finished" if not failed else "finished_partial",
         "steps": steps,
         "failed_steps": failed,
         "warnings": warnings,
+        "evidence_found": review["evidence"]["evidence_found"] if review else None,
+        "evidence": review["evidence"] if review else None,
         "summary": (f"#{args.number} finish: " + " > ".join(f"{s['step']} {'ok' if s['ok'] else 'failed'}" for s in steps)),
         "next": (f"retry only the failed steps: {', '.join(failed)} (run finish-issue again or close-issue)" if failed
-                 else "if the report is missing, write it with pro-report and post it as a comment on this issue" if warnings else None),
+                 else "add what the warnings name (report with pro-report, result evidence as a comment) on this issue"
+                 if warnings else None),
     })
 
 
@@ -72,16 +87,33 @@ def is_report_comment(body: str) -> bool:
     return REPORT_COMMENT_MARKER in body or all(heading in body for heading in _REPORT_TEMPLATE_HEADINGS)
 
 
-def _report_warnings(args, api, pat: str) -> list[str]:
-    """One warning line if there is no report comment. A failed comment lookup is also a warning (completion still proceeds)"""
+def _review_completion(args, api, pat: str) -> dict:
+    """Report and evidence check for --outcome done > {is_blocked, evidence, warnings}
+
+    Report missing: warning only. Evidence missing: warning (warn), refusal (block), not checked (off).
+    A failed lookup leaves the check undecided: warning, never a refusal
+    """
+    settings = (read_evidence_settings(None, LEVEL_OFF) if args.evidence_level == LEVEL_OFF
+                else load_repo_evidence_settings(api, args.owner, args.repo, pat, args.evidence_level))
+    warnings = list(settings["warnings"])
     try:
         comments = api.get_issue_comments(args.owner, args.repo, args.number, pat)
-    except (GitHubAPIError, urllib.error.URLError, TimeoutError, ConnectionError) as error:
-        return [f"could not check for a report comment: {error}"]
-    if any(is_report_comment(comment.get("body", "")) for comment in comments):
-        return []
-    return [f"#{args.number} has no report comment (heuristic: the marker {REPORT_COMMENT_MARKER} or the '## 개요' + '## 변경 사항' headings). "
-            f"Check that a report was posted with pro-report"]
+        issue_body = api.get_issue(args.owner, args.repo, args.number, pat).get("body") if settings["level"] != LEVEL_OFF else ""
+    except LOOKUP_ERRORS as error:
+        warnings.append(f"could not read the issue and its comments to check the report and evidence: {error}")
+        evidence = {"level": settings["level"], "kinds_checked": settings["kinds"], "evidence_found": [],
+                    "is_missing": None, "origin": settings["origin"]}
+        return {"is_blocked": False, "evidence": evidence, "warnings": warnings}
+
+    comment_bodies = [comment.get("body", "") for comment in comments]
+    if not any(is_report_comment(body) for body in comment_bodies):
+        warnings.append(f"#{args.number} has no report comment (heuristic: the marker {REPORT_COMMENT_MARKER} or the "
+                        f"'## 개요' + '## 변경 사항' headings). Check that a report was posted with pro-report")
+    evidence = dict(check_bodies([issue_body or ""] + comment_bodies, settings), origin=settings["origin"])
+    if evidence["is_missing"] and settings["level"] == LEVEL_WARN:
+        warnings.append(f"#{args.number} has no result evidence (checked: {', '.join(settings['kinds'])}): {EVIDENCE_HINT}")
+    return {"is_blocked": bool(evidence["is_missing"]) and settings["level"] == LEVEL_BLOCK,
+            "evidence": evidence, "warnings": warnings}
 
 
 def _configure_finish_issue(parser) -> None:
@@ -90,9 +122,11 @@ def _configure_finish_issue(parser) -> None:
     parser.add_argument("number", type=int)
     parser.add_argument("--outcome", choices=sorted(_OUTCOMES), default="done",
                         help="done: status: done + close / cancelled: status: cancelled + close / in-progress: label only")
+    parser.add_argument("--evidence-level", choices=EVIDENCE_LEVELS, default=None,
+                        help="override the repo evidence level (version.yml metadata.template.options.evidence) for this run")
 
 
 COMMANDS = [
-    Command(name="finish-issue", help="replace the status label and close in one step (reports partial success per step)",
+    Command(name="finish-issue", help="replace the status label and close in one step; done also checks the report and result evidence",
             run=cmd_finish_issue, configure=_configure_finish_issue),
 ]

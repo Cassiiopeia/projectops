@@ -18,14 +18,14 @@ from common.github_rest.labels import (  # noqa: F401
     list_labels, get_issue_labels, add_issue_labels, remove_issue_label, set_issue_labels,
 )
 from common.github_rest.issues import (  # noqa: F401
-    create_issue, update_issue, get_issue, get_issue_comments, list_issues, search_issues,
+    create_issue, update_issue, get_issue, get_issue_comments, list_issues, list_closed_issues, search_issues,
     add_assignees, remove_assignees,
     add_comment, update_comment, delete_comment,
 )
 from common.github_rest.repository import (  # noqa: F401
     get_user_type, list_repos, get_repo_detail, get_readme, get_languages, list_commits,
     get_authenticated_login, create_repo, update_repo_visibility, delete_repo, list_tree_paths,
-    is_repo_private,
+    is_repo_private, get_repo_file_text,
 )
 from common.github_rest.actions_secrets import (  # noqa: F401
     list_secrets, _load_nacl_public, _encrypt_secret, set_secret,

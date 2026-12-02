@@ -29,9 +29,30 @@ Keep the first line `<!-- projectops:report -->` exactly as is: `finish-issue` d
 ## Key implementation
 [Core logic and approach]
 
+## Evidence
+[Required. What a reader needs to see the result without asking: uploaded captures of the final state,
+ workflow run links, a short log excerpt, or a test table with a result column. One line per item saying what it proves.]
+[When there is genuinely nothing to show, write one line instead of leaving the section out:]
+Evidence: none — [one-line reason]
+
 ## Caveats
 [Notable points, future improvements]
 ```
+
+### The Evidence section
+
+`pro-github finish-issue` reads this section (and every other comment) and reports what it found in `evidence_found`.
+It counts the kinds in `scripts/common/evidence.py`: an image, a GitHub Actions run link, a fenced log block of 3+ lines
+under this heading, a markdown table with a result column, or the `Evidence: none — <reason>` line.
+In a Korean report write the heading `## 증거` and the none line as `증거 없음: <이유>`; both forms are recognized.
+
+| Change type | Evidence that fits |
+|---|---|
+| UI or app change | Capture or recording of the final state (before and after when it helps) |
+| Deploy or release | The workflow run link plus a capture or response showing the live result |
+| Backend or API | Log excerpt, or the request and response |
+| Workflow or CI | The run link of a passing run |
+| Docs or config only | The diff link or the command output that proves it; otherwise `Evidence: none — <reason>` |
 
 ## Is a flowchart needed?
 

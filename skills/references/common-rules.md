@@ -47,6 +47,17 @@ Korean one next to it.
   `add-labels` only adds, so `status: todo` stays and the issue ends up with two states.
 - If `finish-issue` fails only some steps, redo only the steps listed in `failed_steps` (use `set-labels` only when you pass the full list read with `get-issue`, with just the status label swapped).
 - The completion recipe is in `pro-github/SKILL.md` §"Completing an issue". `pro-report` follows it after posting the report.
+- **Done means the result evidence is on the issue**, and the report explains that evidence. `finish-issue --outcome done` looks for it in the body and comments (kinds in `scripts/common/evidence.py`). The repo's `version.yml` `metadata.template.options.evidence.level` decides what happens without it: `warn` (default) warns and closes, `block` refuses with `evidence_missing`, `off` skips. When nothing can be shown, the report says so in one line: `Evidence: none — <reason>`.
+
+| Change type | Acceptable evidence |
+|---|---|
+| UI or app change | Capture or recording of the final state |
+| Deploy or release | Workflow run link plus a capture or response showing the live result |
+| Backend or API | Log excerpt, or request and response |
+| Workflow or CI | Run link of a passing run |
+| Docs or config only | Diff link or the command output that proves it |
+
+  How to pick, mask and upload: `evidence-attach.md`.
 - The release workflow (`close_on_release`) also closes issues with the done label, but it skips issues that are already closed, so closing first does not conflict.
 - **`close_on_release` does not close cancelled issues** (it only targets the done label). So the agent closes cancelled issues itself with `finish-issue --outcome cancelled`.
 

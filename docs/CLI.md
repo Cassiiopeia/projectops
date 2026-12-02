@@ -164,6 +164,7 @@ npx projectops --intent library
 | `metadata.template.options.changelog.base_url` | string |  | by hand | Only for provider ollama. |
 | `metadata.template.options.test_build_notes` | map |  | by hand | Tester notes of Firebase App Distribution and TestFlight test builds: sections (build, issue, changes; order kept) and max_changes (default 20). |
 | `metadata.template.options.knowledge` | map |  | by hand | Knowledge capture switch for the pro-brain skill: enabled, path (default knowledge/), capture (issue-end \| session-end \| merge \| manual), capture_events (report, issue-done, session-end, merge, deploy, manual), capture_runner (agent \| existing-ci \| server), capture_source (source id), optional claude_md, schema, repo_notes (false = notes go only to brains), sync_branch, team_brain (mcp_name, optional mcp_url, contact, write: sync \| direct; never a token) or none, legacy brain_mcp, note_dir, template, rules, check, skip. Shared with everyone who clones the repo; personal destinations live in the user config. |
+| `metadata.template.options.evidence` | map |  | by hand | Result evidence check when an issue is finished as done: level (warn \| block \| off, default warn) and kinds (image, run_link, log_excerpt, test_table, no_evidence_reason; default all). |
 
 <!-- /generated -->
 

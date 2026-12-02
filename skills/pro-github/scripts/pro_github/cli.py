@@ -5,14 +5,14 @@ import functools
 
 from common.cli_parser import JSONArgumentParser
 from pro_github.commands import (
-    actions, actions_secrets, api_call, assignees, comments, conventions, finish, images, issues, labels, pulls,
+    actions, actions_secrets, api_call, assignees, comments, conventions, evidence_gaps, finish, images, issues, labels, pulls,
     repository, repository_admin,
 )
 from pro_github.registry import Command
 
 # Order shown in help and the invalid choice list. Commands not listed here follow by name
 HELP_ORDER = (
-    "get-issue", "get-issues", "create-issue", "list-issues", "update-issue", "close-issue", "reopen-issue", "finish-issue",
+    "get-issue", "get-issues", "create-issue", "list-issues", "update-issue", "close-issue", "reopen-issue", "finish-issue", "evidence-gaps",
     "add-comment", "list-comments", "edit-comment", "delete-comment",
     "list-labels", "add-labels", "remove-label", "set-labels", "add-assignees", "remove-assignees",
     "create-pr", "list-prs", "update-pr", "get-pr", "add-pr-comment", "close-pr", "reopen-pr", "merge-pr",
@@ -20,7 +20,7 @@ HELP_ORDER = (
     "explore", "create-repo", "update-repo", "delete-repo", "upload-image", "delete-image", "secrets", "actions", "api",
 )
 
-_MODULES = (issues, finish, comments, labels, assignees, pulls, conventions, repository, repository_admin, images,
+_MODULES = (issues, finish, evidence_gaps, comments, labels, assignees, pulls, conventions, repository, repository_admin, images,
             actions_secrets, actions, api_call)
 
 

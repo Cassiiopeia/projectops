@@ -2,7 +2,7 @@
 """github_cli — CLI for the github skill.
 
 Calls the GitHub API directly.
-Subcommands: get-issue, get-issues, update-issue, create-pr, list-prs,
+Subcommands: get-issue, get-issues, update-issue, finish-issue, evidence-gaps, create-pr, list-prs,
            update-pr, search-issues, add-comment, explore, secrets
 
 Usage:
@@ -36,7 +36,7 @@ from pro_github.commands.actions import read_numeric_argument as _actions_int  #
 from pro_github.registry import Dependencies  # noqa: E402
 from common.gh_client import (  # noqa: E402,F401  (handler dependency — tests swap these module attributes)
     GitHubAPIError, PyNaClMissingError,
-    get_issue, get_issue_comments, update_issue, create_issue, list_issues,
+    get_issue, get_issue_comments, update_issue, create_issue, list_issues, list_closed_issues,
     add_comment, update_comment, delete_comment,
     list_labels, get_issue_labels, add_issue_labels, remove_issue_label, set_issue_labels,
     add_assignees, remove_assignees,
@@ -44,7 +44,7 @@ from common.gh_client import (  # noqa: E402,F401  (handler dependency — tests
     get_pull_detail, merge_pull_request, get_branch_head,
     search_issues,
     get_user_type, list_repos, get_repo_detail, get_readme, get_languages, list_commits, create_repo,
-    update_repo_visibility, delete_repo, list_tree_paths,
+    update_repo_visibility, delete_repo, list_tree_paths, get_repo_file_text,
     upload_evidence_image, delete_release_asset, is_repo_private, EVIDENCE_TAG,
     list_secrets, set_secret,
     _request, get_run, get_job_log, list_failed_runs, resolve_pr_runs, resolve_branch_runs,

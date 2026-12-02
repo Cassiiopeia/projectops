@@ -155,3 +155,19 @@ def list_tree_paths(owner: str, repo: str, ref: str, pat: str) -> tuple[list[str
     data = client._request("GET", f"{_API_BASE}/repos/{owner}/{repo}/git/trees/{ref}?recursive=1", None, pat)
     paths = [item["path"] for item in data.get("tree", []) if item.get("type") == "blob"]
     return paths, bool(data.get("truncated"))
+
+
+def get_repo_file_text(owner: str, repo: str, path: str, pat: str) -> str | None:
+    """Text of one file on the default branch (contents API, base64 decoded). None when the file does not exist"""
+    try:
+        data = client._request("GET", f"{_API_BASE}/repos/{owner}/{repo}/contents/{path}", None, pat)
+    except GitHubAPIError as e:
+        if e.status_code == 404:
+            return None
+        raise
+    content = data.get("content") if isinstance(data, dict) else None
+    if not content:
+        return None
+    if data.get("encoding") == "base64":
+        return base64.b64decode(content).decode("utf-8-sig", "replace")
+    return content

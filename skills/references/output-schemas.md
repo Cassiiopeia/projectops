@@ -21,7 +21,8 @@ A `bad_args` response contains `usage` (how to use that subcommand) and `did_you
 | `github_cli list-comments` | `comments[].{id,url,author,body,created_at}` — pass `id` to `edit-comment` / `delete-comment` |
 | `github_cli list-labels` | `labels[]` (list of name strings) |
 | `github_cli set-labels` | `labels[]` (after replacement), `removed[]` (labels removed), `warning` (non-status labels were removed) |
-| `github_cli finish-issue` | `steps[].{step,ok}`, `failed_steps[]`, `warnings[]` (no report comment, and so on) |
+| `github_cli finish-issue` | `steps[].{step,ok}`, `failed_steps[]`, `warnings[]` (no report comment, no result evidence, and so on), `evidence_found[]`, `evidence.{level,kinds_checked,is_missing}`; refusal `code: evidence_missing` |
+| `github_cli evidence-gaps` | `gaps[].{number,title,url,closed_at}`, `checked`, `with_evidence`, `level`, `kinds_checked[]` |
 | `github_cli create-branch-name` | `branch`, `issue_number` |
 | `github_cli upload-image` | `markdown`, `tag` (the evidence release actually used), `images[].{name,url,asset_id,renderable,tag,file}` (`file` is the absolute path of the uploaded local file), top-level `url` when there is 1 |
 | `github_cli list-prs` | `prs[].{number,title,url,state,head,base,merged_at}` |

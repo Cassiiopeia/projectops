@@ -62,7 +62,7 @@ The output root can change with team settings, so do not hard-code `docs/project
 - **Short and clear**: make the approach easy to understand
 - **Visualize the flow**: draw a mermaid flowchart when there are multiple steps, branches or state transitions (`references/output-template.md`)
 - **Sensitive data**: apply the masking rules in `../references/sensitive-info.md`
-- **Evidence by default**: attach captures, E2E results and key log lines without being asked, after checking them (`../references/evidence-attach.md`)
+- **Evidence by default**: attach captures, E2E results and key log lines without being asked, after checking them (`../references/evidence-attach.md`). The `## Evidence` section is required; when there is nothing to show it holds one line, `Evidence: none — <reason>`
 
 **Never include**: meta information such as `**Author**:` / `**Date**:` / `## Author info` · wording like `Claude`, `AI`, `auto-generated` · unneeded reviewer or approver info.
 
@@ -91,6 +91,18 @@ Check only the changed file names with `git status`, then pick the files related
 ### Step 2: Read the files directly (only if not in the conversation)
 
 Read the changed files directly with Read. No extra git diff calls are needed.
+
+### Step 2.5: Collect the evidence (before writing)
+
+The report's `## Evidence` section shows what you saw while verifying. Gather it before writing:
+
+1. **List the capture paths from this session**: paths returned by tool results (`pro-launch` captures, `pro-ui-design` captures, `pro-agent-test` evidence), image paths in messages (`[Image: source: <path>]`), workflow run URLs, and the commands whose output proved the result.
+2. **Pick** one item per claim, final state only (`../references/evidence-attach.md` §What goes where). Skip near-duplicates.
+3. **Run the masking check** from `../references/evidence-attach.md` §Check every item before posting: open every image and read every log excerpt, mask with `launch_cli.py mask` / `redact`, then look at the masked copy.
+4. **Upload** the masked images with pro-github `upload-image` and paste the returned markdown into `## Evidence`. Put run links and short log excerpts there too.
+5. If nothing fits (for example, a wording-only change), write `Evidence: none — <reason>` in one line.
+
+If the repo sets `version.yml` `metadata.template.options.evidence.level: block`, `finish-issue` in Step 7 refuses to close an issue with no evidence (`code: evidence_missing`).
 
 ### Step 3: Decide whether a flowchart is needed → Step 4: Write the report
 
@@ -135,6 +147,7 @@ Legacy policy only (no `capture_events`): if `version.yml` has `metadata.templat
 Once the report comment is posted, finish the issue. Follow the "Finish an issue" recipe in the `pro-github` SKILL.md exactly; do not define a separate procedure here.
 
 - **If the work is done**: pro-github `finish-issue {owner} {repo} {number}`. It changes only the status label to `status: done` (`작업완료`) and closes the issue (other labels such as `type:` and `area:` stay).
+  It also reports `evidence_found`. On a warning about missing evidence, or `code: evidence_missing`, add the evidence as a comment (Step 2.5) and run it again
   Do not use `set-labels {…} "status: done"` instead. `set-labels` **replaces all labels**, so every other label is removed
 - **If work remains** (follow-up commits, waiting for verification after deploy, or the user said "not yet"): **skip** this step and keep `status: in progress`. State what remains in the completion message
 - If the repo `CLAUDE.md` sets a different rule, follow it

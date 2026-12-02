@@ -259,6 +259,35 @@ def list_issues(
 
 
 
+def list_closed_issues(owner: str, repo: str, pat: str, since: str | None = None, limit: int = 30) -> list[dict]:
+    """Closed issues, most recently updated first (pull requests excluded), with body and comment count.
+
+    since: ISO date; GitHub filters by update time, so issues closed before it are dropped here by closed_at.
+    limit: maximum number of issues returned (pages followed until reached).
+    """
+    per_page = 100 if limit > 50 else max(limit, 1)
+    query = f"state=closed&sort=updated&direction=desc&per_page={per_page}"
+    if since:
+        query += "&since=" + urllib.parse.quote(since)
+    found: list[dict] = []
+    page = 1
+    while len(found) < limit:
+        items = client._request("GET", f"{_API_BASE}/repos/{owner}/{repo}/issues?{query}&page={page}", None, pat)
+        for item in items:
+            if "pull_request" in item or (since and (item.get("closed_at") or "") < since):
+                continue
+            found.append({
+                "number": item["number"], "title": item["title"], "url": item["html_url"],
+                "state_reason": item.get("state_reason"), "closed_at": item.get("closed_at"),
+                "labels": [label["name"] for label in item.get("labels", [])],
+                "body": item.get("body") or "", "comments_count": item.get("comments", 0),
+            })
+        if len(items) < per_page:
+            break
+        page += 1
+    return found[:limit]
+
+
 def search_issues(
     owner: str, repo: str, keyword: str, pat: str, per_page: int = 5,
 ) -> list[dict]:
