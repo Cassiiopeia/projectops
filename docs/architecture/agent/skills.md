@@ -10,7 +10,8 @@ The `scripts/` (common, etc.) that skill CLIs import are copied alongside into `
 So unless `skills/*/tests/`, `scripts/tests/` and `conftest.py` are filtered out, our tests pile up on other people's computers.
 `SKIP_IN_COPY` and `TEST_PATH` in `src/core/ide/skills-copy.js`, shared by both adapters, block them.
 Maintainer-only files at the top of `scripts/` (`README.md`, `build_troubleshooting.py`, `sync_extras.py`) are dropped by `SHARED_SCRIPTS_DEV_ONLY` (#988).
-**When you add or rename a skill, update `SKILL_CLIS` and `RESOLVER_REVISION` (+1) in `scripts/projectops_cli.py` together (#1080 real incident: the number was not bumped, so existing users' fixed entry point rejected the new skill as `bad_args`).**
+**When you add or rename a skill, update `SKILL_CLIS` (core) or `EXTRAS_SKILL_CLIS` (extras) and `RESOLVER_REVISION` (+1) in `scripts/projectops_cli.py` together (#1080 real incident: the number was not bumped, so existing users' fixed entry point rejected the new skill as `bad_args`).**
+Extras skills use the same fixed entry point (`projectops_cli.py usage-guard ...`): the resolver looks in `plugins/projectops-extras/skills/` in a checkout and in `*/projectops-extras/<version>/` in the plugin cache, and a missing extras plugin answers `scripts_not_found` with `"plugin": "projectops-extras"` and the install command. Their SKILL.md files use the extras fallback block in `skills/references/script-invocation.md` (synced into the extras plugin).
 **When you add a new maintainer-only file at the top of `scripts/`, add it to this list.** Adding an item the runtime uses makes the installed CLI die on import.
 **When you add a new helper file to a skill, ask yourself "does a person using this skill need it?"**
 
@@ -144,7 +145,7 @@ Each skill's settings are namespaced under its skill_id as the key.
 
 ### Per-skill CLI commands (3-layer architecture)
 
-Each skill has its own `scripts/<scope>_cli.py`. CLIs with many subcommands are split into **an entry file + a package in the same folder** — the entry file holds only the parser and registration, and subcommand implementations live in the package (`pro_github/`, `pro_agent_test/`, `pro_ui_design/`, `figma_tools/`, `oss_consult/`, `pro_launch/`; for worktrees, `scripts/git_worktree/`). Call pattern = fixed entry point `~/.projectops/bin/projectops_cli.py <skill>` + a fallback block when it is missing (`skills/references/script-invocation.md`, #1133).
+Each skill has its own `scripts/<scope>_cli.py`. CLIs with many subcommands are split into **an entry file + a package in the same folder** — the entry file holds only the parser and registration, and subcommand implementations live in the package (`pro_github/`, `pro_agent_test/`, `pro_ui_design/`, `figma_tools/`, `oss_consult/`, `pro_launch/`; for worktrees, `scripts/git_worktree/`). Call pattern = fixed entry point `~/.projectops/bin/projectops_cli.py <skill>` + a fallback block when it is missing (`skills/references/script-invocation.md`, #1133); extras skills follow the same pattern with the extras fallback block.
 
 | skill | CLI file | Main subcommands |
 |---|---|---|

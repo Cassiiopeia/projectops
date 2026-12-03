@@ -102,11 +102,13 @@ Keep it short: the user is in the middle of other work.
 ## Commands
 
 ```bash
-B(){ PYTHONIOENCODING=utf-8 python3 "<this skill folder>/scripts/bug_cli.py" "$@"; }
+B(){ PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py skill-bug "$@"; }
 G(){ PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py github "$@"; }
 ```
 
-Use the absolute path of the folder this SKILL.md is in. Every `B` command prints one JSON line with `ok`, `summary` and `next`.
+If `B` answers `scripts_not_found` or `bad_args` (or the entry point is missing), define it on the CLI next to this file instead:
+`B(){ PYTHONIOENCODING=utf-8 python3 "<this skill folder>/scripts/bug_cli.py" "$@"; }` with the absolute path of the folder this
+SKILL.md is in. On Windows use `python`. Every `B` command prints one JSON line with `ok`, `summary` and `next`.
 
 | Command | What it gives |
 |---|---|

@@ -9,18 +9,19 @@ no other module. The copy does not know where it came from, so it searches. Ever
 rules as pro-launch's stable entry point (`launch_cli.py`).
 
 Lookup order: PROJECTOPS_SKILLS_ROOT (explicit) > the current folder if it is a checkout > highest version in the plugin cache
-> unversioned install.
+> unversioned install. Extras skills (EXTRAS_SKILL_CLIS) follow the same order inside the projectops-extras plugin.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-# Stable entry point content revision: overwrite only when higher than the installed one (+1 when this file or SKILL_CLIS changes, otherwise new skills get bad_args)
-RESOLVER_REVISION = 8
+# Stable entry point content revision: overwrite only when higher than the installed one (+1 when this file, SKILL_CLIS or EXTRAS_SKILL_CLIS changes, otherwise new skills get bad_args)
+RESOLVER_REVISION = 9
 STABLE_ENTRYPOINT_NAME = "projectops_cli.py"
 STABLE_ENTRYPOINT_MODE = 0o755
 SKILLS_ROOT_ENV = "PROJECTOPS_SKILLS_ROOT"
@@ -46,6 +47,19 @@ SKILL_CLIS = {
     "image": ("pro-image", "image_cli.py"),
     "code-consult": ("pro-code-consult", "arch_cli.py"),
 }
+# Optional projectops-extras plugin: same shape; checkout plugins/projectops-extras/skills, cache */projectops-extras/<version>
+EXTRAS_SKILL_CLIS = {
+    "usage-guard": ("pro-usage-guard", "usage_cli.py"),
+    "disk-cleanup": ("pro-disk-cleanup", "disk_cli.py"),
+    "remote-link": ("pro-remote-link", "remote_link_cli.py"),
+    "brain": ("pro-brain", "brain_cli.py"),
+    "gbrain": ("pro-gbrain", "gbrain_cli.py"),
+    "skill-bug": ("pro-skill-bug", "bug_cli.py"),
+}
+CORE_PLUGIN_NAME = "projectops"
+EXTRAS_PLUGIN_NAME = "projectops-extras"
+EXTRAS_CHECKOUT_PARTS = ("plugins", EXTRAS_PLUGIN_NAME)
+EXTRAS_INSTALL_COMMAND = "claude plugin install projectops-extras@projectops-marketplace --scope user"
 
 _VERSIONED_CACHE_GLOBS = (".claude*/plugins/cache", ".codex/plugins/cache")
 _UNVERSIONED_BASES = (".cursor/skills", ".copilot/skills", ".gemini/extensions", ".pi/agent/git")
@@ -59,8 +73,30 @@ def normalize_skill_name(name: str) -> str:
     return name[4:] if name.startswith("pro-") else name
 
 
+def is_known_skill(skill: str) -> bool:
+    return skill in SKILL_CLIS or skill in EXTRAS_SKILL_CLIS
+
+
+def is_extras_skill(skill: str) -> bool:
+    return skill in EXTRAS_SKILL_CLIS
+
+
+def skill_cli(skill: str) -> tuple:
+    """Skill name > (skill folder, CLI file), core or extras"""
+    return EXTRAS_SKILL_CLIS[skill] if is_extras_skill(skill) else SKILL_CLIS[skill]
+
+
+def plugin_name(skill: str) -> str:
+    return EXTRAS_PLUGIN_NAME if is_extras_skill(skill) else CORE_PLUGIN_NAME
+
+
+def checkout_skills_folder(root: Path, skill: str) -> Path:
+    """Folder holding the skill folders in a checkout: <root>/skills (core) or <root>/plugins/projectops-extras/skills"""
+    return root.joinpath(*EXTRAS_CHECKOUT_PARTS, "skills") if is_extras_skill(skill) else root / "skills"
+
+
 def is_scripts_dir(path: Path, skill: str) -> bool:
-    folder, cli_file = SKILL_CLIS[skill]
+    folder, cli_file = skill_cli(skill)
     return path.name == "scripts" and path.parent.name == folder and (path / cli_file).is_file()
 
 
@@ -88,10 +124,10 @@ def versioned_cache_roots(home: Path, environment: dict) -> list:
 
 def find_versioned_scripts(skill: str, home: Path, environment: dict) -> list:
     """Every (version, script folder) in the plugin cache"""
-    folder = SKILL_CLIS[skill][0]
+    folder = skill_cli(skill)[0]
     found = []
     for cache_root in versioned_cache_roots(home, environment):
-        for candidate in cache_root.glob(f"*/projectops/*/skills/{folder}/scripts"):
+        for candidate in cache_root.glob(f"*/{plugin_name(skill)}/*/skills/{folder}/scripts"):
             version = parse_version(candidate.parents[2].name)
             if version and is_scripts_dir(candidate, skill):
                 found.append((version, candidate))
@@ -99,9 +135,9 @@ def find_versioned_scripts(skill: str, home: Path, environment: dict) -> list:
 
 
 def find_checkout_scripts(skill: str, start: Path):
-    folder = SKILL_CLIS[skill][0]
+    folder = skill_cli(skill)[0]
     for parent in (start, *start.parents):
-        candidate = parent / "skills" / folder / "scripts"
+        candidate = checkout_skills_folder(parent, skill) / folder / "scripts"
         if is_scripts_dir(candidate, skill):
             return candidate
     return None
@@ -143,8 +179,7 @@ def resolve_scripts_dir(skill: str, cwd=None, home=None, environment=None):
     home = Path.home() if home is None else home
     override = environment.get(SKILLS_ROOT_ENV)
     if override:
-        candidate = Path(override).expanduser() / "skills" / SKILL_CLIS[skill][0] / "scripts"
-        return candidate if is_scripts_dir(candidate, skill) else None
+        return find_override_scripts(skill, Path(override).expanduser())
     # If the current folder is unreadable, skip only the checkout lookup
     checkout = find_checkout_scripts(skill, cwd.resolve()) if cwd else None
     if checkout:
@@ -159,10 +194,19 @@ def resolve_scripts_dir(skill: str, cwd=None, home=None, environment=None):
     return None
 
 
+def find_override_scripts(skill: str, root: Path):
+    """PROJECTOPS_SKILLS_ROOT: a checkout or a plugin root (an extras plugin root holds skills/ directly)"""
+    folder = skill_cli(skill)[0]
+    candidates = [checkout_skills_folder(root, skill) / folder / "scripts"]
+    if is_extras_skill(skill):
+        candidates.append(root / "skills" / folder / "scripts")
+    return next((candidate for candidate in candidates if is_scripts_dir(candidate, skill)), None)
+
+
 def newer_installed_info(running_scripts_dir: Path, skill: str, home=None, environment=None):
     """{running, installed, use} when running from an old cached version, else None (checkouts are not compared)"""
     running_parts = running_scripts_dir.resolve().parts
-    if len(running_parts) < 5 or running_parts[-5] != "projectops":
+    if len(running_parts) < 5 or running_parts[-5] != plugin_name(skill):
         return None
     running_version = parse_version(running_parts[-4])
     environment = os.environ if environment is None else environment
@@ -195,10 +239,22 @@ def refresh_stable_entrypoint(projectops_home: Path) -> bool:
     return True
 
 
+def scripts_not_found_message(skill: str) -> str:
+    folder = skill_cli(skill)[0]
+    if is_extras_skill(skill):
+        return json.dumps({"ok": False, "code": "scripts_not_found", "plugin": EXTRAS_PLUGIN_NAME,
+                           "summary": f"{folder} is in the optional {EXTRAS_PLUGIN_NAME} plugin and no installed copy was found",
+                           "next": f"install it ({EXTRAS_INSTALL_COMMAND}) or set {SKILLS_ROOT_ENV} to a projectops checkout"})
+    return json.dumps({"ok": False, "code": "scripts_not_found", "plugin": CORE_PLUGIN_NAME,
+                       "summary": f"no installed {folder} scripts found",
+                       "next": f"install the projectops plugin or set {SKILLS_ROOT_ENV}"})
+
+
 def main(arguments: list) -> int:
-    if not arguments or normalize_skill_name(arguments[0]) not in SKILL_CLIS:
-        print('{"ok": false, "code": "bad_args", "summary": "usage: projectops_cli.py <skill> <subcommand> ...", '
-              '"available_skills": %s, "next": "pass a skill name as the first argument"}' % str(sorted(SKILL_CLIS)).replace("'", '"'))
+    if not arguments or not is_known_skill(normalize_skill_name(arguments[0])):
+        print(json.dumps({"ok": False, "code": "bad_args", "summary": "usage: projectops_cli.py <skill> <subcommand> ...",
+                          "available_skills": sorted([*SKILL_CLIS, *EXTRAS_SKILL_CLIS]),
+                          "next": "pass a skill name as the first argument"}))
         return 1
     skill = normalize_skill_name(arguments[0])
     # Child CLIs also resolve relative paths against the current folder, so stop with JSON instead of a traceback
@@ -209,10 +265,9 @@ def main(arguments: list) -> int:
         return 1
     scripts_dir = resolve_scripts_dir(skill)
     if scripts_dir is None:
-        print('{"ok": false, "code": "scripts_not_found", "summary": "no installed pro-%s scripts found", '
-              '"next": "install the projectops plugin or set %s"}' % (skill, SKILLS_ROOT_ENV))
+        print(scripts_not_found_message(skill))
         return 1
-    return subprocess.call([sys.executable, str(scripts_dir / SKILL_CLIS[skill][1]), *arguments[1:]])
+    return subprocess.call([sys.executable, str(scripts_dir / skill_cli(skill)[1]), *arguments[1:]])
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ Read when the fixed entry point is missing or answers `scripts_not_found`, or wh
 
 - [Fixed entry point](#fixed-entry-point)
 - [Fallback lookup block](#fallback-lookup-block)
+- [Fallback lookup block (extras)](#fallback-lookup-block-extras)
 - [3-layer architecture](#3-layer-architecture)
 - [Finding the scripts: why the fallback block has this shape](#finding-the-scripts-why-the-fallback-block-has-this-shape)
 - [Setting the PYTHON variable — why this shape](#setting-the-python-variable--why-this-shape)
@@ -25,7 +26,9 @@ PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py <skill> <subc
 
 On Windows use `python` instead of `python3`. `<skill>` is the skill name without `pro-`
 (github · commit · report · review · testcase · changelog-deploy · init-worktree · figma · agent-test · ui-design ·
-presentation · oss-consult · launch · image · code-consult). The entry point finds the newest installed script and passes the arguments through.
+presentation · oss-consult · launch · image · code-consult; from the optional `projectops-extras` plugin: usage-guard ·
+disk-cleanup · remote-link · brain · gbrain · skill-bug). The entry point finds the newest installed script and passes the arguments through.
+An extras skill that is not installed answers `scripts_not_found` with `"plugin": "projectops-extras"` and the install command.
 `newer_installed` in the response means an old version is running.
 
 - **In zsh, do not store a command in a variable** — with `P="python3 …/projectops_cli.py github"; $P get-issue …`, zsh treats the variable as one word and fails with `exit 127`. Wrap it in a function instead:
@@ -54,6 +57,25 @@ done
 SCRIPTS="$ROOT/skills/$SKILL/scripts"
 [ -d "$SCRIPTS" ] || { echo "projectops skill scripts not found. Check the plugin installation."; exit 1; }
 echo "PYTHON=$PYTHON SCRIPTS=$SCRIPTS PROJECT_ROOT=$PROJECT_ROOT"
+```
+
+## Fallback lookup block (extras)
+
+The same rules for skills in the `projectops-extras` plugin, which live in `plugins/projectops-extras/skills/` in a
+checkout and in `*/projectops-extras/<version>/` in the plugin cache. Extras CLIs do not refresh the fixed entry point;
+the next core skill call does, so an old copy answering `bad_args` is also a reason to use this block.
+
+```bash
+PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(0)" 2>/dev/null && echo "$_path" && break; done)
+[ -z "$PYTHON" ] && { echo "Python not found"; exit 1; }
+SKILL=<skill>; ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+SCRIPTS="$ROOT/plugins/projectops-extras/skills/$SKILL/scripts"
+[ -d "$SCRIPTS" ] || for B in ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
+  H=$(find "$B" -maxdepth 8 -type d -path "*/projectops-extras/*skills/$SKILL/scripts" 2>/dev/null | sort -V | tail -1)
+  [ -n "$H" ] && { SCRIPTS="$H"; break; }
+done
+[ -d "$SCRIPTS" ] || { echo "$SKILL scripts not found. Check the projectops-extras installation."; exit 1; }
+echo "PYTHON=$PYTHON SCRIPTS=$SCRIPTS"
 ```
 
 To find and call in one block (the self-contained 5-line principle), put
