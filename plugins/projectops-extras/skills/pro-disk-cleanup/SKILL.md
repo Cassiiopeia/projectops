@@ -17,23 +17,10 @@ description: "Find and clear reclaimable disk space safely on any macOS, Windows
 **The CLI collects facts and refuses unsafe deletes. You make the judgment.** Every deleting command returns a plan
 unless you pass `--yes`. Reply in the user's language.
 
-## Find the scripts
+## Calling the CLI
 
-```bash
-PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(0)" 2>/dev/null && echo "$_path" && break; done)
-[ -z "$PYTHON" ] && { echo "Python not found"; exit 1; }
-ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-SCRIPTS="$ROOT/plugins/projectops-extras/skills/pro-disk-cleanup/scripts"
-[ -d "$SCRIPTS" ] || for B in ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
-  H=$(find "$B" -maxdepth 8 -type d -path "*/projectops-extras/*skills/pro-disk-cleanup/scripts" 2>/dev/null | sort -V | tail -1)
-  [ -n "$H" ] && { SCRIPTS="$H"; break; }
-done
-[ -d "$SCRIPTS" ] || { echo "pro-disk-cleanup scripts not found. Check the projectops-extras installation."; exit 1; }
-echo "PYTHON=$PYTHON SCRIPTS=$SCRIPTS"
-```
-
-The Bash tool resets its state on every call. Put the printed paths into `{PYTHON}` and `{SCRIPTS}` in later commands.
-On Windows (PowerShell) run `python {SCRIPTS}\disk_cli.py ...`.
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py disk-cleanup <command> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/disk_cli.py` for this entry point.
+If that file is missing or answers `scripts_not_found` or `bad_args`, find the scripts with the block in `../references/script-invocation.md` §Fallback lookup block (extras) (`SKILL=pro-disk-cleanup`) and call `disk_cli.py` directly.
 
 ## What you want → command
 

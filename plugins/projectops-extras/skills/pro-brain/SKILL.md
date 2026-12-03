@@ -42,22 +42,11 @@ never repeat or echo it, never store it from the chat. Say once, in the user's l
 conversation's history, so treat it as exposed: rotate it (brain admin page > member key > revoke and issue a new one;
 for a database password, change it on the server), then store the new one with `cred set` (§Tokens)." Continue the task.
 
-## Find the scripts
+## Calling the CLI
 
-```bash
-PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(0)" 2>/dev/null && echo "$_path" && break; done)
-[ -z "$PYTHON" ] && { echo "Python not found"; exit 1; }
-ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-SCRIPTS="$ROOT/plugins/projectops-extras/skills/pro-brain/scripts"
-[ -d "$SCRIPTS" ] || for B in ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
-  H=$(find "$B" -maxdepth 8 -type d -path "*/projectops-extras/*skills/pro-brain/scripts" 2>/dev/null | sort -V | tail -1)
-  [ -n "$H" ] && { SCRIPTS="$H"; break; }
-done
-[ -d "$SCRIPTS" ] || { echo "pro-brain scripts not found. Check the projectops-extras installation."; exit 1; }
-echo "PYTHON=$PYTHON SCRIPTS=$SCRIPTS"
-```
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py brain <command> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/brain_cli.py` for this entry point.
+If that file is missing or answers `scripts_not_found` or `bad_args`, find the scripts with the block in `../references/script-invocation.md` §Fallback lookup block (extras) (`SKILL=pro-brain`) and call `brain_cli.py` directly.
 
-The Bash tool resets its state on every call. Put the printed paths into `{PYTHON}` and `{SCRIPTS}` in later commands.
 Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py <command> ...` (Windows: `python {SCRIPTS}\brain_cli.py`).
 Output is always JSON (`ok`, `code`, `summary`, `next`). Only `setup --apply --yes`, `connect --apply --yes`,
 `connect --team --apply --yes` and `write` change anything (`doctor` only saves its last-run log, no secrets).

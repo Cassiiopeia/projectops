@@ -28,28 +28,11 @@ which file is in effect). If a fact there turns out wrong, fix the local copy an
 **Adding an app:** write `harness/<app>.md` and `scripts/remote_apps/<app>.py` (`NAME`, `CONNECTION`, `inspect()`;
 relay apps add `fresh_link()`), then register it in `scripts/remote_apps/__init__.py`.
 
-## Find the scripts
+## Calling the CLI
 
-macOS, Linux, Git Bash:
-
-```bash
-PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(0)" 2>/dev/null && echo "$_path" && break; done)
-SKILL_DIR="$(git rev-parse --show-toplevel 2>/dev/null)/plugins/projectops-extras/skills/pro-remote-link"
-[ -d "$SKILL_DIR" ] || SKILL_DIR=$(find ~/.claude/plugins/cache ~/.codex/plugins/cache -maxdepth 8 -type d -path "*/projectops-extras/*skills/pro-remote-link" 2>/dev/null | sort -V | tail -1)
-echo "PYTHON=$PYTHON SKILL_DIR=$SKILL_DIR"
-```
-
-Windows PowerShell:
-
-```powershell
-$SkillDir = Get-ChildItem "$HOME\.claude\plugins\cache","$HOME\.codex\plugins\cache" -Directory -Recurse -Filter pro-remote-link -ErrorAction SilentlyContinue |
-  Where-Object { $_.FullName -like "*projectops-extras*" } | Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
-$SkillDir
-```
-
-On Windows run `python "$SkillDir\scripts\remote_link_cli.py" <command>`; the commands are the same.
-
-Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SKILL_DIR}/scripts/remote_link_cli.py <command>`. Output is JSON (`ok`, `code`, `summary`, `next`).
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py remote-link <command> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/remote_link_cli.py` for this entry point.
+If that file is missing or answers `scripts_not_found` or `bad_args`, find the scripts with the block in `../references/script-invocation.md` §Fallback lookup block (extras) (`SKILL=pro-remote-link`) and call `remote_link_cli.py` directly.
+Output is JSON (`ok`, `code`, `summary`, `next`).
 
 | Command | Does |
 |---|---|

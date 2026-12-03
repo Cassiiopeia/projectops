@@ -50,20 +50,10 @@ A leaked database password is rotated by the brain admin on the server.
   a protected branch, never puts owner hosts or accounts in a repo. Owner-specific values live only in the private
   registry (`~/.projectops/config/config.json`, `project-blueprint` section).
 
-## Find the scripts
+## Calling the CLI
 
-```bash
-PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(0)" 2>/dev/null && echo "$_path" && break; done)
-[ -z "$PYTHON" ] && { echo "Python not found"; exit 1; }
-ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-SCRIPTS="$ROOT/plugins/projectops-extras/skills/pro-gbrain/scripts"
-[ -d "$SCRIPTS" ] || for B in ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
-  H=$(find "$B" -maxdepth 8 -type d -path "*/projectops-extras/*skills/pro-gbrain/scripts" 2>/dev/null | sort -V | tail -1)
-  [ -n "$H" ] && { SCRIPTS="$H"; break; }
-done
-[ -d "$SCRIPTS" ] || { echo "pro-gbrain scripts not found. Check the projectops-extras installation."; exit 1; }
-echo "PYTHON=$PYTHON SCRIPTS=$SCRIPTS"
-```
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py gbrain <command> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/gbrain_cli.py` for this entry point.
+If that file is missing or answers `scripts_not_found` or `bad_args`, find the scripts with the block in `../references/script-invocation.md` §Fallback lookup block (extras) (`SKILL=pro-gbrain`) and call `gbrain_cli.py` directly.
 
 Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/gbrain_cli.py <command> ...` (Windows: `python`). Output is
 always JSON (`ok`, `code`, `summary`, `next`). Decide by `code`, follow `next`.

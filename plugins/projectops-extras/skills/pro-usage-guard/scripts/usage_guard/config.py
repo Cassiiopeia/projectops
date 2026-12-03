@@ -12,7 +12,8 @@ from datetime import datetime, tzinfo
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-CONFIG_PATH_PARTS = (".projectops", "config", "config.json")
+from .projectops_paths import config_file
+
 SECTION_KEY = "usage-guard"
 # Optional override for tests and trials (path to a config.json)
 CONFIG_PATH_ENV = "PRO_USAGE_GUARD_CONFIG"
@@ -33,7 +34,7 @@ class ConfigError(Exception):
 
 def config_path() -> Path:
     override = os.environ.get(CONFIG_PATH_ENV)
-    return Path(override).expanduser() if override else Path.home().joinpath(*CONFIG_PATH_PARTS)
+    return Path(override).expanduser() if override else config_file()
 
 
 def _read_whole(path: Path) -> dict:

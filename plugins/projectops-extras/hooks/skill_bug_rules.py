@@ -14,7 +14,7 @@ PROJECTOPS_CLI_PATTERN = re.compile(
 # Shell variable holding a CLI path (L=~/.projectops/bin/launch_cli.py) > "$L web ..." is read as the path itself
 CLI_PATH_VARIABLE_PATTERN = re.compile(r"\b([A-Za-z_]\w*)=[\"']?([^\s\"';|&]*_cli\.py)\b")
 # Calls made by the report itself (prevents recursion)
-REPORT_CALL_MARKERS = ("bug_cli.py", "Cassiiopeia projectops", "pro-skill-bug")
+REPORT_CALL_MARKERS = ("bug_cli.py", "projectops_cli.py skill-bug", "Cassiiopeia projectops", "pro-skill-bug")
 # Failure codes that are normal by design (waiting for user confirmation, etc.)
 BY_DESIGN_CODES = {"ok", "needs_user", "needs_user_approval", "needs_confirmation"}
 # Calls the user rejected or the harness blocked

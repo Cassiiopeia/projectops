@@ -54,17 +54,18 @@ Rules that apply everywhere:
 
 ### Shared folder rules (`~/.projectops`, agent must read)
 
-Skills keep files outside the repo in four folders under `~/.projectops` (or `PROJECTOPS_HOME`), plus the OS temp folder.
+Skills keep files outside the repo in four folders under `~/.projectops` (or `PROJECTOPS_HOME`) plus `secrets/`, and in the OS temp folder.
 
 | Folder | Holds |
 |---|---|
-| `config/` | What the user owns: `config.json`, its backups, `secrets/` (0700, files 0600) |
-| `work/<skill>/` | What a feature needs to keep working: state, harnesses, accepted assets, backups, virtual envs |
-| `log/<skill>/` | Records of what happened, safe to rotate by age and size |
+| `config/` | What the user owns: `config.json`, its backups |
+| `secrets/` | Secret files (0700, files 0600); stays at the top level, never moved into `config/` |
+| `work/<skill>/` | What a feature needs to keep working: state, harnesses, accepted assets, backups, new virtual envs |
+| `log/<skill>/` | Records of what happened; write through `prepare_log_dir(skill)`, which keeps 30 days and at most 200 MB per skill |
 | `bin/` | Fixed entry points (generated) |
 | OS temp (`temp_dir(skill)`) | Anything whose loss breaks nothing: drafts, prompts, one-off captures, candidates |
 
-- **Per file, ask: "if this disappears, does a feature break or the user lose data?"** Yes: `work/`. No: OS temp. A record of what happened: `log/`. A user setting or secret: `config/`.
+- **Per file, ask: "if this disappears, does a feature break or the user lose data?"** Yes: `work/`. No: OS temp. A record of what happened: `log/`. A user setting: `config/`. A secret: `secrets/`.
 - **Build every path with the path module**: `scripts/common/projectops_paths.py` (Python) or `src/core/projectops-paths.js` (JS). Never write `~/.projectops/...` or `".projectops"` in a script; the rule `no-hand-built-projectops-home` fails CI. CLIs that cannot import `scripts/common` get a generated copy through `scripts/sync_extras.py`.
 - Old top-level folders (`launch/`, `image/`, `tmp/`, ...) move on the first run after the update; the map and the per-file guide are in [`docs/en/home-folder-layout.md`](docs/en/home-folder-layout.md).
 

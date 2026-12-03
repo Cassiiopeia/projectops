@@ -12,11 +12,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .pace import window_length
+from .projectops_paths import work_dir
 from .snapshot import (STATUS_NETWORK, STATUS_OK, STATUS_RATE_LIMITED, STATUS_SERVER, WINDOW_FIVE_HOUR, ProfileRef,
                        UsageSnapshot, Window, failed, parse_time, to_percent, to_utc_iso)
 
-# projectops layout: config/ (policy), work/ (shared working data), log/ (logs); OS temp for throwaway files
-STATE_PATH_PARTS = (".projectops", "work", "usage-guard")
+# Folder name under work/ (shared readings must survive across sessions)
+STATE_SKILL_FOLDER = "usage-guard"
 # Optional override for tests and trials
 STATE_FOLDER_ENV = "PRO_USAGE_GUARD_STATE"
 # Reuse another session's successful reading this fresh instead of calling again (fewer 429s, not a polling cache)
@@ -33,7 +34,8 @@ SECONDS_PER_HOUR = 3600
 
 def state_folder() -> Path:
     override = os.environ.get(STATE_FOLDER_ENV)
-    return Path(override).expanduser() if override else Path.home().joinpath(*STATE_PATH_PARTS)
+    # No old folder to move, and the hook's 3-second budget must not run the one-time layout migration
+    return Path(override).expanduser() if override else work_dir(STATE_SKILL_FOLDER, should_migrate=False)
 
 
 def state_file(ref: ProfileRef) -> Path:

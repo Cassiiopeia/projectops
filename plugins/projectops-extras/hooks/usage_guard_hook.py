@@ -9,8 +9,11 @@ import sys
 import threading
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from projectops_paths import config_file, projectops_home  # noqa: E402
+
 # Same override as usage_cli (PRO_USAGE_GUARD_CONFIG) so trials never touch the real file
-CONFIG_PATH = Path(os.environ.get("PRO_USAGE_GUARD_CONFIG") or Path.home() / ".projectops" / "config" / "config.json").expanduser()
+CONFIG_PATH = Path(os.environ.get("PRO_USAGE_GUARD_CONFIG") or config_file()).expanduser()
 CONFIG_SECTION = "usage-guard"
 CONFIG_KEY_ENFORCE = "enforce_hook"
 FETCH_BUDGET_SECONDS = 3
@@ -23,7 +26,7 @@ PASEO_AGENTS_FOLDER = Path.home() / ".paseo" / "agents"
 # Skill scripts: plugin layout (hooks/../skills/...), then the local tool copy
 SCRIPTS_CANDIDATES = (Path(__file__).resolve().parent.parent / "skills" / "pro-usage-guard" / "scripts",
                       Path(__file__).resolve().parent.parent / "scripts",
-                      Path.home() / ".projectops" / "tools" / "pro-usage-guard" / "scripts")
+                      projectops_home() / "tools" / "pro-usage-guard" / "scripts")
 
 
 def main(stdin_text: str) -> int:
