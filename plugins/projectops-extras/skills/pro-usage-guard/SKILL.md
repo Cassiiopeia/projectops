@@ -85,12 +85,19 @@ Order of the answer and the meaning of each field: `references/rules.md`.
 ## Orchestrator procedure
 
 Two layers: this procedure (the agent checks by itself) and, in Claude Code, an optional hook that enforces it.
-The hook (`hooks/usage_guard_hook.py` in the projectops-extras plugin, `PreToolUse` on `Agent`,
-`mcp__paseo__create_agent`, `mcp__paseo__send_agent_prompt`) denies the call when `check` says stop and returns the
-reason, the percent and `free_at`. It resolves the target from the Paseo provider of the new or receiving agent
-(`agent_map`, then `~/.paseo/config.json`), else this session's folder (`CLAUDE_CONFIG_DIR` or `~/.claude`). It reads
-usage within 3 s (else `on_unknown`). Off by default: `rules options --enforce-hook on` (only after the user agrees);
-when off it passes without reading anything.
+The hook (`hooks/usage_guard_hook.py` in the projectops-extras plugin, `PreToolUse`) does two things:
+
+- **New work** (`Agent`, `mcp__paseo__create_agent`): denies the call when `check` says stop and returns the reason,
+  the percent and `free_at`. It resolves the target from the Paseo provider of the new agent (`agent_map`, then
+  `~/.paseo/config.json`), else this session's folder (`CLAUDE_CONFIG_DIR` or `~/.claude`). It reads usage within 3 s
+  (else `on_unknown`).
+- **Messages to a running agent** (`mcp__paseo__send_agent_prompt`): never gated by usage, so "stop" or "do not reply"
+  always gets through. One session may send 6 messages to the same agent in 10 minutes; the next is denied as a likely
+  loop of agents waking each other. It counts only `send_agent_prompt` calls; Paseo finish notifications do not pass
+  through the hook. Because usage does not gate these messages, run `check` (step 1) before sending new work this way.
+
+Off by default: `rules options --enforce-hook on` (only after the user agrees); when off it passes without reading
+anything.
 
 0. When orchestration starts (several sessions or sub-agents), and this conversation has not settled it yet: run
    `rules list` and `status` for the profiles you will use.

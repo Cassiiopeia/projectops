@@ -580,7 +580,7 @@ It **reads the usage limits of every AI coding tool profile on this computer and
 | Weekly pace | "stop if b is more than 10 points ahead of the week" |
 | Reset soon | a capped window that resets within 30 minutes is not blocked |
 
-`check` answers go, stop or unknown with the rule and the time it frees up; `wait` sleeps until then and answers once. When the usage endpoint itself is rate limited, the answer is estimated from the last reading shared by every session. An optional Claude Code hook blocks sub-agent and Paseo dispatch on stop (off by default).
+`check` answers go, stop or unknown with the rule and the time it frees up; `wait` sleeps until then and answers once. When the usage endpoint itself is rate limited, the answer is estimated from the last reading shared by every session. An optional Claude Code hook blocks starting sub-agents and Paseo agents on stop (off by default). Messages to running agents are never blocked by usage; the hook only stops one session from sending more than 6 to the same agent in 10 minutes.
 
 **Modifies**: only its own rules section in the projectops config and a shared reading folder; never tokens or logins
 **Returns**: the usage table, or a go / stop / unknown answer with the reason and when it frees up
