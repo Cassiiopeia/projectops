@@ -168,7 +168,7 @@ Each skill has its own `scripts/<scope>_cli.py`. CLIs with many subcommands are 
 
 Shared domain logic lives in `scripts/common/` (gh_client, config, projectops_paths, credentials, paths, title, issue_number, gh_branch, manifest, emit, bootstrap).
 
-> **Home paths come from `common/projectops_paths.py` only.** `config_file()`, `work_dir(skill)`, `log_dir(skill)`, `temp_dir(skill)`, `bin_dir()`.
+> **Home paths come from `common/projectops_paths.py` only.** `config_file()`, `secrets_dir()`, `work_dir(skill)`, `log_dir(skill)`, `temp_dir(skill)`, `bin_dir()`. Write logs only into `prepare_log_dir(skill)` (30 days, 200 MB per skill, pruned on each write).
 > Pick the area with the per-file question in `docs/en/home-folder-layout.md`. Rule `no-hand-built-projectops-home` blocks `".projectops"` literals elsewhere;
 > extras packages and `pro-image` import the generated copy next to them (`scripts/sync_extras.py`).
 

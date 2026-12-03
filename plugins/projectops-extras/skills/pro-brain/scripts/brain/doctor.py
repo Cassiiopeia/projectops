@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from . import collect, http_client, resolver
-from .projectops_paths import log_dir, work_dir
+from .projectops_paths import log_dir, prepare_log_dir, work_dir
 from .adapters import adapter_for
 from .adapters.base import summarize_checks
 
@@ -23,7 +23,11 @@ def state_folder() -> Path:
 
 
 def log_path(project_key: str) -> Path:
-    return log_dir(SKILL_FOLDER_NAME) / LOG_SUBFOLDER / (re.sub(r"[^A-Za-z0-9._-]+", "_", project_key).strip("_") + ".json")
+    return log_dir(SKILL_FOLDER_NAME) / LOG_SUBFOLDER / log_file_name(project_key)
+
+
+def log_file_name(project_key: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", project_key).strip("_") + ".json"
 
 
 def diagnose_destination(destination: dict, context: dict, quick: bool = False) -> dict:
@@ -74,8 +78,9 @@ def run_doctor(context: dict, resolved: dict, target: str | None = None, quick: 
 
 def save_log(report: dict, project_key: str) -> str | None:
     """Write the last diagnosis (already scrubbed, no secrets) for later runs and agents; None when not writable"""
-    path = log_path(project_key)
     try:
+        # Retention (age, size) runs on the whole log/pro-brain folder before each write
+        path = prepare_log_dir(SKILL_FOLDER_NAME) / LOG_SUBFOLDER / log_file_name(project_key)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         return str(path)

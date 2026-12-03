@@ -24,6 +24,7 @@ COPIES = [
     ("scripts/common/projectops_paths.py", "skills/pro-disk-cleanup/scripts/disk/projectops_paths.py"),
     ("scripts/common/projectops_paths.py", "skills/pro-brain/scripts/brain/projectops_paths.py"),
     ("scripts/common/projectops_paths.py", "skills/pro-gbrain/scripts/gbrain_ops/projectops_paths.py"),
+    ("scripts/common/projectops_paths.py", "skills/pro-usage-guard/scripts/usage_guard/projectops_paths.py"),
     # Claude Code profile discovery: original lives in pro-brain, pro-gbrain wires the same profiles
     ("plugins/projectops-extras/skills/pro-brain/scripts/brain/claude_profiles.py",
      "skills/pro-gbrain/scripts/gbrain_ops/claude_profiles.py"),

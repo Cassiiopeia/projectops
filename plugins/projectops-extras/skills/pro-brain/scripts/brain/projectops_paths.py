@@ -1,8 +1,9 @@
 """Every path under the projectops home, plus the scratch folder in the OS temp folder (standard library only).
 
-    <home>/config/        settings the user owns: config.json, its backups, secrets/
-    <home>/work/<skill>/  files a feature needs to keep working (state, harnesses, accepted assets, backups, envs)
-    <home>/log/<skill>/   run records, safe to rotate by age and size
+    <home>/config/        settings the user owns: config.json, its backups
+    <home>/secrets/       secret files (0700, files 0600); top level because other repos and personal scripts point at it
+    <home>/work/<skill>/  files a feature needs to keep working (state, harnesses, accepted assets, backups, new envs)
+    <home>/log/<skill>/   run records, pruned by age and size on every prepare_log_dir call
     <home>/bin/           fixed entry points
     <OS temp>/projectops[-uid]/<skill>/  anything whose loss breaks nothing (drafts, prompts, one-off captures)
 
@@ -53,6 +54,10 @@ LEGACY_MOVES = (
 )
 # Left in place: not written by projectops scripts, or other tools and repos point at the path
 KEPT_IN_PLACE = ("config", "bin", "secrets", "tools", "venv-whisper")
+# log/<skill> retention, applied by prepare_log_dir right before a skill writes a log
+LOG_KEEP_DAYS = 30
+LOG_MAX_BYTES_PER_SKILL = 200 * 1024 * 1024
+SECONDS_PER_DAY = 86400
 # Open browser profile markers (Chrome on macOS/Linux, Chrome on Windows): moving an open profile breaks the session
 BROWSER_IN_USE_MARKERS = ("SingletonLock", "lockfile")
 # Browser profile folders inside launch / agent-test (per-repo profile, machine-wide named profiles)
@@ -76,8 +81,8 @@ def config_file() -> Path:
 
 
 def secrets_dir() -> Path:
-    """Secret files (folder 0700, files 0600); the old <home>/secrets is never moved automatically"""
-    return config_dir() / "secrets"
+    """Secret files (folder 0700, files 0600) at the top level of the home; never moved into config/"""
+    return projectops_home() / "secrets"
 
 
 def bin_dir() -> Path:
@@ -105,6 +110,51 @@ def log_dir(skill: str, should_migrate: bool = True) -> Path:
     return _area_dir("log", skill, should_migrate)
 
 
+def prepare_log_dir(skill: str, keep_days: int = LOG_KEEP_DAYS, max_bytes: int = LOG_MAX_BYTES_PER_SKILL) -> Path:
+    """log/<skill> ready for a new log: create > drop files older than keep_days > drop the oldest until at most max_bytes.
+    Pruning never raises; a file that cannot be removed stays"""
+    folder = log_dir(skill)
+    folder.mkdir(parents=True, exist_ok=True)
+    _prune_log_files(folder, keep_days, max_bytes)
+    return folder
+
+
+def _prune_log_files(folder: Path, keep_days: int, max_bytes: int) -> None:
+    cutoff = time.time() - keep_days * SECONDS_PER_DAY
+    # (modified time, size, path), oldest first; symlinks are neither followed nor counted
+    files = sorted(_log_file_entries(folder))
+    kept = [entry for entry in files if not (entry[0] < cutoff and _remove_quietly(entry[2]))]
+    total_bytes = sum(size for _modified, size, _path in kept)
+    for _modified, size, path in kept:
+        if total_bytes <= max_bytes:
+            break
+        if _remove_quietly(path):
+            total_bytes -= size
+
+
+def _log_file_entries(folder: Path) -> list[tuple[float, int, Path]]:
+    entries = []
+    for root, _directories, file_names in os.walk(folder):
+        for file_name in file_names:
+            path = Path(root) / file_name
+            try:
+                if path.is_symlink():
+                    continue
+                status = path.stat()
+            except OSError:
+                continue
+            entries.append((status.st_mtime, status.st_size, path))
+    return entries
+
+
+def _remove_quietly(path: Path) -> bool:
+    try:
+        path.unlink()
+        return True
+    except OSError:
+        return False
+
+
 def temp_root() -> Path:
     """OS temp > projectops[-uid] (a shared /tmp on Linux needs a per-user name)"""
     configured = os.environ.get(TEMP_ENV)
@@ -120,7 +170,7 @@ def temp_dir(skill: str) -> Path:
 
 
 def legacy_dir(old_folder_name: str) -> Path:
-    """Old top-level folder, for reads during the transition only"""
+    """Old top-level folder, for reads during the transition only (old-path reads end in 4.129.0, docs/en/home-folder-layout.md)"""
     return projectops_home() / old_folder_name
 
 
@@ -136,6 +186,7 @@ def _area_dir(area: str, skill: str, should_migrate: bool) -> Path:
         migrate_layout_once()
     if new_dir.exists():
         return new_dir
+    # Old-folder fallback read, ends in 4.129.0 (docs/en/home-folder-layout.md)
     old_names = [old for old, new in LEGACY_MOVES if new == f"{area}/{skill}"]
     old_dir = legacy_dir(old_names[0]) if old_names else None
     return old_dir if old_dir is not None and old_dir.exists() else new_dir
