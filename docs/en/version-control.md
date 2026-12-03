@@ -321,7 +321,7 @@ on:
 3. Syncs project files
 4. Creates a Git tag
 
-> It does not create a PR. Finalizing the version in a normal release is done on the `develop → main` PR by `PROJECT-COMMON-RELEASE-CHANGELOG.yaml` (trigger: `pull_request_target opened, branches: [main]`).
+> It does not create a PR. Finalizing the version in a normal release is done on the `develop → main` PR by `PROJECT-COMMON-RELEASE-CHANGELOG.yaml` (trigger: `pull_request opened, branches: [main]`).
 
 ---
 

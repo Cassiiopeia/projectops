@@ -26,7 +26,7 @@ develop push
 develop → main release PR created  ← created by a person or the /pro-changelog-deploy skill
     │
     ▼
-RELEASE-CHANGELOG workflow (pull_request_target: opened)
+RELEASE-CHANGELOG workflow (pull_request: opened)
     │
     ├─ head guard: skip everything if the PR head is not develop
     ├─ rename the PR title to "🚀 Deploy YYYYMMDD-vX.Y.Z" right away
@@ -317,7 +317,7 @@ Why there is no infinite loop:
   (which detects whether the commit includes a version.yml change) and **skips the re-bump**.
 - `README-VERSION-UPDATE` and `PLUGIN-VERSION-SYNC` keep `[skip ci]` on the follow-up commits they create,
   so they do not retrigger each other.
-- `RELEASE-CHANGELOG` uses the `pull_request_target: [opened]` trigger, so it does not
+- `RELEASE-CHANGELOG` uses the `pull_request: [opened]` trigger, so it does not
   re-run on the commit it creates (`synchronize` is not a trigger).
 
 > Note: some workflows do use a develop push as a trigger (`PROJECT-TEMPLATE-CI`,

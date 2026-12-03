@@ -164,7 +164,7 @@ git commit -m "fix: add execute permission to scripts"
 
 **Symptom**: You re-integrated a repository that was originally integrated with an old generation (v0.x to 2.x) using the latest version, then opened the first release PR (develop → main). The old workflow (`PROJECT-AUTO-CHANGELOG-CONTROL` or `PROJECT-COMMON-RELEASE-PUBLISH`) calls the `ai-summary` subcommand of `changelog_manager.py` and fails.
 
-**Cause**: The new `RELEASE-CHANGELOG` uses `pull_request_target`, so it runs with the **definition on the base (main)**. For the first PR right after re-integration, main does not have it yet, so it does not run and only the old workflow left on develop runs. But re-integration replaced `changelog_manager.py` with the new one, so the `ai-summary` that the old workflow called no longer exists.
+**Cause**: `RELEASE-CHANGELOG` up to v4.128 uses `pull_request_target`, so it runs with the **definition on the base (main)**. For the first PR right after re-integration, main does not have it yet, so it does not run and only the old workflow left on develop runs. But re-integration replaced `changelog_manager.py` with the new one, so the `ai-summary` that the old workflow called no longer exists.
 
 **Fix (two-step transition)**
 1. For this one transition deploy, do not delete the old workflow. Handle it **together with the old scripts (`changelog_manager.py`, `version_manager.py`, `truncate_release_notes.sh`)**. If you delete only the old workflow, no workflow runs at all, and version finalization and the changelog update are both skipped.
