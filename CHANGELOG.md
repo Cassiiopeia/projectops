@@ -1,7 +1,34 @@
 # Changelog
 
-**Current version:** 4.127.0  
-**Last updated:** 2026-11-30T10:36:09Z  
+**Current version:** 4.128.0  
+**Last updated:** 2026-12-03T05:37:38Z  
+
+---
+
+## [4.128.0] - 2026-12-03
+
+**PR:** #1353  
+
+**New features**
+- Usage limits and go/stop check for every AI tool profile
+- One tidy folder layout for projectops files
+- Issues need result evidence before being marked done
+- Store deploy readiness check for secrets and setup
+- Warning for workflow branches missing on the remote
+
+**Bug fixes**
+- Messages to running agents are no longer blocked by usage limits
+- Repeated sends between two agents are now stopped
+- iOS simulator actions no longer hit another session's device
+- Safer window targeting in desktop control
+- Fewer false alarms in automatic skill bug reports
+- Two-step web sign-in and TestFlight signing fixes
+
+**Improvements**
+- Cleaner code comments and small internal cleanups
+
+**Documentation**
+- Harness patterns page is now available in English
 
 ---
 
