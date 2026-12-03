@@ -1,5 +1,5 @@
 """Session commands: start (create deck, run server) · status · stop
-One server per deck. State in the deck's .presentation/server.json, last deck in ~/.projectops/presentation/
+One server per deck. State in the deck's .presentation/server.json, last deck in ~/.projectops/work/presentation/
 """
 from __future__ import annotations
 
@@ -17,13 +17,14 @@ import webbrowser
 from pathlib import Path
 
 from common.emit import emit
-from common.state import base_dir, venv_python
+from common.projectops_paths import work_dir
+from common.state import venv_python
 
 from pro_presentation.config import option_value
 from pro_presentation.deck import load_deck
-from pro_presentation.settings import (DECK_FILE_NAME, DECK_TEMPLATE_DIR, INIT_QUESTIONS, LAST_DECK_RELATIVE,
+from pro_presentation.settings import (DECK_FILE_NAME, DECK_TEMPLATE_DIR, INIT_QUESTIONS, LAST_DECK_FILE_NAME,
                                        MEMORY_FILE_NAME, SERVER_INFO_FILE_NAME, SERVER_LOG_FILE_NAME,
-                                       SKILL_ID, STATE_DIR_NAME, USER_MEMORY_RELATIVE)
+                                       SKILL_ID, STATE_DIR_NAME, USER_MEMORY_FILE_NAME)
 
 GITIGNORE_TEMPLATE_NAME = "gitignore.template"
 
@@ -98,7 +99,7 @@ def _spawn_server(deck_dir: Path, idle_minutes: int) -> dict | None:
 
 
 def _last_decks_file() -> Path:
-    return base_dir() / LAST_DECK_RELATIVE
+    return work_dir(SKILL_ID) / LAST_DECK_FILE_NAME
 
 
 def remember_deck(project_root: Path, deck_dir: Path) -> None:
@@ -137,7 +138,7 @@ def create_deck(deck_dir: Path, title: str | None, root: Path) -> list[str]:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
             created.append(str(target.relative_to(deck_dir)))
-    user_memory = base_dir() / USER_MEMORY_RELATIVE
+    user_memory = work_dir(SKILL_ID) / USER_MEMORY_FILE_NAME
     if option_value(root, "seed_user_memory") and user_memory.is_file() and MEMORY_FILE_NAME in created:
         shutil.copyfile(user_memory, deck_dir / MEMORY_FILE_NAME)
     settings = json.loads((deck_dir / DECK_FILE_NAME).read_text(encoding="utf-8"))

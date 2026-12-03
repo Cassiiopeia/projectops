@@ -35,7 +35,7 @@ from deploy_status import cmd_deploy_status  # noqa: E402,F401
 from release_tools import branches_check, cmd_sync_base, detect_release_shape, wrap_release_notes  # noqa: E402,F401
 from release_context import collect_app_signals, load_config as _load_config  # noqa: E402
 from release_language import collect_release_language  # noqa: E402
-from release_pr import cmd_create_pr, _resolve_body_file  # noqa: E402,F401
+from release_pr import cmd_create_pr, cmd_notes_path, _resolve_body_file  # noqa: E402,F401
 
 
 def cmd_actions(args) -> int:
@@ -377,6 +377,11 @@ def build_parser() -> JSONArgumentParser:
     p_cp.add_argument("--user-approved", action="store_true",
                       help="add only when the user reviewed and approved the release notes in an app review repo (otherwise needs_user_approval)")
     p_cp.set_defaults(func=cmd_create_pr)
+
+    p_np = sub.add_parser("notes-path", help="where to write the release notes draft (OS temp folder, absolute path)")
+    p_np.add_argument("owner")
+    p_np.add_argument("repo")
+    p_np.set_defaults(func=cmd_notes_path)
 
     p_sb = sub.add_parser("sync-base", help="merge base into head before deploying (fetch > check the difference > merge; stops on conflict)")
     p_sb.add_argument("--head", required=True, help="release head branch (must be checked out)")

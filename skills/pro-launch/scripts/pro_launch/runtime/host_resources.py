@@ -16,7 +16,7 @@ import shutil
 from pathlib import Path
 
 from common.proc import run
-from common.state import base_dir
+from common.projectops_paths import work_dir
 
 from pro_launch.runtime import procs
 
@@ -134,7 +134,7 @@ def top_processes(count: int = TOP_PROCESS_COUNT) -> list[dict]:
 def device_owners() -> dict[str, list[str]]:
     """Device serial·UDID > repo buckets that bound that device to a role (to gauge whether another session uses it)."""
     owners: dict[str, list[str]] = {}
-    launch_dir = base_dir() / "launch"
+    launch_dir = work_dir("launch")
     if not launch_dir.is_dir():
         return owners
     for devices_file in sorted(launch_dir.glob("*/devices.json")):

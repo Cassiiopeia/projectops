@@ -81,5 +81,5 @@ Run `check` after structural edits and whenever time matters.
 ## Customize
 
 Your own language, tone and rules apply: see `../references/preferences.md`. Read them once at the start with `SKILL_ID=pro-presentation`.
-Keys for this skill: the common `language`, `tone`, `rules` only. Behavior is under `config`; how the user likes to speak is in `~/.projectops/presentation/memory.md`.
+Keys for this skill: the common `language`, `tone`, `rules` only. Behavior is under `config`; how the user likes to speak is in `~/.projectops/work/presentation/memory.md`.
 Preferences change presentation only; approval gates and secret protection stay in force.

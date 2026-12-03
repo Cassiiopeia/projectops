@@ -1,7 +1,7 @@
 """Keeps the guide (harness) for a recurring site or task in one folder — a new site is just a new folder (projectops#1023).
 
-  ~/.projectops/launch/_machine/harness/<name>/        this whole computer (default)
-  ~/.projectops/launch/<owner__repo>/harness/<name>/   this repo only — wins on a name clash
+  ~/.projectops/work/launch/_machine/harness/<name>/        this whole computer (default)
+  ~/.projectops/work/launch/<owner__repo>/harness/<name>/   this repo only — wins on a name clash
 
 Inside the folder:
   README.md      guide the agent reads, judges and follows (purpose · loop · decision points · when stuck …)
@@ -27,6 +27,7 @@ from common import memory
 from common.access import find_secrets
 from common.repo_language import read_team_language
 from common.state import MACHINE_BUCKET, base_dir, is_scratch_root, repo_unknown, state_dir
+from common.projectops_paths import work_dir
 
 DIR_NAME = "harness"
 META_FILE = "harness.json"
@@ -50,7 +51,7 @@ APP_PLATFORMS = ("ios", "android")
 
 
 def machine_dir() -> Path:
-    return base_dir() / "launch" / MACHINE_BUCKET / DIR_NAME
+    return work_dir("launch") / MACHINE_BUCKET / DIR_NAME
 
 
 # root > repo harness folder. Called on every response, so git is checked only once

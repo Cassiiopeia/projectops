@@ -151,7 +151,7 @@ GITHUB_PAT="{PAT}" PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py
 (home directory + `{OWNER}__{REPO}` prefix → independent of cwd, isolated per repo, and `$HOME` works in Windows Git Bash too).
 
 ```bash
-NOTES_FILE="$HOME/.projectops/tmp/{OWNER}__{REPO}__release_notes.md"
+NOTES_FILE="$(PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy notes-path {OWNER} {REPO} | python3 -c 'import json,sys; print(json.load(sys.stdin)["path"])')"
 # For commit provider "leave it", step 5 creates no notes file → pass an empty string for an empty-body PR; the workflow fallback job fills it.
 [ -f "$NOTES_FILE" ] || NOTES_FILE=""
 

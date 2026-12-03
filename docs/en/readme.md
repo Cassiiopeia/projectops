@@ -57,6 +57,7 @@ For an overview of the whole project, read the [root README](https://github.com/
 | [Contributing](./contributing-guide.md) | Claim an issue with `/assign`, open a PR against `develop` with `Fixes #<number>` |
 | [Workflow comment standard](./workflow-comment-guidelines.md) | Workflow comment conventions, type classification, **complete per-file status list** |
 | [Branch naming convention](./branch-convention.md) | Consumers that break when the convention changes, and the extension procedure |
+| [Home folder layout](./home-folder-layout.md) | Where skills keep files (`config` / `work` / `log` / `bin` / OS temp), the per-file rule, the path module |
 | [CONTRIBUTING](https://github.com/Cassiiopeia/projectops/blob/main/CONTRIBUTING.md) | How to contribute |
 | [CLAUDE.md](https://github.com/Cassiiopeia/projectops/blob/main/CLAUDE.md) | Project rules for agents (working branch, issue handling, extension rules) |
 

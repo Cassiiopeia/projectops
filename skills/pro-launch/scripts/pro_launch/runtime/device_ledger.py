@@ -12,7 +12,8 @@ import time
 from pathlib import Path
 from typing import Callable, TypeVar
 
-from common.state import MACHINE_BUCKET, base_dir
+from common.state import MACHINE_BUCKET
+from common.projectops_paths import work_dir
 
 from pro_launch.runtime import procs
 
@@ -35,7 +36,7 @@ class LedgerBusyError(RuntimeError):
 
 
 def ledger_path() -> Path:
-    return base_dir() / "launch" / MACHINE_BUCKET / LEDGER_FILE_NAME
+    return work_dir("launch") / MACHINE_BUCKET / LEDGER_FILE_NAME
 
 
 def empty_ledger() -> dict:

@@ -65,7 +65,7 @@ When the user states a direction ("say 'children' not 'kids'", "the feedback sli
 3. **Report** which slides changed, by number, in one line. If nothing changed, say it is recorded.
 4. **Coach by it** from now on, in every later session.
 
-Decide the scope. A direction about this event, this rubric, or this team's terms stays in the deck. A direction about how the user likes to speak in general (for example "I hate trailing endings that sound unsure") also goes to `~/.projectops/presentation/memory.md`, which seeds new decks. If unsure, keep it in the deck and ask once: "Use this for your other talks too?"
+Decide the scope. A direction about this event, this rubric, or this team's terms stays in the deck. A direction about how the user likes to speak in general (for example "I hate trailing endings that sound unsure") also goes to `~/.projectops/work/presentation/memory.md`, which seeds new decks. If unsure, keep it in the deck and ask once: "Use this for your other talks too?"
 
 When the user overrules a suggestion of yours, follow it at once, record it under `## Decisions`, and never raise it again.
 

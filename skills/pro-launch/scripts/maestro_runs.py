@@ -6,8 +6,8 @@ Counting looks only at folder names and times — maestro.log may hold secret in
 One exception: the last error line of a failed response is read only from **the folder of the run this call started**
 (flows with secret input redirect logs to a temp folder so nothing stays here · inputText lines are skipped).
 
-Record: {PROJECTOPS_HOME}/launch/maestro_runs.json — [[start, end], ...] latest RUNS_KEEP entries (shared across devices)
-Lock: {PROJECTOPS_HOME}/launch/maestro.lock — {"pid", "acquired_at"}. Two Maestros at once drop the iOS driver
+Record: {PROJECTOPS_HOME}/work/launch/maestro_runs.json — [[start, end], ...] latest RUNS_KEEP entries (shared across devices)
+Lock: {PROJECTOPS_HOME}/work/launch/maestro.lock — {"pid", "acquired_at"}. Two Maestros at once drop the iOS driver
 connection (observed: Android·iOS concurrent runs > ConnectException) — one at a time per machine.
 Top level imports only the standard library — the relay (standalone) imports it via maestro_session.
 """
@@ -55,13 +55,13 @@ def maestro_tests_folder() -> Path:
 
 
 def runs_file() -> Path:
-    from common.state import base_dir   # the relay is standalone, so import only here
-    return base_dir() / "launch" / RUNS_FILE_NAME
+    from common.projectops_paths import work_dir   # the relay is standalone, so import only here
+    return work_dir("launch") / RUNS_FILE_NAME
 
 
 def lock_file() -> Path:
-    from common.state import base_dir
-    return base_dir() / "launch" / LOCK_FILE_NAME
+    from common.projectops_paths import work_dir
+    return work_dir("launch") / LOCK_FILE_NAME
 
 
 def read_runs() -> list[list[float]]:

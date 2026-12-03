@@ -6,7 +6,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-CONFIG_PATH = Path.home() / ".projectops" / "config" / "config.json"
+from .projectops_paths import config_file
+
+CONFIG_PATH = config_file()
 SECTION = "project-blueprint"
 # Brain fields safe to echo: references and non-secret metadata (mcp_url is reported only as present or not)
 BRAIN_FIELDS_SHOWN = ("engine", "kind", "server", "database_instance", "database", "sync_script", "mcp_server_name",

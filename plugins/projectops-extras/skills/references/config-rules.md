@@ -26,6 +26,11 @@ Config is kept in **one global file only**. Adding a skill never creates a new f
 
 `{HOME}` differs by OS. Follow §2 below to find it.
 
+The rest of `{HOME}/.projectops` follows one layout: `config/` (this file, its backups, `secrets/`), `work/<skill>/`
+(files a feature needs), `log/<skill>/` (run records), `bin/` (entry points); scratch goes to the OS temp folder.
+Scripts get every one of these paths from `scripts/common/projectops_paths.py`, never by hand
+(`docs/en/home-folder-layout.md`).
+
 ---
 
 ## 2. Finding the home directory (per OS)
@@ -259,7 +264,7 @@ Read by the extras skill `pro-disk-cleanup` (`disk_cli.py`). Every field is opti
   "disk-cleanup": {
     "roots": ["~/projects", "~/work"],
     "idle_hours": 2,
-    "backup_dir": "~/.projectops/backups/disk-cleanup"
+    "backup_dir": "~/.projectops/work/backups/disk-cleanup"
   }
 }
 ```
@@ -268,7 +273,7 @@ Read by the extras skill `pro-disk-cleanup` (`disk_cli.py`). Every field is opti
 |------|------|------|
 | `roots` | | Folders searched (two levels deep) for repositories and their worktrees. Default: the folder that holds the current repository. `--roots` overrides |
 | `idle_hours` | | Anything touched within this many hours is kept. Default `2` |
-| `backup_dir` | | Where worktree backups go before removal (one dated folder per day). Default `~/.projectops/backups/disk-cleanup` |
+| `backup_dir` | | Where worktree backups go before removal (one dated folder per day). Default `~/.projectops/work/backups/disk-cleanup` |
 
 ### `project-blueprint` section (#1249, registry #1250, knowledge #1259)
 
@@ -489,7 +494,7 @@ Resolution order: matching `projects[]` entry → section default → the old `d
 ### `presentation` section (#1097)
 
 Used by `pro-presentation`. Style (language, tone, rules) stays in `preferences`; how the user likes to speak lives in
-`~/.projectops/presentation/memory.md` (copied into each new deck's `memory.md`), not in config.
+`~/.projectops/work/presentation/memory.md` (copied into each new deck's `memory.md`), not in config.
 
 ```json
 {
@@ -520,6 +525,8 @@ When a new skill needs config:
 4. In SKILL.md, point to `../references/config-rules.md` §2~3
 
 **Never create a separate config file (such as `skill-name.config.json`).**
+Files the skill writes for itself (state, caches, drafts) are not config: put them in `work_dir(skill)`,
+`log_dir(skill)` or `temp_dir(skill)` from `scripts/common/projectops_paths.py`.
 
 ---
 

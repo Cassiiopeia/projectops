@@ -14,7 +14,8 @@ import re
 import time
 from pathlib import Path
 
-from common.state import MACHINE_BUCKET, base_dir
+from common.state import MACHINE_BUCKET
+from common.projectops_paths import work_dir
 
 from pro_launch.runtime import device_ledger
 from pro_launch.runtime.browser import PROFILE_FOLDER_NAME, WEB_STATE_FILE_NAME, state_path
@@ -35,7 +36,7 @@ MARK_KEY_PREFIX = "browser-profile:"
 
 
 def shared_profiles_root() -> Path:
-    return base_dir() / "launch" / MACHINE_BUCKET / "browser-profiles"
+    return work_dir("launch") / MACHINE_BUCKET / "browser-profiles"
 
 
 def is_valid_profile_name(name: str) -> bool:
@@ -148,7 +149,7 @@ def profile_with_marks(root: Path, needs: list[str]) -> str | None:
 
 def all_web_state_files() -> list[Path]:
     """Every browser state file on this computer (repo buckets · shared profiles) — for session-end cleanup."""
-    launch_root = base_dir() / "launch"
+    launch_root = work_dir("launch")
     if not launch_root.is_dir():
         return []
     return sorted(set(launch_root.glob(f"*/{WEB_STATE_FILE_NAME}")) | set(launch_root.glob(f"*/*/{WEB_STATE_FILE_NAME}"))

@@ -44,7 +44,7 @@ prompt. No transcript capture. Profiles: `--config-dir DIR` (repeatable), else `
 `PI_CODING_AGENT_DIR`, else `~/.omp/agent`; `--all-profiles` = `~/.omp/agent` plus `PI_CODING_AGENT_DIR`.
 An existing `gbrain` MCP entry is kept; another extension that mentions gbrain means the profile already has its own
 recall (`custom_extension`), so no second one is added. What the bridge wrote is recorded in
-`~/.projectops/gbrain/harnesses/omp/`; `--remove` deletes only files and entries that still match that record.
+`~/.projectops/work/gbrain/harnesses/omp/`; `--remove` deletes only files and entries that still match that record.
 Once GBrain wires the harness itself, `manage harness` returns `official_handover`: it plans removal of the bridge
 and runs `gbrain setup` instead; `manage doctor` shows `official_available: true` on the bridge.
 

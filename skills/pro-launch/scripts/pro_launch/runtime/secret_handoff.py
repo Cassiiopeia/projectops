@@ -13,7 +13,8 @@ import sys
 import time
 from pathlib import Path
 
-from common.state import MACHINE_BUCKET, base_dir
+from common.state import MACHINE_BUCKET
+from common.projectops_paths import work_dir
 
 from pro_launch.runtime.procs import detach_options
 
@@ -36,7 +37,7 @@ _REMOVAL_TIMER_CODE = (
 
 
 def secret_handoff_folder() -> Path:
-    return base_dir() / "launch" / MACHINE_BUCKET / SECRET_HANDOFF_FOLDER
+    return work_dir("launch") / MACHINE_BUCKET / SECRET_HANDOFF_FOLDER
 
 
 def remove_expired_secret_files(now: float | None = None) -> int:

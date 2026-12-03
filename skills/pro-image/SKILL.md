@@ -107,7 +107,7 @@ Preferences change presentation only; approval gates and secret protection stay 
 ## Never
 
 - Never use an API-key login for Codex unless the user set `image.require_subscription: false`.
-- Never commit candidates. They stay in `~/.projectops/image/<owner__repo>/runs/`; only the approved, converted
+- Never commit candidates. They stay in the OS temp folder (`<temp>/projectops[-uid]/image/<owner__repo>/runs/`, the `run_dir` in each result); only the approved, converted
   file goes into the app, and only small approved references go into `docs/image-harness/refs/`.
 - Never put text, logos or brand marks of real companies into generated images.
 - Never use art the project does not own as a reference (another game's characters, a stock photo). References

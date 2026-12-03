@@ -52,7 +52,7 @@ Write as if an ordinary user is reading "what changed in this update?".
 
 ## File location and fixed structure
 
-**Save with the Write tool to `~/.projectops/tmp/{OWNER}__{REPO}__release_notes.md`** (the home directory, not inside the repo. It sits next to the config, so the repo stays clean, and the `{OWNER}__{REPO}` prefix keeps several repos or agents deploying at once from colliding). Windows: `C:\Users\<user>\.projectops\tmp\{OWNER}__{REPO}__release_notes.md`; macOS/Linux: `~/.projectops/tmp/{OWNER}__{REPO}__release_notes.md`. **If the tmp folder does not exist, create it before the Write.** Then pass this **absolute path** (`NOTES_FILE`) to the CLI as is.
+**Save with the Write tool to the `path` that `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy notes-path {OWNER} {REPO}` returns** (the OS temp folder, not inside the repo: a lost draft breaks nothing, and the `{OWNER}__{REPO}` prefix keeps several repos or agents deploying at once from colliding). The command creates the folder. Then pass this **absolute path** (`NOTES_FILE`) to the CLI as is.
 
 Use a structure **100% identical** to the format the workflow parses. Use only the `release_language.headings` values from `detect-release-context` for the heading and category names (#977), and omit categories with no items. Write the note lines in `release_language.notes_language` too.
 

@@ -7,7 +7,7 @@ owns the stdio of `maestro mcp` and forwards requests received over 127.0.0.1 TC
   app tap·swipe·tree·run > call() > relay > tools/call (warm: run 0.7-1 s · inspect_screen 0.1 s, observed)
   idle N min · app session stop > relay exits together with maestro mcp
 
-State file: {PROJECTOPS_HOME}/launch/maestro-sessions/<UDID>.json (mode 600 — holds the access token)
+State file: {PROJECTOPS_HOME}/work/launch/maestro-sessions/<UDID>.json (mode 600 — holds the access token)
 Secret input (type) does not go this way: maestro mcp echoes env values in plaintext in run responses (observed on 2.10.0),
 and a resident process's log location cannot be redirected to a temp folder per call.
 
@@ -38,8 +38,8 @@ CLIENT_CONNECT_TIMEOUT_SECONDS = 3
 # ── State file (client side) ─────────────────────────────────────────────
 
 def session_folder() -> Path:
-    from common.state import base_dir   # the relay is standalone, so import only here
-    return base_dir() / "launch" / SESSION_FOLDER_NAME
+    from common.projectops_paths import work_dir   # the relay is standalone, so import only here
+    return work_dir("launch") / SESSION_FOLDER_NAME
 
 
 def session_file(device: str) -> Path:

@@ -17,7 +17,7 @@ import zipfile
 from pathlib import Path
 
 CONVERTER_NAME = "dom-to-pptx"
-# Source: https://github.com/atharva9167j/dom-to-pptx (not stored in the repo; downloaded to ~/.projectops/presentation/vendor/, 3.7MB)
+# Source: https://github.com/atharva9167j/dom-to-pptx (not stored in the repo; downloaded to ~/.projectops/work/presentation/vendor/, 3.7MB)
 BUNDLE_VERSION = "2.1.2"
 BUNDLE_FILE_NAME = f"dom-to-pptx-{BUNDLE_VERSION}.bundle.js"
 # SHA-256 of the npm release dist/dom-to-pptx.bundle.js (change together when bumping the version)

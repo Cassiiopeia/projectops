@@ -32,4 +32,5 @@ From a fork, any branch name works. Write commit messages and the PR title as Co
 
 - [Branch naming](./branch-convention.md): the `YYYYMMDD_#number_title` format the maintainer's automation uses
 - [Workflow comment style](./workflow-comment-guidelines.md): how workflow files are commented
+- [Home folder layout](./home-folder-layout.md): where skill scripts keep files and how they build the path
 - [Translating](../TRANSLATING.md): add a language by adding files

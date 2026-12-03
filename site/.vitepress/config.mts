@@ -140,6 +140,7 @@ const SECTIONS = [
     pages: [
       { slug: 'contributing-guide', en: 'Contributing', ko: '기여하기' },
       { slug: 'branch-convention', en: 'Branch naming', ko: '브랜치 네이밍 규칙' },
+      { slug: 'home-folder-layout', en: 'Home folder layout', ko: '홈 폴더 구조' },
       { slug: 'workflow-comment-guidelines', en: 'Workflow comment style', ko: '워크플로우 주석 표준' },
       // Docs that exist only in English (locale-paths.mts ENGLISH_TOP_LEVEL_FILES) > both languages link to the English path
       { slug: 'translating', en: 'Translating', ko: 'Translating (영문)', isEnglishOnly: true },

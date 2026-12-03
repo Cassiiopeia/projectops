@@ -49,8 +49,8 @@ Tool usage (browser login method, recording commands, etc.) belongs to `pro-laun
 
 | scope | What | Where it is stored |
 | --- | --- | --- |
-| `project` | This app's screens, rules, setup | `~/.projectops/agent-test/{owner}__{repo}/learned.json` |
-| `flutter` | Applies to every Flutter app | `~/.projectops/agent-test/_machine/learned.json` (shared by all repos) |
+| `project` | This app's screens, rules, setup | `~/.projectops/work/agent-test/{owner}__{repo}/learned.json` |
+| `flutter` | Applies to every Flutter app | `~/.projectops/work/agent-test/_machine/learned.json` (shared by all repos) |
 | `platform` | Device or OS level | Same as above |
 
 ```bash
@@ -115,7 +115,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py note tidy --apply --root {P
 | What | Where | Effect of a skill update |
 | --- | --- | --- |
 | Procedures and scripts | Harness install path (`~/.claude/plugins/cache/...`, etc.) | Replaced entirely |
-| **Accumulated records** | **Home** `~/.projectops/agent-test/{owner}__{repo}/learned.json` — survives creating worktrees | **None** |
+| **Accumulated records** | **Home** `~/.projectops/work/agent-test/{owner}__{repo}/learned.json` — survives creating worktrees | **None** |
 
 The records belong to the project; the skill only reads them. So however many times the skill is updated,
 and from whichever harness it is called (Claude Code, Codex, Gemini, Pi), the same file carries on.
@@ -137,7 +137,7 @@ Keep the following when reading and writing — **not losing what was accumulate
 
 ### Do not put credentials in the records ⚠️
 
-Records are stored in the **home directory, not the repo** (`~/.projectops/agent-test/{owner}__{repo}/`).
+Records are stored in the **home directory, not the repo** (`~/.projectops/work/agent-test/{owner}__{repo}/`).
 They are not committed, so there is no worry about history, but **they stay on disk in plain text and are
 read again on every run.** Once in, they stay exposed, so block them before writing.
 

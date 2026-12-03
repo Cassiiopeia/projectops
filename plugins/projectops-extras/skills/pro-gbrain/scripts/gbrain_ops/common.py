@@ -9,6 +9,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from .projectops_paths import work_dir
+
 # Project key: lower case letter first, then lower case letters or digits, 2 to 20 characters (same rule as the
 # reference provisioner, so a key accepted here is never refused by the server)
 PROJECT_KEY_PATTERN = re.compile(r"^[a-z][a-z0-9]{1,19}$")
@@ -36,7 +38,7 @@ def home() -> Path:
 
 
 def state_directory() -> Path:
-    return home() / ".projectops" / "gbrain"
+    return work_dir("gbrain")
 
 
 def default_sync_root() -> Path:

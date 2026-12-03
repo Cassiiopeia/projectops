@@ -31,4 +31,4 @@ docs/image-harness/
 - Keep `refs/` small. Remove a reference when a newer approved image replaces it.
 
 Candidates (not yet approved) never go in the repo: the CLI keeps them in
-`~/.projectops/image/<owner__repo>/runs/`.
+the OS temp folder (`<temp>/projectops[-uid]/image/<owner__repo>/runs/`, the `run_dir` in each result).

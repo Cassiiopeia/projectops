@@ -15,9 +15,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from bug import alarm, context, excerpt, redact, transcript  # noqa: E402
+from bug.projectops_paths import temp_dir  # noqa: E402
 
-# Issue body draft folder: ~/.projectops/cache/pro-skill-bug/{first 8 chars of session ID}_{yyyyMMdd-HHmmss}.md
-DRAFT_FOLDER_PARTS = (".projectops", "cache", "pro-skill-bug")
+# Issue body draft folder: <OS temp>/projectops[-uid]/skill-bug/{first 8 chars of session ID}_{yyyyMMdd-HHmmss}.md
+SKILL_FOLDER_NAME = "skill-bug"
 
 
 class _BadArgumentsExit(Exception):
@@ -139,7 +140,7 @@ def _anchor_command_and_cwd(session_id: str, tool_use_id: str | None) -> tuple[s
 
 def cmd_draft_path(args) -> dict:
     session_prefix = (os.environ.get(transcript.SESSION_ID_ENV) or "nosession")[:8]
-    folder = Path.home().joinpath(*DRAFT_FOLDER_PARTS)
+    folder = temp_dir(SKILL_FOLDER_NAME)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{session_prefix}_{time.strftime('%Y%m%d-%H%M%S')}.md"
     return {"path": str(path), "summary": "Draft path for the issue body",

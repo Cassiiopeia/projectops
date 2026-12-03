@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the extras plugin's shared copies from their originals. Never edit the copies directly."""
+"""Regenerate shared copies (extras plugin, standalone core skill CLIs) from their originals. Never edit the copies directly."""
 import shutil
 from pathlib import Path
 
@@ -16,14 +16,26 @@ COPIES = [
     ("scripts/common/proc.py", "skills/pro-brain/scripts/brain/proc.py"),  # PGLite owner-lock liveness (a signal-0 probe kills on Windows)
     ("scripts/common/credentials.py", "skills/pro-brain/scripts/brain/credentials.py"),  # credential store accessor (team brain token)
     ("scripts/common/credentials.py", "skills/pro-gbrain/scripts/gbrain_ops/credentials.py"),  # provisioner admin key by credential name
+    # projectops home layout (config / work / log / OS temp): every extras package that touches the home
+    ("scripts/common/projectops_paths.py", "hooks/projectops_paths.py"),
+    ("scripts/common/projectops_paths.py", "skills/pro-skill-bug/scripts/bug/projectops_paths.py"),
+    ("scripts/common/projectops_paths.py", "skills/pro-remote-link/scripts/tunnel/projectops_paths.py"),
+    ("scripts/common/projectops_paths.py", "skills/pro-disk-cleanup/scripts/disk/projectops_paths.py"),
+    ("scripts/common/projectops_paths.py", "skills/pro-brain/scripts/brain/projectops_paths.py"),
+    ("scripts/common/projectops_paths.py", "skills/pro-gbrain/scripts/gbrain_ops/projectops_paths.py"),
     # Claude Code profile discovery: original lives in pro-brain, pro-gbrain wires the same profiles
     ("plugins/projectops-extras/skills/pro-brain/scripts/brain/claude_profiles.py",
      "skills/pro-gbrain/scripts/gbrain_ops/claude_profiles.py"),
 ]
 
+# (original, path from the repo root): core skills whose CLI runs without scripts/common
+CORE_COPIES = [
+    ("scripts/common/projectops_paths.py", "skills/pro-image/scripts/pro_image/projectops_paths.py"),
+]
+
 if __name__ == "__main__":
-    for src, dst in COPIES:
-        target = EXTRAS / dst
+    for src, dst in [(src, str(EXTRAS.relative_to(ROOT) / dst)) for src, dst in COPIES] + CORE_COPIES:
+        target = ROOT / dst
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / src, target)
         shutil.copymode(ROOT / src, target)

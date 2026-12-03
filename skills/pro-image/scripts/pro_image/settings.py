@@ -1,4 +1,4 @@
-"""Settings: image section of ~/.projectops/config/config.json (defaults if missing) + repo location"""
+"""Settings: image section of the projectops config.json (defaults if missing) + repo location"""
 from __future__ import annotations
 
 import json
@@ -7,15 +7,18 @@ import subprocess
 import time
 from pathlib import Path
 
+from .projectops_paths import config_file, temp_dir
+
 CONFIG_SECTION = "image"
 # Repo harness location (relative to repo root)
 DEFAULT_HARNESS_DIR = "docs/image-harness"
-# Candidate image storage: ~/.projectops/image/{owner__repo}/runs/{yyyyMMdd_HHmmss}_{name}
-RUNS_PARTS = (".projectops", "image")
+SKILL_FOLDER_NAME = "image"
+# Candidate images (losing them breaks nothing): <OS temp>/projectops[-uid]/image/{owner__repo}/runs/{yyyyMMdd_HHmmss}_{name}
+RUNS_FOLDER_NAME = "runs"
 
 
 def _section() -> dict:
-    path = Path.home() / ".projectops" / "config" / "config.json"
+    path = config_file()
     try:
         loaded = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -73,4 +76,4 @@ def harness_dir(root: Path) -> Path:
 
 def new_run_dir(root: Path, name: str) -> Path:
     stamp = time.strftime("%Y%m%d_%H%M%S")
-    return Path.home().joinpath(*RUNS_PARTS, repository_key(root), "runs", f"{stamp}_{name}")
+    return temp_dir(SKILL_FOLDER_NAME) / repository_key(root) / RUNS_FOLDER_NAME / f"{stamp}_{name}"

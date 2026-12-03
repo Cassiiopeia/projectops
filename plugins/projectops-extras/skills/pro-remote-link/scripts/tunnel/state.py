@@ -1,4 +1,4 @@
-"""State folder ~/.projectops/remote-link: per-port tunnel records, logs, saved app links, harness overrides (shared across accounts and sessions)"""
+"""State folder ~/.projectops/work/remote-link: per-port tunnel records, logs, saved app links, harness overrides (shared across accounts and sessions)"""
 from __future__ import annotations
 
 import json
@@ -6,8 +6,10 @@ import os
 import time
 from pathlib import Path
 
+from .projectops_paths import work_dir
+
 # One place under the user home so every account and session sees the same records (folder = skill name)
-STATE_DIR = Path(os.environ.get("PROJECTOPS_REMOTE_LINK_DIR") or Path.home() / ".projectops" / "remote-link")
+STATE_DIR = Path(os.environ.get("PROJECTOPS_REMOTE_LINK_DIR") or work_dir("remote-link"))
 STATE_FILE = STATE_DIR / "state.json"
 PAIRING_FILE = STATE_DIR / "orca-pairing.json"
 # Local harness copies: {STATE_DIR}/harness/{app}.md wins over the bundled harness/{app}.md

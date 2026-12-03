@@ -16,8 +16,8 @@ Adding a new site means adding a folder. No code changes.
 
 | Scope | Folder | Use |
 |---|---|---|
-| machine (default) | `~/.projectops/launch/_machine/harness/<name>/` | Sites and workflows used from any repo on this computer |
-| repo | `~/.projectops/launch/<owner__repo>/harness/<name>/` | Only for this repo. Wins over a machine harness with the same name |
+| machine (default) | `~/.projectops/work/launch/_machine/harness/<name>/` | Sites and workflows used from any repo on this computer |
+| repo | `~/.projectops/work/launch/<owner__repo>/harness/<name>/` | Only for this repo. Wins over a machine harness with the same name |
 
 `PROJECTOPS_HOME` replaces `~/.projectops` (test isolation). Repo scope is not available when the repo cannot be determined or the root is a scratch folder.
 **Keep helper scripts in the harness folder**, not in a random project or scratch folder, so the next session finds them.

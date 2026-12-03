@@ -3,7 +3,7 @@
 Agent shells change the working folder every call. Called from outside a repo, the root was not found and git_not_found·browser_not_open followed.
 Roots used by this skill are recorded in this computer's shared spot, and the latest one is used when the working folder is not a repo.
 
-  ~/.projectops/launch/_machine/recent_roots.json   {"roots": [{"path", "at", "session"}]}  newest first
+  ~/.projectops/work/launch/_machine/recent_roots.json   {"roots": [{"path", "at", "session"}]}  newest first
 The fallback root for calls outside a repo is picked only from this session's — so it never attaches to another session's repo (and browser)
 """
 from __future__ import annotations
@@ -14,7 +14,8 @@ import subprocess
 import time
 from pathlib import Path
 
-from common.state import MACHINE_BUCKET, base_dir, is_scratch_root, launch_file
+from common.state import MACHINE_BUCKET, is_scratch_root, launch_file
+from common.projectops_paths import work_dir
 
 from pro_launch.runtime.procs import pid_alive
 from pro_launch.runtime.session_identity import ANONYMOUS_SESSION, session_identity
@@ -28,7 +29,7 @@ BROWSER_STATE_FILE = "browser.json"
 
 
 def recent_roots_path() -> Path:
-    return base_dir() / "launch" / MACHINE_BUCKET / RECENT_ROOTS_FILE
+    return work_dir("launch") / MACHINE_BUCKET / RECENT_ROOTS_FILE
 
 
 def is_git_work_tree(path: Path) -> bool:

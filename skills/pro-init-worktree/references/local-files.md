@@ -21,7 +21,7 @@ The goal is not to copy every file in `.gitignore` blindly. Spring, React, React
 ## 4-0. Recall last time's copy set (recall): always first
 
 The set to copy is almost the same every time for a repo. Remember the last set so you do not judge from scratch each time (#839,
-memory principles in `../../references/memory-principles.md`). The memory lives in `~/.projectops/worktree/<owner__repo>.json`
+memory principles in `../../references/memory-principles.md`). The memory lives in `~/.projectops/work/worktree/<owner__repo>.json`
 as **paths only**; file contents are not stored. It is the same memory whether called from the source or a worktree (the key is the git remote).
 
 ```bash

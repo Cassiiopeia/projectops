@@ -192,7 +192,7 @@ def write_outside_repo(root: Path, out: str, payload: dict) -> dict:
     target = Path(out).expanduser().resolve()
     if target == root or root in target.parents:
         return {"ok": False, "code": "out_inside_repo", "summary": f"--out must be outside the repo: {target}",
-                "next": "Use ~/.projectops/tmp/ or a scratch folder"}
+                "next": "Use a scratch folder outside the repo (the OS temp folder)"}
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
     return {"path": str(target)}

@@ -32,4 +32,5 @@ python3 -m pytest scripts/tests/ .github/scripts/test/ -q
 
 - [브랜치 네이밍 규칙](BRANCH-CONVENTION.md): 메인테이너 자동화가 쓰는 `YYYYMMDD_#번호_제목` 형식
 - [워크플로우 주석 표준](WORKFLOW-COMMENT-GUIDELINES.md): 워크플로우 파일 주석 규칙
+- [홈 폴더 구조](HOME-FOLDER-LAYOUT.md): 스킬 스크립트가 파일을 두는 곳과 경로를 만드는 방법
 - [Translating](TRANSLATING.md): 파일을 추가해 언어를 더하는 방법 (영어 원문)

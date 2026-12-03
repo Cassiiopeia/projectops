@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 
 from common.paths import resolve_output_path
-from common.state import base_dir
+from common.projectops_paths import work_dir
 from common.title import normalize
 
 from pro_ui_design.settings import SKILL_ID
@@ -68,14 +68,14 @@ def _project_hash(root: Path) -> str:
 
 
 def _pointer_file(root: Path) -> Path:
-    return base_dir() / SKILL_ID / "current" / f"{_project_hash(root)}.json"
+    return work_dir(SKILL_ID) / "current" / f"{_project_hash(root)}.json"
 
 
 def resolve_run_dir(root: Path, title: str, issue: int | None) -> tuple[Path | None, dict]:
     """Session folder: Git repo > output folder (auto .gitignore), otherwise > projectops state folder"""
     if _git_top_level(root) is None:
         name = f"{date.today():%Y%m%d}_{normalize(title) or 'untitled'}"
-        return base_dir() / SKILL_ID / "sessions" / _project_hash(root) / name, {"gitignore": "outside_repo"}
+        return work_dir(SKILL_ID) / "sessions" / _project_hash(root) / name, {"gitignore": "outside_repo"}
     resolved = resolve_output_path(SKILL_ID, title, root=str(root), issue=issue)
     if resolved.get("ok") is False:
         return None, resolved

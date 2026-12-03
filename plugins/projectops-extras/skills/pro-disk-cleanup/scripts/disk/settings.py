@@ -1,4 +1,4 @@
-"""Settings: disk-cleanup section of ~/.projectops/config/config.json (defaults if missing)"""
+"""Settings: disk-cleanup section of the projectops config.json (defaults if missing)"""
 from __future__ import annotations
 
 import json
@@ -6,16 +6,17 @@ import time
 from pathlib import Path
 
 from . import shell
+from .projectops_paths import config_file, work_dir
 
 CONFIG_SECTION = "disk-cleanup"
 # Anything touched within this window is not deleted (hours)
 DEFAULT_IDLE_HOURS = 2
-# Backup: ~/.projectops/backups/disk-cleanup/{yyyyMMdd}/{repo}/{branch}
-DEFAULT_BACKUP_PARTS = (".projectops", "backups", "disk-cleanup")
+# Backup: <home>/work/backups/disk-cleanup/{yyyyMMdd}/{repo}/{branch}
+BACKUP_SUBFOLDER_NAME = "disk-cleanup"
 
 
 def _section() -> dict:
-    path = Path.home() / ".projectops" / "config" / "config.json"
+    path = config_file()
     try:
         loaded = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -46,5 +47,5 @@ def idle_hours(cli_value: float | None) -> float:
 
 def backup_root(cli_value: str | None) -> Path:
     configured = cli_value or _section().get("backup_dir")
-    base = Path(str(configured)).expanduser() if configured else Path.home().joinpath(*DEFAULT_BACKUP_PARTS)
+    base = Path(str(configured)).expanduser() if configured else work_dir("backups") / BACKUP_SUBFOLDER_NAME
     return base / time.strftime("%Y%m%d")

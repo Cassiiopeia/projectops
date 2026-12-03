@@ -16,7 +16,8 @@ import time
 from pathlib import Path
 
 from common.proc import sdk_tool
-from common.state import MACHINE_BUCKET, base_dir
+from common.state import MACHINE_BUCKET
+from common.projectops_paths import work_dir
 
 from pro_launch.runtime import procs
 
@@ -203,7 +204,7 @@ def _free_emulator_port() -> int | None:
 
 
 def emulator_log_path(avd: str) -> Path:
-    path = base_dir() / "launch" / MACHINE_BUCKET
+    path = work_dir("launch") / MACHINE_BUCKET
     path.mkdir(parents=True, exist_ok=True)
     return path / f"emulator-{re.sub(r'[^A-Za-z0-9._-]', '_', avd)}.log"
 

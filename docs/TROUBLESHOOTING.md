@@ -409,6 +409,14 @@ Actions → 해당 워크플로우 → Run workflow
 
 ---
 
+## 스킬 파일
+
+### `~/.projectops` 아래 폴더가 사라졌어요 (`launch/`, `image/`, `tmp/` 등)
+
+업데이트가 새 구조(`config/`, `work/<skill>/`, `log/<skill>/`, `bin/`, OS 임시 폴더)로 옮긴 것입니다.
+`~/.projectops/MIGRATED.md`에 폴더별로 옮겨 간 곳이 있고, 규칙은 [홈 폴더 구조](HOME-FOLDER-LAYOUT.md)에 있습니다.
+pro-launch 브라우저가 열려 있던 폴더는 브라우저를 닫은 뒤 다음 실행 때 옮겨집니다.
+
 ## Windows
 
 **설치기가 메시지 없이 끝나거나, 한글 폴더에서 스킬이 실패합니다.**

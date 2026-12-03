@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from common.state import base_dir as _base_dir
+from common.projectops_paths import work_dir
 
 from pro_agent_test.storage import _MACHINE, _NOTE_FILE, _scenario_dir
 
@@ -25,7 +25,7 @@ def _note_path(root: Path, create: bool = False) -> Path:
 
 
 def _machine_note_path() -> Path:
-    return _base_dir() / "agent-test" / _MACHINE / _NOTE_FILE
+    return work_dir("agent-test") / _MACHINE / _NOTE_FILE
 
 
 # Schema version of this file. Bump only for changes that remove fields.

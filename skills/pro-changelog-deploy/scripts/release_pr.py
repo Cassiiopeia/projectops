@@ -14,6 +14,7 @@ if str(_SCRIPTS_ROOT) not in sys.path:
 
 from common.config import get_github_pat  # noqa: E402
 from common.emit import emit  # noqa: E402
+from common.projectops_paths import legacy_dir, temp_dir  # noqa: E402
 from common.gh_client import (  # noqa: E402
     GitHubAPIError, update_pull_request, create_pull_request, get_pull_detail, get_ahead_by,
     find_open_pr_by_base,
@@ -23,6 +24,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_context import APP_SIGNAL_HINTS, collect_app_signals, load_config, read_app_release  # noqa: E402
 from release_tools import read_repo_language, wrap_release_notes  # noqa: E402
 
+SKILL_FOLDER_NAME = "changelog-deploy"
+# Release notes draft: <OS temp>/projectops[-uid]/changelog-deploy/{owner}__{repo}__release_notes.md
+NOTES_FILE_NAME_FORMAT = "{owner}__{repo}__release_notes.md"
+
 # Raw 422 text > meaningful code
 _NO_COMMITS_MESSAGE = "No commits between"
 _PR_EXISTS_MESSAGE = "pull request already exists"
@@ -31,9 +36,8 @@ _PR_EXISTS_MESSAGE = "pull request already exists"
 def _resolve_body_file(body_file: str | None) -> Path | None:
     """Resolve the body file path — absolute paths as is, relative paths searched across several locations in order.
 
-    The SKILL.md procedure saves to `~/.projectops/tmp/{owner}__{repo}__release_notes.md` (home, absolute path)
-    and passes that absolute path to the cli. In case someone passes just a file name (relative), it also
-    searches home tmp → PROJECT_ROOT/scripts (old-version compatibility) → cwd.
+    The SKILL.md procedure saves to the path from `notes-path` (OS temp) and passes that absolute path to the cli.
+    A bare file name is searched in: cwd > OS temp > old home tmp > PROJECT_ROOT/scripts > cwd-relative.
     Returns None if not found (the caller decides there is no body).
     """
     if not body_file:
@@ -43,8 +47,8 @@ def _resolve_body_file(body_file: str | None) -> Path | None:
         return raw if raw.exists() else None
     for candidate in (
         raw,
-        Path.home() / ".projectops" / "tmp" / raw.name,
-        Path.home() / ".suh-template" / "tmp" / raw.name,  # transitional fallback for the old path (#459 migration)
+        temp_dir(SKILL_FOLDER_NAME) / raw.name,
+        legacy_dir("tmp") / raw.name,
         _PROJECT_ROOT / "scripts" / raw.name,
         Path.cwd() / raw,
     ):
@@ -129,7 +133,7 @@ def cmd_create_pr(args) -> int:
             "summary": "body file not found",
             "error": (
                 f"body file not found: {args.body_file} "
-                f"(searched: absolute path | ~/.projectops/tmp/ | {_PROJECT_ROOT / 'scripts'} | cwd={Path.cwd()})"
+                f"(searched: absolute path | {temp_dir(SKILL_FOLDER_NAME)} | {legacy_dir('tmp')} | {_PROJECT_ROOT / 'scripts'} | cwd={Path.cwd()})"
             ),
         })
     body = body_path.read_text(encoding="utf-8") if body_path else ""
@@ -199,3 +203,12 @@ def _reinject_body_if_cleared(args, pat, pr_number, body) -> str | None:
         return "body intact; no re-injection needed"
     except GitHubAPIError:
         return "could not re-check the body; continuing"
+
+
+def cmd_notes_path(args) -> int:
+    """owner, repo > absolute release notes draft path in the OS temp folder (folder created)"""
+    folder = temp_dir(SKILL_FOLDER_NAME)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / NOTES_FILE_NAME_FORMAT.format(owner=args.owner, repo=args.repo)
+    return emit({"ok": True, "code": "ok", "summary": f"write the release notes to {path}",
+                 "path": str(path), "next": f"create-pr ... --body-file {path}"})

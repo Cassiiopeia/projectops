@@ -12,6 +12,8 @@ import shutil
 from pathlib import Path
 from typing import Any, Optional
 
+from .projectops_paths import config_file
+
 
 def config_path() -> Path:
     """
@@ -21,7 +23,7 @@ def config_path() -> Path:
     If an existing user's config is only at the old path, copy it to the new path once on first access
     (the old file is kept for rollback — lossless migration).
     """
-    new = Path.home() / ".projectops" / "config" / "config.json"
+    new = config_file()
     old = Path.home() / ".suh-template" / "config" / "config.json"
     if not new.exists() and old.exists():
         new.parent.mkdir(parents=True, exist_ok=True)
