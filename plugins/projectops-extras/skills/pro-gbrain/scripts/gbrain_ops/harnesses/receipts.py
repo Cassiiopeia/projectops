@@ -1,5 +1,5 @@
 """What a bridge wrote into one profile, so removal touches only files and entries that still match.
-~/.projectops/gbrain/harnesses/<harness>/<sha1 of profile path>.json: harness, profile, written_at, files[path, sha256], mcp_entry"""
+~/.projectops/work/gbrain/harnesses/<harness>/<sha1 of profile path>.json: harness, profile, written_at, files[path, sha256], mcp_entry"""
 from __future__ import annotations
 
 import hashlib

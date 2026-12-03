@@ -115,7 +115,7 @@ Use the absolute path of the folder this SKILL.md is in. Every `B` command print
 | `B excerpt [--session-id ID] [--last 40] [--around TEXT] [--max-chars 4000]` | projectops commands with their results, user messages after them, skills used, image paths — already masked |
 | `B excerpt ... --tool-use-id ID [--window 8]` | Adds the failed call with its full result, every tool call around it, the agent's notes and the setup commands |
 | `B context [--session-id ID] [--command TEXT]` | OS, Python, working folder and git state at the time, CLI path and version, installed versions |
-| `B draft-path` | Where to write the issue body (under `~/.projectops/cache/pro-skill-bug/`) |
+| `B draft-path` | Where to write the issue body (in the OS temp folder, `<temp>/projectops[-uid]/skill-bug/`) |
 | `B redact --file PATH --in-place` | Masks tokens, passwords, Cookie/Authorization, emails, phones, resident and business registration numbers, values typed into forms, and turns your home folder into `~` |
 
 `--around TEXT` centers the excerpt on the first call whose command or result contains TEXT. Use it for an earlier part of a long session or for a past session.

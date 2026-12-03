@@ -223,7 +223,7 @@ To open web pages I need to download a browser (about 100MB). Install it?
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/launch_cli.py web setup
 ```
 
-This installs Playwright · Pillow · Chromium into a dedicated virtual environment (`~/.projectops/launch/.venv`).
+This installs Playwright · Pillow · Chromium into a dedicated virtual environment (`~/.projectops/work/launch/.venv`).
 **It does not touch the system Python.** macOS Homebrew Python blocks `pip install` under PEP 668.
 `browser_missing` means the package is there but the browser files are not. Run `web setup` again.
 

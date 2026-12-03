@@ -8,6 +8,7 @@ from pathlib import Path
 
 from common.image import SHOT_MAX_SIDE, WEBP_QUALITY, to_webp
 
+from common.state import scratch_state_dir
 from pro_launch.runtime.context import state_home
 from pro_launch.runtime.output import add_response_fields
 from pro_launch.runtime.session_identity import session_identity
@@ -83,7 +84,7 @@ def resolve_shot_folder(root: Path) -> tuple[Path, str]:
     last_run = _last_run_screenshots(root)
     if last_run is not None:
         return last_run, "last_run"
-    return state_home(root) / "shots", "state"
+    return scratch_state_dir("launch", root) / "shots", "state"
 
 
 def shot_dir_source(root: Path) -> str:

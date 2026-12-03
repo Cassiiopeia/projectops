@@ -12,10 +12,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import skill_bug_rules  # noqa: E402
+from projectops_paths import config_file, temp_dir  # noqa: E402
 
-# Session state: ~/.projectops/cache/pro-skill-bug/watch/{session_id}.json
-WATCH_FOLDER = Path.home() / ".projectops" / "cache" / "pro-skill-bug" / "watch"
-CONFIG_PATH = Path.home() / ".projectops" / "config" / "config.json"
+# Session state: <OS temp>/projectops[-uid]/skill-bug/watch/{session_id}.json (same as bug/alarm.py)
+WATCH_FOLDER = temp_dir("skill-bug") / "watch"
+CONFIG_PATH = config_file()
 # config.json: "skill-bug": {"auto_report": false} turns it off
 CONFIG_SECTION = "skill-bug"
 CONFIG_KEY_AUTO_REPORT = "auto_report"

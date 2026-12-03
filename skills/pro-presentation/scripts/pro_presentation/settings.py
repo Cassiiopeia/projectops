@@ -55,8 +55,8 @@ VERSION_SKIPPED_DIRS = {STATE_DIR_NAME, EXPORTS_DIR_NAME}
 DEFAULT_CHARACTERS_PER_SECOND = 6.0
 
 # User talk memory used for every talk: starting point for a new deck's memory.md (outside the repo)
-USER_MEMORY_RELATIVE = Path("presentation") / "memory.md"
-LAST_DECK_RELATIVE = Path("presentation") / "last_decks.json"
+USER_MEMORY_FILE_NAME = "memory.md"
+LAST_DECK_FILE_NAME = "last_decks.json"
 
 # Slide size (px) · PPT size (inches, 16:9)
 SLIDE_WIDTH_PIXELS = 1920

@@ -10,7 +10,7 @@ The set to copy is nearly the same per repo, so **remember last time's set and j
     copy   --root <repo> --to <worktree> [--files a,b]        copy the remembered set
     remove --root <repo> --path|--branch B [--force]          safe removal
 
-Stored at: ~/.projectops/worktree/<owner__repo>.json (memory principle §5 — local home, never committed to the repo)
+Stored at: ~/.projectops/work/worktree/<owner__repo>.json (memory principle §5 — local home, never committed to the repo)
 Keyed by `repo_key`, so the original and any worktree see the same memory.
 
 **File contents are never stored.** Targets include secret files like `.env` and keystores,
@@ -35,7 +35,8 @@ if str(_SCRIPTS_ROOT) not in sys.path:
 
 from common.cli_parser import JSONArgumentParser, run_cli  # noqa: E402
 from common.emit import emit  # noqa: E402
-from common.state import base_dir, repo_key  # noqa: E402
+from common.projectops_paths import work_dir  # noqa: E402
+from common.state import repo_key  # noqa: E402
 
 sys.path.insert(0, str(_HERE.parent))
 import worktree_ops  # noqa: E402
@@ -73,7 +74,7 @@ def _toplevel(root: str) -> Path:
 
 def memory_file(root: Path) -> Path:
     # Built directly instead of via state.KINDS — a single file needs no folder (kind/<repo>/)
-    return base_dir() / "worktree" / f"{repo_key(root)}.json"
+    return work_dir("worktree") / f"{repo_key(root)}.json"
 
 
 def _load(path: Path) -> dict | None:

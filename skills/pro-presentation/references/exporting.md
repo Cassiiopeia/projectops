@@ -12,7 +12,7 @@ It never overwrites: a PPT open in PowerPoint is never in the way, and versions 
 
 `auto` (the default, setting `pptx_converter`) uses `dom-to-pptx` only when a slide has a style the built-in converter cannot map, else `builtin`.
 The result and `verify.json` name the converter and list those styles per slide in `unmapped_styles`.
-The dom-to-pptx bundle is not shipped: the first export that needs it downloads the pinned version (hash checked) into `~/.projectops/presentation/vendor/`.
+The dom-to-pptx bundle is not shipped: the first export that needs it downloads the pinned version (hash checked) into `~/.projectops/work/presentation/vendor/`.
 If that fails (no network), `auto` falls back to `builtin` and sets `converter_fallback`: tell the user which slides in `unmapped_styles` will look plainer.
 
 ## What a run makes

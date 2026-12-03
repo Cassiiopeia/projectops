@@ -70,7 +70,7 @@ def project_root(args) -> Path:
 
     Agent shells reset the working folder every call, so calls from outside the repo hit git_not_found·browser_not_open.
     When the agent `cd`s into the scripts folder and calls with `--root .`, the plugin cache was taken as the repo and memories
-    piled up in the wrong place (~/.projectops/launch/scripts/) (observed in #833) — $PROJECT_ROOT is used then too.
+    piled up in the wrong place (~/.projectops/work/launch/scripts/) (observed in #833) — $PROJECT_ROOT is used then too.
     """
     raw = getattr(args, "root", ".") or "."
     cache_key = (raw, os.getcwd(), os.environ.get("PROJECT_ROOT"), str(base_dir()))

@@ -3,6 +3,7 @@
 // home-copy installs (Cursor, Copilot) lay them down at install time so the first call finds its way.
 // Same rule as Python refresh_stable_entrypoint: overwrite only when the source RESOLVER_REVISION is higher than the installed one.
 import { join } from "node:path";
+import { projectopsHome } from "../projectops-paths.js";
 import { existsSync, readFileSync, mkdirSync, writeFileSync, chmodSync, renameSync } from "node:fs";
 
 const REVISION_PATTERN = /^RESOLVER_REVISION = (\d+)/m;
@@ -45,7 +46,7 @@ export function refreshStableEntrypoints(projectopsHome, sources) {
   return updatedNames;
 }
 
-// projectops home: the io value if given (test isolation), else ~/.projectops
+// projectops home: the io value if given (test isolation), else PROJECTOPS_HOME or <io home>/.projectops
 export function projectopsHomeOf(io) {
-  return typeof io.projectopsHome === "function" ? io.projectopsHome() : join(io.home(), ".projectops");
+  return typeof io.projectopsHome === "function" ? io.projectopsHome() : projectopsHome(io.home());
 }

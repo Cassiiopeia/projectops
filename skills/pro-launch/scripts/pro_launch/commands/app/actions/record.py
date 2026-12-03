@@ -13,7 +13,8 @@ import time
 from pathlib import Path
 
 from common.proc import pid_alive, sdk_tool
-from common.state import MACHINE_BUCKET, base_dir
+from common.state import MACHINE_BUCKET
+from common.projectops_paths import work_dir
 
 from pro_launch.commands.app.gestures import elapsed_seconds
 from pro_launch.registry import Action
@@ -51,7 +52,7 @@ FFMPEG_TIMEOUT_SECONDS = 120
 
 def _state_file(root: Path, dev_id: str) -> Path:
     """기기별 녹화 상태 (컴퓨터 공용 — start · stop 의 레포 폴더가 달라도 같은 기기면 이어짐)"""
-    folder = base_dir() / "launch" / MACHINE_BUCKET / "recordings"
+    folder = work_dir("launch") / MACHINE_BUCKET / "recordings"
     folder.mkdir(parents=True, exist_ok=True)
     return folder / (re.sub(r"[^A-Za-z0-9._-]", "_", dev_id) + ".json")
 

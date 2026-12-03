@@ -130,6 +130,7 @@ Use the `pro-skill-creator` skill to write the skill itself. Then add one catalo
 | 7 | `scripts/common/paths.py` `DOCUMENT_SKILLS` | Only if the skill saves documents under the output folder | — |
 | 8 | `skills/config.json.example` + `skills/references/config-rules.md` | Only if the skill has settings. A secret goes in the credential store and the section holds only its name (`config-rules.md` §9, `scripts/common/credentials.py`) | — |
 | 9 | `scripts/tests/korean_line_budget.json` | Only to lower counts. English skill text must not add Korean lines | `scripts/tests/test_korean_line_budget.py` |
+| 10 | `scripts/common/projectops_paths.py` | Only if the skill keeps files outside the repo: get them from `work_dir`, `log_dir` or `temp_dir` with the per-file question in [`docs/en/home-folder-layout.md`](docs/en/home-folder-layout.md). A CLI that cannot import `scripts/common` gets a copy through `scripts/sync_extras.py` | `docs/architecture/rules/no-hand-built-projectops-home.rule` |
 
 New files are counted by the guard checks only once git tracks them: run `git add -N <new files>` before `npm test` and `python3 -m pytest scripts/tests/`.
 

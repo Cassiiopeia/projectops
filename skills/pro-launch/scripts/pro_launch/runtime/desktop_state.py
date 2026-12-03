@@ -14,7 +14,8 @@ import os
 import time
 from pathlib import Path
 
-from common.state import MACHINE_BUCKET, base_dir
+from common.state import MACHINE_BUCKET
+from common.projectops_paths import work_dir
 
 from pro_launch.runtime import procs
 from pro_launch.runtime.session_identity import session_identity
@@ -30,7 +31,7 @@ class DesktopLockBusy(RuntimeError):
 
 
 def state_dir() -> Path:
-    d = base_dir() / "launch" / MACHINE_BUCKET / "desktop"
+    d = work_dir("launch") / MACHINE_BUCKET / "desktop"
     d.mkdir(parents=True, exist_ok=True)
     return d
 

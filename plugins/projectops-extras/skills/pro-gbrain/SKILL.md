@@ -145,7 +145,7 @@ machines run `add --steps server,repo,registry,verify` and let the writer machin
 - **repair** re-runs all steps of the recorded mode. Safe on a working brain: the server re-applies grants, existing
   files are kept, a hand-edited `sync.sh` is kept as `sync.sh.bak-<time>` before the generated one is written.
 - **share** issues one key per teammate (name = token label; `read_write` for a direct team brain, `read_only` for sync,
-  `--scope` overrides) and writes one teammate kit to `~/.projectops/gbrain/share/<project>-<member>-<time>.txt` (600) and
+  `--scope` overrides) and writes one teammate kit to `~/.projectops/work/gbrain/share/<project>-<member>-<time>.txt` (600) and
   the clipboard: the key, how to store it (`--prompt` in a terminal or `--from-file`), which branch holds the pro-brain
   rule (`rule_branch`: default branch first, else the development branch), the `/pro-brain` connect line, what
   `/pro-brain` will do, and `/pro-brain doctor --to team` after restart. Tell the user to send it one to one and delete

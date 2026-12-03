@@ -37,7 +37,7 @@ OPTION_DEFINITIONS: tuple[OptionDefinition, ...] = (
     OptionDefinition("whisper_model", TYPE_TEXT, ("tiny", "base", "small", "medium"), "small",
                      "faster-whisper model when a recording has no captions"),
     OptionDefinition("seed_user_memory", TYPE_BOOL, (), True,
-                     "Start new decks from ~/.projectops/presentation/memory.md (directions for all talks)"),
+                     "Start new decks from ~/.projectops/work/presentation/memory.md (directions for all talks)"),
     OptionDefinition("auto_open", TYPE_BOOL, (), False, "Open the practice page in the browser on start"),
     OptionDefinition("idle_timeout_minutes", TYPE_INT, (), 120, "Stop the server after this idle time", minimum=1),
 )

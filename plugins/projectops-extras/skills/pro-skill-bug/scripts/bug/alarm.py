@@ -4,14 +4,16 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from bug.projectops_paths import temp_dir
 from bug.redact import redact_text
 
-# Hook session state: ~/.projectops/cache/pro-skill-bug/watch/{session_id}.json (same location as hooks/skill_bug_watch.py)
-WATCH_FOLDER_PARTS = (".projectops", "cache", "pro-skill-bug", "watch")
+# Hook session state: <OS temp>/projectops[-uid]/skill-bug/watch/{session_id}.json (same location as hooks/skill_bug_watch.py)
+SKILL_FOLDER_NAME = "skill-bug"
+WATCH_SUBFOLDER_NAME = "watch"
 
 
 def state_path(session_id: str) -> Path:
-    return Path.home().joinpath(*WATCH_FOLDER_PARTS) / f"{session_id}.json"
+    return temp_dir(SKILL_FOLDER_NAME) / WATCH_SUBFOLDER_NAME / f"{session_id}.json"
 
 
 def load_alarms(session_id: str) -> list[dict] | None:

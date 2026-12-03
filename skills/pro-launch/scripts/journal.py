@@ -4,7 +4,7 @@ Where `knowledge` (learn) takes a one-line conclusion like "this method worked",
 What was done and why, in what order, how it turned out, what may confuse next time — no fixed format.
 Whether and what to write is up to the agent and the user. The tool only stores and brings it back.
 
-  ~/.projectops/launch/<owner__repo>/journal.jsonl
+  ~/.projectops/work/launch/<owner__repo>/journal.jsonl
 
 Reading is not left to the agent — when the same area is opened again launch_cli attaches it as `journal`.
 It survives `--brief`·`--fields` and is not consumed by failed responses (projectops#1023).

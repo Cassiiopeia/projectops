@@ -1,4 +1,4 @@
-"""add / repair: ordered, idempotent steps per mode with a resumable state file (<home>/.projectops/gbrain/<project>.json).
+"""add / repair: ordered, idempotent steps per mode with a resumable state file (<home>/.projectops/work/gbrain/<project>.json).
 team: server > repo > local > registry > verify | own: repo > connect | repo-only: repo
 A failed step stops the run and is reported with its code and next step; finished steps are skipped on the next add.
 """

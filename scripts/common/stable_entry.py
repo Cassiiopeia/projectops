@@ -9,13 +9,11 @@ import sys
 from pathlib import Path
 from typing import Optional
 
+from .projectops_paths import projectops_home
+
 _SCRIPTS_ROOT = Path(__file__).resolve().parents[1]
 # Add the warning only once per process
 _warned = False
-
-
-def _projectops_home() -> Path:
-    return Path(os.environ.get("PROJECTOPS_HOME") or Path.home() / ".projectops")
 
 
 def _load_resolver():
@@ -33,7 +31,7 @@ def refresh_and_check(running_cli_path: str) -> Optional[dict]:
         return None
     try:
         resolver = _load_resolver()
-        resolver.refresh_stable_entrypoint(_projectops_home())
+        resolver.refresh_stable_entrypoint(projectops_home())
         running_dir = Path(running_cli_path).resolve().parent
         skill = next((name for name, (folder, cli) in resolver.SKILL_CLIS.items()
                       if running_dir.parent.name == folder and running_dir.name == "scripts"), None)

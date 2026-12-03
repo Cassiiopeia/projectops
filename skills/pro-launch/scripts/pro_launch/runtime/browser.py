@@ -8,7 +8,8 @@ import sys
 import time
 from pathlib import Path
 
-from common.state import base_dir, launch_file, venv_dir, venv_python, venv_site_packages
+from common.state import launch_file, venv_dir, venv_python, venv_site_packages
+from common.projectops_paths import work_dir
 
 import browser_pick
 
@@ -153,7 +154,9 @@ PROFILE_FOLDER_NAME = ".browser-profile"
 # Profile path on the command line — ours always ends in .browser-profile (paths with spaces included)
 _USER_DATA_DIR_PATTERN = re.compile(r'--user-data-dir=("?)(.+?[\\/]\.browser-profile)\1(?=\s|$)')
 # Even if the state root is a temp folder (tests that redirect PROJECTOPS_HOME), this shape means it is ours
-_LAUNCH_PATH_MARKERS = ("/.projectops/launch/", "/.projectops/agent-test/")
+# Old top-level folders still match until the home layout migration has moved them
+_LAUNCH_PATH_MARKERS = ("/.projectops/work/launch/", "/.projectops/work/agent-test/",
+                        "/.projectops/launch/", "/.projectops/agent-test/")
 # Executable name before the first arg: only known browsers are cleanup targets (unknown executables are left alone)
 _BROWSER_EXECUTABLE_PATTERN = re.compile(
     r"(?:^|[\\/ ])(?:chrome|chromium|chrome for testing|chrome-headless-shell|headless_shell|msedge|"
@@ -173,11 +176,11 @@ def _normalized_path(path: str) -> str:
 
 
 def is_owned_profile(profile: str) -> bool:
-    """Is this a profile pro-launch launched: under the current state root · or a path shaped like .projectops/launch."""
+    """Is this a profile pro-launch launched: under the current state root · or a path shaped like .projectops/work/launch."""
     normalized = _normalized_path(profile)
     if any(marker in normalized for marker in _LAUNCH_PATH_MARKERS):
         return True
-    return normalized.startswith(_normalized_path(str(base_dir() / "launch")) + "/")
+    return normalized.startswith(_normalized_path(str(work_dir("launch"))) + "/")
 
 
 def is_browser_executable_command(command: str) -> bool:

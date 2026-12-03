@@ -8,7 +8,8 @@ from __future__ import annotations
 import contextlib
 import time
 
-from common.state import MACHINE_BUCKET, base_dir
+from common.state import MACHINE_BUCKET
+from common.projectops_paths import work_dir
 
 from pro_launch.runtime import procs
 
@@ -25,7 +26,7 @@ class BootTurnBusyError(RuntimeError):
 @contextlib.contextmanager
 def boot_turn(wait_seconds: float = BOOT_TURN_WAIT_SECONDS):
     """Boot turn section. BootTurnBusyError if not acquired within the cap."""
-    path = base_dir() / "launch" / MACHINE_BUCKET / BOOT_LOCK_FILE_NAME
+    path = work_dir("launch") / MACHINE_BUCKET / BOOT_LOCK_FILE_NAME
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a+b") as handle:
         deadline = time.monotonic() + wait_seconds

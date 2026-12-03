@@ -18,7 +18,8 @@ import shutil
 import time
 from pathlib import Path
 
-from common.state import KINDS, MACHINE_BUCKET, SCRATCH_BUCKET, base_dir
+from common.projectops_paths import temp_root, work_dir
+from common.state import KINDS, MACHINE_BUCKET, SCRATCH_BUCKET
 
 import knowledge
 import knowledge_stale
@@ -119,7 +120,7 @@ def _bucket_rows(command_lines: str | None, now: float) -> list[dict]:
     known = _known_folder_names()
     rows = []
     for kind in KINDS:
-        kind_dir = base_dir() / kind
+        kind_dir = work_dir(kind)
         if not kind_dir.is_dir():
             continue
         candidates = []
@@ -196,7 +197,7 @@ def _maestro_rows(idle_days: float, now: float) -> dict:
 
 
 def _tmp_rows(idle_days: float, now: float) -> dict:
-    folder = base_dir() / "tmp"
+    folder = temp_root()
     old = []
     if folder.is_dir():
         old = [c for c in folder.iterdir() if now - c.lstat().st_mtime > idle_days * SECONDS_PER_DAY]

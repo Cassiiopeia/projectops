@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import shell
+from .projectops_paths import config_dir, log_root, temp_root, work_dir, work_root
 
 TIER_SAFE, TIER_DECIDE, TIER_KEEP = "safe", "decide", "keep"
 
@@ -131,11 +132,20 @@ def _editor_and_device_caches() -> list[Location]:
                  (_env_path("CLAUDE_CONFIG_DIR") or _home(".claude")) / "plugins" / "cache", TIER_DECIDE, "plugin-versions",
                  note="Keeps the newest two versions per plugin; running sessions may still read the previous version",
                  is_whole_folder_reclaimable=False),
-        Location("projectops-browser", "pro-launch browser caches (logins kept)", _home(".projectops", "launch"),
+        # projectops home areas 4 + OS temp: log and temp safe, work decide, config keep
+        Location("projectops-log", "projectops run records", log_root(), TIER_SAFE, "aged",
+                 note="Records of past runs; no feature reads them back"),
+        Location("projectops-temp", "projectops scratch in the OS temp folder", temp_root(), TIER_SAFE, "aged",
+                 note="Drafts, prompts, one-off captures, image candidates"),
+        Location("projectops-browser", "pro-launch browser caches (logins kept)", work_dir("launch", should_migrate=False),
                  TIER_SAFE, "browser", note="Size includes login profiles; `browser` shows the cache part",
                  is_whole_folder_reclaimable=False),
-        Location("projectops-backups", "Backups made by this skill", _home(".projectops", "backups", "disk-cleanup"),
+        Location("projectops-work", "Files projectops features keep (state, harnesses, envs, backups)", work_root(),
+                 TIER_DECIDE, "info", note="Deleting breaks the owning feature or loses its data; remove one skill folder at a time"),
+        Location("projectops-backups", "Backups made by this skill", work_dir("backups", should_migrate=False) / "disk-cleanup",
                  TIER_KEEP, "info", note="Delete by hand once you no longer need them"),
+        Location("projectops-config", "projectops settings and secrets", config_dir(), TIER_KEEP, "info",
+                 note="config.json and secrets; never cleaned"),
     ]
 
 

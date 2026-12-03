@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { copyFileSync } from "../fsutil.js";
 import { compareCacheName } from "./util.js";
+import { configFile } from "../projectops-paths.js";
 import { t } from "../../i18n/index.js";
 
 // Legacy if version <= maxLegacy. null/empty string cannot be judged → false (safe).
@@ -24,7 +25,7 @@ export function hasNonEmptyJson(path) {
 // Config root migration: copy from the old path only when the target (~/.projectops/config/config.json) is empty.
 // The old file is not deleted (keeps sensitive values). Idempotent.
 export function migrateConfigRoot(io) {
-  const target = join(io.home(), ".projectops", "config", "config.json");
+  const target = configFile(io.home());
   if (hasNonEmptyJson(target)) return { migrated: false, reason: "target-exists" };
   const sources = [
     join(io.home(), ".suh-template", "config", "config.json"), // 2nd generation first

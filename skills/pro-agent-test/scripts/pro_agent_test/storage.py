@@ -8,7 +8,7 @@ from common.state import repo_key, state_dir
 # Record file names · note summary sizes
 _NOTE_FILE = "learned.json"
 _SEEN_FILE = "memory_seen.json"     # days memory was surfaced in responses (once per day and area)
-_MACHINE = "_machine"               # ~/.projectops/agent-test/_machine/ — machine scope
+_MACHINE = "_machine"               # ~/.projectops/work/agent-test/_machine/ — machine scope
 
 _SHOW_MAX = 5                       # note show summary: this many constraints and pitfalls each
 _SHOW_CHARS = 120                   # characters per entry in the summary
@@ -25,7 +25,7 @@ def _repo_key(root: Path) -> str:
 def _home_dir(root: Path) -> Path:
     """Where accumulated data (learned.json · scenarios · flows) lives. Outside the project (home), so it survives new worktrees.
 
-    Device, browser and access info lives in pro-launch's location (~/.projectops/launch/) (#629).
+    Device, browser and access info lives in pro-launch's location (~/.projectops/work/launch/) (#629).
     """
     return state_dir("agent-test", root)
 

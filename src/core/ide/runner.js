@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { delimiter, join } from "node:path";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
+import { projectopsHome } from "../projectops-paths.js";
 
 // which(cmd) → absolute path of the executable or null. Scans PATH directly (built-ins only, no execa).
 // On Windows, also tries PATHEXT extensions (.cmd/.exe/.bat, etc.).
@@ -54,8 +55,7 @@ export function defaultIo() {
     which,
     run,
     home: () => homedir(),
-    // Same rule as Python stable_entry: PROJECTOPS_HOME > ~/.projectops
-    projectopsHome: () => process.env.PROJECTOPS_HOME || join(homedir(), ".projectops"),
+    projectopsHome: () => projectopsHome(),
     log: (msg) => console.error(msg), // Notices go to stderr (keeps the stdout pipe clean)
   };
 }

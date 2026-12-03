@@ -12,7 +12,8 @@ import sys
 from pathlib import Path
 
 from common.emit import emit
-from common.state import base_dir, venv_python
+from common.projectops_paths import work_dir
+from common.state import venv_python
 
 from pro_presentation.config import option_value
 from pro_presentation.deck import load_deck
@@ -26,8 +27,8 @@ BUILDER_SCRIPT = HERE / "pptx_builder.py"
 DOM_CONVERTER_SCRIPT = HERE / "dom_to_pptx.py"
 CONVERTER_AUTO = "auto"
 CONVERTER_BUILTIN = "builtin"
-# Downloaded dom-to-pptx bundle location (~/.projectops/presentation/vendor/)
-VENDOR_RELATIVE = Path("presentation") / "vendor"
+# Downloaded dom-to-pptx bundle location (~/.projectops/work/presentation/vendor/)
+VENDOR_FOLDER_NAME = "vendor"
 WHITESPACE_PATTERN = re.compile(r"\s+")
 PIP_TIMEOUT_SECONDS = 300
 RENDER_BACK_TIMEOUT_SECONDS = 300
@@ -114,7 +115,7 @@ def unmapped_styles(layout: dict) -> list[str]:
 
 def build_with_dom_to_pptx(job: dict, out_dir: Path, timeout_seconds: int) -> dict:
     """Prepare bundle (downloaded or download now) > convert in the browser. ok False on failure (caller falls back to the built-in converter)"""
-    bundle, bundle_state = ensure_bundle(base_dir() / VENDOR_RELATIVE)
+    bundle, bundle_state = ensure_bundle(work_dir("presentation") / VENDOR_FOLDER_NAME)
     if bundle is None:
         return {"ok": False, "code": "converter_unavailable", "error": f"dom-to-pptx bundle: {bundle_state}"}
     job_file = out_dir / "convert.json"

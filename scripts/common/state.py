@@ -1,9 +1,9 @@
-"""Where skills keep their state: outside the project, under home (shared by pro-launch · pro-agent-test, #629).
+"""Where skills keep their state: outside the project, under the projectops home (shared by pro-launch · pro-agent-test).
 
-    ~/.projectops/launch/<owner__repo>/      devices.json · browser.json · access.json ·
-                                             .browser-profile/ · shots/
-    ~/.projectops/launch/.venv               Playwright · Pillow
-    ~/.projectops/agent-test/<owner__repo>/  learned.json · scenarios · flows/
+    <home>/work/launch/<owner__repo>/      devices.json · browser.json · access.json · .browser-profile/
+    <home>/work/launch/.venv               Playwright · Pillow
+    <home>/work/agent-test/<owner__repo>/  learned.json · scenarios · flows/
+    <OS temp>/launch/<owner__repo>/shots/  captures with no run folder (common.projectops_paths)
 
 Running and capturing ("how to attach") belongs to pro-launch; scenarios and knowledge belong to agent-test.
 Launch files left in the old agent-test folder are moved on the first call.
@@ -19,6 +19,7 @@ import subprocess
 from pathlib import Path
 
 from common.proc import pid_alive
+from common.projectops_paths import projectops_home, temp_dir, work_dir
 
 KINDS = ("launch", "agent-test")
 
@@ -43,14 +44,8 @@ PROJECT_MARKER_FILES = ("pubspec.yaml", "package.json", "pyproject.toml", "build
 
 
 def base_dir() -> Path:
-    """State root. PROJECTOPS_HOME if set; the escape hatch that keeps tests off the real home (#836).
-
-    Changing HOME hangs Chrome on macOS (measured), so browser tests change only this variable.
-    """
-    env = os.environ.get("PROJECTOPS_HOME")
-    if env:
-        return Path(env).expanduser()
-    return Path.home() / ".projectops"
+    """projectops home (PROJECTOPS_HOME > ~/.projectops). Changing HOME hangs Chrome on macOS, so tests change only this variable"""
+    return projectops_home()
 
 
 def _origin_url(root: Path) -> str:
@@ -127,11 +122,23 @@ def state_dir(kind: str, root: Path) -> Path:
     """
     if kind not in KINDS:
         raise ValueError(f"unknown kind: {kind}")
+    return work_dir(kind) / bucket_name(root)
+
+
+def bucket_name(root: Path) -> str:
+    """Per-project folder name: _machine (unknown repo) | _scratch/<name>-<hash> (temp folder) | owner__repo"""
     if repo_unknown(root):
-        return base_dir() / kind / MACHINE_BUCKET
+        return MACHINE_BUCKET
     if is_scratch_root(root):
-        return base_dir() / kind / SCRATCH_BUCKET / scratch_key(root)
-    return base_dir() / kind / repo_key(root)
+        return f"{SCRATCH_BUCKET}/{scratch_key(root)}"
+    return repo_key(root)
+
+
+def scratch_state_dir(kind: str, root: Path) -> Path:
+    """Per-project scratch in the OS temp folder (captures with no run folder); loss breaks nothing"""
+    if kind not in KINDS:
+        raise ValueError(f"unknown kind: {kind}")
+    return temp_dir(kind) / bucket_name(root)
 
 
 def migrate_launch(root: Path) -> dict:
@@ -201,13 +208,8 @@ def launch_file(root: Path, name: str) -> Path:
 # The old location (agent-test/.venv) is not moved; no reason to re-download ~100MB.
 
 def venv_dir() -> Path:
-    new = base_dir() / "launch" / ".venv"
-    candidates = [new, base_dir() / "agent-test" / ".venv"]
-    # Even when only state was moved via PROJECTOPS_HOME, reuse an already installed venv (an install, not state).
-    # Read only: a new one is always created under base_dir().
-    real = Path.home() / ".projectops"
-    if real != base_dir():
-        candidates += [real / "launch" / ".venv", real / "agent-test" / ".venv"]
+    new = work_dir("launch") / ".venv"
+    candidates = [new, work_dir("agent-test") / ".venv"]
     for d in candidates:
         if _venv_exe(d):
             return d

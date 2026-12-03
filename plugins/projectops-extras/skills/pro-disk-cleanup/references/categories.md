@@ -34,7 +34,7 @@ OS cache folder below means `~/Library/Caches` (macOS), `%LOCALAPPDATA%` (Window
 | macOS | `cocoapods`, `homebrew` (safe, tool); `trash` (decide); `core-device-fs`, `docker-desktop-disk` (keep) | | |
 | Windows | `temp`, `crash-dumps` (safe, aged); `docker-desktop-disk`, `store-app-data` (keep) | | |
 | Linux | `thumbnails` (safe, aged); `trash` (decide) | | |
-| projectops | `projectops-browser` (safe, browser); `projectops-backups` (keep) | | |
+| projectops | `projectops-log`, `projectops-temp` (safe, aged); `projectops-browser` (safe, browser); `projectops-work` (decide); `projectops-backups`, `projectops-config` (keep) | | |
 
 Anything else large under home shows in `largest` with `relation: unclassified` and is decide tier. Cloud-sync folders
 (`is_cloud_sync`: iCloud, OneDrive, Dropbox, Google Drive) are keep tier: deleting there deletes on every device.

@@ -4,25 +4,26 @@ Importable by other skills: run_doctor(context, resolved, target) returns the re
 from __future__ import annotations
 
 import json
-import os
 import re
 from pathlib import Path
 
 from . import collect, http_client, resolver
+from .projectops_paths import log_dir, work_dir
 from .adapters import adapter_for
 from .adapters.base import summarize_checks
 
-LOG_FOLDER_NAME = "pro-brain"
-# Last diagnosis per repo: {PROJECTOPS_HOME or ~/.projectops}/pro-brain/doctor/<repo>.json
+SKILL_FOLDER_NAME = "pro-brain"
+# Last diagnosis per repo: <home>/log/pro-brain/doctor/<repo>.json
 LOG_SUBFOLDER = "doctor"
 
 
 def state_folder() -> Path:
-    return Path(os.environ.get("PROJECTOPS_HOME") or Path.home() / ".projectops") / LOG_FOLDER_NAME
+    """Write receipts and other state a feature needs: <home>/work/pro-brain"""
+    return work_dir(SKILL_FOLDER_NAME)
 
 
 def log_path(project_key: str) -> Path:
-    return state_folder() / LOG_SUBFOLDER / (re.sub(r"[^A-Za-z0-9._-]+", "_", project_key).strip("_") + ".json")
+    return log_dir(SKILL_FOLDER_NAME) / LOG_SUBFOLDER / (re.sub(r"[^A-Za-z0-9._-]+", "_", project_key).strip("_") + ".json")
 
 
 def diagnose_destination(destination: dict, context: dict, quick: bool = False) -> dict:

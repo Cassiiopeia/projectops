@@ -5,8 +5,8 @@ Design: docs/superpowers/specs/2026-10-10-agent-memory-design.md (#833)
  - Verified successes are recorded by the CLI itself (auto_record). Failures and missing installs are not auto-recorded
  - Before writing, similar entries across all repos and this computer are found and merged (learn_smart)
 
-  ~/.projectops/launch/<owner__repo>/knowledge.json   this repo + this computer
-  ~/.projectops/launch/_machine/knowledge.json        this whole computer
+  ~/.projectops/work/launch/<owner__repo>/knowledge.json   this repo + this computer
+  ~/.projectops/work/launch/_machine/knowledge.json        this whole computer
 
 **App screens and coordinates do not go here** — pro-agent-test `note` (learned.json) owns those.
 This only covers tools and methods (Maestro for iOS, --headed for Google sign-in, etc.).
@@ -24,7 +24,8 @@ from pathlib import Path
 
 from common import memory
 from common.access import find_secret_spans
-from common.state import base_dir, state_dir
+from common.state import base_dir, state_dir  # base_dir: read by output.py and ssh.py as knowledge.base_dir
+from common.projectops_paths import work_dir
 
 FILE = "knowledge.json"
 SCHEMA = 1
@@ -45,7 +46,7 @@ FORBIDDEN = re.compile(
 
 
 def _machine_dir() -> Path:
-    return base_dir() / "launch" / "_machine"
+    return work_dir("launch") / "_machine"
 
 
 def store_path(scope: str, root: Path) -> Path:
@@ -293,7 +294,7 @@ def related_entries(probe: dict, exclude: Path | None = None) -> list[dict]:
 
 def all_repo_paths() -> list[Path]:
     """All repo-scope memory files on this computer."""
-    base = base_dir() / "launch"
+    base = work_dir("launch")
     if not base.is_dir():
         return []
     return sorted(p for p in base.glob(f"*/{FILE}") if p.parent.name != "_machine")

@@ -51,7 +51,7 @@ Classify and rewrite with **exactly the same rules** as deploy steps 4 and 5 (`r
 
 ## fix step 4: Write the release notes
 
-Write with **the same location, file name rule and fixed structure** as deploy step 5 (including `Summary by CodeRabbit`): `~/.projectops/tmp/{OWNER}__{REPO}__release_notes.md`; create the tmp folder first if it does not exist (`release-notes.md`).
+Write with **the same location, file name rule and fixed structure** as deploy step 5 (including `Summary by CodeRabbit`): the `path` from `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy notes-path {OWNER} {REPO}` (`release-notes.md`).
 
 > **⚠️ AGENT MUST READ: after creating the notes file, do not jump straight to fix step 5 (PR creation); go through fix step 4.5 (approval gate) first.**
 
@@ -70,7 +70,7 @@ The PR must be born with `Summary by CodeRabbit`, or the workflow resets the bod
 
 ```bash
 # Release notes temp file — must be the same absolute path written in fix step 4.
-NOTES_FILE="$HOME/.projectops/tmp/{OWNER}__{REPO}__release_notes.md"
+NOTES_FILE="$(PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy notes-path {OWNER} {REPO} | python3 -c 'import json,sys; print(json.load(sys.stdin)["path"])')"
 # If commit provider "leave it" left no notes file, use an empty string → empty-body PR (the workflow fills it).
 [ -f "$NOTES_FILE" ] || NOTES_FILE=""
 

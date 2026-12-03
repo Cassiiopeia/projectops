@@ -57,6 +57,7 @@
 | [기여하기](CONTRIBUTING-GUIDE.md) | `/assign`으로 이슈 맡기, `develop` 대상 PR에 `Fixes #<번호>` 적기 |
 | [워크플로우 주석 표준](WORKFLOW-COMMENT-GUIDELINES.md) | 워크플로우 주석 컨벤션, 타입 분류, **파일별 적용 현황 전수 목록** |
 | [브랜치 네이밍 규칙](BRANCH-CONVENTION.md) | 규칙 변경 시 깨지는 소비자 목록과 확장 절차 |
+| [홈 폴더 구조](HOME-FOLDER-LAYOUT.md) | 스킬이 파일을 두는 곳(`config` / `work` / `log` / `bin` / OS 임시), 파일별 판단 질문, 경로 모듈 |
 | [CONTRIBUTING](https://github.com/Cassiiopeia/projectops/blob/main/CONTRIBUTING.md) | 기여 절차 |
 | [CLAUDE.md](https://github.com/Cassiiopeia/projectops/blob/main/CLAUDE.md) | agent용 프로젝트 규칙 (작업 브랜치·이슈 처리·확장 규칙) |
 

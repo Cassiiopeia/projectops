@@ -409,6 +409,14 @@ Actions → the workflow → Run workflow
 
 ---
 
+## Skill files
+
+### A folder under `~/.projectops` is gone (`launch/`, `image/`, `tmp/`, ...)
+
+The update moved it to the new layout: `config/`, `work/<skill>/`, `log/<skill>/`, `bin/` and the OS temp folder.
+Open `~/.projectops/MIGRATED.md` to see where each folder went; [Home folder layout](./home-folder-layout.md) explains the rule.
+A folder with an open pro-launch browser moves on a later run, after the browser is closed.
+
 ## Windows
 
 **The installer exits with no message, or skills fail in a folder with non-English characters.**

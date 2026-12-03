@@ -44,7 +44,8 @@ def config_path() -> Path:
         from common.config import config_path as shared_config_path
         return shared_config_path()
     except ImportError:
-        return Path.home() / ".projectops" / "config" / "config.json"
+        from .projectops_paths import config_file
+        return config_file()
 
 
 def load_config() -> tuple[dict | None, str]:
