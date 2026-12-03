@@ -50,7 +50,9 @@
 name: RELEASE CHANGELOG
 
 on:
-  pull_request_target:
+  # Not pull_request_target: GitHub blocks it by default on public repositories (startup_failure, no jobs).
+  # Release PRs come from this repository, so pull_request has the same token and secrets.
+  pull_request:
     types: [opened]
     branches: ["main"]
 
@@ -71,7 +73,7 @@ jobs:
     name: CodeRabbit Summary 감지 및 파싱
     # head guard: main is the default, so a feature PR can be opened against main by mistake.
     # Only release PRs from this repo's develop take the automerge pipeline. (Later jobs skip in a chain via needs)
-    # pull_request_target also runs for fork PRs, and the fork decides the branch name. Check the source repo too.
+    # pull_request also runs for fork PRs, and the fork decides the branch name. Check the source repo too.
     if: github.event.pull_request.head.ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     outputs:

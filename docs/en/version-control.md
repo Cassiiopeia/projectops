@@ -253,8 +253,8 @@ Commits that contain `[skip ci]` and commits that start with `Merge` are exclude
 > major/minor/patch from the commit titles in the push range, whether or not a development branch exists. Only an explicit `semver_auto: false` keeps it at patch.
 > - A push that only changes settings in `version.yml` is not treated as a release. It is skipped only when the `version:` value changed.
 >
-> The workflow runs on `pull_request_target`, so it runs from the **workflow file on the base branch (main)**.
-> A release that changes the workflow itself runs the old logic, and the new logic takes effect from the **next release** after it is merged.
+> The workflow runs on `pull_request`, so it runs from the **workflow file in the release PR's merge result**.
+> A release that changes the workflow itself already runs the new logic.
 
 ### Changing the version manually
 

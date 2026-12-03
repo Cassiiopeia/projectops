@@ -248,8 +248,8 @@ npx projectops --mode workflows --force --ci-minutes-saver
 > 개발 브랜치 유무와 상관없이 push 구간 커밋 제목으로 major/minor/patch를 정하고, `semver_auto: false`로 명시했을 때만 항상 patch입니다.
 > - `version.yml`의 설정만 바꾼 push는 릴리스로 보지 않습니다 — `version:` 값이 바뀐 경우만 건너뜁니다.
 >
-> 워크플로우는 `pull_request_target`으로 돌아 **base 브랜치(main)의 워크플로우 파일**로 실행됩니다.
-> 워크플로우 자체를 고친 릴리스에는 구 로직이 적용되고, 머지된 **다음 릴리스부터** 새 로직이 반영됩니다.
+> 워크플로우는 `pull_request`로 돌아 **릴리스 PR 병합 결과의 워크플로우 파일**로 실행됩니다.
+> 워크플로우 자체를 고친 릴리스부터 바로 새 로직이 적용됩니다.
 
 ### 수동 버전 변경
 
@@ -316,7 +316,7 @@ on:
 3. 프로젝트 파일 동기화
 4. Git 태그 생성
 
-> PR을 생성하지 않습니다. 정상 릴리스 버전 확정은 `develop → main` PR에서 `PROJECT-COMMON-RELEASE-CHANGELOG.yaml`(트리거: `pull_request_target opened, branches: [main]`)이 담당합니다.
+> PR을 생성하지 않습니다. 정상 릴리스 버전 확정은 `develop → main` PR에서 `PROJECT-COMMON-RELEASE-CHANGELOG.yaml`(트리거: `pull_request opened, branches: [main]`)이 담당합니다.
 
 ---
 

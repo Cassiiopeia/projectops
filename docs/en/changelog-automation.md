@@ -188,7 +188,7 @@ Merge develop into main
 
 ```yaml
 on:
-  pull_request_target:
+  pull_request:
     types: [opened]
     branches: ["main"]
 ```
@@ -196,7 +196,8 @@ on:
 **Trigger conditions**:
 - Runs **only when** a PR is **opened** against the main branch. `synchronize` (an extra push to the PR) is not a trigger, so **pushing to the PR again does not re-run it.**
 - To re-run, close the PR and open a new one, or use the retrigger in `/pro-changelog-deploy`.
-- It uses `pull_request_target`, not `pull_request`, so it runs against the base (main) and can access secrets.
+- It uses `pull_request`, not `pull_request_target`: GitHub blocks `pull_request_target` by default on public repositories (the run ends in `startup_failure` with no jobs). Release PRs come from the same repository, so secrets are available; fork PRs are skipped by the head guard.
+- A release PR with merge conflicts starts no run. Resolve the conflict, then close and reopen the PR.
 - **Head guard**: if the PR head branch is not `develop`, the whole pipeline is skipped. This prevents a feature PR whose base was set to main by mistake (main is the default branch).
 
 **What it does**:

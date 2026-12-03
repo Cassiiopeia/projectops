@@ -26,7 +26,7 @@ develop 푸시
 develop → main 릴리스 PR 생성  ← 사람 또는 /pro-changelog-deploy 스킬이 만듭니다
     │
     ▼
-RELEASE-CHANGELOG 워크플로우 (pull_request_target: opened)
+RELEASE-CHANGELOG 워크플로우 (pull_request: opened)
     │
     ├─ head 가드: PR head가 develop이 아니면 전체 스킵
     ├─ PR 제목을 "🚀 Deploy YYYYMMDD-vX.Y.Z" 형식으로 즉시 변경
@@ -188,7 +188,7 @@ develop에서 main으로 병합
 
 ```yaml
 on:
-  pull_request_target:
+  pull_request:
     types: [opened]
     branches: ["main"]
 ```
@@ -196,7 +196,8 @@ on:
 **트리거 조건**:
 - main 브랜치로 PR이 **열릴 때만** 실행됩니다. `synchronize`(PR에 추가 푸시)는 트리거가 아니므로, **PR을 다시 푸시해도 재실행되지 않습니다.**
 - 재실행이 필요하면 PR을 닫고 새로 열거나 `/pro-changelog-deploy`의 재트리거를 사용하세요.
-- `pull_request`가 아니라 `pull_request_target`이므로 base(main) 기준으로 실행되며 secret에 접근할 수 있습니다.
+- `pull_request_target`이 아니라 `pull_request`입니다. GitHub가 공개 레포의 `pull_request_target`을 기본으로 차단합니다(job 없이 `startup_failure`). 릴리스 PR은 같은 레포에서 오므로 secret에 접근할 수 있고, fork PR은 head 가드가 건너뜁니다.
+- 병합 충돌이 있는 릴리스 PR은 실행이 생기지 않습니다. 충돌을 푼 뒤 PR을 닫고 다시 여세요.
 - **head 가드**: PR head 브랜치가 `develop`이 아니면 전체 파이프라인이 스킵됩니다. main이 default 브랜치라 feature PR의 base가 실수로 main이 되는 경우를 막기 위한 장치입니다.
 
 **실행 내용**:
@@ -316,7 +317,7 @@ git push
   변경이 포함됐는지 감지)로 이 릴리스 커밋을 인식해 **재bump를 건너뛴다**.
 - `README-VERSION-UPDATE`·`PLUGIN-VERSION-SYNC`는 자신이 만드는 후속 커밋에 `[skip ci]`를
   유지하므로 서로 재트리거하지 않는다.
-- `RELEASE-CHANGELOG`은 `pull_request_target: [opened]` 트리거라 자신이 만드는 커밋으로
+- `RELEASE-CHANGELOG`은 `pull_request: [opened]` 트리거라 자신이 만드는 커밋으로
   재실행되지 않는다 (`synchronize`가 트리거가 아니다).
 
 > 참고: develop을 push 트리거로 쓰는 워크플로우는 존재한다 (`PROJECT-TEMPLATE-CI`,
