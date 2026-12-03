@@ -517,7 +517,7 @@ Skills write in your style. Put your preferences in `~/.projectops/config/config
 
 ## Extras (optional plugin)
 
-`/pro-synology-expose` (a guide for exposing a Synology NAS service on an external domain), `/pro-skill-bug` (report a projectops skill bug) `/pro-disk-cleanup` (free disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a project the owner's way) `/pro-brain` (a knowledge note per issue, written to the repo or your brains) and `/pro-gbrain` (attach a repo to GBrain in one command) are not in the core plugin. They live in the optional `projectops-extras` plugin. (`/pro-code-consult` moved to the core plugin.)
+`/pro-synology-expose` (a guide for exposing a Synology NAS service on an external domain), `/pro-skill-bug` (report a projectops skill bug) `/pro-disk-cleanup` (free disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a project the owner's way) `/pro-brain` (a knowledge note per issue, written to the repo or your brains), `/pro-gbrain` (attach a repo to GBrain in one command) and `/pro-usage-guard` (usage limits per profile and a go/stop answer from your rules) are not in the core plugin. They live in the optional `projectops-extras` plugin. (`/pro-code-consult` moved to the core plugin.)
 
 ```bash
 # Claude Code
@@ -566,6 +566,28 @@ Every deleting command only prints a plan unless it gets `--yes`. A worktree is 
 **When to use it**
 - "The disk is full", "free up space", "what is eating my disk"
 - "Clean up the finished worktrees", "delete build folders"
+
+---
+
+### `/pro-usage-guard`
+
+**What does it do?**
+It **reads the usage limits of every AI coding tool profile on this computer and answers go or stop from your rules** before work is handed to a profile. Profiles are found by themselves: each Claude Code config folder (`~/.claude`, `~/.claude-b`, `CLAUDE_CONFIG_DIR`), Codex homes, Antigravity, Cursor, Copilot, Grok, Kimi, MiniMax and Z.ai. The reading logic is ported from Orca and Paseo. `status` shows one table with plan, percent per window and local reset times ("resets in 1h 49m", weekly date and weekday).
+
+| Rule | Example |
+|---|---|
+| Cap a window in a time span | "b only up to 80% of the 5-hour limit on weekdays 9 to 18" |
+| Weekly pace | "stop if b is more than 10 points ahead of the week" |
+| Reset soon | a capped window that resets within 30 minutes is not blocked |
+
+`check` answers go, stop or unknown with the rule and the time it frees up; `wait` sleeps until then and answers once. When the usage endpoint itself is rate limited, the answer is estimated from the last reading shared by every session. An optional Claude Code hook blocks sub-agent and Paseo dispatch on stop (off by default).
+
+**Modifies**: only its own rules section in the projectops config and a shared reading folder; never tokens or logins
+**Returns**: the usage table, or a go / stop / unknown answer with the reason and when it frees up
+
+**When to use it**
+- "How much of my limit is left on each account?", "when does it reset?"
+- Before an orchestrator hands work to a session; "use b only up to 80% on weekdays"
 
 ---
 

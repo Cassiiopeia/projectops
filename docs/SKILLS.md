@@ -520,7 +520,7 @@ Skill이 내 스타일로 씁니다. 선호는 `~/.projectops/config/config.json
 
 ## Extras (선택 플러그인)
 
-`/pro-synology-expose`(시놀로지 NAS 서비스를 외부 도메인으로 노출하는 가이드), `/pro-skill-bug`(스킬 버그 보고), `/pro-disk-cleanup`(디스크 용량 정리), `/pro-remote-link`(Orca·Paseo를 밖에서 여는 링크), `/pro-project-blueprint`(평소 방식으로 새 프로젝트 시작), `/pro-brain`(이슈마다 지식 노트, 레포나 브레인에 저장), `/pro-gbrain`(명령 하나로 레포를 GBrain에 연결)은 코어 플러그인에 없고 선택 플러그인 `projectops-extras`에 있습니다. (`/pro-code-consult`는 코어로 옮겨졌습니다.)
+`/pro-synology-expose`(시놀로지 NAS 서비스를 외부 도메인으로 노출하는 가이드), `/pro-skill-bug`(스킬 버그 보고), `/pro-disk-cleanup`(디스크 용량 정리), `/pro-remote-link`(Orca·Paseo를 밖에서 여는 링크), `/pro-project-blueprint`(평소 방식으로 새 프로젝트 시작), `/pro-brain`(이슈마다 지식 노트, 레포나 브레인에 저장), `/pro-gbrain`(명령 하나로 레포를 GBrain에 연결), `/pro-usage-guard`(프로필별 사용 한도와 규칙에 따른 go/stop)는 코어 플러그인에 없고 선택 플러그인 `projectops-extras`에 있습니다. (`/pro-code-consult`는 코어로 옮겨졌습니다.)
 
 ```bash
 # Claude Code
@@ -569,6 +569,28 @@ macOS·Windows·Linux에서 스택과 상관없이 **되찾을 수 있는 디스
 **언제 쓰나요?**
 - "디스크 꽉 찼어", "용량 정리해줘", "뭐가 용량 먹는지 봐줘"
 - "끝난 worktree 정리해줘", "build 폴더 지워줘"
+
+---
+
+### `/pro-usage-guard`
+
+**무엇을 하나요?**
+이 컴퓨터에 있는 **모든 AI 코딩 도구 프로필의 사용 한도를 읽고, 정한 규칙으로 지금 일을 맡겨도 되는지(go/stop)를 답합니다.** 프로필은 스스로 찾습니다: Claude Code 설정 폴더마다(`~/.claude`, `~/.claude-b`, `CLAUDE_CONFIG_DIR`), Codex 홈, Antigravity, Cursor, Copilot, Grok, Kimi, MiniMax, Z.ai. 조회 로직은 Orca와 Paseo에서 옮겨 왔습니다. `status`는 요금제, 창별 사용률, 로컬 초기화 시각("1시간 49분 후 초기화", 주간은 날짜와 요일)을 표 하나로 보여 줍니다.
+
+| 규칙 | 예 |
+|---|---|
+| 시간대별 상한 | "b는 평일 9~18시에 5시간 한도 80%까지만" |
+| 주간 페이스 | "b가 한 주 경과보다 10%p 넘게 앞서면 멈춤" |
+| 초기화 임박 | 30분 안에 초기화되는 창은 상한에 걸려도 막지 않음 |
+
+`check`는 go·stop·unknown과 걸린 규칙, 풀리는 시각을 답하고, `wait`는 그때까지 잠들었다가 한 번 답합니다. 사용량 조회 주소 자체가 잠깐 막히면 모든 세션이 같이 쓰는 마지막 값으로 추정합니다. 선택형 Claude Code 훅은 stop일 때 서브에이전트와 Paseo로 일 보내기를 막습니다(기본 꺼짐).
+
+**수정되는 것**: projectops 설정의 자기 규칙 항목과 공용 조회 결과 폴더뿐, 토큰과 로그인은 건드리지 않음
+**돌려주는 것**: 사용량 표, 또는 go·stop·unknown 답과 이유, 풀리는 시각
+
+**언제 쓰나요?**
+- "계정마다 한도 얼마나 남았어?", "언제 초기화돼?"
+- 오케스트레이터가 세션에 일을 넘기기 전, "b는 평일엔 80%까지만 써"
 
 ---
 

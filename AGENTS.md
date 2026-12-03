@@ -85,6 +85,7 @@ No slash-command UI is needed; read the file directly.
 | Start, align or look up a project with the owner's project standard | `pro-project-blueprint` (optional `projectops-extras` plugin) |
 | Keep decisions, reasons and cautions (per issue, change set or merge) as knowledge notes in the repo for a team brain; list merged work with no note | `pro-brain` (optional `projectops-extras` plugin) |
 | Attach a repo to GBrain in one command (team brain on a brain server, own brain or repo only); team brain status, repair, teammate access | `pro-gbrain` (optional `projectops-extras` plugin) |
+| Read usage limits of every AI coding tool profile and answer go/stop from the owner's rules before handing work to a profile | `pro-usage-guard` (optional `projectops-extras` plugin) |
 | Not sure which skill applies, or starting work in a repo that uses projectops (routing and shared rules) | `using-projectops` |
 <!-- /generated -->
 
