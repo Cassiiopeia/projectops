@@ -1,0 +1,98 @@
+{
+  "weekdays": [
+    "Mon",
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri",
+    "Sat",
+    "Sun"
+  ],
+  "duration": {
+    "day": "{n}d",
+    "hour": "{n}h",
+    "minute": "{n}m",
+    "join": " "
+  },
+  "reset": {
+    "in": "resets in {duration}",
+    "on": "resets {when}, in {duration}",
+    "passed": "reset time passed"
+  },
+  "window": {
+    "five_hour": "5-hour",
+    "seven_day": "weekly",
+    "weekly": "weekly {name}"
+  },
+  "days": {
+    "all": "every day",
+    "weekdays": "weekdays",
+    "weekend": "weekends"
+  },
+  "status": {
+    "ok": "ok",
+    "stale_token": "login expired",
+    "missing_scope": "login lacks scope",
+    "rate_limited": "usage endpoint rate limited",
+    "server": "server error",
+    "no_credential": "not signed in",
+    "unsupported": "no usage source",
+    "parse_error": "unreadable answer",
+    "network": "network error"
+  },
+  "hints": {
+    "sign_in": "Sign in to {tool} on this profile: {command}",
+    "open_tool": "Open {tool} once on this profile so it refreshes its login: {command}",
+    "sign_in_again": "Sign in to {tool} again on this profile (/login): {command}",
+    "retry_later": "Try again in a few minutes.",
+    "rate_limited": "The usage endpoint is rate limiting this account; try again later.",
+    "report_parse": "The usage answer changed shape (not a public API); report it with pro-skill-bug.",
+    "install_tool": "Install {tool} ({command}) to read its usage.",
+    "update_tool": "Update {tool} ({command}) to a version that reports usage.",
+    "no_quota": "This account reports no subscription quota.",
+    "unsupported_no_source": "{tool} has no usage source that Orca or Paseo reads.",
+    "unsupported_not_ported": "{tool} usage is read by Paseo but not ported here yet."
+  },
+  "rule": {
+    "text": "{days} {span} {window} {cap}%",
+    "always": "always",
+    "span": "{from}-{to}",
+    "pace_text": "{days} {span} {window} pace +{margin} pts",
+    "none": "no rules (only the real 100% limit stops a profile)"
+  },
+  "check": {
+    "go": "{profile}: go. {headroom}",
+    "headroom": "Smallest room left: {room}%.",
+    "stop_rule": "{profile}: stopped by the rule {rule} (now {used}%).",
+    "stop_real": "{profile}: {window} limit reached ({used}%).",
+    "free_at": "Free at {when}.",
+    "unknown_status": "{profile}: usage unreadable ({status}); on_unknown = {action}.",
+    "unknown_window": "{profile}: a rule names window {window}, which this provider does not report; on_unknown = {action}.",
+    "ignored": "Rule on {window} ignored: resets in {duration}.",
+    "next_go": "go ahead with this profile",
+    "next_stop": "send new work to another profile, or check again after free_at",
+    "next_unknown": "fix the hint, or treat as {action}",
+    "warning": "{window} is full ({used}%) for that model only; resets {when}.",
+    "extra_usage_on": "Extra usage is on.",
+    "stop_pace": "{profile}: ahead of pace, rule {rule} (now {used}%, allowed by now {allowed}%).",
+    "lookup_error": "{profile}: usage endpoint unavailable ({status}) and no recent reading; on_lookup_error = {action}.",
+    "estimated_stop": "This stop is an estimate; check again after {when}."
+  },
+  "table": {
+    "provider": "Provider",
+    "profile": "Profile",
+    "plan": "Plan",
+    "status": "Status",
+    "windows": "Usage",
+    "unknown": "unknown"
+  },
+  "wait": {
+    "timeout": "Still not free within {max}. {summary}",
+    "next_timeout": "tell the user when it frees up; run wait again later or switch profile"
+  },
+  "stale": {
+    "age": "{duration} ago",
+    "note": "estimated from the reading {age} ({estimates}); live read: {error}",
+    "shared": "read by another session {age}"
+  }
+}

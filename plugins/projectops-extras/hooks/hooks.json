@@ -1,7 +1,21 @@
 {
-  "description": "projectops-extras: detect suspected projectops tool bugs and have the agent file them with pro-skill-bug, then show a notice (#997)",
-  "modules": ["./skill_bug_notice.ts"],
+  "description": "projectops-extras: detect suspected projectops tool bugs and have the agent file them with pro-skill-bug, then show a notice (#997); pro-usage-guard dispatch guard (off unless usage-guard.enforce_hook is true)",
+  "modules": [
+    "./skill_bug_notice.ts"
+  ],
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Agent|mcp__paseo__create_agent|mcp__paseo__send_agent_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run_python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/usage_guard_hook.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Bash",

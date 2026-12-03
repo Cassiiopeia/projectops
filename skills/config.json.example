@@ -62,6 +62,16 @@
     "harness_dir": "docs/image-harness",
     "providers": {}
   },
+  "usage-guard": {
+    "_comment": "extras pro-usage-guard: named profiles, extra folders, Paseo/Orca names, rules (no tokens, emails or usage values). Edited by usage_cli.py profiles/rules/agent-map.",
+    "timezone": "Asia/Seoul",
+    "on_unknown": "stop",
+    "reset_soon_minutes": 30,
+    "profiles": [{ "alias": "b", "provider": "claude", "path": "~/.claude-b" }],
+    "extra_paths": { "claude": ["~/work/.claude-team"] },
+    "agent_map": { "orca": { "{provider name}": "b" } },
+    "rules": [{ "target": "b", "days": ["mon", "tue", "wed", "thu", "fri"], "from": "09:00", "to": "18:00", "window": "five_hour", "cap": 80 }]
+  },
   "disk-cleanup": {
     "_comment": "extras pro-disk-cleanup: folders searched for repositories and worktrees, hours of recent activity to keep, backup folder.",
     "roots": ["~/projects", "~/work"],

@@ -1,0 +1,111 @@
+"""Profile list = discovered (every run) + extra_paths + saved profiles (alias); lookup by alias, path or agent name
+A saved profile matches a discovered one by provider + identity (folder or credential locator).
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import config, providers
+from .snapshot import ProfileRef
+
+PASEO_CONFIG_PARTS = (".paseo", "config.json")
+# Paseo provider env variable that points a provider at a profile folder, per provider
+PASEO_FOLDER_ENV = {"claude": "CLAUDE_CONFIG_DIR", "codex": "CODEX_HOME"}
+
+
+@dataclass(frozen=True)
+class Profile:
+    ref: ProfileRef
+    alias: str
+    is_saved: bool
+
+    @property
+    def provider(self) -> str:
+        return self.ref.provider
+
+    @property
+    def identity(self) -> str:
+        return identity_of(self.ref)
+
+
+def identity_of(ref: ProfileRef) -> str:
+    """Folder or credential file; env/keychain logins use their locator note; else the default alias"""
+    return ref.path or ref.note or ref.default_alias
+
+
+def normalize_path(text: str | None) -> str | None:
+    if not text:
+        return None
+    if ":" in text and not Path(text).expanduser().is_absolute():
+        return text  # locator such as keychain:cursor-access-token or env:NAME
+    return str(Path(text).expanduser())
+
+
+def collect(section: dict) -> list[Profile]:
+    refs: dict[tuple, ProfileRef] = {}
+    for provider in providers.REGISTRY.values():
+        for ref in provider.discover():
+            refs.setdefault((ref.provider, identity_of(ref)), ref)
+    for provider_id, paths in config.extra_paths(section).items():
+        provider = providers.get(provider_id)
+        for path in paths if provider else []:
+            ref = provider.profile_for_path(normalize_path(path), source="extra_path")
+            refs.setdefault((ref.provider, identity_of(ref)), ref)
+    aliases: dict[tuple, str] = {}
+    for entry in config.saved_profiles(section):
+        provider = providers.get(str(entry.get("provider")))
+        if not provider:
+            continue
+        key = (provider.ID, normalize_path(entry.get("path")) or "")
+        if key not in refs:
+            ref = provider.profile_for_path(key[1], source="saved") if key[1] else None
+            if ref is None:
+                continue
+            refs[(ref.provider, identity_of(ref))] = ref
+            key = (ref.provider, identity_of(ref))
+        aliases[key] = str(entry["alias"])
+    return [Profile(ref, aliases.get(key, ref.default_alias), key in aliases) for key, ref in refs.items()]
+
+
+def find(profiles: list[Profile], target: str) -> Profile | None:
+    """Alias, default alias (<provider>:<folder>) or the folder/credential path"""
+    path = normalize_path(target)
+    for matcher in (lambda item: item.alias == target, lambda item: item.ref.default_alias == target,
+                    lambda item: item.identity == path):
+        found = next((item for item in profiles if matcher(item)), None)
+        if found:
+            return found
+    return None
+
+
+def find_agent(profiles: list[Profile], section: dict, agent: str) -> tuple[Profile | None, str]:
+    """"tool:name" > profile via agent_map, then (Paseo only) the provider's folder env in ~/.paseo/config.json"""
+    tool, _, name = agent.partition(":")
+    mapped = config.agent_map(section).get(tool, {}).get(name)
+    if mapped:
+        return find(profiles, mapped), "agent_map"
+    if tool == "paseo":
+        folder = _paseo_provider_folder(name)
+        if folder:
+            return find(profiles, folder), "paseo_config"
+    return None, "unmapped"
+
+
+def _paseo_provider_folder(name: str) -> str | None:
+    """Paseo provider > folder: env CLAUDE_CONFIG_DIR / CODEX_HOME, or the built-in provider's default folder"""
+    try:
+        data = json.loads(Path.home().joinpath(*PASEO_CONFIG_PARTS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    entries = data.get("agents", {}).get("providers", {}) if isinstance(data, dict) else {}
+    entry = entries.get(name) if isinstance(entries, dict) else None
+    entry = entry if isinstance(entry, dict) else {}
+    base_provider = str(entry.get("extends") or name)
+    env_name = PASEO_FOLDER_ENV.get(base_provider)
+    folder = (entry.get("env") or {}).get(env_name) if env_name and isinstance(entry.get("env"), dict) else None
+    if folder:
+        return str(folder)
+    defaults = {"claude": Path.home() / ".claude", "codex": Path.home() / ".codex"}
+    return str(defaults[name]) if name in defaults else None

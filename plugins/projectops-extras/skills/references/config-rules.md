@@ -270,6 +270,27 @@ Read by the extras skill `pro-disk-cleanup` (`disk_cli.py`). Every field is opti
 | `idle_hours` | | Anything touched within this many hours is kept. Default `2` |
 | `backup_dir` | | Where worktree backups go before removal (one dated folder per day). Default `~/.projectops/backups/disk-cleanup` |
 
+### `usage-guard` section
+
+Read and written by the extras skill `pro-usage-guard` (`usage_cli.py`), only through its `profiles`, `rules` and
+`agent-map` commands. No tokens, emails or usage values are stored. Shape and rule meaning: `rules.md` in the pro-usage-guard skill's references folder.
+
+| Field | Required | Description |
+|------|------|------|
+| `timezone` | | IANA zone for rule days and times. Default: this computer's zone |
+| `on_unknown` | | `stop` (default) or `go` when usage cannot be read |
+| `reset_soon_minutes` | | A capped window that resets within this many minutes is not blocked. Default `30` |
+| `profiles[]` | | Named profiles only: `alias`, `provider`, `path` (folder, credential file or locator). Discovered profiles are found every run |
+| `extra_paths.<provider>[]` | | Folders the scan misses (another `CLAUDE_CONFIG_DIR`, `CODEX_HOME`) |
+| `agent_map.<tool>.<name>` | | Paseo or Orca provider name > profile alias |
+| `rules[]` | | `target` (alias, `provider:<id>`, `*`), optional `days`, `from`, `to`, then `window` and `cap` (percent), or `pace: true` with `margin` (percent points ahead of elapsed time) |
+| `ask_on_orchestration` | | Ask once per conversation before orchestration whether to apply the rules. Default `true` |
+| `enforce_hook` | | Claude Code `PreToolUse` hook (projectops-extras) denies `Agent` and Paseo dispatch when the answer is stop. Default `false` |
+| `on_lookup_error` | | `go` (default) or `stop` when the usage endpoint fails (429, 5xx, network) and no earlier reading exists |
+| `estimate_rate_five_hour` · `estimate_rate_weekly` | | Burn rate in percent points per hour assumed for estimates when fewer than two readings exist. Defaults `25` · `3` |
+
+Readings are not stored here: every session shares `~/.projectops/work/usage-guard/<profile>.json`.
+
 ### `project-blueprint` section (#1249, registry #1250, knowledge #1259)
 
 Read by the extras skills `pro-project-blueprint`, `pro-brain` and `pro-gbrain`. Holds the infra values the owner reuses in every project and a

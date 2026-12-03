@@ -1,0 +1,98 @@
+{
+  "weekdays": [
+    "월",
+    "화",
+    "수",
+    "목",
+    "금",
+    "토",
+    "일"
+  ],
+  "duration": {
+    "day": "{n}일",
+    "hour": "{n}시간",
+    "minute": "{n}분",
+    "join": " "
+  },
+  "reset": {
+    "in": "{duration} 후 초기화",
+    "on": "{when} 초기화 ({duration} 후)",
+    "passed": "초기화 시각 지남"
+  },
+  "window": {
+    "five_hour": "5시간",
+    "seven_day": "주간",
+    "weekly": "주간 {name}"
+  },
+  "days": {
+    "all": "매일",
+    "weekdays": "평일",
+    "weekend": "주말"
+  },
+  "status": {
+    "ok": "정상",
+    "stale_token": "로그인 만료",
+    "missing_scope": "로그인 권한 부족",
+    "rate_limited": "사용량 조회 일시 제한",
+    "server": "서버 오류",
+    "no_credential": "로그인 없음",
+    "unsupported": "조회 불가",
+    "parse_error": "응답 해석 실패",
+    "network": "네트워크 오류"
+  },
+  "hints": {
+    "sign_in": "이 프로필로 {tool}에 로그인해 주세요: {command}",
+    "open_tool": "이 프로필로 {tool}를 한 번 열어 로그인을 갱신해 주세요: {command}",
+    "sign_in_again": "이 프로필로 {tool}에 다시 로그인해 주세요(/login): {command}",
+    "retry_later": "몇 분 뒤 다시 시도해 주세요.",
+    "rate_limited": "사용량 조회가 이 계정에 대해 잠시 제한됐습니다. 잠시 뒤 다시 시도해 주세요.",
+    "report_parse": "사용량 응답 형식이 바뀌었습니다(공개 API 아님). pro-skill-bug로 알려 주세요.",
+    "install_tool": "{tool}({command})를 설치해야 사용량을 읽을 수 있습니다.",
+    "update_tool": "{tool}({command})를 사용량을 알려 주는 버전으로 업데이트해 주세요.",
+    "no_quota": "이 계정은 구독 사용 한도를 알려 주지 않습니다.",
+    "unsupported_no_source": "{tool}는 Orca·Paseo도 사용량을 읽지 않는 도구입니다.",
+    "unsupported_not_ported": "{tool} 사용량은 Paseo가 읽지만 아직 옮겨 오지 않았습니다."
+  },
+  "rule": {
+    "text": "{days} {span} {window} {cap}%",
+    "always": "항상",
+    "span": "{from}~{to}",
+    "pace_text": "{days} {span} {window} 페이스 +{margin}%p",
+    "none": "규칙 없음 (실제 한도 100%만 막음)"
+  },
+  "check": {
+    "go": "{profile}: 진행 가능. {headroom}",
+    "headroom": "가장 적게 남은 여유 {room}%.",
+    "stop_rule": "{profile}: {rule} 규칙에 걸림 (지금 {used}%).",
+    "stop_real": "{profile}: {window} 한도 소진 ({used}%).",
+    "free_at": "{when}에 풀림.",
+    "unknown_status": "{profile}: 사용량을 읽지 못함 ({status}). on_unknown = {action}.",
+    "unknown_window": "{profile}: 규칙의 {window} 창을 이 공급자가 알려 주지 않음. on_unknown = {action}.",
+    "ignored": "{window} 규칙은 {duration} 후 초기화라 무시.",
+    "next_go": "이 프로필로 진행",
+    "next_stop": "다른 프로필로 넘기거나 free_at 이후 다시 확인",
+    "next_unknown": "안내대로 고치거나 {action}으로 처리",
+    "warning": "{window} 창은 {used}% 소진(그 모델만 해당, {when} 초기화).",
+    "extra_usage_on": "추가 사용량 켜짐.",
+    "stop_pace": "{profile}: {rule} 규칙에 걸림, 페이스보다 빠름 (지금 {used}%, 지금까지 허용 {allowed}%).",
+    "lookup_error": "{profile}: 사용량 조회가 막혔고({status}) 최근 값도 없음. on_lookup_error = {action}.",
+    "estimated_stop": "추정으로 멈춤. {when} 이후 다시 확인."
+  },
+  "table": {
+    "provider": "공급자",
+    "profile": "프로필",
+    "plan": "요금제",
+    "status": "상태",
+    "windows": "사용량",
+    "unknown": "모름"
+  },
+  "wait": {
+    "timeout": "{max} 안에 풀리지 않음. {summary}",
+    "next_timeout": "풀리는 시각을 사용자에게 알리고, 나중에 다시 wait하거나 다른 프로필로 전환"
+  },
+  "stale": {
+    "age": "{duration} 전",
+    "note": "{age} 값으로 추정 ({estimates}), 지금 조회: {error}",
+    "shared": "다른 세션이 {age} 조회한 값"
+  }
+}

@@ -25,6 +25,7 @@
     { "name": "pro-project-blueprint", "plugin": "extras", "intent": "Start, align or look up a project with the owner's project standard" },
     { "name": "pro-brain", "plugin": "extras", "intent": "Keep decisions, reasons and cautions (per issue, change set or merge) as knowledge notes in the repo for a team brain; list merged work with no note" },
     { "name": "pro-gbrain", "plugin": "extras", "intent": "Attach a repo to GBrain in one command (team brain on a brain server, own brain or repo only); team brain status, repair, teammate access" },
+    { "name": "pro-usage-guard", "plugin": "extras", "intent": "Read usage limits of every AI coding tool profile and answer go/stop from the owner's rules before handing work to a profile" },
     { "name": "using-projectops", "plugin": "entry", "intent": "Not sure which skill applies, or starting work in a repo that uses projectops (routing and shared rules)" }
   ],
   "workflow_rows": [
