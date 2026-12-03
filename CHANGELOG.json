@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-03T05:37:38Z",
-    "currentVersion": "4.128.0",
+    "lastUpdated": "2026-12-03T06:49:41Z",
+    "currentVersion": "4.128.1",
     "projectType": "basic",
-    "totalReleases": 453,
+    "totalReleases": 454,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.128.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-03",
+      "pr_number": 1354,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Release automation works again on public repositories\n\n* **Documentation**\n  * Release trigger pages updated",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Release automation works again on public repositories"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Release trigger pages updated"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.128.0",
       "project_type": "basic",

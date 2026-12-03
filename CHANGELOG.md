@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.128.0  
-**Last updated:** 2026-12-03T05:37:38Z  
+**Current version:** 4.128.1  
+**Last updated:** 2026-12-03T06:49:41Z  
+
+---
+
+## [4.128.1] - 2026-12-03
+
+**PR:** #1354  
+
+**Bug fixes**
+- Release automation works again on public repositories
+
+**Documentation**
+- Release trigger pages updated
 
 ---
 
