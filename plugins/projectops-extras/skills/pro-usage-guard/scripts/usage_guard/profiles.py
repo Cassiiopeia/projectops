@@ -109,3 +109,31 @@ def _paseo_provider_folder(name: str) -> str | None:
         return str(folder)
     defaults = {"claude": Path.home() / ".claude", "codex": Path.home() / ".codex"}
     return str(defaults[name]) if name in defaults else None
+
+
+def agents_for_profile(profile: Profile, section: dict) -> dict[str, list[str]]:
+    """Reverse-map a profile to tool agent names ({paseo: [...], orca: [...]}) via agent_map and ~/.paseo/config.json"""
+    found: dict[str, list[str]] = {}
+    aliases = {profile.alias, profile.ref.default_alias}
+    for tool, names in config.agent_map(section).items():
+        for name, target in names.items():
+            if target in aliases:
+                found.setdefault(tool, [])
+                if name not in found[tool]:
+                    found[tool].append(name)
+    try:
+        data = json.loads(Path.home().joinpath(*PASEO_CONFIG_PARTS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    entries = data.get("agents", {}).get("providers", {}) if isinstance(data, dict) else {}
+    paseo_names = list(entries.keys()) if isinstance(entries, dict) else []
+    for builtin in ("claude", "codex"):
+        if builtin not in paseo_names:
+            paseo_names.append(builtin)
+    for name in paseo_names:
+        folder = normalize_path(_paseo_provider_folder(name))
+        if folder and folder == profile.identity:
+            found.setdefault("paseo", [])
+            if name not in found["paseo"]:
+                found["paseo"].append(name)
+    return found

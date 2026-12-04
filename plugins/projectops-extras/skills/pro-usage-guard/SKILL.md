@@ -12,8 +12,8 @@ description: "Read usage limits of every AI coding tool profile on this machine 
   several agents): ask once whether to apply the usage rules (see "Orchestrator procedure" step 0).
 - Before handing work to a session or spawning a sub-agent (Paseo, Orca, Claude Code orchestration): is this profile allowed now?
 - "Use b only up to 80% on weekdays 9 to 18", "keep 10% of the weekly limit on main", "if it resets in 30 minutes, ignore the cap".
-- Not this skill: picking accounts automatically. Orchestration stays with Paseo, Orca or the agent; this skill answers,
-  and `wait` sleeps until a stopped profile is free again.
+- Choosing the best allowed profile for a model (`pick --model <model>`): applies `model_rules` (`only`/`deny`/`prefer`)
+  plus usage rules and returns `selected` and reverse-mapped `selected_agents` (Paseo/Orca). Actual worker launch stays with Paseo, Orca or the agent.
 
 **The CLI reads usage and applies rules. You turn the user's words into commands and relay the answer.**
 Reply in the user's language and pass `--lang ko` (or `en`) so `summary`, labels and hints match it.
@@ -35,17 +35,20 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/usage_cli.py <comman
 | You want | Command |
 |---|---|
 | Usage table, provider x profile (plan, % per window, local reset time, "1h 49m" left, weekly date and weekday) | `status [--profile A ...] [--provider P]` — show `table_markdown` |
-| May this profile take work now? | `check --profile A` · `check --agent paseo:claude-b` · `check --all` |
-| The work will use one model (its own weekly window at 100% then stops too) | `check --profile A --model fable` |
+| May this profile take work now? | `check --profile A` / `check --agent paseo:claude-b` / `check --all` |
+| Check with model policy and model weekly window | `check --profile A --model opus5.5` |
+| Pick best allowed profile for a model (returns Paseo/Orca agent names too) | `pick --model sonnet5.5 [--profiles a,b] [--provider claude]` |
 | Same answer at another moment (rules only; usage stays current) | `check --profile A --at 2026-12-04T10:00` |
 | Profiles found on this machine, their aliases, where the login is (keychain, file, env, none) | `profiles list` |
 | Name a profile | `profiles alias --profile claude:.claude-b --alias b` |
 | A folder the scan misses (another `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_CODE_HOME`) | `profiles add --provider claude --path ~/work/.claude-team [--alias work]` |
 | Forget a saved alias | `profiles remove --alias A` |
-| Stopped: sleep until it frees up, then answer once (`go`, `unknown` or `timeout`) | `wait --profile A [--max 8h]` · `wait --agent paseo:claude-b` (run in the background) |
-| Rules | `rules list` · `rules add --target b --window five_hour --cap 80 --days mon-fri --from 09:00 --to 18:00` · `rules add --target b --window seven_day --pace --margin 10` · `rules remove --index N` |
-| Unknown handling, reset-soon minutes, time zone, the orchestration question, the enforcing hook | `rules options [--on-unknown stop\|go] [--on-lookup-error go\|stop] [--reset-soon-minutes 30] [--timezone Asia/Seoul] [--ask-on-orchestration on\|off] [--enforce-hook on\|off]` |
-| Paseo / Orca provider name > profile | `agent-map set --tool orca --name <name> --alias b` · `agent-map list` |
+| Stopped: sleep until it frees up, then answer once (`go`, `unknown` or `timeout`) | `wait --profile A [--max 8h]` / `wait --agent paseo:claude-b` (run in the background) |
+| Usage rules | `rules list` / `rules add --target b --window five_hour --cap 80 --days mon-fri --from 09:00 --to 18:00` / `rules add --target b --window seven_day --pace --margin 10` / `rules remove --index N` |
+| Model policy rules (`only`, `deny`, `prefer`, with optional days/time) | `model-rules list` / `model-rules add --action only --model opus* --profiles main` / `model-rules add --action prefer --model sonnet* --profiles b,main` / `model-rules remove --index N` |
+| Options (unknown handling, reset-soon, timezone, hooks, handoff prefix) | `rules options [--on-unknown stop\|go] [--on-lookup-error go\|stop] [--reset-soon-minutes 30] [--timezone Asia/Seoul] [--ask-on-orchestration on\|off] [--enforce-hook on\|off] [--enforce-prompt-hook on\|off] [--handoff-prefix "[handoff]"]` |
+| Paseo / Orca provider name > profile | `agent-map set --tool orca --name <name> --alias b` / `agent-map list` |
+| omp (oh-my-pi) guard extension (blocks `task` subagents and optional prompts) | `omp-hook status` / `omp-hook install --config-dir ~/.omp/agent --profile b` / `omp-hook remove --config-dir ~/.omp/agent` |
 
 Every call reads usage right away (a reading another session made in the last 60 s is reused); there is no polling. Antigravity's `agy /usage` refreshes the quota on
 Google's side each time, so do not loop it.
@@ -75,7 +78,10 @@ Turn the user's words into `rules add` and show `rules list` afterwards:
 | "if a login is expired and usage cannot be read, go ahead anyway" | `rules options --on-unknown go` (default `stop`) |
 | "if the usage endpoint is down and there is no earlier reading, stop" | `rules options --on-lookup-error stop` (default `go`) |
 | "don't ask me about the rules when you orchestrate" | `rules options --ask-on-orchestration off` |
-
+| "only run opus on main" | `model-rules add --action only --model opus* --profiles main` |
+| "never run opus on b on weekdays 9 to 18" | `model-rules add --action deny --model opus* --profiles b --days mon-fri --from 09:00 --to 18:00` |
+| "prefer b for sonnet and haiku, fall back to main" | `model-rules add --action prefer --model sonnet* --profiles b,main` |
+| "block prompts too on capped sessions (allow `[handoff]` wrap-up)" | `rules options --enforce-hook on --enforce-prompt-hook on` |
 A pace rule compares used percent with the share of the window already gone (`1 - time left / window length`): 3.5 days
 into the week with margin 10 allows 60%; more than that stops until time catches up. Cap rules and pace rules on the
 same window both apply.
@@ -84,20 +90,19 @@ Order of the answer and the meaning of each field: `references/rules.md`.
 
 ## Orchestrator procedure
 
-Two layers: this procedure (the agent checks by itself) and, in Claude Code, an optional hook that enforces it.
-The hook (`hooks/usage_guard_hook.py` in the projectops-extras plugin, `PreToolUse`) does two things:
+Two layers: this procedure (the agent checks/picks by itself) and optional physical guards:
 
-- **New work** (`Agent`, `mcp__paseo__create_agent`): denies the call when `check` says stop and returns the reason,
-  the percent and `free_at`. It resolves the target from the Paseo provider of the new agent (`agent_map`, then
-  `~/.paseo/config.json`), else this session's folder (`CLAUDE_CONFIG_DIR` or `~/.claude`). It reads usage within 3 s
-  (else `on_unknown`).
-- **Messages to a running agent** (`mcp__paseo__send_agent_prompt`): never gated by usage, so "stop" or "do not reply"
-  always gets through. One session may send 6 messages to the same agent in 10 minutes; the next is denied as a likely
-  loop of agents waking each other. It counts only `send_agent_prompt` calls; Paseo finish notifications do not pass
-  through the hook. Because usage does not gate these messages, run `check` (step 1) before sending new work this way.
+- **Claude Code / Paseo hook** (`hooks/usage_guard_hook.py` in `projectops-extras`):
+  - `PreToolUse` on `Agent` and `mcp__paseo__create_agent`: enforces both usage rules and `model_rules` (using `model` from tool input when present). Never bypassed by `[handoff]`.
+  - `PreToolUse` on `mcp__paseo__send_agent_prompt`: never gated by usage, so stop/handoff messages get through; caps at 6 sends per 10 minutes per sender/receiver to stop wake loops.
+  - `UserPromptSubmit` (when `enforce_hook` and `enforce_prompt_hook` are both on): blocks new prompts on capped/disallowed sessions. For usage-only blocks, a prompt starting with `handoff_prefix` (default `[handoff]`) is allowed once to summarize state for handoff (subagents stay blocked; model `only`/`deny` is never bypassed).
+- **omp / Orca(omp) extension** (`omp-hook install --config-dir <dir> --profile <alias>`):
+  - `tool_call` on `task`: hard-blocks subagent spawns when `enforce_hook` is on (never bypassed by `[handoff]`).
+  - `input` (when `enforce_hook` and `enforce_prompt_hook` are both on): blocks main prompts with the same `[handoff]` 1-turn wrap-up escape for usage-only blocks. Reads options live from `config.json`.
 
-Off by default: `rules options --enforce-hook on` (only after the user agrees); when off it passes without reading
-anything.
+Off by default: `rules options --enforce-hook on` (and optionally `--enforce-prompt-hook on`) only after the user agrees. Because an in-flight API response cannot be aborted mid-turn, set a safety buffer cap (for example `cap: 75` for an 80% hard line) and `on_lookup_error: stop` when strict ceilings matter.
+
+**Handoff without draining a blocked profile:** when a worker hits its usage cap, recover its state with 0 tokens first (`git diff`, terminal screen, session logs) and dispatch the rest to the next `pick` candidate; use `[handoff]` only if screen/diff context is not enough.
 
 0. When orchestration starts (several sessions or sub-agents), and this conversation has not settled it yet: run
    `rules list` and `status` for the profiles you will use.
@@ -106,14 +111,11 @@ anything.
    - No rules: do not ask; say in one line that only the real 100% limit will stop a profile.
    - `ask_on_orchestration: false`: apply the rules without asking.
    Keep the answer for the rest of the conversation. If the user says no, skip steps 1 to 3.
-1. Before sending work to a session or spawning a sub-agent, run `check --agent <tool>:<name>` or `check --profile <alias>`.
+1. Before sending work to a session or spawning a sub-agent, run `pick --model <name>` (to choose the best allowed profile and its Paseo/Orca `selected_agents`) or `check --agent <tool>:<name> --model <name>` / `check --profile <alias> --model <name>`.
 2. Act on `action` (`verdict` is `go`, `stop` or `unknown`; `unknown` becomes `on_unknown`, or `on_lookup_error` when
-   only the usage endpoint failed). Pass `--model <name>`
-   when the work is pinned to one model; otherwise a full model or pool window is only listed in `warnings`:
-   - `go`: proceed.
-   - `stop`: do not start new work on that profile. Tell the user in one line: `summary` (which rule or limit, the current
-     percent) and `free_at_local`. If another profile exists, `check` it, or `check --all` and pick a `go` one with the
-     most `headroom_percent`.
+   only the usage endpoint failed). Pass `--model <name>` whenever the model is known so `model_rules` (`only`/`deny`/`prefer`) and model weekly windows apply:
+   - `go`: proceed with `selected` (or the checked profile).
+   - `stop`: do not start new work on that profile. Tell the user in one line: `summary` and `free_at_local`. If `pick` returned another candidate, switch to it; otherwise wait.
    - To resume on the same profile: start `wait --profile <alias>` (or `--agent`) in the background (Claude Code: Bash
      `run_in_background`; you are woken when it ends). It sleeps until `free_at` + 30 s, checks once, and prints one
      JSON line: `go` (resume from where you stopped and tell the user in one line), `unknown` (it already retried once

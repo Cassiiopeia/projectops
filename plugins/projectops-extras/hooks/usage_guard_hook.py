@@ -20,12 +20,15 @@ from projectops_paths import config_file, projectops_home, temp_dir  # noqa: E40
 CONFIG_PATH = Path(os.environ.get("PRO_USAGE_GUARD_CONFIG") or config_file()).expanduser()
 CONFIG_SECTION = "usage-guard"
 CONFIG_KEY_ENFORCE = "enforce_hook"
+CONFIG_KEY_ENFORCE_PROMPT = "enforce_prompt_hook"
 FETCH_BUDGET_SECONDS = 3
 AGENT_TOOL = "Agent"
 PASEO_CREATE_TOOL = "mcp__paseo__create_agent"
 PASEO_SEND_TOOL = "mcp__paseo__send_agent_prompt"
 NEW_WORK_TOOLS = (AGENT_TOOL, PASEO_CREATE_TOOL)
 GUARDED_TOOLS = (*NEW_WORK_TOOLS, PASEO_SEND_TOOL)
+USER_PROMPT_EVENT = "UserPromptSubmit"
+MODEL_BLOCK_KINDS = ("model_only", "model_deny")
 # Send loop: at most this many messages from one session to one agent inside the window
 SEND_LIMIT_PER_WINDOW = 6
 SEND_WINDOW_SECONDS = 600
@@ -40,10 +43,16 @@ SCRIPTS_CANDIDATES = (Path(__file__).resolve().parent.parent / "skills" / "pro-u
 def main(stdin_text: str) -> int:
     try:
         payload = json.loads(stdin_text or "{}")
-        tool_name = payload.get("tool_name")
-        if tool_name not in GUARDED_TOOLS or not is_enforced():
-            return 0
-        response = build_response(payload) if tool_name in NEW_WORK_TOOLS else check_send_loop(payload)
+        event_name = payload.get("hook_event_name")
+        if event_name == USER_PROMPT_EVENT:
+            if not (is_enforced() and is_prompt_enforced()):
+                return 0
+            response = handle_user_prompt(payload)
+        else:
+            tool_name = payload.get("tool_name")
+            if tool_name not in GUARDED_TOOLS or not is_enforced():
+                return 0
+            response = build_response(payload) if tool_name in NEW_WORK_TOOLS else check_send_loop(payload)
     except Exception:  # noqa: BLE001 - a hook bug must not block the user's work
         return 0
     if response:
@@ -51,14 +60,32 @@ def main(stdin_text: str) -> int:
     return 0
 
 
-def is_enforced() -> bool:
+def _config_section() -> dict:
     try:
         section = json.loads(CONFIG_PATH.read_text(encoding="utf-8")).get(CONFIG_SECTION)
     except (OSError, ValueError, AttributeError):
-        return False
-    return isinstance(section, dict) and section.get(CONFIG_KEY_ENFORCE) is True
+        return {}
+    return section if isinstance(section, dict) else {}
 
 
+def is_enforced() -> bool:
+    return _config_section().get(CONFIG_KEY_ENFORCE) is True
+
+
+def is_prompt_enforced() -> bool:
+    return _config_section().get(CONFIG_KEY_ENFORCE_PROMPT) is True
+
+
+def extract_model(payload: dict) -> str | None:
+    """Read model hint from PreToolUse tool_input or UserPromptSubmit payload, None when absent"""
+    tool_input = payload.get("tool_input")
+    if isinstance(tool_input, dict):
+        for key in ("model", "model_id"):
+            value = str(tool_input.get(key) or "").strip()
+            if value:
+                return value
+    value = str(payload.get("model") or "").strip()
+    return value or None
 def target_agent_name(payload: dict) -> str | None:
     """Paseo provider of the agent about to be created ("claude-b"), None when unknown"""
     if payload.get("tool_name") != PASEO_CREATE_TOOL:
@@ -112,23 +139,38 @@ def current_session_folder() -> str:
     return os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude")
 
 
-def build_response(payload: dict) -> dict | None:
+def _run_check(payload: dict) -> tuple[dict | None, dict, str | None]:
+    """Return (check_result_or_None, config_section, error_label)"""
     scripts = next((candidate for candidate in SCRIPTS_CANDIDATES if (candidate / "usage_guard").is_dir()), None)
     if scripts is None:
-        return None
-    sys.path.insert(0, str(scripts))
+        return None, {}, None
+    if str(scripts) not in sys.path:
+        sys.path.insert(0, str(scripts))
     outcome: dict = {}
     worker = threading.Thread(target=_check, args=(payload, outcome), daemon=True)
     worker.start()
     worker.join(FETCH_BUDGET_SECONDS)
     from usage_guard import config  # noqa: E402 - path set above
     section = config.load_section()
-    if "result" not in outcome:
+    return outcome.get("result"), section, outcome.get("error")
+
+
+def _is_model_block(result: dict) -> bool:
+    if result.get("reason") in MODEL_BLOCK_KINDS:
+        return True
+    return any(item.get("kind") in MODEL_BLOCK_KINDS for item in result.get("blocking") or [])
+
+
+def build_response(payload: dict) -> dict | None:
+    result, section, error = _run_check(payload)
+    if result is None and not section and error is None:
+        return None
+    from usage_guard import config  # noqa: E402
+    if result is None:
         if config.on_unknown(section) == "go":
             return None
         return deny(f"[pro-usage-guard] usage could not be read within {FETCH_BUDGET_SECONDS}s "
-                    f"({outcome.get('error', 'timeout')}); on_unknown = stop. Run usage_cli.py check to see why.")
-    result = outcome["result"]
+                    f"({error or 'timeout'}); on_unknown = stop. Run usage_cli.py check to see why.")
     if result.get("action") == "go":
         return None
     reason = f"[pro-usage-guard] {result.get('summary')}"
@@ -139,9 +181,40 @@ def build_response(payload: dict) -> dict | None:
                          f"`usage_cli.py wait --profile {result.get('profile')}` in the background ({target}).")
 
 
+def handle_user_prompt(payload: dict) -> dict | None:
+    result, section, error = _run_check(payload)
+    if result is None and not section and error is None:
+        return None
+    from usage_guard import config  # noqa: E402
+    if result is None:
+        if config.on_unknown(section) == "go":
+            return None
+        return block_prompt(f"[pro-usage-guard] usage could not be read within {FETCH_BUDGET_SECONDS}s "
+                            f"({error or 'timeout'}); on_unknown = stop.")
+    if result.get("action") == "go":
+        return None
+    prefix = config.handoff_prefix(section)
+    prompt_text = str(payload.get("prompt") or "").lstrip()
+    model_blocked = _is_model_block(result)
+    if not model_blocked and prompt_text.startswith(prefix):
+        return {"hookSpecificOutput": {
+            "hookEventName": USER_PROMPT_EVENT,
+            "additionalContext": (
+                f"[pro-usage-guard] Handoff mode ({prefix}): this profile is blocked by a usage rule. "
+                "Summarize current progress for handoff and stop; do not spawn subagents or start new work."
+            ),
+        }}
+    reason = f"[pro-usage-guard] {result.get('summary')}"
+    if result.get("free_at_local"):
+        reason += f" free_at: {result['free_at_local']}."
+    if not model_blocked:
+        reason += f" Start your prompt with `{prefix}` for one wrap-up handoff turn (subagents stay blocked)."
+    return block_prompt(reason)
+
+
 def _check(payload: dict, outcome: dict) -> None:
     try:
-        from usage_guard import commands, profiles
+        from usage_guard import commands, config, model_rules, profiles
         context = commands.Context(None)
         profile, agent = None, None
         name = target_agent_name(payload)
@@ -153,7 +226,15 @@ def _check(payload: dict, outcome: dict) -> None:
         if profile is None:
             outcome["error"] = "profile not found"
             return
-        result = commands.check_one(profile, commands.fetch_snapshot(profile), context, commands.timefmt.utc_now())
+        now = commands.timefmt.utc_now()
+        model = extract_model(payload)
+        block = model_rules.check_model_access(
+            model, profile.alias, profile.ref.default_alias, profile.provider,
+            config.model_rules(context.section), now, context.zone)
+        if block:
+            result = commands.model_block_result(profile, block, context, now, model)
+        else:
+            result = commands.check_one(profile, commands.fetch_snapshot(profile, context.section), context, now, model)
         outcome["result"] = {**result, "agent": agent}
     except Exception as error:  # noqa: BLE001 - reported as unknown by the caller
         outcome["error"] = type(error).__name__
@@ -163,6 +244,9 @@ def deny(reason: str) -> dict:
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                    "permissionDecisionReason": reason}}
 
+
+def block_prompt(reason: str) -> dict:
+    return {"decision": "block", "reason": reason}
 
 if __name__ == "__main__":
     sys.exit(main(sys.stdin.read()))

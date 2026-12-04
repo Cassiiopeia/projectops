@@ -16,8 +16,15 @@
     { "target": "b", "window": "weekly:fable", "cap": 70 },
     { "target": "b", "window": "seven_day", "pace": true, "margin": 10 }
   ],
+  "model_rules": [
+    { "action": "only", "model": "opus*", "profiles": ["main"] },
+    { "action": "deny", "model": "opus*", "profiles": ["b"], "days": ["mon", "tue", "wed", "thu", "fri"], "from": "09:00", "to": "18:00" },
+    { "action": "prefer", "model": "sonnet*", "profiles": ["b", "main"] }
+  ],
   "ask_on_orchestration": true,
   "enforce_hook": false,
+  "enforce_prompt_hook": false,
+  "handoff_prefix": "[handoff]",
   "on_lookup_error": "go",
   "estimate_rate_five_hour": 25,
   "estimate_rate_weekly": 3
@@ -33,11 +40,16 @@
 - No `days` = every day. No `from`/`to` = all day. `to` earlier than `from` = past midnight (the day is the start day).
 - `timezone` (IANA name) decides weekdays and clock times; unset = this computer's zone.
 - Unset `on_unknown` = `stop`, unset `reset_soon_minutes` = 30.
-
+- `model_rules[]`: `{action: "only"|"deny"|"prefer", model, profiles[], days?, from?, to?}`. Uses the same weekday/clock window semantics as `rules`.
+  - Glob patterns (`*`, `?`) match normalized or squashed model names; bare patterns match squashed substrings (`opus` matches `opus5.5` and `claude-opus-4-6`).
+  - Precedence: active `deny` blocks first (`kind: model_deny`), then highest-specificity active `only` blocks non-listed profiles (`kind: model_only`). `check` and `pick` short-circuit before fetching usage when a model rule blocks.
+  - `prefer` ranks allowed `go` profiles in `pick` by list order, then remaining allowed `go` profiles by `headroom_percent` descending.
+- `enforce_prompt_hook` (default `false`): enables `UserPromptSubmit` (Claude Code) and `input` (omp) prompt blocking when `enforce_hook` is also `true`.
+- `handoff_prefix` (default `"[handoff]"`): lets one wrap-up prompt pass when blocked solely by usage cap/pace; never bypasses subagent creation (`Agent`, `create_agent`, `task`) or `model_only`/`model_deny`.
 ## Order of `check`
 
+0. If `--model` is given, evaluate active `model_rules` (`deny`, then `only`). When blocked, stop immediately with `kind` `model_deny` or `model_only` and zero usage API calls.
 1. Read the profile's usage now.
-2. The usage endpoint failed (429, 5xx, network): with an earlier reading, an estimate replaces it (SKILL.md
    "When usage cannot be read right now") and the steps below run on it; with none, `verdict: unknown`,
    `action` = `on_lookup_error` (default go). Any other non-`ok` status (login expired, missing, no source) >
    `verdict: unknown`, `action` = `on_unknown`, with the status and `error_hint`.
@@ -72,6 +84,10 @@
 | `headroom_percent` | For `go`: smallest room left |
 | `usage` | The snapshot behind the answer (status, plan, windows, hint) |
 | `resolved_by` | For `--agent`: `agent_map` or `paseo_config` |
+
+## `pick`
+
+`pick [--model M] [--profiles P1,P2] [--provider P] [--at ISO]`: filters candidate profiles by `model_rules` first (no usage API call for disallowed profiles), fetches usage in parallel for allowed candidates, ranks `go` profiles by active `prefer` order then `headroom_percent`, and returns `selected`, `selected_agents` (reverse-mapped Paseo/Orca names), `candidates[]`, `rejected[]`, and earliest `free_at` / `free_at_local` when `verdict` is `stop`.
 
 ## `wait`
 

@@ -60,6 +60,12 @@
     "pace_text": "{days} {span} {window} pace +{margin} pts",
     "none": "no rules (only the real 100% limit stops a profile)"
   },
+  "model_rule": {
+    "only": "{model} only on {profiles}",
+    "deny": "{model} denied on {profiles}",
+    "prefer": "{model} prefers {profiles}",
+    "none": "no model rules"
+  },
   "check": {
     "go": "{profile}: go. {headroom}",
     "headroom": "Smallest room left: {room}%.",
@@ -76,7 +82,9 @@
     "extra_usage_on": "Extra usage is on.",
     "stop_pace": "{profile}: ahead of pace, rule {rule} (now {used}%, allowed by now {allowed}%).",
     "lookup_error": "{profile}: usage endpoint unavailable ({status}) and no recent reading; on_lookup_error = {action}.",
-    "estimated_stop": "This stop is an estimate; check again after {when}."
+    "estimated_stop": "This stop is an estimate; check again after {when}.",
+    "stop_model_deny": "{profile}: model {model} is denied by rule {rule}.",
+    "stop_model_only": "{profile}: model {model} is allowed only on {profiles} ({rule})."
   },
   "table": {
     "provider": "Provider",
@@ -94,5 +102,13 @@
     "age": "{duration} ago",
     "note": "estimated from the reading {age} ({estimates}); live read: {error}",
     "shared": "read by another session {age}"
+  }
+  ,
+  "pick": {
+    "go": "Selected {profile} (headroom {room}%).",
+    "go_no_room": "Selected {profile}.",
+    "stop": "No allowed profile is available right now.",
+    "next_go": "dispatch work to {profile}",
+    "next_stop": "wait or check again after free_at"
   }
 }

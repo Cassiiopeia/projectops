@@ -60,6 +60,12 @@
     "pace_text": "{days} {span} {window} 페이스 +{margin}%p",
     "none": "규칙 없음 (실제 한도 100%만 막음)"
   },
+  "model_rule": {
+    "only": "{model} 전용: {profiles}",
+    "deny": "{model} 금지: {profiles}",
+    "prefer": "{model} 우선: {profiles}",
+    "none": "모델 규칙 없음"
+  },
   "check": {
     "go": "{profile}: 진행 가능. {headroom}",
     "headroom": "가장 적게 남은 여유 {room}%.",
@@ -76,7 +82,9 @@
     "extra_usage_on": "추가 사용량 켜짐.",
     "stop_pace": "{profile}: {rule} 규칙에 걸림, 페이스보다 빠름 (지금 {used}%, 지금까지 허용 {allowed}%).",
     "lookup_error": "{profile}: 사용량 조회가 막혔고({status}) 최근 값도 없음. on_lookup_error = {action}.",
-    "estimated_stop": "추정으로 멈춤. {when} 이후 다시 확인."
+    "estimated_stop": "추정으로 멈춤. {when} 이후 다시 확인.",
+    "stop_model_deny": "{profile}: {model} 모델이 {rule} 규칙으로 금지됨.",
+    "stop_model_only": "{profile}: {model} 모델은 {profiles} 프로필에서만 허용됨 ({rule})."
   },
   "table": {
     "provider": "공급자",
@@ -94,5 +102,13 @@
     "age": "{duration} 전",
     "note": "{age} 값으로 추정 ({estimates}), 지금 조회: {error}",
     "shared": "다른 세션이 {age} 조회한 값"
+  }
+  ,
+  "pick": {
+    "go": "{profile} 선택 (여유 {room}%).",
+    "go_no_room": "{profile} 선택.",
+    "stop": "허용된 프로필 중 사용 가능한 곳이 없음.",
+    "next_go": "선택된 프로필({profile})로 작업 실행",
+    "next_stop": "free_at 이후 다시 확인하거나 wait 실행"
   }
 }

@@ -26,6 +26,7 @@ DEFAULT_ON_LOOKUP_ERROR = "go"
 DEFAULT_ESTIMATE_RATE_FIVE_HOUR = 25
 DEFAULT_ESTIMATE_RATE_WEEKLY = 3
 PRIVATE_FILE_MODE = 0o600
+DEFAULT_HANDOFF_PREFIX = "[handoff]"
 
 
 class ConfigError(Exception):
@@ -134,6 +135,17 @@ def enforce_hook(section: dict) -> bool:
     return section.get("enforce_hook") is True
 
 
+
+def enforce_prompt_hook(section: dict) -> bool:
+    """Prompt-level enforcement (UserPromptSubmit / omp before_agent_start); off by default"""
+    return section.get("enforce_prompt_hook") is True
+
+
+def handoff_prefix(section: dict) -> str:
+    """Prompt prefix that grants one wrap-up turn when blocked only by usage cap/pace"""
+    value = section.get("handoff_prefix")
+    return value.strip() if isinstance(value, str) and value.strip() else DEFAULT_HANDOFF_PREFIX
+
 def ask_on_orchestration(section: dict) -> bool:
     """Ask once per conversation before orchestration whether to apply the rules (default on)"""
     return section.get("ask_on_orchestration") is not False
@@ -161,6 +173,11 @@ def agent_map(section: dict) -> dict[str, dict[str, str]]:
 
 def rules(section: dict) -> list[dict]:
     return [rule for rule in section.get("rules", []) if isinstance(rule, dict)]
+
+
+def model_rules(section: dict) -> list[dict]:
+    raw = section.get("model_rules")
+    return [rule for rule in raw if isinstance(rule, dict)] if isinstance(raw, list) else []
 
 
 def language(cli_value: str | None) -> str:

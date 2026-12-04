@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import config, profiles, providers, rules
+from . import config, model_rules, profiles, providers, rules
 from .commands import Context, rule_text
 
 
@@ -83,6 +83,16 @@ def cmd_profiles_alias(args) -> dict:
     for rule in config.rules(section):
         if rule.get("target") == profile.alias and profile.alias != args.alias:
             rule["target"], renamed = args.alias, renamed + 1
+    m_rules = config.model_rules(section)
+    m_changed = False
+    for rule in m_rules:
+        targets = rule.get("profiles")
+        if isinstance(targets, list) and profile.alias in targets and profile.alias != args.alias:
+            rule["profiles"] = [args.alias if t == profile.alias else t for t in targets]
+            renamed += 1
+            m_changed = True
+    if m_changed:
+        section["model_rules"] = m_rules
     mapping = config.agent_map(section)
     for names in mapping.values():
         for name, alias in names.items():
@@ -105,8 +115,12 @@ def cmd_profiles_remove(args) -> dict:
                 "saved_aliases": [entry["alias"] for entry in entries]}
     section["profiles"] = kept
     orphan_rules = [index for index, rule in enumerate(config.rules(section)) if rule.get("target") == args.alias]
+    orphan_model_rules = [index for index, rule in enumerate(config.model_rules(section))
+                          if args.alias in (rule.get("profiles") or [])]
+    has_orphans = bool(orphan_rules or orphan_model_rules)
     return _save(section, f"alias {args.alias} removed", orphan_rule_indexes=orphan_rules,
-                 next="rules remove --index N for orphan_rule_indexes, or re-add the alias" if orphan_rules else None)
+                 orphan_model_rule_indexes=orphan_model_rules,
+                 next="rules/model-rules remove --index N for orphan indexes, or re-add the alias" if has_orphans else None)
 
 
 # rules
@@ -118,12 +132,17 @@ def cmd_rules_list(args) -> dict:
             for index, rule in enumerate(config.rules(section))]
     return {"rules": rows, "on_unknown": config.on_unknown(section),
             "ask_on_orchestration": config.ask_on_orchestration(section),
-            "enforce_hook": config.enforce_hook(section), "on_lookup_error": config.on_lookup_error(section),
+            "enforce_hook": config.enforce_hook(section),
+            "enforce_prompt_hook": config.enforce_prompt_hook(section),
+            "handoff_prefix": config.handoff_prefix(section),
+            "on_lookup_error": config.on_lookup_error(section),
+            "model_rules_count": len(config.model_rules(section)),
             "rules_text": "; ".join(f"{row['target']} {row['text']}" for row in rows) or context.strings.text("rule.none"),
             "reset_soon_minutes": config.reset_soon_minutes(section), "timezone": context.zone_name,
-            "summary": f"{len(rows)} rules, on_unknown={config.on_unknown(section)}, "
+            "summary": f"{len(rows)} rules, {len(config.model_rules(section))} model rules, "
+                       f"on_unknown={config.on_unknown(section)}, "
                        f"reset_soon_minutes={config.reset_soon_minutes(section)}, timezone={context.zone_name}",
-            "next": "rules add / rules remove --index N / rules options"}
+            "next": "rules add / rules remove --index N / rules options / model-rules list"}
 
 
 def cmd_rules_add(args) -> dict:
@@ -177,6 +196,13 @@ def cmd_rules_options(args) -> dict:
         changes["reset_soon_minutes"] = args.reset_soon_minutes
     if args.enforce_hook:
         changes["enforce_hook"] = args.enforce_hook == "on"
+    if getattr(args, "enforce_prompt_hook", None):
+        changes["enforce_prompt_hook"] = args.enforce_prompt_hook == "on"
+    if getattr(args, "handoff_prefix", None) is not None:
+        prefix = args.handoff_prefix.strip()
+        if not prefix:
+            return {"ok": False, "code": "bad_value", "summary": "handoff_prefix must not be empty"}
+        changes["handoff_prefix"] = prefix
     if args.ask_on_orchestration:
         changes["ask_on_orchestration"] = args.ask_on_orchestration == "on"
     if args.timezone:
@@ -189,6 +215,47 @@ def cmd_rules_options(args) -> dict:
     section.update(changes)
     return _save(section, ", ".join(f"{key}={value}" for key, value in changes.items()), changes=changes)
 
+
+
+# model-rules
+
+def cmd_model_rules_list(args) -> dict:
+    context = Context(args.lang)
+    rows = [{"index": index, **rule, "text": model_rules.model_rule_text(rule, context.strings)}
+            for index, rule in enumerate(config.model_rules(context.section))]
+    return {"model_rules": rows,
+            "model_rules_text": "; ".join(row["text"] for row in rows) or context.strings.text("model_rule.none"),
+            "summary": f"{len(rows)} model rules",
+            "next": "model-rules add / model-rules remove --index N / pick --model <model>"}
+
+
+def cmd_model_rules_add(args) -> dict:
+    context = Context(args.lang)
+    try:
+        rule = model_rules.normalize_model_rule({
+            "action": args.rule_action, "model": args.model, "profiles": args.profiles,
+            "days": args.days, "from": getattr(args, "from_time"), "to": args.to_time,
+        })
+    except rules.RuleError as error:
+        return {"ok": False, "code": "bad_rule", "summary": str(error)}
+    warnings = [msg for target in rule["profiles"] if (msg := _target_warning(target, context))]
+    section = dict(context.section)
+    section["model_rules"] = config.model_rules(section) + [rule]
+    text = model_rules.model_rule_text(rule, context.strings)
+    return _save(section, f"model rule {len(section['model_rules']) - 1}: {text}",
+                 rule=rule, text=text, warning="; ".join(warnings) if warnings else None)
+
+
+def cmd_model_rules_remove(args) -> dict:
+    context = Context(args.lang)
+    section = dict(context.section)
+    current = config.model_rules(section)
+    if not 0 <= args.index < len(current):
+        return {"ok": False, "code": "bad_index", "summary": f"no model rule {args.index} ({len(current)} rules)"}
+    removed = current.pop(args.index)
+    section["model_rules"] = current
+    text = model_rules.model_rule_text(removed, context.strings)
+    return _save(section, f"model rule {args.index} removed: {text}", removed=removed)
 
 # agent-map
 

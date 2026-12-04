@@ -6,7 +6,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from . import config, profiles, providers, rules, state, timefmt
+from . import config, model_rules, profiles, providers, rules, state, timefmt
 from .snapshot import STATUS_OK, STATUS_PARSE_ERROR, WINDOW_FIVE_HOUR, WINDOW_SEVEN_DAY, WINDOW_WEEKLY_PREFIX, UsageSnapshot
 
 # Parallel fetches; each provider call is a few HTTP or CLI seconds
@@ -136,22 +136,69 @@ def resolve_target(args, context: Context) -> tuple[profiles.Profile | None, dic
     return profiles.find(context.profiles, args.profile), {}
 
 
+def model_block_result(profile: profiles.Profile, block: dict, context: Context, now: datetime,
+                       model: str | None) -> dict:
+    """Build a standard check stop answer when model_rules blocks (profile, model) — zero usage API calls"""
+    strings = context.strings
+    rule_view = block["rule"]
+    text = model_rules.model_rule_text(rule_view, strings)
+    free_at = block.get("free_at")
+    free_local = timefmt.local_text(free_at, context.zone, strings)
+    if block["kind"] == model_rules.KIND_MODEL_DENY:
+        summary = strings.text("check.stop_model_deny", profile=profile.alias, model=model or "", rule=text)
+    else:
+        allowed = ", ".join(block.get("allowed_profiles") or [])
+        summary = strings.text("check.stop_model_only", profile=profile.alias, model=model or "",
+                               profiles=allowed, rule=text)
+    if free_local:
+        summary = f"{summary} {strings.text('check.free_at', when=free_local)}"
+    fact = {"kind": block["kind"], "window": None, "scope": "model", "used_percent": None, "cap": None,
+            "resets_at_local": None, "resets_in": None, "rule": rule_view, "rule_text": text,
+            "allowed_profiles": block.get("allowed_profiles") or [],
+            "free_at_local": free_local}
+    return {"code": "stop", "summary": summary, "profile": profile.alias, "provider": profile.provider,
+            "verdict": "stop", "action": "stop", "reason": block["kind"],
+            "blocking": [fact], "ignored": [], "warnings": [], "missing_windows": [],
+            "model": model, "extra_usage_enabled": False, "applied_rules": [rule_view],
+            "headroom_percent": None,
+            "free_at": free_at.strftime("%Y-%m-%dT%H:%M:%SZ") if free_at else None,
+            "free_at_local": free_local, "evaluated_at_local": timefmt.local_text(now, context.zone, strings),
+            "stale": False, "age": None, "stale_error": None, "retry_after": None, "retry_after_local": None,
+            "usage": None, "next": strings.text("check.next_stop", action="stop")}
+
+
 def cmd_check(args) -> dict:
     context = Context(args.lang)
+    now = _check_time(args.at)
+    m_rules = config.model_rules(context.section)
     if args.all:
         targets = [item for item in context.profiles if providers.is_supported(item.provider)]
-        now = _check_time(args.at)
-        results = [check_one(profile, snapshot, context, now, args.model)
-                   for profile, snapshot in zip(targets, fetch_all(targets, context.section))]
+        blocked_map: dict[int, dict] = {}
+        allowed_idx: list[int] = []
+        for idx, profile in enumerate(targets):
+            block = model_rules.check_model_access(
+                args.model, profile.alias, profile.ref.default_alias, profile.provider, m_rules, now, context.zone)
+            if block:
+                blocked_map[idx] = model_block_result(profile, block, context, now, args.model)
+            else:
+                allowed_idx.append(idx)
+        snapshots = fetch_all([targets[idx] for idx in allowed_idx], context.section) if allowed_idx else []
+        snap_by_idx = dict(zip(allowed_idx, snapshots))
+        results = [blocked_map[idx] if idx in blocked_map
+                   else check_one(targets[idx], snap_by_idx[idx], context, now, args.model)
+                   for idx in range(len(targets))]
         go = [item["profile"] for item in results if item["verdict"] == "go"]
         return {"results": results, "summary": f"go: {', '.join(go) or '-'}",
                 "next": "pick a go profile with the most headroom_percent"}
     profile, via = resolve_target(args, context)
     if profile is None:
         return {**profile_not_found([args.agent or args.profile], context), **via}
-    result = check_one(profile, fetch_snapshot(profile, context.section), context, _check_time(args.at), args.model)
+    block = model_rules.check_model_access(
+        args.model, profile.alias, profile.ref.default_alias, profile.provider, m_rules, now, context.zone)
+    if block:
+        return {**model_block_result(profile, block, context, now, args.model), **via}
+    result = check_one(profile, fetch_snapshot(profile, context.section), context, now, args.model)
     return {**result, **via}
-
 
 def _check_time(at_text: str | None) -> datetime:
     if not at_text:
@@ -162,6 +209,11 @@ def _check_time(at_text: str | None) -> datetime:
 
 def check_one(profile: profiles.Profile, snapshot: UsageSnapshot, context: Context, now: datetime,
               model: str | None = None) -> dict:
+    block = model_rules.check_model_access(
+        model, profile.alias, profile.ref.default_alias, profile.provider,
+        config.model_rules(context.section), now, context.zone)
+    if block:
+        return model_block_result(profile, block, context, now, model)
     strings = context.strings
     view = snapshot_view(snapshot, profile, context, now)
     verdict = rules.evaluate(snapshot, config.rules(context.section), profile.ref.default_alias, now, context.zone,

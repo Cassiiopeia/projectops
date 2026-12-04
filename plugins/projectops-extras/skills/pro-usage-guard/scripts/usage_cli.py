@@ -11,11 +11,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from usage_guard import commands, config, manage, waiting  # noqa: E402
+from usage_guard import commands, config, manage, omp_hook, pick, waiting  # noqa: E402
 
 # --brief keeps these keys, and these identifying keys inside list rows
 BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "verdict", "action", "free_at_local",
-              "profile", "table_markdown")
+              "profile", "selected", "selected_agents", "table_markdown")
 BRIEF_ROW_KEYS = ("alias", "profile", "profile_alias", "provider", "status", "verdict", "index", "name", "text")
 
 
@@ -73,6 +73,13 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--at", help="evaluate rules at this ISO time instead of now (usage stays current)")
     check.set_defaults(handler=commands.cmd_check)
 
+    pick_cmd = commands_parser.add_parser("pick", parents=[common], help="pick best allowed profile for a model")
+    pick_cmd.add_argument("--model", help="model name (optional; omitted skips model_rules and picks by headroom)")
+    pick_cmd.add_argument("--profiles", action="append", help="comma-separated or repeated profile aliases to consider")
+    pick_cmd.add_argument("--provider", help="limit candidates to this provider id")
+    pick_cmd.add_argument("--at", help="evaluate rules at this ISO time instead of now (usage stays current)")
+    pick_cmd.set_defaults(handler=pick.cmd_pick)
+
     wait = commands_parser.add_parser("wait", parents=[common], help="sleep until the profile is free, then answer once")
     wait_target = wait.add_mutually_exclusive_group(required=True)
     wait_target.add_argument("--profile", help="alias, default alias or path")
@@ -123,7 +130,26 @@ def build_parser() -> argparse.ArgumentParser:
                          help="PreToolUse hook denies Agent / Paseo dispatch on stop (Claude Code, projectops-extras plugin)")
     options.add_argument("--ask-on-orchestration", choices=("on", "off"),
                          help="ask once per conversation before orchestration whether to apply the rules")
+    options.add_argument("--enforce-prompt-hook", choices=("on", "off"),
+                         help="UserPromptSubmit / omp prompt hook blocks new prompts on stop (off by default)")
+    options.add_argument("--handoff-prefix",
+                         help="prompt prefix allowing one wrap-up turn when blocked only by usage cap (default [handoff])")
     options.set_defaults(handler=manage.cmd_rules_options)
+
+    model_parser = commands_parser.add_parser("model-rules", help="list, add, remove model-to-profile policy rules")
+    model_actions = model_parser.add_subparsers(dest="action", required=True, parser_class=JsonArgumentParser)
+    model_actions.add_parser("list", parents=[common]).set_defaults(handler=manage.cmd_model_rules_list)
+    model_add = model_actions.add_parser("add", parents=[common], help="add an only, deny or prefer model rule")
+    model_add.add_argument("--action", dest="rule_action", required=True, choices=("only", "deny", "prefer"))
+    model_add.add_argument("--model", required=True, help="model pattern (e.g. opus*, sonnet5.5, haiku)")
+    model_add.add_argument("--profiles", required=True, help="comma-separated profile aliases (ordered for prefer)")
+    model_add.add_argument("--days", help="mon-fri, weekdays, weekend, mon,wed (default every day)")
+    model_add.add_argument("--from", dest="from_time", help="HH:MM (with --to)")
+    model_add.add_argument("--to", dest="to_time", help="HH:MM; earlier than --from = past midnight")
+    model_add.set_defaults(handler=manage.cmd_model_rules_add)
+    model_remove = model_actions.add_parser("remove", parents=[common])
+    model_remove.add_argument("--index", required=True, type=int)
+    model_remove.set_defaults(handler=manage.cmd_model_rules_remove)
 
     agent_parser = commands_parser.add_parser("agent-map", help="Paseo / Orca provider name > profile alias")
     agent_actions = agent_parser.add_subparsers(dest="action", required=True, parser_class=JsonArgumentParser)
@@ -133,6 +159,17 @@ def build_parser() -> argparse.ArgumentParser:
     agent_set.add_argument("--name", required=True, help="the tool's provider name, e.g. claude-b")
     agent_set.add_argument("--alias", required=True)
     agent_set.set_defaults(handler=manage.cmd_agent_map_set)
+    omp_parser = commands_parser.add_parser("omp-hook", help="install, check, or remove the omp guard extension")
+    omp_actions = omp_parser.add_subparsers(dest="action", required=True, parser_class=JsonArgumentParser)
+    for action_name, handler in (("status", omp_hook.cmd_omp_hook_status),
+                                 ("install", omp_hook.cmd_omp_hook_install),
+                                 ("remove", omp_hook.cmd_omp_hook_remove)):
+        sub = omp_actions.add_parser(action_name, parents=[common])
+        sub.add_argument("--config-dir", help="omp agent config dir (default: $PI_CODING_AGENT_DIR or ~/.omp/agent)")
+        if action_name == "install":
+            sub.add_argument("--profile", help="pin this omp profile to a usage-guard profile alias")
+        sub.set_defaults(handler=handler)
+
     return parser
 
 
@@ -141,7 +178,7 @@ def main(argv: list[str]) -> int:
         args = build_parser().parse_args(argv)
     except _BadArgumentsExit as error:
         return emit({"ok": False, "code": "bad_args", "summary": error.message,
-                     "next": "usage_cli.py <status|check|wait|profiles|rules|agent-map> --help"})
+                     "next": "usage_cli.py <status|check|pick|wait|profiles|rules|model-rules|agent-map|omp-hook> --help"})
     try:
         return emit(args.handler(args), getattr(args, "brief", False))
     except config.ConfigError as error:

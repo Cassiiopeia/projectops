@@ -1,0 +1,158 @@
+// pro-usage-guard enforcement extension for omp (oh-my-pi) and pi (pi-coding-agent).
+// Installed by `usage_cli.py omp-hook install`; `usage_cli.py omp-hook remove` undoes it cleanly.
+// Enforces usage caps and model rules on `task` subagent spawns (hard block) and optionally on main prompts
+// (`input` event when `enforce_prompt_hook` is true, with a 1-turn `[handoff]` escape for usage-only blocks).
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+interface PiExtensionAPI {
+	setLabel?: (label: string) => void;
+	on: (event: string, handler: (event: any, ctx: any) => any) => void;
+}
+const PYTHON_CMD: string = __PYTHON_CMD__;
+const USAGE_CLI_ARGS: string[] = __USAGE_CLI_ARGS__;
+const CONFIG_PATH: string = __CONFIG_PATH__;
+const PINNED_PROFILE: string = __PROFILE_ALIAS__;
+const CHECK_TIMEOUT_MS = 4_000;
+const MODEL_BLOCK_KINDS = new Set(["model_only", "model_deny"]);
+
+interface GuardOptions {
+	enforceHook: boolean;
+	enforcePromptHook: boolean;
+	handoffPrefix: string;
+	onUnknown: string;
+}
+
+interface CheckResult {
+	action?: string;
+	verdict?: string;
+	reason?: string;
+	summary?: string;
+	free_at_local?: string | null;
+	blocking?: Array<{ kind?: string }>;
+}
+
+function readGuardOptions(): GuardOptions {
+	try {
+		const raw = JSON.parse(readFileSync(CONFIG_PATH, "utf-8"));
+		const section = raw && typeof raw === "object" ? raw["usage-guard"] : null;
+		if (!section || typeof section !== "object") {
+			return { enforceHook: false, enforcePromptHook: false, handoffPrefix: "[handoff]", onUnknown: "stop" };
+		}
+		const prefix = typeof section.handoff_prefix === "string" && section.handoff_prefix.trim()
+			? section.handoff_prefix.trim()
+			: "[handoff]";
+		return {
+			enforceHook: section.enforce_hook === true,
+			enforcePromptHook: section.enforce_prompt_hook === true,
+			handoffPrefix: prefix,
+			onUnknown: section.on_unknown === "go" ? "go" : "stop",
+		};
+	} catch {
+		return { enforceHook: false, enforcePromptHook: false, handoffPrefix: "[handoff]", onUnknown: "stop" };
+	}
+}
+
+function targetProfile(): string {
+	if (PINNED_PROFILE) return PINNED_PROFILE;
+	return process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
+}
+
+function isModelBlock(result: CheckResult): boolean {
+	if (result.reason && MODEL_BLOCK_KINDS.has(result.reason)) return true;
+	return Array.isArray(result.blocking) && result.blocking.some(item => item?.kind && MODEL_BLOCK_KINDS.has(item.kind));
+}
+
+function runCheck(profile: string, model: string | undefined): Promise<CheckResult | null> {
+	return new Promise(resolve => {
+		const argv = [...USAGE_CLI_ARGS, "check", "--profile", profile];
+		if (model) argv.push("--model", model);
+		const child = spawn(PYTHON_CMD, argv, {
+			windowsHide: true,
+			timeout: CHECK_TIMEOUT_MS,
+			env: { ...process.env, PYTHONIOENCODING: "utf-8" },
+		});
+		let stdout = "";
+		child.stdout.on("data", chunk => (stdout += chunk));
+		child.on("error", () => resolve(null));
+		child.on("close", () => {
+			try {
+				resolve(JSON.parse(stdout.trim()));
+			} catch {
+				resolve(null);
+			}
+		});
+	});
+}
+
+function formatBlockReason(result: CheckResult, handoffHint?: string): string {
+	const parts = [`[pro-usage-guard] ${result.summary || "blocked by usage-guard rule"}`];
+	if (result.free_at_local) parts.push(`free_at: ${result.free_at_local}.`);
+	if (handoffHint) parts.push(handoffHint);
+	return parts.join(" ");
+}
+function currentModelId(ctx: unknown): string | undefined {
+	const model = (ctx as { model?: { id?: string; name?: string } } | undefined)?.model;
+	return model?.id || model?.name || undefined;
+}
+
+export default function usageGuardExtension(pi: PiExtensionAPI) {
+	pi.setLabel?.("Usage guard");
+	let pendingHandoff = false;
+
+	// Hard-block subagent spawning (`task`) whenever enforce_hook is on; [handoff] never bypasses this
+	pi.on("tool_call", async (event, ctx) => {
+		if (event.toolName !== "task") return;
+		const opts = readGuardOptions();
+		if (!opts.enforceHook) return;
+		const result = await runCheck(targetProfile(), currentModelId(ctx));
+		if (!result) {
+			if (opts.onUnknown === "go") return;
+			return { block: true, reason: "[pro-usage-guard] usage check timed out or failed (on_unknown = stop)." };
+		}
+		if (result.action === "stop") {
+			return { block: true, reason: formatBlockReason(result, "Subagent dispatch is blocked on this profile.") };
+		}
+	});
+
+	// Block main prompts when both enforce_hook and enforce_prompt_hook are on; [handoff] allows 1 wrap-up turn for usage caps only
+	pi.on("input", async (event, ctx) => {
+		const opts = readGuardOptions();
+		if (!opts.enforceHook || !opts.enforcePromptHook) return;
+		const text = typeof event.text === "string" ? event.text.trimStart() : "";
+		if (!text) return;
+		const result = await runCheck(targetProfile(), currentModelId(ctx));
+		if (!result) {
+			if (opts.onUnknown === "go") return;
+			const reason = "[pro-usage-guard] usage check timed out or failed (on_unknown = stop).";
+			(ctx as { ui?: { notify?: (msg: string, level?: string) => void } })?.ui?.notify?.(reason, "warning");
+			return { handled: true };
+		}
+		if (result.action !== "stop") return;
+		const modelBlocked = isModelBlock(result);
+		if (!modelBlocked && text.startsWith(opts.handoffPrefix)) {
+			pendingHandoff = true;
+			return;
+		}
+		const hint = modelBlocked
+			? undefined
+			: `Prefix your prompt with \`${opts.handoffPrefix}\` for one wrap-up handoff turn (subagents stay blocked).`;
+		const reason = formatBlockReason(result, hint);
+		(ctx as { ui?: { notify?: (msg: string, level?: string) => void } })?.ui?.notify?.(reason, "warning");
+		return { handled: true };
+	});
+
+	pi.on("before_agent_start", async () => {
+		if (!pendingHandoff) return;
+		pendingHandoff = false;
+		return {
+			message: {
+				customType: "usage-guard-handoff",
+				content: "[pro-usage-guard] Handoff mode: this profile is over its usage rule. Summarize current progress for handoff and stop; do not spawn subagents or start new work.",
+				display: false,
+			},
+		};
+	});
+}
