@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-03T06:49:41Z",
-    "currentVersion": "4.128.1",
+    "lastUpdated": "2026-12-04T05:49:04Z",
+    "currentVersion": "4.129.0",
     "projectType": "basic",
-    "totalReleases": 454,
+    "totalReleases": 455,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.129.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-04",
+      "pr_number": 1357,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Add model-to-profile policy rules (only, deny, prefer) with weekday and time windows to pro-usage-guard\n  * Add automatic profile routing (pick) with Paseo and Orca agent name resolution\n  * Add stricter enforcement hooks for Claude Code, Paseo, omp, and pi with a single-turn handoff escape for usage-capped sessions",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Add model-to-profile policy rules (only, deny, prefer) with weekday and time windows to pro-usage-guard",
+            "Add automatic profile routing (pick) with Paseo and Orca agent name resolution",
+            "Add stricter enforcement hooks for Claude Code, Paseo, omp, and pi with a single-turn handoff escape for usage-capped sessions"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.128.1",
       "project_type": "basic",

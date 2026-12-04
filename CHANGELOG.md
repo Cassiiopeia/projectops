@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 4.128.1  
-**Last updated:** 2026-12-03T06:49:41Z  
+**Current version:** 4.129.0  
+**Last updated:** 2026-12-04T05:49:04Z  
+
+---
+
+## [4.129.0] - 2026-12-04
+
+**PR:** #1357  
+
+**New features**
+- Add model-to-profile policy rules (only, deny, prefer) with weekday and time windows to pro-usage-guard
+- Add automatic profile routing (pick) with Paseo and Orca agent name resolution
+- Add stricter enforcement hooks for Claude Code, Paseo, omp, and pi with a single-turn handoff escape for usage-capped sessions
 
 ---
 
