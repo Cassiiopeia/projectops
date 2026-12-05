@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from .projectops_paths import config_file
+from .config import config_path
 
 I18N_FOLDER = Path(__file__).resolve().parent / "i18n"
 SUPPORTED_LANGUAGES = ("en", "ko")
@@ -35,7 +35,7 @@ def _to_supported(value: str) -> str:
 
 def _configured_language() -> Optional[str]:
     try:
-        whole = json.loads(config_file().read_text(encoding="utf-8"))
+        whole = json.loads(config_path().read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return None
     preferences = whole.get("preferences") if isinstance(whole, dict) else None

@@ -126,9 +126,11 @@ def _claim_new_run_folder(runs_folder: Path) -> str:
 # JSON files
 
 def read_json(path: Path, default: dict) -> dict:
-    """Parsed object, or a copy of default when the file does not exist. Unusable content raises StoreError"""
+    """Parsed object, or a copy of default when the file does not exist. Unusable content raises StoreError
+    A BOM at the start is accepted (editors on Windows add it); writes never add one
+    """
     try:
-        text = Path(path).read_text(encoding="utf-8")
+        text = Path(path).read_text(encoding="utf-8-sig")
     except FileNotFoundError:
         return copy.deepcopy(default)
     except UnicodeDecodeError as error:

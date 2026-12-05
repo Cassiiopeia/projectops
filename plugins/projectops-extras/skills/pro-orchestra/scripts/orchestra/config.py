@@ -171,7 +171,7 @@ def _known_profile_aliases(whole: dict) -> set:
 
 
 def _alias_keys_in(layer: dict, known_aliases: set) -> list:
-    """Dotted keys whose text is a usage-guard alias or has the <provider>:.<folder> form"""
+    """Dotted keys whose text, or whose own name as a mapping key, is a usage-guard alias or has the <provider>:.<folder> form"""
     keys: list = []
     for key, text in _text_values(layer, ""):
         if (DEFAULT_ALIAS_MARKER in text or text in known_aliases) and key not in keys:
@@ -180,10 +180,12 @@ def _alias_keys_in(layer: dict, known_aliases: set) -> list:
 
 
 def _text_values(node, key: str) -> Iterator[tuple]:
-    """(dotted key, text) for every string in a layer; list items count under the list's key"""
+    """(dotted key, text) for every string in a layer and every mapping key (the key itself as text); list items count under the list's key"""
     if isinstance(node, dict):
         for name, inner in node.items():
-            yield from _text_values(inner, f"{key}.{name}" if key else str(name))
+            path = f"{key}.{name}" if key else str(name)
+            yield path, str(name)
+            yield from _text_values(inner, path)
     elif isinstance(node, list):
         for inner in node:
             yield from _text_values(inner, key)
