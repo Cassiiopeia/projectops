@@ -1,6 +1,6 @@
 """Messages between sessions: kind and direction rules, reply and acknowledgement checks, loop guard, message log
 prepare checks and counts a message under the messages.json lock, then returns the runtime's send call (nothing is sent here)
-Lock order: ledger and roster (each released first), then messages, then decisions
+Lock order: ledger and roster (each released first), then messages, inside it a short ledger read and decisions
 """
 from __future__ import annotations
 
@@ -36,6 +36,8 @@ REPLY_RULES = {
 NO_REPLY_KINDS = (KIND_REPORT, KIND_ANSWER)
 # A shorter text with no status change since the last message on the task is an acknowledgement ("got it")
 MIN_TEXT_CHARACTERS_WITHOUT_STATUS_CHANGE = 20
+# Workers of these claim with the runtime's own agent id ($PASEO_AGENT_ID): the orchestra id already is the runtime's
+RUNTIMES_WITH_OWN_AGENT_ID = ("paseo",)
 # Longest message body kept in the log and in a decision
 BODY_MAX_CHARACTERS = 200
 # Messages of a pair kept for the decision text when the loop guard stops them
@@ -68,7 +70,7 @@ def prepare(run: Path, sender_role: str, receiver_role: str, kind: Optional[str]
             max_messages_without_status_change: int = DEFAULTS["loop_guard"]["max_messages_without_status_change"]
             ) -> Union[dict, Refusal]:
     """Check a message > count and log it > the runtime's send call
-    Answer: call, kind, task_id, receiver_agent_id, runtime, is_runtime_ref_used, messages_since_status_change, log_problem
+    Answer: call, kind, task_id, receiver_agent_id, runtime, the two runtime_ref flags, messages_since_status_change, log_problem
     A refusal sends and counts nothing, except loop_guard, which opens a decision
     """
     run = Path(run)
@@ -93,8 +95,9 @@ def prepare(run: Path, sender_role: str, receiver_role: str, kind: Optional[str]
     target = receiver.runtime_ref or receiver.agent_id
     return {"call": runtime.send_call(target, _with_header(message)), "kind": kind, "task_id": task_id,
             "receiver_agent_id": receiver.agent_id, "runtime": runtime.name,
-            "is_runtime_ref_used": bool(receiver.runtime_ref), "messages_since_status_change": admitted["count"],
-            "log_problem": admitted["log_problem"]}
+            "is_runtime_ref_used": bool(receiver.runtime_ref),
+            "is_runtime_ref_hint_needed": not receiver.runtime_ref and runtime.name not in RUNTIMES_WITH_OWN_AGENT_ID,
+            "messages_since_status_change": admitted["count"], "log_problem": admitted["log_problem"]}
 
 
 # Request checks
@@ -150,10 +153,14 @@ def _admit(run: Path, message: _Message, task: Optional[dict], max_messages: int
         return {"count": None, "log_problem": _append_to_log(run, message)}
     state_path = run / STATE_FILE_NAME
     with store.locked(state_path):
+        # The status is read again here (ledger lock taken and released inside): the one read before this lock may be stale
+        current_task = ledger.get_task(run, message.task_id)
+        if isinstance(current_task, Refusal):
+            return current_task
         state = store.read_json(state_path, {})
         task_state = _object_at(_object_at(state, "tasks", state_path), message.task_id, state_path)
         pair = _object_at(task_state, _pair_key(message), state_path)
-        signature = _status_signature(task)
+        signature = _status_signature(current_task)
         recent = _list_at(pair, "recent", state_path)
         has_earlier_message = bool(recent)
         has_status_changed = has_earlier_message and pair.get("signature") != signature
@@ -166,7 +173,7 @@ def _admit(run: Path, message: _Message, task: Optional[dict], max_messages: int
             return refusal
         count = pair.get("count", 0)
         if count >= max_messages:
-            return _stop_for_loop(run, state, state_path, pair, message, task.get("status"), count)
+            return _stop_for_loop(run, state, state_path, pair, message, current_task.get("status"), count)
         entry = {"sender": message.sender_role, "receiver": message.receiver_role, "kind": message.kind,
                  "body": _body_of(message.text)}
         pair.update({"signature": signature, "count": count + 1, "recent": (recent + [entry])[-RECENT_MESSAGES_KEPT:]})
@@ -197,8 +204,8 @@ def _stop_for_loop(run: Path, state: dict, state_path: Path, pair: dict, message
                    count: int) -> Refusal:
     """Open (or reuse) the decision "stuck in back-and-forth" with the last two messages, remember it, refuse"""
     context = _loop_context(message, status, count, pair["recent"])
-    # An open decision with the same task and question is reused, so repeated attempts open no second one
-    decision_id = decisions.add(run, message.task_id, LOOP_GUARD_QUESTION, context)
+    # An open decision of the same task, question and pair is reused, so repeated attempts open no second one
+    decision_id = decisions.add(run, message.task_id, LOOP_GUARD_QUESTION, context, _pair_key(message))
     pair["guard_decision_id"] = decision_id
     store.write_json(state_path, state)
     return Refusal("loop_guard", {"task_id": message.task_id, "decision_id": decision_id, "messages": count})

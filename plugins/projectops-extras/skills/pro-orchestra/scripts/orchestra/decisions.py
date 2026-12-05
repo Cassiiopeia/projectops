@@ -29,21 +29,22 @@ MARKDOWN_HEADER = (
 
 # Changing decisions
 
-def add(run: Path, task_id: Optional[str], question: str, context: str) -> str:
-    """New open decision d<N> (task_id None: about the whole run); an open one with the same task and question is reused
-    A blank question is a programming error here: the commands check it first and refuse
+def add(run: Path, task_id: Optional[str], question: str, context: str, dedupe_key: Optional[str] = None) -> str:
+    """New open decision d<N> (task_id None: about the whole run); an open one with the same task, question and dedupe_key is reused
+    dedupe_key tells apart decisions that share task and question (the loop guard passes the pair); blank question: ValueError
     """
     if not isinstance(question, str) or not question.strip():
         raise ValueError("a decision needs a question")
 
     def append_decision(decisions: list) -> str:
         same_open_question = next((entry for entry in decisions if entry.get("status") == STATUS_OPEN
-                                   and entry.get("task_id") == task_id and entry.get("question") == question), None)
+                                   and entry.get("task_id") == task_id and entry.get("question") == question
+                                   and entry.get("dedupe_key") == dedupe_key), None)
         if same_open_question is not None:
             return same_open_question["id"]
         decision_id = _next_decision_id(decisions)
-        decisions.append({"id": decision_id, "task_id": task_id, "question": question, "context": context or "",
-                          "status": STATUS_OPEN, "answer": None, "created_at": now_text(), "answered_at": None})
+        decisions.append({"id": decision_id, "task_id": task_id, "dedupe_key": dedupe_key, "question": question,
+                          "context": context or "", "status": STATUS_OPEN, "answer": None, "created_at": now_text(), "answered_at": None})
         return decision_id
 
     return _change_decisions(run, append_decision)
@@ -99,7 +100,7 @@ def _render_entries(entries: list) -> list:
 
 
 def _render_entry(entry: dict) -> str:
-    lines = [f"### {entry['id']} - {entry.get('task_id') or NO_TASK_LABEL}",
+    lines = [f"### {entry['id']} - {' '.join(str(entry.get('task_id') or NO_TASK_LABEL).split())}",
              f"Question: {_indented(entry.get('question'))}",
              f"Asked: {entry.get('created_at')}"]
     if entry.get("context"):
@@ -110,8 +111,10 @@ def _render_entry(entry: dict) -> str:
 
 
 def _indented(text) -> str:
-    """Continuation lines are indented so text from a caller can never start a heading of its own"""
-    return str(text or "").strip().replace("\n", "\n  ")
+    """Continuation lines are indented so text from a caller can never start a heading of its own
+    Splits like str.splitlines: a lone carriage return, CRLF, U+2028 and the other separators break a line as well as a line feed
+    """
+    return "\n  ".join(str(text or "").strip().splitlines())
 
 
 # File access under the lock

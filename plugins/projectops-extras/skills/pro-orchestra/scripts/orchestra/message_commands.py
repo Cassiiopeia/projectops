@@ -45,7 +45,7 @@ def _ready_answer(context: RunContext, outcome: dict, sender_role: str, receiver
               "summary": context.texts.text(summary_key, kind=kind, task_id=task_id, sender=sender_role,
                                             receiver=receiver_role, runtime=outcome["runtime"]),
               "next": f"make the call (call.tool with call.input); reply rule of {kind}: {messages.REPLY_RULES[kind]}"}
-    if not outcome["is_runtime_ref_used"]:
+    if outcome["is_runtime_ref_hint_needed"]:
         answer["hint"] = context.texts.text("message.runtime_ref_hint", agent_id=outcome["receiver_agent_id"])
     if outcome["log_problem"]:
         answer["warnings"] = [context.texts.text("message.log_failed", problem=outcome["log_problem"])]
