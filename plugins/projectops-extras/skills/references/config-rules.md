@@ -296,6 +296,24 @@ Read and written by the extras skill `pro-usage-guard` (`usage_cli.py`), only th
 
 Readings are not stored here: every session shares `~/.projectops/work/usage-guard/<profile>.json`.
 
+### `orchestra` section (#1360)
+
+Read and written by the extras skill `pro-orchestra` (`orchestra_cli.py`): `setup` writes it (a private backup of `config.json` is made first), `effective` shows every value with its layer. Every field is optional; the defaults are in code. No tokens, emails or usage values are stored, and profile aliases belong here, never in `version.yml`.
+Layers (later wins): code defaults < this section (user) < `version.yml` `metadata.template.options.orchestra` (project, shared in git) < `orchestra.projects.<project>` (this machine, one project). Keys and defaults: `config.md` in the pro-orchestra skill's references folder.
+
+| Field | Required | Description |
+|------|------|------|
+| `runtimes.preferred` | | Runtime dispatch picks first when it fits: `claude-code` or `paseo` |
+| `runtimes.paseo.models` · `runtimes.paseo.mode` | | Optional overrides: short model name > Paseo model id, and a Paseo session mode id. Empty by default |
+| `tiers.top` · `tiers.mid` · `tiers.low` | | `provider:model` of each tier. Defaults `claude:opus`, `claude:sonnet`, `claude:sonnet` |
+| `kinds.<kind>` | | Task kind > tier (`low`, `mid`, `top`) |
+| `lead.succession` · `lead.allow` · `lead.when_exhausted` | | Who may become lead (`same-model`, `same-provider`, `allow-list`), the `provider:model` list, and `wait` or `downgrade` when no successor has room |
+| `handoff_at` · `refresh_after.turns` · `refresh_after.bytes` | | Percent of the five-hour window at which the lead passes the role on (default `90`), and the lead's steps or transcript bytes after which it refreshes |
+| `max_workers` · `review_backlog` · `lease_minutes` · `reap.orphans` · `allow_worker_sessions` · `forbid[]` | | Worker cap (none by default), unreviewed tasks that pause dispatch (`3`), lease length (`15`), orphan handling (`adopt` or `stop`), separate sessions for workers (`false`), commands no worker may run |
+| `projects.<project>` | | Personal layer for one project (`owner-repo`): any key above |
+
+Run state is not stored here: `~/.projectops/work/orchestra/<project>/` (ledger, roster, decisions) and `~/.projectops/log/orchestra/<project>/` (messages, metrics).
+
 ### `project-blueprint` section (#1249, registry #1250, knowledge #1259)
 
 Read by the extras skills `pro-project-blueprint`, `pro-brain` and `pro-gbrain`. Holds the infra values the owner reuses in every project and a

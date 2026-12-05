@@ -517,7 +517,7 @@ Skills write in your style. Put your preferences in `~/.projectops/config/config
 
 ## Extras (optional plugin)
 
-`/pro-synology-expose` (a guide for exposing a Synology NAS service on an external domain), `/pro-skill-bug` (report a projectops skill bug) `/pro-disk-cleanup` (free disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a project the owner's way) `/pro-brain` (a knowledge note per issue, written to the repo or your brains), `/pro-gbrain` (attach a repo to GBrain in one command) and `/pro-usage-guard` (usage limits per profile and a go/stop answer from your rules) are not in the core plugin. They live in the optional `projectops-extras` plugin. (`/pro-code-consult` moved to the core plugin.)
+`/pro-synology-expose` (a guide for exposing a Synology NAS service on an external domain), `/pro-skill-bug` (report a projectops skill bug) `/pro-disk-cleanup` (free disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a project the owner's way) `/pro-brain` (a knowledge note per issue, written to the repo or your brains), `/pro-gbrain` (attach a repo to GBrain in one command), `/pro-usage-guard` (usage limits per profile and a go/stop answer from your rules) and `/pro-orchestra` (one lead and many workers across accounts and tools) are not in the core plugin. They live in the optional `projectops-extras` plugin. (`/pro-code-consult` moved to the core plugin.)
 
 ```bash
 # Claude Code
@@ -588,6 +588,30 @@ It **reads the usage limits of every AI coding tool profile on this computer and
 **When to use it**
 - "How much of my limit is left on each account?", "when does it reset?"
 - Before an orchestrator hands work to a session; "use b only up to 80% on weekdays"
+
+---
+
+### `/pro-orchestra`
+
+**What does it do?**
+It **splits heavy work between one lead agent and several short-lived workers, across accounts and tools**, so no single agent's context bloats and a lead running out of usage does not stop the work. The lead designs, judges, reviews and talks to you; workers get one task each and answer in up to 10 lines plus file paths. Light work stays in one agent: `route` says when splitting would cost more than it saves.
+
+| What the CLI decides in code | How |
+|---|---|
+| Where a task runs | inline, an in-process sub-agent, or its own agent session (Paseo), from the task kind and size |
+| Which account and model | the kind sets a tier (design, UI design and review: top; implement, investigate, verify: mid; ops: low); `pro-usage-guard` says which profiles may take work, a window about to reset is spent first |
+| Whether to start another worker now | file overlap with a running task, free memory, the lead's review backlog, a lead handover in progress |
+| Who is alive | workers renew a lease with `heartbeat`; `reap` asks the runtime about expired ones, resumes a lost worker's task from its transcript, worktree and checkpoints, and adopts or stops orphans |
+| When the lead passes the baton | at 90% of its five-hour window (or a usage stop) it writes `handoff.md` and hands over to the next account under your policy; with one account it saves state and waits for the reset |
+
+Run state lives in `~/.projectops/work/orchestra/<project>/` (task ledger, roster by role name, `decisions.md` for questions only you can answer, `handoff.md`), so a new session finds it with `status`. Messages between sessions have kinds with fixed reply rules and a loop guard, so agents do not ping-pong. `metrics --compare` shows two runs side by side. The first run asks only what it cannot detect (`setup`, one question at a time with a recommended answer); the lead policy for the team is written to `version.yml` only after your yes, and never holds account names. The CLI never starts a session or calls an MCP tool: `dispatch` and `send` return the exact call and the agent makes it. A PreToolUse hook in `projectops-extras` records sub-agents and background jobs under their parent and denies workers opening agent sessions; it stays silent when no run is current.
+
+**Modifies**: its own `orchestra` section in the projectops config (with a private backup first), run folders under `~/.projectops/work/orchestra/` and logs under `~/.projectops/log/orchestra/`, and, after your yes, one block in `version.yml`
+**Returns**: JSON with a summary and the next step: the call that starts a worker, the handoff text, the status table, run metrics
+
+**When to use it**
+- "Split this across agents", "run workers on my other account", "orchestrate this plan"
+- "Keep going when this account runs out", "who is the lead now?"
 
 ---
 

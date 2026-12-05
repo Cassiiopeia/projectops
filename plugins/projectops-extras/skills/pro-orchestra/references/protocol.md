@@ -1,0 +1,138 @@
+# Orchestra protocol
+
+Rules the CLI enforces and rules you apply. Settings named here are in `config.md`.
+
+## Run state
+
+```text
+~/.projectops/work/orchestra/<project>/
+  current.json                 pointer to the active run
+  runs/<run-id>/               run.json, ledger.json, roster.json, decisions.json + decisions.md, handoff.md, checkpoints/<task-id>/
+~/.projectops/log/orchestra/<project>/    messages.jsonl, metrics.jsonl
+<OS temp>/orchestra/                      worker briefs (drafts)
+```
+
+`<project>` is the repo key (`owner-repo`, else the folder name). Every write takes a file lock and replaces the file
+atomically, so several sessions can call the CLI at once. Never edit these files by hand; `status` shows the live state.
+
+Task statuses: `todo` > `claimed` > `running` > `reported` > `verified`; also `failed`, `interrupted`, `cancelled`.
+A task whose `depends_on` are not all `verified` cannot be claimed. `claim` refuses a task whose `--scope` overlaps a
+running one unless `--allow-overlap`.
+
+## Messages
+
+Every message between sessions goes through `send --from ROLE --to ROLE --kind K --task tN --text-file F`. It checks the
+message, counts it, logs one line (first 200 characters) and returns the runtime call that delivers it; you make the call.
+
+| kind | from > to | reply |
+|---|---|---|
+| `order` | lead > worker | one `report` or one `question` |
+| `report` | worker > lead | none: the lead acts (verify, fail, next order) |
+| `question` | worker > lead | one `answer`; questions for the user go to `decide add`, not to chat |
+| `answer` | lead > worker | none |
+| `handoff` | lead > successor | the successor runs `lead take`, sends nothing back (only a handoff may go without `--task`) |
+
+- Workers talk only to the lead, never to each other or to themselves.
+- No kind, or a short follow-up with no status change since the last message, is an acknowledgement and is refused (`ack_not_sent`).
+- A reply to a `report` or `answer` is refused (`no_reply_expected`) unless the task's status changed since.
+- **Loop guard**: more than `loop_guard.max_messages_without_status_change` (4) messages for one task and pair without a status
+  change stop further sends (`loop_guard`) and open the decision "stuck in back-and-forth" with the last two messages.
+  The user's answer lets messages flow again.
+- Each message starts with a header line naming its kind, task and reply rule.
+
+## Worker preamble
+
+`dispatch` writes the brief to the OS temp folder and passes it as the worker's prompt. It is at most 15 lines; `ORCH` is
+the quoted Python and `orchestra_cli.py` path, `<…>` is filled by dispatch:
+
+```text
+Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root> (a worktree of it is fine). ORCH below stands for: <python> <orchestra_cli.py>
+1. First command, before anything else: ORCH claim <task> --run <run> --role <role> --agent-id "$PASEO_AGENT_ID" --session "$CLAUDE_CODE_SESSION_ID" --runtime <runtime> --profile <profile> --model <model>
+2. At every step: ORCH heartbeat <task> --run <run> --agent "$PASEO_AGENT_ID" (renews your lease).
+3. When done, write the summary (up to 10 lines) to a file and run: ORCH report <task> --run <run> --agent "$PASEO_AGENT_ID" --summary-file <file> --path <result file>
+4. If you cannot finish, write the reason to a file and run: ORCH fail <task> --run <run> --agent "$PASEO_AGENT_ID" --reason-file <file>
+5. Your reply is up to 10 lines plus file paths; anything larger goes into a file, never into the reply.
+6. Touch only the task's scope: <scope>. Start no separate agent session; in-process sub-agents are fine.
+7. Devices (emulator, simulator, browser) only through pro-launch leases.
+8. Never run these commands: <forbid setting, or "none set by the project">.
+9. A job with several items or over about 10 minutes: save each item's result under checkpoints/<task>/ as you go, and resume from the last saved item if you are restarted.
+10. Messages go only to the lead, through ORCH send ... (kinds and reply rules as above).
+11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.
+```
+
+Then the order (title, kind, scope, verified dependencies, the resume record of a lost worker, the last two failure reasons)
+and the skills that fit the kind (`implement`: `pro-init-worktree`; `verify`: `pro-launch`, `pro-agent-test`;
+`ops`: `pro-github`, `pro-commit`, `pro-report`). An in-process sub-agent gets an agent id from dispatch (it cannot read
+one); a worker in its own session reads `$PASEO_AGENT_ID` and `$CLAUDE_CODE_SESSION_ID`. The session id is what lets the
+lineage hook find the worker.
+
+Not in the preamble: a worker in its own worktree records it with `agent register --parent <lead> --id <own agent id>
+--kind session --worktree <folder>`; add that line to the order of `implement` workers.
+
+## Routing
+
+`route` and `dispatch` decide in code and write the reason to the ledger (`route_reason`):
+
+1. Inline or worker: small and short is `inline`; large is an in-process sub-agent; `--long` or `--needs-other-account` is a separate agent session.
+2. Gates before any dispatch (`gated`): free memory below `machine.min_free_mb` for the kind, reported tasks waiting for
+   review (`review_backlog`), `max_workers` reached, the lead saving state or handing over.
+3. Profile: usage-guard rows filtered by `go` for the model > minus the lead reserve (when `reserve.lead` is on) > a
+   window that resets within `expiring_first_minutes` and still has `expiring_min_room_percent` of room first > cheapest
+   tier that fits the kind > lowest pace.
+4. A sub-agent runs on the lead's account, so only its model is chosen.
+
+## Merging parallel work
+
+Implementation workers each work in their own worktree. One `ops` task merges verified tasks into the development branch
+in `depends_on` order, one at a time: `git pull --rebase`, build, tests. A rebase conflict sends the task back to its
+implementer as `interrupted` with the conflict listed; you only see the result.
+
+## Review
+
+The CLI does not measure diffs. Check a small green task yourself and `verify` it when all hold: diff under
+`review.light_max_lines` (150) changed lines, tests passing, and no file of a risky class (config, security, data
+migration, workflow). Anything else goes to a `review` task on another model or provider than the implementer when one is allowed.
+
+## Retries
+
+`fail` appends the reason, counts an attempt and answers with the advice: 1st failure `retry_same`; from
+`retry.other_model_after_failures` (2) `retry_other_model`; from `retry.stop_after_failures` (3) `stop_and_ask`: claim and
+dispatch refuse the task (`retries_exhausted`), so ask the user (`decide add --task tN` with the failure summaries) and,
+once they answer, add a new task for the changed approach. A lost worker counts as an attempt too. The next worker's
+brief carries the last two failure reasons.
+
+## Leases, reaping and checkpoints
+
+- A claim and a registered session carry `lease_until` (`lease_minutes`, 15); `heartbeat` renews it. Sub-agents and
+  background jobs recorded by the hook carry no lease: they end with their parent.
+- `reap` is two-phase. No answers: it lists each expired agent with its runtime's status call and changes nothing. You make the
+  calls and run `reap --observed-file F` with `{"<agent id>": "alive" | "gone"}`. `alive` renews the lease; `gone` marks its
+  tasks `interrupted` with a resume record (transcript, worktree, `git diff` reference, checkpoint folder) so the next worker
+  continues instead of restarting. Live children of a gone parent are adopted by the lead or stopped (`reap.orphans`: `adopt` | `stop`).
+- Jobs with several items save each result under `checkpoints/<task-id>/` and resume from the last saved item.
+
+## Lead handoff
+
+Run `lead check` at each lead step. The CLI counts usable profiles and works in one of two modes.
+
+| Mode | When | Handoff point |
+|---|---|---|
+| single | one usable profile | save point: stop new dispatch, `handoff.md` written, workers reach a checkpoint, then the returned `wait_command` (usage-guard `wait`) sleeps to the reset |
+| multi | two or more | the lead passes to the successor under `lead.succession` (`same-model`, `same-provider`, `allow-list`) with the most room; when none has room, `lead.when_exhausted`: `wait` or `downgrade` |
+
+The handoff point is `handoff_at` (90) percent of the five-hour window or a usage-guard `stop`, because a turn already in
+flight cannot be stopped at 100%. A lead whose context is large (`refresh_after.turns` or `.bytes`) hands over to a fresh
+session on its own profile the same way (`refresh`), instead of compacting.
+
+| `action` | You do |
+|---|---|
+| `continue` | Nothing; run `lead check` again at the next step |
+| `handoff` / `refresh` | Start a session on `successor` (the runtime's own agent name is in `successor_agent_name`) with `message` as its first prompt, then stop leading; dispatch stays paused until its `lead take` |
+| `manual_handoff` | No runtime here can open a session: tell the user to open one on `successor` and give it `message`; the run waits |
+| `save_and_wait` | Start no new worker, let workers reach a checkpoint, run `wait_command` in the background, then `lead check` again |
+
+The successor runs `lead take` first: it updates the roster, prints the handoff and the fixed notice for the user, which it
+tells the user before anything else: `The lead is now <session> (<profile>).` Sends nothing back to the old lead.
+`status` from any session shows the current lead. If `lead check` cannot run (usage-guard down) while dispatch is paused,
+`lead resume` ends the pause (the lead any time, anyone after the recorded wait time). `lead take --force` takes over when
+the lead is gone.

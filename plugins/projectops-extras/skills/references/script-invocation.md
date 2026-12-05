@@ -27,7 +27,7 @@ PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py <skill> <subc
 On Windows use `python` instead of `python3`. `<skill>` is the skill name without `pro-`
 (github · commit · report · review · testcase · changelog-deploy · init-worktree · figma · agent-test · ui-design ·
 presentation · oss-consult · launch · image · code-consult; from the optional `projectops-extras` plugin: usage-guard ·
-disk-cleanup · remote-link · brain · gbrain · skill-bug). The entry point finds the newest installed script and passes the arguments through.
+disk-cleanup · remote-link · brain · gbrain · skill-bug · orchestra). The entry point finds the newest installed script and passes the arguments through.
 An extras skill that is not installed answers `scripts_not_found` with `"plugin": "projectops-extras"` and the install command.
 `newer_installed` in the response means an old version is running.
 

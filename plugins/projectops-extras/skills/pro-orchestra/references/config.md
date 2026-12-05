@@ -1,0 +1,91 @@
+# Orchestra settings
+
+Every value has a default in code, so nothing is required. `effective` prints each setting with the layer it came from.
+
+## Layers
+
+Later layers override earlier ones.
+
+| # | Layer | Where | Holds |
+|---|---|---|---|
+| 1 | `default` | code | the defaults below |
+| 2 | `user` | `config.json` > `orchestra` (every key except `projects`) | runtimes in use, tier > model map, personal defaults |
+| 3 | `project` | `version.yml` > `metadata.template.options.orchestra`, shared in git | lead policy, optional reserve, kind overrides, forbidden commands, optional worker cap. **Never profile aliases** |
+| 4 | `personal` | `config.json` > `orchestra.projects.<project>` | this machine's choices for one project |
+
+Accounts and aliases are never copied here: profiles come from `pro-usage-guard`, and `effective` warns when `version.yml`
+holds one. `config.json` is read and edited with the Read and Write tools (`../../references/config-rules.md` §7); change only the `orchestra` key and keep the rest.
+`setup` writes layer 2 (`--apply --yes`) and, once and only while the block is missing, layer 3 (`--project --yes`);
+it copies `config.json` to a private backup beside it before rewriting the `orchestra` section.
+
+`version.yml` takes nested blocks, scalars and lists, not inline `{ }` maps:
+
+```yaml
+metadata:
+  template:
+    options:
+      orchestra:
+        lead:
+          succession: same-model
+          allow: [claude:opus]
+          when_exhausted: wait
+        kinds:
+          implement: mid
+          review: top
+        forbid: ["device release --all"]
+```
+
+## Settings
+
+| Key | Default | Meaning |
+|---|---|---|
+| `handoff_at` | `90` | Pass the lead on at this percent of the lead's `five_hour` window, or on a usage-guard `stop` |
+| `lead.succession` | `same-model` | Who may become lead (multi mode): `same-model`, `same-provider`, `allow-list` |
+| `lead.allow` | `[]` | `provider:model` entries, most preferred first: the allow-list policy and the downgrade order |
+| `lead.when_exhausted` | `wait` | No successor has room: `wait` for the earliest reset or `downgrade` to the next model in `allow` |
+| `reserve.lead` | `null` | Percent of the lead's profile and the next successor kept away from workers; off by default |
+| `refresh_after.turns` · `.bytes` | `300` · `2000000` | Lead steps or transcript bytes after which the lead hands over to a fresh session on its own profile |
+| `max_workers` | `null` | Optional hard cap; by default parallelism is limited by overlap, usage, memory and the review backlog |
+| `review_backlog` | `3` | Reported, unreviewed tasks that pause new dispatch |
+| `review.light_max_lines` | `150` | Changed lines up to which the lead reviews a green diff itself |
+| `loop_guard.max_messages_without_status_change` | `4` | Messages per task and pair before sends stop |
+| `retry.other_model_after_failures` · `retry.stop_after_failures` | `2` · `3` | Failures before advising another model, and before stopping the task |
+| `expiring_first_minutes` | `60` | Spend a window that resets within this many minutes before it is lost |
+| `expiring_min_room_percent` | `10` | ... but only while it still has this many points of room |
+| `lease_minutes` | `15` | A claim holds this long without a `heartbeat` |
+| `reap.orphans` | `adopt` | Live agents under a gone parent: `adopt` (hang them under the lead) or `stop` |
+| `allow_worker_sessions` | `false` | Let workers open separate agent sessions (the hook denies it otherwise) |
+| `forbid` | `[]` | Commands no worker may run, listed in every brief (for example `device release --all`) |
+| `runtimes.preferred` | unset | Runtime dispatch picks first when it fits (`claude-code`, `paseo`); a task that needs its own session still goes to one that can open it |
+| `runtimes.paseo.models` | `{}` | Optional override, short name > model id (`{"sonnet": "claude-sonnet-5-5"}`); empty passes the short name and you resolve the id with Paseo |
+| `runtimes.paseo.mode` | unset | Optional Paseo session mode id for workers (for example `acceptEdits`); unset leaves it to Paseo |
+| `machine.min_free_mb.<kind>` | `implement` 800, `verify` 1500, others 0 | Free memory this machine needs before a worker of that kind starts |
+
+## Kinds and tiers
+
+The kind you give a task, not the agent, chooses the model tier. Both maps can be overridden.
+
+| Kind | Tier (`kinds`) | Note |
+|---|---|---|
+| `design` | top | feature design, decisions |
+| `ui-design` | top | mockups, CSS design (`pro-ui-design`) |
+| `review` | top | independent read, another model or provider than the implementer when one is allowed |
+| `implement` | mid | follows a written plan task |
+| `investigate` | mid | read-only, returns findings |
+| `verify` | mid | runs the app, web or server (`pro-launch`, `pro-agent-test`) |
+| `ops` | low | issue, report, commit, merge, deploy |
+
+| Tier (`tiers`) | Default model |
+|---|---|
+| `top` | `claude:opus` |
+| `mid` | `claude:sonnet` |
+| `low` | `claude:sonnet` |
+
+A user without Claude maps `top` to a model of another provider (for example `codex:gpt-5`). Usage rules, per-model rules and
+profile aliases stay in `pro-usage-guard`; orchestra reads them and never stores them.
+
+## Setup answers
+
+`setup` asks only what detection cannot answer, one question at a time with a recommended answer. Each answer id is the
+setting it sets; pass them back as `--answer id=value`: `runtimes.preferred`, `lead.succession`, `lead.allow`,
+`tiers.top`, `tiers.mid`, `tiers.low`, and `runtimes.paseo.mode` (accepted but not asked; `unset` leaves it alone).

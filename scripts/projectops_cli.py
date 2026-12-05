@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 # Stable entry point content revision: overwrite only when higher than the installed one (+1 when this file, SKILL_CLIS or EXTRAS_SKILL_CLIS changes, otherwise new skills get bad_args)
-RESOLVER_REVISION = 9
+RESOLVER_REVISION = 10
 STABLE_ENTRYPOINT_NAME = "projectops_cli.py"
 STABLE_ENTRYPOINT_MODE = 0o755
 SKILLS_ROOT_ENV = "PROJECTOPS_SKILLS_ROOT"
@@ -55,6 +55,7 @@ EXTRAS_SKILL_CLIS = {
     "brain": ("pro-brain", "brain_cli.py"),
     "gbrain": ("pro-gbrain", "gbrain_cli.py"),
     "skill-bug": ("pro-skill-bug", "bug_cli.py"),
+    "orchestra": ("pro-orchestra", "orchestra_cli.py"),
 }
 CORE_PLUGIN_NAME = "projectops"
 EXTRAS_PLUGIN_NAME = "projectops-extras"

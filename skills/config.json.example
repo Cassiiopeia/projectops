@@ -72,6 +72,13 @@
     "agent_map": { "orca": { "{provider name}": "b" } },
     "rules": [{ "target": "b", "days": ["mon", "tue", "wed", "thu", "fri"], "from": "09:00", "to": "18:00", "window": "five_hour", "cap": 80 }]
   },
+  "orchestra": {
+    "_comment": "extras pro-orchestra: runtimes, tier > model map, lead policy; projects.<owner-repo> is this machine's choice for one project. No tokens, emails or usage values.",
+    "runtimes": { "preferred": "claude-code" },
+    "tiers": { "top": "claude:opus", "mid": "claude:sonnet", "low": "claude:sonnet" },
+    "lead": { "succession": "same-model", "allow": [], "when_exhausted": "wait" },
+    "projects": { "{owner}-{repo}": { "max_workers": 4 } }
+  },
   "disk-cleanup": {
     "_comment": "extras pro-disk-cleanup: folders searched for repositories and worktrees, hours of recent activity to keep, backup folder.",
     "roots": ["~/projects", "~/work"],

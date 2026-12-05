@@ -1,0 +1,133 @@
+---
+name: pro-orchestra
+description: "Run heavy work as one lead agent and many short-lived workers across accounts and tools (Claude Code, Paseo): task ledger, routing by task kind, leases, orphan reaping, lead handoff before a limit. Use for 'orchestrate', 'split this across agents', 'use several accounts'."
+---
+
+# Orchestra
+
+## When to use
+
+- Heavy or long work that would bloat one agent's context: a multi-step plan, many files, E2E runs, a batch of items.
+- "Split this across agents", "run workers on my other account", "orchestrate this", "keep going when this account runs out".
+- A session already running as lead that needs its state, workers or handoff managed.
+
+Light work stays in one agent: splitting costs more than it saves. `route` says so (`inline`).
+
+**The CLI keeps state and decides what code can decide; you design, judge, review and talk to the user.** The CLI never
+starts a session or calls an MCP tool: `dispatch` and `send` return the exact call and you make it.
+Reply in the user's language and pass `--lang ko` (or `en`) so `summary` matches it.
+
+## Calling the CLI
+
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py orchestra <command> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/orchestra_cli.py` for this entry point.
+If that file is missing or answers `scripts_not_found` or `bad_args`, find the scripts with the block in `../references/script-invocation.md` §Fallback lookup block (extras) (`SKILL=pro-orchestra`) and call `orchestra_cli.py` directly.
+
+Output is always JSON (`ok`, `code`, `summary`, `next`); `--brief` keeps the summary keys. Pass text through `--*-file`
+or single quotes: backticks and `$` inside double quotes run commands.
+
+## Runtime details stay loose
+
+`dispatch` returns a runtime call with short model names (`opus`, `sonnet`) and a hint. You drive Paseo with Paseo's own
+skill and resolve the exact model id (`list_models`) and session mode yourself; a rejected name is retried once with the
+resolved id. `runtimes.paseo.models` and `runtimes.paseo.mode` are optional overrides, empty by default.
+
+## Lead procedure
+
+1. **Setup (once per machine and project).** `setup` detects runtimes and usage-guard profiles and returns only the open
+   questions, each with a recommended answer. Ask them one at a time, then `setup --answer id=value ... --apply --yes`.
+   With a yes for the team, `setup --project --yes` writes the recommended lead policy to `version.yml` (never profile aliases).
+2. **Start the run.** Follow `pro-usage-guard` "Orchestrator procedure" step 0 once. Then
+   `init --goal "<goal>" --session "$CLAUDE_CODE_SESSION_ID" --profile <alias>` (add `--agent-id "$PASEO_AGENT_ID"` in Paseo,
+   `--transcript <file>` when known). You become the first lead. Without `--session` the lineage hook cannot see the lead.
+3. **Design and plan** with `superpowers:brainstorming` and `superpowers:writing-plans`; get the user's approval first.
+4. **Put the plan in the ledger.** One `add --title ... --kind <kind> --scope <path> [--depends-on tN]` per plan step.
+   Kinds and tiers: `references/config.md`.
+5. **At each step** (not on a timer), in this order:
+   - `lead check --turns <steps taken> [--transcript <file>]`: act on `action` (`continue`, `handoff`, `refresh`,
+     `manual_handoff`, `save_and_wait`) as `references/protocol.md` §Lead handoff says.
+   - `reap`: make each status call it lists, then `reap --observed-file <file>` with the answers (`alive` or `gone`).
+   - `route --kind K --estimate small|large [--long] [--needs-other-account]`: `inline` means do it yourself with a few
+     short commands; otherwise `dispatch --task tN` and make the returned `call`. The worker claims the task itself.
+     A `gated` answer (memory, review backlog, handover) says what to do first in `next`.
+   - Reports: see "Review" below, then `verify tN` or `fail tN --reason-file <file>`.
+   - Questions only the user can settle: `decide add`, relay, `decide answer`.
+6. **Merge** verified implementation tasks through one `ops` task that merges in `depends_on` order, one at a time
+   (`references/protocol.md` §Merging). Independent follow-ups (deploy, report, E2E on the deployed build) are added as parallel tasks.
+7. **Finish.** `close` (refuses while tasks are claimed or running; `--force` leaves them as they are). Then write the
+   knowledge note with `pro-brain` and clean finished worktrees with `pro-disk-cleanup` (closed issues only); `close` lists both.
+
+### Review
+
+The CLI does not measure diffs: you apply the rule. A small green task (diff under `review.light_max_lines`, default 150,
+tests passing, no config, security, data-migration or workflow files) you check yourself and `verify`. Anything bigger or
+riskier: `add --kind review` and dispatch it, on another model or provider than the implementer when one is allowed.
+
+### Failures
+
+`fail` returns `retry_same` (1st failure), `retry_other_model` (2nd) or `stop_and_ask` (3rd). For `retry_other_model`,
+make the dispatch call with another model of the same tier or the next tier up that `pro-usage-guard pick` allows.
+For `stop_and_ask`, `decide add --task tN` with the failure summaries.
+
+### Workers and children
+
+- The brief `dispatch` writes (preamble in `references/protocol.md`) makes the worker run `claim <task> --role worker
+  --agent-id <id> --session <id>`, `heartbeat` at each step and `report` (or `fail`) with `--summary-file` / `--reason-file`.
+- A worker in its own worktree records it, so a takeover starts there: `agent register --parent <lead agent id from
+  whois --role lead> --id <own agent id> --kind session --worktree <folder>`. Tell `implement` workers to do this in the order.
+- You record an in-process sub-agent's id: `agent register --parent <your agent id> --id <agent id dispatch gave>
+  --kind subagent --runtime-ref <id the Agent tool returned>`, so `send` and `reap` reach it.
+- Every message between sessions goes through `send` (kind and reply rules in the protocol); never send a bare acknowledgement.
+- The lineage hook (`hooks/orchestra_hook.py`, projectops-extras) records `Agent` children and background `Bash` jobs under
+  the session that made them and denies `mcp__paseo__create_agent` from workers unless `allow_worker_sessions` is on.
+  It stays silent when no run is current.
+
+## What you want -> command
+
+Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/orchestra_cli.py <command> ... --lang ko`.
+
+| You want | Command |
+|---|---|
+| Detect runtimes and profiles, ask only what is open, write settings | `setup [--answer id=value ...] [--apply --yes] [--project --yes]` |
+| Every setting with the layer it came from | `effective` |
+| Start a run and become its lead | `init --goal G --session "$CLAUDE_CODE_SESSION_ID" [--agent-id A] [--runtime R] [--profile P] [--transcript F]` |
+| Current lead, task counts, roles, tasks (works from any session) | `status` |
+| Add a task | `add --title T --kind K [--scope PATH ...] [--depends-on tN ...]` |
+| Inline or worker, which profile and model, may dispatch start | `route --kind K --estimate small\|large [--long] [--needs-other-account]` |
+| Start a worker: brief, runtime call, route reason | `dispatch --task tN [--runtime R] [--role ROLE] [--long] [--needs-other-account]` |
+| Worker takes a task | `claim tN --role ROLE --agent-id A --session S [--runtime R] [--profile P] [--model M]` |
+| Renew a lease | `heartbeat tN --agent A` |
+| Hand in a result | `report tN --agent A --summary-file F [--path P ...]` |
+| Accept a reported task (lead) | `verify tN` |
+| Record a failed attempt and get the retry advice | `fail tN --agent A --reason-file F` |
+| Message to another session (returns the call that sends it) | `send --from ROLE --to ROLE --kind order\|report\|question\|answer\|handoff --task tN --text-file F` |
+| Question for the user, their answer, open ones | `decide add --question-file F [--task tN]` / `decide answer dN --text-file F` / `decide list [--all]` |
+| Which agent holds a role, or owns a session | `whois --role lead` / `whois --session S` |
+| Record a sub-agent, session or job under its parent | `agent register --parent P --id I --kind subagent\|session\|job [--runtime-ref R] [--worktree W] [--session S]` |
+| Expired leases: status calls to make, then act on the answers | `reap` / `reap --observed-file F` |
+| Is it time to pass the lead on, refresh, or save and wait | `lead check [--turns N] [--transcript F] [--profile P] [--model M]` |
+| Become the lead (first command of a successor) | `lead take [--agent-id A] [--session S] [--profile P] [--force]` |
+| End a handover pause when `lead check` cannot | `lead resume` |
+| Write `handoff.md` for a successor now | `handoff` |
+| Figures of a run, or two runs side by side | `metrics [--run R] [--compare R2] [--transcript F]` |
+| End the run: closed time, pointer cleared, figures, next steps | `close [--force] [--transcript F]` |
+
+## Never
+
+- Never run heavy commands (builds, test suites, E2E, large searches, device runs) or read large outputs as the lead:
+  dispatch them. Workers return up to 10 lines plus file paths.
+- Never reply to a report: act on it (verify, fail, next order). Never send "got it".
+- Never keep run state in `/tmp`, memory files or chat: the run lives in `~/.projectops/work/orchestra/<project>/`, found by `status`.
+- Never hard-code an agent id: ask `whois --role lead`. Roles, not ids, name who does what.
+- Never put profile aliases in `version.yml`: the project layer is shared in git.
+- Never edit `ledger.json`, `roster.json`, `decisions.md` or `handoff.md` by hand.
+- Never let a worker message another worker, or open its own agent session (the hook denies it).
+- Never pass text in double quotes with `$` or backticks in it (`--summary-file`, `--reason-file`, `--text-file`).
+
+## References
+
+| Doc | Read it when |
+|---|---|
+| `references/protocol.md` | Messages, the worker preamble, merging, review, retries, the lead handoff, leases and reaping |
+| `references/config.md` | Settings, layers, kinds and tiers, what to put in `version.yml` |
+| `../references/config-rules.md` §7 | Where `config.json` lives and how it is edited |
+| `../pro-usage-guard/SKILL.md` | Usage rules, `check`, `pick`, `wait`; orchestra reads profiles and go/stop from it |
