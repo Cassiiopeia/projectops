@@ -15,5 +15,36 @@
     "summary": "{count} settings for {project}: {counts}.",
     "count_item": "{count} from {source}",
     "alias_in_project": "version.yml holds profile aliases ({keys}); it is shared in git, so move them to the user or personal layer."
+  },
+  "ledger": {
+    "added": "Task {task_id} added: {title}.",
+    "claimed": "Task {task_id} claimed by {owner_role} ({agent_id}), lease until {lease_until}.",
+    "heartbeat": "Task {task_id} lease renewed until {lease_until}.",
+    "reported": "Task {task_id} reported; the lead verifies it next.",
+    "verified": "Task {task_id} verified.",
+    "unknown_run": "No run {run_id} in {project}.",
+    "failed": {
+      "retry_same": "Task {task_id} failed (attempt {attempts}); retry it on the same model.",
+      "retry_other_model": "Task {task_id} failed (attempt {attempts}); retry it on another model.",
+      "stop_and_ask": "Task {task_id} failed {attempts} times; stop it and ask the user."
+    },
+    "refusal": {
+      "unknown_task": "No task {task_id} in this run.",
+      "unknown_kind": "Unknown kind '{kind}'. Kinds: {kinds}.",
+      "bad_title": "A task needs a title.",
+      "bad_scope": "Scope must be a list of paths, none of them empty.",
+      "unknown_dependency": "Unknown dependencies: {missing}.",
+      "already_claimed": "Task {task_id} is already claimed by {owner_role} ({agent_id}).",
+      "not_claimable": "Task {task_id} is {status}, so it cannot be claimed.",
+      "retries_exhausted": "Task {task_id} failed {attempts} times and stays stopped until the user decides.",
+      "dependencies_pending": "Task {task_id} waits for {pending} to be verified.",
+      "scope_overlap": "Task {task_id} shares files with the running task {conflicts}.",
+      "bad_lease": "Lease minutes must be a number above 0 (got {lease_minutes}).",
+      "not_active": "Task {task_id} is {status}; only a claimed or running task can do that.",
+      "not_reported": "Task {task_id} is {status}; only a reported task can be verified.",
+      "not_failable": "Task {task_id} is {status}; only a claimed, running or reported task can fail.",
+      "not_interruptible": "Task {task_id} is {status}; it cannot be marked interrupted.",
+      "bad_resume": "Unknown resume keys: {keys}."
+    }
   }
 }

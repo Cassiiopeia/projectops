@@ -1,0 +1,324 @@
+"""Task ledger of one run: add, claim, heartbeat, report, verify, fail, interrupt, ready tasks
+Every change runs under the ledger file lock and is written back whole; reads take no lock (a write replaces the file)
+"""
+from __future__ import annotations
+
+import copy
+import posixpath
+import re
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Callable, Collection, Optional, Sequence, Union
+
+from . import store
+from .defaults import DEFAULTS
+
+# A task is a plain dict (the ledger.json record); a request the ledger declines is a Refusal
+Task = dict
+
+STATUS_TODO = "todo"
+STATUS_CLAIMED = "claimed"
+STATUS_RUNNING = "running"
+STATUS_REPORTED = "reported"
+STATUS_VERIFIED = "verified"
+STATUS_FAILED = "failed"
+STATUS_INTERRUPTED = "interrupted"
+STATUS_CANCELLED = "cancelled"
+# A worker holds the task: its files count as in use and its lease can expire
+ACTIVE_STATUSES = (STATUS_CLAIMED, STATUS_RUNNING)
+# A worker can take these over (failed only while retries remain)
+CLAIMABLE_STATUSES = (STATUS_TODO, STATUS_INTERRUPTED, STATUS_FAILED)
+# Failing is possible while the work is held, and after a report the lead rejects
+FAILABLE_STATUSES = (STATUS_CLAIMED, STATUS_RUNNING, STATUS_REPORTED)
+# Interrupting also covers finished work sent back (a merge conflict after verify)
+INTERRUPTIBLE_STATUSES = (STATUS_CLAIMED, STATUS_RUNNING, STATUS_REPORTED, STATUS_VERIFIED)
+
+# fail > what to do next
+ACTION_RETRY_SAME = "retry_same"
+ACTION_RETRY_OTHER_MODEL = "retry_other_model"
+ACTION_STOP_AND_ASK = "stop_and_ask"
+
+# resume record keys (a worker continues from these instead of restarting)
+RESUME_KEYS = ("transcript", "worktree", "diff_ref", "checkpoint")
+# Task ids are t1, t2, ...; the number never repeats
+TASK_ID_PATTERN = re.compile(r"t(\d+)")
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """A request the ledger declines: code is the JSON code, details name what was wrong (task ids, statuses)"""
+    code: str
+    details: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class RetryPolicy:
+    """Failures before retrying on another model / before stopping the task (defaults.py is the source)"""
+    other_model_after_failures: int = DEFAULTS["retry"]["other_model_after_failures"]
+    stop_after_failures: int = DEFAULTS["retry"]["stop_after_failures"]
+
+    def action_after(self, failure_count: int) -> str:
+        if self.has_stopped_after(failure_count):
+            return ACTION_STOP_AND_ASK
+        if failure_count >= self.other_model_after_failures:
+            return ACTION_RETRY_OTHER_MODEL
+        return ACTION_RETRY_SAME
+
+    def has_stopped_after(self, failure_count: int) -> bool:
+        return failure_count >= self.stop_after_failures
+
+
+DEFAULT_RETRY_POLICY = RetryPolicy()
+
+
+# Changing tasks
+
+def add(run: Path, title: str, kind: str, scope: Sequence[str], depends_on: Sequence[str] = (),
+        valid_kinds: Optional[Collection[str]] = None) -> Union[Task, Refusal]:
+    """New todo task with the next id (t1, t2, ...): check title, kind, scope > check dependencies > append"""
+    kinds = DEFAULTS["kinds"] if valid_kinds is None else valid_kinds
+    if not isinstance(title, str) or not title.strip():
+        return Refusal("bad_title")
+    if kind not in kinds:
+        return Refusal("unknown_kind", {"kind": kind, "kinds": sorted(kinds)})
+    if not _is_list_of_text(scope) or not all(entry.strip() for entry in scope):
+        return Refusal("bad_scope")
+    if not _is_list_of_text(depends_on):
+        return Refusal("unknown_dependency", {"missing": [str(depends_on)]})
+    wanted_dependencies = list(dict.fromkeys(depends_on))
+
+    def append_task(tasks: list) -> Union[Task, Refusal]:
+        known_ids = {task.get("id") for task in tasks}
+        missing = [dependency for dependency in wanted_dependencies if dependency not in known_ids]
+        if missing:
+            return Refusal("unknown_dependency", {"missing": missing})
+        task = _new_task(_next_task_id(tasks), title.strip(), kind, [entry.strip() for entry in scope],
+                         wanted_dependencies)
+        tasks.append(task)
+        return copy.deepcopy(task)
+
+    return _change_tasks(run, append_task)
+
+
+def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[str], profile: Optional[str],
+          model: Optional[str], lease_minutes: float, allow_overlap: bool = False,
+          retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> Union[Task, Refusal]:
+    """Worker takes a task: check status, dependencies, scope overlap > owner, lease, start time
+    Exactly one of several simultaneous claims wins; the others see already_claimed
+    """
+    if not _is_positive_number(lease_minutes):
+        return Refusal("bad_lease", {"lease_minutes": lease_minutes})
+
+    def take(task: Task, tasks: list) -> Optional[Refusal]:
+        refusal = (_claim_status_refusal(task, retry_policy) or _pending_dependency_refusal(task, tasks)
+                   or (None if allow_overlap else _scope_overlap_refusal(task, tasks)))
+        if refusal:
+            return refusal
+        task.update({"status": STATUS_CLAIMED, "owner_role": role, "agent_id": agent_id, "runtime": runtime,
+                     "profile": profile, "model": model, "lease_until": _lease_end(lease_minutes)})
+        task["metrics"] = {"started": _now(), "ended": None}
+        return None
+
+    return _change_one_task(run, task_id, take)
+
+
+def heartbeat(run: Path, task_id: str, lease_minutes: float) -> Union[Task, Refusal]:
+    """Worker renews its lease (the first heartbeat moves claimed to running)"""
+    if not _is_positive_number(lease_minutes):
+        return Refusal("bad_lease", {"lease_minutes": lease_minutes})
+
+    def renew(task: Task, tasks: list) -> Optional[Refusal]:
+        if task["status"] not in ACTIVE_STATUSES:
+            return _wrong_status_refusal("not_active", task)
+        task.update({"status": STATUS_RUNNING, "lease_until": _lease_end(lease_minutes)})
+        return None
+
+    return _change_one_task(run, task_id, renew)
+
+
+def report(run: Path, task_id: str, summary: str, paths: Sequence[str]) -> Union[Task, Refusal]:
+    """Worker hands in the result: active > reported with summary and file paths, lease released"""
+    def hand_in(task: Task, tasks: list) -> Optional[Refusal]:
+        if task["status"] not in ACTIVE_STATUSES:
+            return _wrong_status_refusal("not_active", task)
+        task.update({"status": STATUS_REPORTED, "lease_until": None, "result": {"summary": summary, "paths": list(paths)}})
+        task["metrics"]["ended"] = _now()
+        return None
+
+    return _change_one_task(run, task_id, hand_in)
+
+
+def verify(run: Path, task_id: str) -> Union[Task, Refusal]:
+    """Lead accepts a reported task: reported > verified (its dependants become ready)"""
+    def accept(task: Task, tasks: list) -> Optional[Refusal]:
+        if task["status"] != STATUS_REPORTED:
+            return _wrong_status_refusal("not_reported", task)
+        task["status"] = STATUS_VERIFIED
+        return None
+
+    return _change_one_task(run, task_id, accept)
+
+
+def fail(run: Path, task_id: str, reason: str, retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> Union[dict, Refusal]:
+    """A failed attempt: attempts + 1, reason kept as the result summary > advice
+    Advice action: retry_same | retry_other_model | stop_and_ask
+    """
+    def record_failure(task: Task, tasks: list) -> Optional[Refusal]:
+        if task["status"] not in FAILABLE_STATUSES:
+            return _wrong_status_refusal("not_failable", task)
+        task.update({"status": STATUS_FAILED, "lease_until": None, "attempts": task["attempts"] + 1,
+                     "result": {"summary": reason, "paths": []}})
+        task["metrics"]["ended"] = _now()
+        return None
+
+    outcome = _change_one_task(run, task_id, record_failure)
+    if isinstance(outcome, Refusal):
+        return outcome
+    return {"action": retry_policy.action_after(outcome["attempts"]), "attempts": outcome["attempts"],
+            "task_id": task_id, "reason": reason}
+
+
+def mark_interrupted(run: Path, task_id: str, resume: dict) -> Union[Task, Refusal]:
+    """The worker is gone or the work was sent back: task > interrupted with the resume record for the next worker"""
+    unknown_keys = sorted(key for key in resume if key not in RESUME_KEYS) if isinstance(resume, dict) else ["resume"]
+    if unknown_keys:
+        return Refusal("bad_resume", {"keys": unknown_keys})
+
+    def interrupt(task: Task, tasks: list) -> Optional[Refusal]:
+        if task["status"] not in INTERRUPTIBLE_STATUSES:
+            return _wrong_status_refusal("not_interruptible", task)
+        task.update({"status": STATUS_INTERRUPTED, "lease_until": None})
+        task["resume"] = {key: resume.get(key) for key in RESUME_KEYS}
+        task["metrics"]["ended"] = _now()
+        return None
+
+    return _change_one_task(run, task_id, interrupt)
+
+
+# Reading
+
+def ready_tasks(run: Path, retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> list:
+    """Tasks a worker can take now: claimable status and every dependency verified (files in use are checked at claim)"""
+    tasks = _tasks_of(store.read_json(Path(run) / store.LEDGER_FILE_NAME, store.new_ledger()),
+                      Path(run) / store.LEDGER_FILE_NAME)
+    return [copy.deepcopy(task) for task in tasks
+            if _claim_status_refusal(task, retry_policy) is None and _pending_dependency_refusal(task, tasks) is None]
+
+
+def scopes_overlap(first_scope: Sequence[str], second_scope: Sequence[str]) -> bool:
+    """Two scopes share files when one entry is a path prefix of the other (whole folders, separators normalized)"""
+    first_paths = [_path_parts(entry) for entry in first_scope if isinstance(entry, str)]
+    second_paths = [_path_parts(entry) for entry in second_scope if isinstance(entry, str)]
+    return any(_is_prefix_either_way(first, second) for first in first_paths for second in second_paths)
+
+
+# Checks shared by claim and ready_tasks
+
+def _claim_status_refusal(task: Task, retry_policy: RetryPolicy) -> Optional[Refusal]:
+    if task["status"] in ACTIVE_STATUSES:
+        return Refusal("already_claimed", {"task_id": task["id"], "owner_role": task["owner_role"],
+                                           "agent_id": task["agent_id"]})
+    if task["status"] not in CLAIMABLE_STATUSES:
+        return _wrong_status_refusal("not_claimable", task)
+    if task["status"] == STATUS_FAILED and retry_policy.has_stopped_after(task["attempts"]):
+        return Refusal("retries_exhausted", {"task_id": task["id"], "attempts": task["attempts"]})
+    return None
+
+
+def _pending_dependency_refusal(task: Task, tasks: list) -> Optional[Refusal]:
+    status_by_id = {other["id"]: other["status"] for other in tasks}
+    pending = [dependency for dependency in task["depends_on"] if status_by_id.get(dependency) != STATUS_VERIFIED]
+    return Refusal("dependencies_pending", {"task_id": task["id"], "pending": pending}) if pending else None
+
+
+def _scope_overlap_refusal(task: Task, tasks: list) -> Optional[Refusal]:
+    conflicts = [other["id"] for other in tasks
+                 if other["id"] != task["id"] and other["status"] in ACTIVE_STATUSES
+                 and scopes_overlap(task["scope"], other["scope"])]
+    return Refusal("scope_overlap", {"task_id": task["id"], "conflicts": conflicts}) if conflicts else None
+
+
+def _wrong_status_refusal(code: str, task: Task) -> Refusal:
+    return Refusal(code, {"task_id": task["id"], "status": task["status"]})
+
+
+# Scope paths
+
+def _path_parts(scope_entry: str) -> tuple:
+    """lib\\a/ > ("lib", "a"); "." > () (the whole repo)"""
+    normalized = posixpath.normpath(scope_entry.replace("\\", "/").strip())
+    return tuple(part for part in normalized.split("/") if part and part != ".")
+
+
+def _is_prefix_either_way(first: tuple, second: tuple) -> bool:
+    shorter, longer = (first, second) if len(first) <= len(second) else (second, first)
+    return longer[:len(shorter)] == shorter
+
+
+# File access under the lock
+
+def _change_tasks(run: Path, change: Callable[[list], object]) -> object:
+    """Lock > read > change(tasks) > write; a Refusal from change leaves the file untouched"""
+    ledger_path = Path(run) / store.LEDGER_FILE_NAME
+    with store.locked(ledger_path):
+        ledger = store.read_json(ledger_path, store.new_ledger())
+        outcome = change(_tasks_of(ledger, ledger_path))
+        if not isinstance(outcome, Refusal):
+            store.write_json(ledger_path, ledger)
+        return outcome
+
+
+def _change_one_task(run: Path, task_id: str, change: Callable[[Task, list], Optional[Refusal]]) -> Union[Task, Refusal]:
+    """Find the task > change(task, tasks) returns a Refusal or None > the updated task"""
+    def apply_to_task(tasks: list) -> Union[Task, Refusal]:
+        task = next((candidate for candidate in tasks if candidate.get("id") == task_id), None)
+        if task is None:
+            return Refusal("unknown_task", {"task_id": task_id})
+        return change(task, tasks) or copy.deepcopy(task)
+
+    return _change_tasks(run, apply_to_task)
+
+
+def _tasks_of(ledger: dict, ledger_path: Path) -> list:
+    tasks = ledger.setdefault("tasks", [])
+    if not isinstance(tasks, list) or not all(isinstance(task, dict) for task in tasks):
+        raise store.StoreError(f"{ledger_path} does not hold a list of task objects under 'tasks'")
+    return tasks
+
+
+# Task records
+
+def _new_task(task_id: str, title: str, kind: str, scope: list, depends_on: list) -> Task:
+    return {"id": task_id, "title": title, "kind": kind, "scope": scope, "depends_on": depends_on,
+            "status": STATUS_TODO, "owner_role": None, "agent_id": None, "runtime": None, "profile": None,
+            "model": None, "lease_until": None, "attempts": 0, "result": {"summary": None, "paths": []},
+            "resume": {key: None for key in RESUME_KEYS}, "route_reason": None,
+            "metrics": {"started": None, "ended": None}}
+
+
+def _next_task_id(tasks: list) -> str:
+    highest_number = 0
+    for task in tasks:
+        match = TASK_ID_PATTERN.fullmatch(str(task.get("id", "")))
+        if match:
+            highest_number = max(highest_number, int(match.group(1)))
+    return f"t{highest_number + 1}"
+
+
+# Values
+
+def _is_list_of_text(values) -> bool:
+    return isinstance(values, (list, tuple)) and all(isinstance(entry, str) for entry in values)
+
+
+def _is_positive_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _lease_end(lease_minutes: float) -> str:
+    return (datetime.now(timezone.utc) + timedelta(minutes=lease_minutes)).isoformat(timespec="seconds")

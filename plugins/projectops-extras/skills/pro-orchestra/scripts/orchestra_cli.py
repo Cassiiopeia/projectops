@@ -11,12 +11,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import config, project, store, strings  # noqa: E402
+from orchestra import config, ledger_commands, project, store, strings  # noqa: E402
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 
 # --brief keeps these keys, and these identifying keys inside list rows
 BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "project", "run_id", "lead_role", "lead",
-              "task_counts", "table_markdown")
+              "task_counts", "table_markdown", "task_id", "status", "action")
 BRIEF_ROW_KEYS = ("id", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
                   "key", "value", "source")
 # Task statuses in lifecycle order for the counts line; statuses not listed follow in alphabetical order
@@ -223,6 +223,8 @@ def build_parser() -> argparse.ArgumentParser:
     effective = commands_parser.add_parser("effective", parents=[common],
                                            help="every setting of this project with its value and source layer")
     effective.set_defaults(handler=cmd_effective)
+
+    ledger_commands.register(commands_parser, common)
     return parser
 
 
