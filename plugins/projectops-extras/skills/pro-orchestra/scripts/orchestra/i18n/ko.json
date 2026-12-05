@@ -46,7 +46,9 @@
     }
   },
   "dispatch": {
-    "started": "작업 {task_id} ({kind}): {profile}에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}."
+    "started": "작업 {task_id} ({kind}): {profile}에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
+    "started_on_lead_account": "작업 {task_id} ({kind}): 리드 계정에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
+    "forbid_ignored": "forbid 설정을 일부 무시했습니다: {problem}."
   },
   "refusal": {
     "unknown_task": "이 실행에 작업 {task_id}가 없습니다.",
@@ -89,6 +91,7 @@
     "unknown_runtime": "알 수 없는 런타임 '{runtime}'입니다. 런타임: {runtimes}.",
     "runtime_unavailable": "이 작업자를 시작할 수 있는 런타임이 없습니다: {reason}.",
     "runtime_mismatch": "이 런타임으로는 이 작업자를 시작할 수 없습니다: {reason}.",
-    "no_runtime_profile": "런타임 {runtime}에 프로필 {profile}에 해당하는 에이전트가 없습니다 (usage-guard가 연결한 것이 없음)."
+    "no_runtime_profile": "런타임 {runtime}에 프로필 {profile}에 해당하는 에이전트가 없습니다 (usage-guard가 연결한 것이 없음).",
+    "bad_text_file": "파일 {file}을(를) 텍스트로 쓸 수 없습니다: {problem}."
   }
 }

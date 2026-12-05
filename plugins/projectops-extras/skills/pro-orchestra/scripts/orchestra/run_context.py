@@ -59,6 +59,7 @@ REFUSAL_NEXT_STEPS = {
     "unknown_runtime": "use one of the runtimes in details.runtimes",
     "runtime_unavailable": "set up a runtime that fits (for a separate session: Paseo), or name another with --runtime",
     "runtime_mismatch": "name a runtime that gives its own agent session (--runtime paseo), or drop --long / --needs-other-account",
+    "bad_text_file": "write the text to a non-empty UTF-8 file of at most 64 KB and pass its path",
     "no_runtime_profile": "map that profile to an agent of the runtime (usage-guard agent_map), or name another runtime",
 }
 

@@ -12,7 +12,7 @@ from typing import Callable, Collection, Optional, Sequence, Union
 
 from . import roster, store
 from .defaults import DEFAULTS
-from .leases import bad_lease_refusal, is_valid_lease_minutes, lease_end_text, now_text
+from .leases import bad_lease_refusal, is_valid_lease_minutes, is_within_minutes, lease_end_text, now_text
 from .refusal import Refusal
 
 # A task is a plain dict (the ledger.json record); a request the ledger declines is a Refusal
@@ -119,7 +119,8 @@ def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[s
             if isinstance(binding, Refusal):
                 return binding
         task.update({"status": STATUS_CLAIMED, "owner_role": role, "agent_id": agent_id, "runtime": runtime,
-                     "profile": profile, "model": model, "lease_until": lease_end_text(lease_minutes)})
+                     "profile": profile, "model": model, "lease_until": lease_end_text(lease_minutes),
+                     "dispatched_at": None})
         task["metrics"] = {"started": now_text(), "ended": None}
         return None
 
@@ -216,14 +217,14 @@ def mark_interrupted(run: Path, task_id: str, resume: dict) -> Union[Task, Refus
 
 def record_route_reason(run: Path, task_id: str, reason: str,
                         retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> Union[Task, Refusal]:
-    """Keep dispatch's one-line reason on the task; the status stays as it is
+    """Keep dispatch's one-line reason and time on the task (claim clears the time); the status stays as it is
     Refused like claim when no worker could take the task any more, so a dispatch that lost the race writes nothing
     """
     def keep_reason(task: Task, tasks: list) -> Optional[Refusal]:
         refusal = _dispatch_refusal(task, tasks, retry_policy)
         if refusal:
             return refusal
-        task["route_reason"] = reason
+        task.update({"route_reason": reason, "dispatched_at": now_text()})
         return None
 
     return _change_one_task(run, task_id, keep_reason)
@@ -262,6 +263,18 @@ def status_counts(run: Path) -> dict:
         for task in tasks:
             counts[task["status"]] = counts.get(task["status"], 0) + 1
         return counts
+
+    return _read_tasks(run, count)
+
+
+def count_pending_dispatches(run: Path, within_minutes: float, except_task_id: Optional[str] = None) -> int:
+    """Tasks dispatched in the last within_minutes that no worker has claimed yet (the worker is starting up)
+    except_task_id: the task being dispatched again does not count against itself; read under the lock
+    """
+    def count(tasks: list) -> int:
+        return sum(1 for task in tasks
+                   if task["id"] != except_task_id and task["status"] in CLAIMABLE_STATUSES
+                   and is_within_minutes(task.get("dispatched_at"), within_minutes))
 
     return _read_tasks(run, count)
 
@@ -376,7 +389,7 @@ def _new_task(task_id: str, title: str, kind: str, scope: list, depends_on: list
             "status": STATUS_TODO, "owner_role": None, "agent_id": None, "runtime": None, "profile": None,
             "model": None, "lease_until": None, "attempts": 0,
             "result": {"summary": None, "paths": [], "failures": []},
-            "resume": {key: None for key in RESUME_KEYS}, "route_reason": None,
+            "resume": {key: None for key in RESUME_KEYS}, "route_reason": None, "dispatched_at": None,
             "metrics": {"started": None, "ended": None}}
 
 

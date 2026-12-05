@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Optional, Protocol
 
+
 # Environment (or label) names that carry the run to a worker; the lineage hook reads the same names
 SESSION_ENV_RUN = "PROJECTOPS_ORCHESTRA_RUN"
 SESSION_ENV_ROLE = "PROJECTOPS_ORCHESTRA_ROLE"
@@ -25,8 +26,11 @@ class Runtime(Protocol):
     def agent_name_for(self, pick_candidate: dict, profile_alias: str) -> Optional[str]:
         """The runtime's own name for a usage-guard profile, from that profile's pick candidate; None when it has none"""
 
-    def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str) -> dict:
-        """Tool call that starts a worker: profile is agent_name_for's answer, model the part after provider:"""
+    def model_name_for(self, model: str, settings: dict) -> str:
+        """The model name this runtime's calls take: the short name (opus, sonnet), or the one config maps it to"""
+
+    def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict) -> dict:
+        """Tool call that starts a worker: profile is agent_name_for's answer, model model_name_for's, settings runtimes.<name> of the config"""
 
     def send_call(self, agent_id: str, text: str) -> dict:
         """Tool call that sends text to a running worker"""

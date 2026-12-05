@@ -33,6 +33,14 @@ DEFAULTS = {
     "allow_worker_sessions": False,
     # Commands no worker may run, listed in every worker brief (e.g. "device release --all")
     "forbid": [],
+    "runtimes": {
+        "paseo": {
+            # Short model name > the id to use instead, e.g. {"sonnet": "claude-sonnet-5-5"} (empty: pass the short name)
+            "models": {},
+            # Session mode id of Paseo workers, e.g. acceptEdits (None: leave it to Paseo)
+            "mode": None,
+        },
+    },
     # Task kind > model tier
     "kinds": {
         "design": "top",

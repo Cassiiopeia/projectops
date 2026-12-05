@@ -46,7 +46,9 @@
     }
   },
   "dispatch": {
-    "started": "Task {task_id} ({kind}): start a {runtime} worker on {profile} with {model}; its brief is in {brief_path}."
+    "started": "Task {task_id} ({kind}): start a {runtime} worker on {profile} with {model}; its brief is in {brief_path}.",
+    "started_on_lead_account": "Task {task_id} ({kind}): start a {runtime} worker with {model} on the lead's account; its brief is in {brief_path}.",
+    "forbid_ignored": "Setting forbid is ignored in part: {problem}."
   },
   "refusal": {
     "unknown_task": "No task {task_id} in this run.",
@@ -89,6 +91,7 @@
     "unknown_runtime": "Unknown runtime '{runtime}'. Runtimes: {runtimes}.",
     "runtime_unavailable": "No runtime can start this worker: {reason}.",
     "runtime_mismatch": "This runtime cannot start this worker: {reason}.",
-    "no_runtime_profile": "Runtime {runtime} has no agent for the profile {profile} (usage-guard maps none)."
+    "no_runtime_profile": "Runtime {runtime} has no agent for the profile {profile} (usage-guard maps none).",
+    "bad_text_file": "The file {file} cannot be used as text: {problem}."
   }
 }

@@ -10,7 +10,7 @@ from typing import Optional, Sequence, Union
 
 from . import ledger, machine
 from .config import Effective
-from .defaults import TIER_ORDER
+from .defaults import DEFAULTS, TIER_ORDER
 from .refusal import Refusal
 from .usage import ProfileUsage
 
@@ -280,15 +280,17 @@ def _parse_tier_model(tier: str, text) -> Optional[TierModel]:
 
 # Gates
 
-def gates(run: Path, effective: Effective, kind: str) -> list:
-    """Why a worker of this kind must not start now: memory_low, review_backlog, max_workers (empty = go ahead)"""
+def gates(run: Path, effective: Effective, kind: str, except_task_id: Optional[str] = None) -> list:
+    """Why a worker of this kind must not start now: memory_low, review_backlog, max_workers (empty = go ahead)
+    except_task_id: a task being dispatched again does not count as a worker that is still starting up
+    """
     task_counts = ledger.status_counts(run)
     reasons = []
     if _is_memory_low(effective, kind):
         reasons.append(GATE_MEMORY_LOW)
     if _is_review_backlog_full(effective, task_counts):
         reasons.append(GATE_REVIEW_BACKLOG)
-    if _is_worker_cap_reached(effective, task_counts):
+    if _is_worker_cap_reached(effective, task_counts, run, except_task_id):
         reasons.append(GATE_MAX_WORKERS)
     return reasons
 
@@ -310,12 +312,18 @@ def _is_review_backlog_full(effective: Effective, task_counts: dict) -> bool:
             and task_counts.get(ledger.STATUS_REPORTED, 0) >= backlog_limit)
 
 
-def _is_worker_cap_reached(effective: Effective, task_counts: dict) -> bool:
-    """Tasks held by a worker reach max_workers (unset or 0: no cap)"""
+def _is_worker_cap_reached(effective: Effective, task_counts: dict, run: Path, except_task_id: Optional[str]) -> bool:
+    """Tasks held by a worker, plus workers dispatched within one lease window that have not claimed yet, reach max_workers
+    (unset or 0: no cap)
+    """
     worker_cap = effective.get("max_workers")
     if not _is_number(worker_cap) or worker_cap <= 0:
         return False
-    return sum(task_counts.get(status, 0) for status in ledger.ACTIVE_STATUSES) >= worker_cap
+    active_count = sum(task_counts.get(status, 0) for status in ledger.ACTIVE_STATUSES)
+    lease_minutes = effective.get("lease_minutes")
+    lease_minutes = lease_minutes if _is_number(lease_minutes) else DEFAULTS["lease_minutes"]
+    starting_count = ledger.count_pending_dispatches(run, lease_minutes, except_task_id)
+    return active_count + starting_count >= worker_cap
 
 
 def _is_number(value) -> bool:

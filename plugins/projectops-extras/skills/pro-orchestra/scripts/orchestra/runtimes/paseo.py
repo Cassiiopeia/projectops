@@ -32,11 +32,23 @@ class PaseoRuntime:
         names = agent_names_in(pick_candidate, PICK_AGENTS_KEY)
         return names[0] if names else None
 
-    def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str) -> dict:
+    def model_name_for(self, model: str, settings: dict) -> str:
+        """The short name (opus, sonnet), or the id runtimes.paseo.models maps it to (Paseo lists full ids)"""
+        models = settings.get("models")
+        mapped = models.get(model) if isinstance(models, dict) else None
+        return mapped if isinstance(mapped, str) and mapped else model
+
+    def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict) -> dict:
         # create_agent has no folder or environment: the agent starts in the lead's workspace, and the labels carry the run
-        return tool_call(f"{TOOL_NAME_PREFIX}create_agent", {
-            "title": title[:TITLE_MAX_CHARACTERS], "provider": f"{profile}/{model}", "initialPrompt": brief,
-            "labels": dict(env)})
+        tool_input = {"title": title[:TITLE_MAX_CHARACTERS], "provider": f"{profile}/{model}", "initialPrompt": brief,
+                      "labels": dict(env)}
+        # A session mode only when the user set one; otherwise Paseo's agent default applies
+        mode = settings.get("mode")
+        if isinstance(mode, str) and mode:
+            tool_input["settings"] = {"modeId": mode}
+        return tool_call(f"{TOOL_NAME_PREFIX}create_agent", tool_input,
+                         note=f"provider is {profile}/{model}: if Paseo does not accept that model name, "
+                              f"resolve the exact id with list_models and use it in provider")
 
     def send_call(self, agent_id: str, text: str) -> dict:
         return tool_call(f"{TOOL_NAME_PREFIX}send_agent_prompt", {"agentId": agent_id, "prompt": text})

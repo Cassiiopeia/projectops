@@ -3,6 +3,7 @@ The preamble stays short: one line per rule, at most PREAMBLE_MAX_LINES lines
 """
 from __future__ import annotations
 
+import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,24 +22,52 @@ SKILL_HINTS_BY_KIND = {
 }
 # Failure reasons of earlier attempts shown to a retrying worker (newest last)
 FAILURES_SHOWN = 2
+# Longest value (title, path, reason, command) copied into the brief, cut after whitespace is collapsed
+BRIEF_VALUE_MAX_CHARACTERS = 300
 NO_FORBIDDEN_COMMANDS_TEXT = "none set by the project"
+# Environment variables of a worker in its own agent session: Paseo sets the agent id, Claude Code the session id
+OWN_AGENT_ID_REFERENCE = '"$PASEO_AGENT_ID"'
+OWN_SESSION_ID_REFERENCE = '"$CLAUDE_CODE_SESSION_ID"'
 
 
 @dataclass(frozen=True)
 class WorkerPlacement:
-    """Where the worker runs, so its claim records it; checkpoint_dir is where long jobs save per-item results
-    has_own_session: false for an in-process sub-agent, which shares the lead's session and so binds none
+    """Where the worker runs, so its claim records it; checkpoint_dir: where it saves per-item results, repo_root: where it works
+    agent_id: assigned by dispatch to an in-process sub-agent (no session of its own); None in its own session (ids from its environment)
     """
     runtime: Optional[str] = None
     profile: Optional[str] = None
     model: Optional[str] = None
     checkpoint_dir: Optional[Path] = None
-    has_own_session: bool = True
+    repo_root: Optional[Path] = None
+    agent_id: Optional[str] = None
 
 
 def cli_command() -> str:
     """Command prefix that runs orchestra_cli.py with the Python that runs this one (paths quoted: they may hold spaces)"""
     return f'"{sys.executable}" "{CLI_SCRIPT_PATH}"'
+
+
+def one_line(value, limit: int = BRIEF_VALUE_MAX_CHARACTERS) -> str:
+    """Whitespace and line breaks collapsed to single spaces, cut at limit characters (a value cannot add lines to the brief)"""
+    text = " ".join(str(value).split())
+    return text if len(text) <= limit else text[:limit - 3] + "..."
+
+
+def forbidden_commands(effective: Effective) -> tuple:
+    """(commands, problem) from the forbid setting: text counts as one entry, null as none
+    Anything else is ignored: problem says what, so the caller can warn (None when nothing was ignored)
+    """
+    value = effective.get("forbid")
+    if value is None:
+        return [], None
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list):
+        return [], f"{type(value).__name__} is not text or a list of text"
+    commands = [entry for entry in value if isinstance(entry, str) and entry.strip()]
+    ignored_count = sum(1 for entry in value if not isinstance(entry, str))
+    return commands, f"{ignored_count} entries are not text" if ignored_count else None
 
 
 def build(task: dict, effective: Effective, run_id: str, role: str, placement: WorkerPlacement = WorkerPlacement()) -> str:
@@ -52,35 +81,47 @@ def build(task: dict, effective: Effective, run_id: str, role: str, placement: W
 
 def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, placement: WorkerPlacement) -> list:
     task_id = task["id"]
-    forbidden = effective.get("forbid")
-    forbidden_text = " | ".join(str(entry) for entry in forbidden) if isinstance(forbidden, list) and forbidden \
-        else NO_FORBIDDEN_COMMANDS_TEXT
+    forbidden, _ = forbidden_commands(effective)
+    forbidden_text = ", ".join(json.dumps(one_line(entry), ensure_ascii=False) for entry in forbidden) \
+        or NO_FORBIDDEN_COMMANDS_TEXT
     checkpoint_place = f"{placement.checkpoint_dir}/{task_id}/" if placement.checkpoint_dir \
         else f"checkpoints/{task_id}/ in the run folder"
+    agent_reference = placement.agent_id or OWN_AGENT_ID_REFERENCE
+    workplace = f"Work in {placement.repo_root}" if placement.repo_root else "Work inside this repo"
     return [
-        f"Orchestra run {run_id}: you are the {role}, your task is {task_id}. Run commands from inside this repo "
-        f"(a worktree of it is fine). ORCH below stands for: {cli_command()}",
+        f"Orchestra run {run_id}: you are the {role}, your task is {task_id}. {workplace} (a worktree of it is fine). "
+        f"ORCH below stands for: {cli_command()}",
         f"1. First command, before anything else: ORCH claim {task_id} --run {run_id} --role {role} "
-        f"--agent-id <your own agent id>{_session_flag(placement)}{_placement_flags(placement)} "
-        "(ids: $PASEO_AGENT_ID and $CLAUDE_CODE_SESSION_ID when set, else the ids your runtime shows you)",
-        f"2. At every step: ORCH heartbeat {task_id} --run {run_id} --agent <your agent id> (renews your lease).",
-        f'3. When done: ORCH report {task_id} --run {run_id} --agent <your agent id> --summary "<up to 10 lines>" '
-        f'--path <file> (one --path per file). If you cannot finish: ORCH fail {task_id} --run {run_id} '
-        f'--agent <your agent id> --reason "<why>".',
-        "4. Your reply is up to 10 lines plus file paths; anything larger goes into a file, never into the reply.",
-        f"5. Touch only the task's scope: {', '.join(task['scope'])}. Start no separate agent session; in-process sub-agents are fine.",
-        "6. Devices (emulator, simulator, browser) only through pro-launch leases.",
-        f"7. Never run these commands: {forbidden_text}.",
-        f"8. A job with several items or over about 10 minutes: save each item's result under {checkpoint_place} "
+        f"--agent-id {agent_reference}{_session_flag(placement)}{_placement_flags(placement)} {_ids_note(placement)}",
+        f"2. At every step: ORCH heartbeat {task_id} --run {run_id} --agent {agent_reference} (renews your lease).",
+        f"3. When done, write the summary (up to 10 lines) to a file and run: ORCH report {task_id} --run {run_id} "
+        f"--agent {agent_reference} --summary-file <file> --path <result file> (one --path per file). "
+        "Inline --summary text must be in single quotes: backticks and $ inside double quotes run commands.",
+        f"4. If you cannot finish, write the reason to a file and run: ORCH fail {task_id} --run {run_id} "
+        f"--agent {agent_reference} --reason-file <file> (--reason follows the same quoting rule).",
+        "5. Your reply is up to 10 lines plus file paths; anything larger goes into a file, never into the reply.",
+        f"6. Touch only the task's scope: {', '.join(one_line(entry) for entry in task['scope'])}. "
+        "Start no separate agent session; in-process sub-agents are fine.",
+        "7. Devices (emulator, simulator, browser) only through pro-launch leases.",
+        f"8. Never run these commands: {forbidden_text}.",
+        f"9. A job with several items or over about 10 minutes: save each item's result under {checkpoint_place} "
         "as you go, and resume from the last saved item if you are restarted.",
-        "9. Messages go only to the lead, each with a kind: order (lead to you: answer with one report or one question), "
+        "10. Messages go only to the lead, each with a kind: order (lead to you: answer with one report or one question), "
         "question (you to lead: one answer comes back), report and answer (nothing comes back).",
-        '10. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.',
+        '11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.',
     ]
 
 
 def _session_flag(placement: WorkerPlacement) -> str:
-    return " --session <your own session id>" if placement.has_own_session else ""
+    """Only a worker in its own session binds one (an in-process sub-agent shares the lead's session)"""
+    return "" if placement.agent_id else f" --session {OWN_SESSION_ID_REFERENCE}"
+
+
+def _ids_note(placement: WorkerPlacement) -> str:
+    if placement.agent_id:
+        return f"(your agent id {placement.agent_id} is assigned: use it as given)"
+    return ("(agent id = the value of $PASEO_AGENT_ID; session id = the value of $CLAUDE_CODE_SESSION_ID, "
+            "or the session id your runtime shows when that is empty)")
 
 
 def _placement_flags(placement: WorkerPlacement) -> str:
@@ -90,13 +131,14 @@ def _placement_flags(placement: WorkerPlacement) -> str:
 
 
 def _order_lines(task: dict) -> list:
-    lines = [f"Order: {task['title']}", f"Kind: {task['kind']}. Scope: {', '.join(task['scope'])}."]
+    lines = [f"Order: {one_line(task['title'])}",
+             f"Kind: {task['kind']}. Scope: {', '.join(one_line(entry) for entry in task['scope'])}."]
     if task.get("depends_on"):
-        lines.append(f"Already verified: {', '.join(task['depends_on'])}.")
+        lines.append(f"Already verified: {', '.join(one_line(entry) for entry in task['depends_on'])}.")
     lines += _resume_lines(task.get("resume"))
     failures = ((task.get("result") or {}).get("failures") or [])[-FAILURES_SHOWN:]
-    lines += [f"Earlier attempt failed ({failure.get('time')}): {failure.get('reason')}" for failure in failures
-              if isinstance(failure, dict)]
+    lines += [f"Earlier attempt failed ({one_line(failure.get('time'))}): {one_line(failure.get('reason'))}"
+              for failure in failures if isinstance(failure, dict)]
     return lines
 
 
@@ -106,7 +148,7 @@ def _resume_lines(resume) -> list:
     if not kept:
         return []
     return ["Continue from the earlier worker, do not start over: "
-            + ", ".join(f"{key} {value}" for key, value in kept.items()) + "."]
+            + ", ".join(f"{key} {one_line(value)}" for key, value in kept.items()) + "."]
 
 
 def _skill_lines(kind: str) -> list:

@@ -4,10 +4,15 @@ Each runs against the current run (or --run) and returns the JSON payload; the l
 from __future__ import annotations
 
 import argparse
-from typing import Union
+from pathlib import Path
+from typing import Optional, Union
 
 from . import ledger
+from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
+
+# Largest text file a summary or a reason may be read from (a result belongs in a file of its own, not in the ledger)
+MAX_TEXT_FILE_BYTES = 64 * 1024
 
 # fail > next step for each advice
 FAIL_NEXT_STEPS = {
@@ -54,7 +59,10 @@ def cmd_heartbeat(args) -> dict:
 
 def cmd_report(args) -> dict:
     def execute(context: RunContext) -> dict:
-        outcome = ledger.report(context.run, args.task_id, args.summary, args.path or [], args.agent_id)
+        summary = _text_or_file(args.summary, args.summary_file)
+        if isinstance(summary, Refusal):
+            return refusal_answer(context, summary)
+        outcome = ledger.report(context.run, args.task_id, summary, args.path or [], args.agent_id)
         return _task_answer(context, outcome, "ledger.reported",
                             "lead: review it, then orchestra_cli.py verify {task_id} (or fail {task_id} --reason <text>)")
 
@@ -72,7 +80,10 @@ def cmd_verify(args) -> dict:
 def cmd_fail(args) -> dict:
     """Record a failed attempt and answer with the retry advice"""
     def execute(context: RunContext) -> dict:
-        advice = ledger.fail(context.run, args.task_id, args.reason, context.retry_policy(), args.agent_id)
+        reason = _text_or_file(args.reason, args.reason_file)
+        if isinstance(reason, Refusal):
+            return refusal_answer(context, reason)
+        advice = ledger.fail(context.run, args.task_id, reason, context.retry_policy(), args.agent_id)
         if isinstance(advice, ledger.Refusal):
             return refusal_answer(context, advice)
         action = advice["action"]
@@ -83,6 +94,24 @@ def cmd_fail(args) -> dict:
                 "next": FAIL_NEXT_STEPS[action]}
 
     return in_run(args, execute)
+
+
+# Text from a flag or a file
+
+def _text_or_file(text: Optional[str], file_path: Optional[str]) -> Union[str, Refusal]:
+    """The flag's text, or the content of the file (so shell characters in the text never reach a shell)"""
+    if file_path is None:
+        return text
+    path = Path(file_path).expanduser()
+    try:
+        if path.stat().st_size > MAX_TEXT_FILE_BYTES:
+            return Refusal("bad_text_file", {"file": str(path), "problem": f"larger than {MAX_TEXT_FILE_BYTES // 1024} KB"})
+        content = path.read_text(encoding="utf-8-sig", errors="replace").strip()
+    except OSError as error:
+        return Refusal("bad_text_file", {"file": str(path), "problem": error.strerror or type(error).__name__})
+    if not content:
+        return Refusal("bad_text_file", {"file": str(path), "problem": "empty"})
+    return content
 
 
 # Answers
@@ -139,7 +168,9 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     report = commands_parser.add_parser("report", parents=[common, run_option, agent_option],
                                         help="hand in a task result")
     report.add_argument("task_id")
-    report.add_argument("--summary", required=True, help="up to 10 lines on what was done")
+    summary_source = report.add_mutually_exclusive_group(required=True)
+    summary_source.add_argument("--summary", help="up to 10 lines on what was done (shell characters in it run: prefer --summary-file)")
+    summary_source.add_argument("--summary-file", help="file holding the summary text (up to 10 lines)")
     report.add_argument("--path", action="append", help="file the result is in (repeat for several)")
     report.set_defaults(handler=cmd_report)
 
@@ -150,5 +181,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     fail = commands_parser.add_parser("fail", parents=[common, run_option, agent_option],
                                       help="record a failed attempt and get the retry advice")
     fail.add_argument("task_id")
-    fail.add_argument("--reason", required=True, help="why the attempt failed")
+    reason_source = fail.add_mutually_exclusive_group(required=True)
+    reason_source.add_argument("--reason", help="why the attempt failed (shell characters in it run: prefer --reason-file)")
+    reason_source.add_argument("--reason-file", help="file holding the reason text")
     fail.set_defaults(handler=cmd_fail)

@@ -16,9 +16,9 @@ from orchestra import (config, dispatch_commands, ledger_commands, project, rost
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 
 # --brief keeps these keys, and these identifying keys inside list rows
-BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "project", "run_id", "lead_role", "lead",
+BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warnings", "project", "run_id", "lead_role", "lead",
               "task_counts", "table_markdown", "task_id", "status", "action", "role", "agent", "mode", "route_reason",
-              "profile", "model", "gates", "can_dispatch", "runtime", "call", "brief_path")
+              "profile", "model", "gates", "can_dispatch", "runtime", "agent_id", "call", "brief_path")
 BRIEF_ROW_KEYS = ("id", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
                   "key", "value", "source", "time", "reason")
 # Task statuses in lifecycle order for the counts line; statuses not listed follow in alphabetical order

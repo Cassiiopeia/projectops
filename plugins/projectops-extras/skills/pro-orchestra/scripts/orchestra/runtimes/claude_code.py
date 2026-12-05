@@ -14,8 +14,8 @@ DETECTION_ENV_NAME = "CLAUDECODE"
 SUPPORTED_PROVIDER = "claude"
 AGENT_TOOL_NAME = "Agent"
 AGENT_SUBAGENT_TYPE = "general-purpose"
-# The Agent tool's description is a short label (3-5 words)
-DESCRIPTION_MAX_CHARACTERS = 40
+# The Agent tool's description is a short label
+DESCRIPTION_MAX_CHARACTERS = 60
 
 
 class ClaudeCodeRuntime:
@@ -29,10 +29,14 @@ class ClaudeCodeRuntime:
         return provider == SUPPORTED_PROVIDER
 
     def agent_name_for(self, pick_candidate: dict, profile_alias: str) -> Optional[str]:
-        """A sub-agent has no account of its own: the alias is only recorded"""
-        return profile_alias
+        """A sub-agent has no account of its own: the alias, when the lead's is known, is only recorded"""
+        return profile_alias or ""
 
-    def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str) -> dict:
+    def model_name_for(self, model: str, settings: dict) -> str:
+        """The Agent tool takes the short names (opus, sonnet, haiku)"""
+        return model
+
+    def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict) -> dict:
         # The Agent tool takes no account, folder or environment: the brief carries run id and role
         return tool_call(AGENT_TOOL_NAME, {
             "description": title[:DESCRIPTION_MAX_CHARACTERS], "prompt": brief, "model": model,
