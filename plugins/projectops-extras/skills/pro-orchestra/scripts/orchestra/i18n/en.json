@@ -96,6 +96,33 @@
     "orphan_kept_no_lead": "Orphan {agent_id} stays under its gone parent {parent}: the run has no lead to adopt it.",
     "orphan_kept_cannot_move": "Orphan {agent_id} stays under its gone parent {parent}: moving it under the lead was not possible."
   },
+  "metrics": {
+    "summary": "Run {run_id}: {tasks} task(s), {verified_tasks} verified, {wall_minutes} wall minutes, {attempts} attempt(s), {interruptions} interruption(s). Lead: {handoffs} handoff(s), {refreshes} refresh(es), {resumes} resume(s). {orphans_reaped} orphan(s) reaped, {decisions_asked} decision(s) asked.",
+    "lead_usage": "Lead transcript: {lead_turns} turn(s), {lead_cache_read_per_turn} cache-read tokens per turn, {lead_output_per_turn} output tokens per turn.",
+    "compare_summary": "Run {run_id} against {compare_run_id}: tasks {tasks} vs {compare_tasks}, verified {verified_tasks} vs {compare_verified_tasks}, wall minutes {wall_minutes} vs {compare_wall_minutes}, interruptions {interruptions} vs {compare_interruptions}, handoffs {handoffs} vs {compare_handoffs}.",
+    "transcript_unreadable": "The lead transcript {transcript_path} could not be read ({problem}), so the lead figures are left out.",
+    "column": {
+      "kind": "Kind",
+      "runtime": "Runtime",
+      "profile": "Profile",
+      "metric": "Figure"
+    },
+    "label": {
+      "tasks": "Tasks",
+      "verified_tasks": "Verified tasks",
+      "wall_minutes": "Wall minutes",
+      "attempts": "Attempts",
+      "interruptions": "Interruptions",
+      "handoffs": "Lead handoffs",
+      "refreshes": "Lead refreshes",
+      "resumes": "Lead resumes",
+      "orphans_reaped": "Orphans reaped",
+      "decisions_asked": "Decisions asked",
+      "lead_turns": "Lead turns",
+      "lead_output_per_turn": "Lead output tokens per turn",
+      "lead_cache_read_per_turn": "Lead cache-read tokens per turn"
+    }
+  },
   "refusal": {
     "unknown_task": "No task {task_id} in this run.",
     "unknown_kind": "Unknown kind '{kind}'. Kinds: {kinds}.",
@@ -158,6 +185,8 @@
     "bad_observed": "The observations cannot be used: {problem}.",
     "bad_task_id": "Task id {task_id} cannot name a checkpoint folder (letters, digits, - and _ only).",
     "lease_not_expired": "Task {task_id} is {status} with lease {lease_until}: it is not a held task with an expired lease, so it was left as it is.",
-    "bad_orphan_policy": "reap.orphans is '{orphans}'; use one of {policies}."
+    "bad_orphan_policy": "reap.orphans is '{orphans}'; use one of {policies}.",
+    "unknown_compare_run": "No run {run_id} to compare with in this project (no run folder and no logged events).",
+    "compare_same_run": "Run {run_id} is the run being shown; name another run with --compare."
   }
 }

@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional, Union
 
-from . import ledger, observations, orphans, roster, runtimes
+from . import ledger, metrics, observations, orphans, roster, runtimes
 from .checkpoints import checkpoint_reference
 from .defaults import DEFAULTS
 from .brief import one_line
@@ -22,6 +22,9 @@ ACTION_INTERRUPTED = "interrupted"
 ACTION_RENEWED = "renewed"
 ACTION_RETIRED = "retired"
 ACTION_SKIPPED = "skipped"
+# Actions reap counts, in the order the answer lists them
+COUNTED_ACTIONS = (ACTION_INTERRUPTED, ACTION_RENEWED, orphans.ACTION_ADOPTED, orphans.ACTION_STOP_ORPHAN,
+                   orphans.ACTION_KEPT_ORPHAN, orphans.ACTION_ENDED_WITH_PARENT, ACTION_SKIPPED)
 # Why an observation changed nothing
 REASON_NOT_EXPIRED = "not_expired"
 REASON_HOLDS_LIVE_TASK = "holds_live_task"
@@ -105,7 +108,14 @@ def apply(run: Path, observed: dict, policy: ReapPolicy = ReapPolicy()) -> Union
             results += _renew_living_agent(run, check, policy)
     results += _unlisted_rows(unlisted_ids)
     still_unknown_ids = {check.agent_id for check in plan(run)}
-    return results + orphans.settle(run, policy.orphans, still_unknown_ids)
+    results += orphans.settle(run, policy.orphans, still_unknown_ids)
+    _record_reaped(run, results)
+    return results
+
+
+def count_actions(results: list) -> dict:
+    """Rows per counted action (a capped row that stands for several carries its count)"""
+    return {action: sum(row.get("count", 1) for row in results if row["action"] == action) for action in COUNTED_ACTIONS}
 
 
 def resume_record(task: dict, agent: Optional[roster.AgentRef]) -> dict:
@@ -157,6 +167,14 @@ def _renew_living_agent(run: Path, check: Check, policy: ReapPolicy) -> list:
 
 
 # Records
+
+def _record_reaped(run: Path, results: list) -> None:
+    """Metrics event with the counts of a pass that changed something (kept orphans and skipped rows alone change nothing)"""
+    counts = count_actions(results)
+    changed_count = sum(count for action, count in counts.items() if action not in (ACTION_SKIPPED, orphans.ACTION_KEPT_ORPHAN))
+    if changed_count:
+        metrics.record_run_event(run, metrics.EVENT_REAPED, counts=counts)
+
 
 def _check_of(agent_id: str, task_ids: list, entry: dict, task_runtime: Optional[str]) -> Check:
     runtime_name = entry.get("runtime") or task_runtime

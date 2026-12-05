@@ -19,6 +19,8 @@ ACTION_ADOPTED = "adopted"
 ACTION_STOP_ORPHAN = "stop_orphan"
 ACTION_KEPT_ORPHAN = "kept_orphan"
 ACTION_ENDED_WITH_PARENT = "ended_with_parent"
+# Rows that settle an orphan (a kept orphan stays where it is)
+SETTLING_ACTIONS = (ACTION_ADOPTED, ACTION_STOP_ORPHAN, ACTION_ENDED_WITH_PARENT)
 # Why an orphan stays under its gone parent
 REASON_NO_LEAD = "no_lead"
 REASON_CANNOT_MOVE = "cannot_move"

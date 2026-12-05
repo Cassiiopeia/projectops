@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Collection, Optional, Sequence, Union
 
-from . import checkpoints, roster, store
+from . import checkpoints, metrics, roster, store
 from .defaults import DEFAULTS
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes, is_within_minutes, lease_end_text, now_text
 from .refusal import Refusal
@@ -137,6 +137,7 @@ def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[s
         return None
 
     outcome = _change_one_task(run, task_id, take)
+    _record_metric(run, metrics.EVENT_CLAIM, outcome)
     if checkpoint_problems and not isinstance(outcome, Refusal):
         outcome[CHECKPOINT_PROBLEM_KEY] = checkpoint_problems[0]
     return outcome
@@ -176,7 +177,9 @@ def report(run: Path, task_id: str, summary: str, paths: Sequence[str],
         task["metrics"]["ended"] = now_text()
         return None
 
-    return _change_one_task(run, task_id, hand_in)
+    outcome = _change_one_task(run, task_id, hand_in)
+    _record_metric(run, metrics.EVENT_REPORT, outcome)
+    return outcome
 
 
 def verify(run: Path, task_id: str) -> Union[Task, Refusal]:
@@ -187,7 +190,9 @@ def verify(run: Path, task_id: str) -> Union[Task, Refusal]:
         task["status"] = STATUS_VERIFIED
         return None
 
-    return _change_one_task(run, task_id, accept)
+    outcome = _change_one_task(run, task_id, accept)
+    _record_metric(run, metrics.EVENT_VERIFY, outcome)
+    return outcome
 
 
 def fail(run: Path, task_id: str, reason: str, retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY,
@@ -209,6 +214,7 @@ def fail(run: Path, task_id: str, reason: str, retry_policy: RetryPolicy = DEFAU
     outcome = _change_one_task(run, task_id, record_failure)
     if isinstance(outcome, Refusal):
         return outcome
+    _record_metric(run, metrics.EVENT_FAIL, outcome)
     return {"action": retry_policy.action_after(outcome["attempts"]), "attempts": outcome["attempts"],
             "task_id": task_id, "reason": reason, "failures": outcome["result"]["failures"]}
 
@@ -235,7 +241,9 @@ def mark_interrupted(run: Path, task_id: str, resume: dict,
         task["metrics"]["ended"] = now_text()
         return None
 
-    return _change_one_task(run, task_id, interrupt)
+    outcome = _change_one_task(run, task_id, interrupt)
+    _record_metric(run, metrics.EVENT_INTERRUPTED, outcome)
+    return outcome
 
 
 def extend_expired_lease(run: Path, task_id: str, lease_minutes: float) -> Union[Task, Refusal]:
@@ -405,6 +413,14 @@ def _path_parts(scope_entry: str) -> tuple:
 def _is_prefix_either_way(first: tuple, second: tuple) -> bool:
     shorter, longer = (first, second) if len(first) <= len(second) else (second, first)
     return longer[:len(shorter)] == shorter
+
+
+# Metrics
+
+def _record_metric(run: Path, event_name: str, outcome: Union[Task, Refusal]) -> None:
+    """Log a change that went through with the task's attempts so far, after the ledger lock is released (best effort; a refusal logs nothing)"""
+    if not isinstance(outcome, Refusal):
+        metrics.record_run_event(run, event_name, outcome, attempts=outcome["attempts"])
 
 
 # File access under the lock

@@ -29,8 +29,10 @@ def read_state(run: Path) -> Optional[dict]:
 
 
 def set_state(run: Path, state: str, action: str, successor: Optional[str], handoff_path: Optional[Path],
-              resume_after: Optional[str] = None) -> None:
-    """Record the handover; 'since' stays the first time the same state was set"""
+              resume_after: Optional[str] = None) -> bool:
+    """Record the handover; 'since' stays the first time the same state was set
+    True when the handover was not in this state before (a repeated lead check is not a new handover)
+    """
     state_path = Path(run) / STATE_FILE_NAME
     with store.locked(state_path):
         saved = store.read_json(state_path, {})
@@ -38,6 +40,7 @@ def set_state(run: Path, state: str, action: str, successor: Optional[str], hand
         store.write_json(state_path, {"state": state, "since": since or now_text(), "action": action,
                                       "successor": successor, "handoff": str(handoff_path) if handoff_path else None,
                                       "resume_after": resume_after})
+        return saved.get("state") != state
 
 
 def clear_state(run: Path) -> Optional[dict]:

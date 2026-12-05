@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence, Union
 
-from . import handover_rules, lead_state, roster, runtimes, succession_policy as policy, usage
+from . import handover_metrics, handover_rules, lead_state, roster, runtimes, succession_policy as policy, usage
 from .config import Effective
 from .defaults import DEFAULTS, LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -114,7 +114,8 @@ def lead_check(run: Path, effective: Effective, lead_profile: Optional[str], pro
     refresh_text = refresh_reason(effective, lead_turns, transcript_bytes)
     if refresh_text:
         return _check_for_refresh(situation, refresh_text)
-    lead_state.clear_state(run)
+    if lead_state.clear_state(run):
+        handover_metrics.record_resume(run, "lead_check")
     if not (lead.profile and lead.profile.is_usable):
         notes.append("the lead's usage is not readable, so the handoff point was not checked")
     return Check(ACTION_CONTINUE, current_mode, reason="below the handoff point", lead_used_percent=used_percent,
@@ -238,7 +239,8 @@ def _pass_lead(situation: _Situation, trigger: str, reason: str, successor_alias
     if successor_alias and trigger != TRIGGER_REFRESH and successor_used_percent is None:
         notes.append(f"the five_hour use of {successor_alias} is not readable, so its room is unknown")
     message = successor_message(situation.run, reason, successor_alias, model, handoff_path, runtime is None, notes)
-    lead_state.set_state(situation.run, lead_state.STATE_AWAITING_LEAD, action, successor_alias, handoff_path)
+    if lead_state.set_state(situation.run, lead_state.STATE_AWAITING_LEAD, action, successor_alias, handoff_path):
+        handover_metrics.record_handover(situation.run, trigger == TRIGGER_REFRESH, trigger, action, successor_alias, model, runtime)
     return Check(action, situation.mode, trigger, reason, successor_alias, model, message, handoff_path=handoff_path,
                  runtime=runtime.name if runtime else None, is_downgrade=is_downgrade,
                  lead_used_percent=situation.lead_used_percent, notes=tuple(notes))
@@ -288,7 +290,10 @@ def resume(run: Path, caller_id: Optional[str]) -> Union[Optional[dict], Refusal
     """
     run = Path(run)
     refusal = handover_rules.resume_refusal(run, caller_id)
-    return refusal if refusal else lead_state.clear_state(run)
+    cleared = None if refusal else lead_state.clear_state(run)
+    if cleared:
+        handover_metrics.record_resume(run, "lead_resume")
+    return refusal or cleared
 
 
 def _is_number(value) -> bool:

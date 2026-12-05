@@ -85,6 +85,8 @@ REFUSAL_NEXT_STEPS = {
     "bad_task_id": "task ids are t1, t2, ...: fix the task id in ledger.json by hand",
     "lease_not_expired": "nothing to do: the worker renewed its lease or the task is not held any more; orchestra_cli.py status",
     "bad_orphan_policy": "set reap.orphans to adopt or stop (orchestra_cli.py effective shows where it is set)",
+    "unknown_compare_run": "pass the id of another run of this project to --compare (the folders under work/orchestra/<project>/runs)",
+    "compare_same_run": "pass another run id to --compare, or --run to change which run is shown",
     "resume_not_allowed": "run orchestra_cli.py lead resume as the current lead (--agent-id), or after details.resume_after "
                           "when the save point recorded one; orchestra_cli.py lead check ends the pause too when it continues",
 }

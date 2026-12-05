@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from typing import Callable, Optional, Union
 
-from . import store
+from . import metrics, store
 from .leases import now_text
 from .refusal import Refusal
 
@@ -36,7 +36,10 @@ def add(run: Path, task_id: Optional[str], question: str, context: str, dedupe_k
     if not isinstance(question, str) or not question.strip():
         raise ValueError("a decision needs a question")
 
+    is_new_decision = False
+
     def append_decision(decisions: list) -> str:
+        nonlocal is_new_decision
         same_open_question = next((entry for entry in decisions if entry.get("status") == STATUS_OPEN
                                    and entry.get("task_id") == task_id and entry.get("question") == question
                                    and entry.get("dedupe_key") == dedupe_key), None)
@@ -45,9 +48,14 @@ def add(run: Path, task_id: Optional[str], question: str, context: str, dedupe_k
         decision_id = _next_decision_id(decisions)
         decisions.append({"id": decision_id, "task_id": task_id, "dedupe_key": dedupe_key, "question": question,
                           "context": context or "", "status": STATUS_OPEN, "answer": None, "created_at": now_text(), "answered_at": None})
+        is_new_decision = True
         return decision_id
 
-    return _change_decisions(run, append_decision)
+    decision_id = _change_decisions(run, append_decision)
+    # After the decisions lock is released; a reused open decision is not asked again
+    if is_new_decision:
+        metrics.record_run_event(run, metrics.EVENT_DECISION_ASKED, {"id": task_id}, decision=decision_id)
+    return decision_id
 
 
 def answer(run: Path, decision_id: str, text: str) -> Union[dict, Refusal]:

@@ -96,6 +96,33 @@
     "orphan_kept_no_lead": "고아 {agent_id}는 사라진 부모 {parent} 아래에 남습니다. 입양할 리드가 이 실행에 없습니다.",
     "orphan_kept_cannot_move": "고아 {agent_id}는 사라진 부모 {parent} 아래에 남습니다. 리드 아래로 옮기지 못했습니다."
   },
+  "metrics": {
+    "summary": "실행 {run_id}: 작업 {tasks}건, 검증 {verified_tasks}건, 소요 {wall_minutes}분, 시도 {attempts}회, 중단 {interruptions}회. 리드: 인계 {handoffs}회, 새 세션 전환 {refreshes}회, 재개 {resumes}회. 고아 정리 {orphans_reaped}건, 사용자 결정 요청 {decisions_asked}건.",
+    "lead_usage": "리드 대화 기록: {lead_turns}턴, 턴당 캐시 읽기 {lead_cache_read_per_turn}토큰, 턴당 출력 {lead_output_per_turn}토큰.",
+    "compare_summary": "실행 {run_id} 대 {compare_run_id}: 작업 {tasks} 대 {compare_tasks}, 검증 {verified_tasks} 대 {compare_verified_tasks}, 소요 {wall_minutes}분 대 {compare_wall_minutes}분, 중단 {interruptions} 대 {compare_interruptions}, 인계 {handoffs} 대 {compare_handoffs}.",
+    "transcript_unreadable": "리드 대화 기록 {transcript_path}을(를) 읽지 못해 ({problem}) 리드 수치는 뺐습니다.",
+    "column": {
+      "kind": "종류",
+      "runtime": "런타임",
+      "profile": "프로필",
+      "metric": "항목"
+    },
+    "label": {
+      "tasks": "작업",
+      "verified_tasks": "검증된 작업",
+      "wall_minutes": "소요 시간(분)",
+      "attempts": "시도",
+      "interruptions": "중단",
+      "handoffs": "리드 인계",
+      "refreshes": "리드 새 세션 전환",
+      "resumes": "리드 재개",
+      "orphans_reaped": "정리한 고아",
+      "decisions_asked": "사용자 결정 요청",
+      "lead_turns": "리드 턴",
+      "lead_output_per_turn": "리드 턴당 출력 토큰",
+      "lead_cache_read_per_turn": "리드 턴당 캐시 읽기 토큰"
+    }
+  },
   "refusal": {
     "unknown_task": "이 실행에 작업 {task_id}가 없습니다.",
     "unknown_kind": "알 수 없는 종류 '{kind}'입니다. 종류: {kinds}.",
@@ -158,6 +185,8 @@
     "bad_observed": "관찰 결과를 쓸 수 없습니다: {problem}.",
     "bad_task_id": "작업 ID {task_id}는 체크포인트 폴더 이름으로 쓸 수 없습니다 (영문, 숫자, -, _만 가능).",
     "lease_not_expired": "작업 {task_id}는 {status} 상태이고 임대는 {lease_until}입니다. 임대가 만료된 진행 중 작업이 아니라서 그대로 두었습니다.",
-    "bad_orphan_policy": "reap.orphans 값이 '{orphans}'입니다. {policies} 중 하나를 쓰세요."
+    "bad_orphan_policy": "reap.orphans 값이 '{orphans}'입니다. {policies} 중 하나를 쓰세요.",
+    "unknown_compare_run": "비교할 실행 {run_id}이(가) 이 프로젝트에 없습니다 (실행 폴더도 기록된 이벤트도 없음).",
+    "compare_same_run": "실행 {run_id}은(는) 지금 보여 주는 실행입니다. --compare에는 다른 실행을 넘기세요."
   }
 }
