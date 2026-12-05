@@ -227,6 +227,17 @@ def ready_tasks(run: Path, retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> 
     return _read_tasks(run, pick_ready)
 
 
+def status_counts(run: Path) -> dict:
+    """Task count per status (only statuses that occur); read under the lock"""
+    def count(tasks: list) -> dict:
+        counts: dict = {}
+        for task in tasks:
+            counts[task["status"]] = counts.get(task["status"], 0) + 1
+        return counts
+
+    return _read_tasks(run, count)
+
+
 def scopes_overlap(first_scope: Sequence[str], second_scope: Sequence[str]) -> bool:
     """Two scopes share files when one entry is a path prefix of the other (whole folders, separators normalized)"""
     first_paths = [_path_parts(entry) for entry in first_scope if isinstance(entry, str)]

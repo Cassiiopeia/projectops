@@ -34,6 +34,16 @@
     "whois_session": "Session {session_id} belongs to {agent_id} (role {role}, {runtime}).",
     "registered": "{kind} {agent_id} registered under {parent}, lease until {lease_until}."
   },
+  "route": {
+    "inline": "{kind}: small and short, so the lead does it inline.",
+    "worker": "{kind}: {mode} on {profile} with {model}.",
+    "paused": "Dispatch is paused: {reasons}.",
+    "gate": {
+      "memory_low": "free memory is below what this kind needs",
+      "review_backlog": "reported tasks wait for the lead's review",
+      "max_workers": "the worker cap is reached"
+    }
+  },
   "refusal": {
     "unknown_task": "No task {task_id} in this run.",
     "unknown_kind": "Unknown kind '{kind}'. Kinds: {kinds}.",
@@ -67,6 +77,10 @@
     "bad_child": "A child needs an id and a kind.",
     "bad_transcript": "The transcript must be a file path.",
     "bad_lease_until": "lease_until must be an ISO 8601 time with its zone (got {lease_until}).",
-    "bad_agent_field": "Role, runtime and profile must be text ({fields})."
+    "bad_agent_field": "Role, runtime and profile must be text ({fields}).",
+    "no_usable_profile": "No usable profile for {kind} (tier {tier} and above): {skipped}.",
+    "usage_guard_missing": "pro-usage-guard was not found, so no profile can be chosen ({detail}).",
+    "usage_guard_failed": "pro-usage-guard gave no usable answer: {detail}.",
+    "unknown_tier": "Kind {kind} maps to the tier '{tier}'; the tiers are {tiers}."
   }
 }

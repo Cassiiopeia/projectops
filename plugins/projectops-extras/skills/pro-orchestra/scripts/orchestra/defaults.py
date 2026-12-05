@@ -3,6 +3,8 @@ from __future__ import annotations
 
 # Role name of the one agent that designs, reviews and talks to the user
 LEAD_ROLE_NAME = "lead"
+# Model tiers, cheapest first (a kind needs its tier or any tier after it)
+TIER_ORDER = ("low", "mid", "top")
 
 DEFAULTS = {
     # Pass the lead role on at this share of the five_hour usage window (%)
@@ -39,4 +41,16 @@ DEFAULTS = {
     },
     # Model tier > provider:model
     "tiers": {"top": "claude:opus", "mid": "claude:sonnet", "low": "claude:sonnet"},
+    # Free memory (MB) this machine needs before a worker of that kind starts; a kind not listed needs none
+    "machine": {
+        "min_free_mb": {
+            "design": 0,
+            "ui-design": 0,
+            "review": 0,
+            "implement": 800,
+            "investigate": 0,
+            "verify": 1500,
+            "ops": 0,
+        },
+    },
 }

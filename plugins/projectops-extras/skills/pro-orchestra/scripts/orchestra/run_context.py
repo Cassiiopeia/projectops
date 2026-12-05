@@ -50,6 +50,12 @@ REFUSAL_NEXT_STEPS = {
     "bad_transcript": "pass the transcript as a file path",
     "bad_lease_until": "pass lease_until as an ISO 8601 time with its zone, e.g. 2026-12-06T10:00:00+00:00",
     "bad_agent_field": "role, runtime and profile are text",
+    "no_usable_profile": "wait for a window to reset (usage_cli.py status shows when), fix a profile whose login is stale, "
+                         "or map the tiers to another provider (config key tiers)",
+    "usage_guard_missing": "install the projectops-extras plugin so pro-usage-guard sits next to pro-orchestra, "
+                           "then run the command again",
+    "usage_guard_failed": "run usage_cli.py status of pro-usage-guard by hand to see why it fails, then run the command again",
+    "unknown_tier": "fix the kinds setting for that kind: its tier is low, mid or top",
 }
 
 

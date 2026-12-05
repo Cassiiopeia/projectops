@@ -1,0 +1,283 @@
+"""Router: where a task runs (inline, sub-agent, own session), on which profile and model, and the gates before dispatch
+Profile choice order: usable and go > not reserved > expiring window first > cheapest tier > lowest pace
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional, Sequence, Union
+
+from . import ledger, machine
+from .config import Effective
+from .defaults import TIER_ORDER
+from .refusal import Refusal
+from .usage import ProfileUsage
+
+# Where a task runs
+MODE_INLINE = "inline"      # the lead does it itself
+MODE_SUBAGENT = "subagent"  # in-process sub-agent of the current session
+MODE_SESSION = "session"    # separate agent session (Paseo, Orca, CLI)
+# Size of the work, as the lead estimates it
+ESTIMATE_SMALL = "small"
+ESTIMATE_LARGE = "large"
+ESTIMATES = (ESTIMATE_SMALL, ESTIMATE_LARGE)
+# Dispatch gates (why a worker must not start now)
+GATE_MEMORY_LOW = "memory_low"
+GATE_REVIEW_BACKLOG = "review_backlog"
+GATE_MAX_WORKERS = "max_workers"
+# The five_hour window lasts this long: elapsed share = 1 - minutes to reset / this
+FIVE_HOUR_WINDOW_MINUTES = 300
+PERCENT_FULL = 100
+
+
+@dataclass(frozen=True)
+class Route:
+    """mode: inline | subagent | session; reason is one line for the ledger (route_reason)"""
+    mode: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class TierModel:
+    """A tier and the model it maps to: top > claude:opus is provider claude, model opus"""
+    tier: str
+    provider: str
+    model: str
+
+    @property
+    def qualified_name(self) -> str:
+        return f"{self.provider}:{self.model}"
+
+
+@dataclass(frozen=True)
+class Choice:
+    """The profile (alias) a worker should run on, with the model (provider:model), its tier and why"""
+    profile: str
+    model: str
+    tier: str
+    reason: str
+
+
+# Inline or worker
+
+def route(effective: Effective, kind: str, estimate: str, is_long: bool, needs_other_account: bool) -> Route:
+    """Another account's quota > own session; long run > own session; large > sub-agent; small and short > inline"""
+    if estimate not in ESTIMATES:
+        raise ValueError(f"estimate must be one of {ESTIMATES}, got {estimate!r}")
+    label = _kind_label(effective, kind)
+    if needs_other_account:
+        return Route(MODE_SESSION, f"{label}: needs another account's quota, so it runs in its own agent session")
+    if is_long:
+        return Route(MODE_SESSION, f"{label}: long run, so it runs in its own agent session and outlives a lead handoff")
+    if estimate == ESTIMATE_LARGE:
+        return Route(MODE_SUBAGENT, f"{label}: large but short, so a sub-agent of this session does it and keeps the lead's context small")
+    return Route(MODE_INLINE, f"{label}: small and short, so the lead does it inline")
+
+
+def _kind_label(effective: Effective, kind: str) -> str:
+    tier = _kinds_of(effective).get(kind)
+    return f"{kind} ({tier} tier)" if tier else kind
+
+
+# Which profile
+
+def kind_refusal(effective: Effective, kind: str) -> Optional[Refusal]:
+    """unknown_kind when the kind is not configured; unknown_tier when its tier is not one of low, mid, top"""
+    kinds = _kinds_of(effective)
+    if kind not in kinds:
+        return Refusal("unknown_kind", {"kind": kind, "kinds": sorted(kinds)})
+    if kinds[kind] not in TIER_ORDER:
+        return Refusal("unknown_tier", {"kind": kind, "tier": kinds[kind], "tiers": list(TIER_ORDER)})
+    return None
+
+
+def model_names_for_kind(effective: Effective, kind: str) -> list:
+    """Model names (the part after the colon) of the kind's tier and every tier above it, cheapest first, no repeats"""
+    names: list = []
+    for tier_model in _tier_models_for_kind(effective, kind):
+        if tier_model.model not in names:
+            names.append(tier_model.model)
+    return names
+
+
+def choose_profile(effective: Effective, kind: str, candidates: Sequence[ProfileUsage], lead_profile: Optional[str],
+                   successor_profile: Optional[str]) -> Union[Choice, Refusal]:
+    """Best profile for a worker of this kind, or no_usable_profile with the reason each one was skipped
+    lead_profile and successor_profile are kept away from workers while reserve.lead is on
+    """
+    refusal = kind_refusal(effective, kind)
+    if refusal:
+        return refusal
+    tier_models = _tier_models_for_kind(effective, kind)
+    reserved_profiles = {profile for profile in (lead_profile, successor_profile) if profile}
+    reserve_line = _reserve_line_percent(effective)
+    expiring_minutes = effective.get("expiring_first_minutes")
+    options: list = []
+    skipped: list = []
+    for profile in candidates:
+        serving_tier_model = _cheapest_go_tier_model(profile, tier_models)
+        skip_reason = (_unusable_reason(profile, tier_models, serving_tier_model)
+                       or _reserved_reason(profile, reserved_profiles, reserve_line))
+        if skip_reason:
+            skipped.append(f"{profile.profile_alias}: {skip_reason}")
+            continue
+        options.append((profile, serving_tier_model, _is_expiring(profile, expiring_minutes)))
+    if not options:
+        return Refusal("no_usable_profile", {"kind": kind, "tier": _kinds_of(effective)[kind],
+                                             "skipped": skipped or ["usage-guard lists no profile"]})
+    # Expiring first, then the cheapest tier, then the lowest pace (alias last, so equal profiles order the same every time)
+    options.sort(key=lambda option: (not option[2], TIER_ORDER.index(option[1].tier), _pace_sort_value(option[0]),
+                                     option[0].profile_alias))
+    profile, tier_model, is_expiring = options[0]
+    return Choice(profile.profile_alias, tier_model.qualified_name, tier_model.tier,
+                  _choice_reason(profile, tier_model, is_expiring, len(options)))
+
+
+def pace_points(profile: ProfileUsage) -> Optional[float]:
+    """five_hour used share minus the share of the window already gone (points; negative = spending slower than time)
+    None without a five_hour reading; a missing reset time counts as no time gone
+    """
+    window = profile.five_hour
+    if window is None or window.used_percent is None:
+        return None
+    return window.used_percent - _elapsed_percent(window.resets_in_minutes)
+
+
+def _elapsed_percent(minutes_to_reset: Optional[float]) -> float:
+    if minutes_to_reset is None:
+        return 0.0
+    elapsed_share = 1 - minutes_to_reset / FIVE_HOUR_WINDOW_MINUTES
+    return min(max(elapsed_share, 0.0), 1.0) * PERCENT_FULL
+
+
+def _pace_sort_value(profile: ProfileUsage) -> float:
+    pace = pace_points(profile)
+    return math.inf if pace is None else pace
+
+
+def _is_expiring(profile: ProfileUsage, expiring_first_minutes) -> bool:
+    """The five_hour window resets within expiring_first_minutes and still has room"""
+    window = profile.five_hour
+    if window is None or not _is_number(expiring_first_minutes):
+        return False
+    if window.resets_in_minutes is None or window.used_percent is None:
+        return False
+    return window.resets_in_minutes <= expiring_first_minutes and window.used_percent < PERCENT_FULL
+
+
+def _cheapest_go_tier_model(profile: ProfileUsage, tier_models: Sequence[TierModel]) -> Optional[TierModel]:
+    """First tier model (cheapest first) of the profile's provider that usage-guard says go for"""
+    return next((tier_model for tier_model in tier_models
+                 if tier_model.provider == profile.provider and profile.is_go_for(tier_model.model)), None)
+
+
+def _unusable_reason(profile: ProfileUsage, tier_models: Sequence[TierModel],
+                     serving_tier_model: Optional[TierModel]) -> Optional[str]:
+    if not profile.is_usable:
+        return f"usage not readable ({profile.status})"
+    if serving_tier_model:
+        return None
+    if not any(tier_model.provider == profile.provider for tier_model in tier_models):
+        return f"provider {profile.provider} serves none of the models of this tier and above"
+    return "usage-guard says stop for every model of this tier and above"
+
+
+def _reserved_reason(profile: ProfileUsage, reserved_profiles: set, reserve_line: Optional[float]) -> Optional[str]:
+    """Reserved for the lead: past the line workers may take (an unreadable five_hour counts as past it)"""
+    if reserve_line is None or profile.profile_alias not in reserved_profiles:
+        return None
+    window = profile.five_hour
+    if window is None or window.used_percent is None or window.used_percent > reserve_line:
+        return f"reserved for the lead (workers may use it up to {reserve_line:g}%)"
+    return None
+
+
+def _reserve_line_percent(effective: Effective) -> Optional[float]:
+    """Highest five_hour use a worker may push a reserved profile to: 100 - reserve.lead; None when the reserve is off"""
+    reserve = effective.get("reserve.lead")
+    return PERCENT_FULL - reserve if _is_number(reserve) else None
+
+
+def _choice_reason(profile: ProfileUsage, tier_model: TierModel, is_expiring: bool, option_count: int) -> str:
+    target = f"{tier_model.tier} tier, {tier_model.qualified_name}"
+    window = profile.five_hour
+    if is_expiring:
+        return (f"expiring first: five_hour {window.used_percent:g}% used, resets in {window.resets_in_minutes:g} min "
+                f"({target})")
+    if option_count == 1:
+        return f"only usable profile ({target})"
+    pace = pace_points(profile)
+    if pace is None:
+        return f"no five_hour reading, so pace unknown ({target})"
+    return f"lowest pace: five_hour {window.used_percent:g}% used, pace {pace:+.0f} points ({target})"
+
+
+# Tiers and models
+
+def _kinds_of(effective: Effective) -> dict:
+    kinds = effective.get("kinds")
+    return kinds if isinstance(kinds, dict) else {}
+
+
+def _tier_models_for_kind(effective: Effective, kind: str) -> list:
+    """TierModel of the kind's tier and each tier above it, cheapest first; tiers without a provider:model are left out"""
+    kind_tier = _kinds_of(effective).get(kind)
+    if kind_tier not in TIER_ORDER:
+        return []
+    models_by_tier = effective.get("tiers")
+    models_by_tier = models_by_tier if isinstance(models_by_tier, dict) else {}
+    tier_models = (_parse_tier_model(tier, models_by_tier.get(tier)) for tier in TIER_ORDER[TIER_ORDER.index(kind_tier):])
+    return [tier_model for tier_model in tier_models if tier_model]
+
+
+def _parse_tier_model(tier: str, text) -> Optional[TierModel]:
+    if not isinstance(text, str):
+        return None
+    provider, separator, model = text.partition(":")
+    provider, model = provider.strip(), model.strip()
+    return TierModel(tier, provider, model) if separator and provider and model else None
+
+
+# Gates
+
+def gates(run: Path, effective: Effective, kind: str) -> list:
+    """Why a worker of this kind must not start now: memory_low, review_backlog, max_workers (empty = go ahead)"""
+    task_counts = ledger.status_counts(run)
+    reasons = []
+    if _is_memory_low(effective, kind):
+        reasons.append(GATE_MEMORY_LOW)
+    if _is_review_backlog_full(effective, task_counts):
+        reasons.append(GATE_REVIEW_BACKLOG)
+    if _is_worker_cap_reached(effective, task_counts):
+        reasons.append(GATE_MAX_WORKERS)
+    return reasons
+
+
+def _is_memory_low(effective: Effective, kind: str) -> bool:
+    """Free memory is below the kind's minimum; unknown free memory or no minimum never blocks"""
+    minimums = effective.get("machine.min_free_mb")
+    required_mb = minimums.get(kind, 0) if isinstance(minimums, dict) else 0
+    if not _is_number(required_mb) or required_mb <= 0:
+        return False
+    free_mb = machine.free_memory_mb()
+    return free_mb is not None and free_mb < required_mb
+
+
+def _is_review_backlog_full(effective: Effective, task_counts: dict) -> bool:
+    """Reported tasks the lead has not verified yet reach review_backlog (0 or unset: no pause)"""
+    backlog_limit = effective.get("review_backlog")
+    return (_is_number(backlog_limit) and backlog_limit > 0
+            and task_counts.get(ledger.STATUS_REPORTED, 0) >= backlog_limit)
+
+
+def _is_worker_cap_reached(effective: Effective, task_counts: dict) -> bool:
+    """Tasks held by a worker reach max_workers (unset or 0: no cap)"""
+    worker_cap = effective.get("max_workers")
+    if not _is_number(worker_cap) or worker_cap <= 0:
+        return False
+    return sum(task_counts.get(status, 0) for status in ledger.ACTIVE_STATUSES) >= worker_cap
+
+
+def _is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
