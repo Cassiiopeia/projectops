@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional, Sequence
@@ -19,7 +20,7 @@ USAGE_CLI_PATH_ENV = "PRO_ORCHESTRA_USAGE_CLI"
 USAGE_CLI_FILE_NAME = "usage_cli.py"
 USAGE_GUARD_SKILL_FOLDER = "pro-usage-guard"
 # Seconds a usage_cli call may take (it reads every profile's usage over the network)
-USAGE_CLI_TIMEOUT_SECONDS = 90
+USAGE_CLI_TIMEOUT_SECONDS = 30
 # Language for usage_cli text: only the JSON is read here
 USAGE_CLI_LANGUAGE = "en"
 # usage-guard status of a profile whose windows can be trusted
@@ -89,23 +90,36 @@ def status() -> list:
 
 
 def pick(model_name: Optional[str]) -> dict:
-    """usage-guard pick for one model name (claude:sonnet > sonnet), the raw JSON answer"""
+    """usage-guard pick for one model name (claude:sonnet > sonnet), the raw JSON answer
+    An answer without a candidates list (an error answer, not a stop) raises usage_guard_failed
+    """
     arguments = ["pick"]
     if model_name:
         arguments += ["--model", model_name]
-    return run_usage_cli(arguments)
+    answer = run_usage_cli(arguments)
+    _candidate_aliases(answer, model_name)
+    return answer
+
+
+def read_status_and_picks(model_names: Iterable[str]) -> tuple:
+    """(profiles from status, {model name: pick answer}) with status and every distinct pick running at the same time
+    Each is its own usage_cli process; usage-guard writes its state files atomically, so they do not collide
+    """
+    distinct_names = sorted(set(model_names))
+    with ThreadPoolExecutor(max_workers=len(distinct_names) + 1) as executor:
+        status_future = executor.submit(status)
+        pick_futures = {model_name: executor.submit(pick, model_name) for model_name in distinct_names}
+        return status_future.result(), {model_name: future.result() for model_name, future in pick_futures.items()}
 
 
 def status_with_go(model_names: Iterable[str]) -> list:
     """status plus one pick per distinct model name > profiles that know which of those models they are go for"""
-    profiles = status()
-    answers = {model_name: pick(model_name) for model_name in sorted(set(model_names))}
-    return with_go_models(profiles, answers)
+    return with_go_models(*read_status_and_picks(model_names))
 
 
 def with_go_models(profiles: Sequence[ProfileUsage], pick_answers: dict) -> list:
     """Copies of profiles whose go_models are the models whose pick answer lists the profile as a candidate"""
-    aliases_by_model = {model_name: _candidate_aliases(answer) for model_name, answer in pick_answers.items()}
+    aliases_by_model = {model_name: _candidate_aliases(answer, model_name) for model_name, answer in pick_answers.items()}
     return [dataclasses.replace(profile, go_models=frozenset(
         model_name for model_name, aliases in aliases_by_model.items() if profile.profile_alias in aliases))
         for profile in profiles]
@@ -187,8 +201,11 @@ def _number_or_none(value) -> Optional[float]:
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
-def _candidate_aliases(pick_answer) -> set:
+def _candidate_aliases(pick_answer, model_name: Optional[str]) -> set:
+    """Aliases pick listed as go; an answer without a candidates list raises (a stop still has an empty list)"""
     candidates = pick_answer.get("candidates") if isinstance(pick_answer, dict) else None
     if not isinstance(candidates, list):
-        return set()
+        code = pick_answer.get("code") if isinstance(pick_answer, dict) else None
+        raise UsageGuardError(CODE_USAGE_GUARD_FAILED,
+                              f"usage-guard pick for {model_name or 'any model'} answered without a candidates list (code {code})")
     return {candidate["alias"] for candidate in candidates if isinstance(candidate, dict) and "alias" in candidate}

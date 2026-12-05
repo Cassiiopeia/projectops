@@ -94,8 +94,7 @@ def _choose_placement(context: RunContext, kind: str, runtime: Runtime,
     """usage-guard rows and per-model go answers > profiles this runtime can use > best profile > the runtime's name for it"""
     model_names = router.model_names_for_kind(context.effective, kind)
     try:
-        profiles = usage.status()
-        pick_answers = {model_name: usage.pick(model_name) for model_name in sorted(set(model_names))}
+        profiles, pick_answers = usage.read_status_and_picks(model_names)
     except usage.UsageGuardError as error:
         return Refusal(error.code, {"detail": error.detail})
     lead_profile = _lead_profile(context.run)
@@ -117,7 +116,7 @@ def _choose_placement(context: RunContext, kind: str, runtime: Runtime,
 
 def _candidates_for_runtime(runtime: Runtime, profiles: list, lead_profile: Optional[str]) -> tuple:
     """(profiles the runtime can serve, why the others were left out)
-    An in-process sub-agent runs on the lead's account: when the lead's profile is known and listed, only it stays
+    An in-process sub-agent runs on the lead's account (router.lead_account_only)
     """
     kept, skipped = [], []
     for profile in profiles:
@@ -125,10 +124,9 @@ def _candidates_for_runtime(runtime: Runtime, profiles: list, lead_profile: Opti
             skipped.append(f"{profile.profile_alias}: runtime {runtime.name} cannot run provider {profile.provider}")
             continue
         kept.append(profile)
-    if not runtime.is_separate_session and lead_profile in {profile.profile_alias for profile in kept}:
-        skipped += [f"{profile.profile_alias}: a sub-agent shares the lead's account ({lead_profile})"
-                    for profile in kept if profile.profile_alias != lead_profile]
-        kept = [profile for profile in kept if profile.profile_alias == lead_profile]
+    if not runtime.is_separate_session:
+        kept, left_out = router.lead_account_only(kept, lead_profile)
+        skipped += left_out
     return kept, skipped
 
 

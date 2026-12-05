@@ -37,6 +37,7 @@
   "route": {
     "inline": "{kind}: 작고 짧아서 리드가 직접 처리합니다.",
     "worker": "{kind}: {profile}에서 {model}로 {mode} 실행.",
+    "worker_on_lead_account": "{kind}: 리드 계정에서 {model}로 {mode} 실행.",
     "paused": "배정을 멈췄습니다: {reasons}.",
     "gate": {
       "memory_low": "남은 메모리가 이 종류에 필요한 양보다 적습니다",

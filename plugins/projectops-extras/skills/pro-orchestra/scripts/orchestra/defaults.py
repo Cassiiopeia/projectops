@@ -25,6 +25,8 @@ DEFAULTS = {
     "retry": {"other_model_after_failures": 2, "stop_after_failures": 3},
     # Spend a window that resets within this many minutes before it is lost
     "expiring_first_minutes": 60,
+    # ... but only while it still has at least this many percentage points of room
+    "expiring_min_room_percent": 10,
     # Minutes a claim holds without a heartbeat (each heartbeat renews it)
     "lease_minutes": 15,
     # Workers may open separate agent sessions (otherwise only the lead does)

@@ -35,16 +35,25 @@ def cmd_route(args) -> dict:
             return _inline_answer(context, decision_fields)
         gate_reasons = router.gates(context.run, context.effective, args.kind)
         try:
-            candidates = usage.status_with_go(router.model_names_for_kind(context.effective, args.kind))
+            choice = _choose(context, args.kind, decision.mode, args.successor_profile)
         except usage.UsageGuardError as error:
             return {**refusal_answer(context, Refusal(error.code, {"detail": error.detail})), **decision_fields}
-        choice = router.choose_profile(context.effective, args.kind, candidates, _lead_profile(context.run),
-                                       args.successor_profile)
         if isinstance(choice, Refusal):
             return {**refusal_answer(context, choice), **decision_fields}
         return _worker_answer(context, decision_fields, choice, gate_reasons)
 
     return in_run(args, execute)
+
+
+def _choose(context: RunContext, kind: str, mode: str, successor_profile: Optional[str]):
+    """Sub-agent: only a model, on the lead's account; own session: the best profile and model across accounts"""
+    lead_profile = _lead_profile(context.run)
+    if mode == router.MODE_SUBAGENT:
+        # With no lead profile there is no account to ask usage-guard about
+        candidates = usage.status_with_go(router.model_names_for_kind(context.effective, kind)) if lead_profile else []
+        return router.choose_subagent_model(context.effective, kind, candidates, lead_profile, successor_profile)
+    candidates = usage.status_with_go(router.model_names_for_kind(context.effective, kind))
+    return router.choose_profile(context.effective, kind, candidates, lead_profile, successor_profile)
 
 
 def _lead_profile(run: Path) -> Optional[str]:
@@ -61,15 +70,17 @@ def _inline_answer(context: RunContext, decision_fields: dict) -> dict:
 
 
 def _worker_answer(context: RunContext, decision_fields: dict, choice: router.Choice, gate_reasons: list) -> dict:
-    summary_lines = [context.texts.text("route.worker", kind=decision_fields["kind"], mode=decision_fields["mode"],
+    summary_key = "route.worker" if choice.profile else "route.worker_on_lead_account"
+    summary_lines = [context.texts.text(summary_key, kind=decision_fields["kind"], mode=decision_fields["mode"],
                                         profile=choice.profile, model=choice.model)]
     if gate_reasons:
         gate_texts = ", ".join(context.texts.text(f"route.gate.{gate}") for gate in gate_reasons)
         summary_lines.append(context.texts.text("route.paused", reasons=gate_texts))
         next_step = GATE_NEXT_STEPS[gate_reasons[0]]
     else:
+        placement = f"on {choice.profile} with {choice.model}" if choice.profile else f"with {choice.model}"
         next_step = (f"add the task if it is not in the ledger yet (orchestra_cli.py add --kind {decision_fields['kind']} ...), "
-                     f"then start the worker on {choice.profile} with {choice.model} and have it claim the task")
+                     f"then start the worker {placement} and have it claim the task")
     return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, **decision_fields,
             "profile": choice.profile, "model": choice.model, "tier": choice.tier, "profile_reason": choice.reason,
             "gates": gate_reasons, "can_dispatch": not gate_reasons,

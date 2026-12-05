@@ -37,6 +37,7 @@
   "route": {
     "inline": "{kind}: small and short, so the lead does it inline.",
     "worker": "{kind}: {mode} on {profile} with {model}.",
+    "worker_on_lead_account": "{kind}: {mode} with {model} on the lead's account.",
     "paused": "Dispatch is paused: {reasons}.",
     "gate": {
       "memory_low": "free memory is below what this kind needs",

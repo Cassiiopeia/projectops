@@ -52,8 +52,10 @@ class TierModel:
 
 @dataclass(frozen=True)
 class Choice:
-    """The profile (alias) a worker should run on, with the model (provider:model), its tier and why"""
-    profile: str
+    """The profile (alias) a worker should run on, with the model (provider:model), its tier and why
+    profile is None only for a sub-agent whose lead profile is unknown: it runs on the lead's account, so only the model is chosen
+    """
+    profile: Optional[str]
     model: str
     tier: str
     reason: str
@@ -113,6 +115,7 @@ def choose_profile(effective: Effective, kind: str, candidates: Sequence[Profile
     reserved_profiles = {profile for profile in (lead_profile, successor_profile) if profile}
     reserve_line = _reserve_line_percent(effective)
     expiring_minutes = effective.get("expiring_first_minutes")
+    expiring_min_room = effective.get("expiring_min_room_percent")
     options: list = []
     skipped: list = []
     for profile in candidates:
@@ -122,7 +125,7 @@ def choose_profile(effective: Effective, kind: str, candidates: Sequence[Profile
         if skip_reason:
             skipped.append(f"{profile.profile_alias}: {skip_reason}")
             continue
-        options.append((profile, serving_tier_model, _is_expiring(profile, expiring_minutes)))
+        options.append((profile, serving_tier_model, _is_expiring(profile, expiring_minutes, expiring_min_room)))
     if not options:
         return Refusal("no_usable_profile", {"kind": kind, "tier": _kinds_of(effective)[kind],
                                              "skipped": skipped or ["usage-guard lists no profile"]})
@@ -132,6 +135,40 @@ def choose_profile(effective: Effective, kind: str, candidates: Sequence[Profile
     profile, tier_model, is_expiring = options[0]
     return Choice(profile.profile_alias, tier_model.qualified_name, tier_model.tier,
                   _choice_reason(profile, tier_model, is_expiring, len(options)))
+
+
+def lead_account_only(profiles: Sequence[ProfileUsage], lead_profile: Optional[str]) -> tuple:
+    """(profiles that stay, why the others left) for work inside the lead's session: a sub-agent shares the lead's account
+    Applies only when the lead's profile is known and among the profiles; otherwise nothing is dropped
+    """
+    kept = [profile for profile in profiles if profile.profile_alias == lead_profile]
+    if not kept:
+        return list(profiles), []
+    return kept, [f"{profile.profile_alias}: a sub-agent shares the lead's account ({lead_profile})"
+                  for profile in profiles if profile.profile_alias != lead_profile]
+
+
+def choose_subagent_model(effective: Effective, kind: str, candidates: Sequence[ProfileUsage],
+                          lead_profile: Optional[str], successor_profile: Optional[str]) -> Union[Choice, Refusal]:
+    """Model for a sub-agent: it runs on the lead's account, so the profile is the lead's (None when unknown), never another
+    Lead's profile among the candidates: its usage decides, as in choose_profile; otherwise the cheapest tier's model, unchecked
+    """
+    refusal = kind_refusal(effective, kind)
+    if refusal:
+        return refusal
+    if lead_profile and any(profile.profile_alias == lead_profile for profile in candidates):
+        only_lead_profile, _ = lead_account_only(candidates, lead_profile)
+        return choose_profile(effective, kind, only_lead_profile, lead_profile, successor_profile)
+    tier_models = _tier_models_for_kind(effective, kind)
+    if not tier_models:
+        return Refusal("no_usable_profile", {"kind": kind, "tier": _kinds_of(effective)[kind],
+                                             "skipped": ["no model is configured for this tier and above"]})
+    cheapest = tier_models[0]
+    unchecked_reason = ("the lead's profile is not known" if not lead_profile
+                        else f"usage-guard does not list the lead's profile {lead_profile}")
+    return Choice(lead_profile, cheapest.qualified_name, cheapest.tier,
+                  f"{unchecked_reason}, so go or stop was not checked; cheapest tier model ({cheapest.tier} tier, "
+                  f"{cheapest.qualified_name})")
 
 
 def pace_points(profile: ProfileUsage) -> Optional[float]:
@@ -156,14 +193,16 @@ def _pace_sort_value(profile: ProfileUsage) -> float:
     return math.inf if pace is None else pace
 
 
-def _is_expiring(profile: ProfileUsage, expiring_first_minutes) -> bool:
-    """The five_hour window resets within expiring_first_minutes and still has room"""
+def _is_expiring(profile: ProfileUsage, expiring_first_minutes, expiring_min_room_percent) -> bool:
+    """The five_hour window resets within expiring_first_minutes and still has expiring_min_room_percent points of room"""
     window = profile.five_hour
     if window is None or not _is_number(expiring_first_minutes):
         return False
     if window.resets_in_minutes is None or window.used_percent is None:
         return False
-    return window.resets_in_minutes <= expiring_first_minutes and window.used_percent < PERCENT_FULL
+    room_percent = PERCENT_FULL - window.used_percent
+    minimum_room = expiring_min_room_percent if _is_number(expiring_min_room_percent) else 0
+    return window.resets_in_minutes <= expiring_first_minutes and room_percent > 0 and room_percent >= minimum_room
 
 
 def _cheapest_go_tier_model(profile: ProfileUsage, tier_models: Sequence[TierModel]) -> Optional[TierModel]:
