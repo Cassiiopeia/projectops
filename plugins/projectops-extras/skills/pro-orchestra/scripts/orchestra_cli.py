@@ -11,15 +11,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (config, decision_commands, dispatch_commands, ledger_commands, message_commands,  # noqa: E402
-                       project, roster_commands, router_commands, store, strings)
+from orchestra import (config, decision_commands, dispatch_commands, lead_state, ledger_commands,  # noqa: E402
+                       message_commands, project, roster_commands, router_commands, store, strings, succession_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 
 # --brief keeps these keys, and these identifying keys inside list rows
 BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warnings", "project", "run_id", "lead_role", "lead",
               "task_counts", "table_markdown", "task_id", "status", "action", "role", "agent", "mode", "route_reason",
               "profile", "model", "gates", "can_dispatch", "runtime", "agent_id", "call", "brief_path", "decision_id",
-              "kind", "sender", "receiver", "receiver_agent_id", "messages_since_status_change")
+              "kind", "sender", "receiver", "receiver_agent_id", "messages_since_status_change", "reason", "trigger",
+              "successor", "successor_agent_name", "message", "wait_command", "handoff_path", "handoff", "old_lead_message",
+              "is_downgrade")
 BRIEF_ROW_KEYS = ("id", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
                   "key", "value", "source", "time", "reason", "task_id", "question")
 # Task statuses in lifecycle order for the counts line; statuses not listed follow in alphabetical order
@@ -109,9 +111,10 @@ def cmd_status(args) -> dict:
     role_rows = [_role_row(name, entry) for name, entry in saved_roles.items() if isinstance(entry, dict)]
     task_counts = _count_by_status(task_rows)
     lead_row = next((row for row in role_rows if row["role"] == LEAD_ROLE_NAME), None)
-    summary_lines = [_lead_line(texts, lead_row), _task_counts_line(texts, task_counts)]
+    handover = lead_state.read_state(run)
+    summary_lines = [_lead_line(texts, lead_row), *_handover_lines(texts, handover), _task_counts_line(texts, task_counts)]
     return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
-            "lead": lead_row, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows,
+            "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows,
             "table_markdown": _table_markdown(role_rows, task_rows),
             "summary": "\n".join(summary_lines), "next": None}
 
@@ -143,6 +146,16 @@ def _lead_line(texts: strings.Strings, lead_row) -> str:
         return texts.text("status.no_lead")
     session = lead_row["session_id"] or lead_row["agent_id"] or "?"
     return texts.text("status.lead", session=session, profile=lead_row["profile"] or "?")
+
+
+def _handover_lines(texts: strings.Strings, handover) -> list:
+    """One line while the lead is at a save point or waits for its successor; nothing otherwise"""
+    if not handover:
+        return []
+    if handover["state"] == lead_state.STATE_SAVE_POINT:
+        return [texts.text("status.save_point", since=handover.get("since"))]
+    return [texts.text("status.awaiting_lead", since=handover.get("since"),
+                       successor=handover.get("successor") or texts.text("succession.same_account"))]
 
 
 def _task_counts_line(texts: strings.Strings, task_counts: dict) -> str:
@@ -234,6 +247,7 @@ def build_parser() -> argparse.ArgumentParser:
     dispatch_commands.register(commands_parser, common)
     message_commands.register(commands_parser, common)
     decision_commands.register(commands_parser, common)
+    succession_commands.register(commands_parser, common)
     return parser
 
 

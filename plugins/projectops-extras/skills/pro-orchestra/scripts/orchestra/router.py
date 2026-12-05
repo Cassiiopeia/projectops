@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence, Union
 
-from . import ledger, machine
+from . import lead_state, ledger, machine
 from .config import Effective
 from .defaults import DEFAULTS, TIER_ORDER
 from .refusal import Refusal
@@ -26,6 +26,8 @@ ESTIMATES = (ESTIMATE_SMALL, ESTIMATE_LARGE)
 GATE_MEMORY_LOW = "memory_low"
 GATE_REVIEW_BACKLOG = "review_backlog"
 GATE_MAX_WORKERS = "max_workers"
+# The lead is at a save point or waits for its successor to take over (lead check records it)
+GATE_LEAD_HANDOVER = "lead_handover"
 # The five_hour window lasts this long: elapsed share = 1 - minutes to reset / this
 FIVE_HOUR_WINDOW_MINUTES = 300
 PERCENT_FULL = 100
@@ -281,11 +283,13 @@ def _parse_tier_model(tier: str, text) -> Optional[TierModel]:
 # Gates
 
 def gates(run: Path, effective: Effective, kind: str, except_task_id: Optional[str] = None) -> list:
-    """Why a worker of this kind must not start now: memory_low, review_backlog, max_workers (empty = go ahead)
+    """Why a worker of this kind must not start now: lead_handover, memory_low, review_backlog, max_workers (empty = go ahead)
     except_task_id: a task being dispatched again does not count as a worker that is still starting up
     """
     task_counts = ledger.status_counts(run)
     reasons = []
+    if lead_state.read_state(run):
+        reasons.append(GATE_LEAD_HANDOVER)
     if _is_memory_low(effective, kind):
         reasons.append(GATE_MEMORY_LOW)
     if _is_review_backlog_full(effective, task_counts):

@@ -32,8 +32,8 @@ REPLY_RULES = {
     KIND_ANSWER: "no reply needed",
     KIND_HANDOFF: "run lead take, send nothing back",
 }
-# Nobody replies to these: the receiver acts instead (verify, next order)
-NO_REPLY_KINDS = (KIND_REPORT, KIND_ANSWER)
+# Nobody replies to these: the receiver acts instead (verify, next order, lead take)
+NO_REPLY_KINDS = (KIND_REPORT, KIND_ANSWER, KIND_HANDOFF)
 # A shorter text with no status change since the last message on the task is an acknowledgement ("got it")
 MIN_TEXT_CHARACTERS_WITHOUT_STATUS_CHANGE = 20
 # Workers of these claim with the runtime's own agent id ($PASEO_AGENT_ID): the orchestra id already is the runtime's
@@ -260,6 +260,11 @@ def _with_header(message: _Message) -> str:
 def _body_of(text: str) -> str:
     """One line of at most BODY_MAX_CHARACTERS for the log and a decision"""
     return one_line(text, BODY_MAX_CHARACTERS)
+
+
+def log_notice(run: Path, sender_role: str, receiver_role: str, kind: str, text: str) -> Optional[str]:
+    """Log a notice that is not sent between sessions (the lead change notice for the user); the problem text when it could not be written"""
+    return _append_to_log(Path(run), _Message(sender_role, receiver_role, kind, None, text))
 
 
 def _append_to_log(run: Path, message: _Message) -> Optional[str]:

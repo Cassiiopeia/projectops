@@ -12,7 +12,10 @@ DEFAULTS = {
     # Share of the lead's profile kept away from workers (%); None = no reserve
     "reserve": {"lead": None},
     # succession: same-model | same-provider | allow-list; when_exhausted: wait | downgrade
+    # allow: provider:model entries, most preferred first (the allow-list policy and the downgrade order)
     "lead": {"succession": "same-model", "allow": [], "when_exhausted": "wait"},
+    # The lead hands over to a fresh session on its own profile once its context is this large: turns (lead steps) or transcript bytes
+    "refresh_after": {"turns": 300, "bytes": 2000000},
     # Hard cap on parallel workers; None = limited only by overlap, usage, memory and review backlog
     "max_workers": None,
     # Reported but unreviewed tasks that pause new dispatch

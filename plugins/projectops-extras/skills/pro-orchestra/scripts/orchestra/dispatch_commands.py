@@ -127,7 +127,7 @@ def _choose_placement(context: RunContext, kind: str, runtime: Runtime,
     provider = choice.model.partition(":")[0]
     if not runtime.can_run(provider):
         return Refusal("runtime_mismatch", {"reason": f"{runtime.name} cannot run {choice.model} (provider {provider})"})
-    pick_candidate = _pick_candidate(pick_answers.get(_model_name_of(choice)), choice.profile)
+    pick_candidate = usage.pick_candidate(pick_answers.get(_model_name_of(choice)), choice.profile)
     agent_name = runtime.agent_name_for(pick_candidate, choice.profile)
     if agent_name is None:
         return Refusal("no_runtime_profile", {"runtime": runtime.name, "profile": choice.profile})
@@ -152,12 +152,6 @@ def _candidates_for_runtime(runtime: Runtime, profiles: list, lead_profile: Opti
 
 def _model_name_of(choice: router.Choice) -> str:
     return choice.model.partition(":")[2]
-
-
-def _pick_candidate(pick_answer, profile_alias: str) -> dict:
-    candidates = pick_answer.get("candidates") if isinstance(pick_answer, dict) else None
-    return next((candidate for candidate in candidates or []
-                 if isinstance(candidate, dict) and candidate.get("alias") == profile_alias), {})
 
 
 def _lead_profile(run: Path) -> Optional[str]:

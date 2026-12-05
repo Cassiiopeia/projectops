@@ -241,6 +241,11 @@ def get_task(run: Path, task_id: str) -> Union[Task, Refusal]:
     return _read_tasks(run, find)
 
 
+def list_tasks(run: Path) -> list:
+    """Every task, oldest first (copies); read under the lock"""
+    return _read_tasks(run, copy.deepcopy)
+
+
 def dispatchable_task(run: Path, task_id: str, retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> Union[Task, Refusal]:
     """The task (a copy) when a worker could claim it now: status, dependencies, files in use; else why not
     Read under the lock; nothing is written

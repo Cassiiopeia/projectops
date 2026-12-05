@@ -9,7 +9,9 @@
     "lead": "lead: {session} ({profile})",
     "no_tasks": "tasks: none",
     "tasks": "tasks: {counts}",
-    "count_item": "{count} {status}"
+    "count_item": "{count} {status}",
+    "save_point": "handover: save point, waiting for a usage window (since {since})",
+    "awaiting_lead": "handover: waiting for {successor} to run lead take (since {since})"
   },
   "effective": {
     "summary": "{count} settings for {project}: {counts}.",
@@ -42,7 +44,8 @@
     "gate": {
       "memory_low": "free memory is below what this kind needs",
       "review_backlog": "reported tasks wait for the lead's review",
-      "max_workers": "the worker cap is reached"
+      "max_workers": "the worker cap is reached",
+      "lead_handover": "the lead is saving its state or handing the run over"
     }
   },
   "dispatch": {
@@ -63,6 +66,21 @@
     "listed_all": "{count} decisions:",
     "none_open": "No open decisions.",
     "none_all": "No decisions yet."
+  },
+  "succession": {
+    "continue": "The lead continues ({mode} mode): {reason}.",
+    "handoff": "Pass the lead to {successor} on {model}: {reason}.",
+    "refresh": "Refresh the lead on {successor}: {reason}.",
+    "manual_handoff": "Pass the lead to {successor}: {reason}. No runtime here can open a session, so open one yourself.",
+    "save_and_wait": "Save point: {reason}. Start no new worker, then run the wait.",
+    "downgrade": "No profile serves the lead's model with room, so the lead moves down to {model} on {successor}.",
+    "same_account": "the same account",
+    "usage_unavailable": "The handoff point was not checked: pro-usage-guard gave no answer ({detail}).",
+    "transcript_unreadable": "The transcript {transcript_path} could not be read ({problem}), so its size was not used.",
+    "old_lead_message": "The lead is now {session} ({profile}).",
+    "taken": "You are the lead of run {run_id} ({agent_id}, {profile}).",
+    "taken_over": "You are the lead of run {run_id} now ({agent_id}, {profile}); {previous} was the lead before.",
+    "handoff_written": "handoff.md written for run {run_id}: {handoff_path}."
   },
   "refusal": {
     "unknown_task": "No task {task_id} in this run.",

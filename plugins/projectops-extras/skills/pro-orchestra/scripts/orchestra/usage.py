@@ -125,6 +125,13 @@ def with_go_models(profiles: Sequence[ProfileUsage], pick_answers: dict) -> list
         for profile in profiles]
 
 
+def pick_candidate(pick_answer, profile_alias: str) -> dict:
+    """The candidate row of one profile in a pick answer (alias, headroom_percent, agents, ...); {} when it is not listed"""
+    candidates = pick_answer.get("candidates") if isinstance(pick_answer, dict) else None
+    return next((candidate for candidate in candidates or []
+                 if isinstance(candidate, dict) and candidate.get("alias") == profile_alias), {})
+
+
 # Running usage_cli
 
 def run_usage_cli(arguments: Sequence[str]) -> dict:

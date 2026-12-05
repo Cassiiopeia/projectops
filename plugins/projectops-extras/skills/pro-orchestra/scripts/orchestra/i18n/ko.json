@@ -9,7 +9,9 @@
     "lead": "리드: {session} ({profile})",
     "no_tasks": "작업: 없음",
     "tasks": "작업: {counts}",
-    "count_item": "{status} {count}"
+    "count_item": "{status} {count}",
+    "save_point": "인계: 저장 지점, 사용량 창이 풀리기를 기다리는 중 ({since}부터)",
+    "awaiting_lead": "인계: {successor}가 lead take를 실행하기를 기다리는 중 ({since}부터)"
   },
   "effective": {
     "summary": "{project}의 설정 {count}개: {counts}.",
@@ -42,7 +44,8 @@
     "gate": {
       "memory_low": "남은 메모리가 이 종류에 필요한 양보다 적습니다",
       "review_backlog": "보고된 작업이 리드의 검토를 기다립니다",
-      "max_workers": "작업자 수 상한에 도달했습니다"
+      "max_workers": "작업자 수 상한에 도달했습니다",
+      "lead_handover": "리드가 상태를 저장하거나 실행을 넘기는 중입니다"
     }
   },
   "dispatch": {
@@ -63,6 +66,21 @@
     "listed_all": "결정 {count}건:",
     "none_open": "열린 결정이 없습니다.",
     "none_all": "아직 결정이 없습니다."
+  },
+  "succession": {
+    "continue": "리드가 계속합니다 ({mode} 모드): {reason}.",
+    "handoff": "리드를 {successor}({model})로 넘기세요: {reason}.",
+    "refresh": "리드를 {successor}의 새 세션으로 바꾸세요: {reason}.",
+    "manual_handoff": "리드를 {successor}로 넘기세요: {reason}. 여기서는 세션을 열 런타임이 없으니 직접 새 세션을 여세요.",
+    "save_and_wait": "저장 지점: {reason}. 새 워커를 시작하지 말고 대기 명령을 실행하세요.",
+    "downgrade": "리드 모델을 쓸 수 있고 여유가 있는 프로필이 없어, 리드가 {successor}의 {model}로 내려갑니다.",
+    "same_account": "같은 계정",
+    "usage_unavailable": "인계 시점을 확인하지 못했습니다: pro-usage-guard가 답하지 않았습니다 ({detail}).",
+    "transcript_unreadable": "전사 파일 {transcript_path}을(를) 읽지 못해 크기를 쓰지 않았습니다 ({problem}).",
+    "old_lead_message": "리드가 이제 {session}({profile})입니다.",
+    "taken": "이제 실행 {run_id}의 리드입니다 ({agent_id}, {profile}).",
+    "taken_over": "이제 실행 {run_id}의 리드입니다 ({agent_id}, {profile}). 이전 리드는 {previous}였습니다.",
+    "handoff_written": "실행 {run_id}의 handoff.md를 썼습니다: {handoff_path}."
   },
   "refusal": {
     "unknown_task": "이 실행에 작업 {task_id}가 없습니다.",

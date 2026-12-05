@@ -4,6 +4,7 @@ Nothing here takes the ledger lock (ledger.claim holds it while it binds a sessi
 """
 from __future__ import annotations
 
+import copy
 import dataclasses
 from dataclasses import dataclass
 from pathlib import Path
@@ -72,6 +73,8 @@ def set_role(run: Path, role: str, agent_id: str, runtime: Optional[str], profil
         agent.update({"role": role, "runtime": runtime, "profile": profile})
         if session_id is not None:
             agent["session_id"] = session_id
+            # An agent that moved to a new session keeps that one session in every other role it holds
+            _follow_in_role_pointers(roles, agent_id, session_id)
         roles[role] = {"agent_id": agent_id, "session_id": agent["session_id"], "runtime": runtime, "profile": profile,
                        "since": previous.get("since") if is_same_holder else now, "history": history}
         return _ref_of(agent_id, agent)
@@ -177,6 +180,11 @@ def agent_by_id(run: Path, agent_id: str) -> Optional[AgentRef]:
     return _read_roster(run, look_up)
 
 
+def snapshot(run: Path) -> dict:
+    """{roles, agents} as stored, deep copies read under the lock (a handoff lists them whole)"""
+    return _read_roster(run, lambda roles, agents: {"roles": copy.deepcopy(roles), "agents": copy.deepcopy(agents)})
+
+
 def children_of(run: Path, agent_id: str) -> list:
     """Agents registered directly under agent_id, in registration order (each as an AgentRef dict)"""
     def collect(roles: dict, agents: dict) -> list:
@@ -250,8 +258,8 @@ def _history_of(holder: Optional[dict]) -> list:
 
 
 def _history_entry(holder: dict, until: str) -> dict:
-    return {"agent_id": holder.get("agent_id"), "session_id": holder.get("session_id"), "profile": holder.get("profile"),
-            "until": until}
+    return {"agent_id": holder.get("agent_id"), "session_id": holder.get("session_id"), "runtime": holder.get("runtime"),
+            "profile": holder.get("profile"), "until": until}
 
 
 def _take_role_from_agent(agents: dict, agent_id: Optional[str], role: str) -> None:
