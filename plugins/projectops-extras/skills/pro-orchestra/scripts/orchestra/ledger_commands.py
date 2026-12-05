@@ -4,15 +4,12 @@ Each runs against the current run (or --run) and returns the JSON payload; the l
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
-from typing import Optional, Union
+from typing import Union
 
 from . import ledger
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
-
-# Largest text file a summary or a reason may be read from (a result belongs in a file of its own, not in the ledger)
-MAX_TEXT_FILE_BYTES = 64 * 1024
+from .text_input import text_or_file
 
 # fail > next step for each advice
 FAIL_NEXT_STEPS = {
@@ -59,7 +56,7 @@ def cmd_heartbeat(args) -> dict:
 
 def cmd_report(args) -> dict:
     def execute(context: RunContext) -> dict:
-        summary = _text_or_file(args.summary, args.summary_file)
+        summary = text_or_file(args.summary, args.summary_file)
         if isinstance(summary, Refusal):
             return refusal_answer(context, summary)
         outcome = ledger.report(context.run, args.task_id, summary, args.path or [], args.agent_id)
@@ -80,7 +77,7 @@ def cmd_verify(args) -> dict:
 def cmd_fail(args) -> dict:
     """Record a failed attempt and answer with the retry advice"""
     def execute(context: RunContext) -> dict:
-        reason = _text_or_file(args.reason, args.reason_file)
+        reason = text_or_file(args.reason, args.reason_file)
         if isinstance(reason, Refusal):
             return refusal_answer(context, reason)
         advice = ledger.fail(context.run, args.task_id, reason, context.retry_policy(), args.agent_id)
@@ -94,24 +91,6 @@ def cmd_fail(args) -> dict:
                 "next": FAIL_NEXT_STEPS[action]}
 
     return in_run(args, execute)
-
-
-# Text from a flag or a file
-
-def _text_or_file(text: Optional[str], file_path: Optional[str]) -> Union[str, Refusal]:
-    """The flag's text, or the content of the file (so shell characters in the text never reach a shell)"""
-    if file_path is None:
-        return text
-    path = Path(file_path).expanduser()
-    try:
-        if path.stat().st_size > MAX_TEXT_FILE_BYTES:
-            return Refusal("bad_text_file", {"file": str(path), "problem": f"larger than {MAX_TEXT_FILE_BYTES // 1024} KB"})
-        content = path.read_text(encoding="utf-8-sig", errors="replace").strip()
-    except OSError as error:
-        return Refusal("bad_text_file", {"file": str(path), "problem": error.strerror or type(error).__name__})
-    if not content:
-        return Refusal("bad_text_file", {"file": str(path), "problem": "empty"})
-    return content
 
 
 # Answers

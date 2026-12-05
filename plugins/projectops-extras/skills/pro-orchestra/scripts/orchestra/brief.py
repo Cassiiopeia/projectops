@@ -106,8 +106,9 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         f"8. Never run these commands: {forbidden_text}.",
         f"9. A job with several items or over about 10 minutes: save each item's result under {checkpoint_place} "
         "as you go, and resume from the last saved item if you are restarted.",
-        "10. Messages go only to the lead, each with a kind: order (lead to you: answer with one report or one question), "
-        "question (you to lead: one answer comes back), report and answer (nothing comes back).",
+        f"10. Messages go only to the lead, through ORCH send --run {run_id} --from {role} --to lead --kind <kind> "
+        f"--task {task_id} --text-file <file> (then make the call it returns). Kinds: order (lead to you: answer with one "
+        "report or one question), question (you to lead: one answer comes back), report and answer (nothing comes back).",
         '11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.',
     ]
 

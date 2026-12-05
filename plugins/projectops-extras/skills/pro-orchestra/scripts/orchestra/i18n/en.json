@@ -50,6 +50,20 @@
     "started_on_lead_account": "Task {task_id} ({kind}): start a {runtime} worker with {model} on the lead's account; its brief is in {brief_path}.",
     "forbid_ignored": "Setting forbid is ignored in part: {problem}."
   },
+  "message": {
+    "ready": "{kind} for {task_id} ({sender} > {receiver}) is ready: make the call to send it on {runtime}.",
+    "ready_without_task": "{kind} ({sender} > {receiver}) is ready: make the call to send it on {runtime}.",
+    "runtime_ref_hint": "No runtime id is recorded for {agent_id}, so the call uses the orchestra id. If the runtime knows this agent by another id (the one its own tool returned), put that id in the call; agent register --runtime-ref saves it.",
+    "log_failed": "The message log could not be written ({problem}); the message itself is counted."
+  },
+  "decision": {
+    "added": "Decision {decision_id} opened: {question}",
+    "answered": "Decision {decision_id} answered.",
+    "listed_open": "{count} open decisions:",
+    "listed_all": "{count} decisions:",
+    "none_open": "No open decisions.",
+    "none_all": "No decisions yet."
+  },
   "refusal": {
     "unknown_task": "No task {task_id} in this run.",
     "unknown_kind": "Unknown kind '{kind}'. Kinds: {kinds}.",
@@ -83,7 +97,7 @@
     "bad_child": "A child needs an id and a kind.",
     "bad_transcript": "The transcript must be a file path.",
     "bad_lease_until": "lease_until must be an ISO 8601 time with its zone (got {lease_until}).",
-    "bad_agent_field": "Role, runtime and profile must be text ({fields}).",
+    "bad_agent_field": "Role, runtime, runtime_ref and profile must be text ({fields}).",
     "no_usable_profile": "No usable profile for {kind} (tier {tier} and above): {skipped}.",
     "usage_guard_missing": "pro-usage-guard was not found, so no profile can be chosen ({detail}).",
     "usage_guard_failed": "pro-usage-guard gave no usable answer: {detail}.",
@@ -92,6 +106,20 @@
     "runtime_unavailable": "No runtime can start this worker: {reason}.",
     "runtime_mismatch": "This runtime cannot start this worker: {reason}.",
     "no_runtime_profile": "Runtime {runtime} has no agent for the profile {profile} (usage-guard maps none).",
-    "bad_text_file": "The file {file} cannot be used as text: {problem}."
+    "bad_text_file": "The file {file} cannot be used as text: {problem}.",
+    "ack_not_sent": "Not sent: this is an acknowledgement ({problem}). Never send 'got it'; act instead.",
+    "bad_message_kind": "Unknown message kind '{kind}'. Kinds: {kinds}.",
+    "bad_text": "A message needs text.",
+    "send_to_self": "{role} cannot send a message to itself.",
+    "worker_to_worker": "{sender} cannot message {receiver}: workers talk only to the lead.",
+    "wrong_direction": "Message kind {kind} does not go from {sender} to {receiver}: orders and answers go lead > worker, reports and questions go worker > lead.",
+    "task_required": "A message of kind {kind} needs --task; only a handoff may go without one.",
+    "receiver_has_no_runtime": "No runtime is recorded for {agent_id}, so the send call cannot be built.",
+    "no_reply_expected": "Not sent: a message of kind {answering_kind} on {task_id} gets no reply. Act on it instead (verify, fail, next order).",
+    "loop_guard": "{task_id} had {messages} messages without a status change. Sending stops; decision {decision_id} asks the user.",
+    "bad_question": "A decision needs a question.",
+    "unknown_decision": "No decision {decision_id} in this run.",
+    "decision_answered": "Decision {decision_id} is already answered.",
+    "bad_decision_text": "An answer needs text."
   }
 }

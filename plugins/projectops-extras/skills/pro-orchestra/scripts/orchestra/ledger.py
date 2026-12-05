@@ -232,6 +232,15 @@ def record_route_reason(run: Path, task_id: str, reason: str,
 
 # Reading
 
+def get_task(run: Path, task_id: str) -> Union[Task, Refusal]:
+    """A copy of the task, or unknown_task; read under the lock"""
+    def find(tasks: list) -> Union[Task, Refusal]:
+        task = next((candidate for candidate in tasks if candidate.get("id") == task_id), None)
+        return Refusal("unknown_task", {"task_id": task_id}) if task is None else copy.deepcopy(task)
+
+    return _read_tasks(run, find)
+
+
 def dispatchable_task(run: Path, task_id: str, retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> Union[Task, Refusal]:
     """The task (a copy) when a worker could claim it now: status, dependencies, files in use; else why not
     Read under the lock; nothing is written

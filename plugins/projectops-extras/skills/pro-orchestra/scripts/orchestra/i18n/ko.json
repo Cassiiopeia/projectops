@@ -50,6 +50,20 @@
     "started_on_lead_account": "작업 {task_id} ({kind}): 리드 계정에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
     "forbid_ignored": "forbid 설정을 일부 무시했습니다: {problem}."
   },
+  "message": {
+    "ready": "{task_id}의 {kind} 메시지({sender} > {receiver})가 준비됐습니다. {runtime}로 보내려면 call을 실행하세요.",
+    "ready_without_task": "{kind} 메시지({sender} > {receiver})가 준비됐습니다. {runtime}로 보내려면 call을 실행하세요.",
+    "runtime_ref_hint": "{agent_id}의 런타임 ID가 기록돼 있지 않아 call에 orchestra ID를 썼습니다. 런타임이 이 에이전트를 다른 ID(자기 도구가 돌려준 ID)로 안다면 call에 그 ID를 넣으세요. agent register --runtime-ref 로 저장할 수 있습니다.",
+    "log_failed": "메시지 로그를 쓰지 못했습니다 ({problem}). 메시지 자체는 집계됐습니다."
+  },
+  "decision": {
+    "added": "결정 {decision_id}을(를) 열었습니다: {question}",
+    "answered": "결정 {decision_id}에 답을 기록했습니다.",
+    "listed_open": "열린 결정 {count}건:",
+    "listed_all": "결정 {count}건:",
+    "none_open": "열린 결정이 없습니다.",
+    "none_all": "아직 결정이 없습니다."
+  },
   "refusal": {
     "unknown_task": "이 실행에 작업 {task_id}가 없습니다.",
     "unknown_kind": "알 수 없는 종류 '{kind}'입니다. 종류: {kinds}.",
@@ -83,7 +97,7 @@
     "bad_child": "하위 에이전트에는 id와 종류가 필요합니다.",
     "bad_transcript": "대화 기록은 파일 경로여야 합니다.",
     "bad_lease_until": "lease_until은 시간대가 있는 ISO 8601 시각이어야 합니다 (받은 값: {lease_until}).",
-    "bad_agent_field": "역할, 런타임, 프로필은 문자열이어야 합니다 ({fields}).",
+    "bad_agent_field": "역할, 런타임, 런타임 ID, 프로필은 문자열이어야 합니다 ({fields}).",
     "no_usable_profile": "{kind}에 쓸 수 있는 프로필이 없습니다 (등급 {tier} 이상): {skipped}.",
     "usage_guard_missing": "pro-usage-guard를 찾지 못해 프로필을 고를 수 없습니다 ({detail}).",
     "usage_guard_failed": "pro-usage-guard가 쓸 수 있는 답을 주지 않았습니다: {detail}.",
@@ -92,6 +106,20 @@
     "runtime_unavailable": "이 작업자를 시작할 수 있는 런타임이 없습니다: {reason}.",
     "runtime_mismatch": "이 런타임으로는 이 작업자를 시작할 수 없습니다: {reason}.",
     "no_runtime_profile": "런타임 {runtime}에 프로필 {profile}에 해당하는 에이전트가 없습니다 (usage-guard가 연결한 것이 없음).",
-    "bad_text_file": "파일 {file}을(를) 텍스트로 쓸 수 없습니다: {problem}."
+    "bad_text_file": "파일 {file}을(를) 텍스트로 쓸 수 없습니다: {problem}.",
+    "ack_not_sent": "보내지 않았습니다: 확인 응답입니다 ({problem}). '알겠습니다'는 보내지 말고 바로 행동하세요.",
+    "bad_message_kind": "알 수 없는 메시지 종류 '{kind}'입니다. 종류: {kinds}.",
+    "bad_text": "메시지에는 본문이 필요합니다.",
+    "send_to_self": "{role}은(는) 자기 자신에게 메시지를 보낼 수 없습니다.",
+    "worker_to_worker": "{sender}은(는) {receiver}에게 메시지를 보낼 수 없습니다. 워커는 리드하고만 이야기합니다.",
+    "wrong_direction": "{kind}은(는) {sender}에서 {receiver}로 보내지 않습니다. order와 answer는 리드 > 워커, report와 question은 워커 > 리드입니다.",
+    "task_required": "{kind} 메시지에는 --task가 필요합니다. handoff만 작업 없이 보낼 수 있습니다.",
+    "receiver_has_no_runtime": "{agent_id}의 런타임이 기록돼 있지 않아 전송 call을 만들 수 없습니다.",
+    "no_reply_expected": "보내지 않았습니다: {task_id}의 {answering_kind}에는 답장하지 않습니다. 검증, 실패 처리, 다음 order 같은 행동으로 대신하세요.",
+    "loop_guard": "{task_id}에서 상태 변화 없이 메시지가 {messages}건 오갔습니다. 전송을 멈추고 결정 {decision_id}로 사용자에게 묻습니다.",
+    "bad_question": "결정에는 질문이 필요합니다.",
+    "unknown_decision": "이 실행에 결정 {decision_id}이(가) 없습니다.",
+    "decision_answered": "결정 {decision_id}에는 이미 답이 있습니다.",
+    "bad_decision_text": "답에는 본문이 필요합니다."
   }
 }

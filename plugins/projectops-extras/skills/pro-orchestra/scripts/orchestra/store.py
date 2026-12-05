@@ -66,6 +66,11 @@ def run_dir(key: str, run_id: str) -> Path:
     return project_dir(key) / RUNS_FOLDER_NAME / _checked_name(run_id, "run id")
 
 
+def project_key_of(run: Path) -> str:
+    """Project key of a run folder (the folder run_dir returns)"""
+    return Path(run).parent.parent.name
+
+
 def _checked_name(name: str, what: str) -> str:
     if not _is_plain_folder_name(name):
         raise ValueError(f"{what} is not a plain folder name: {name!r}")
@@ -148,6 +153,11 @@ def read_json(path: Path, default: dict) -> dict:
 
 
 def write_json(path: Path, data: dict, file_mode: Optional[int] = None) -> None:
+    """The object as indented UTF-8 JSON, written the way write_text writes"""
+    write_text(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n", file_mode)
+
+
+def write_text(path: Path, text: str, file_mode: Optional[int] = None) -> None:
     """Temp file in the same folder > flush to disk > os.replace; a crash leaves the old file whole (temp removed on failure)
     file_mode (e.g. 0o600) is set on the temp file before the replace, so the final file is never readable wider than that
     """
@@ -158,8 +168,7 @@ def write_json(path: Path, data: dict, file_mode: Optional[int] = None) -> None:
     opener = None if file_mode is None else (lambda name, flags: os.open(name, flags, file_mode))
     try:
         with open(temporary, "w", encoding="utf-8", newline="\n", opener=opener) as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
+            handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
         if file_mode is not None:

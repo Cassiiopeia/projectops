@@ -1,0 +1,150 @@
+"""Decisions for the user: questions the lead cannot settle, who waits for them, the answers
+decisions.json is the source of truth; decisions.md (for people) is rendered from it on every change
+Every change and every read runs under the decisions.json lock
+"""
+from __future__ import annotations
+
+import copy
+import re
+from pathlib import Path
+from typing import Callable, Optional, Union
+
+from . import store
+from .leases import now_text
+from .refusal import Refusal
+
+JSON_FILE_NAME = "decisions.json"
+MARKDOWN_FILE_NAME = "decisions.md"
+STATUS_OPEN = "open"
+STATUS_ANSWERED = "answered"
+# Decision ids are d1, d2, ...; the number never repeats
+DECISION_ID_PATTERN = re.compile(r"d(\d+)")
+# Section title in decisions.md for a decision that belongs to no task
+NO_TASK_LABEL = "run"
+MARKDOWN_HEADER = (
+    "# Decisions\n\n"
+    "Questions for the user, oldest first. Generated from decisions.json on every change: do not edit by hand.\n"
+)
+
+
+# Changing decisions
+
+def add(run: Path, task_id: Optional[str], question: str, context: str) -> str:
+    """New open decision d<N> (task_id None: about the whole run); an open one with the same task and question is reused
+    A blank question is a programming error here: the commands check it first and refuse
+    """
+    if not isinstance(question, str) or not question.strip():
+        raise ValueError("a decision needs a question")
+
+    def append_decision(decisions: list) -> str:
+        same_open_question = next((entry for entry in decisions if entry.get("status") == STATUS_OPEN
+                                   and entry.get("task_id") == task_id and entry.get("question") == question), None)
+        if same_open_question is not None:
+            return same_open_question["id"]
+        decision_id = _next_decision_id(decisions)
+        decisions.append({"id": decision_id, "task_id": task_id, "question": question, "context": context or "",
+                          "status": STATUS_OPEN, "answer": None, "created_at": now_text(), "answered_at": None})
+        return decision_id
+
+    return _change_decisions(run, append_decision)
+
+
+def answer(run: Path, decision_id: str, text: str) -> Union[dict, Refusal]:
+    """Open > answered with the user's text; the decision is returned. An answered decision stays as it was"""
+    if not isinstance(text, str) or not text.strip():
+        return Refusal("bad_decision_text")
+
+    def record_answer(decisions: list) -> Union[dict, Refusal]:
+        decision = next((entry for entry in decisions if entry.get("id") == decision_id), None)
+        if decision is None:
+            return Refusal("unknown_decision", {"decision_id": decision_id})
+        if decision.get("status") == STATUS_ANSWERED:
+            return Refusal("decision_answered", {"decision_id": decision_id})
+        decision.update({"status": STATUS_ANSWERED, "answer": text.strip(), "answered_at": now_text()})
+        return copy.deepcopy(decision)
+
+    return _change_decisions(run, record_answer)
+
+
+# Reading
+
+def find(run: Path, decision_id: str) -> Optional[dict]:
+    """A copy of the decision, or None"""
+    return next((entry for entry in list_all_decisions(run) if entry.get("id") == decision_id), None)
+
+
+def list_open_decisions(run: Path) -> list:
+    """Decisions still waiting for the user, oldest first (copies)"""
+    return [entry for entry in list_all_decisions(run) if entry.get("status") == STATUS_OPEN]
+
+
+def list_all_decisions(run: Path) -> list:
+    """Every decision, oldest first (copies); read under the lock"""
+    return copy.deepcopy(_read_decisions(run))
+
+
+# Rendering decisions.md
+
+def _render_markdown(decisions: list) -> str:
+    open_entries = [entry for entry in decisions if entry.get("status") == STATUS_OPEN]
+    answered_entries = [entry for entry in decisions if entry.get("status") == STATUS_ANSWERED]
+    sections = [MARKDOWN_HEADER, "## Open\n", *_render_entries(open_entries), "## Answered\n", *_render_entries(answered_entries)]
+    return "\n".join(sections).rstrip("\n") + "\n"
+
+
+def _render_entries(entries: list) -> list:
+    if not entries:
+        return ["None.\n"]
+    return [_render_entry(entry) for entry in entries]
+
+
+def _render_entry(entry: dict) -> str:
+    lines = [f"### {entry['id']} - {entry.get('task_id') or NO_TASK_LABEL}",
+             f"Question: {_indented(entry.get('question'))}",
+             f"Asked: {entry.get('created_at')}"]
+    if entry.get("context"):
+        lines.append(f"Context: {_indented(entry['context'])}")
+    if entry.get("status") == STATUS_ANSWERED:
+        lines += [f"Answer: {_indented(entry.get('answer'))}", f"Answered: {entry.get('answered_at')}"]
+    return "\n".join(lines) + "\n"
+
+
+def _indented(text) -> str:
+    """Continuation lines are indented so text from a caller can never start a heading of its own"""
+    return str(text or "").strip().replace("\n", "\n  ")
+
+
+# File access under the lock
+
+def _change_decisions(run: Path, change: Callable[[list], object]) -> object:
+    """Lock > read > change(decisions) > write json and md; a Refusal from change leaves both files untouched"""
+    json_path = Path(run) / JSON_FILE_NAME
+    with store.locked(json_path):
+        saved = store.read_json(json_path, {})
+        decisions = _decisions_of(saved, json_path)
+        outcome = change(decisions)
+        if not isinstance(outcome, Refusal):
+            store.write_json(json_path, saved)
+            store.write_text(Path(run) / MARKDOWN_FILE_NAME, _render_markdown(decisions))
+        return outcome
+
+
+def _read_decisions(run: Path) -> list:
+    json_path = Path(run) / JSON_FILE_NAME
+    return _decisions_of(store.read_json_locked(json_path, {}), json_path)
+
+
+def _decisions_of(saved: dict, json_path: Path) -> list:
+    decisions = saved.setdefault("decisions", [])
+    if not isinstance(decisions, list) or not all(isinstance(entry, dict) for entry in decisions):
+        raise store.StoreError(f"{json_path} does not hold a list of decision objects under 'decisions'")
+    return decisions
+
+
+def _next_decision_id(decisions: list) -> str:
+    highest_number = 0
+    for entry in decisions:
+        match = DECISION_ID_PATTERN.fullmatch(str(entry.get("id", "")))
+        if match:
+            highest_number = max(highest_number, int(match.group(1)))
+    return f"d{highest_number + 1}"

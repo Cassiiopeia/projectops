@@ -37,6 +37,8 @@ class AgentRef:
     transcript: Optional[str] = None
     lease_until: Optional[str] = None
     registered: Optional[str] = None
+    # The id the runtime's own tool returned (the Agent tool id of an in-process worker); the entry holds it only once recorded
+    runtime_ref: Optional[str] = None
 
     def to_dict(self) -> dict:
         return dataclasses.asdict(self)
@@ -156,7 +158,7 @@ def register_child(run: Path, parent_session_or_agent: str, child: dict) -> Unio
                 return conflict
         entry = _agent_entry(agents, child_id)
         entry.update({"parent": parent_id, "kind": child["kind"]})
-        for key in ("role", "runtime", "profile", "session_id", "transcript", "lease_until"):
+        for key in ("role", "runtime", "profile", "session_id", "transcript", "lease_until", "runtime_ref"):
             if child.get(key) is not None:
                 entry[key] = child[key]
         if child.get("session_id") is not None:
@@ -164,6 +166,15 @@ def register_child(run: Path, parent_session_or_agent: str, child: dict) -> Unio
         return _ref_of(child_id, entry)
 
     return _change_roster(run, attach)
+
+
+def agent_by_id(run: Path, agent_id: str) -> Optional[AgentRef]:
+    """The roster entry of an agent id, or None"""
+    def look_up(roles: dict, agents: dict) -> Optional[AgentRef]:
+        entry = agents.get(agent_id)
+        return None if entry is None else _ref_of(agent_id, entry)
+
+    return _read_roster(run, look_up)
 
 
 def children_of(run: Path, agent_id: str) -> list:
@@ -276,7 +287,7 @@ def _optional_text_refusal(value, code: str) -> Optional[Refusal]:
 
 
 def _details_refusal(**fields) -> Optional[Refusal]:
-    """role, runtime and profile are text or absent"""
+    """role, runtime, profile and runtime_ref are text or absent"""
     bad = sorted(name for name, value in fields.items() if value is not None and not isinstance(value, str))
     return Refusal("bad_agent_field", {"fields": bad}) if bad else None
 
@@ -293,7 +304,7 @@ def _child_refusal(child) -> Optional[Refusal]:
             or (None if transcript is None or isinstance(transcript, str) else Refusal("bad_transcript"))
             or (None if lease_until is None or is_timestamp_with_zone(lease_until)
                 else Refusal("bad_lease_until", {"lease_until": str(lease_until)}))
-            or _details_refusal(**{key: child.get(key) for key in DETAIL_KEYS}))
+            or _details_refusal(**{key: child.get(key) for key in DETAIL_KEYS + ("runtime_ref",)}))
 
 
 # File access under the lock
