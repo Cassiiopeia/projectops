@@ -68,13 +68,17 @@ def build_response(payload: dict) -> dict | None:
     caller = roster.resolve_session(run, session_id, LOCK_TIMEOUT_SECONDS)
     if caller is None:
         return None
-    is_worker = caller.role != LEAD_ROLE_NAME
+    # A sub-agent's call carries its parent's session id: agent_id / agent_type, when the input has them, mark it as made
+    # inside a sub-agent; without them a sub-agent is indistinguishable from its session's agent (the lead's own workers too)
+    subagent_id = text_field(payload, "agent_id")
+    is_worker = caller.role != LEAD_ROLE_NAME or bool(subagent_id or text_field(payload, "agent_type"))
     if tool_name == PASEO_CREATE_TOOL:
         return deny_worker_session(project_info) if is_worker else None
     # The lead's own Agent workers are recorded by dispatch and their claim; only a worker's sub-agents are new
     if tool_name == AGENT_TOOL and not is_worker:
         return None
-    record_child_in_roster(project_info, run, caller.agent_id, payload, tool_input)
+    # Recorded before the call runs: a call denied later by another hook leaves a child that never started (accepted)
+    record_child_in_roster(run, caller.agent_id, subagent_id, payload, tool_input)
     return None
 
 
@@ -88,21 +92,29 @@ def deny_worker_session(project_info) -> dict | None:
                 "or use the in-process Agent tool")
 
 
-def record_child_in_roster(project_info, run: Path, parent_agent_id: str, payload: dict, tool_input: dict) -> None:
-    """Sub-agent (Agent tool) or job (background Bash) under the calling agent, with a lease; the id comes from the tool call"""
-    from orchestra import config, leases, roster
+def record_child_in_roster(run: Path, session_agent_id: str, subagent_id: str, payload: dict, tool_input: dict) -> None:
+    """Sub-agent (Agent tool) or job (background Bash) under the calling agent; the id comes from the tool call
+    No lease: nothing renews it, so the reaper never asks about it; it ends when its parent does
+    The caller is the orchestra agent whose runtime_ref is subagent_id when there is one, else the session's agent
+    """
+    from orchestra import roster
     from orchestra.runtimes import claude_code
 
+    matched = roster.agent_by_runtime_ref(run, subagent_id, LOCK_TIMEOUT_SECONDS) if subagent_id else None
+    parent_agent_id = matched.agent_id if matched else session_agent_id
     call_id = str(payload.get("tool_use_id") or "").strip() or uuid.uuid4().hex[:12]
-    lease_until = leases.lease_end_text(config.load(project_info).get("lease_minutes"))
     if payload.get("tool_name") == AGENT_TOOL:
         child = {"id": f"subagent-{call_id}", "kind": roster.KIND_SUBAGENT, "runtime": claude_code.RUNTIME.name,
-                 "label": one_line_label(tool_input.get("description") or tool_input.get("prompt")),
-                 "lease_until": lease_until}
+                 "label": one_line_label(tool_input.get("description") or tool_input.get("prompt"))}
     else:
-        child = {"id": f"job-{call_id}", "kind": roster.KIND_JOB, "label": one_line_label(tool_input.get("command")),
-                 "lease_until": lease_until}
+        child = {"id": f"job-{call_id}", "kind": roster.KIND_JOB, "label": one_line_label(tool_input.get("command"))}
     roster.register_child(run, parent_agent_id, child, LOCK_TIMEOUT_SECONDS)
+
+
+def text_field(payload: dict, key: str) -> str:
+    """A payload field as trimmed text; empty when it is missing or not text (the input is not trusted to be well formed)"""
+    value = payload.get(key)
+    return value.strip() if isinstance(value, str) else ""
 
 
 def one_line_label(value) -> str | None:

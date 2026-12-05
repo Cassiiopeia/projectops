@@ -62,7 +62,8 @@ def _applied_answer(context: RunContext, results: list) -> dict:
     # A row may stand for several (the capped skipped row carries a count)
     counts = {action: sum(row.get("count", 1) for row in results if row["action"] == action)
               for action in (reaper.ACTION_INTERRUPTED, reaper.ACTION_RENEWED, orphans.ACTION_ADOPTED,
-                             orphans.ACTION_STOP_ORPHAN, orphans.ACTION_KEPT_ORPHAN, reaper.ACTION_SKIPPED)}
+                             orphans.ACTION_STOP_ORPHAN, orphans.ACTION_KEPT_ORPHAN, orphans.ACTION_ENDED_WITH_PARENT,
+                             reaper.ACTION_SKIPPED)}
     answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "phase": "apply",
               "results": results, "counts": counts}
     warnings = [texts.text(f"reap.orphan_kept_{row['reason']}", agent_id=row["agent_id"], parent=row["parent"])

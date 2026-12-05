@@ -196,6 +196,17 @@ def agent_by_id(run: Path, agent_id: str) -> Optional[AgentRef]:
     return _read_roster(run, look_up)
 
 
+def agent_by_runtime_ref(run: Path, runtime_ref: str, lock_timeout_seconds: Optional[float] = None) -> Optional[AgentRef]:
+    """The agent recorded with this runtime id (the id the runtime's own tool returned), or None
+    lock_timeout_seconds: see resolve_session
+    """
+    def look_up(roles: dict, agents: dict) -> Optional[AgentRef]:
+        agent_id = next((known_id for known_id, entry in agents.items() if entry.get("runtime_ref") == runtime_ref), None)
+        return None if agent_id is None else _ref_of(agent_id, agents[agent_id])
+
+    return _read_roster(run, look_up, lock_timeout_seconds)
+
+
 def snapshot(run: Path) -> dict:
     """{roles, agents} as stored, deep copies read under the lock (a handoff lists them whole)"""
     return _read_roster(run, lambda roles, agents: {"roles": copy.deepcopy(roles), "agents": copy.deepcopy(agents)})
