@@ -171,6 +171,12 @@ def write_json(path: Path, data: dict, file_mode: Optional[int] = None) -> None:
         raise
 
 
+def read_json_locked(path: Path, default: dict, timeout_seconds: Optional[float] = None) -> dict:
+    """read_json under the file's own lock, so a writer never replaces the file while it is read (Windows refuses that)"""
+    with locked(path, timeout_seconds):
+        return read_json(path, default)
+
+
 def _replace_with_retry(temporary: Path, path: Path) -> None:
     """os.replace, tried again briefly on PermissionError (a reader holds the target open on Windows)"""
     for attempt_number in range(1, REPLACE_ATTEMPTS + 1):

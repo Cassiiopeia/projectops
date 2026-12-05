@@ -96,8 +96,9 @@ def cmd_status(args) -> dict:
                 "next": 'orchestra_cli.py init --goal "<what this run should achieve>"'}
     run = store.run_dir(project_info.key, run_id)
     run_meta = store.read_json(run / store.RUN_FILE_NAME, {})
-    ledger = store.read_json(run / store.LEDGER_FILE_NAME, store.new_ledger())
-    roster = store.read_json(run / store.ROSTER_FILE_NAME, store.new_roster())
+    # run.json never changes after init; ledger and roster change under their locks, so they are read under them too
+    ledger = store.read_json_locked(run / store.LEDGER_FILE_NAME, store.new_ledger())
+    roster = store.read_json_locked(run / store.ROSTER_FILE_NAME, store.new_roster())
 
     saved_tasks = ledger.get("tasks") if isinstance(ledger.get("tasks"), list) else []
     saved_roles = roster.get("roles") if isinstance(roster.get("roles"), dict) else {}

@@ -308,10 +308,9 @@ def _change_tasks(run: Path, change: Callable[[list], object]) -> object:
 
 
 def _read_tasks(run: Path, read: Callable[[list], object]) -> object:
-    """Lock > read > read(tasks); the file is not written"""
+    """Read under the lock > read(tasks); the file is not written"""
     ledger_path = Path(run) / store.LEDGER_FILE_NAME
-    with store.locked(ledger_path):
-        return read(_tasks_of(store.read_json(ledger_path, store.new_ledger()), ledger_path))
+    return read(_tasks_of(store.read_json_locked(ledger_path, store.new_ledger()), ledger_path))
 
 
 def _change_one_task(run: Path, task_id: str, change: Callable[[Task, list], Optional[Refusal]]) -> Union[Task, Refusal]:
