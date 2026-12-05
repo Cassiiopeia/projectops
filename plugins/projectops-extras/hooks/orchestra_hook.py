@@ -68,10 +68,11 @@ def build_response(payload: dict) -> dict | None:
     caller = roster.resolve_session(run, session_id, LOCK_TIMEOUT_SECONDS)
     if caller is None:
         return None
-    # A sub-agent's call carries its parent's session id: agent_id / agent_type, when the input has them, mark it as made
-    # inside a sub-agent; without them a sub-agent is indistinguishable from its session's agent (the lead's own workers too)
+    # A sub-agent's call carries its parent's session id: agent_id, when the input has it, marks the call as made inside a
+    # sub-agent; without it a sub-agent is indistinguishable from its session's agent (agent_type is not used: a lead
+    # started with --agent may carry it)
     subagent_id = text_field(payload, "agent_id")
-    is_worker = caller.role != LEAD_ROLE_NAME or bool(subagent_id or text_field(payload, "agent_type"))
+    is_worker = caller.role != LEAD_ROLE_NAME or bool(subagent_id)
     if tool_name == PASEO_CREATE_TOOL:
         return deny_worker_session(project_info) if is_worker else None
     # The lead's own Agent workers are recorded by dispatch and their claim; only a worker's sub-agents are new
