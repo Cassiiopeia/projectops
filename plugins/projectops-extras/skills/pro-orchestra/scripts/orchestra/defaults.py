@@ -29,6 +29,8 @@ DEFAULTS = {
     "lease_minutes": 15,
     # Workers may open separate agent sessions (otherwise only the lead does)
     "allow_worker_sessions": False,
+    # Commands no worker may run, listed in every worker brief (e.g. "device release --all")
+    "forbid": [],
     # Task kind > model tier
     "kinds": {
         "design": "top",

@@ -44,6 +44,9 @@
       "max_workers": "the worker cap is reached"
     }
   },
+  "dispatch": {
+    "started": "Task {task_id} ({kind}): start a {runtime} worker on {profile} with {model}; its brief is in {brief_path}."
+  },
   "refusal": {
     "unknown_task": "No task {task_id} in this run.",
     "unknown_kind": "Unknown kind '{kind}'. Kinds: {kinds}.",
@@ -81,6 +84,10 @@
     "no_usable_profile": "No usable profile for {kind} (tier {tier} and above): {skipped}.",
     "usage_guard_missing": "pro-usage-guard was not found, so no profile can be chosen ({detail}).",
     "usage_guard_failed": "pro-usage-guard gave no usable answer: {detail}.",
-    "unknown_tier": "Kind {kind} maps to the tier '{tier}'; the tiers are {tiers}."
+    "unknown_tier": "Kind {kind} maps to the tier '{tier}'; the tiers are {tiers}.",
+    "unknown_runtime": "Unknown runtime '{runtime}'. Runtimes: {runtimes}.",
+    "runtime_unavailable": "No runtime can start this worker: {reason}.",
+    "runtime_mismatch": "This runtime cannot start this worker: {reason}.",
+    "no_runtime_profile": "Runtime {runtime} has no agent for the profile {profile} (usage-guard maps none)."
   }
 }

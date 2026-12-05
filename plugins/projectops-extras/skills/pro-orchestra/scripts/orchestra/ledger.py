@@ -214,7 +214,35 @@ def mark_interrupted(run: Path, task_id: str, resume: dict) -> Union[Task, Refus
     return _change_one_task(run, task_id, interrupt)
 
 
+def record_route_reason(run: Path, task_id: str, reason: str,
+                        retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> Union[Task, Refusal]:
+    """Keep dispatch's one-line reason on the task; the status stays as it is
+    Refused like claim when no worker could take the task any more, so a dispatch that lost the race writes nothing
+    """
+    def keep_reason(task: Task, tasks: list) -> Optional[Refusal]:
+        refusal = _dispatch_refusal(task, tasks, retry_policy)
+        if refusal:
+            return refusal
+        task["route_reason"] = reason
+        return None
+
+    return _change_one_task(run, task_id, keep_reason)
+
+
 # Reading
+
+def dispatchable_task(run: Path, task_id: str, retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> Union[Task, Refusal]:
+    """The task (a copy) when a worker could claim it now: status, dependencies, files in use; else why not
+    Read under the lock; nothing is written
+    """
+    def find_dispatchable(tasks: list) -> Union[Task, Refusal]:
+        task = next((candidate for candidate in tasks if candidate.get("id") == task_id), None)
+        if task is None:
+            return Refusal("unknown_task", {"task_id": task_id})
+        return _dispatch_refusal(task, tasks, retry_policy) or copy.deepcopy(task)
+
+    return _read_tasks(run, find_dispatchable)
+
 
 def ready_tasks(run: Path, retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> list:
     """Tasks a worker can take now: claimable status and every dependency verified (files in use are checked at claim)
@@ -245,7 +273,7 @@ def scopes_overlap(first_scope: Sequence[str], second_scope: Sequence[str]) -> b
     return any(_is_prefix_either_way(first, second) for first in first_paths for second in second_paths)
 
 
-# Checks shared by claim and ready_tasks
+# Checks shared by claim, ready_tasks and dispatch
 
 def _claim_status_refusal(task: Task, retry_policy: RetryPolicy) -> Optional[Refusal]:
     if task["status"] in ACTIVE_STATUSES:
@@ -269,6 +297,12 @@ def _scope_overlap_refusal(task: Task, tasks: list) -> Optional[Refusal]:
                  if other["id"] != task["id"] and other["status"] in ACTIVE_STATUSES
                  and scopes_overlap(task["scope"], other["scope"])]
     return Refusal("scope_overlap", {"task_id": task["id"], "conflicts": conflicts}) if conflicts else None
+
+
+def _dispatch_refusal(task: Task, tasks: list, retry_policy: RetryPolicy) -> Optional[Refusal]:
+    """What claim would check before a worker takes the task: status, then dependencies, then files in use"""
+    return (_claim_status_refusal(task, retry_policy) or _pending_dependency_refusal(task, tasks)
+            or _scope_overlap_refusal(task, tasks))
 
 
 def _wrong_status_refusal(code: str, task: Task) -> Refusal:

@@ -44,6 +44,9 @@
       "max_workers": "작업자 수 상한에 도달했습니다"
     }
   },
+  "dispatch": {
+    "started": "작업 {task_id} ({kind}): {profile}에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}."
+  },
   "refusal": {
     "unknown_task": "이 실행에 작업 {task_id}가 없습니다.",
     "unknown_kind": "알 수 없는 종류 '{kind}'입니다. 종류: {kinds}.",
@@ -81,6 +84,10 @@
     "no_usable_profile": "{kind}에 쓸 수 있는 프로필이 없습니다 (등급 {tier} 이상): {skipped}.",
     "usage_guard_missing": "pro-usage-guard를 찾지 못해 프로필을 고를 수 없습니다 ({detail}).",
     "usage_guard_failed": "pro-usage-guard가 쓸 수 있는 답을 주지 않았습니다: {detail}.",
-    "unknown_tier": "종류 {kind}는 등급 '{tier}'에 연결되어 있습니다. 등급은 {tiers}입니다."
+    "unknown_tier": "종류 {kind}는 등급 '{tier}'에 연결되어 있습니다. 등급은 {tiers}입니다.",
+    "unknown_runtime": "알 수 없는 런타임 '{runtime}'입니다. 런타임: {runtimes}.",
+    "runtime_unavailable": "이 작업자를 시작할 수 있는 런타임이 없습니다: {reason}.",
+    "runtime_mismatch": "이 런타임으로는 이 작업자를 시작할 수 없습니다: {reason}.",
+    "no_runtime_profile": "런타임 {runtime}에 프로필 {profile}에 해당하는 에이전트가 없습니다 (usage-guard가 연결한 것이 없음)."
   }
 }

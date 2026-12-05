@@ -56,6 +56,10 @@ REFUSAL_NEXT_STEPS = {
                            "then run the command again",
     "usage_guard_failed": "run usage_cli.py status of pro-usage-guard by hand to see why it fails, then run the command again",
     "unknown_tier": "fix the kinds setting for that kind: its tier is low, mid or top",
+    "unknown_runtime": "use one of the runtimes in details.runtimes",
+    "runtime_unavailable": "set up a runtime that fits (for a separate session: Paseo), or name another with --runtime",
+    "runtime_mismatch": "name a runtime that gives its own agent session (--runtime paseo), or drop --long / --needs-other-account",
+    "no_runtime_profile": "map that profile to an agent of the runtime (usage-guard agent_map), or name another runtime",
 }
 
 
