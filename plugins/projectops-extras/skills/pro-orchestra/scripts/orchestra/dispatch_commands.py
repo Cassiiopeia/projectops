@@ -42,7 +42,7 @@ def cmd_dispatch(args) -> dict:
         decision = router.route(context.effective, task["kind"], router.ESTIMATE_LARGE, args.is_long,
                                 args.needs_other_account)
         decision_fields = {"task_id": task["id"], "kind": task["kind"], "mode": decision.mode, "route_reason": decision.reason}
-        runtime = _choose_runtime(args.runtime, decision.mode)
+        runtime = _choose_runtime(args.runtime, decision.mode, context.effective.get("runtimes.preferred"))
         if isinstance(runtime, Refusal):
             return {**refusal_answer(context, runtime), **decision_fields}
         gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"])
@@ -58,8 +58,10 @@ def cmd_dispatch(args) -> dict:
 
 # Runtime
 
-def _choose_runtime(requested_name: Optional[str], mode: str) -> Union[Runtime, Refusal]:
-    """The named runtime, else the first detected one that fits: a task that needs its own session needs a session runtime"""
+def _choose_runtime(requested_name: Optional[str], mode: str, preferred_name: Optional[str] = None) -> Union[Runtime, Refusal]:
+    """The named runtime, else the setup's preferred one when it fits, else the first detected one that fits
+    A task that needs its own session needs a session runtime
+    """
     needs_session = mode == router.MODE_SESSION
     if requested_name:
         runtime = runtimes.get(requested_name)
@@ -73,7 +75,7 @@ def _choose_runtime(requested_name: Optional[str], mode: str) -> Union[Runtime, 
         return runtime
     usable = [runtime for runtime in runtimes.detected() if runtime.is_separate_session or not needs_session]
     if usable:
-        return usable[0]
+        return next((runtime for runtime in usable if runtime.name == preferred_name), usable[0])
     wanted = "a separate agent session" if needs_session else "an agent runtime"
     return Refusal("runtime_unavailable", {"reason": f"no detected runtime of {', '.join(runtimes.names())} gives {wanted}"})
 

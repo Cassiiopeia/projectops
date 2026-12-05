@@ -1,7 +1,11 @@
 {
   "init": {
     "started": "{project} 실행 {run_id}를 시작했습니다.",
-    "goal": "목표: {goal}"
+    "goal": "목표: {goal}",
+    "lead_registered": "리드: {agent_id} ({runtime}, {profile}), 세션 {session_id}.",
+    "identity_missing": "--runtime, --profile, --transcript는 무시했습니다. 리드로 등록하려면 --session 또는 --agent-id로 자신을 지정하세요.",
+    "transcript_not_found": "세션 {session_id}의 대화 기록을 찾지 못했습니다. 지표에 리드의 턴 수를 넣으려면 --transcript <파일>을 지정하세요.",
+    "previous_run_open": "실행 {run_id}가 현재 실행이었고 열린 채로 남았습니다. orchestra_cli.py close --run {run_id}로 끝낼 수 있습니다."
   },
   "status": {
     "no_run": "{project}에는 아직 실행이 없습니다.",
@@ -191,6 +195,39 @@
     "lease_not_expired": "작업 {task_id}는 {status} 상태이고 임대는 {lease_until}입니다. 임대가 만료된 진행 중 작업이 아니라서 그대로 두었습니다.",
     "bad_orphan_policy": "reap.orphans 값이 '{orphans}'입니다. {policies} 중 하나를 쓰세요.",
     "unknown_compare_run": "비교할 실행 {run_id}이(가) 이 프로젝트에 없습니다 (실행 폴더도 기록된 이벤트도 없음).",
-    "compare_same_run": "실행 {run_id}은(는) 지금 보여 주는 실행입니다. --compare에는 다른 실행을 넘기세요."
+    "compare_same_run": "실행 {run_id}은(는) 지금 보여 주는 실행입니다. --compare에는 다른 실행을 넘기세요.",
+    "open_tasks": "실행 {run_id}에 아직 진행 중이거나 맡겨진 작업이 있습니다: {task_ids}.",
+    "run_already_closed": "실행 {run_id}는 {closed_at}에 이미 닫혔습니다.",
+    "bad_answer": "{answer_id}에 대한 답을 쓸 수 없습니다: {reason}.",
+    "unknown_answer": "id가 {answer_id}인 질문이 없습니다. 쓸 수 있는 id: {known}.",
+    "no_version_yml": "{root}에 version.yml이 없어 프로젝트 설정을 기록할 수 없습니다."
+  },
+  "close": {
+    "closed": "실행 {run_id}를 {closed_at}에 닫았습니다.",
+    "forced": "열린 작업 {count}건을 그대로 둔 채 닫았습니다: {task_ids}.",
+    "unverified": "보고만 되고 검증되지 않은 작업 {count}건: {task_ids}."
+  },
+  "setup": {
+    "summary": "{project} 설정: 런타임 {runtimes}, usage-guard 프로필 {profile_count}개, 남은 질문 {question_count}개.",
+    "applied_user": "내 설정을 {config_path}에 기록했습니다.",
+    "applied_project": "권장 리드 정책을 {version_yml_path}에 기록했습니다.",
+    "nothing_to_write": "답변이 없어 기록한 것이 없습니다.",
+    "would_write_user": "--apply --yes를 붙이면 config.json에 다음 설정을 기록합니다: {patch}",
+    "project_layer_missing": "version.yml에 orchestra 블록이 없습니다. 팀 전체에 권장하는 값(--project --yes로 기록): {recommended}",
+    "project_layer_exists": "version.yml에 이미 orchestra 블록이 있어 --project는 건드리지 않았습니다.",
+    "unanswered": "답하지 않은 질문(기본값 적용): {ids}.",
+    "no_runtime": "감지된 런타임이 없습니다. 작업자를 보내기 전에 Claude Code에서 실행하거나 Paseo를 설정하세요.",
+    "runtime_not_detected": "{runtime}을(를) 골랐지만 이 컴퓨터에서 감지되지 않습니다. 작업 배정은 감지된 런타임으로 대신합니다.",
+    "usage_unavailable": "usage-guard가 답하지 못해({code}) 프로필과 등급별 모델은 확인하지 못했습니다. usage_cli.py status로 이유를 확인하세요.",
+    "no_profile": "usage-guard에 등록된 프로필이 없습니다. 작업자를 보내기 전에 profiles 명령으로 추가하세요.",
+    "plugin_not_active": "{folder}: 이 프로필 설정에서 projectops-extras가 켜져 있지 않아 orchestra 훅이 동작하지 않을 수 있습니다(저장소 자체 설정이 켜 둘 수도 있습니다).",
+    "plugin_unknown": "projectops-extras가 켜져 있는지 확인하지 못한 폴더: {folders}.",
+    "question": {
+      "runtime": "작업 배정은 어느 런타임을 우선할까요? 감지됨: {runtimes}. 별도 에이전트 세션이 필요한 작업은 세션을 열 수 있는 런타임으로 갑니다.",
+      "paseo_mode": "Paseo 작업자의 세션 모드 id입니다(unset으로 두면 Paseo 기본값을 따릅니다).",
+      "tier": "{tier} 등급 모델 {model}을(를) 쓸 수 있는 프로필이 없습니다(확인된 제공자: {providers}). {tier} 등급은 어떤 제공자:모델을 쓸까요?",
+      "succession": "프로필이 {profile_count}개입니다. 리드의 한도가 부족할 때 누가 이어받을까요: same-model, same-provider, allow-list?",
+      "allow": "리드를 이어받을 수 있는 제공자:모델을 우선순위 순으로 쉼표로 구분해 알려 주세요."
+    }
   }
 }

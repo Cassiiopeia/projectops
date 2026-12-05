@@ -1,0 +1,137 @@
+"""Setup: what this machine has, the few questions detection cannot settle, and the settings an answer set writes
+Questions: runtime (only with several detected), Paseo mode (only for Paseo), tier models (only when usage-guard shows no profile
+serves the configured model), succession (only with two or more profiles), allow list (only for the allow-list policy)
+A model id is never guessed: a tier question has no options and no recommended answer
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Optional
+
+from . import plugin_coverage, runtimes, usage
+from .config import LAYER_DEFAULT, LAYER_PROJECT, Effective
+from .defaults import DEFAULTS, TIER_ORDER
+from .setup_answers import (ANSWER_ALLOW, ANSWER_PASEO_MODE, ANSWER_RUNTIME, ANSWER_SUCCESSION, tier_answer_id)
+from .strings import Strings
+from .succession_policy import POLICIES, POLICY_ALLOW_LIST, parse_target
+
+PASEO_RUNTIME_NAME = "paseo"
+# usage-guard pick rejection kinds that mean the owner's model rules forbid the model on that profile (not a usage stop)
+MODEL_RULE_REJECTION_KINDS = ("model_deny", "model_only")
+# The profile count from which a succession policy is worth asking about
+MIN_PROFILES_FOR_SUCCESSION = 2
+
+
+@dataclass(frozen=True)
+class Detection:
+    """runtime_names: detected runtimes in registry order; profiles: usage-guard rows (empty when it could not answer)
+    pick_answers: usage-guard pick per tier model name; usage_problem: usage-guard's error code, None when it answered
+    """
+    runtime_names: list
+    profiles: list
+    pick_answers: dict
+    usage_problem: Optional[str]
+    plugin_rows: list = field(default_factory=list)
+
+
+def detect(effective: Effective) -> Detection:
+    """Runtimes, usage-guard profiles with one pick per configured tier model, and the plugin state per Claude profile folder"""
+    model_names = sorted({target.model for target in _tier_targets(effective).values() if target is not None and target.model})
+    try:
+        profiles, pick_answers = usage.read_status_and_picks(model_names)
+        problem = None
+    except usage.UsageGuardError as error:
+        profiles, pick_answers, problem = [], {}, error.code
+    return Detection([runtime.name for runtime in runtimes.detected()], profiles, pick_answers, problem,
+                     plugin_coverage.coverage())
+
+
+def chosen_runtime(detection: Detection, effective: Effective, answers: dict) -> Optional[str]:
+    """The runtime setup ends up with: the answer, else a saved choice that is still detected, else the only detected one"""
+    saved = effective.get(ANSWER_RUNTIME)
+    for name in (answers.get(ANSWER_RUNTIME), saved if saved in detection.runtime_names else None):
+        if name:
+            return name
+    return detection.runtime_names[0] if len(detection.runtime_names) == 1 else None
+
+
+def open_questions(texts: Strings, detection: Detection, effective: Effective, answers: dict) -> list:
+    """[{id, text, options, recommended}] still worth asking, in asking order (questions that depend on an earlier answer wait for it)"""
+    questions = []
+    if _is_runtime_open(detection, effective, answers):
+        # Registry order puts the in-process runtime first: it needs no other setup
+        questions.append(_question(ANSWER_RUNTIME, texts.text("setup.question.runtime", runtimes=", ".join(detection.runtime_names)),
+                                   detection.runtime_names, detection.runtime_names[0]))
+    if (chosen_runtime(detection, effective, answers) == PASEO_RUNTIME_NAME and ANSWER_PASEO_MODE not in answers
+            and effective.get(ANSWER_PASEO_MODE) is None):
+        questions.append(_question(ANSWER_PASEO_MODE, texts.text("setup.question.paseo_mode"), [], "unset"))
+    for tier in reversed(TIER_ORDER):
+        if tier_answer_id(tier) not in answers and _is_tier_model_unserved(tier, detection, effective):
+            questions.append(_question(tier_answer_id(tier), texts.text(
+                "setup.question.tier", tier=tier, model=effective.get(f"tiers.{tier}"), providers=_provider_names(detection)), [], None))
+    if _is_succession_open(detection, effective, answers):
+        questions.append(_question(ANSWER_SUCCESSION, texts.text("setup.question.succession", profile_count=len(detection.profiles)),
+                                   list(POLICIES), effective.get(ANSWER_SUCCESSION)))
+    if answers.get(ANSWER_SUCCESSION) == POLICY_ALLOW_LIST and ANSWER_ALLOW not in answers and not effective.get(ANSWER_ALLOW):
+        questions.append(_question(ANSWER_ALLOW, texts.text("setup.question.allow"), [], effective.get(f"tiers.{TIER_ORDER[-1]}")))
+    return questions
+
+
+def recommended_project_layer(effective: Effective, answers: dict) -> dict:
+    """The shared lead policy for version.yml: succession (allow list with it) and when_exhausted; never a profile alias"""
+    succession = answers.get(ANSWER_SUCCESSION) or effective.get(ANSWER_SUCCESSION)
+    lead = {"succession": succession, "when_exhausted": effective.get("lead.when_exhausted") or DEFAULTS["lead"]["when_exhausted"]}
+    allow = answers.get(ANSWER_ALLOW) or effective.get(ANSWER_ALLOW)
+    if succession == POLICY_ALLOW_LIST and allow:
+        lead["allow"] = list(allow)
+    return {"lead": lead}
+
+
+def has_project_layer(effective: Effective) -> bool:
+    """version.yml already holds an orchestra block"""
+    return any(source == LAYER_PROJECT for source in effective.sources.values())
+
+
+def _question(answer_id: str, text: str, options: list, recommended) -> dict:
+    return {"id": answer_id, "text": text, "options": list(options), "recommended": recommended}
+
+
+def _is_runtime_open(detection: Detection, effective: Effective, answers: dict) -> bool:
+    if len(detection.runtime_names) < 2 or ANSWER_RUNTIME in answers:
+        return False
+    return effective.get(ANSWER_RUNTIME) not in detection.runtime_names
+
+
+def _is_succession_open(detection: Detection, effective: Effective, answers: dict) -> bool:
+    if len(detection.profiles) < MIN_PROFILES_FOR_SUCCESSION or ANSWER_SUCCESSION in answers:
+        return False
+    # A value another layer already sets is the user's decision, not a default
+    return effective.sources.get(ANSWER_SUCCESSION, LAYER_DEFAULT) == LAYER_DEFAULT
+
+
+def _tier_targets(effective: Effective) -> dict:
+    return {tier: parse_target(effective.get(f"tiers.{tier}")) for tier in TIER_ORDER}
+
+
+def _is_tier_model_unserved(tier: str, detection: Detection, effective: Effective) -> bool:
+    """usage-guard answered and lists profiles, yet none of the model's provider is free of a model rule against that model
+    Without an answer, or without profiles, nothing can be told, so nothing is asked
+    """
+    if detection.usage_problem or not detection.profiles:
+        return False
+    target = _tier_targets(effective)[tier]
+    if target is None or not target.provider or not target.model:
+        return True
+    blocked_aliases = _model_blocked_aliases(detection.pick_answers.get(target.model))
+    return not any(profile.provider == target.provider and profile.profile_alias not in blocked_aliases
+                   for profile in detection.profiles)
+
+
+def _model_blocked_aliases(pick_answer) -> set:
+    rejected = pick_answer.get("rejected") if isinstance(pick_answer, dict) else None
+    return {row.get("alias") for row in rejected or []
+            if isinstance(row, dict) and row.get("kind") in MODEL_RULE_REJECTION_KINDS}
+
+
+def _provider_names(detection: Detection) -> str:
+    return ", ".join(sorted({profile.provider for profile in detection.profiles if profile.provider}))

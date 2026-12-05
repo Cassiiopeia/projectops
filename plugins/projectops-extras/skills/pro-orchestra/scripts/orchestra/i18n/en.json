@@ -1,7 +1,11 @@
 {
   "init": {
     "started": "Run {run_id} started for {project}.",
-    "goal": "Goal: {goal}"
+    "goal": "Goal: {goal}",
+    "lead_registered": "Lead: {agent_id} on {runtime} ({profile}), session {session_id}.",
+    "identity_missing": "--runtime, --profile and --transcript were ignored: name yourself with --session or --agent-id to be registered as the lead.",
+    "transcript_not_found": "No transcript was found for session {session_id}; pass --transcript <file> so metrics can count the lead's turns.",
+    "previous_run_open": "Run {run_id} was still current and is left open; orchestra_cli.py close --run {run_id} ends it."
   },
   "status": {
     "no_run": "No run for {project} yet.",
@@ -191,6 +195,39 @@
     "lease_not_expired": "Task {task_id} is {status} with lease {lease_until}: it is not a held task with an expired lease, so it was left as it is.",
     "bad_orphan_policy": "reap.orphans is '{orphans}'; use one of {policies}.",
     "unknown_compare_run": "No run {run_id} to compare with in this project (no run folder and no logged events).",
-    "compare_same_run": "Run {run_id} is the run being shown; name another run with --compare."
+    "compare_same_run": "Run {run_id} is the run being shown; name another run with --compare.",
+    "open_tasks": "Run {run_id} still has tasks that are claimed or running: {task_ids}.",
+    "run_already_closed": "Run {run_id} was closed at {closed_at}.",
+    "bad_answer": "The answer to {answer_id} cannot be used: {reason}.",
+    "unknown_answer": "No question has the id {answer_id}. Known ids: {known}.",
+    "no_version_yml": "{root} has no version.yml, so the project layer cannot be written."
+  },
+  "close": {
+    "closed": "Run {run_id} closed at {closed_at}.",
+    "forced": "Closed with {count} open task(s) left as they were: {task_ids}.",
+    "unverified": "{count} reported task(s) were never verified: {task_ids}."
+  },
+  "setup": {
+    "summary": "Setup for {project}: runtimes {runtimes}; {profile_count} usage-guard profile(s); {question_count} open question(s).",
+    "applied_user": "Your settings were written to {config_path}.",
+    "applied_project": "The recommended lead policy was written to {version_yml_path}.",
+    "nothing_to_write": "No answers were given, so nothing was written.",
+    "would_write_user": "With --apply --yes these settings would be written to config.json: {patch}",
+    "project_layer_missing": "version.yml has no orchestra block. Recommended for the whole team (written with --project --yes): {recommended}",
+    "project_layer_exists": "version.yml already has an orchestra block, so --project left it as it is.",
+    "unanswered": "Not answered (defaults apply): {ids}.",
+    "no_runtime": "No runtime was detected: run from Claude Code, or set up Paseo, before dispatching workers.",
+    "runtime_not_detected": "{runtime} was answered but is not detected on this machine; dispatch falls back to a detected runtime.",
+    "usage_unavailable": "usage-guard could not answer ({code}), so profiles and tier models were not checked; run its usage_cli.py status to see why.",
+    "no_profile": "usage-guard lists no profile; add one with its profiles command before dispatching workers.",
+    "plugin_not_active": "{folder}: projectops-extras is not enabled in this profile's settings, so the orchestra hook may not run there (the repo's own settings may still enable it).",
+    "plugin_unknown": "Could not tell whether projectops-extras is enabled in: {folders}.",
+    "question": {
+      "runtime": "Which runtime should dispatch prefer? Detected: {runtimes}. A task that needs its own agent session still goes to a runtime that can open one.",
+      "paseo_mode": "Session mode id for Paseo workers (leave it as unset to keep Paseo's own default).",
+      "tier": "No profile serves the {tier} tier model {model} (providers seen: {providers}). Which provider:model should the {tier} tier use?",
+      "succession": "{profile_count} profiles found. Who may take over the lead when its window runs low: same-model, same-provider or allow-list?",
+      "allow": "Which provider:model entries may take over the lead, most preferred first (comma separated)?"
+    }
   }
 }

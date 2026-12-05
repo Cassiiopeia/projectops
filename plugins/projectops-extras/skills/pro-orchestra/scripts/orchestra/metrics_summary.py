@@ -18,6 +18,7 @@ EVENT_REFRESH = "refresh"
 EVENT_RESUME = "resume"
 EVENT_REAPED = "reaped"
 EVENT_DECISION_ASKED = "decision_asked"
+EVENT_CLOSE = "close"
 # Events about one task's work (the others belong to the run)
 TASK_EVENTS = (EVENT_CLAIM, EVENT_REPORT, EVENT_VERIFY, EVENT_FAIL, EVENT_INTERRUPTED)
 # Digits kept after the point in wall minutes

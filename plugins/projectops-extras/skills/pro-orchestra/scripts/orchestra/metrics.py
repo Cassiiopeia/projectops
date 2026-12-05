@@ -11,8 +11,9 @@ from . import metrics_summary, metrics_workers, roster, session_transcript, stor
 from .brief import one_line
 from .defaults import LEAD_ROLE_NAME
 from .leases import now_text
-from .metrics_summary import (EVENT_CLAIM, EVENT_DECISION_ASKED, EVENT_FAIL, EVENT_HANDOFF,  # noqa: F401 - the names callers record under
-                              EVENT_INTERRUPTED, EVENT_REAPED, EVENT_REFRESH, EVENT_REPORT, EVENT_RESUME, EVENT_VERIFY)
+from .metrics_summary import (EVENT_CLAIM, EVENT_CLOSE, EVENT_DECISION_ASKED, EVENT_FAIL,  # noqa: F401 - the names callers record under
+                              EVENT_HANDOFF, EVENT_INTERRUPTED, EVENT_REAPED, EVENT_REFRESH, EVENT_REPORT, EVENT_RESUME,
+                              EVENT_VERIFY)
 from .projectops_paths import log_dir, prepare_log_dir
 
 LOG_FILE_NAME = "metrics.jsonl"

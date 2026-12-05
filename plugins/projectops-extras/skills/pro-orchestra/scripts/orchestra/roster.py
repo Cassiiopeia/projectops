@@ -137,6 +137,21 @@ def bind_session(run: Path, session_id: str, role_or_agent: str,
     return _change_roster(run, bind)
 
 
+def set_transcript(run: Path, agent_id: str, transcript: str) -> Union[AgentRef, Refusal]:
+    """Record the path of an agent's transcript (replaces an earlier one); unknown_agent when the agent is not in the roster"""
+    refusal = _text_refusal("bad_agent_id", agent_id) or _text_refusal("bad_transcript", transcript)
+    if refusal:
+        return refusal
+
+    def record(roles: dict, agents: dict) -> Union[AgentRef, Refusal]:
+        if agent_id not in agents:
+            return Refusal("unknown_agent", {"target": agent_id})
+        agents[agent_id]["transcript"] = transcript
+        return _ref_of(agent_id, agents[agent_id])
+
+    return _change_roster(run, record)
+
+
 def resolve_session(run: Path, session_id: str, lock_timeout_seconds: Optional[float] = None) -> Optional[AgentRef]:
     """Agent a session is bound to, or None
     lock_timeout_seconds: how long to wait for the roster lock (default: the store's); a hook asks for a short wait

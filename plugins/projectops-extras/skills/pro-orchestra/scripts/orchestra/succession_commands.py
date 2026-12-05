@@ -7,19 +7,13 @@ import argparse
 import os
 from typing import Optional
 
-from . import lead_state, messages, roster, runtimes, succession, succession_policy, usage
+from . import caller_identity, lead_state, messages, roster, runtimes, succession, succession_policy, usage
+from .caller_identity import AGENT_ID_ENV, SESSION_ID_ENV
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 
-# Environment variables that name the session: Paseo sets the agent id, Claude Code the session id (the worker brief uses the same)
-AGENT_ID_ENV = "PASEO_AGENT_ID"
-SESSION_ID_ENV = "CLAUDE_CODE_SESSION_ID"
-CLAUDE_CODE_ENV = "CLAUDECODE"
-# Runtime names (runtimes/ registry) for what the environment shows
-PASEO_RUNTIME_NAME = "paseo"
-CLAUDE_CODE_RUNTIME_NAME = "claude-code"
 # Role of the user in the message log
 USER_ROLE_NAME = "user"
 KIND_HANDOFF = messages.KIND_HANDOFF
@@ -122,8 +116,9 @@ def _next_step(check: succession.Check, agent_name: Optional[str]) -> Optional[s
 def cmd_lead_take(args) -> dict:
     """The caller becomes the lead: roster, the handoff text, and the fixed notice about the old lead"""
     def execute(context: RunContext) -> dict:
-        taken = succession.take(context.run, args.agent_id or _environment_agent_id(), args.runtime or _environment_runtime(),
-                                args.profile, args.session_id or os.environ.get(SESSION_ID_ENV) or None, args.is_forced)
+        taken = succession.take(context.run, args.agent_id or caller_identity.environment_agent_id(),
+                                args.runtime or caller_identity.environment_runtime(), args.profile,
+                                args.session_id or caller_identity.environment_session_id(), args.is_forced)
         if isinstance(taken, Refusal):
             return refusal_answer(context, taken)
         lead = taken.lead
@@ -156,7 +151,7 @@ def cmd_lead_take(args) -> dict:
 def cmd_lead_resume(args) -> dict:
     """End the dispatch pause: the lead any time, anyone after the recorded wait time (a pause nothing else can end)"""
     def execute(context: RunContext) -> dict:
-        cleared = succession.resume(context.run, args.agent_id or _environment_agent_id())
+        cleared = succession.resume(context.run, args.agent_id or caller_identity.environment_agent_id())
         if isinstance(cleared, Refusal):
             return refusal_answer(context, cleared)
         summary = (context.texts.text("succession.resumed", state=cleared["state"], since=cleared.get("since") or "?")
@@ -166,18 +161,6 @@ def cmd_lead_resume(args) -> dict:
                 "next": "orchestra_cli.py lead check at the next lead step; new workers may start again"}
 
     return in_run(args, execute)
-
-
-def _environment_agent_id() -> Optional[str]:
-    """The Paseo agent id, else the Claude Code session id (the same ids the worker brief names)"""
-    return os.environ.get(AGENT_ID_ENV) or os.environ.get(SESSION_ID_ENV) or None
-
-
-def _environment_runtime() -> Optional[str]:
-    """paseo when the session is a Paseo agent, claude-code when it is Claude Code alone, else unknown"""
-    if os.environ.get(AGENT_ID_ENV):
-        return PASEO_RUNTIME_NAME
-    return CLAUDE_CODE_RUNTIME_NAME if os.environ.get(CLAUDE_CODE_ENV) or os.environ.get(SESSION_ID_ENV) else None
 
 
 # handoff

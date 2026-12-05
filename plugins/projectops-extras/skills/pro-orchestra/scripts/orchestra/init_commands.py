@@ -1,0 +1,121 @@
+"""Init command of orchestra_cli: start a run and make it current; a caller that names itself (--session or --agent-id) is the lead
+Without a name nothing is registered (lead take can still do it later)
+"""
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+from typing import Optional
+
+from . import caller_identity, project, roster, session_transcript, store, strings
+from .defaults import LEAD_ROLE_NAME
+from .refusal import Refusal
+from .run_context import REFUSAL_NEXT_STEPS, text_params
+
+# Where the lead's transcript path came from
+TRANSCRIPT_GIVEN = "given"
+TRANSCRIPT_DERIVED = "derived"
+
+
+def cmd_init(args) -> dict:
+    """New run folder > the lead registered when named > it becomes the current run"""
+    texts = strings.Strings(strings.language(args.lang))
+    project_info = project.detect(Path.cwd())
+    refusal = _identity_refusal(args)
+    if refusal:
+        return _refusal_answer(texts, project_info.key, refusal)
+    previous_run_id = _previous_run_id(project_info.key)
+    run_id = store.create_run(project_info.key, args.goal)
+    answer = {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "lead_role": LEAD_ROLE_NAME,
+              "goal": args.goal, "next": "orchestra_cli.py status"}
+    lines = [texts.text("init.started", run_id=run_id, project=project_info.key)]
+    if args.goal:
+        lines.append(texts.text("init.goal", goal=args.goal))
+    warnings = []
+    if _is_lead_named(args):
+        registered = _register_lead(texts, store.run_dir(project_info.key, run_id), args)
+        if isinstance(registered, Refusal):
+            return _refusal_answer(texts, project_info.key, registered)
+        lead, transcript, transcript_source, lead_warnings = registered
+        answer.update({"lead": lead.to_dict(), "transcript": transcript, "transcript_source": transcript_source})
+        lines.append(texts.text("init.lead_registered", agent_id=lead.agent_id, runtime=lead.runtime or "?",
+                                profile=lead.profile or "?", session_id=lead.session_id or "-"))
+        warnings += lead_warnings
+    elif args.runtime or args.profile or args.transcript:
+        warnings.append(texts.text("init.identity_missing"))
+    # The pointer moves last: a refused lead leaves the previous current run untouched
+    store.set_current(project_info.key, run_id)
+    if previous_run_id:
+        answer["previous_run_id"] = previous_run_id
+        warnings.append(texts.text("init.previous_run_open", run_id=previous_run_id))
+    if warnings:
+        answer["warnings"] = warnings
+    answer["summary"] = "\n".join(lines)
+    return answer
+
+
+def _previous_run_id(project_key: str) -> Optional[str]:
+    """The run that is current now; an unreadable pointer counts as none (init replaces it, as it always did)"""
+    try:
+        return store.current_run_id(project_key)
+    except store.StoreError:
+        return None
+
+
+def _is_lead_named(args) -> bool:
+    return args.agent_id is not None or args.session_id is not None
+
+
+def _identity_refusal(args) -> Optional[Refusal]:
+    """Blank names are refused before the run folder exists"""
+    if args.agent_id is not None and not args.agent_id.strip():
+        return Refusal("bad_agent_id")
+    if args.session_id is not None and not args.session_id.strip():
+        return Refusal("bad_session")
+    return None
+
+
+def _register_lead(texts: strings.Strings, run: Path, args):
+    """Lead role for the named agent (its session bound), then its transcript: given, else found by session id
+    Returns (agent, transcript path or None, its source, warnings), or the refusal
+    """
+    agent_id = args.agent_id or args.session_id
+    runtime = args.runtime or caller_identity.environment_runtime()
+    lead = roster.set_role(run, LEAD_ROLE_NAME, agent_id, runtime, args.profile, args.session_id)
+    if isinstance(lead, Refusal):
+        return lead
+    transcript, source = _transcript_of(args)
+    warnings = []
+    if transcript:
+        recorded = roster.set_transcript(run, agent_id, transcript)
+        lead = lead if isinstance(recorded, Refusal) else recorded
+    elif args.session_id:
+        warnings.append(texts.text("init.transcript_not_found", session_id=args.session_id))
+    return lead, transcript, source, warnings
+
+
+def _transcript_of(args) -> tuple:
+    """(path, source): --transcript as an absolute path, else the Claude Code file of the session (only a file that exists)"""
+    if args.transcript:
+        return os.path.abspath(os.path.expanduser(args.transcript)), TRANSCRIPT_GIVEN
+    found = session_transcript.find_transcript(args.session_id, args.profile) if args.session_id else None
+    return (found, TRANSCRIPT_DERIVED) if found else (None, None)
+
+
+def _refusal_answer(texts: strings.Strings, project_key: str, refusal: Refusal) -> dict:
+    return {"ok": False, "code": refusal.code, "project": project_key, "details": refusal.details,
+            "summary": texts.text(f"refusal.{refusal.code}", **text_params(refusal.details)),
+            "next": REFUSAL_NEXT_STEPS.get(refusal.code)}
+
+
+def register(commands_parser, common: argparse.ArgumentParser) -> None:
+    """Add init to the CLI parser (common holds --lang and --brief)"""
+    init = commands_parser.add_parser("init", parents=[common], help="start a run in this project (current run); name yourself to be its lead")
+    init.add_argument("--goal", help="what this run should achieve (kept in run.json)")
+    init.add_argument("--session", dest="session_id", help="your session id: you become the lead and the session is bound to you")
+    init.add_argument("--agent-id", help="your agent id (default: the session id)")
+    init.add_argument("--runtime", help="runtime that runs you (default: paseo or claude-code, from the environment)")
+    init.add_argument("--profile", help="account profile alias you run on")
+    init.add_argument("--transcript", help="your transcript file (default: the Claude Code transcript of --session, when found)")
+    init.set_defaults(handler=cmd_init)

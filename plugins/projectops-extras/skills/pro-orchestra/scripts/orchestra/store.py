@@ -96,6 +96,20 @@ def set_current(key: str, run_id: str) -> None:
     write_json(project_dir(key) / CURRENT_FILE_NAME, {"run_id": _checked_name(run_id, "run id")})
 
 
+def clear_current(key: str, run_id: str) -> bool:
+    """Remove the pointer when it names run_id; True when it was removed
+    The file goes (not an empty pointer): the lineage hook treats a project with a current.json as having a run
+    """
+    pointer_path = project_dir(key) / CURRENT_FILE_NAME
+    try:
+        if read_json(pointer_path, {}).get("run_id") != run_id:
+            return False
+        pointer_path.unlink()
+    except (FileNotFoundError, StoreError):
+        return False
+    return True
+
+
 # New run
 
 def new_ledger() -> dict:

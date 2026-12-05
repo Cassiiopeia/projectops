@@ -87,6 +87,12 @@ REFUSAL_NEXT_STEPS = {
     "bad_orphan_policy": "set reap.orphans to adopt or stop (orchestra_cli.py effective shows where it is set)",
     "unknown_compare_run": "pass the id of another run of this project to --compare (the folders under work/orchestra/<project>/runs)",
     "compare_same_run": "pass another run id to --compare, or --run to change which run is shown",
+    "open_tasks": "wait for those tasks to report (or mark them failed or interrupted), then close again; "
+                  "--force closes anyway and leaves them as they are",
+    "run_already_closed": "orchestra_cli.py metrics --run <run id> still shows its figures; start a new run with orchestra_cli.py init",
+    "bad_answer": "pass --answer <id>=<value> with a value the question accepts (orchestra_cli.py setup lists the questions and their options)",
+    "unknown_answer": "use one of the ids in details.known (they are the config keys of the questions)",
+    "no_version_yml": "run setup without --project to write only your own settings, or add a version.yml to the repo first",
     "resume_not_allowed": "run orchestra_cli.py lead resume as the current lead (--agent-id), or after details.resume_after "
                           "when the save point recorded one; orchestra_cli.py lead check ends the pause too when it continues",
 }

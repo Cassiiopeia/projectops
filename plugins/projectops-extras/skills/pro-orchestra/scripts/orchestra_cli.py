@@ -11,9 +11,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (config, decision_commands, dispatch_commands, lead_state, ledger_commands,  # noqa: E402
-                       message_commands, metrics_commands, project, reap_commands, roster_commands, router_commands, store,
-                       strings, succession_commands)
+from orchestra import (close_commands, config, decision_commands, dispatch_commands, init_commands,  # noqa: E402
+                       lead_state, ledger_commands, message_commands, metrics_commands, project, reap_commands,
+                       roster_commands, router_commands, setup_commands, store, strings, succession_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 
 # --brief keeps these keys, and these identifying keys inside list rows
@@ -22,10 +22,12 @@ BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warn
               "profile", "model", "gates", "can_dispatch", "runtime", "agent_id", "call", "brief_path", "decision_id",
               "kind", "sender", "receiver", "receiver_agent_id", "messages_since_status_change", "reason", "trigger",
               "successor", "successor_agent_name", "message", "wait_command", "handoff_path", "handoff", "old_lead_message",
-              "is_downgrade", "phase", "counts", "compare_run_id")
+              "is_downgrade", "phase", "counts", "compare_run_id", "detected", "is_applied", "written", "answers",
+              "project_layer_missing", "recommended_project", "transcript", "closed_at", "is_forced", "worktrees",
+              "previous_run_id")
 BRIEF_ROW_KEYS = ("id", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
                   "key", "value", "source", "time", "reason", "task_id", "question", "action", "task_ids", "status_call", "call",
-                  "parent", "to_parent", "resume", "retry_action", "count")
+                  "parent", "to_parent", "resume", "retry_action", "count", "text", "options", "recommended")
 # Task statuses in lifecycle order for the counts line; statuses not listed follow in alphabetical order
 STATUS_DISPLAY_ORDER = ("todo", "claimed", "running", "reported", "verified", "failed", "interrupted", "cancelled")
 # Longest cell text in the markdown table
@@ -75,21 +77,6 @@ def _use_utf8_output() -> None:
             continue
 
 
-# init
-
-def cmd_init(args) -> dict:
-    """New run folder in this project > it becomes the current run"""
-    texts = strings.Strings(strings.language(args.lang))
-    project_info = project.detect(Path.cwd())
-    run_id = store.create_run(project_info.key, args.goal)
-    store.set_current(project_info.key, run_id)
-    summary = texts.text("init.started", run_id=run_id, project=project_info.key)
-    if args.goal:
-        summary += "\n" + texts.text("init.goal", goal=args.goal)
-    return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "lead_role": LEAD_ROLE_NAME,
-            "goal": args.goal, "summary": summary, "next": "orchestra_cli.py status"}
-
-
 # status
 
 def cmd_status(args) -> dict:
@@ -102,8 +89,8 @@ def cmd_status(args) -> dict:
                 "summary": texts.text("status.no_run", project=project_info.key),
                 "next": 'orchestra_cli.py init --goal "<what this run should achieve>"'}
     run = store.run_dir(project_info.key, run_id)
-    run_meta = store.read_json(run / store.RUN_FILE_NAME, {})
-    # run.json never changes after init; ledger and roster change under their locks, so they are read under them too
+    # run.json, ledger and roster change under their locks (run.json only at close), so they are read under them too
+    run_meta = store.read_json_locked(run / store.RUN_FILE_NAME, {})
     ledger = store.read_json_locked(run / store.LEDGER_FILE_NAME, store.new_ledger())
     roster = store.read_json_locked(run / store.ROSTER_FILE_NAME, store.new_roster())
 
@@ -232,9 +219,8 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--brief", action="store_true", help="keep only summary keys")
     commands_parser = parser.add_subparsers(dest="command", required=True, parser_class=JsonArgumentParser)
 
-    init = commands_parser.add_parser("init", parents=[common], help="start a run in this project (current run)")
-    init.add_argument("--goal", help="what this run should achieve (kept in run.json)")
-    init.set_defaults(handler=cmd_init)
+    setup_commands.register(commands_parser, common)
+    init_commands.register(commands_parser, common)
 
     status = commands_parser.add_parser("status", parents=[common], help="current lead, task counts, roles and tasks")
     status.set_defaults(handler=cmd_status)
@@ -252,6 +238,7 @@ def build_parser() -> argparse.ArgumentParser:
     succession_commands.register(commands_parser, common)
     reap_commands.register(commands_parser, common)
     metrics_commands.register(commands_parser, common)
+    close_commands.register(commands_parser, common)
     return parser
 
 
