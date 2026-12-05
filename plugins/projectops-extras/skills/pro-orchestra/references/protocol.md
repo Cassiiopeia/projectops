@@ -42,8 +42,8 @@ message, counts it, logs one line (first 200 characters) and returns the runtime
 
 ## Worker preamble
 
-`dispatch` writes the brief to the OS temp folder and passes it as the worker's prompt. It is at most 15 lines; `ORCH` is
-the quoted Python and `orchestra_cli.py` path, `<…>` is filled by dispatch:
+`dispatch` writes the brief to the OS temp folder and passes it as the worker's prompt. The preamble is 13 lines (the cap is
+15); `ORCH` is the quoted Python and `orchestra_cli.py` path, `<…>` is filled by dispatch:
 
 ```text
 Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root> (a worktree of it is fine). ORCH below stands for: <python> <orchestra_cli.py>
@@ -58,16 +58,16 @@ Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root
 9. A job with several items or over about 10 minutes: save each item's result under checkpoints/<task>/ as you go, and resume from the last saved item if you are restarted.
 10. Messages go only to the lead, through ORCH send ... (kinds and reply rules as above).
 11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.
+12. If you work in a worktree, record it right after claiming: ORCH agent register --run <run> --parent <lead agent id> --id "$PASEO_AGENT_ID" --kind session --worktree <path>
 ```
 
 Then the order (title, kind, scope, verified dependencies, the resume record of a lost worker, the last two failure reasons)
 and the skills that fit the kind (`implement`: `pro-init-worktree`; `verify`: `pro-launch`, `pro-agent-test`;
 `ops`: `pro-github`, `pro-commit`, `pro-report`). An in-process sub-agent gets an agent id from dispatch (it cannot read
 one); a worker in its own session reads `$PASEO_AGENT_ID` and `$CLAUDE_CODE_SESSION_ID`. The session id is what lets the
-lineage hook find the worker.
-
-Not in the preamble: a worker in its own worktree records it with `agent register --parent <lead> --id <own agent id>
---kind session --worktree <folder>`; add that line to the order of `implement` workers.
+lineage hook find the worker. Line 12 uses `--kind subagent` and the assigned id for an in-process sub-agent; the parent is
+the lead's agent id (dispatch fills it, or tells the worker to look it up with `whois --role lead`). A takeover after a loss
+starts in the recorded worktree.
 
 ## Routing
 
@@ -84,8 +84,9 @@ Not in the preamble: a worker in its own worktree records it with `agent registe
 ## Merging parallel work
 
 Implementation workers each work in their own worktree. One `ops` task merges verified tasks into the development branch
-in `depends_on` order, one at a time: `git pull --rebase`, build, tests. A rebase conflict sends the task back to its
-implementer as `interrupted` with the conflict listed; you only see the result.
+in `depends_on` order, one at a time: `git pull --rebase`, build, tests. A rebase conflict fails the `ops` task: the
+worker runs `fail` with the conflicting files in the reason (the next attempt's brief carries it). You then add a new
+`implement` task that resolves the conflict, and dispatch the merge again once that task is verified.
 
 ## Review
 

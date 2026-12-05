@@ -72,8 +72,7 @@ For `stop_and_ask`, `decide add --task tN` with the failure summaries.
 
 - The brief `dispatch` writes (preamble in `references/protocol.md`) makes the worker run `claim <task> --role worker
   --agent-id <id> --session <id>`, `heartbeat` at each step and `report` (or `fail`) with `--summary-file` / `--reason-file`.
-- A worker in its own worktree records it, so a takeover starts there: `agent register --parent <lead agent id from
-  whois --role lead> --id <own agent id> --kind session --worktree <folder>`. Tell `implement` workers to do this in the order.
+- A worker in a worktree records it with `agent register --worktree <path>` (line 12 of its preamble), so a takeover starts there.
 - You record an in-process sub-agent's id: `agent register --parent <your agent id> --id <agent id dispatch gave>
   --kind subagent --runtime-ref <id the Agent tool returned>`, so `send` and `reap` reach it.
 - Every message between sessions goes through `send` (kind and reply rules in the protocol); never send a bare acknowledgement.
@@ -84,6 +83,7 @@ For `stop_and_ask`, `decide add --task tN` with the failure summaries.
 ## What you want -> command
 
 Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/orchestra_cli.py <command> ... --lang ko`.
+The table lists the main commands and flags; run `<command> --help` for all flags (`--run`, `--lease-minutes`, ...).
 
 | You want | Command |
 |---|---|

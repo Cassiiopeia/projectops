@@ -28,12 +28,16 @@ NO_FORBIDDEN_COMMANDS_TEXT = "none set by the project"
 # Environment variables of a worker in its own agent session: Paseo sets the agent id, Claude Code the session id
 OWN_AGENT_ID_REFERENCE = '"$PASEO_AGENT_ID"'
 OWN_SESSION_ID_REFERENCE = '"$CLAUDE_CODE_SESSION_ID"'
+# Roster kind of the worker when it records its worktree (agent register --kind): own session or in-process sub-agent
+OWN_SESSION_KIND = "session"
+SUBAGENT_KIND = "subagent"
 
 
 @dataclass(frozen=True)
 class WorkerPlacement:
     """Where the worker runs, so its claim records it; checkpoint_dir: where it saves per-item results, repo_root: where it works
     agent_id: assigned by dispatch to an in-process sub-agent (no session of its own); None in its own session (ids from its environment)
+    lead_agent_id: the parent a worker records its worktree under (None: the worker looks the lead up with whois)
     """
     runtime: Optional[str] = None
     profile: Optional[str] = None
@@ -41,6 +45,7 @@ class WorkerPlacement:
     checkpoint_dir: Optional[Path] = None
     repo_root: Optional[Path] = None
     agent_id: Optional[str] = None
+    lead_agent_id: Optional[str] = None
 
 
 def cli_command() -> str:
@@ -110,7 +115,16 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         f"--task {task_id} --text-file <file> (then make the call it returns). Kinds: order (lead to you: answer with one "
         "report or one question), question (you to lead: one answer comes back), report and answer (nothing comes back).",
         '11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.',
+        _worktree_line(run_id, agent_reference, placement),
     ]
+
+
+def _worktree_line(run_id: str, agent_reference: str, placement: WorkerPlacement) -> str:
+    """Line 12: a worker in its own worktree records it, so a takeover after a loss starts there"""
+    kind = SUBAGENT_KIND if placement.agent_id else OWN_SESSION_KIND
+    parent = placement.lead_agent_id or f"<lead agent id from: ORCH whois --run {run_id} --role lead>"
+    return (f"12. If you work in a worktree, record it right after claiming: ORCH agent register --run {run_id} "
+            f"--parent {parent} --id {agent_reference} --kind {kind} --worktree <path>")
 
 
 def _session_flag(placement: WorkerPlacement) -> str:

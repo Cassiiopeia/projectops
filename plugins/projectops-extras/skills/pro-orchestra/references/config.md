@@ -57,7 +57,7 @@ metadata:
 | `allow_worker_sessions` | `false` | Let workers open separate agent sessions (the hook denies it otherwise) |
 | `forbid` | `[]` | Commands no worker may run, listed in every brief (for example `device release --all`) |
 | `runtimes.preferred` | unset | Runtime dispatch picks first when it fits (`claude-code`, `paseo`); a task that needs its own session still goes to one that can open it |
-| `runtimes.paseo.models` | `{}` | Optional override, short name > model id (`{"sonnet": "claude-sonnet-5-5"}`); empty passes the short name and you resolve the id with Paseo |
+| `runtimes.paseo.models` | `{}` | Optional override, short name > model id (`{"<short name>": "<model id>"}`); empty passes the short name and you resolve the id with Paseo |
 | `runtimes.paseo.mode` | unset | Optional Paseo session mode id for workers (for example `acceptEdits`); unset leaves it to Paseo |
 | `machine.min_free_mb.<kind>` | `implement` 800, `verify` 1500, others 0 | Free memory this machine needs before a worker of that kind starts |
 
@@ -81,7 +81,7 @@ The kind you give a task, not the agent, chooses the model tier. Both maps can b
 | `mid` | `claude:sonnet` |
 | `low` | `claude:sonnet` |
 
-A user without Claude maps `top` to a model of another provider (for example `codex:gpt-5`). Usage rules, per-model rules and
+A user without Claude maps `top` to a model of another provider (`<provider>:<model>`). Usage rules, per-model rules and
 profile aliases stay in `pro-usage-guard`; orchestra reads them and never stores them.
 
 ## Setup answers

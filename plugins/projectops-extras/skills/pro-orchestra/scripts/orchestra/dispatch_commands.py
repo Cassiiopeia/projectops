@@ -180,9 +180,10 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     # An in-process sub-agent cannot read an id of its own, so dispatch assigns one; a session worker reads its own
     agent_id = None if runtime.is_separate_session else f"{role}-{task['id']}-{secrets.token_hex(AGENT_ID_RANDOM_BYTES)}"
     repo_root = context.project_info.root
+    lead = roster.who(context.run, LEAD_ROLE_NAME)
     worker_brief = brief.build(task, context.effective, context.run_id, role, brief.WorkerPlacement(
         runtime=runtime.name, profile=choice.profile, model=choice.model, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME,
-        repo_root=repo_root, agent_id=agent_id))
+        repo_root=repo_root, agent_id=agent_id, lead_agent_id=lead.agent_id if lead else None))
     brief_path = _write_brief(context, task["id"], worker_brief)
     env = {SESSION_ENV_RUN: context.run_id, SESSION_ENV_ROLE: role, SESSION_ENV_TASK: task["id"]}
     # Title starts with the assigned agent id, or role and task id when the worker reads its own
