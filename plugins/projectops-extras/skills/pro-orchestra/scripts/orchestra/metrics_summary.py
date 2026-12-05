@@ -29,28 +29,33 @@ def summarize(events: list) -> dict:
     """{event_count, tasks, groups, totals}: groups hold count, wall minutes, attempts and interruptions per kind/runtime/profile
     tasks counts the tasks that were claimed; wall time runs from a task's first claim to its verify, else to its last report
     """
-    task_rows = _task_rows(events)
+    task_rows = task_rows_of(events)
     groups = _groups(task_rows)
     return {"event_count": len(events), "tasks": len(task_rows), "groups": groups, "totals": _totals(task_rows, groups, events)}
 
 
 # Tasks
 
-def _task_rows(events: list) -> list:
-    """One row per task that has task events: who ran it last, claims, interruptions, first claim, verify or last report"""
+def task_rows_of(events: list) -> list:
+    """One row per task that has task events: id, where it ran last, the agents that claimed it (first claim first), claims,
+    interruptions, first claim, verify or last report
+    """
     rows: dict = {}
     for event in events:
         task_id = event.get("task")
         if event.get("event") not in TASK_EVENTS or not isinstance(task_id, str):
             continue
-        row = rows.setdefault(task_id, {"kind": None, "runtime": None, "profile": None, "claims": 0, "interruptions": 0,
-                                        "first_claim_at": None, "verified_at": None, "last_report_at": None})
+        row = rows.setdefault(task_id, {"task": task_id, "kind": None, "runtime": None, "profile": None, "agents": [],
+                                        "claims": 0, "interruptions": 0, "first_claim_at": None, "verified_at": None,
+                                        "last_report_at": None})
         # The latest event names where the task ran last (a retry may have moved it to another model)
         for field in ("kind", "runtime", "profile"):
             row[field] = event.get(field) or row[field]
         moment = _time_of(event)
         if event["event"] == EVENT_CLAIM:
             row["claims"] += 1
+            if isinstance(event.get("agent"), str) and event["agent"] not in row["agents"]:
+                row["agents"].append(event["agent"])
             row["first_claim_at"] = _earlier(row["first_claim_at"], moment)
         elif event["event"] == EVENT_INTERRUPTED:
             row["interruptions"] += 1
@@ -75,6 +80,7 @@ def _groups(task_rows: list) -> list:
         group = grouped.setdefault((row["kind"], row["runtime"], row["profile"]),
                                    {"count": 0, "wall_minutes": 0.0, "attempts": 0, "interruptions": 0})
         group["count"] += 1
+        # Failed or abandoned tasks (no verify and no report event) add 0 wall minutes
         group["wall_minutes"] += _wall_minutes(row) or 0.0
         group["attempts"] += row["claims"]
         group["interruptions"] += row["interruptions"]

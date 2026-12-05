@@ -98,14 +98,15 @@
   },
   "metrics": {
     "summary": "실행 {run_id}: 작업 {tasks}건, 검증 {verified_tasks}건, 소요 {wall_minutes}분, 시도 {attempts}회, 중단 {interruptions}회. 리드: 인계 {handoffs}회, 새 세션 전환 {refreshes}회, 재개 {resumes}회. 고아 정리 {orphans_reaped}건, 사용자 결정 요청 {decisions_asked}건.",
-    "lead_usage": "리드 대화 기록: {lead_turns}턴, 턴당 캐시 읽기 {lead_cache_read_per_turn}토큰, 턴당 출력 {lead_output_per_turn}토큰.",
-    "compare_summary": "실행 {run_id} 대 {compare_run_id}: 작업 {tasks} 대 {compare_tasks}, 검증 {verified_tasks} 대 {compare_verified_tasks}, 소요 {wall_minutes}분 대 {compare_wall_minutes}분, 중단 {interruptions} 대 {compare_interruptions}, 인계 {handoffs} 대 {compare_handoffs}.",
+    "lead_usage": "리드 대화 기록: {lead_turns}턴, Bash 호출 {lead_bash_calls}회, 턴당 캐시 읽기 {lead_cache_read_per_turn}토큰, 턴당 출력 {lead_output_per_turn}토큰.",
+    "compare_summary": "실행 {run_id} 대 {compare_run_id}: 작업 {tasks} 대 {compare_tasks}, 검증 {verified_tasks} 대 {compare_verified_tasks}, 소요 {wall_minutes}분 대 {compare_wall_minutes}분, 중단 {interruptions} 대 {compare_interruptions}, 인계 {handoffs} 대 {compare_handoffs}, 리드 Bash 호출 {lead_bash_calls} 대 {compare_lead_bash_calls}.",
     "transcript_unreadable": "리드 대화 기록 {transcript_path}을(를) 읽지 못해 ({problem}) 리드 수치는 뺐습니다.",
     "column": {
       "kind": "종류",
       "runtime": "런타임",
       "profile": "프로필",
-      "metric": "항목"
+      "metric": "항목",
+      "task": "작업"
     },
     "label": {
       "tasks": "작업",
@@ -120,7 +121,10 @@
       "decisions_asked": "사용자 결정 요청",
       "lead_turns": "리드 턴",
       "lead_output_per_turn": "리드 턴당 출력 토큰",
-      "lead_cache_read_per_turn": "리드 턴당 캐시 읽기 토큰"
+      "lead_cache_read_per_turn": "리드 턴당 캐시 읽기 토큰",
+      "lead_bash_calls": "리드 Bash 호출",
+      "output_tokens": "출력 토큰",
+      "cache_read_tokens": "캐시 읽기 토큰"
     }
   },
   "refusal": {

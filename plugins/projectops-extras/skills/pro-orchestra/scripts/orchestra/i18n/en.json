@@ -98,14 +98,15 @@
   },
   "metrics": {
     "summary": "Run {run_id}: {tasks} task(s), {verified_tasks} verified, {wall_minutes} wall minutes, {attempts} attempt(s), {interruptions} interruption(s). Lead: {handoffs} handoff(s), {refreshes} refresh(es), {resumes} resume(s). {orphans_reaped} orphan(s) reaped, {decisions_asked} decision(s) asked.",
-    "lead_usage": "Lead transcript: {lead_turns} turn(s), {lead_cache_read_per_turn} cache-read tokens per turn, {lead_output_per_turn} output tokens per turn.",
-    "compare_summary": "Run {run_id} against {compare_run_id}: tasks {tasks} vs {compare_tasks}, verified {verified_tasks} vs {compare_verified_tasks}, wall minutes {wall_minutes} vs {compare_wall_minutes}, interruptions {interruptions} vs {compare_interruptions}, handoffs {handoffs} vs {compare_handoffs}.",
+    "lead_usage": "Lead transcript: {lead_turns} turn(s), {lead_bash_calls} Bash call(s), {lead_cache_read_per_turn} cache-read tokens per turn, {lead_output_per_turn} output tokens per turn.",
+    "compare_summary": "Run {run_id} against {compare_run_id}: tasks {tasks} vs {compare_tasks}, verified {verified_tasks} vs {compare_verified_tasks}, wall minutes {wall_minutes} vs {compare_wall_minutes}, interruptions {interruptions} vs {compare_interruptions}, handoffs {handoffs} vs {compare_handoffs}, lead Bash calls {lead_bash_calls} vs {compare_lead_bash_calls}.",
     "transcript_unreadable": "The lead transcript {transcript_path} could not be read ({problem}), so the lead figures are left out.",
     "column": {
       "kind": "Kind",
       "runtime": "Runtime",
       "profile": "Profile",
-      "metric": "Figure"
+      "metric": "Figure",
+      "task": "Task"
     },
     "label": {
       "tasks": "Tasks",
@@ -120,7 +121,10 @@
       "decisions_asked": "Decisions asked",
       "lead_turns": "Lead turns",
       "lead_output_per_turn": "Lead output tokens per turn",
-      "lead_cache_read_per_turn": "Lead cache-read tokens per turn"
+      "lead_cache_read_per_turn": "Lead cache-read tokens per turn",
+      "lead_bash_calls": "Lead Bash calls",
+      "output_tokens": "Output tokens",
+      "cache_read_tokens": "Cache-read tokens"
     }
   },
   "refusal": {

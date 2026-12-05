@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from . import metrics_summary, roster, store, transcript_usage
+from . import metrics_summary, metrics_workers, roster, session_transcript, store, transcript_usage
 from .brief import one_line
 from .defaults import LEAD_ROLE_NAME
 from .leases import now_text
@@ -82,7 +82,7 @@ def read_events(project_key: str, run_id: str) -> list:
 def _event_of(text_line: str) -> Optional[dict]:
     try:
         event = json.loads(text_line)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     return event if isinstance(event, dict) else None
 
@@ -90,42 +90,52 @@ def _event_of(text_line: str) -> Optional[dict]:
 # Summary
 
 def summary(project_key: str, run_id: str, transcript_path: Optional[str] = None) -> dict:
-    """The run's figures: event_count, tasks, groups, totals (metrics_summary) plus the lead's usage from its transcript
-    transcript_path: given by the caller, else the transcript the roster records for the lead; the lead_* keys stay None without one
+    """The run's figures: event_count, tasks, groups, totals (metrics_summary), task_usage (the workers' transcripts)
+    and the lead's usage from its transcript (the lead_* keys stay None without one)
+    transcript_path: given by the caller, else the one the roster records for the lead, else the Claude Code transcript of its session
     """
-    figures = {"run_id": run_id, **metrics_summary.summarize(read_events(project_key, run_id))}
-    return {**figures, **_lead_figures(transcript_path or _lead_transcript_path(project_key, run_id))}
+    events = read_events(project_key, run_id)
+    run = _existing_run_folder(project_key, run_id)
+    figures = {"run_id": run_id, **metrics_summary.summarize(events), "task_usage": metrics_workers.task_usage(run, events) if run else []}
+    return {**figures, **_lead_figures(transcript_path or _lead_transcript_path(run))}
 
 
 def _lead_figures(transcript_path: Optional[str]) -> dict:
     figures = {"lead_turns": None, "lead_output_tokens": None, "lead_output_per_turn": None, "lead_cache_read_tokens": None,
-               "lead_cache_read_per_turn": None, "lead_transcript": transcript_path, "lead_transcript_problem": None}
+               "lead_cache_read_per_turn": None, "lead_bash_calls": None, "lead_transcript": transcript_path,
+               "lead_transcript_problem": None}
     if not transcript_path:
         return figures
     try:
         usage = transcript_usage.read_usage(transcript_path)
-    except OSError as error:
-        return {**figures, "lead_transcript_problem": error.strerror or type(error).__name__}
+    except (OSError, ValueError) as error:
+        return {**figures, "lead_transcript_problem": getattr(error, "strerror", None) or type(error).__name__}
     return {**figures, "lead_turns": usage.turns, "lead_output_tokens": usage.output_tokens,
             "lead_output_per_turn": usage.output_per_turn, "lead_cache_read_tokens": usage.cache_read_tokens,
-            "lead_cache_read_per_turn": usage.cache_read_per_turn}
+            "lead_cache_read_per_turn": usage.cache_read_per_turn, "lead_bash_calls": usage.bash_calls}
 
 
-def _lead_transcript_path(project_key: str, run_id: str) -> Optional[str]:
-    """Transcript recorded for the lead role in the roster; None when the run folder is gone or records none"""
+def _lead_transcript_path(run: Optional[Path]) -> Optional[str]:
+    """The lead's transcript: the roster's record, else the Claude Code file of its session id when that file exists
+    None when the run folder is gone, the lead is unknown or no transcript is found
+    """
+    try:
+        lead = roster.who(run, LEAD_ROLE_NAME) if run else None
+    except (OSError, store.StoreError, store.LockTimeoutError):
+        return None
+    if lead is None:
+        return None
+    return lead.transcript or session_transcript.find_transcript(lead.session_id, lead.profile)
+
+
+def _existing_run_folder(project_key: str, run_id: str) -> Optional[Path]:
     try:
         run = store.run_dir(project_key, run_id)
-        lead = roster.who(run, LEAD_ROLE_NAME) if run.is_dir() else None
-    except (ValueError, OSError, store.StoreError, store.LockTimeoutError):
+    except ValueError:
         return None
-    return lead.transcript if lead else None
+    return run if run.is_dir() else None
 
 
 def is_run_known(project_key: str, run_id: str) -> bool:
     """The run has a folder, or events in the log (a cleaned-up run keeps its metrics)"""
-    try:
-        if store.run_dir(project_key, run_id).is_dir():
-            return True
-    except ValueError:
-        return False
-    return bool(read_events(project_key, run_id))
+    return _existing_run_folder(project_key, run_id) is not None or bool(read_events(project_key, run_id))

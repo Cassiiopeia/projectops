@@ -42,7 +42,10 @@ def _one_run_answer(context: RunContext, figures: dict) -> dict:
     lines = [texts.text("metrics.summary", run_id=context.run_id, **run_figures)]
     if figures["lead_turns"] is not None:
         lines.append(texts.text("metrics.lead_usage", **run_figures))
-    tables = ([metrics_tables.groups_table(texts, figures["groups"])] if figures["groups"] else []) + [metrics_tables.run_table(texts, figures)]
+    tables = [metrics_tables.groups_table(texts, figures["groups"])] if figures["groups"] else []
+    tables.append(metrics_tables.run_table(texts, figures))
+    if figures["task_usage"]:
+        tables.append(metrics_tables.task_usage_table(texts, figures["task_usage"]))
     next_steps = ["orchestra_cli.py metrics --compare <run id> puts this run next to another one"]
     if figures["lead_turns"] is None:
         next_steps.append("--transcript <lead transcript .jsonl> adds the lead's turns and cache reads per turn")
@@ -53,13 +56,19 @@ def _one_run_answer(context: RunContext, figures: dict) -> dict:
 
 def _comparison_answer(context: RunContext, shown: dict, compared: dict) -> dict:
     texts = context.texts
-    compared_figures = {f"compare_{name}": value for name, value in metrics_tables.run_figures(compared).items()}
+    # A figure that is not known (no transcript) reads as - in the sentence
+    shown_figures = {name: _text_of(value) for name, value in metrics_tables.run_figures(shown).items()}
+    compared_figures = {f"compare_{name}": _text_of(value) for name, value in metrics_tables.run_figures(compared).items()}
     summary = texts.text("metrics.compare_summary", run_id=shown["run_id"], compare_run_id=compared["run_id"],
-                         **metrics_tables.run_figures(shown), **compared_figures)
+                         **shown_figures, **compared_figures)
     answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": shown["run_id"],
               "compare_run_id": compared["run_id"], "current": shown, "compared": compared,
               "table_markdown": metrics_tables.comparison_table(texts, shown, compared), "summary": summary, "next": None}
     return _with_transcript_warnings(context, answer, [shown, compared])
+
+
+def _text_of(value) -> object:
+    return metrics_tables.EMPTY_CELL_TEXT if value is None else value
 
 
 def _with_transcript_warnings(context: RunContext, answer: dict, summaries: list) -> dict:

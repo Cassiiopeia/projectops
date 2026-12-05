@@ -8,7 +8,7 @@ from .strings import Strings
 # Run counters in table order, as paths into a metrics summary; the last segment names the figure (metrics.label.<name>)
 RUN_FIGURE_PATHS = ("tasks", "totals.verified_tasks", "totals.wall_minutes", "totals.attempts", "totals.interruptions",
                     "totals.handoffs", "totals.refreshes", "totals.resumes", "totals.orphans_reaped", "totals.decisions_asked",
-                    "lead_turns", "lead_output_per_turn", "lead_cache_read_per_turn")
+                    "lead_turns", "lead_bash_calls", "lead_output_per_turn", "lead_cache_read_per_turn")
 # Longest cell text in a table
 CELL_MAX_CHARACTERS = 60
 EMPTY_CELL_TEXT = "-"
@@ -26,6 +26,14 @@ def groups_table(texts: Strings, groups: list) -> str:
                texts.text("metrics.label.attempts"), texts.text("metrics.label.interruptions")]
     return markdown_table(headers, [(group["kind"], group["runtime"], group["profile"], group["count"], group["wall_minutes"],
                                      group["attempts"], group["interruptions"]) for group in groups])
+
+
+def task_usage_table(texts: Strings, rows: list) -> str:
+    """One row per task whose worker transcript was read: output tokens and cache reads"""
+    headers = [texts.text("metrics.column.task"), texts.text("metrics.column.kind"), texts.text("metrics.column.runtime"),
+               texts.text("metrics.label.output_tokens"), texts.text("metrics.label.cache_read_tokens")]
+    return markdown_table(headers, [(row["task"], row["kind"], row["runtime"], row["output_tokens"], row["cache_read_tokens"])
+                                    for row in rows])
 
 
 def run_table(texts: Strings, summary: dict) -> str:

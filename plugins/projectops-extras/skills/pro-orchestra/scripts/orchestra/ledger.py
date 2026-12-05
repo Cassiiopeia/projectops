@@ -4,7 +4,6 @@ Every change and every read runs under the ledger file lock; a change is written
 from __future__ import annotations
 
 import copy
-import posixpath
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,6 +13,7 @@ from . import checkpoints, metrics, roster, store
 from .defaults import DEFAULTS
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes, is_within_minutes, lease_end_text, now_text
 from .refusal import Refusal
+from .scopes import is_valid_scope, scopes_overlap
 
 # A task is a plain dict (the ledger.json record); a request the ledger declines is a Refusal
 Task = dict
@@ -48,8 +48,6 @@ RESUME_KEYS = ("transcript", "worktree", "diff_ref", "checkpoint")
 CHECKPOINT_PROBLEM_KEY = "checkpoint_problem"
 # Task ids are t1, t2, ...; the number never repeats
 TASK_ID_PATTERN = re.compile(r"t(\d+)")
-# Scope entries stay inside the repo: a drive letter (C:\x) marks an absolute path like a leading slash does
-DRIVE_LETTER_PATTERN = re.compile(r"^[A-Za-z]:")
 
 
 @dataclass(frozen=True)
@@ -82,7 +80,7 @@ def add(run: Path, title: str, kind: str, scope: Sequence[str], depends_on: Sequ
         return Refusal("bad_title")
     if kind not in kinds:
         return Refusal("unknown_kind", {"kind": kind, "kinds": sorted(kinds)})
-    if not _is_valid_scope(scope):
+    if not is_valid_scope(scope):
         return Refusal("bad_scope")
     if not _is_list_of_text(depends_on):
         return Refusal("bad_dependencies")
@@ -340,13 +338,6 @@ def count_pending_dispatches(run: Path, within_minutes: float, except_task_id: O
     return _read_tasks(run, count)
 
 
-def scopes_overlap(first_scope: Sequence[str], second_scope: Sequence[str]) -> bool:
-    """Two scopes share files when one entry is a path prefix of the other (whole folders, separators normalized)"""
-    first_paths = [_path_parts(entry) for entry in first_scope if isinstance(entry, str)]
-    second_paths = [_path_parts(entry) for entry in second_scope if isinstance(entry, str)]
-    return any(_is_prefix_either_way(first, second) for first in first_paths for second in second_paths)
-
-
 # Checks shared by claim, ready_tasks and dispatch
 
 def _claim_status_refusal(task: Task, retry_policy: RetryPolicy) -> Optional[Refusal]:
@@ -400,19 +391,6 @@ def _is_other_agent(task: Task, agent_id: Optional[str]) -> bool:
 def _not_owner_refusal(task: Task, caller_agent_id: str) -> Refusal:
     return Refusal("not_owner", {"task_id": task["id"], "owner_agent_id": task["agent_id"],
                                  "caller_agent_id": caller_agent_id})
-
-
-# Scope paths
-
-def _path_parts(scope_entry: str) -> tuple:
-    """lib\\a/ > ("lib", "a"); "." > () (the whole repo)"""
-    normalized = posixpath.normpath(scope_entry.replace("\\", "/").strip())
-    return tuple(part for part in normalized.split("/") if part and part != ".")
-
-
-def _is_prefix_either_way(first: tuple, second: tuple) -> bool:
-    shorter, longer = (first, second) if len(first) <= len(second) else (second, first)
-    return longer[:len(shorter)] == shorter
 
 
 # Metrics
@@ -491,15 +469,3 @@ def _next_task_id(tasks: list) -> str:
 
 def _is_list_of_text(values) -> bool:
     return isinstance(values, (list, tuple)) and all(isinstance(entry, str) for entry in values)
-
-
-def _is_valid_scope(scope) -> bool:
-    """A non-empty list of repo-relative paths: no blank entry, no absolute path, no '..' step"""
-    return _is_list_of_text(scope) and bool(scope) and all(_is_repo_relative_path(entry) for entry in scope)
-
-
-def _is_repo_relative_path(entry: str) -> bool:
-    normalized = entry.replace("\\", "/").strip()
-    if not normalized or normalized.startswith("/") or DRIVE_LETTER_PATTERN.match(normalized):
-        return False
-    return ".." not in normalized.split("/")
