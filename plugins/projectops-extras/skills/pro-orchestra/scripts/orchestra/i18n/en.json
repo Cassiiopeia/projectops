@@ -5,7 +5,8 @@
     "lead_registered": "Lead: {agent_id} on {runtime} ({profile}), session {session_id}.",
     "identity_missing": "--runtime, --profile and --transcript were ignored: name yourself with --session or --agent-id to be registered as the lead.",
     "transcript_not_found": "No transcript was found for session {session_id}; pass --transcript <file> so metrics can count the lead's turns.",
-    "previous_run_open": "Run {run_id} was still current and is left open; orchestra_cli.py close --run {run_id} ends it."
+    "previous_run_open": "Run {run_id} was still current and is left open; orchestra_cli.py close --run {run_id} ends it.",
+    "hook_blind": "{agent_id} is registered as the lead without a session, so the lineage hook cannot tell which session is the lead; pass it too: orchestra_cli.py init --agent-id {agent_id} --session \"$CLAUDE_CODE_SESSION_ID\"."
   },
   "status": {
     "no_run": "No run for {project} yet.",
@@ -200,12 +201,16 @@
     "run_already_closed": "Run {run_id} was closed at {closed_at}.",
     "bad_answer": "The answer to {answer_id} cannot be used: {reason}.",
     "unknown_answer": "No question has the id {answer_id}. Known ids: {known}.",
-    "no_version_yml": "{root} has no version.yml, so the project layer cannot be written."
+    "no_version_yml": "{root} has no version.yml, so the project layer cannot be written.",
+    "run_closed": "Run {run_id} was closed at {closed_at}: no task can be added, dispatched or claimed in it.",
+    "current_not_cleared": "Run {run_id} is closed, but the pointer to the current run could not be removed ({reason})."
   },
   "close": {
     "closed": "Run {run_id} closed at {closed_at}.",
     "forced": "Closed with {count} open task(s) left as they were: {task_ids}.",
-    "unverified": "{count} reported task(s) were never verified: {task_ids}."
+    "unverified": "{count} reported task(s) were never verified: {task_ids}.",
+    "already_closed": "Run {run_id} was already closed at {closed_at}.",
+    "pointer_cleared": "It was still the current run, so the pointer to it was cleared now."
   },
   "setup": {
     "summary": "Setup for {project}: runtimes {runtimes}; {profile_count} usage-guard profile(s); {question_count} open question(s).",
@@ -224,10 +229,11 @@
     "plugin_unknown": "Could not tell whether projectops-extras is enabled in: {folders}.",
     "question": {
       "runtime": "Which runtime should dispatch prefer? Detected: {runtimes}. A task that needs its own agent session still goes to a runtime that can open one.",
-      "paseo_mode": "Session mode id for Paseo workers (leave it as unset to keep Paseo's own default).",
       "tier": "No profile serves the {tier} tier model {model} (providers seen: {providers}). Which provider:model should the {tier} tier use?",
       "succession": "{profile_count} profiles found. Who may take over the lead when its window runs low: same-model, same-provider or allow-list?",
       "allow": "Which provider:model entries may take over the lead, most preferred first (comma separated)?"
-    }
+    },
+    "project_write_failed": "Your settings were saved to {config_path}, but version.yml ({version_yml_path}) could not be written: {reason}",
+    "backup_made": "The previous config.json was copied to {backup_path} first."
   }
 }

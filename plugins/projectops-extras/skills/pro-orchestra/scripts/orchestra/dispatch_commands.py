@@ -32,6 +32,9 @@ AGENT_ID_RANDOM_BYTES = 2
 def cmd_dispatch(args) -> dict:
     """Task > runtime > gates > profile and model > brief > the call that starts the worker (the ledger keeps the reason)"""
     def execute(context: RunContext) -> dict:
+        closed_refusal = ledger.run_closed_refusal(context.run)
+        if closed_refusal:
+            return refusal_answer(context, closed_refusal)
         task = ledger.dispatchable_task(context.run, args.task_id, context.retry_policy())
         if isinstance(task, Refusal):
             return refusal_answer(context, task)

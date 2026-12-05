@@ -1,7 +1,8 @@
 """Setup: what this machine has, the few questions detection cannot settle, and the settings an answer set writes
-Questions: runtime (only with several detected), Paseo mode (only for Paseo), tier models (only when usage-guard shows no profile
-serves the configured model), succession (only with two or more profiles), allow list (only for the allow-list policy)
-A model id is never guessed: a tier question has no options and no recommended answer
+Questions: runtime (only with several detected), tier models (only when usage-guard shows no profile serves the configured
+model), succession (only with two or more profiles), allow list (only for the allow-list policy)
+A model id is never guessed: a tier question has no options and no recommended answer. Runtime details such as the Paseo
+session mode are not asked: `--answer runtimes.paseo.mode=<id>` sets them when the user wants to
 """
 from __future__ import annotations
 
@@ -11,11 +12,10 @@ from typing import Optional
 from . import plugin_coverage, runtimes, usage
 from .config import LAYER_DEFAULT, LAYER_PROJECT, Effective
 from .defaults import DEFAULTS, TIER_ORDER
-from .setup_answers import (ANSWER_ALLOW, ANSWER_PASEO_MODE, ANSWER_RUNTIME, ANSWER_SUCCESSION, tier_answer_id)
+from .setup_answers import ANSWER_ALLOW, ANSWER_RUNTIME, ANSWER_SUCCESSION, tier_answer_id
 from .strings import Strings
 from .succession_policy import POLICIES, POLICY_ALLOW_LIST, parse_target
 
-PASEO_RUNTIME_NAME = "paseo"
 # usage-guard pick rejection kinds that mean the owner's model rules forbid the model on that profile (not a usage stop)
 MODEL_RULE_REJECTION_KINDS = ("model_deny", "model_only")
 # The profile count from which a succession policy is worth asking about
@@ -46,15 +46,6 @@ def detect(effective: Effective) -> Detection:
                      plugin_coverage.coverage())
 
 
-def chosen_runtime(detection: Detection, effective: Effective, answers: dict) -> Optional[str]:
-    """The runtime setup ends up with: the answer, else a saved choice that is still detected, else the only detected one"""
-    saved = effective.get(ANSWER_RUNTIME)
-    for name in (answers.get(ANSWER_RUNTIME), saved if saved in detection.runtime_names else None):
-        if name:
-            return name
-    return detection.runtime_names[0] if len(detection.runtime_names) == 1 else None
-
-
 def open_questions(texts: Strings, detection: Detection, effective: Effective, answers: dict) -> list:
     """[{id, text, options, recommended}] still worth asking, in asking order (questions that depend on an earlier answer wait for it)"""
     questions = []
@@ -62,9 +53,6 @@ def open_questions(texts: Strings, detection: Detection, effective: Effective, a
         # Registry order puts the in-process runtime first: it needs no other setup
         questions.append(_question(ANSWER_RUNTIME, texts.text("setup.question.runtime", runtimes=", ".join(detection.runtime_names)),
                                    detection.runtime_names, detection.runtime_names[0]))
-    if (chosen_runtime(detection, effective, answers) == PASEO_RUNTIME_NAME and ANSWER_PASEO_MODE not in answers
-            and effective.get(ANSWER_PASEO_MODE) is None):
-        questions.append(_question(ANSWER_PASEO_MODE, texts.text("setup.question.paseo_mode"), [], "unset"))
     for tier in reversed(TIER_ORDER):
         if tier_answer_id(tier) not in answers and _is_tier_model_unserved(tier, detection, effective):
             questions.append(_question(tier_answer_id(tier), texts.text(

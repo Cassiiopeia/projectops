@@ -3,11 +3,12 @@ Every change and every read runs under the ledger file lock; a change is written
 """
 from __future__ import annotations
 
+import contextlib
 import copy
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Collection, Optional, Sequence, Union
+from typing import Callable, Collection, Iterator, Optional, Sequence, Union
 
 from . import checkpoints, metrics, roster, store
 from .defaults import DEFAULTS
@@ -87,6 +88,9 @@ def add(run: Path, title: str, kind: str, scope: Sequence[str], depends_on: Sequ
     wanted_dependencies = list(dict.fromkeys(depends_on))
 
     def append_task(tasks: list) -> Union[Task, Refusal]:
+        closed_refusal = run_closed_refusal(run)
+        if closed_refusal:
+            return closed_refusal
         known_ids = {task.get("id") for task in tasks}
         missing = [dependency for dependency in wanted_dependencies if dependency not in known_ids]
         if missing:
@@ -112,7 +116,8 @@ def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[s
     checkpoint_problems: list = []
 
     def take(task: Task, tasks: list) -> Optional[Refusal]:
-        refusal = (_claim_status_refusal(task, retry_policy) or _pending_dependency_refusal(task, tasks)
+        refusal = (run_closed_refusal(run) or _claim_status_refusal(task, retry_policy)
+                   or _pending_dependency_refusal(task, tasks)
                    or (None if allow_overlap else _scope_overlap_refusal(task, tasks))
                    or checkpoints.unsafe_task_id_refusal(task["id"]))
         if refusal:
@@ -266,7 +271,7 @@ def record_route_reason(run: Path, task_id: str, reason: str,
     Refused like claim when no worker could take the task any more, so a dispatch that lost the race writes nothing
     """
     def keep_reason(task: Task, tasks: list) -> Optional[Refusal]:
-        refusal = _dispatch_refusal(task, tasks, retry_policy)
+        refusal = run_closed_refusal(run) or _dispatch_refusal(task, tasks, retry_policy)
         if refusal:
             return refusal
         task.update({"route_reason": reason, "dispatched_at": now_text()})
@@ -275,7 +280,25 @@ def record_route_reason(run: Path, task_id: str, reason: str,
     return _change_one_task(run, task_id, keep_reason)
 
 
+def run_closed_refusal(run: Path) -> Optional[Refusal]:
+    """run_closed once run.json records the end of the run: add, claim and dispatch stop there
+    Called under the ledger lock by the changes, and close holds that lock while it marks the run, so none slips in between
+    """
+    closed_at = store.closed_at_of(run)
+    return Refusal("run_closed", {"run_id": Path(run).name, "closed_at": closed_at}) if closed_at else None
+
+
 # Reading
+
+@contextlib.contextmanager
+def locked_tasks(run: Path) -> Iterator[list]:
+    """Copies of every task, read with the ledger lock held until the block ends (nothing is claimed or added meanwhile)
+    Ledger functions take the same lock, so none may be called inside the block
+    """
+    ledger_path = Path(run) / store.LEDGER_FILE_NAME
+    with store.locked(ledger_path):
+        yield copy.deepcopy(_tasks_of(store.read_json(ledger_path, store.new_ledger()), ledger_path))
+
 
 def get_task(run: Path, task_id: str) -> Union[Task, Refusal]:
     """A copy of the task, or unknown_task; read under the lock"""

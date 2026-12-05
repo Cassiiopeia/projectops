@@ -89,6 +89,8 @@ REFUSAL_NEXT_STEPS = {
     "compare_same_run": "pass another run id to --compare, or --run to change which run is shown",
     "open_tasks": "wait for those tasks to report (or mark them failed or interrupted), then close again; "
                   "--force closes anyway and leaves them as they are",
+    "run_closed": "start a new run with orchestra_cli.py init; orchestra_cli.py metrics --run <run id> still shows this one",
+    "current_not_cleared": "run orchestra_cli.py close again: the run is closed already, and it removes the pointer once the file is free",
     "run_already_closed": "orchestra_cli.py metrics --run <run id> still shows its figures; start a new run with orchestra_cli.py init",
     "bad_answer": "pass --answer <id>=<value> with a value the question accepts (orchestra_cli.py setup lists the questions and their options)",
     "unknown_answer": "use one of the ids in details.known (they are the config keys of the questions)",

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterator, Optional
 
-from . import store, version_block
+from . import config_backup, store, version_block
 from .defaults import DEFAULTS
 from .project import ProjectInfo
 from .projectops_paths import config_file, work_dir
@@ -265,7 +265,7 @@ def _is_plain_value(value) -> bool:
 
 
 def _update_orchestra_section(change: Callable[[dict], dict]) -> dict:
-    """Under the config lock: read the whole file > new orchestra section from change(old) > write (other keys kept)"""
+    """Under the config lock: read the whole file > new orchestra section from change(old) > backup > write (other keys kept)"""
     path = config_path()
     with _config_lock():
         whole = store.read_json(path, {})
@@ -273,7 +273,11 @@ def _update_orchestra_section(change: Callable[[dict], dict]) -> dict:
         if section is not None and not isinstance(section, dict):
             raise ConfigError("config_section_invalid", f"{path}: '{SECTION_KEY}' is not a mapping",
                               f"fix or remove the '{SECTION_KEY}' key by hand; it is never overwritten")
+        unchanged = copy.deepcopy(whole)
         whole[SECTION_KEY] = change(section or {})
+        # Copy of the file first (only when the save changes something), so a bad save can be undone by hand
+        if whole != unchanged:
+            config_backup.backup_before_write(path)
         store.write_json(path, whole, file_mode=_config_file_mode(path))
         return whole[SECTION_KEY]
 

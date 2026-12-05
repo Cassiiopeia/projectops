@@ -7,10 +7,16 @@ import argparse
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Optional
 
-from . import config, plugin_coverage, project, setup_answers, setup_flow, strings
+from . import config, config_backup, plugin_coverage, project, setup_answers, setup_flow, store, strings
 from .refusal import Refusal
 from .run_context import REFUSAL_NEXT_STEPS, text_params
+
+# What a failed write can raise: refused settings, an unwritable or unreadable file, a lock another session holds
+WRITE_ERRORS = (config.ConfigError, OSError, store.StoreError, store.LockTimeoutError)
+# Longest reason text in an answer
+REASON_MAX_CHARACTERS = 300
 
 
 @dataclass
@@ -26,6 +32,8 @@ class _Plan:
     is_writing_user: bool
     is_writing_project: bool
     written: dict
+    # Copy of config.json made before the user layer was rewritten (None: no earlier file, or nothing changed)
+    backup_path: Optional[str] = None
 
     @property
     def is_writing(self) -> bool:
@@ -50,9 +58,15 @@ def cmd_setup(args) -> dict:
                  setup_answers.user_patch(answers), setup_flow.recommended_project_layer(effective, answers),
                  not setup_flow.has_project_layer(effective), is_writing_user, is_writing_project,
                  {"user": False, "project": False})
-    _write_layers(plan)
+    try:
+        _write_layers(plan)
+    except WRITE_ERRORS as error:
+        # Nothing saved yet: the usual error answer. The user layer saved and the project layer failed: say what is saved
+        if not plan.written["user"]:
+            raise
+        return _project_write_failed_answer(texts, plan, error)
     payload = {"ok": True, "code": "ok", "project": info.key, "is_applied": plan.is_writing, "written": plan.written,
-               "detected": _detected(detection), "questions": plan.questions, "answers": answers,
+               "config_backup": plan.backup_path, "detected": _detected(detection), "questions": plan.questions, "answers": answers,
                "user_layer_patch": plan.user_patch, "project_layer_missing": plan.is_project_layer_missing,
                "project_layer_writable": info.version_yml is not None, "recommended_project": plan.recommended_project,
                "config_path": str(config.config_path()), "summary": _summary(texts, plan),
@@ -65,11 +79,25 @@ def cmd_setup(args) -> dict:
 def _write_layers(plan: _Plan) -> None:
     """User layer when answers gave something to write; project layer only while version.yml has no orchestra block"""
     if plan.is_writing_user and plan.user_patch:
+        known_backups = set(config_backup.backup_files(config.config_path()))
         config.save_user(plan.user_patch)
         plan.written["user"] = True
+        new_backups = [path for path in config_backup.backup_files(config.config_path()) if path not in known_backups]
+        plan.backup_path = str(new_backups[-1]) if new_backups else None
     if plan.is_writing_project and plan.is_project_layer_missing:
         config.save_project(plan.info, plan.recommended_project)
         plan.written["project"] = True
+
+
+def _project_write_failed_answer(texts: strings.Strings, plan: _Plan, error: Exception) -> dict:
+    """The user layer is saved, the project layer is not: the answer says so and how to write version.yml again"""
+    code = error.code if isinstance(error, config.ConfigError) else "project_layer_failed"
+    reason = str(error)[:REASON_MAX_CHARACTERS] or type(error).__name__
+    return {"ok": False, "code": code, "project": plan.info.key, "is_applied": True, "written": plan.written,
+            "config_backup": plan.backup_path, "user_layer_patch": plan.user_patch,
+            "summary": texts.text("setup.project_write_failed", config_path=config.config_path(),
+                                  version_yml_path=plan.info.version_yml, reason=reason),
+            "next": "your own settings are saved; fix version.yml, then orchestra_cli.py setup --project --yes writes the project layer"}
 
 
 def _detected(detection: setup_flow.Detection) -> dict:
@@ -112,6 +140,8 @@ def _summary(texts: strings.Strings, plan: _Plan) -> str:
     if plan.is_writing_user:
         lines.append(texts.text("setup.applied_user", config_path=config.config_path()) if plan.written["user"]
                      else texts.text("setup.nothing_to_write"))
+        if plan.backup_path:
+            lines.append(texts.text("setup.backup_made", backup_path=plan.backup_path))
     elif plan.user_patch:
         lines.append(texts.text("setup.would_write_user", patch=json.dumps(plan.user_patch, ensure_ascii=False)))
     if plan.written["project"]:

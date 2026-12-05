@@ -87,6 +87,9 @@ def _register_lead(texts: strings.Strings, run: Path, args):
         return lead
     transcript, source = _transcript_of(args)
     warnings = []
+    # Without a bound session the lineage hook never sees the lead
+    if args.session_id is None:
+        warnings.append(texts.text("init.hook_blind", agent_id=agent_id))
     if transcript:
         recorded = roster.set_transcript(run, agent_id, transcript)
         lead = lead if isinstance(recorded, Refusal) else recorded

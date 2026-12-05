@@ -14,7 +14,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Callable, Iterator, Optional
 
 from .projectops_paths import work_dir
 
@@ -29,6 +29,8 @@ RUNS_FOLDER_NAME = "runs"
 # Pointer to the active run (a file, not a symlink: symlinks need rights on Windows)
 CURRENT_FILE_NAME = "current.json"
 RUN_FILE_NAME = "run.json"
+# run.json key close sets: the time the run ended
+CLOSED_AT_KEY = "closed_at"
 LEDGER_FILE_NAME = "ledger.json"
 ROSTER_FILE_NAME = "roster.json"
 LOCK_FILE_SUFFIX = ".lock"
@@ -99,15 +101,25 @@ def set_current(key: str, run_id: str) -> None:
 def clear_current(key: str, run_id: str) -> bool:
     """Remove the pointer when it names run_id; True when it was removed
     The file goes (not an empty pointer): the lineage hook treats a project with a current.json as having a run
+    A PermissionError (a reader holds the file open on Windows) is retried like os.replace; the last one is raised
     """
     pointer_path = project_dir(key) / CURRENT_FILE_NAME
     try:
         if read_json(pointer_path, {}).get("run_id") != run_id:
             return False
-        pointer_path.unlink()
+        _retry_on_permission_error(pointer_path.unlink)
     except (FileNotFoundError, StoreError):
         return False
     return True
+
+
+def closed_at_of(run: Path) -> Optional[str]:
+    """Time run.json records for a closed run, None for an open one (an unreadable run.json counts as open)"""
+    try:
+        closed_at = read_json(Path(run) / RUN_FILE_NAME, {}).get(CLOSED_AT_KEY)
+    except StoreError:
+        return None
+    return closed_at if isinstance(closed_at, str) and closed_at else None
 
 
 # New run
@@ -202,9 +214,14 @@ def read_json_locked(path: Path, default: dict, timeout_seconds: Optional[float]
 
 def _replace_with_retry(temporary: Path, path: Path) -> None:
     """os.replace, tried again briefly on PermissionError (a reader holds the target open on Windows)"""
+    _retry_on_permission_error(lambda: os.replace(temporary, path))
+
+
+def _retry_on_permission_error(action: Callable[[], object]) -> None:
+    """action(), tried again REPLACE_ATTEMPTS times in all, REPLACE_RETRY_SECONDS apart, while it raises PermissionError"""
     for attempt_number in range(1, REPLACE_ATTEMPTS + 1):
         try:
-            os.replace(temporary, path)
+            action()
             return
         except PermissionError:
             if attempt_number == REPLACE_ATTEMPTS:

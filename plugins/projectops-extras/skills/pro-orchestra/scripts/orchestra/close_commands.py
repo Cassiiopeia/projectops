@@ -4,6 +4,7 @@ Refused while tasks are claimed or running unless --force; the next steps (knowl
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Union
 
@@ -12,75 +13,91 @@ from .leases import now_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 
-# run.json keys this command adds
-CLOSED_AT_KEY = "closed_at"
+# run.json key close adds when tasks were still open: their ids
 FORCED_OPEN_TASKS_KEY = "closed_with_open_tasks"
 # Columns of an open task in the answer
 TASK_ROW_KEYS = ("id", "title", "status", "owner_role", "agent_id")
 
 
+@dataclass
+class _Closing:
+    """What the locked step found: the run's end time, its tasks, the ones still open, and whether an earlier close marked it already"""
+    closed_at: str
+    tasks: list
+    open_tasks: list = field(default_factory=list)
+    is_already_closed: bool = False
+
+
 def cmd_close(args) -> dict:
-    """Open tasks checked > run.json closed > current pointer cleared > close event logged > the run's figures"""
+    """Open tasks checked and run.json closed (ledger locked) > close event > current pointer cleared > the run's figures
+    A run closed earlier is not an error while its pointer is still current: closing again clears it (a close that stopped there)
+    """
     def execute(context: RunContext) -> dict:
-        closed_at = _closed_at_of(context.run)
-        if closed_at:
-            return refusal_answer(context, Refusal("run_already_closed", {"run_id": context.run_id, "closed_at": closed_at}))
-        tasks = ledger.list_tasks(context.run)
-        open_tasks = [task for task in tasks if task["status"] in ledger.ACTIVE_STATUSES]
-        if open_tasks and not args.is_forced:
-            return refusal_answer(context, Refusal("open_tasks", {"run_id": context.run_id, "task_ids": [task["id"] for task in open_tasks]}))
-        closed = _mark_closed(context.run, [task["id"] for task in open_tasks])
-        if isinstance(closed, Refusal):
-            return refusal_answer(context, closed)
-        is_current_cleared = store.clear_current(context.project_info.key, context.run_id)
-        metrics.record_run_event(context.run, metrics.EVENT_CLOSE, None, open_tasks=len(open_tasks), is_forced=bool(open_tasks),
-                                 tasks=len(tasks))
-        return _closed_answer(context, closed, tasks, open_tasks, is_current_cleared, args.transcript)
+        with ledger.locked_tasks(context.run) as tasks:
+            closing = _close_under_ledger_lock(context.run, tasks, args.is_forced)
+        if isinstance(closing, Refusal):
+            return refusal_answer(context, closing)
+        if not closing.is_already_closed:
+            metrics.record_run_event(context.run, metrics.EVENT_CLOSE, None, open_tasks=len(closing.open_tasks),
+                                     is_forced=bool(closing.open_tasks), tasks=len(closing.tasks))
+        try:
+            is_current_cleared = store.clear_current(context.project_info.key, context.run_id)
+        except OSError as error:
+            return refusal_answer(context, Refusal("current_not_cleared", {
+                "run_id": context.run_id, "reason": error.strerror or type(error).__name__}))
+        if closing.is_already_closed and not is_current_cleared:
+            return refusal_answer(context, Refusal("run_already_closed", {"run_id": context.run_id, "closed_at": closing.closed_at}))
+        return _closed_answer(context, closing, is_current_cleared, args.transcript)
 
     return in_run(args, execute)
 
 
-def _closed_at_of(run: Path):
-    return store.read_json_locked(run / store.RUN_FILE_NAME, {}).get(CLOSED_AT_KEY)
-
-
-def _mark_closed(run: Path, forced_task_ids: list) -> Union[str, Refusal]:
-    """closed_at into run.json under its lock (a second close that raced this one is refused); returns the time"""
+def _close_under_ledger_lock(run: Path, tasks: list, is_forced: bool) -> Union[_Closing, Refusal]:
+    """Already closed? > claimed or running tasks? > closed_at into run.json under its lock (ledger lock held by the caller)"""
+    closed_at = store.closed_at_of(run)
+    if closed_at:
+        return _Closing(closed_at, tasks, is_already_closed=True)
+    open_tasks = [task for task in tasks if task["status"] in ledger.ACTIVE_STATUSES]
+    if open_tasks and not is_forced:
+        return Refusal("open_tasks", {"run_id": run.name, "task_ids": [task["id"] for task in open_tasks]})
     run_file = run / store.RUN_FILE_NAME
     with store.locked(run_file):
         run_meta = store.read_json(run_file, {})
-        if run_meta.get(CLOSED_AT_KEY):
-            return Refusal("run_already_closed", {"run_id": run.name, "closed_at": run_meta[CLOSED_AT_KEY]})
-        run_meta[CLOSED_AT_KEY] = now_text()
-        if forced_task_ids:
-            run_meta[FORCED_OPEN_TASKS_KEY] = forced_task_ids
+        run_meta[store.CLOSED_AT_KEY] = now_text()
+        if open_tasks:
+            run_meta[FORCED_OPEN_TASKS_KEY] = [task["id"] for task in open_tasks]
         store.write_json(run_file, run_meta)
-        return run_meta[CLOSED_AT_KEY]
+    return _Closing(run_meta[store.CLOSED_AT_KEY], tasks, open_tasks)
 
 
-def _closed_answer(context: RunContext, closed_at: str, tasks: list, open_tasks: list, is_current_cleared: bool,
-                   transcript_path) -> dict:
+def _closed_answer(context: RunContext, closing: _Closing, is_current_cleared: bool, transcript_path) -> dict:
     texts = context.texts
     figures = metrics.summary(context.project_info.key, context.run_id, transcript_path)
     run_figures = metrics_tables.run_figures(figures)
-    lines = [texts.text("close.closed", run_id=context.run_id, closed_at=closed_at),
+    lines = [texts.text("close.already_closed" if closing.is_already_closed else "close.closed",
+                        run_id=context.run_id, closed_at=closing.closed_at),
              texts.text("metrics.summary", run_id=context.run_id, **run_figures)]
+    if is_current_cleared and closing.is_already_closed:
+        lines.append(texts.text("close.pointer_cleared"))
     if figures["lead_turns"] is not None:
         lines.append(texts.text("metrics.lead_usage", **run_figures))
-    if open_tasks:
-        lines.append(texts.text("close.forced", count=len(open_tasks), task_ids=", ".join(task["id"] for task in open_tasks)))
-    unverified_ids = [task["id"] for task in tasks if task["status"] == ledger.STATUS_REPORTED]
+    if closing.open_tasks:
+        lines.append(texts.text("close.forced", count=len(closing.open_tasks),
+                                task_ids=", ".join(task["id"] for task in closing.open_tasks)))
+    unverified_ids = [task["id"] for task in closing.tasks if task["status"] == ledger.STATUS_REPORTED]
     warnings = []
     if unverified_ids:
         warnings.append(texts.text("close.unverified", count=len(unverified_ids), task_ids=", ".join(unverified_ids)))
     if figures["lead_transcript_problem"]:
         warnings.append(texts.text("metrics.transcript_unreadable", transcript_path=figures["lead_transcript"],
                                    problem=figures["lead_transcript_problem"]))
-    worktrees = _finished_task_worktrees(context.run, tasks)
-    answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "closed_at": closed_at,
-              "is_current_cleared": is_current_cleared, "is_forced": bool(open_tasks),
-              "open_tasks": [{key: task.get(key) for key in TASK_ROW_KEYS} for task in open_tasks], "worktrees": worktrees,
-              "metrics": figures, "summary": "\n".join(lines), "next": _next_steps(context.run_id, worktrees)}
+    worktrees = _finished_task_worktrees(context.run, closing.tasks)
+    answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
+              "closed_at": closing.closed_at, "is_already_closed": closing.is_already_closed,
+              "is_current_cleared": is_current_cleared, "is_forced": bool(closing.open_tasks),
+              "open_tasks": [{key: task.get(key) for key in TASK_ROW_KEYS} for task in closing.open_tasks],
+              "worktrees": worktrees, "metrics": figures, "summary": "\n".join(lines),
+              "next": _next_steps(context.run_id, worktrees)}
     if warnings:
         answer["warnings"] = warnings
     return answer

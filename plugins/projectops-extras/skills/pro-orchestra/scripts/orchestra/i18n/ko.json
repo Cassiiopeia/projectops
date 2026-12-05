@@ -5,7 +5,8 @@
     "lead_registered": "리드: {agent_id} ({runtime}, {profile}), 세션 {session_id}.",
     "identity_missing": "--runtime, --profile, --transcript는 무시했습니다. 리드로 등록하려면 --session 또는 --agent-id로 자신을 지정하세요.",
     "transcript_not_found": "세션 {session_id}의 대화 기록을 찾지 못했습니다. 지표에 리드의 턴 수를 넣으려면 --transcript <파일>을 지정하세요.",
-    "previous_run_open": "실행 {run_id}가 현재 실행이었고 열린 채로 남았습니다. orchestra_cli.py close --run {run_id}로 끝낼 수 있습니다."
+    "previous_run_open": "실행 {run_id}가 현재 실행이었고 열린 채로 남았습니다. orchestra_cli.py close --run {run_id}로 끝낼 수 있습니다.",
+    "hook_blind": "{agent_id}를 세션 없이 리드로 등록했습니다. 이러면 계보 훅이 어느 세션이 리드인지 알 수 없으니 세션도 함께 넘기세요: orchestra_cli.py init --agent-id {agent_id} --session \"$CLAUDE_CODE_SESSION_ID\"."
   },
   "status": {
     "no_run": "{project}에는 아직 실행이 없습니다.",
@@ -200,12 +201,16 @@
     "run_already_closed": "실행 {run_id}는 {closed_at}에 이미 닫혔습니다.",
     "bad_answer": "{answer_id}에 대한 답을 쓸 수 없습니다: {reason}.",
     "unknown_answer": "id가 {answer_id}인 질문이 없습니다. 쓸 수 있는 id: {known}.",
-    "no_version_yml": "{root}에 version.yml이 없어 프로젝트 설정을 기록할 수 없습니다."
+    "no_version_yml": "{root}에 version.yml이 없어 프로젝트 설정을 기록할 수 없습니다.",
+    "run_closed": "실행 {run_id}는 {closed_at}에 닫혀서 작업을 추가하거나 배정하거나 맡을 수 없습니다.",
+    "current_not_cleared": "실행 {run_id}는 닫혔지만 현재 실행 표시를 지우지 못했습니다({reason})."
   },
   "close": {
     "closed": "실행 {run_id}를 {closed_at}에 닫았습니다.",
     "forced": "열린 작업 {count}건을 그대로 둔 채 닫았습니다: {task_ids}.",
-    "unverified": "보고만 되고 검증되지 않은 작업 {count}건: {task_ids}."
+    "unverified": "보고만 되고 검증되지 않은 작업 {count}건: {task_ids}.",
+    "already_closed": "실행 {run_id}는 {closed_at}에 이미 닫혀 있었습니다.",
+    "pointer_cleared": "아직 현재 실행으로 남아 있어 이번에 현재 실행 표시를 지웠습니다."
   },
   "setup": {
     "summary": "{project} 설정: 런타임 {runtimes}, usage-guard 프로필 {profile_count}개, 남은 질문 {question_count}개.",
@@ -224,10 +229,11 @@
     "plugin_unknown": "projectops-extras가 켜져 있는지 확인하지 못한 폴더: {folders}.",
     "question": {
       "runtime": "작업 배정은 어느 런타임을 우선할까요? 감지됨: {runtimes}. 별도 에이전트 세션이 필요한 작업은 세션을 열 수 있는 런타임으로 갑니다.",
-      "paseo_mode": "Paseo 작업자의 세션 모드 id입니다(unset으로 두면 Paseo 기본값을 따릅니다).",
       "tier": "{tier} 등급 모델 {model}을(를) 쓸 수 있는 프로필이 없습니다(확인된 제공자: {providers}). {tier} 등급은 어떤 제공자:모델을 쓸까요?",
       "succession": "프로필이 {profile_count}개입니다. 리드의 한도가 부족할 때 누가 이어받을까요: same-model, same-provider, allow-list?",
       "allow": "리드를 이어받을 수 있는 제공자:모델을 우선순위 순으로 쉼표로 구분해 알려 주세요."
-    }
+    },
+    "project_write_failed": "내 설정은 {config_path}에 저장했지만 version.yml({version_yml_path})은 기록하지 못했습니다: {reason}",
+    "backup_made": "기존 config.json을 {backup_path}에 먼저 복사해 두었습니다."
   }
 }
