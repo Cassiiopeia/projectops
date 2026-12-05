@@ -1,0 +1,198 @@
+"""Run state on disk: project and run folders, current-run pointer, file lock, atomic JSON write
+Layout: work/orchestra/<project>/{current.json, runs/<run-id>/{run,ledger,roster}.json}
+"""
+from __future__ import annotations
+
+import contextlib
+import copy
+import json
+import os
+import re
+import sys
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Iterator, Optional
+
+from .projectops_paths import work_dir
+
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
+
+# Folder name under work/ (run state must survive across sessions)
+SKILL_FOLDER_NAME = "orchestra"
+RUNS_FOLDER_NAME = "runs"
+# Pointer to the active run (a file, not a symlink: symlinks need rights on Windows)
+CURRENT_FILE_NAME = "current.json"
+RUN_FILE_NAME = "run.json"
+LEDGER_FILE_NAME = "ledger.json"
+ROSTER_FILE_NAME = "roster.json"
+LOCK_FILE_SUFFIX = ".lock"
+# Windows has no blocking byte-range lock: poll for the lock this long, then give up
+LOCK_TIMEOUT_SECONDS = 30
+LOCK_POLL_SECONDS = 0.05
+# One folder name: not empty, no leading dot (blocks "." and ".."), no separators or characters Windows refuses
+PLAIN_FOLDER_NAME_PATTERN = re.compile(r'^[^.\\/:*?"<>|\x00-\x1f][^\\/:*?"<>|\x00-\x1f]*$')
+# Run id: <UTC yyyymmdd-hhmmss>-<4 random hex> (the suffix separates two inits in the same second)
+RUN_ID_RANDOM_HEX_LENGTH = 4
+
+
+class StoreError(Exception):
+    """A state file exists but cannot be used (not JSON, not an object): never overwritten silently"""
+
+
+# Folders
+
+def project_dir(key: str) -> Path:
+    """work/orchestra/<project>. Not created here"""
+    return work_dir(SKILL_FOLDER_NAME, should_migrate=False) / _checked_name(key, "project key")
+
+
+def run_dir(key: str, run_id: str) -> Path:
+    """work/orchestra/<project>/runs/<run-id>. Not created here"""
+    return project_dir(key) / RUNS_FOLDER_NAME / _checked_name(run_id, "run id")
+
+
+def _checked_name(name: str, what: str) -> str:
+    if not _is_plain_folder_name(name):
+        raise ValueError(f"{what} is not a plain folder name: {name!r}")
+    return name
+
+
+def _is_plain_folder_name(name: object) -> bool:
+    return isinstance(name, str) and bool(PLAIN_FOLDER_NAME_PATTERN.match(name))
+
+
+# Current run
+
+def current_run_id(key: str) -> Optional[str]:
+    """Run id the pointer names, or None when there is no pointer or its run folder is gone"""
+    pointer = read_json(project_dir(key) / CURRENT_FILE_NAME, {})
+    run_id = pointer.get("run_id")
+    if not _is_plain_folder_name(run_id):
+        return None
+    return run_id if (project_dir(key) / RUNS_FOLDER_NAME / run_id).is_dir() else None
+
+
+def set_current(key: str, run_id: str) -> None:
+    write_json(project_dir(key) / CURRENT_FILE_NAME, {"run_id": _checked_name(run_id, "run id")})
+
+
+# New run
+
+def new_ledger() -> dict:
+    return {"tasks": []}
+
+
+def new_roster() -> dict:
+    return {"roles": {}, "agents": {}}
+
+
+def create_run(key: str, goal: Optional[str]) -> str:
+    """New run folder with run.json, ledger.json and roster.json (current is not moved here); returns the run id"""
+    runs_folder = project_dir(key) / RUNS_FOLDER_NAME
+    runs_folder.mkdir(parents=True, exist_ok=True)
+    run_id = _claim_new_run_folder(runs_folder)
+    run = runs_folder / run_id
+    write_json(run / RUN_FILE_NAME, {"run_id": run_id, "project": key, "goal": goal,
+                                     "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    write_json(run / LEDGER_FILE_NAME, new_ledger())
+    write_json(run / ROSTER_FILE_NAME, new_roster())
+    return run_id
+
+
+def _claim_new_run_folder(runs_folder: Path) -> str:
+    """mkdir is the claim: a taken id (same second, same random suffix) is simply drawn again"""
+    while True:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+        run_id = f"{stamp}-{uuid.uuid4().hex[:RUN_ID_RANDOM_HEX_LENGTH]}"
+        try:
+            (runs_folder / run_id).mkdir()
+        except FileExistsError:
+            continue
+        return run_id
+
+
+# JSON files
+
+def read_json(path: Path, default: dict) -> dict:
+    """Parsed object, or a copy of default when the file does not exist. Unusable content raises StoreError"""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return copy.deepcopy(default)
+    try:
+        parsed = json.loads(text)
+    except ValueError as error:
+        raise StoreError(f"{path} is not valid JSON: {error}") from error
+    if not isinstance(parsed, dict):
+        raise StoreError(f"{path} does not hold a JSON object")
+    return parsed
+
+
+def write_json(path: Path, data: dict) -> None:
+    """Temp file in the same folder > flush to disk > os.replace; a crash leaves the old file whole (temp removed on failure)"""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+    try:
+        with open(temporary, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(data, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            temporary.unlink()
+        raise
+
+
+# Lock
+
+@contextlib.contextmanager
+def locked(path: Path) -> Iterator[None]:
+    """Exclusive lock on <path>.lock across processes and threads (flock on POSIX, msvcrt on Windows)
+    Not re-entrant: taking the same path twice in one thread waits forever. The lock file stays on disk
+    """
+    path = Path(path)
+    lock_path = path.with_name(path.name + LOCK_FILE_SUFFIX)
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "a+b") as lock_file:
+        _acquire(lock_file)
+        try:
+            yield
+        finally:
+            _release(lock_file)
+
+
+def _acquire(lock_file) -> None:
+    if sys.platform != "win32":
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        return
+    # msvcrt locks a byte range: make sure byte 0 exists, then poll without blocking
+    lock_file.seek(0, os.SEEK_END)
+    if lock_file.tell() == 0:
+        lock_file.write(b"\0")
+        lock_file.flush()
+    deadline = time.monotonic() + LOCK_TIMEOUT_SECONDS
+    while True:
+        lock_file.seek(0)
+        try:
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
+            return
+        except OSError:
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"could not lock {lock_file.name} within {LOCK_TIMEOUT_SECONDS} seconds")
+            time.sleep(LOCK_POLL_SECONDS)
+
+
+def _release(lock_file) -> None:
+    if sys.platform != "win32":
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+        return
+    lock_file.seek(0)
+    msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)

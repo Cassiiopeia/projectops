@@ -1,0 +1,14 @@
+{
+  "init": {
+    "started": "{project} 실행 {run_id}를 시작했습니다.",
+    "goal": "목표: {goal}"
+  },
+  "status": {
+    "no_run": "{project}에는 아직 실행이 없습니다.",
+    "no_lead": "리드 없음",
+    "lead": "리드: {session} ({profile})",
+    "no_tasks": "작업: 없음",
+    "tasks": "작업: {counts}",
+    "count_item": "{status} {count}"
+  }
+}

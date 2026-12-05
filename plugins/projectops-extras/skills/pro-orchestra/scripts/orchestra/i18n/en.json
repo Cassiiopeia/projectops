@@ -1,0 +1,14 @@
+{
+  "init": {
+    "started": "Run {run_id} started for {project}.",
+    "goal": "Goal: {goal}"
+  },
+  "status": {
+    "no_run": "No run for {project} yet.",
+    "no_lead": "no lead yet",
+    "lead": "lead: {session} ({profile})",
+    "no_tasks": "tasks: none",
+    "tasks": "tasks: {counts}",
+    "count_item": "{count} {status}"
+  }
+}

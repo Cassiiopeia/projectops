@@ -1,0 +1,40 @@
+"""Spec defaults: single source of every default value (config layer 1). Consumers copy before changing anything"""
+from __future__ import annotations
+
+# Role name of the one agent that designs, reviews and talks to the user
+LEAD_ROLE_NAME = "lead"
+
+DEFAULTS = {
+    # Pass the lead role on at this share of the five_hour usage window (%)
+    "handoff_at": 90,
+    # Share of the lead's profile kept away from workers (%); None = no reserve
+    "reserve": {"lead": None},
+    # succession: same-model | same-provider | allow-list; when_exhausted: wait | downgrade
+    "lead": {"succession": "same-model", "allow": [], "when_exhausted": "wait"},
+    # Hard cap on parallel workers; None = limited only by overlap, usage, memory and review backlog
+    "max_workers": None,
+    # Reported but unreviewed tasks that pause new dispatch
+    "review_backlog": 3,
+    # The lead reviews a green diff itself up to this many changed lines
+    "review": {"light_max_lines": 150},
+    # Messages per task and pair without a status change before sends stop
+    "loop_guard": {"max_messages_without_status_change": 4},
+    # Failures before retrying on another model / before stopping the task
+    "retry": {"other_model_after_failures": 2, "stop_after_failures": 3},
+    # Spend a window that resets within this many minutes before it is lost
+    "expiring_first_minutes": 60,
+    # Workers may open separate agent sessions (otherwise only the lead does)
+    "allow_worker_sessions": False,
+    # Task kind > model tier
+    "kinds": {
+        "design": "top",
+        "ui-design": "top",
+        "review": "top",
+        "implement": "mid",
+        "investigate": "mid",
+        "verify": "mid",
+        "ops": "low",
+    },
+    # Model tier > provider:model
+    "tiers": {"top": "claude:opus", "mid": "claude:sonnet", "low": "claude:sonnet"},
+}
