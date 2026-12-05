@@ -21,6 +21,7 @@
   "ledger": {
     "added": "Task {task_id} added: {title}.",
     "claimed": "Task {task_id} claimed by {owner_role} ({agent_id}), lease until {lease_until}.",
+    "checkpoint_failed": "Task {task_id} is claimed, but its checkpoint folder could not be created ({problem}). Create checkpoints/{task_id}/ in the run folder by hand before saving partial results.",
     "heartbeat": "Task {task_id} lease renewed until {lease_until}.",
     "reported": "Task {task_id} reported; the lead verifies it next.",
     "verified": "Task {task_id} verified.",
@@ -103,7 +104,7 @@
     "unknown_dependency": "Unknown dependencies: {missing}.",
     "already_claimed": "Task {task_id} is already claimed by {owner_role} ({agent_id}).",
     "not_claimable": "Task {task_id} is {status}, so it cannot be claimed.",
-    "retries_exhausted": "Task {task_id} failed {attempts} times and stays stopped until the user decides.",
+    "retries_exhausted": "Task {task_id} failed or was lost {attempts} times and stays stopped until the user decides.",
     "dependencies_pending": "Task {task_id} waits for {pending} to be verified.",
     "scope_overlap": "Task {task_id} shares files with the running task {conflicts}.",
     "bad_lease": "Lease minutes must be a finite number above 0 and at most {max_minutes} (got {lease_minutes}).",

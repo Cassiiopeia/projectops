@@ -30,6 +30,8 @@ STATUS_CANCELLED = "cancelled"
 ACTIVE_STATUSES = (STATUS_CLAIMED, STATUS_RUNNING)
 # A worker can take these over (failed only while retries remain)
 CLAIMABLE_STATUSES = (STATUS_TODO, STATUS_INTERRUPTED, STATUS_FAILED)
+# A failed or lost task counts its attempts against the retry cap (a lost worker is lost for good: no endless re-dispatch)
+ATTEMPT_COUNTED_STATUSES = (STATUS_FAILED, STATUS_INTERRUPTED)
 # Failing is possible while the work is held, and after a report the lead rejects
 FAILABLE_STATUSES = (STATUS_CLAIMED, STATUS_RUNNING, STATUS_REPORTED)
 # Interrupting also covers finished work sent back (a merge conflict after verify)
@@ -42,6 +44,8 @@ ACTION_STOP_AND_ASK = "stop_and_ask"
 
 # resume record keys (a worker continues from these instead of restarting)
 RESUME_KEYS = ("transcript", "worktree", "diff_ref", "checkpoint")
+# claim returns this extra key (not stored) when the checkpoint folder could not be created; the claim itself still stands
+CHECKPOINT_PROBLEM_KEY = "checkpoint_problem"
 # Task ids are t1, t2, ...; the number never repeats
 TASK_ID_PATTERN = re.compile(r"t(\d+)")
 # Scope entries stay inside the repo: a drive letter (C:\x) marks an absolute path like a leading slash does
@@ -100,22 +104,21 @@ def add(run: Path, title: str, kind: str, scope: Sequence[str], depends_on: Sequ
 def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[str], profile: Optional[str],
           model: Optional[str], lease_minutes: float, allow_overlap: bool = False,
           retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY, session_id: Optional[str] = None) -> Union[Task, Refusal]:
-    """Worker takes a task: check status, dependencies, scope overlap > checkpoint folder > bind session > owner, lease, start time
+    """Worker takes a task: check status, dependencies, scope overlap, task id > bind session > owner, lease, start time > checkpoint folder
     Exactly one of several simultaneous claims wins; the others see already_claimed
     session_id, when given, is bound to the worker in the roster; a refused binding leaves the task untouched
     """
     if not is_valid_lease_minutes(lease_minutes):
         return bad_lease_refusal(lease_minutes)
 
+    checkpoint_problems: list = []
+
     def take(task: Task, tasks: list) -> Optional[Refusal]:
         refusal = (_claim_status_refusal(task, retry_policy) or _pending_dependency_refusal(task, tasks)
-                   or (None if allow_overlap else _scope_overlap_refusal(task, tasks)))
+                   or (None if allow_overlap else _scope_overlap_refusal(task, tasks))
+                   or checkpoints.unsafe_task_id_refusal(task["id"]))
         if refusal:
             return refusal
-        # Folder for the worker's partial results (an interrupted task's folder keeps what the lost worker saved)
-        checkpoint = checkpoints.ensure_checkpoint_dir(run, task["id"])
-        if isinstance(checkpoint, Refusal):
-            return checkpoint
         if session_id is not None:
             # Lock order: ledger (held here), then roster (taken inside bind_session); roster code never takes the ledger lock
             binding = roster.bind_session(run, session_id, agent_id,
@@ -126,9 +129,17 @@ def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[s
                      "profile": profile, "model": model, "lease_until": lease_end_text(lease_minutes),
                      "dispatched_at": None})
         task["metrics"] = {"started": now_text(), "ended": None}
+        # Folder for the worker's partial results (a taken-over task keeps what the lost worker saved);
+        # a folder that cannot be made does not undo the claim: the returned task carries CHECKPOINT_PROBLEM_KEY
+        problem = checkpoints.create_checkpoint_dir(run, task["id"])
+        if problem:
+            checkpoint_problems.append(problem)
         return None
 
-    return _change_one_task(run, task_id, take)
+    outcome = _change_one_task(run, task_id, take)
+    if checkpoint_problems and not isinstance(outcome, Refusal):
+        outcome[CHECKPOINT_PROBLEM_KEY] = checkpoint_problems[0]
+    return outcome
 
 
 def heartbeat(run: Path, task_id: str, lease_minutes: float,
@@ -205,7 +216,8 @@ def fail(run: Path, task_id: str, reason: str, retry_policy: RetryPolicy = DEFAU
 def mark_interrupted(run: Path, task_id: str, resume: dict,
                      is_expired_lease_required: bool = False) -> Union[Task, Refusal]:
     """The worker is gone or the work was sent back: task > interrupted with the resume record for the next worker
-    is_expired_lease_required: the reaper's guard, checked under the lock: the task is still held (claimed or running) and its lease has passed
+    is_expired_lease_required: the reaper's guard, checked under the lock: the task is still held (claimed or running) and its lease has passed;
+    that interruption also counts as an attempt, so a task whose workers keep getting lost ends in the retry cap
     """
     unknown_keys = sorted(key for key in resume if key not in RESUME_KEYS) if isinstance(resume, dict) else ["resume"]
     if unknown_keys:
@@ -217,6 +229,8 @@ def mark_interrupted(run: Path, task_id: str, resume: dict,
         if is_expired_lease_required and not _is_lease_expired(task):
             return _lease_not_expired_refusal(task)
         task.update({"status": STATUS_INTERRUPTED, "lease_until": None})
+        if is_expired_lease_required:
+            task["attempts"] += 1
         task["resume"] = {key: resume.get(key) for key in RESUME_KEYS}
         task["metrics"]["ended"] = now_text()
         return None
@@ -333,7 +347,7 @@ def _claim_status_refusal(task: Task, retry_policy: RetryPolicy) -> Optional[Ref
                                            "agent_id": task["agent_id"]})
     if task["status"] not in CLAIMABLE_STATUSES:
         return _wrong_status_refusal("not_claimable", task)
-    if task["status"] == STATUS_FAILED and retry_policy.has_stopped_after(task["attempts"]):
+    if task["status"] in ATTEMPT_COUNTED_STATUSES and retry_policy.has_stopped_after(task["attempts"]):
         return Refusal("retries_exhausted", {"task_id": task["id"], "attempts": task["attempts"]})
     return None
 

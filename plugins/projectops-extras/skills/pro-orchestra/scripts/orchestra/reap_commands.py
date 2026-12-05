@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import observations, orphans, reaper
+from . import ledger, observations, orphans, reaper
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 from .text_input import add_text_source, text_or_file
@@ -26,7 +26,8 @@ def cmd_reap(args) -> dict:
         if isinstance(observed, Refusal):
             return refusal_answer(context, observed)
         policy = reaper.ReapPolicy(orphans=context.effective.get("reap.orphans"),
-                                   lease_minutes=context.lease_minutes(args.lease_minutes))
+                                   lease_minutes=context.lease_minutes(args.lease_minutes),
+                                   retry_policy=context.retry_policy())
         results = reaper.apply(context.run, observed, policy)
         if isinstance(results, Refusal):
             return refusal_answer(context, results)
@@ -58,7 +59,8 @@ def _plan_answer(context: RunContext) -> dict:
 
 def _applied_answer(context: RunContext, results: list) -> dict:
     texts = context.texts
-    counts = {action: sum(1 for row in results if row["action"] == action)
+    # A row may stand for several (the capped skipped row carries a count)
+    counts = {action: sum(row.get("count", 1) for row in results if row["action"] == action)
               for action in (reaper.ACTION_INTERRUPTED, reaper.ACTION_RENEWED, orphans.ACTION_ADOPTED,
                              orphans.ACTION_STOP_ORPHAN, orphans.ACTION_KEPT_ORPHAN, reaper.ACTION_SKIPPED)}
     answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "phase": "apply",
@@ -69,13 +71,18 @@ def _applied_answer(context: RunContext, results: list) -> dict:
         answer["warnings"] = warnings
     if not results:
         return {**answer, "summary": texts.text("reap.nothing_applied"), "next": None}
-    return {**answer, "summary": texts.text("reap.applied", **counts), "next": _next_step_after(counts)}
+    return {**answer, "summary": texts.text("reap.applied", **counts), "next": _next_step_after(results, counts)}
 
 
-def _next_step_after(counts: dict) -> str:
+def _next_step_after(results: list, counts: dict) -> str:
     steps = []
-    if counts[reaper.ACTION_INTERRUPTED]:
-        steps.append("start a new worker for each interrupted task (orchestra_cli.py dispatch <task>): its brief carries the resume record")
+    interrupted = [row for row in results if row["action"] == reaper.ACTION_INTERRUPTED]
+    stopped_ids = [row["task_id"] for row in interrupted if row["retry_action"] == ledger.ACTION_STOP_AND_ASK]
+    if len(interrupted) > len(stopped_ids):
+        steps.append("start a new worker for each other interrupted task (orchestra_cli.py dispatch <task>): its brief carries the resume record")
+    if stopped_ids:
+        steps.append(f"ask the user about {', '.join(stopped_ids)} (orchestra_cli.py decide add --task <id>): workers were lost "
+                     "so often that the retry cap is reached, and the task is not claimable until the user decides")
     if counts[orphans.ACTION_STOP_ORPHAN]:
         steps.append("make the stop call of each stop_orphan row")
     return "; ".join(steps) or "orchestra_cli.py status"

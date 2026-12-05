@@ -4,6 +4,7 @@ reap.orphans picks the policy; with no lead to take them, an orphan stays under 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Optional
 
 from . import roster, runtimes
 from .defaults import LEAD_ROLE_NAME
@@ -23,20 +24,32 @@ REASON_CANNOT_MOVE = "cannot_move"
 def settle(run: Path, policy: str, unknown_agent_ids: set) -> list:
     """Every orphan > adopted, kept (with the reason) or stop call; a row per orphan
     unknown_agent_ids: agents whose lease ran out and whose runtime was not asked yet; they may be gone too, so they wait
+    stop: an orphan's call is handed out once (stop_requested_at), so the next apply does not list it again
     """
-    orphans = find(run, unknown_agent_ids)
+    state = roster.snapshot(run)
+    orphans = find(state["agents"], unknown_agent_ids)
     if policy == ORPHANS_STOP:
-        return [_stop_row(orphan) for orphan in orphans]
-    lead = roster.who(run, LEAD_ROLE_NAME)
-    lead_id = lead.agent_id if lead is not None and not lead.ended_at else None
+        return [row for row in (_stop_row(run, orphan) for orphan in orphans) if row is not None]
+    lead_id = _usable_lead_id(state)
     return [_adopt_row(run, orphan, lead_id) for orphan in orphans]
 
 
-def find(run: Path, unknown_agent_ids: set) -> list:
-    """Agents (as roster dicts) that hang under an ended parent, are not ended themselves and are not waiting to be asked"""
-    ended_parent_ids = [agent_id for agent_id, entry in roster.snapshot(run)["agents"].items() if entry.get("ended_at")]
-    return [child for parent_id in ended_parent_ids for child in roster.children_of(run, parent_id)
-            if not child["ended_at"] and child["agent_id"] not in unknown_agent_ids]
+def find(agents: dict, unknown_agent_ids: set) -> list:
+    """Agents (as dicts) of one roster snapshot that hang under an ended parent and are neither ended nor told to stop
+    nor waiting to be asked
+    """
+    return [{"agent_id": agent_id, "parent": entry["parent"], "runtime": entry.get("runtime"),
+             "runtime_ref": entry.get("runtime_ref")}
+            for agent_id, entry in agents.items()
+            if agents.get(entry.get("parent"), {}).get("ended_at") and not entry.get("ended_at")
+            and not entry.get("stop_requested_at") and agent_id not in unknown_agent_ids]
+
+
+def _usable_lead_id(state: dict) -> Optional[str]:
+    """Agent id of the lead role holder, unless it is gone or not in the roster"""
+    holder = state["roles"].get(LEAD_ROLE_NAME)
+    lead_id = holder.get("agent_id") if holder else None
+    return lead_id if lead_id in state["agents"] and not state["agents"][lead_id].get("ended_at") else None
 
 
 def _adopt_row(run: Path, orphan: dict, lead_id) -> dict:
@@ -48,8 +61,12 @@ def _adopt_row(run: Path, orphan: dict, lead_id) -> dict:
     return {"action": ACTION_ADOPTED, "to_parent": lead_id, **row}
 
 
-def _stop_row(orphan: dict) -> dict:
-    """The runtime's stop call for the orphan (its own tool id when one was recorded); none when its runtime is unknown"""
+def _stop_row(run: Path, orphan: dict) -> Optional[dict]:
+    """The runtime's stop call for the orphan (its own tool id when one was recorded); none when its runtime is unknown
+    None when another reaper handed the call out first
+    """
+    if not roster.mark_stop_requested(run, orphan["agent_id"]):
+        return None
     runtime = runtimes.get(orphan["runtime"]) if orphan.get("runtime") else None
     call = runtime.stop_call(orphan.get("runtime_ref") or orphan["agent_id"]) if runtime else None
     return {"action": ACTION_STOP_ORPHAN, "agent_id": orphan["agent_id"], "parent": orphan["parent"],

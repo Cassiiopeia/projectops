@@ -25,7 +25,7 @@ BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warn
               "is_downgrade", "phase", "counts")
 BRIEF_ROW_KEYS = ("id", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
                   "key", "value", "source", "time", "reason", "task_id", "question", "action", "task_ids", "status_call", "call",
-                  "parent", "to_parent", "resume")
+                  "parent", "to_parent", "resume", "retry_action", "count")
 # Task statuses in lifecycle order for the counts line; statuses not listed follow in alphabetical order
 STATUS_DISPLAY_ORDER = ("todo", "claimed", "running", "reported", "verified", "failed", "interrupted", "cancelled")
 # Longest cell text in the markdown table

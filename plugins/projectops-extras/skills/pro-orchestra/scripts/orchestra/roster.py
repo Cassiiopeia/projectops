@@ -21,6 +21,8 @@ KIND_JOB = "job"
 CHILD_KINDS = (KIND_SUBAGENT, KIND_SESSION, KIND_JOB)
 # Kind of an agent that was never registered as a child (the lead, a worker that only claimed)
 DEFAULT_AGENT_KIND = KIND_SESSION
+# Entry keys only the reaper sets, cleared when the agent claims or registers again
+REAPER_MARK_KEYS = ("ended_at", "stop_requested_at")
 # Agent fields a caller may give when binding or registering (the rest are set here)
 DETAIL_KEYS = ("role", "runtime", "profile")
 
@@ -44,6 +46,8 @@ class AgentRef:
     worktree: Optional[str] = None
     # Set by the reaper when the runtime reported the agent gone; absent while it lives
     ended_at: Optional[str] = None
+    # Set by the reaper when it handed out the stop call of an orphan (once per orphan)
+    stop_requested_at: Optional[str] = None
 
     def to_dict(self) -> dict:
         return dataclasses.asdict(self)
@@ -124,7 +128,7 @@ def bind_session(run: Path, session_id: str, role_or_agent: str,
         _fill_empty_fields(agent, details)
         agent["session_id"] = session_id
         # An agent that claims again is alive, whatever the reaper recorded before
-        agent.pop("ended_at", None)
+        _forget_reaper_marks(agent)
         _follow_in_role_pointers(roles, agent_id, session_id)
         return _ref_of(agent_id, agent)
 
@@ -167,7 +171,7 @@ def register_child(run: Path, parent_session_or_agent: str, child: dict) -> Unio
                 return conflict
         entry = _agent_entry(agents, child_id)
         entry.update({"parent": parent_id, "kind": child["kind"]})
-        entry.pop("ended_at", None)
+        _forget_reaper_marks(entry)
         for key in ("role", "runtime", "profile", "session_id", "transcript", "lease_until", "runtime_ref", "worktree"):
             if child.get(key) is not None:
                 entry[key] = child[key]
@@ -225,6 +229,18 @@ def retire_agent(run: Path, agent_id: str) -> bool:
         return True
 
     return _change_roster(run, retire)
+
+
+def mark_stop_requested(run: Path, agent_id: str) -> bool:
+    """Record that the orphan's stop call was handed out (False: unknown agent, or the call was handed out before)"""
+    def mark(roles: dict, agents: dict) -> bool:
+        entry = agents.get(agent_id)
+        if entry is None or entry.get("stop_requested_at"):
+            return False
+        entry["stop_requested_at"] = now_text()
+        return True
+
+    return _change_roster(run, mark)
 
 
 def reparent(run: Path, agent_id: str, expected_parent: str, new_parent: str) -> bool:
@@ -292,6 +308,12 @@ def _agent_entry(agents: dict, agent_id: str) -> dict:
         agents[agent_id] = {"role": None, "parent": None, "kind": DEFAULT_AGENT_KIND, "runtime": None, "profile": None,
                             "session_id": None, "transcript": None, "lease_until": None, "registered": now_text()}
     return agents[agent_id]
+
+
+def _forget_reaper_marks(agent: dict) -> None:
+    """ended_at and stop_requested_at describe the agent's earlier life"""
+    for key in REAPER_MARK_KEYS:
+        agent.pop(key, None)
 
 
 def _fill_empty_fields(agent: dict, details: dict) -> None:

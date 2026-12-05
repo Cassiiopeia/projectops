@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Union
+from typing import Optional
 
 from .refusal import Refusal
 
@@ -21,14 +21,24 @@ def checkpoint_dir(run: Path, task_id: str) -> Path:
     return Path(run) / CHECKPOINTS_FOLDER_NAME / task_id
 
 
-def ensure_checkpoint_dir(run: Path, task_id: str) -> Union[Path, Refusal]:
-    """Create the task's checkpoint folder (kept as it is when it exists); an unsafe task id is refused"""
+def unsafe_task_id_refusal(task_id: str) -> Optional[Refusal]:
+    """bad_task_id when the id could not name a checkpoint folder (checked before anything is written), else None"""
     try:
-        folder = checkpoint_dir(run, task_id)
+        checkpoint_dir(Path("."), task_id)
     except ValueError:
         return Refusal("bad_task_id", {"task_id": str(task_id)})
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder
+    return None
+
+
+def create_checkpoint_dir(run: Path, task_id: str) -> Optional[str]:
+    """Create the task's checkpoint folder (kept as it is when it exists): None when the folder is there, else why it is not
+    The id must have passed unsafe_task_id_refusal
+    """
+    try:
+        checkpoint_dir(run, task_id).mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        return f"{type(error).__name__}: {error.strerror or error}"
+    return None
 
 
 def checkpoint_reference(task_id: str) -> str:

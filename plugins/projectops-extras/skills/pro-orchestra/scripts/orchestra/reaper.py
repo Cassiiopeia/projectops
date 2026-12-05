@@ -13,7 +13,9 @@ from typing import Optional, Union
 from . import ledger, observations, orphans, roster, runtimes
 from .checkpoints import checkpoint_reference
 from .defaults import DEFAULTS
+from .brief import one_line
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes, lease_end_text
+from .ledger import DEFAULT_RETRY_POLICY, RetryPolicy
 from .refusal import Refusal
 
 ACTION_INTERRUPTED = "interrupted"
@@ -45,9 +47,12 @@ class Check:
 
 @dataclass(frozen=True)
 class ReapPolicy:
-    """orphans: adopt | stop (reap.orphans); lease_minutes: the new lease of an agent found alive (lease_minutes)"""
+    """orphans: adopt | stop (reap.orphans); lease_minutes: the new lease of an agent found alive (lease_minutes)
+    retry_policy: turns the attempts of an interrupted task into the retry advice (retry_same | retry_other_model | stop_and_ask)
+    """
     orphans: str = DEFAULTS["reap"]["orphans"]
     lease_minutes: float = DEFAULTS["lease_minutes"]
+    retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY
 
 
 def plan(run: Path, now: Optional[datetime] = None) -> list:
@@ -89,14 +94,16 @@ def apply(run: Path, observed: dict, policy: ReapPolicy = ReapPolicy()) -> Union
         return bad_lease_refusal(policy.lease_minutes)
     checks = {check.agent_id: check for check in plan(run)}
     results: list = []
+    unlisted_ids: list = []
     for agent_id, answer in checked.items():
         check = checks.get(agent_id)
         if check is None:
-            results.append(_skipped_row(agent_id, REASON_NOT_EXPIRED))
+            unlisted_ids.append(agent_id)
         elif answer == observations.GONE:
-            results += _interrupt_lost_agent(run, check)
+            results += _interrupt_lost_agent(run, check, policy)
         else:
             results += _renew_living_agent(run, check, policy)
+    results += _unlisted_rows(unlisted_ids)
     still_unknown_ids = {check.agent_id for check in plan(run)}
     return results + orphans.settle(run, policy.orphans, still_unknown_ids)
 
@@ -113,10 +120,10 @@ def resume_record(task: dict, agent: Optional[roster.AgentRef]) -> dict:
 
 # Gone
 
-def _interrupt_lost_agent(run: Path, check: Check) -> list:
+def _interrupt_lost_agent(run: Path, check: Check, policy: ReapPolicy) -> list:
     """Its expired tasks > interrupted with the resume record, then the agent is retired unless it still holds a live task"""
     agent = roster.agent_by_id(run, check.agent_id)
-    rows = [_interrupt_task(run, check.agent_id, task_id, agent) for task_id in check.task_ids]
+    rows = [_interrupt_task(run, check.agent_id, task_id, agent, policy.retry_policy) for task_id in check.task_ids]
     holds_live_task = any(task["agent_id"] == check.agent_id and task["status"] in ledger.ACTIVE_STATUSES
                           for task in ledger.list_tasks(run))
     if holds_live_task:
@@ -124,13 +131,16 @@ def _interrupt_lost_agent(run: Path, check: Check) -> list:
     return rows + ([{"action": ACTION_RETIRED, "agent_id": check.agent_id}] if roster.retire_agent(run, check.agent_id) else [])
 
 
-def _interrupt_task(run: Path, agent_id: str, task_id: str, agent: Optional[roster.AgentRef]) -> dict:
+def _interrupt_task(run: Path, agent_id: str, task_id: str, agent: Optional[roster.AgentRef],
+                    retry_policy: RetryPolicy) -> dict:
+    """The interruption counts as an attempt; retry_action is the advice for it (stop_and_ask: the retry cap is reached)"""
     task = ledger.get_task(run, task_id)
     outcome = task if isinstance(task, Refusal) else ledger.mark_interrupted(
         run, task_id, resume_record(task, agent), is_expired_lease_required=True)
     if isinstance(outcome, Refusal):
         return _skipped_row(agent_id, outcome.code, task_id)
-    return {"action": ACTION_INTERRUPTED, "agent_id": agent_id, "task_id": task_id, "resume": outcome["resume"]}
+    return {"action": ACTION_INTERRUPTED, "agent_id": agent_id, "task_id": task_id, "resume": outcome["resume"],
+            "attempts": outcome["attempts"], "retry_action": retry_policy.action_after(outcome["attempts"])}
 
 
 # Alive
@@ -156,7 +166,18 @@ def _check_of(agent_id: str, task_ids: list, entry: dict, task_runtime: Optional
     return Check(agent_id, runtime_name, entry.get("parent"), tuple(task_ids), status_call)
 
 
-def _skipped_row(agent_id: str, reason: str, task_id: Optional[str] = None) -> dict:
+def _unlisted_rows(unlisted_ids: list) -> list:
+    """Observed ids that are not expired or not known: a few rows with the id cut short, then one row that counts the rest
+    The ids come from the caller, so neither their length nor their number reaches the answer
+    """
+    rows = [_skipped_row(one_line(agent_id, observations.NAME_MAX_CHARACTERS), REASON_NOT_EXPIRED)
+            for agent_id in unlisted_ids[:observations.NAMES_SHOWN]]
+    if len(unlisted_ids) > observations.NAMES_SHOWN:
+        rows.append({**_skipped_row(None, REASON_NOT_EXPIRED), "count": len(unlisted_ids) - observations.NAMES_SHOWN})
+    return rows
+
+
+def _skipped_row(agent_id: Optional[str], reason: str, task_id: Optional[str] = None) -> dict:
     row = {"action": ACTION_SKIPPED, "agent_id": agent_id, "reason": reason}
     if task_id is not None:
         row["task_id"] = task_id

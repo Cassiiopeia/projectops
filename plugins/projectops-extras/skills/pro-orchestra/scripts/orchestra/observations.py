@@ -12,9 +12,9 @@ from .refusal import Refusal
 ALIVE = "alive"
 GONE = "gone"
 OBSERVED_VALUES = (ALIVE, GONE)
-# Most values named in a refusal, each cut short (the answer stays small whatever was sent)
-PROBLEM_VALUES_SHOWN = 5
-PROBLEM_VALUE_MAX_CHARACTERS = 40
+# Most caller-sent names echoed in an answer, each cut short (the answer stays small whatever was sent)
+NAMES_SHOWN = 5
+NAME_MAX_CHARACTERS = 40
 
 
 def parse_observations(text: str) -> Union[dict, Refusal]:
@@ -22,7 +22,7 @@ def parse_observations(text: str) -> Union[dict, Refusal]:
     try:
         parsed = json.loads(text)
     except ValueError as error:
-        return Refusal("bad_observed", {"problem": f"not JSON ({one_line(error, PROBLEM_VALUE_MAX_CHARACTERS * 2)})"})
+        return Refusal("bad_observed", {"problem": f"not JSON ({one_line(error, NAME_MAX_CHARACTERS * 2)})"})
     return check_observations(parsed)
 
 
@@ -32,7 +32,7 @@ def check_observations(parsed) -> Union[dict, Refusal]:
         return Refusal("bad_observed", {"problem": "it must be one JSON object of agent id and alive or gone"})
     unusable = [key for key, value in parsed.items() if not isinstance(value, str) or value not in OBSERVED_VALUES]
     if unusable:
-        shown = ", ".join(one_line(key, PROBLEM_VALUE_MAX_CHARACTERS) for key in unusable[:PROBLEM_VALUES_SHOWN])
-        more = f" and {len(unusable) - PROBLEM_VALUES_SHOWN} more" if len(unusable) > PROBLEM_VALUES_SHOWN else ""
+        shown = ", ".join(one_line(key, NAME_MAX_CHARACTERS) for key in unusable[:NAMES_SHOWN])
+        more = f" and {len(unusable) - NAMES_SHOWN} more" if len(unusable) > NAMES_SHOWN else ""
         return Refusal("bad_observed", {"problem": f"values other than alive or gone for: {shown}{more}"})
     return dict(parsed)

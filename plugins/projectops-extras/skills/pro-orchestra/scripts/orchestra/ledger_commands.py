@@ -38,9 +38,14 @@ def cmd_claim(args) -> dict:
         outcome = ledger.claim(context.run, args.task_id, args.role, args.agent_id, args.runtime, args.profile,
                                args.model, context.lease_minutes(args.lease_minutes), args.allow_overlap,
                                context.retry_policy(), args.session_id)
-        return _task_answer(context, outcome, "ledger.claimed",
-                            "work on it; orchestra_cli.py heartbeat {task_id} --agent <id> at each step, "
-                            "then report {task_id} --summary <text> --agent <id>")
+        # The claim stands even when its checkpoint folder could not be made: that is a warning, not a refusal
+        problem = outcome.pop(ledger.CHECKPOINT_PROBLEM_KEY, None) if isinstance(outcome, dict) else None
+        answer = _task_answer(context, outcome, "ledger.claimed",
+                              "work on it; orchestra_cli.py heartbeat {task_id} --agent <id> at each step, "
+                              "then report {task_id} --summary <text> --agent <id>")
+        if problem:
+            answer["warnings"] = [context.texts.text("ledger.checkpoint_failed", task_id=args.task_id, problem=problem)]
+        return answer
 
     return in_run(args, execute)
 
