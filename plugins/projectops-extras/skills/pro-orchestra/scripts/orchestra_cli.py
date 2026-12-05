@@ -11,13 +11,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import project, store, strings  # noqa: E402
+from orchestra import config, project, store, strings  # noqa: E402
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 
 # --brief keeps these keys, and these identifying keys inside list rows
 BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "project", "run_id", "lead_role", "lead",
               "task_counts", "table_markdown")
-BRIEF_ROW_KEYS = ("id", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile")
+BRIEF_ROW_KEYS = ("id", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
+                  "key", "value", "source")
 # Task statuses in lifecycle order for the counts line; statuses not listed follow in alphabetical order
 STATUS_DISPLAY_ORDER = ("todo", "claimed", "running", "reported", "verified", "failed", "interrupted", "cancelled")
 # Longest cell text in the markdown table
@@ -173,6 +174,36 @@ def _table_cell(cell_value) -> str:
     return text if len(text) <= TABLE_CELL_MAX_CHARACTERS else text[:TABLE_CELL_MAX_CHARACTERS - 3] + "..."
 
 
+# effective
+
+def cmd_effective(args) -> dict:
+    """Every setting of this project with its value and the layer it comes from (default, user, project, personal)"""
+    texts = strings.Strings(strings.language(args.lang))
+    project_info = project.detect(Path.cwd())
+    effective = config.load(project_info)
+    key_rows = [{"key": key, "value": value, "source": source} for key, value, source in effective.leaf_rows()]
+    payload = {"ok": True, "code": "ok", "project": project_info.key, "keys": key_rows,
+               "table_markdown": _effective_table(key_rows),
+               "summary": _effective_summary(texts, project_info.key, key_rows), "next": None}
+    if effective.project_alias_keys:
+        payload["warning"] = texts.text("effective.alias_in_project", keys=", ".join(effective.project_alias_keys))
+    return payload
+
+
+def _effective_table(key_rows: list) -> str:
+    return _markdown_table(("key", "value", "source"),
+                           [(row["key"], json.dumps(row["value"], ensure_ascii=False), row["source"]) for row in key_rows])
+
+
+def _effective_summary(texts: strings.Strings, project_key: str, key_rows: list) -> str:
+    counts_by_source = {row["source"]: 0 for row in key_rows}
+    for row in key_rows:
+        counts_by_source[row["source"]] += 1
+    counts = [texts.text("effective.count_item", count=counts_by_source[source], source=source)
+              for source in config.LAYER_ORDER if source in counts_by_source]
+    return texts.text("effective.summary", project=project_key, count=len(key_rows), counts=", ".join(counts))
+
+
 # parser
 
 def build_parser() -> argparse.ArgumentParser:
@@ -188,6 +219,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     status = commands_parser.add_parser("status", parents=[common], help="current lead, task counts, roles and tasks")
     status.set_defaults(handler=cmd_status)
+
+    effective = commands_parser.add_parser("effective", parents=[common],
+                                           help="every setting of this project with its value and source layer")
+    effective.set_defaults(handler=cmd_effective)
     return parser
 
 
@@ -202,6 +237,8 @@ def main(argv: list) -> int:
     except store.LockTimeoutError as error:
         return emit({"ok": False, "code": "lock_timeout", "summary": str(error)[:300],
                      "next": "another session is writing the run state; run the command again in a moment"})
+    except config.ConfigError as error:
+        return emit({"ok": False, "code": error.code, "summary": str(error)[:300], "next": error.next_step})
     except store.StoreError as error:
         return emit({"ok": False, "code": "store_unreadable", "summary": str(error)[:300],
                      "next": "fix or remove that file by hand; it is never overwritten while unreadable"})

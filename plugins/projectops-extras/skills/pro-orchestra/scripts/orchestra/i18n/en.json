@@ -10,5 +10,10 @@
     "no_tasks": "tasks: none",
     "tasks": "tasks: {counts}",
     "count_item": "{count} {status}"
+  },
+  "effective": {
+    "summary": "{count} settings for {project}: {counts}.",
+    "count_item": "{count} from {source}",
+    "alias_in_project": "version.yml holds profile aliases ({keys}); it is shared in git, so move them to the user or personal layer."
   }
 }

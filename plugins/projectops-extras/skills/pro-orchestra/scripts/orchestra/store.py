@@ -142,17 +142,23 @@ def read_json(path: Path, default: dict) -> dict:
     return parsed
 
 
-def write_json(path: Path, data: dict) -> None:
-    """Temp file in the same folder > flush to disk > os.replace; a crash leaves the old file whole (temp removed on failure)"""
+def write_json(path: Path, data: dict, file_mode: Optional[int] = None) -> None:
+    """Temp file in the same folder > flush to disk > os.replace; a crash leaves the old file whole (temp removed on failure)
+    file_mode (e.g. 0o600) is set on the temp file before the replace, so the final file is never readable wider than that
+    """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+    # Created with file_mode from the start: the temp file never exists with a wider mode than the final file
+    opener = None if file_mode is None else (lambda name, flags: os.open(name, flags, file_mode))
     try:
-        with open(temporary, "w", encoding="utf-8", newline="\n") as handle:
+        with open(temporary, "w", encoding="utf-8", newline="\n", opener=opener) as handle:
             json.dump(data, handle, ensure_ascii=False, indent=2)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
+        if file_mode is not None:
+            os.chmod(temporary, file_mode)
         os.replace(temporary, path)
     except BaseException:
         with contextlib.suppress(OSError):

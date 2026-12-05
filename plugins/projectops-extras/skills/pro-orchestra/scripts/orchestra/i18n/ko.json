@@ -10,5 +10,10 @@
     "no_tasks": "작업: 없음",
     "tasks": "작업: {counts}",
     "count_item": "{status} {count}"
+  },
+  "effective": {
+    "summary": "{project}의 설정 {count}개: {counts}.",
+    "count_item": "{source} {count}",
+    "alias_in_project": "version.yml에 프로필 별칭이 있습니다 ({keys}). git으로 공유되는 파일이므로 사용자나 개인 계층으로 옮기세요."
   }
 }

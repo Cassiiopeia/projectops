@@ -1,0 +1,292 @@
+"""Orchestra settings in four layers, and the effective view that names the layer of every value
+Layers, later wins: default (defaults.py) < user (config.json orchestra) < project (version.yml, shared in git)
+< personal (config.json orchestra.projects.<project key>). Profile aliases are refused in the project layer
+"""
+from __future__ import annotations
+
+import copy
+import os
+import stat
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Iterator, Optional
+
+from . import store, version_block
+from .defaults import DEFAULTS
+from .project import ProjectInfo
+from .projectops_paths import config_file, work_dir
+
+LAYER_DEFAULT = "default"
+LAYER_USER = "user"
+LAYER_PROJECT = "project"
+LAYER_PERSONAL = "personal"
+# Lowest to highest priority
+LAYER_ORDER = (LAYER_DEFAULT, LAYER_USER, LAYER_PROJECT, LAYER_PERSONAL)
+
+# config.json: this skill's section; "projects" inside it holds the personal layers, every other key is the user layer
+SECTION_KEY = "orchestra"
+PROJECTS_KEY = "projects"
+# Optional override for tests and trials (path to a config.json)
+CONFIG_PATH_ENV = "PRO_ORCHESTRA_CONFIG"
+# version.yml: project layer, shared with the team
+PROJECT_BLOCK_PATH = ("metadata", "template", "options", "orchestra")
+# config.json usage-guard.profiles[].alias: the names the owner gave profiles
+USAGE_GUARD_SECTION_KEY = "usage-guard"
+# Default profile alias form <provider>:<folder> where the folder is a dot folder (claude:.claude-b)
+DEFAULT_ALIAS_MARKER = ":."
+# config.json can hold tokens: new files are private, an existing file keeps its mode
+PRIVATE_FILE_MODE = 0o600
+# One lock for every config write: work/orchestra/config.json.lock
+CONFIG_LOCK_FILE_NAME = "config.json"
+
+
+class ConfigError(Exception):
+    """A read or change that is refused: code is the JSON code, next_step says what to do about it"""
+
+    def __init__(self, code: str, message: str, next_step: Optional[str] = None):
+        super().__init__(message)
+        self.code = code
+        self.next_step = next_step
+
+
+@dataclass
+class Effective:
+    values: dict
+    sources: dict  # dotted leaf key > default | user | project | personal
+    project_alias_keys: list = field(default_factory=list)  # keys of the project layer that hold a profile alias
+
+    def get(self, dotted_key: str, default=None):
+        """Value at a dotted key (lead.succession), a copy; default when any part is missing"""
+        node = self.values
+        for part in dotted_key.split("."):
+            if not isinstance(node, dict) or part not in node:
+                return default
+            node = node[part]
+        return copy.deepcopy(node)
+
+    def leaf_rows(self) -> list:
+        """[(dotted key, value, source)] for every leaf, in merge order"""
+        rows: list = []
+        self._collect_leaves(self.values, "", rows)
+        return rows
+
+    def _collect_leaves(self, node: dict, prefix: str, rows: list) -> None:
+        for key, value in node.items():
+            path = f"{prefix}{key}"
+            if isinstance(value, dict) and value:
+                self._collect_leaves(value, f"{path}.", rows)
+            else:
+                rows.append((path, copy.deepcopy(value), self.sources.get(path, LAYER_DEFAULT)))
+
+
+def config_path() -> Path:
+    override = os.environ.get(CONFIG_PATH_ENV)
+    return Path(override).expanduser() if override else config_file()
+
+
+# Reading
+
+def load(info: ProjectInfo) -> Effective:
+    """Merge the four layers for this project; layers 2 and 4 come from config.json, layer 3 only when version.yml exists"""
+    whole = store.read_json(config_path(), {})
+    section = _section_of(whole)
+    projects = section.get(PROJECTS_KEY)
+    personal_layer = projects.get(info.key) if isinstance(projects, dict) else None
+    project_layer = _read_project_layer(info)
+    layers = (DEFAULTS, _user_layer_of(section), project_layer, personal_layer if isinstance(personal_layer, dict) else {})
+    values: dict = {}
+    sources: dict = {}
+    for layer_name, layer in zip(LAYER_ORDER, layers):
+        _merge_into(values, layer, layer_name, sources)
+    return Effective(values, sources, _alias_keys_in(project_layer, _known_profile_aliases(whole)))
+
+
+def _section_of(whole: dict) -> dict:
+    section = whole.get(SECTION_KEY)
+    return section if isinstance(section, dict) else {}
+
+
+def _user_layer_of(section: dict) -> dict:
+    return {key: value for key, value in section.items() if key != PROJECTS_KEY}
+
+
+def _read_project_layer(info: ProjectInfo) -> dict:
+    if info.version_yml is None:
+        return {}
+    try:
+        return version_block.read_block(info.version_yml, PROJECT_BLOCK_PATH)
+    except version_block.VersionYmlFormatError as error:
+        raise _unreadable_version_yml(info.version_yml, error) from error
+
+
+def _unreadable_version_yml(path: Path, error: Exception) -> ConfigError:
+    return ConfigError("version_yml_unreadable", f"{path}: {error}",
+                       "fix the metadata.template.options.orchestra block of version.yml by hand "
+                       "(keys on their own indented lines, no inline {...}), then run the command again")
+
+
+# Merging
+
+def _merge_into(target: dict, patch: dict, layer_name: Optional[str] = None, sources: Optional[dict] = None,
+                prefix: str = "") -> None:
+    """Recursive update: a mapping meeting a mapping is merged, anything else replaces; sources names the layer of each leaf"""
+    for key, value in patch.items():
+        path = f"{prefix}{key}"
+        if isinstance(value, dict) and isinstance(target.get(key), dict):
+            _merge_into(target[key], value, layer_name, sources, f"{path}.")
+            continue
+        target[key] = copy.deepcopy(value)
+        if sources is not None:
+            _forget_sources_under(sources, path)
+            _record_leaf_sources(sources, path, value, layer_name)
+
+
+def _forget_sources_under(sources: dict, path: str) -> None:
+    for known in [known for known in sources if known == path or known.startswith(f"{path}.")]:
+        del sources[known]
+
+
+def _record_leaf_sources(sources: dict, path: str, value, layer_name: Optional[str]) -> None:
+    if isinstance(value, dict) and value:
+        for key, inner in value.items():
+            _record_leaf_sources(sources, f"{path}.{key}", inner, layer_name)
+    else:
+        sources[path] = layer_name
+
+
+def deep_merge(base: dict, patch: dict) -> dict:
+    """base updated by patch (same rules as the layers), as a new mapping"""
+    merged = copy.deepcopy(base)
+    _merge_into(merged, patch)
+    return merged
+
+
+# Profile aliases (never in the project layer)
+
+def _known_profile_aliases(whole: dict) -> set:
+    section = whole.get(USAGE_GUARD_SECTION_KEY)
+    profiles = section.get("profiles") if isinstance(section, dict) else None
+    entries = profiles if isinstance(profiles, list) else []
+    return {entry["alias"] for entry in entries if isinstance(entry, dict) and isinstance(entry.get("alias"), str)}
+
+
+def _alias_keys_in(layer: dict, known_aliases: set) -> list:
+    """Dotted keys whose text is a usage-guard alias or has the <provider>:.<folder> form"""
+    keys: list = []
+    for key, text in _text_values(layer, ""):
+        if (DEFAULT_ALIAS_MARKER in text or text in known_aliases) and key not in keys:
+            keys.append(key)
+    return keys
+
+
+def _text_values(node, key: str) -> Iterator[tuple]:
+    """(dotted key, text) for every string in a layer; list items count under the list's key"""
+    if isinstance(node, dict):
+        for name, inner in node.items():
+            yield from _text_values(inner, f"{key}.{name}" if key else str(name))
+    elif isinstance(node, list):
+        for inner in node:
+            yield from _text_values(inner, key)
+    elif isinstance(node, str):
+        yield key, node
+
+
+# Writing
+
+def save_user(patch: dict) -> dict:
+    """Merge patch into the user layer (config.json orchestra); returns the whole user layer"""
+    _require_mapping(patch)
+    if PROJECTS_KEY in patch:
+        raise ConfigError("reserved_key", f"'{PROJECTS_KEY}' holds the personal layers; use the personal layer to change them",
+                          "save the setting without the 'projects' key")
+    return _user_layer_of(_update_orchestra_section(lambda section: deep_merge(section, patch)))
+
+
+def save_personal(project_key: str, patch: dict) -> dict:
+    """Merge patch into the personal layer of one project (config.json orchestra.projects.<key>); returns that layer"""
+    _require_mapping(patch)
+    if not isinstance(project_key, str) or not project_key:
+        raise ConfigError("bad_patch", "project key must be non-empty text")
+
+    def add_to_project(section: dict) -> dict:
+        projects = section.get(PROJECTS_KEY)
+        projects = projects if isinstance(projects, dict) else {}
+        existing = projects.get(project_key)
+        projects[project_key] = deep_merge(existing if isinstance(existing, dict) else {}, patch)
+        return {**section, PROJECTS_KEY: projects}
+
+    return _update_orchestra_section(add_to_project)[PROJECTS_KEY][project_key]
+
+
+def save_project(info: ProjectInfo, patch: dict) -> dict:
+    """Merge patch into the project layer (version.yml block); returns that layer. Profile aliases are refused"""
+    _require_mapping(patch)
+    if info.version_yml is None:
+        raise ConfigError("no_version_yml", f"{info.root} has no version.yml, so there is no project layer to save to",
+                          "save to the user or personal layer instead")
+    _require_storable_in_version_yml(patch)
+    alias_keys = _alias_keys_in(patch, _known_profile_aliases(_read_config_quietly()))
+    if alias_keys:
+        raise ConfigError("alias_in_project_config",
+                          f"profile aliases must not go into version.yml (shared in git): {', '.join(alias_keys)}",
+                          "save these keys to the user or personal layer instead")
+    with _config_lock():
+        try:
+            merged = deep_merge(version_block.read_block(info.version_yml, PROJECT_BLOCK_PATH), patch)
+            version_block.write_block(info.version_yml, PROJECT_BLOCK_PATH, merged)
+        except version_block.VersionYmlFormatError as error:
+            raise _unreadable_version_yml(info.version_yml, error) from error
+    return merged
+
+
+def _require_mapping(patch) -> None:
+    if not isinstance(patch, dict):
+        raise ConfigError("bad_patch", "settings to save must be a mapping of keys to values")
+
+
+def _require_storable_in_version_yml(node, key: str = "") -> None:
+    """Values the version.yml block can hold: text, numbers, booleans, null, lists of those, mappings of those"""
+    if isinstance(node, dict):
+        for name, inner in node.items():
+            if not isinstance(name, str) or not name:
+                raise ConfigError("bad_patch", f"keys must be non-empty text (under '{key}')")
+            _require_storable_in_version_yml(inner, f"{key}.{name}" if key else name)
+    elif isinstance(node, list):
+        if any(not _is_plain_value(item) for item in node):
+            raise ConfigError("bad_patch", f"'{key}': lists may hold only text, numbers, booleans and null")
+    elif not _is_plain_value(node):
+        raise ConfigError("bad_patch", f"'{key}': this value cannot be saved to version.yml")
+
+
+def _is_plain_value(value) -> bool:
+    return value is None or isinstance(value, (str, int, float, bool))
+
+
+def _update_orchestra_section(change: Callable[[dict], dict]) -> dict:
+    """Under the config lock: read the whole file > new orchestra section from change(old) > write (other keys kept)"""
+    path = config_path()
+    with _config_lock():
+        whole = store.read_json(path, {})
+        section = whole.get(SECTION_KEY)
+        if section is not None and not isinstance(section, dict):
+            raise ConfigError("config_section_invalid", f"{path}: '{SECTION_KEY}' is not a mapping",
+                              f"fix or remove the '{SECTION_KEY}' key by hand; it is never overwritten")
+        whole[SECTION_KEY] = change(section or {})
+        store.write_json(path, whole, file_mode=_config_file_mode(path))
+        return whole[SECTION_KEY]
+
+
+def _config_file_mode(path: Path) -> int:
+    return stat.S_IMODE(path.stat().st_mode) if path.exists() else PRIVATE_FILE_MODE
+
+
+def _read_config_quietly() -> dict:
+    """config.json for the alias check only: an unreadable file counts as empty (the check still has the :. form)"""
+    try:
+        return store.read_json(config_path(), {})
+    except store.StoreError:
+        return {}
+
+
+def _config_lock():
+    return store.locked(work_dir(store.SKILL_FOLDER_NAME, should_migrate=False) / CONFIG_LOCK_FILE_NAME)
