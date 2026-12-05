@@ -15,7 +15,8 @@ from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 # Gate > what to do about it
 GATE_NEXT_STEPS = {
     router.GATE_LEAD_HANDOVER: "orchestra_cli.py lead check shows where the handover stands (save point: wait, then lead check again; "
-                               "successor: it runs lead take), then run route again",
+                               "successor: it runs lead take); if lead check cannot run, orchestra_cli.py lead resume ends the "
+                               "pause (the current lead any time, anyone once the save point's wait time has passed), then run route again",
     router.GATE_MEMORY_LOW: "wait for free memory on this machine (close other work), then run route again",
     router.GATE_REVIEW_BACKLOG: "verify or fail the reported tasks first (orchestra_cli.py status lists them), then run route again",
     router.GATE_MAX_WORKERS: "wait for a running worker to report, or raise max_workers, then run route again",

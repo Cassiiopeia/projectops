@@ -1,4 +1,4 @@
-"""Lead commands of orchestra_cli: lead check (pass the lead on?), lead take (become the lead), handoff (write handoff.md)
+"""Lead commands of orchestra_cli: lead check (pass the lead on?), lead take (become the lead), lead resume (end a pause), handoff
 Each runs against the current run (or --run); succession.py decides, usage-guard answers go or stop per profile
 """
 from __future__ import annotations
@@ -7,7 +7,7 @@ import argparse
 import os
 from typing import Optional
 
-from . import messages, roster, runtimes, succession, succession_policy, usage
+from . import lead_state, messages, roster, runtimes, succession, succession_policy, usage
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
 from .refusal import Refusal
@@ -23,6 +23,7 @@ CLAUDE_CODE_RUNTIME_NAME = "claude-code"
 # Role of the user in the message log
 USER_ROLE_NAME = "user"
 KIND_HANDOFF = messages.KIND_HANDOFF
+RESUME_COMMAND_TEXT = "orchestra_cli.py lead resume"
 
 
 # lead check
@@ -40,7 +41,7 @@ def cmd_lead_check(args) -> dict:
         except usage.UsageGuardError as error:
             # A refresh needs no usage reading, so it still goes ahead; the handoff point cannot be checked then
             if not succession.refresh_reason(context.effective, args.turns, transcript_bytes):
-                return refusal_answer(context, Refusal(error.code, {"detail": error.detail}))
+                return _with_resume_hint(context, refusal_answer(context, Refusal(error.code, {"detail": error.detail})))
             profiles, pick_answers = [], {}
             warnings.append(context.texts.text("succession.usage_unavailable", detail=error.detail))
         check = succession.lead_check(context.run, context.effective, lead_profile, usage.with_go_models(profiles, pick_answers),
@@ -48,6 +49,14 @@ def cmd_lead_check(args) -> dict:
         return _check_answer(context, check, pick_answers, warnings)
 
     return in_run(args, execute)
+
+
+def _with_resume_hint(context: RunContext, answer: dict) -> dict:
+    """While a handover pause is recorded, a lead check that cannot run must still say how the pause ends"""
+    if lead_state.read_state(context.run) is None:
+        return answer
+    return {**answer, "summary": f"{answer['summary']} {context.texts.text('succession.resume_hint')}",
+            "next": f"{answer.get('next')}; if it keeps failing, {RESUME_COMMAND_TEXT} ends the dispatch pause"}
 
 
 def _transcript_bytes(context: RunContext, args, warnings: list) -> Optional[float]:
@@ -98,7 +107,8 @@ def _next_step(check: succession.Check, agent_name: Optional[str]) -> Optional[s
     if check.action == succession.ACTION_CONTINUE:
         return "run lead check again at the next lead step"
     if check.action == succession.ACTION_SAVE_AND_WAIT:
-        return "follow message: start no new worker, let workers reach a checkpoint, run wait_command, then run lead check again"
+        return ("follow message: start no new worker, let workers reach a checkpoint, run wait_command, then run lead check again "
+                f"({RESUME_COMMAND_TEXT} ends the pause if usage-guard keeps failing)")
     if check.action == succession.ACTION_MANUAL_HANDOFF:
         return ("open a new session on the successor's profile yourself and give it message; the run waits for its lead take "
                 "(new dispatch stays paused until then)")
@@ -113,7 +123,7 @@ def cmd_lead_take(args) -> dict:
     """The caller becomes the lead: roster, the handoff text, and the fixed notice about the old lead"""
     def execute(context: RunContext) -> dict:
         taken = succession.take(context.run, args.agent_id or _environment_agent_id(), args.runtime or _environment_runtime(),
-                                args.profile, args.session_id or os.environ.get(SESSION_ID_ENV) or None)
+                                args.profile, args.session_id or os.environ.get(SESSION_ID_ENV) or None, args.is_forced)
         if isinstance(taken, Refusal):
             return refusal_answer(context, taken)
         lead = taken.lead
@@ -137,6 +147,23 @@ def cmd_lead_take(args) -> dict:
         if warnings:
             answer["warnings"] = warnings
         return answer
+
+    return in_run(args, execute)
+
+
+# lead resume
+
+def cmd_lead_resume(args) -> dict:
+    """End the dispatch pause: the lead any time, anyone after the recorded wait time (a pause nothing else can end)"""
+    def execute(context: RunContext) -> dict:
+        cleared = succession.resume(context.run, args.agent_id or _environment_agent_id())
+        if isinstance(cleared, Refusal):
+            return refusal_answer(context, cleared)
+        summary = (context.texts.text("succession.resumed", state=cleared["state"], since=cleared.get("since") or "?")
+                   if cleared else context.texts.text("succession.nothing_to_resume"))
+        return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
+                "cleared_state": cleared, "summary": summary,
+                "next": "orchestra_cli.py lead check at the next lead step; new workers may start again"}
 
     return in_run(args, execute)
 
@@ -191,7 +218,14 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     take.add_argument("--session", dest="session_id", help=f"your session id (default: ${SESSION_ID_ENV})")
     take.add_argument("--runtime", help="runtime that runs you (default: paseo or claude-code, from the environment)")
     take.add_argument("--profile", help="account profile alias you run on")
+    take.add_argument("--force", dest="is_forced", action="store_true",
+                      help="take the lead although no handover names this session as the successor (the lead is gone)")
     take.set_defaults(handler=cmd_lead_take)
+
+    resume = lead_commands.add_parser("resume", parents=[common, run_option],
+                                      help="end the dispatch pause of a handover when lead check cannot (usage-guard down)")
+    resume.add_argument("--agent-id", help=f"your agent id (default: ${AGENT_ID_ENV}, else ${SESSION_ID_ENV})")
+    resume.set_defaults(handler=cmd_lead_resume)
 
     handoff = commands_parser.add_parser("handoff", parents=[common, run_option],
                                          help="write handoff.md for a successor from the ledger, roster, decisions and messages")

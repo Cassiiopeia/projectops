@@ -47,6 +47,13 @@ def is_within_minutes(timestamp_text, minutes: float) -> bool:
     return age <= timedelta(minutes=minutes)
 
 
+def has_passed(timestamp_text) -> bool:
+    """The time (ISO 8601 with its zone) is now or earlier; anything unreadable has not passed"""
+    if not is_timestamp_with_zone(timestamp_text):
+        return False
+    return datetime.now(timezone.utc) >= datetime.fromisoformat(timestamp_text)
+
+
 def bad_lease_refusal(lease_minutes) -> Refusal:
     # Shown as text: inf and nan are not valid JSON numbers
     return Refusal("bad_lease", {"lease_minutes": str(lease_minutes), "max_minutes": MAX_LEASE_MINUTES})

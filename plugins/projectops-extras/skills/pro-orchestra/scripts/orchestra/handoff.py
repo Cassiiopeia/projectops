@@ -118,8 +118,9 @@ def _agent_text(agent_id, entry: dict) -> str:
 
 
 def _message_lines(run: Path) -> list:
-    return [f"- {entry.get('time')} {entry.get('sender')} > {entry.get('receiver')} ({entry.get('kind')}"
-            + (f", {entry['task']}" if entry.get("task") else "") + f"): {one_line(entry.get('body'), VALUE_MAX_CHARACTERS)}"
+    return [f"- {one_line(entry.get('time'))} {one_line(entry.get('sender'))} > {one_line(entry.get('receiver'))} "
+            f"({one_line(entry.get('kind'))}" + (f", {one_line(entry['task'])}" if entry.get("task") else "")
+            + f"): {one_line(entry.get('body'), VALUE_MAX_CHARACTERS)}"
             for entry in _recent_messages(run)]
 
 

@@ -39,12 +39,14 @@ class Target:
 class Lead:
     """The current lead: its profile alias and usage row (None when unlisted), its provider and model (short name)
     is_model_explicit: the caller named the model; otherwise it is assumed from the top tier
+    dropped_model: the assumed model that was left out because it belongs to another provider than the lead's
     """
     alias: Optional[str]
     profile: Optional[ProfileUsage]
     provider: Optional[str]
     model: Optional[str]
     is_model_explicit: bool
+    dropped_model: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -95,9 +97,10 @@ def lead_of(effective: Effective, lead_alias: Optional[str], profiles: Sequence[
     target = named or assumed
     provider = profile.provider if profile else (target.provider if target else None)
     model = target.model if target else None
+    dropped_model = None
     if assumed and assumed.provider and provider and assumed.provider != provider:
-        model = None
-    return Lead(lead_alias, profile, provider, model, is_model_explicit=named is not None)
+        dropped_model, model = assumed.name, None
+    return Lead(lead_alias, profile, provider, model, is_model_explicit=named is not None, dropped_model=dropped_model)
 
 
 # Targets by policy
@@ -113,6 +116,16 @@ def policy_targets(effective: Effective, lead: Lead) -> list:
     if policy == POLICY_SAME_PROVIDER:
         targets += [target for target in _tier_targets(effective) if target.provider == lead.provider]
     return _without_repeats(targets)
+
+
+def unknown_model_note(effective: Effective, lead: Lead) -> Optional[str]:
+    """Note when same-model has no model to compare: it then accepts any model of the lead's provider (same-provider)"""
+    if policy_of(effective)[0] != POLICY_SAME_MODEL or lead.model is not None:
+        return None
+    cause = (f"the assumed {lead.dropped_model} belongs to another provider than {lead.provider}" if lead.dropped_model
+             else "no model is named and the top tier names none")
+    return (f"the lead's model is not known ({cause}), so same-model is acting as same-provider: "
+            f"any model of {lead.provider or 'any provider'} counts; pass --model to name it")
 
 
 def downgrade_targets(effective: Effective, lead: Lead) -> list:

@@ -78,6 +78,10 @@ REFUSAL_NEXT_STEPS = {
     "unknown_decision": "orchestra_cli.py decide list --all shows the decision ids",
     "decision_answered": "that decision already has an answer; open a new one with orchestra_cli.py decide add",
     "bad_decision_text": "pass the answer with --text-file <file> (or --text '<text>' in single quotes)",
+    "not_successor": "no handover names this session as the next lead: a lead starts one with orchestra_cli.py lead check; "
+                     "when the lead is gone, run lead take again with --force",
+    "resume_not_allowed": "run orchestra_cli.py lead resume as the current lead (--agent-id), or after details.resume_after "
+                          "when the save point recorded one; orchestra_cli.py lead check ends the pause too when it continues",
 }
 
 

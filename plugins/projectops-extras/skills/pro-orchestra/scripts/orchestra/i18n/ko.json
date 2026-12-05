@@ -80,7 +80,10 @@
     "old_lead_message": "리드가 이제 {session}({profile})입니다.",
     "taken": "이제 실행 {run_id}의 리드입니다 ({agent_id}, {profile}).",
     "taken_over": "이제 실행 {run_id}의 리드입니다 ({agent_id}, {profile}). 이전 리드는 {previous}였습니다.",
-    "handoff_written": "실행 {run_id}의 handoff.md를 썼습니다: {handoff_path}."
+    "handoff_written": "실행 {run_id}의 handoff.md를 썼습니다: {handoff_path}.",
+    "resumed": "인계 일시정지를 풀었습니다 ({state}, {since}부터). 새 워커를 시작해도 됩니다.",
+    "nothing_to_resume": "기록된 인계가 없어 멈춘 것이 없습니다.",
+    "resume_hint": "인계 일시정지가 기록돼 있습니다. usage-guard가 계속 안 되면 lead resume으로 풀 수 있습니다."
   },
   "refusal": {
     "unknown_task": "이 실행에 작업 {task_id}가 없습니다.",
@@ -138,6 +141,8 @@
     "bad_question": "결정에는 질문이 필요합니다.",
     "unknown_decision": "이 실행에 결정 {decision_id}이(가) 없습니다.",
     "decision_answered": "결정 {decision_id}에는 이미 답이 있습니다.",
-    "bad_decision_text": "답에는 본문이 필요합니다."
+    "bad_decision_text": "답에는 본문이 필요합니다.",
+    "not_successor": "{agent_id}은(는) 리드를 넘겨받을 수 없습니다: {problem}.",
+    "resume_not_allowed": "인계 일시정지({state})는 그대로입니다. 현재 리드만 풀 수 있고, 기록된 대기 시간이 지나면 누구나 풀 수 있습니다 (대기 시간: {resume_after})."
   }
 }

@@ -4,19 +4,16 @@ Nothing here opens a session: the answer carries the message for the successor, 
 """
 from __future__ import annotations
 
-import os
-import shlex
-import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence, Union
 
-from . import lead_state, roster, runtimes, succession_policy as policy, usage
-from .brief import cli_command
+from . import handover_rules, lead_state, roster, runtimes, succession_policy as policy, usage
 from .config import Effective
 from .defaults import DEFAULTS, LEAD_ROLE_NAME
 from .handoff import write_handoff
+from .handover_message import successor_message, wait_command
+from .leases import lease_end_text
 from .refusal import Refusal
 
 MODE_SINGLE = "single"
@@ -105,7 +102,8 @@ def lead_check(run: Path, effective: Effective, lead_profile: Optional[str], pro
     run = Path(run)
     lead = policy.lead_of(effective, lead_profile, profiles, lead_model)
     handoff_at, handoff_at_note = _handoff_at(effective)
-    notes = [note for note in (handoff_at_note, policy.policy_of(effective)[1], policy.when_exhausted_of(effective)[1]) if note]
+    notes = [note for note in (handoff_at_note, policy.policy_of(effective)[1], policy.when_exhausted_of(effective)[1],
+                               policy.unknown_model_note(effective, lead)) if note]
     current_mode = _mode_for(len(policy.allowed_profiles(effective, profiles, lead)))
     used_percent = policy.five_hour_used_percent(lead.profile) if lead.profile else None
     situation = _Situation(run, effective, lead, tuple(profiles), current_mode, handoff_at, has_model_data, used_percent,
@@ -124,11 +122,12 @@ def lead_check(run: Path, effective: Effective, lead_profile: Optional[str], pro
 
 
 def _handoff_at(effective: Effective) -> tuple:
-    """(percent, note): the setting when it is a number from 1 to 100, else the default and a note"""
+    """(percent, note): the setting when it is a number above 0 and at most 100, else the default and a note"""
     value = effective.get("handoff_at")
     if _is_number(value) and 0 < value <= PERCENT_FULL:
         return value, None
-    return DEFAULTS["handoff_at"], f"handoff_at '{value}' is not a number from 1 to {PERCENT_FULL}, so {DEFAULTS['handoff_at']} applies"
+    default = DEFAULTS["handoff_at"]
+    return default, f"handoff_at '{value}' is not a number above 0 and at most {PERCENT_FULL}, so {default} applies"
 
 
 def _usage_trigger(lead: policy.Lead, handoff_at: float, used_percent: Optional[float], has_model_data: bool) -> Optional[str]:
@@ -209,7 +208,9 @@ def _save_and_wait(situation: _Situation, trigger: str, reason: str, handoff_pat
         f"4. Wait for the window{reset_text}: {command}" if command else "4. Wait for a usage window to reset.",
         "5. When the wait answers, run lead check again: it passes the lead on or continues.",
         *([f"Notes: {'; '.join(notes)}"] if notes else [])])
-    lead_state.set_state(situation.run, lead_state.STATE_SAVE_POINT, ACTION_SAVE_AND_WAIT, None, handoff_path)
+    # The wait ends at the earliest reset: from then on anyone may end the pause (lead resume) if lead check cannot
+    resume_after = lease_end_text(soonest[1]) if soonest else None
+    lead_state.set_state(situation.run, lead_state.STATE_SAVE_POINT, ACTION_SAVE_AND_WAIT, None, handoff_path, resume_after)
     return Check(ACTION_SAVE_AND_WAIT, situation.mode, trigger, reason, message=message, wait_command=command,
                  handoff_path=handoff_path, lead_used_percent=situation.lead_used_percent, notes=tuple(notes))
 
@@ -236,7 +237,7 @@ def _pass_lead(situation: _Situation, trigger: str, reason: str, successor_alias
         notes.append("usage-guard gave no per-model answer, so the successor's access to the model was not checked")
     if successor_alias and trigger != TRIGGER_REFRESH and successor_used_percent is None:
         notes.append(f"the five_hour use of {successor_alias} is not readable, so its room is unknown")
-    message = _handover_message(situation.run, reason, successor_alias, model, handoff_path, runtime is None, notes)
+    message = successor_message(situation.run, reason, successor_alias, model, handoff_path, runtime is None, notes)
     lead_state.set_state(situation.run, lead_state.STATE_AWAITING_LEAD, action, successor_alias, handoff_path)
     return Check(action, situation.mode, trigger, reason, successor_alias, model, message, handoff_path=handoff_path,
                  runtime=runtime.name if runtime else None, is_downgrade=is_downgrade,
@@ -257,64 +258,37 @@ def session_runtime() -> Optional[runtimes.Runtime]:
     return next((runtime for runtime in runtimes.detected() if runtime.is_separate_session), None)
 
 
-def _handover_message(run: Path, reason: str, successor_alias: Optional[str], model: Optional[str], handoff_path: Path,
-                      is_manual: bool, notes: Sequence[str]) -> str:
-    """The first text the new lead session gets: take the role, read the handoff, tell the user"""
-    orchestra = cli_command()
-    profile_flag = f" --profile {_quoted(successor_alias)}" if successor_alias else ""
-    where = f"on profile {successor_alias}" if successor_alias else "on the same account as this lead"
-    lines = []
-    if is_manual:
-        lines += [f"No agent runtime here can open a session: open a new session {where} yourself and give it the text below.", ""]
-    lines += [
-        f"You are the new lead of orchestra run {run.name}. The previous lead hands over ({reason}).",
-        f"1. First command, before anything else: {orchestra} lead take --run {run.name}{profile_flag}",
-        "   (it reads your agent id and session id from PASEO_AGENT_ID and CLAUDE_CODE_SESSION_ID; "
-        "pass --agent-id and --session when your runtime shows other ids)",
-        f"2. It prints the handoff (also saved in {handoff_path}). Read it, then run {orchestra} status --run {run.name} "
-        "for the live state.",
-        "3. From then on you are the lead: answer the user and show them the notice lead take prints. "
-        "Send nothing back to the previous lead.",
-    ]
-    if model:
-        lines.append(f"4. Work on the model {model}.")
-    if notes:
-        lines.append(f"Notes: {'; '.join(notes)}")
-    return "\n".join(lines)
-
-
-def wait_command(profile_alias: str) -> str:
-    """usage-guard wait for one profile: sleeps until it is free, then answers once (needs no other session)"""
-    cli_path = usage.find_usage_cli()
-    if cli_path is None:
-        return f"{usage.USAGE_CLI_FILE_NAME} wait --profile {_quoted(profile_alias)}"
-    return f"{_quoted(sys.executable)} {_quoted(str(cli_path))} wait --profile {_quoted(profile_alias)}"
-
-
-def _quoted(text: str) -> str:
-    """One command-line word, quoted for this OS's shell"""
-    return subprocess.list2cmdline([text]) if os.name == "nt" else shlex.quote(text)
-
-
 # Lead take
 
-def take(run: Path, agent_id: str, runtime: Optional[str], profile: Optional[str],
-         session_id: Optional[str]) -> Union[Takeover, Refusal]:
+def take(run: Path, agent_id: str, runtime: Optional[str], profile: Optional[str], session_id: Optional[str],
+         is_forced: bool = False) -> Union[Takeover, Refusal]:
     """The caller becomes the lead (the previous lead moves to the role's history) > the pause ends > handoff.md is rewritten and read
-    The rewrite makes the file current (the ledger may have moved since the old lead saved it); a runtime or profile left out keeps
-    what the roster already knows for that agent
+    Only the successor a handover names may take it (not_successor); is_forced skips that check. The rewrite makes the file current
+    (the ledger may have moved since the old lead saved it); a runtime or profile left out keeps what the roster knows for that agent
     """
     run = Path(run)
     known = roster.agent_by_id(run, agent_id) if isinstance(agent_id, str) else None
+    caller_profile = profile or (known.profile if known else None)
+    refusal = None if is_forced else handover_rules.takeover_refusal(run, agent_id, caller_profile)
+    if refusal:
+        return refusal
     previous = roster.who(run, LEAD_ROLE_NAME)
-    outcome = roster.set_role(run, LEAD_ROLE_NAME, agent_id, runtime or (known.runtime if known else None),
-                              profile or (known.profile if known else None), session_id)
+    outcome = roster.set_role(run, LEAD_ROLE_NAME, agent_id, runtime or (known.runtime if known else None), caller_profile, session_id)
     if isinstance(outcome, Refusal):
         return outcome
     lead_state.clear_state(run)
     is_replacement = previous is not None and previous.agent_id != agent_id
     handoff_path = write_handoff(run)
     return Takeover(outcome, previous if is_replacement else None, handoff_path.read_text(encoding="utf-8"), handoff_path)
+
+
+def resume(run: Path, caller_id: Optional[str]) -> Union[Optional[dict], Refusal]:
+    """End the handover pause without a lead check: the lead any time, anyone once the recorded wait time has passed
+    Returns the state that was cleared (None when no handover was recorded); resume_not_allowed otherwise
+    """
+    run = Path(run)
+    refusal = handover_rules.resume_refusal(run, caller_id)
+    return refusal if refusal else lead_state.clear_state(run)
 
 
 def _is_number(value) -> bool:

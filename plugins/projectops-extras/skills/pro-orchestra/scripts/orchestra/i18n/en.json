@@ -80,7 +80,10 @@
     "old_lead_message": "The lead is now {session} ({profile}).",
     "taken": "You are the lead of run {run_id} ({agent_id}, {profile}).",
     "taken_over": "You are the lead of run {run_id} now ({agent_id}, {profile}); {previous} was the lead before.",
-    "handoff_written": "handoff.md written for run {run_id}: {handoff_path}."
+    "handoff_written": "handoff.md written for run {run_id}: {handoff_path}.",
+    "resumed": "The handover pause ended ({state}, since {since}). New workers may start.",
+    "nothing_to_resume": "No handover is recorded, so nothing is paused.",
+    "resume_hint": "A handover pause is recorded: if usage-guard stays down, lead resume ends it."
   },
   "refusal": {
     "unknown_task": "No task {task_id} in this run.",
@@ -138,6 +141,8 @@
     "bad_question": "A decision needs a question.",
     "unknown_decision": "No decision {decision_id} in this run.",
     "decision_answered": "Decision {decision_id} is already answered.",
-    "bad_decision_text": "An answer needs text."
+    "bad_decision_text": "An answer needs text.",
+    "not_successor": "{agent_id} cannot take the lead: {problem}.",
+    "resume_not_allowed": "The handover pause ({state}) stays: only the current lead can end it, or anyone once its wait time has passed (wait time: {resume_after})."
   }
 }
