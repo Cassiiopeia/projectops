@@ -4,16 +4,16 @@ Every change and every read runs under the ledger file lock; a change is written
 from __future__ import annotations
 
 import copy
-import math
 import posixpath
 import re
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Collection, Optional, Sequence, Union
 
-from . import store
+from . import roster, store
 from .defaults import DEFAULTS
+from .leases import bad_lease_refusal, is_valid_lease_minutes, lease_end_text, now_text
+from .refusal import Refusal
 
 # A task is a plain dict (the ledger.json record); a request the ledger declines is a Refusal
 Task = dict
@@ -44,17 +44,8 @@ ACTION_STOP_AND_ASK = "stop_and_ask"
 RESUME_KEYS = ("transcript", "worktree", "diff_ref", "checkpoint")
 # Task ids are t1, t2, ...; the number never repeats
 TASK_ID_PATTERN = re.compile(r"t(\d+)")
-# Longest lease a claim or heartbeat may ask for (7 days); a longer one is a typo, and a huge one would overflow the date
-MAX_LEASE_MINUTES = 10080
 # Scope entries stay inside the repo: a drive letter (C:\x) marks an absolute path like a leading slash does
 DRIVE_LETTER_PATTERN = re.compile(r"^[A-Za-z]:")
-
-
-@dataclass(frozen=True)
-class Refusal:
-    """A request the ledger declines: code is the JSON code, details name what was wrong (task ids, statuses)"""
-    code: str
-    details: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -108,21 +99,28 @@ def add(run: Path, title: str, kind: str, scope: Sequence[str], depends_on: Sequ
 
 def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[str], profile: Optional[str],
           model: Optional[str], lease_minutes: float, allow_overlap: bool = False,
-          retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> Union[Task, Refusal]:
-    """Worker takes a task: check status, dependencies, scope overlap > owner, lease, start time
+          retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY, session_id: Optional[str] = None) -> Union[Task, Refusal]:
+    """Worker takes a task: check status, dependencies, scope overlap > bind session > owner, lease, start time
     Exactly one of several simultaneous claims wins; the others see already_claimed
+    session_id, when given, is bound to the worker in the roster; a refused binding leaves the task untouched
     """
-    if not _is_valid_lease(lease_minutes):
-        return _bad_lease_refusal(lease_minutes)
+    if not is_valid_lease_minutes(lease_minutes):
+        return bad_lease_refusal(lease_minutes)
 
     def take(task: Task, tasks: list) -> Optional[Refusal]:
         refusal = (_claim_status_refusal(task, retry_policy) or _pending_dependency_refusal(task, tasks)
                    or (None if allow_overlap else _scope_overlap_refusal(task, tasks)))
         if refusal:
             return refusal
+        if session_id is not None:
+            # Lock order: ledger (held here), then roster (taken inside bind_session); roster code never takes the ledger lock
+            binding = roster.bind_session(run, session_id, agent_id,
+                                          {"role": role, "runtime": runtime, "profile": profile})
+            if isinstance(binding, Refusal):
+                return binding
         task.update({"status": STATUS_CLAIMED, "owner_role": role, "agent_id": agent_id, "runtime": runtime,
-                     "profile": profile, "model": model, "lease_until": _lease_end(lease_minutes)})
-        task["metrics"] = {"started": _now(), "ended": None}
+                     "profile": profile, "model": model, "lease_until": lease_end_text(lease_minutes)})
+        task["metrics"] = {"started": now_text(), "ended": None}
         return None
 
     return _change_one_task(run, task_id, take)
@@ -133,15 +131,15 @@ def heartbeat(run: Path, task_id: str, lease_minutes: float,
     """Worker renews its lease (the first heartbeat moves claimed to running)
     agent_id, when given, must be the agent that holds the task
     """
-    if not _is_valid_lease(lease_minutes):
-        return _bad_lease_refusal(lease_minutes)
+    if not is_valid_lease_minutes(lease_minutes):
+        return bad_lease_refusal(lease_minutes)
 
     def renew(task: Task, tasks: list) -> Optional[Refusal]:
         if task["status"] not in ACTIVE_STATUSES:
             return _wrong_status_refusal("not_active", task)
         if _is_other_agent(task, agent_id):
             return _not_owner_refusal(task, agent_id)
-        task.update({"status": STATUS_RUNNING, "lease_until": _lease_end(lease_minutes)})
+        task.update({"status": STATUS_RUNNING, "lease_until": lease_end_text(lease_minutes)})
         return None
 
     return _change_one_task(run, task_id, renew)
@@ -159,7 +157,7 @@ def report(run: Path, task_id: str, summary: str, paths: Sequence[str],
             return _not_owner_refusal(task, agent_id)
         task.update({"status": STATUS_REPORTED, "lease_until": None,
                      "result": {"summary": summary, "paths": list(paths), "failures": _failures_of(task)}})
-        task["metrics"]["ended"] = _now()
+        task["metrics"]["ended"] = now_text()
         return None
 
     return _change_one_task(run, task_id, hand_in)
@@ -186,10 +184,10 @@ def fail(run: Path, task_id: str, reason: str, retry_policy: RetryPolicy = DEFAU
             return _wrong_status_refusal("not_failable", task)
         if _is_other_agent(task, agent_id):
             return _not_owner_refusal(task, agent_id)
-        failures = _failures_of(task) + [{"time": _now(), "reason": reason}]
+        failures = _failures_of(task) + [{"time": now_text(), "reason": reason}]
         task.update({"status": STATUS_FAILED, "lease_until": None, "attempts": task["attempts"] + 1,
                      "result": {"summary": reason, "paths": [], "failures": failures}})
-        task["metrics"]["ended"] = _now()
+        task["metrics"]["ended"] = now_text()
         return None
 
     outcome = _change_one_task(run, task_id, record_failure)
@@ -210,7 +208,7 @@ def mark_interrupted(run: Path, task_id: str, resume: dict) -> Union[Task, Refus
             return _wrong_status_refusal("not_interruptible", task)
         task.update({"status": STATUS_INTERRUPTED, "lease_until": None})
         task["resume"] = {key: resume.get(key) for key in RESUME_KEYS}
-        task["metrics"]["ended"] = _now()
+        task["metrics"]["ended"] = now_text()
         return None
 
     return _change_one_task(run, task_id, interrupt)
@@ -274,11 +272,6 @@ def _is_other_agent(task: Task, agent_id: Optional[str]) -> bool:
 def _not_owner_refusal(task: Task, caller_agent_id: str) -> Refusal:
     return Refusal("not_owner", {"task_id": task["id"], "owner_agent_id": task["agent_id"],
                                  "caller_agent_id": caller_agent_id})
-
-
-def _bad_lease_refusal(lease_minutes) -> Refusal:
-    # Shown as text: inf and nan are not valid JSON numbers
-    return Refusal("bad_lease", {"lease_minutes": str(lease_minutes), "max_minutes": MAX_LEASE_MINUTES})
 
 
 # Scope paths
@@ -374,20 +367,3 @@ def _is_repo_relative_path(entry: str) -> bool:
     if not normalized or normalized.startswith("/") or DRIVE_LETTER_PATTERN.match(normalized):
         return False
     return ".." not in normalized.split("/")
-
-
-def _is_valid_lease(value) -> bool:
-    """Minutes above 0 and at most MAX_LEASE_MINUTES; bool, inf and nan are refused"""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return False
-    if isinstance(value, float) and not math.isfinite(value):
-        return False
-    return 0 < value <= MAX_LEASE_MINUTES
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def _lease_end(lease_minutes: float) -> str:
-    return (datetime.now(timezone.utc) + timedelta(minutes=lease_minutes)).isoformat(timespec="seconds")

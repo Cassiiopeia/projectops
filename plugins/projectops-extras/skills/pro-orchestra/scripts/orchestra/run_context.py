@@ -1,0 +1,131 @@
+"""What every run command of orchestra_cli shares: find the run, language texts, config, and the refusal answer
+ledger_commands and roster_commands build on this; the ledger and the roster themselves decide and refuse
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+from typing import Callable, Optional
+
+from . import config, ledger, project, store, strings
+from .leases import MAX_LEASE_MINUTES
+from .refusal import Refusal
+
+# Next step to offer for each refusal code
+REFUSAL_NEXT_STEPS = {
+    "unknown_task": "orchestra_cli.py status",
+    "unknown_kind": "use one of the kinds in details.kinds",
+    "bad_title": "pass --title with a short description",
+    "bad_scope": "pass --scope at least once, one path or folder inside the repo each (no absolute path, no ..; . is the whole repo)",
+    "bad_dependencies": "pass --depends-on once per task id",
+    "unknown_dependency": "orchestra_cli.py status (list the task ids), then pass existing ids to --depends-on",
+    "already_claimed": "take another task, or wait for its owner to report",
+    "not_claimable": "orchestra_cli.py status",
+    "retries_exhausted": "ask the user how to go on (decisions), do not retry on your own",
+    "dependencies_pending": "wait until those tasks are verified",
+    "scope_overlap": "wait for the conflicting task, or claim again with --allow-overlap if sharing the files is fine",
+    "bad_lease": f"pass --lease-minutes with a finite number above 0 and at most {MAX_LEASE_MINUTES}, "
+                 "or leave it out for the default",
+    "not_owner": "only the agent that claimed the task can do this; check --agent against orchestra_cli.py status",
+    "not_active": "orchestra_cli.py status",
+    "not_reported": "orchestra_cli.py status",
+    "not_failable": "orchestra_cli.py status",
+    "not_interruptible": "orchestra_cli.py status",
+    "bad_resume": "use only transcript, worktree, diff_ref and checkpoint",
+    "unknown_role": "no agent holds that role in this run yet; orchestra_cli.py status lists the roles that are set",
+    "unknown_session": "that session is not bound to an agent; a worker binds its session with claim --session <id>",
+    "unknown_agent": "name an agent id that is in the roster, or a role that has a holder",
+    "unknown_parent": "pass --parent as an agent id or a bound session id of this run (orchestra_cli.py whois --session <id>)",
+    "session_already_bound": "a session belongs to one agent: use this agent's own session id (details.agent_id owns it), "
+                             "or leave --session out",
+    "child_already_registered": "that agent already hangs under details.parent; register it there, or use another --id",
+    "parent_cycle": "an agent cannot be its own ancestor: check --id against --parent",
+    "bad_kind": "use one of the kinds in details.kinds",
+    "bad_agent_id": "pass a non-empty agent id",
+    "bad_role": "pass a non-empty role name",
+    "bad_session": "pass a non-empty session id",
+    "bad_child": "pass the child as an object with id and kind",
+    "bad_transcript": "pass the transcript as a file path",
+    "bad_lease_until": "pass lease_until as an ISO 8601 time with its zone, e.g. 2026-12-06T10:00:00+00:00",
+    "bad_agent_field": "role, runtime and profile are text",
+}
+
+
+@dataclass
+class RunContext:
+    """What every run command needs: language texts, project, the run folder"""
+    texts: strings.Strings
+    project_info: project.ProjectInfo
+    run: Path
+    run_id: str
+
+    @cached_property
+    def effective(self) -> config.Effective:
+        return config.load(self.project_info)
+
+    def retry_policy(self) -> ledger.RetryPolicy:
+        return ledger.RetryPolicy(
+            other_model_after_failures=self.effective.get("retry.other_model_after_failures"),
+            stop_after_failures=self.effective.get("retry.stop_after_failures"))
+
+    def lease_minutes(self, requested_minutes: Optional[float]) -> float:
+        """--lease-minutes when given, else the lease_minutes setting"""
+        return requested_minutes if requested_minutes is not None else self.effective.get("lease_minutes")
+
+
+def run_option_parser() -> argparse.ArgumentParser:
+    """Parent parser for the commands that act on a run: --run (default: the current run)"""
+    run_option = argparse.ArgumentParser(add_help=False)
+    run_option.add_argument("--run", help="run id (default: the current run)")
+    return run_option
+
+
+def in_run(args, execute: Callable[[RunContext], dict]) -> dict:
+    """Find the run (--run, else current) > run the command, or answer that there is no such run"""
+    texts = strings.Strings(strings.language(args.lang))
+    project_info = project.detect(Path.cwd())
+    run_id = args.run or store.current_run_id(project_info.key)
+    if run_id is None:
+        return {"ok": False, "code": "no_current_run", "project": project_info.key,
+                "summary": texts.text("status.no_run", project=project_info.key),
+                "next": 'orchestra_cli.py init --goal "<what this run should achieve>"'}
+    run = _existing_run_folder(project_info.key, run_id)
+    if run is None:
+        return {"ok": False, "code": "unknown_run", "project": project_info.key, "run_id": run_id,
+                "summary": texts.text("ledger.unknown_run", run_id=run_id, project=project_info.key),
+                "next": "orchestra_cli.py status (shows the current run)"}
+    return execute(RunContext(texts, project_info, run, run_id))
+
+
+def _existing_run_folder(project_key: str, run_id: str) -> Optional[Path]:
+    try:
+        run = store.run_dir(project_key, run_id)
+    except ValueError:
+        return None
+    return run if run.is_dir() else None
+
+
+def refusal_answer(context: RunContext, refusal: Refusal) -> dict:
+    """ok false with the refusal code, its details, a summary text and the next step"""
+    answer = {"ok": False, "code": refusal.code, "project": context.project_info.key, "run_id": context.run_id}
+    if "task_id" in refusal.details:
+        answer["task_id"] = refusal.details["task_id"]
+    answer.update({"details": refusal.details,
+                   "summary": context.texts.text(f"refusal.{refusal.code}", **text_params(refusal.details)),
+                   "next": REFUSAL_NEXT_STEPS.get(refusal.code)})
+    return answer
+
+
+def text_params(values: dict) -> dict:
+    """Values for a summary template: lists joined, missing values shown as ?"""
+    params = {}
+    for key, value in values.items():
+        if isinstance(value, (list, tuple)):
+            value = ", ".join(str(entry) for entry in value)
+        params[key] = "?" if value is None else value
+    # A task record calls its id "id"; the summary texts say task_id
+    if "id" in values:
+        params["task_id"] = values["id"]
+    return params

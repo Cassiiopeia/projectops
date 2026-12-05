@@ -1,0 +1,327 @@
+"""Roster of one run: roles by name (lead, ...), agents with their parents, session binding
+Every change and every read runs under the roster file lock; a change is written back whole
+Nothing here takes the ledger lock (ledger.claim holds it while it binds a session)
+"""
+from __future__ import annotations
+
+import dataclasses
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Optional, Union
+
+from . import store
+from .leases import is_timestamp_with_zone, now_text
+from .refusal import Refusal
+
+# How a registered child runs: in-process sub-agent, separate agent session, long background job
+KIND_SUBAGENT = "subagent"
+KIND_SESSION = "session"
+KIND_JOB = "job"
+CHILD_KINDS = (KIND_SUBAGENT, KIND_SESSION, KIND_JOB)
+# Kind of an agent that was never registered as a child (the lead, a worker that only claimed)
+DEFAULT_AGENT_KIND = KIND_SESSION
+# Agent fields a caller may give when binding or registering (the rest are set here)
+DETAIL_KEYS = ("role", "runtime", "profile")
+
+
+@dataclass(frozen=True)
+class AgentRef:
+    """One agent as the roster knows it (agents.<id> in roster.json, with its id)"""
+    agent_id: str
+    role: Optional[str] = None
+    parent: Optional[str] = None
+    kind: Optional[str] = None
+    runtime: Optional[str] = None
+    profile: Optional[str] = None
+    session_id: Optional[str] = None
+    transcript: Optional[str] = None
+    lease_until: Optional[str] = None
+    registered: Optional[str] = None
+
+    def to_dict(self) -> dict:
+        return dataclasses.asdict(self)
+
+
+# Roles
+
+def set_role(run: Path, role: str, agent_id: str, runtime: Optional[str], profile: Optional[str],
+             session_id: Optional[str] = None) -> Union[AgentRef, Refusal]:
+    """Name an agent as holder of a role > the previous holder moves to roles.<role>.history and loses the role
+    Same agent again only updates its runtime, profile and (when given) session
+    """
+    refusal = (_text_refusal("bad_role", role) or _text_refusal("bad_agent_id", agent_id)
+               or _optional_text_refusal(session_id, "bad_session") or _details_refusal(runtime=runtime, profile=profile))
+    if refusal:
+        return refusal
+
+    def assign(roles: dict, agents: dict) -> Union[AgentRef, Refusal]:
+        if session_id is not None:
+            conflict = _session_conflict_refusal(agents, session_id, agent_id)
+            if conflict:
+                return conflict
+        now = now_text()
+        previous = roles.get(role)
+        is_same_holder = bool(previous) and previous.get("agent_id") == agent_id
+        history = _history_of(previous)
+        if previous and not is_same_holder:
+            history.append(_history_entry(previous, now))
+            _take_role_from_agent(agents, previous.get("agent_id"), role)
+        agent = _agent_entry(agents, agent_id)
+        agent.update({"role": role, "runtime": runtime, "profile": profile})
+        if session_id is not None:
+            agent["session_id"] = session_id
+        roles[role] = {"agent_id": agent_id, "session_id": agent["session_id"], "runtime": runtime, "profile": profile,
+                       "since": previous.get("since") if is_same_holder else now, "history": history}
+        return _ref_of(agent_id, agent)
+
+    return _change_roster(run, assign)
+
+
+def who(run: Path, role: str) -> Optional[AgentRef]:
+    """Current holder of a role, or None"""
+    def look_up(roles: dict, agents: dict) -> Optional[AgentRef]:
+        holder = roles.get(role)
+        if not holder or not holder.get("agent_id"):
+            return None
+        agent = agents.get(holder["agent_id"], {})
+        return _ref_of(holder["agent_id"], {**agent, "role": role, "runtime": holder.get("runtime"),
+                                            "profile": holder.get("profile"), "session_id": holder.get("session_id")})
+
+    return _read_roster(run, look_up)
+
+
+# Session binding
+
+def bind_session(run: Path, session_id: str, role_or_agent: str,
+                 agent_details: Optional[dict] = None) -> Union[AgentRef, Refusal]:
+    """Session > agent: afterwards resolve_session finds the agent, and the role pointer follows when it holds one
+    role_or_agent is an agent id, or else a role name (its holder); a session can belong to one agent only
+    With agent_details ({role, runtime, profile}) the name is an agent id: its entry is created, or its empty fields filled
+    """
+    details = agent_details if agent_details is not None else {}
+    refusal = (_text_refusal("bad_session", session_id) or _text_refusal("bad_agent_id", role_or_agent)
+               or _details_refusal(**{key: details.get(key) for key in DETAIL_KEYS}))
+    if refusal:
+        return refusal
+
+    def bind(roles: dict, agents: dict) -> Union[AgentRef, Refusal]:
+        agent_id = role_or_agent if agent_details is not None else _existing_agent_id(roles, agents, role_or_agent)
+        if agent_id is None:
+            return Refusal("unknown_agent", {"target": role_or_agent})
+        conflict = _session_conflict_refusal(agents, session_id, agent_id)
+        if conflict:
+            return conflict
+        agent = _agent_entry(agents, agent_id)
+        _fill_empty_fields(agent, details)
+        agent["session_id"] = session_id
+        _follow_in_role_pointers(roles, agent_id, session_id)
+        return _ref_of(agent_id, agent)
+
+    return _change_roster(run, bind)
+
+
+def resolve_session(run: Path, session_id: str) -> Optional[AgentRef]:
+    """Agent a session is bound to, or None"""
+    def look_up(roles: dict, agents: dict) -> Optional[AgentRef]:
+        agent_id = _session_owner(agents, session_id)
+        return None if agent_id is None else _ref_of(agent_id, agents[agent_id])
+
+    return _read_roster(run, look_up)
+
+
+# Lineage
+
+def register_child(run: Path, parent_session_or_agent: str, child: dict) -> Union[AgentRef, Refusal]:
+    """Record a spawned agent or job under its parent (agent id or bound session id)
+    child: {id, kind (subagent|session|job), transcript, lease_until, and optionally role, runtime, profile, session_id}
+    The same parent registering the same child again refreshes it; another parent is refused
+    """
+    refusal = _child_refusal(child)
+    if refusal:
+        return refusal
+    child_id = child["id"]
+
+    def attach(roles: dict, agents: dict) -> Union[AgentRef, Refusal]:
+        parent_id = _parent_agent_id(agents, parent_session_or_agent)
+        if parent_id is None:
+            return Refusal("unknown_parent", {"parent": parent_session_or_agent})
+        if _is_self_or_ancestor(agents, child_id, parent_id):
+            return Refusal("parent_cycle", {"agent_id": child_id, "parent": parent_id})
+        current_parent = agents.get(child_id, {}).get("parent")
+        if current_parent not in (None, parent_id):
+            return Refusal("child_already_registered", {"agent_id": child_id, "parent": current_parent})
+        if child.get("session_id") is not None:
+            conflict = _session_conflict_refusal(agents, child["session_id"], child_id)
+            if conflict:
+                return conflict
+        entry = _agent_entry(agents, child_id)
+        entry.update({"parent": parent_id, "kind": child["kind"]})
+        for key in ("role", "runtime", "profile", "session_id", "transcript", "lease_until"):
+            if child.get(key) is not None:
+                entry[key] = child[key]
+        if child.get("session_id") is not None:
+            _follow_in_role_pointers(roles, child_id, child["session_id"])
+        return _ref_of(child_id, entry)
+
+    return _change_roster(run, attach)
+
+
+def children_of(run: Path, agent_id: str) -> list:
+    """Agents registered directly under agent_id, in registration order (each as an AgentRef dict)"""
+    def collect(roles: dict, agents: dict) -> list:
+        return [_ref_of(child_id, entry).to_dict() for child_id, entry in agents.items()
+                if entry.get("parent") == agent_id]
+
+    return _read_roster(run, collect)
+
+
+# Lookups inside one roster
+
+def _session_owner(agents: dict, session_id: str) -> Optional[str]:
+    return next((agent_id for agent_id, entry in agents.items() if entry.get("session_id") == session_id), None)
+
+
+def _session_conflict_refusal(agents: dict, session_id: str, agent_id: str) -> Optional[Refusal]:
+    """A session belongs to one agent: binding it to another is refused (the owner is named)"""
+    owner = _session_owner(agents, session_id)
+    if owner is None or owner == agent_id:
+        return None
+    return Refusal("session_already_bound", {"session_id": session_id, "agent_id": owner})
+
+
+def _existing_agent_id(roles: dict, agents: dict, role_or_agent: str) -> Optional[str]:
+    """Agent id first, then the holder of a role of that name"""
+    if role_or_agent in agents:
+        return role_or_agent
+    holder = roles.get(role_or_agent)
+    return holder.get("agent_id") if holder else None
+
+
+def _parent_agent_id(agents: dict, parent_session_or_agent: str) -> Optional[str]:
+    """Agent id first, then the agent a session is bound to"""
+    if parent_session_or_agent in agents:
+        return parent_session_or_agent
+    return _session_owner(agents, parent_session_or_agent)
+
+
+def _is_self_or_ancestor(agents: dict, candidate_id: str, start_id: str) -> bool:
+    """candidate_id is start_id or one of its parents up the chain (bounded by the agent count: a stored loop ends too)"""
+    current: Optional[str] = start_id
+    for _ in range(len(agents) + 1):
+        if current is None:
+            return False
+        if current == candidate_id:
+            return True
+        current = agents.get(current, {}).get("parent")
+    return False
+
+
+# Changing entries
+
+def _agent_entry(agents: dict, agent_id: str) -> dict:
+    """The agent's entry, created empty when new"""
+    if agent_id not in agents:
+        agents[agent_id] = {"role": None, "parent": None, "kind": DEFAULT_AGENT_KIND, "runtime": None, "profile": None,
+                            "session_id": None, "transcript": None, "lease_until": None, "registered": now_text()}
+    return agents[agent_id]
+
+
+def _fill_empty_fields(agent: dict, details: dict) -> None:
+    for key in DETAIL_KEYS:
+        if agent.get(key) is None and details.get(key) is not None:
+            agent[key] = details[key]
+
+
+def _history_of(holder: Optional[dict]) -> list:
+    """Earlier holders of a role, oldest first (a copy; empty when there are none or the entry is hand-edited)"""
+    history = holder.get("history") if holder else None
+    return list(history) if isinstance(history, list) else []
+
+
+def _history_entry(holder: dict, until: str) -> dict:
+    return {"agent_id": holder.get("agent_id"), "session_id": holder.get("session_id"), "profile": holder.get("profile"),
+            "until": until}
+
+
+def _take_role_from_agent(agents: dict, agent_id: Optional[str], role: str) -> None:
+    """The displaced holder keeps its entry (and session) but no longer carries the role"""
+    displaced = agents.get(agent_id)
+    if displaced is not None and displaced.get("role") == role:
+        displaced["role"] = None
+
+
+def _follow_in_role_pointers(roles: dict, agent_id: str, session_id: str) -> None:
+    """A role pointer holds a copy of its holder's session (status reads it there)"""
+    for holder in roles.values():
+        if holder.get("agent_id") == agent_id:
+            holder["session_id"] = session_id
+
+
+# AgentRef fields that come from the agent's entry (the id is the key)
+_REF_FIELD_NAMES = tuple(field.name for field in dataclasses.fields(AgentRef) if field.name != "agent_id")
+
+
+def _ref_of(agent_id: str, entry: dict) -> AgentRef:
+    return AgentRef(agent_id=agent_id, **{key: entry.get(key) for key in _REF_FIELD_NAMES})
+
+
+# Checks on caller values
+
+def _text_refusal(code: str, value) -> Optional[Refusal]:
+    return None if isinstance(value, str) and value.strip() else Refusal(code)
+
+
+def _optional_text_refusal(value, code: str) -> Optional[Refusal]:
+    return None if value is None else _text_refusal(code, value)
+
+
+def _details_refusal(**fields) -> Optional[Refusal]:
+    """role, runtime and profile are text or absent"""
+    bad = sorted(name for name, value in fields.items() if value is not None and not isinstance(value, str))
+    return Refusal("bad_agent_field", {"fields": bad}) if bad else None
+
+
+def _child_refusal(child) -> Optional[Refusal]:
+    if not isinstance(child, dict):
+        return Refusal("bad_child")
+    if child.get("kind") not in CHILD_KINDS:
+        return Refusal("bad_kind", {"kind": child.get("kind"), "kinds": list(CHILD_KINDS)})
+    transcript = child.get("transcript")
+    lease_until = child.get("lease_until")
+    return (_text_refusal("bad_agent_id", child.get("id"))
+            or _optional_text_refusal(child.get("session_id"), "bad_session")
+            or (None if transcript is None or isinstance(transcript, str) else Refusal("bad_transcript"))
+            or (None if lease_until is None or is_timestamp_with_zone(lease_until)
+                else Refusal("bad_lease_until", {"lease_until": str(lease_until)}))
+            or _details_refusal(**{key: child.get(key) for key in DETAIL_KEYS}))
+
+
+# File access under the lock
+
+def _change_roster(run: Path, change: Callable[[dict, dict], object]) -> object:
+    """Lock > read > change(roles, agents) > write; a Refusal from change leaves the file untouched"""
+    roster_path = Path(run) / store.ROSTER_FILE_NAME
+    with store.locked(roster_path):
+        roster = store.read_json(roster_path, store.new_roster())
+        outcome = change(*_parts_of(roster, roster_path))
+        if not isinstance(outcome, Refusal):
+            store.write_json(roster_path, roster)
+        return outcome
+
+
+def _read_roster(run: Path, read: Callable[[dict, dict], object]) -> object:
+    """Read under the lock > read(roles, agents); the file is not written"""
+    roster_path = Path(run) / store.ROSTER_FILE_NAME
+    return read(*_parts_of(store.read_json_locked(roster_path, store.new_roster()), roster_path))
+
+
+def _parts_of(roster: dict, roster_path: Path) -> tuple:
+    roles = roster.setdefault("roles", {})
+    agents = roster.setdefault("agents", {})
+    if not _is_mapping_of_objects(roles) or not _is_mapping_of_objects(agents):
+        raise store.StoreError(f"{roster_path} does not hold objects under 'roles' and 'agents'")
+    return roles, agents
+
+
+def _is_mapping_of_objects(value) -> bool:
+    return isinstance(value, dict) and all(isinstance(entry, dict) for entry in value.values())
