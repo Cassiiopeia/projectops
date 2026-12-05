@@ -120,8 +120,8 @@ def _session_flag(placement: WorkerPlacement) -> str:
 def _ids_note(placement: WorkerPlacement) -> str:
     if placement.agent_id:
         return f"(your agent id {placement.agent_id} is assigned: use it as given)"
-    return ("(agent id = the value of $PASEO_AGENT_ID; session id = the value of $CLAUDE_CODE_SESSION_ID, "
-            "or the session id your runtime shows when that is empty)")
+    return ("(agent id = the value of $PASEO_AGENT_ID, session id = the value of $CLAUDE_CODE_SESSION_ID; "
+            "when one is empty, use the id your own runtime shows for it, or ask the lead before claiming)")
 
 
 def _placement_flags(placement: WorkerPlacement) -> str:

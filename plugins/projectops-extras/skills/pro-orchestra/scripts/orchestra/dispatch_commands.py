@@ -187,7 +187,9 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
         repo_root=repo_root, agent_id=agent_id))
     brief_path = _write_brief(context, task["id"], worker_brief)
     env = {SESSION_ENV_RUN: context.run_id, SESSION_ENV_ROLE: role, SESSION_ENV_TASK: task["id"]}
-    title = brief.one_line(f"{agent_id or f'{role} {task['id']}'}: {task['title']}")
+    # Title starts with the assigned agent id, or role and task id when the worker reads its own
+    title_prefix = agent_id or f"{role} {task['id']}"
+    title = brief.one_line(f"{title_prefix}: {task['title']}")
     call = runtime.spawn_call(worker_brief, placement.agent_name, runtime.model_name_for(placement.model_name, runtime_settings),
                               str(repo_root), env, title, runtime_settings)
     place = f"on {choice.profile} with {choice.model}" if choice.profile else f"with {choice.model} on the lead's account"
