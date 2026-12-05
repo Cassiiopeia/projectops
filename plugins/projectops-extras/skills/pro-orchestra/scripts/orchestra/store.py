@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import errno
 import json
 import os
 import re
@@ -31,9 +32,11 @@ RUN_FILE_NAME = "run.json"
 LEDGER_FILE_NAME = "ledger.json"
 ROSTER_FILE_NAME = "roster.json"
 LOCK_FILE_SUFFIX = ".lock"
-# Windows has no blocking byte-range lock: poll for the lock this long, then give up
+# Seconds to wait for a lock another session holds, polled the same way on every OS, then give up
 LOCK_TIMEOUT_SECONDS = 30
-LOCK_POLL_SECONDS = 0.05
+LOCK_POLL_SECONDS = 0.02
+# flock reports a held lock as one of these (varies by OS)
+LOCK_HELD_ERRNOS = (errno.EAGAIN, errno.EACCES, errno.EWOULDBLOCK)
 # One folder name: not empty, no leading dot (blocks "." and ".."), no separators or characters Windows refuses
 PLAIN_FOLDER_NAME_PATTERN = re.compile(r'^[^.\\/:*?"<>|\x00-\x1f][^\\/:*?"<>|\x00-\x1f]*$')
 # Run id: <UTC yyyymmdd-hhmmss>-<4 random hex> (the suffix separates two inits in the same second)
@@ -41,7 +44,11 @@ RUN_ID_RANDOM_HEX_LENGTH = 4
 
 
 class StoreError(Exception):
-    """A state file exists but cannot be used (not JSON, not an object): never overwritten silently"""
+    """A state file exists but cannot be used (not UTF-8, not JSON, not an object): never overwritten silently"""
+
+
+class LockTimeoutError(Exception):
+    """Another session held the lock for the whole timeout"""
 
 
 # Folders
@@ -124,6 +131,8 @@ def read_json(path: Path, default: dict) -> dict:
         text = Path(path).read_text(encoding="utf-8")
     except FileNotFoundError:
         return copy.deepcopy(default)
+    except UnicodeDecodeError as error:
+        raise StoreError(f"{path} is not UTF-8 text: {error}") from error
     try:
         parsed = json.loads(text)
     except ValueError as error:
@@ -154,40 +163,52 @@ def write_json(path: Path, data: dict) -> None:
 # Lock
 
 @contextlib.contextmanager
-def locked(path: Path) -> Iterator[None]:
+def locked(path: Path, timeout_seconds: Optional[float] = None) -> Iterator[None]:
     """Exclusive lock on <path>.lock across processes and threads (flock on POSIX, msvcrt on Windows)
-    Not re-entrant: taking the same path twice in one thread waits forever. The lock file stays on disk
+    Polls without blocking until timeout_seconds (default LOCK_TIMEOUT_SECONDS), then raises LockTimeoutError
+    Not re-entrant: taking the same path twice in one thread times out. The lock file stays on disk
     """
     path = Path(path)
     lock_path = path.with_name(path.name + LOCK_FILE_SUFFIX)
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with open(lock_path, "a+b") as lock_file:
-        _acquire(lock_file)
+        _acquire(lock_file, LOCK_TIMEOUT_SECONDS if timeout_seconds is None else timeout_seconds)
         try:
             yield
         finally:
             _release(lock_file)
 
 
-def _acquire(lock_file) -> None:
-    if sys.platform != "win32":
-        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
-        return
-    # msvcrt locks a byte range: make sure byte 0 exists, then poll without blocking
-    lock_file.seek(0, os.SEEK_END)
-    if lock_file.tell() == 0:
-        lock_file.write(b"\0")
-        lock_file.flush()
-    deadline = time.monotonic() + LOCK_TIMEOUT_SECONDS
-    while True:
+def _acquire(lock_file, timeout_seconds: float) -> None:
+    if sys.platform == "win32":
+        # msvcrt locks a byte range: byte 0 must exist
+        lock_file.seek(0, os.SEEK_END)
+        if lock_file.tell() == 0:
+            lock_file.write(b"\0")
+            lock_file.flush()
+    deadline = time.monotonic() + timeout_seconds
+    while not _try_acquire(lock_file):
+        if time.monotonic() >= deadline:
+            raise LockTimeoutError(f"could not lock {lock_file.name} within {timeout_seconds:g} seconds")
+        time.sleep(LOCK_POLL_SECONDS)
+
+
+def _try_acquire(lock_file) -> bool:
+    """One non-blocking attempt: True when the lock is now ours, False when another holder has it"""
+    if sys.platform == "win32":
         lock_file.seek(0)
         try:
             msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
-            return
         except OSError:
-            if time.monotonic() >= deadline:
-                raise TimeoutError(f"could not lock {lock_file.name} within {LOCK_TIMEOUT_SECONDS} seconds")
-            time.sleep(LOCK_POLL_SECONDS)
+            return False
+        return True
+    try:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as error:
+        if error.errno in LOCK_HELD_ERRNOS:
+            return False
+        raise
+    return True
 
 
 def _release(lock_file) -> None:

@@ -11,20 +11,20 @@ from .projectops_paths import config_file
 I18N_FOLDER = Path(__file__).resolve().parent / "i18n"
 SUPPORTED_LANGUAGES = ("en", "ko")
 DEFAULT_LANGUAGE = "en"
-# Locale values that mean "no preference" (not Korean)
-NEUTRAL_LOCALE_PREFIXES = ("C", "POSIX", "en")
+# POSIX order: the first one that is set decides, even when it is C or en_US
+LOCALE_ENVIRONMENT_NAMES = ("LC_ALL", "LC_MESSAGES", "LANG")
 
 
 def language(cli_value: Optional[str]) -> str:
-    """--lang > preferences.language in config.json > LC_ALL / LC_MESSAGES / LANG > en"""
+    """--lang > preferences.language in config.json > first set of LC_ALL / LC_MESSAGES / LANG > en"""
     if cli_value:
         return _to_supported(cli_value)
     configured = _configured_language()
     if configured:
         return _to_supported(configured)
-    for name in ("LC_ALL", "LC_MESSAGES", "LANG"):
+    for name in LOCALE_ENVIRONMENT_NAMES:
         value = os.environ.get(name, "")
-        if value and not value.startswith(NEUTRAL_LOCALE_PREFIXES):
+        if value:
             return _to_supported(value)
     return DEFAULT_LANGUAGE
 

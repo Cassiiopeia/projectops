@@ -199,12 +199,18 @@ def main(argv: list) -> int:
         return emit({"ok": False, "code": "bad_args", "summary": error.message, "next": "orchestra_cli.py --help"})
     try:
         return emit(args.handler(args), getattr(args, "brief", False))
+    except store.LockTimeoutError as error:
+        return emit({"ok": False, "code": "lock_timeout", "summary": str(error)[:300],
+                     "next": "another session is writing the run state; run the command again in a moment"})
     except store.StoreError as error:
         return emit({"ok": False, "code": "store_unreadable", "summary": str(error)[:300],
                      "next": "fix or remove that file by hand; it is never overwritten while unreadable"})
     except OSError as error:
         return emit({"ok": False, "code": "store_io_error", "summary": str(error)[:300],
                      "next": "check that the projectops work folder is writable, then run the command again"})
+    except Exception as error:  # last resort: the caller always gets JSON, never a traceback
+        return emit({"ok": False, "code": "internal_error", "summary": f"{type(error).__name__}: {error}"[:300],
+                     "next": "report it with pro-skill-bug (include the command that was run)"})
 
 
 if __name__ == "__main__":
