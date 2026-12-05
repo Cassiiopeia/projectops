@@ -48,6 +48,8 @@ class AgentRef:
     ended_at: Optional[str] = None
     # Set by the reaper when it handed out the stop call of an orphan (once per orphan)
     stop_requested_at: Optional[str] = None
+    # What the agent or job is, in one line (the lineage hook records the Agent description or the background command)
+    label: Optional[str] = None
 
     def to_dict(self) -> dict:
         return dataclasses.asdict(self)
@@ -135,21 +137,24 @@ def bind_session(run: Path, session_id: str, role_or_agent: str,
     return _change_roster(run, bind)
 
 
-def resolve_session(run: Path, session_id: str) -> Optional[AgentRef]:
-    """Agent a session is bound to, or None"""
+def resolve_session(run: Path, session_id: str, lock_timeout_seconds: Optional[float] = None) -> Optional[AgentRef]:
+    """Agent a session is bound to, or None
+    lock_timeout_seconds: how long to wait for the roster lock (default: the store's); a hook asks for a short wait
+    """
     def look_up(roles: dict, agents: dict) -> Optional[AgentRef]:
         agent_id = _session_owner(agents, session_id)
         return None if agent_id is None else _ref_of(agent_id, agents[agent_id])
 
-    return _read_roster(run, look_up)
+    return _read_roster(run, look_up, lock_timeout_seconds)
 
 
 # Lineage
 
-def register_child(run: Path, parent_session_or_agent: str, child: dict) -> Union[AgentRef, Refusal]:
+def register_child(run: Path, parent_session_or_agent: str, child: dict,
+                   lock_timeout_seconds: Optional[float] = None) -> Union[AgentRef, Refusal]:
     """Record a spawned agent or job under its parent (agent id or bound session id)
-    child: {id, kind (subagent|session|job), transcript, lease_until, and optionally role, runtime, profile, session_id}
-    The same parent registering the same child again refreshes it; another parent is refused
+    child: {id, kind (subagent|session|job), transcript, lease_until, and optionally role, runtime, profile, session_id, label}
+    The same parent registering the same child again refreshes it; another parent is refused (lock_timeout_seconds: see resolve_session)
     """
     refusal = _child_refusal(child)
     if refusal:
@@ -172,14 +177,14 @@ def register_child(run: Path, parent_session_or_agent: str, child: dict) -> Unio
         entry = _agent_entry(agents, child_id)
         entry.update({"parent": parent_id, "kind": child["kind"]})
         _forget_reaper_marks(entry)
-        for key in ("role", "runtime", "profile", "session_id", "transcript", "lease_until", "runtime_ref", "worktree"):
+        for key in ("role", "runtime", "profile", "session_id", "transcript", "lease_until", "runtime_ref", "worktree", "label"):
             if child.get(key) is not None:
                 entry[key] = child[key]
         if child.get("session_id") is not None:
             _follow_in_role_pointers(roles, child_id, child["session_id"])
         return _ref_of(child_id, entry)
 
-    return _change_roster(run, attach)
+    return _change_roster(run, attach, lock_timeout_seconds)
 
 
 def agent_by_id(run: Path, agent_id: str) -> Optional[AgentRef]:
@@ -366,7 +371,7 @@ def _optional_text_refusal(value, code: str) -> Optional[Refusal]:
 
 
 def _details_refusal(**fields) -> Optional[Refusal]:
-    """role, runtime, profile, runtime_ref and worktree are text or absent"""
+    """role, runtime, profile, runtime_ref, worktree and label are text or absent"""
     bad = sorted(name for name, value in fields.items() if value is not None and not isinstance(value, str))
     return Refusal("bad_agent_field", {"fields": bad}) if bad else None
 
@@ -383,15 +388,15 @@ def _child_refusal(child) -> Optional[Refusal]:
             or (None if transcript is None or isinstance(transcript, str) else Refusal("bad_transcript"))
             or (None if lease_until is None or is_timestamp_with_zone(lease_until)
                 else Refusal("bad_lease_until", {"lease_until": str(lease_until)}))
-            or _details_refusal(**{key: child.get(key) for key in DETAIL_KEYS + ("runtime_ref", "worktree")}))
+            or _details_refusal(**{key: child.get(key) for key in DETAIL_KEYS + ("runtime_ref", "worktree", "label")}))
 
 
 # File access under the lock
 
-def _change_roster(run: Path, change: Callable[[dict, dict], object]) -> object:
+def _change_roster(run: Path, change: Callable[[dict, dict], object], lock_timeout_seconds: Optional[float] = None) -> object:
     """Lock > read > change(roles, agents) > write; a Refusal or False from change leaves the file untouched"""
     roster_path = Path(run) / store.ROSTER_FILE_NAME
-    with store.locked(roster_path):
+    with store.locked(roster_path, lock_timeout_seconds):
         roster = store.read_json(roster_path, store.new_roster())
         outcome = change(*_parts_of(roster, roster_path))
         if not isinstance(outcome, Refusal) and outcome is not False:
@@ -399,10 +404,11 @@ def _change_roster(run: Path, change: Callable[[dict, dict], object]) -> object:
         return outcome
 
 
-def _read_roster(run: Path, read: Callable[[dict, dict], object]) -> object:
+def _read_roster(run: Path, read: Callable[[dict, dict], object], lock_timeout_seconds: Optional[float] = None) -> object:
     """Read under the lock > read(roles, agents); the file is not written"""
     roster_path = Path(run) / store.ROSTER_FILE_NAME
-    return read(*_parts_of(store.read_json_locked(roster_path, store.new_roster()), roster_path))
+    roster = store.read_json_locked(roster_path, store.new_roster(), lock_timeout_seconds)
+    return read(*_parts_of(roster, roster_path))
 
 
 def _parts_of(roster: dict, roster_path: Path) -> tuple:
