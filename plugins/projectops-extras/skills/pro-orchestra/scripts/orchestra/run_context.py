@@ -80,6 +80,11 @@ REFUSAL_NEXT_STEPS = {
     "bad_decision_text": "pass the answer with --text-file <file> (or --text '<text>' in single quotes)",
     "not_successor": "no handover names this session as the next lead: a lead starts one with orchestra_cli.py lead check; "
                      "when the lead is gone, run lead take again with --force",
+    "bad_observed": "pass one JSON object of agent id and alive or gone, e.g. --observed '{\"agent-1\": \"gone\"}' "
+                    "(orchestra_cli.py reap without flags lists the agents to ask)",
+    "bad_task_id": "task ids are t1, t2, ...: fix the task id in ledger.json by hand",
+    "lease_not_expired": "nothing to do: the worker renewed its lease or the task is not held any more; orchestra_cli.py status",
+    "bad_orphan_policy": "set reap.orphans to adopt or stop (orchestra_cli.py effective shows where it is set)",
     "resume_not_allowed": "run orchestra_cli.py lead resume as the current lead (--agent-id), or after details.resume_after "
                           "when the save point recorded one; orchestra_cli.py lead check ends the pause too when it continues",
 }

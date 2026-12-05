@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Callable, Optional, Union
 
 from . import store
-from .leases import is_timestamp_with_zone, now_text
+from .leases import has_passed, is_timestamp_with_zone, now_text
 from .refusal import Refusal
 
 # How a registered child runs: in-process sub-agent, separate agent session, long background job
@@ -40,6 +40,10 @@ class AgentRef:
     registered: Optional[str] = None
     # The id the runtime's own tool returned (the Agent tool id of an in-process worker); the entry holds it only once recorded
     runtime_ref: Optional[str] = None
+    # Folder the agent works in, when recorded at registration (the reaper hands it to the next worker)
+    worktree: Optional[str] = None
+    # Set by the reaper when the runtime reported the agent gone; absent while it lives
+    ended_at: Optional[str] = None
 
     def to_dict(self) -> dict:
         return dataclasses.asdict(self)
@@ -119,6 +123,8 @@ def bind_session(run: Path, session_id: str, role_or_agent: str,
         agent = _agent_entry(agents, agent_id)
         _fill_empty_fields(agent, details)
         agent["session_id"] = session_id
+        # An agent that claims again is alive, whatever the reaper recorded before
+        agent.pop("ended_at", None)
         _follow_in_role_pointers(roles, agent_id, session_id)
         return _ref_of(agent_id, agent)
 
@@ -161,7 +167,8 @@ def register_child(run: Path, parent_session_or_agent: str, child: dict) -> Unio
                 return conflict
         entry = _agent_entry(agents, child_id)
         entry.update({"parent": parent_id, "kind": child["kind"]})
-        for key in ("role", "runtime", "profile", "session_id", "transcript", "lease_until", "runtime_ref"):
+        entry.pop("ended_at", None)
+        for key in ("role", "runtime", "profile", "session_id", "transcript", "lease_until", "runtime_ref", "worktree"):
             if child.get(key) is not None:
                 entry[key] = child[key]
         if child.get("session_id") is not None:
@@ -192,6 +199,48 @@ def children_of(run: Path, agent_id: str) -> list:
                 if entry.get("parent") == agent_id]
 
     return _read_roster(run, collect)
+
+
+# Changes by the reaper (each returns False when nothing had to change; the file is not written then)
+
+def renew_agent_lease(run: Path, agent_id: str, lease_until: str) -> bool:
+    """An expired lease of the agent becomes lease_until (False: unknown agent, no lease, or not expired)"""
+    def renew(roles: dict, agents: dict) -> bool:
+        entry = agents.get(agent_id)
+        if entry is None or not has_passed(entry.get("lease_until")):
+            return False
+        entry["lease_until"] = lease_until
+        return True
+
+    return _change_roster(run, renew)
+
+
+def retire_agent(run: Path, agent_id: str) -> bool:
+    """The runtime reported the agent gone: lease cleared, ended_at set (False: unknown agent, or already ended)"""
+    def retire(roles: dict, agents: dict) -> bool:
+        entry = agents.get(agent_id)
+        if entry is None or entry.get("ended_at"):
+            return False
+        entry.update({"lease_until": None, "ended_at": now_text()})
+        return True
+
+    return _change_roster(run, retire)
+
+
+def reparent(run: Path, agent_id: str, expected_parent: str, new_parent: str) -> bool:
+    """Hang the agent under new_parent while it still hangs under expected_parent
+    False: it moved already, new_parent is not in the roster, or the move would make the agent its own ancestor
+    """
+    def move(roles: dict, agents: dict) -> bool:
+        entry = agents.get(agent_id)
+        if entry is None or entry.get("parent") != expected_parent or new_parent not in agents:
+            return False
+        if _is_self_or_ancestor(agents, agent_id, new_parent):
+            return False
+        entry["parent"] = new_parent
+        return True
+
+    return _change_roster(run, move)
 
 
 # Lookups inside one roster
@@ -295,7 +344,7 @@ def _optional_text_refusal(value, code: str) -> Optional[Refusal]:
 
 
 def _details_refusal(**fields) -> Optional[Refusal]:
-    """role, runtime, profile and runtime_ref are text or absent"""
+    """role, runtime, profile, runtime_ref and worktree are text or absent"""
     bad = sorted(name for name, value in fields.items() if value is not None and not isinstance(value, str))
     return Refusal("bad_agent_field", {"fields": bad}) if bad else None
 
@@ -312,18 +361,18 @@ def _child_refusal(child) -> Optional[Refusal]:
             or (None if transcript is None or isinstance(transcript, str) else Refusal("bad_transcript"))
             or (None if lease_until is None or is_timestamp_with_zone(lease_until)
                 else Refusal("bad_lease_until", {"lease_until": str(lease_until)}))
-            or _details_refusal(**{key: child.get(key) for key in DETAIL_KEYS + ("runtime_ref",)}))
+            or _details_refusal(**{key: child.get(key) for key in DETAIL_KEYS + ("runtime_ref", "worktree")}))
 
 
 # File access under the lock
 
 def _change_roster(run: Path, change: Callable[[dict, dict], object]) -> object:
-    """Lock > read > change(roles, agents) > write; a Refusal from change leaves the file untouched"""
+    """Lock > read > change(roles, agents) > write; a Refusal or False from change leaves the file untouched"""
     roster_path = Path(run) / store.ROSTER_FILE_NAME
     with store.locked(roster_path):
         roster = store.read_json(roster_path, store.new_roster())
         outcome = change(*_parts_of(roster, roster_path))
-        if not isinstance(outcome, Refusal):
+        if not isinstance(outcome, Refusal) and outcome is not False:
             store.write_json(roster_path, roster)
         return outcome
 

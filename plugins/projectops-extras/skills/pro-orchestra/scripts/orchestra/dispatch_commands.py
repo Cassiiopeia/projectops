@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Optional, Union
 
 from . import brief, ledger, roster, router, runtimes, usage
+from .checkpoints import CHECKPOINTS_FOLDER_NAME
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import temp_dir
 from .config import Effective
@@ -22,8 +23,6 @@ from .store import SKILL_FOLDER_NAME
 DEFAULT_WORKER_ROLE = "worker"
 # Briefs and their calls are drafts: OS temp folder, one file per run and task
 BRIEF_FILE_NAME_TEMPLATE = "brief-{run_id}-{task_id}.md"
-# Run folder > where long jobs save per-item results
-CHECKPOINTS_FOLDER_NAME = "checkpoints"
 # An in-process sub-agent gets the id <role>-<task>-<random hex> (it cannot read an id of its own); bytes of randomness in it
 AGENT_ID_RANDOM_BYTES = 2
 

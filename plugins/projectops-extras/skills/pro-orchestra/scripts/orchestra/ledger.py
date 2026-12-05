@@ -10,9 +10,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Collection, Optional, Sequence, Union
 
-from . import roster, store
+from . import checkpoints, roster, store
 from .defaults import DEFAULTS
-from .leases import bad_lease_refusal, is_valid_lease_minutes, is_within_minutes, lease_end_text, now_text
+from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes, is_within_minutes, lease_end_text, now_text
 from .refusal import Refusal
 
 # A task is a plain dict (the ledger.json record); a request the ledger declines is a Refusal
@@ -100,7 +100,7 @@ def add(run: Path, title: str, kind: str, scope: Sequence[str], depends_on: Sequ
 def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[str], profile: Optional[str],
           model: Optional[str], lease_minutes: float, allow_overlap: bool = False,
           retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY, session_id: Optional[str] = None) -> Union[Task, Refusal]:
-    """Worker takes a task: check status, dependencies, scope overlap > bind session > owner, lease, start time
+    """Worker takes a task: check status, dependencies, scope overlap > checkpoint folder > bind session > owner, lease, start time
     Exactly one of several simultaneous claims wins; the others see already_claimed
     session_id, when given, is bound to the worker in the roster; a refused binding leaves the task untouched
     """
@@ -112,6 +112,10 @@ def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[s
                    or (None if allow_overlap else _scope_overlap_refusal(task, tasks)))
         if refusal:
             return refusal
+        # Folder for the worker's partial results (an interrupted task's folder keeps what the lost worker saved)
+        checkpoint = checkpoints.ensure_checkpoint_dir(run, task["id"])
+        if isinstance(checkpoint, Refusal):
+            return checkpoint
         if session_id is not None:
             # Lock order: ledger (held here), then roster (taken inside bind_session); roster code never takes the ledger lock
             binding = roster.bind_session(run, session_id, agent_id,
@@ -198,8 +202,11 @@ def fail(run: Path, task_id: str, reason: str, retry_policy: RetryPolicy = DEFAU
             "task_id": task_id, "reason": reason, "failures": outcome["result"]["failures"]}
 
 
-def mark_interrupted(run: Path, task_id: str, resume: dict) -> Union[Task, Refusal]:
-    """The worker is gone or the work was sent back: task > interrupted with the resume record for the next worker"""
+def mark_interrupted(run: Path, task_id: str, resume: dict,
+                     is_expired_lease_required: bool = False) -> Union[Task, Refusal]:
+    """The worker is gone or the work was sent back: task > interrupted with the resume record for the next worker
+    is_expired_lease_required: the reaper's guard, checked under the lock: the task is still held (claimed or running) and its lease has passed
+    """
     unknown_keys = sorted(key for key in resume if key not in RESUME_KEYS) if isinstance(resume, dict) else ["resume"]
     if unknown_keys:
         return Refusal("bad_resume", {"keys": unknown_keys})
@@ -207,12 +214,30 @@ def mark_interrupted(run: Path, task_id: str, resume: dict) -> Union[Task, Refus
     def interrupt(task: Task, tasks: list) -> Optional[Refusal]:
         if task["status"] not in INTERRUPTIBLE_STATUSES:
             return _wrong_status_refusal("not_interruptible", task)
+        if is_expired_lease_required and not _is_lease_expired(task):
+            return _lease_not_expired_refusal(task)
         task.update({"status": STATUS_INTERRUPTED, "lease_until": None})
         task["resume"] = {key: resume.get(key) for key in RESUME_KEYS}
         task["metrics"]["ended"] = now_text()
         return None
 
     return _change_one_task(run, task_id, interrupt)
+
+
+def extend_expired_lease(run: Path, task_id: str, lease_minutes: float) -> Union[Task, Refusal]:
+    """The reaper found the worker alive: an expired lease of a held task is renewed, the status stays as it is
+    A lease that is not expired (the worker's own heartbeat came first) is left alone
+    """
+    if not is_valid_lease_minutes(lease_minutes):
+        return bad_lease_refusal(lease_minutes)
+
+    def renew(task: Task, tasks: list) -> Optional[Refusal]:
+        if not _is_lease_expired(task):
+            return _lease_not_expired_refusal(task)
+        task["lease_until"] = lease_end_text(lease_minutes)
+        return None
+
+    return _change_one_task(run, task_id, renew)
 
 
 def record_route_reason(run: Path, task_id: str, reason: str,
@@ -334,6 +359,15 @@ def _dispatch_refusal(task: Task, tasks: list, retry_policy: RetryPolicy) -> Opt
 
 def _wrong_status_refusal(code: str, task: Task) -> Refusal:
     return Refusal(code, {"task_id": task["id"], "status": task["status"]})
+
+
+def _is_lease_expired(task: Task) -> bool:
+    """A held task (claimed or running) whose lease time has passed"""
+    return task["status"] in ACTIVE_STATUSES and has_passed(task.get("lease_until"))
+
+
+def _lease_not_expired_refusal(task: Task) -> Refusal:
+    return Refusal("lease_not_expired", {"task_id": task["id"], "status": task["status"], "lease_until": task.get("lease_until")})
 
 
 def _is_other_agent(task: Task, agent_id: Optional[str]) -> bool:

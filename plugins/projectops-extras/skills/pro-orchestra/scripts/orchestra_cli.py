@@ -12,7 +12,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from orchestra import (config, decision_commands, dispatch_commands, lead_state, ledger_commands,  # noqa: E402
-                       message_commands, project, roster_commands, router_commands, store, strings, succession_commands)
+                       message_commands, project, reap_commands, roster_commands, router_commands, store, strings,
+                       succession_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 
 # --brief keeps these keys, and these identifying keys inside list rows
@@ -21,9 +22,10 @@ BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warn
               "profile", "model", "gates", "can_dispatch", "runtime", "agent_id", "call", "brief_path", "decision_id",
               "kind", "sender", "receiver", "receiver_agent_id", "messages_since_status_change", "reason", "trigger",
               "successor", "successor_agent_name", "message", "wait_command", "handoff_path", "handoff", "old_lead_message",
-              "is_downgrade")
+              "is_downgrade", "phase", "counts")
 BRIEF_ROW_KEYS = ("id", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
-                  "key", "value", "source", "time", "reason", "task_id", "question")
+                  "key", "value", "source", "time", "reason", "task_id", "question", "action", "task_ids", "status_call", "call",
+                  "parent", "to_parent", "resume")
 # Task statuses in lifecycle order for the counts line; statuses not listed follow in alphabetical order
 STATUS_DISPLAY_ORDER = ("todo", "claimed", "running", "reported", "verified", "failed", "interrupted", "cancelled")
 # Longest cell text in the markdown table
@@ -248,6 +250,7 @@ def build_parser() -> argparse.ArgumentParser:
     message_commands.register(commands_parser, common)
     decision_commands.register(commands_parser, common)
     succession_commands.register(commands_parser, common)
+    reap_commands.register(commands_parser, common)
     return parser
 
 

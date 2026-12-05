@@ -85,6 +85,16 @@
     "nothing_to_resume": "No handover is recorded, so nothing is paused.",
     "resume_hint": "A handover pause is recorded: if usage-guard stays down, lead resume ends it."
   },
+  "reap": {
+    "nothing_expired": "No lease has expired: nothing to check.",
+    "plan": "{count} agent(s) have an expired lease. Ask each runtime whether the agent still lives.",
+    "plan_row": "- {agent_id} ({runtime}), tasks: {task_ids}",
+    "no_runtime": "No runtime is recorded for {agent_id}: look at it by hand and pass alive or gone.",
+    "applied": "Reaped: {interrupted} task(s) interrupted, {renewed} agent(s) renewed, {adopted} orphan(s) adopted, {stop_orphan} orphan(s) to stop, {kept_orphan} orphan(s) kept, {skipped} skipped.",
+    "nothing_applied": "Nothing to do: no observation was given, and no orphan needs a decision.",
+    "orphan_kept_no_lead": "Orphan {agent_id} stays under its gone parent {parent}: the run has no lead to adopt it.",
+    "orphan_kept_cannot_move": "Orphan {agent_id} stays under its gone parent {parent}: moving it under the lead was not possible."
+  },
   "refusal": {
     "unknown_task": "No task {task_id} in this run.",
     "unknown_kind": "Unknown kind '{kind}'. Kinds: {kinds}.",
@@ -118,7 +128,7 @@
     "bad_child": "A child needs an id and a kind.",
     "bad_transcript": "The transcript must be a file path.",
     "bad_lease_until": "lease_until must be an ISO 8601 time with its zone (got {lease_until}).",
-    "bad_agent_field": "Role, runtime, runtime_ref and profile must be text ({fields}).",
+    "bad_agent_field": "Role, runtime, runtime_ref, worktree and profile must be text ({fields}).",
     "no_usable_profile": "No usable profile for {kind} (tier {tier} and above): {skipped}.",
     "usage_guard_missing": "pro-usage-guard was not found, so no profile can be chosen ({detail}).",
     "usage_guard_failed": "pro-usage-guard gave no usable answer: {detail}.",
@@ -143,6 +153,10 @@
     "decision_answered": "Decision {decision_id} is already answered.",
     "bad_decision_text": "An answer needs text.",
     "not_successor": "{agent_id} cannot take the lead: {problem}.",
-    "resume_not_allowed": "The handover pause ({state}) stays: only the current lead can end it, or anyone once its wait time has passed (wait time: {resume_after})."
+    "resume_not_allowed": "The handover pause ({state}) stays: only the current lead can end it, or anyone once its wait time has passed (wait time: {resume_after}).",
+    "bad_observed": "The observations cannot be used: {problem}.",
+    "bad_task_id": "Task id {task_id} cannot name a checkpoint folder (letters, digits, - and _ only).",
+    "lease_not_expired": "Task {task_id} is {status} with lease {lease_until}: it is not a held task with an expired lease, so it was left as it is.",
+    "bad_orphan_policy": "reap.orphans is '{orphans}'; use one of {policies}."
   }
 }

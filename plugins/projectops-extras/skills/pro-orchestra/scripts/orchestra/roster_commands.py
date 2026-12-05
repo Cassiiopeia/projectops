@@ -37,7 +37,8 @@ def cmd_agent_register(args) -> dict:
             return refusal_answer(context, leases.bad_lease_refusal(lease_minutes))
         child = {"id": args.id, "kind": args.kind, "transcript": args.transcript, "role": args.role,
                  "runtime": args.runtime, "runtime_ref": args.runtime_ref, "profile": args.profile,
-                 "session_id": args.session_id, "lease_until": leases.lease_end_text(lease_minutes)}
+                 "worktree": args.worktree, "session_id": args.session_id,
+                 "lease_until": leases.lease_end_text(lease_minutes)}
         outcome = roster.register_child(context.run, args.parent, child)
         return _agent_answer(context, outcome, "roster.registered", "orchestra_cli.py whois --session <session id>")
 
@@ -83,6 +84,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     register_child.add_argument("--runtime", help="runtime that runs it (claude-code, paseo, ...)")
     register_child.add_argument("--runtime-ref", help="the id the runtime's own tool returned for it (for messages to reach it)")
     register_child.add_argument("--profile", help="account profile alias it runs on")
+    register_child.add_argument("--worktree", help="folder it works in (a worker that takes over after it is lost starts there)")
     register_child.add_argument("--session", dest="session_id", help="its session id, when it has its own")
     register_child.add_argument("--lease-minutes", type=float,
                                 help="how long the lease holds (default: the lease_minutes setting)")

@@ -1,0 +1,172 @@
+"""Reaper: an expired lease > ask the runtime > interrupt a lost worker's task with a resume record, renew a living one
+Two phases: plan lists the status calls to make and changes nothing; apply takes the answers (alive | gone) and acts
+Answers applied a second time change nothing: the agents are not expired any more
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Optional, Union
+
+from . import ledger, observations, orphans, roster, runtimes
+from .checkpoints import checkpoint_reference
+from .defaults import DEFAULTS
+from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes, lease_end_text
+from .refusal import Refusal
+
+ACTION_INTERRUPTED = "interrupted"
+ACTION_RENEWED = "renewed"
+ACTION_RETIRED = "retired"
+ACTION_SKIPPED = "skipped"
+# Why an observation changed nothing
+REASON_NOT_EXPIRED = "not_expired"
+REASON_HOLDS_LIVE_TASK = "holds_live_task"
+# What the next worker compares against when the task records no base commit
+DEFAULT_DIFF_BASE = "HEAD"
+# A recorded base commit is used only when it is a plain revision (no space, quote or shell character); it ends up in a command
+SAFE_DIFF_BASE_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/~^@-]{0,99}")
+
+
+@dataclass(frozen=True)
+class Check:
+    """One agent whose lease ran out: the status call that tells whether it lives (None when its runtime is unknown)"""
+    agent_id: str
+    runtime: Optional[str]
+    parent: Optional[str]
+    task_ids: tuple
+    status_call: Optional[dict]
+
+    def to_dict(self) -> dict:
+        return {"agent_id": self.agent_id, "runtime": self.runtime, "parent": self.parent,
+                "task_ids": list(self.task_ids), "status_call": self.status_call}
+
+
+@dataclass(frozen=True)
+class ReapPolicy:
+    """orphans: adopt | stop (reap.orphans); lease_minutes: the new lease of an agent found alive (lease_minutes)"""
+    orphans: str = DEFAULTS["reap"]["orphans"]
+    lease_minutes: float = DEFAULTS["lease_minutes"]
+
+
+def plan(run: Path, now: Optional[datetime] = None) -> list:
+    """Agents with an expired lease, each with the status call to make (nothing changes)
+    Listed: an agent holding a task whose lease passed, or one whose own lease (agent register) passed while it holds no live task
+    now: the clock to compare with (default the real time)
+    """
+    tasks = ledger.list_tasks(run)
+    agents = roster.snapshot(run)["agents"]
+    expired_task_ids: dict = {}
+    agents_with_live_task = set()
+    for task in tasks:
+        if task["status"] not in ledger.ACTIVE_STATUSES or not task.get("agent_id"):
+            continue
+        if has_passed(task.get("lease_until"), now):
+            expired_task_ids.setdefault(task["agent_id"], []).append(task["id"])
+        else:
+            agents_with_live_task.add(task["agent_id"])
+    expired_agent_ids = [agent_id for agent_id, entry in agents.items()
+                         if not entry.get("ended_at") and has_passed(entry.get("lease_until"), now)
+                         and agent_id not in agents_with_live_task]
+    task_runtime_by_agent = {task["agent_id"]: task.get("runtime") for task in tasks if task.get("agent_id")}
+    return [_check_of(agent_id, expired_task_ids.get(agent_id, []), agents.get(agent_id) or {},
+                      task_runtime_by_agent.get(agent_id))
+            for agent_id in dict.fromkeys([*expired_task_ids, *expired_agent_ids])]
+
+
+def apply(run: Path, observed: dict, policy: ReapPolicy = ReapPolicy()) -> Union[list, Refusal]:
+    """Answers (agent id > alive | gone) for the agents plan listed > one row per change, skip and orphan
+    Checked first (bad_observed, bad_orphan_policy, bad_lease); an agent that is not expired now is skipped, so a worker that
+    sent its own heartbeat meanwhile is left alone. Orphans of gone parents are settled last
+    """
+    checked = observations.check_observations(observed)
+    if isinstance(checked, Refusal):
+        return checked
+    if policy.orphans not in orphans.ORPHAN_POLICIES:
+        return Refusal("bad_orphan_policy", {"orphans": str(policy.orphans), "policies": list(orphans.ORPHAN_POLICIES)})
+    if not is_valid_lease_minutes(policy.lease_minutes):
+        return bad_lease_refusal(policy.lease_minutes)
+    checks = {check.agent_id: check for check in plan(run)}
+    results: list = []
+    for agent_id, answer in checked.items():
+        check = checks.get(agent_id)
+        if check is None:
+            results.append(_skipped_row(agent_id, REASON_NOT_EXPIRED))
+        elif answer == observations.GONE:
+            results += _interrupt_lost_agent(run, check)
+        else:
+            results += _renew_living_agent(run, check, policy)
+    still_unknown_ids = {check.agent_id for check in plan(run)}
+    return results + orphans.settle(run, policy.orphans, still_unknown_ids)
+
+
+def resume_record(task: dict, agent: Optional[roster.AgentRef]) -> dict:
+    """Where the next worker continues: the lost worker's transcript and worktree (null when unknown),
+    the diff of its work against the base commit (a string for that worker to run, never run here), its checkpoint folder
+    """
+    return {"transcript": agent.transcript if agent else None,
+            "worktree": _text_or_none(task.get("worktree")) or (agent.worktree if agent else None),
+            "diff_ref": f"git diff {_diff_base_of(task)}",
+            "checkpoint": checkpoint_reference(task["id"])}
+
+
+# Gone
+
+def _interrupt_lost_agent(run: Path, check: Check) -> list:
+    """Its expired tasks > interrupted with the resume record, then the agent is retired unless it still holds a live task"""
+    agent = roster.agent_by_id(run, check.agent_id)
+    rows = [_interrupt_task(run, check.agent_id, task_id, agent) for task_id in check.task_ids]
+    holds_live_task = any(task["agent_id"] == check.agent_id and task["status"] in ledger.ACTIVE_STATUSES
+                          for task in ledger.list_tasks(run))
+    if holds_live_task:
+        return rows + [_skipped_row(check.agent_id, REASON_HOLDS_LIVE_TASK)]
+    return rows + ([{"action": ACTION_RETIRED, "agent_id": check.agent_id}] if roster.retire_agent(run, check.agent_id) else [])
+
+
+def _interrupt_task(run: Path, agent_id: str, task_id: str, agent: Optional[roster.AgentRef]) -> dict:
+    task = ledger.get_task(run, task_id)
+    outcome = task if isinstance(task, Refusal) else ledger.mark_interrupted(
+        run, task_id, resume_record(task, agent), is_expired_lease_required=True)
+    if isinstance(outcome, Refusal):
+        return _skipped_row(agent_id, outcome.code, task_id)
+    return {"action": ACTION_INTERRUPTED, "agent_id": agent_id, "task_id": task_id, "resume": outcome["resume"]}
+
+
+# Alive
+
+def _renew_living_agent(run: Path, check: Check, policy: ReapPolicy) -> list:
+    """Expired task leases and the agent's own lease are renewed; statuses stay as they are"""
+    renewed_task_ids = [task_id for task_id in check.task_ids
+                        if not isinstance(ledger.extend_expired_lease(run, task_id, policy.lease_minutes), Refusal)]
+    is_agent_lease_renewed = roster.renew_agent_lease(run, check.agent_id, lease_end_text(policy.lease_minutes))
+    if not renewed_task_ids and not is_agent_lease_renewed:
+        return [_skipped_row(check.agent_id, REASON_NOT_EXPIRED)]
+    return [{"action": ACTION_RENEWED, "agent_id": check.agent_id, "task_ids": renewed_task_ids,
+             "is_agent_lease_renewed": is_agent_lease_renewed, "lease_minutes": policy.lease_minutes}]
+
+
+# Records
+
+def _check_of(agent_id: str, task_ids: list, entry: dict, task_runtime: Optional[str]) -> Check:
+    runtime_name = entry.get("runtime") or task_runtime
+    runtime = runtimes.get(runtime_name) if runtime_name else None
+    # The runtime knows an in-process agent by the id its tool returned (runtime_ref), a session worker by its own id
+    status_call = runtime.status_call(entry.get("runtime_ref") or agent_id) if runtime else None
+    return Check(agent_id, runtime_name, entry.get("parent"), tuple(task_ids), status_call)
+
+
+def _skipped_row(agent_id: str, reason: str, task_id: Optional[str] = None) -> dict:
+    row = {"action": ACTION_SKIPPED, "agent_id": agent_id, "reason": reason}
+    if task_id is not None:
+        row["task_id"] = task_id
+    return row
+
+
+def _text_or_none(value) -> Optional[str]:
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def _diff_base_of(task: dict) -> str:
+    base = task.get("base_commit")
+    return base if isinstance(base, str) and SAFE_DIFF_BASE_PATTERN.fullmatch(base) else DEFAULT_DIFF_BASE

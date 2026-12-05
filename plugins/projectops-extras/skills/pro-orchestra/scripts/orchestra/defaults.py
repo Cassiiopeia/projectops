@@ -32,6 +32,8 @@ DEFAULTS = {
     "expiring_min_room_percent": 10,
     # Minutes a claim holds without a heartbeat (each heartbeat renews it)
     "lease_minutes": 15,
+    # Live agents left under a gone parent: adopt (hang them under the lead) | stop (answer with the calls that stop them)
+    "reap": {"orphans": "adopt"},
     # Workers may open separate agent sessions (otherwise only the lead does)
     "allow_worker_sessions": False,
     # Commands no worker may run, listed in every worker brief (e.g. "device release --all")
