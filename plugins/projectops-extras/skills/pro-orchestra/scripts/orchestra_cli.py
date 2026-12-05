@@ -18,7 +18,7 @@ from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "project", "run_id", "lead_role", "lead",
               "task_counts", "table_markdown", "task_id", "status", "action")
 BRIEF_ROW_KEYS = ("id", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
-                  "key", "value", "source")
+                  "key", "value", "source", "time", "reason")
 # Task statuses in lifecycle order for the counts line; statuses not listed follow in alphabetical order
 STATUS_DISPLAY_ORDER = ("todo", "claimed", "running", "reported", "verified", "failed", "interrupted", "cancelled")
 # Longest cell text in the markdown table

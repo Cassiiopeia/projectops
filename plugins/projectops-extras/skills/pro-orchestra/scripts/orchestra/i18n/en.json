@@ -32,19 +32,21 @@
       "unknown_task": "No task {task_id} in this run.",
       "unknown_kind": "Unknown kind '{kind}'. Kinds: {kinds}.",
       "bad_title": "A task needs a title.",
-      "bad_scope": "Scope must be a list of paths, none of them empty.",
+      "bad_scope": "Scope needs at least one path inside the repo (no absolute path, no '..'; '.' is the whole repo).",
       "unknown_dependency": "Unknown dependencies: {missing}.",
       "already_claimed": "Task {task_id} is already claimed by {owner_role} ({agent_id}).",
       "not_claimable": "Task {task_id} is {status}, so it cannot be claimed.",
       "retries_exhausted": "Task {task_id} failed {attempts} times and stays stopped until the user decides.",
       "dependencies_pending": "Task {task_id} waits for {pending} to be verified.",
       "scope_overlap": "Task {task_id} shares files with the running task {conflicts}.",
-      "bad_lease": "Lease minutes must be a number above 0 (got {lease_minutes}).",
+      "bad_lease": "Lease minutes must be a finite number above 0 and at most {max_minutes} (got {lease_minutes}).",
       "not_active": "Task {task_id} is {status}; only a claimed or running task can do that.",
       "not_reported": "Task {task_id} is {status}; only a reported task can be verified.",
       "not_failable": "Task {task_id} is {status}; only a claimed, running or reported task can fail.",
       "not_interruptible": "Task {task_id} is {status}; it cannot be marked interrupted.",
-      "bad_resume": "Unknown resume keys: {keys}."
+      "bad_resume": "Unknown resume keys: {keys}.",
+      "bad_dependencies": "Dependencies must be a list of task ids.",
+      "not_owner": "Task {task_id} belongs to {owner_agent_id}, not {caller_agent_id}."
     }
   }
 }

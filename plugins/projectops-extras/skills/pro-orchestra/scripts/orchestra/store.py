@@ -37,6 +37,9 @@ LOCK_TIMEOUT_SECONDS = 30
 LOCK_POLL_SECONDS = 0.02
 # flock reports a held lock as one of these (varies by OS)
 LOCK_HELD_ERRNOS = (errno.EAGAIN, errno.EACCES, errno.EWOULDBLOCK)
+# Windows refuses os.replace while a reader has the target open: retry this many times, this long apart, then give up
+REPLACE_ATTEMPTS = 10
+REPLACE_RETRY_SECONDS = 0.05
 # One folder name: not empty, no leading dot (blocks "." and ".."), no separators or characters Windows refuses
 PLAIN_FOLDER_NAME_PATTERN = re.compile(r'^[^.\\/:*?"<>|\x00-\x1f][^\\/:*?"<>|\x00-\x1f]*$')
 # Run id: <UTC yyyymmdd-hhmmss>-<4 random hex> (the suffix separates two inits in the same second)
@@ -161,11 +164,23 @@ def write_json(path: Path, data: dict, file_mode: Optional[int] = None) -> None:
             os.fsync(handle.fileno())
         if file_mode is not None:
             os.chmod(temporary, file_mode)
-        os.replace(temporary, path)
+        _replace_with_retry(temporary, path)
     except BaseException:
         with contextlib.suppress(OSError):
             temporary.unlink()
         raise
+
+
+def _replace_with_retry(temporary: Path, path: Path) -> None:
+    """os.replace, tried again briefly on PermissionError (a reader holds the target open on Windows)"""
+    for attempt_number in range(1, REPLACE_ATTEMPTS + 1):
+        try:
+            os.replace(temporary, path)
+            return
+        except PermissionError:
+            if attempt_number == REPLACE_ATTEMPTS:
+                raise
+            time.sleep(REPLACE_RETRY_SECONDS)
 
 
 # Lock

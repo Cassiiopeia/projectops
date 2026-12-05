@@ -23,6 +23,8 @@ DEFAULTS = {
     "retry": {"other_model_after_failures": 2, "stop_after_failures": 3},
     # Spend a window that resets within this many minutes before it is lost
     "expiring_first_minutes": 60,
+    # Minutes a claim holds without a heartbeat (each heartbeat renews it)
+    "lease_minutes": 15,
     # Workers may open separate agent sessions (otherwise only the lead does)
     "allow_worker_sessions": False,
     # Task kind > model tier
