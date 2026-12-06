@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.132.4  
-**Last updated:** 2026-12-06T14:21:03Z  
+**Current version:** 4.132.5  
+**Last updated:** 2026-12-06T14:23:42Z  
+
+---
+
+## [4.132.5] - 2026-12-06
+
+**PR:** #1380  
+
+**Bug fixes**
+- The launch tool now accepts `--field` to print a single value, like the other commands
+
+**Documentation**
+- Added the project note for the mockup viewer device sizes
 
 ---
 
