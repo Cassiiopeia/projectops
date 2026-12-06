@@ -52,7 +52,7 @@ Output (shortened): `{"ok": true, "verdict": "missing", "summary": "owner/repo: 
 - `verdict`: `ready` (every workflow has what it needs) · `missing` · `no_workflows` (nothing installed uses secrets).
 - Per workflow: `missing_required` blocks a run; `missing_optional` carries the `reason` it is not required (header says optional, the step skips when empty, a committed file replaces it, or not documented as required). A group with several `secrets`/`variables` is satisfied by any one of them.
 - `wizards`: what to tell the user. Each has the page to open in a browser (`web_page`, repo-relative) and the guide URL, with the secrets and committed files it produces. `unmapped_missing_secrets` are required secrets no wizard produces: ask the user for those values.
-- `project_findings`: repo problems a wizard fixes (for example the Android release build still signed with the debug key).
+- `project_findings`: repo problems a wizard fixes (for example the Android release build still signed with the debug key, or `FIREBASE_APP_ID` still a template value in a Firebase workflow while the Firebase service account secret is registered).
 - `registered` holds counts only. `null` means GitHub refused that list (personal repos have no organization secrets), not zero.
 - Wizards come from the project type registry (`setup_wizards` in `src/core/project-types.json`); a new wizard is one entry there.
 

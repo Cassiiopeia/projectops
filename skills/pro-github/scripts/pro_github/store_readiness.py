@@ -151,6 +151,31 @@ def find_android_release_debug_signing(roots: list[Path]) -> list[dict]:
     return findings
 
 
+# Firebase settings in workflow env that are still a template placeholder or sample value (the upload then fails with 400)
+FIREBASE_SETTING_LINE = re.compile(r"""^\s+(FIREBASE_APP_ID|FIREBASE_TESTER_GROUP)\s*:\s*["']?([^"'#\n]*?)["']?\s*(?:#.*)?$""",
+                                   re.MULTILINE)
+FIREBASE_UNSET_VALUES = {"", "your-firebase-app-id"}
+# Registered only by repos that distribute through Firebase; without it the workflows skip the upload
+FIREBASE_SERVICE_ACCOUNT_SECRET = "FIREBASE_SERVICE_ACCOUNT_JSON_BASE64"
+
+
+def find_unset_firebase_settings(project_root: Path, available_secrets: set[str]) -> list[dict]:
+    """Firebase workflows whose FIREBASE_APP_ID / FIREBASE_TESTER_GROUP env is still a {PLACEHOLDER} or sample value
+    (checked only when the Firebase service account secret is registered)"""
+    findings = []
+    if FIREBASE_SERVICE_ACCOUNT_SECRET not in available_secrets:
+        return findings
+    for path in list_workflow_files(project_root):
+        unset_keys = [key for key, value in FIREBASE_SETTING_LINE.findall(read_text(path))
+                      if key == "FIREBASE_APP_ID" and (value in FIREBASE_UNSET_VALUES or value.startswith("{"))
+                      or key == "FIREBASE_TESTER_GROUP" and value.startswith("{")]
+        if unset_keys:
+            findings.append({"check": "firebase_setting_placeholder", "file": f".github/workflows/{path.name}",
+                             "wizards": ["flutter-firebase"],
+                             "detail": f"{', '.join(unset_keys)} still a template value; the Firebase upload fails until it is set"})
+    return findings
+
+
 # Project checks: function(roots) > findings. Each finding names the wizard that fixes it
 PROJECT_CHECKS = (find_android_release_debug_signing,)
 
@@ -191,7 +216,7 @@ def build_readiness_report(project_root: Path, available_secrets: set[str], vari
     roots = find_app_roots(project_root)
     workflows = [check_workflow(path, available_secrets, variable_names, roots) for path in list_workflow_files(project_root)]
     workflows = [workflow for workflow in workflows if workflow["status"] != "no_secrets"]
-    findings = [finding for check in PROJECT_CHECKS for finding in check(roots)]
+    findings = [finding for check in PROJECT_CHECKS for finding in check(roots)] + find_unset_firebase_settings(project_root, available_secrets)
     unmapped = sorted({name for workflow in workflows for entry in workflow["missing_required"]
                        if not entry["wizards"] for name in entry["secrets"]})
     is_missing = any(workflow["status"] == "missing" for workflow in workflows) or bool(findings)

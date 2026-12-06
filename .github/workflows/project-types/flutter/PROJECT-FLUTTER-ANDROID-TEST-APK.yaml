@@ -992,18 +992,53 @@ jobs:
             echo "__PROJECTOPS_NOTES__"
           } >> "$GITHUB_OUTPUT"
 
+      # App id and tester group: this workflow's env, else the Firebase deploy workflow's env (both must match).
+      # A template placeholder never reaches the upload: Firebase answers it with HTTP 400
+      - name: Resolve Firebase app settings
+        id: firebase_settings
+        if: needs.prepare-test-build.outputs.firebase_available == 'true'
+        working-directory: ${{ github.workspace }}
+        env:
+          APP_ID: ${{ env.FIREBASE_APP_ID }}
+          TESTER_GROUP: ${{ env.FIREBASE_TESTER_GROUP }}
+          DEPLOY_WORKFLOW: .github/workflows/PROJECT-FLUTTER-ANDROID-FIREBASE-CICD.yaml
+        run: |
+          # Unset: empty, a {PLACEHOLDER}, or the deploy template's sample value
+          is_unset() { case "$1" in ""|"{"*"}"|your-firebase-app-id) return 0;; esac; return 1; }
+          read_deploy_value() {
+            [ -f "$DEPLOY_WORKFLOW" ] || return 0
+            sed -n "s/^[[:space:]]*$1:[[:space:]]*[\"']\{0,1\}\([^\"'#]*\)[\"']\{0,1\}.*/\1/p" "$DEPLOY_WORKFLOW" \
+              | head -n 1 | sed 's/[[:space:]]*$//'
+          }
+          if is_unset "$APP_ID"; then
+            APP_ID=$(read_deploy_value FIREBASE_APP_ID)
+            is_unset "$APP_ID" || echo "ℹ️ FIREBASE_APP_ID taken from $DEPLOY_WORKFLOW"
+          fi
+          if is_unset "$TESTER_GROUP"; then
+            TESTER_GROUP=$(read_deploy_value FIREBASE_TESTER_GROUP)
+            is_unset "$TESTER_GROUP" && TESTER_GROUP=""
+          fi
+          if is_unset "$APP_ID"; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::error title=Firebase App Distribution::FIREBASE_APP_ID is not set in this workflow's env (still a template placeholder). Set it, or run .github/util/flutter/firebase-wizard. The APK artifact was uploaded."
+            exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+          echo "app_id=$APP_ID" >> "$GITHUB_OUTPUT"
+          echo "tester_group=$TESTER_GROUP" >> "$GITHUB_OUTPUT"
+
       - name: Upload to Firebase App Distribution
         id: firebase_upload
-        if: needs.prepare-test-build.outputs.firebase_available == 'true'
+        if: needs.prepare-test-build.outputs.firebase_available == 'true' && steps.firebase_settings.outputs.configured == 'true'
         continue-on-error: true
         uses: wzieba/Firebase-Distribution-Github-Action@bd494989dd4bec0343f78adee87fe66e48279ad6 # v1
         with:
-          appId: ${{ env.FIREBASE_APP_ID }}
+          appId: ${{ steps.firebase_settings.outputs.app_id }}
           # ⚠️ uses: actions ignore the job's defaults.working-directory
           #    and always resolve paths from the repo root.
           #    Credentials and the APK are created in APP_ROOT, so the prefix is needed.
           serviceCredentialsFile: ${{ env.APP_ROOT }}/firebase-service-account.json
-          groups: ${{ env.FIREBASE_TESTER_GROUP }}
+          groups: ${{ steps.firebase_settings.outputs.tester_group }}
           file: ${{ env.APP_ROOT }}/android/app/build/outputs/apk/release/${{ steps.apk_filename.outputs.apk_name }}
           releaseNotes: ${{ steps.firebase_notes.outputs.notes }}
 
@@ -1015,12 +1050,16 @@ jobs:
         id: firebase_result
         if: needs.prepare-test-build.outputs.firebase_available == 'true'
         run: |
-          if [ "${{ steps.firebase_upload.outcome }}" == "success" ]; then
+          # outcome, not conclusion: continue-on-error turns a failed upload's conclusion into success
+          if [ "${{ steps.firebase_settings.outputs.configured }}" != "true" ]; then
+            echo "status=not_configured" >> $GITHUB_OUTPUT
+            echo "❌ Firebase App Distribution skipped - FIREBASE_APP_ID is not set; the APK artifact was uploaded"
+          elif [ "${{ steps.firebase_upload.outcome }}" == "success" ]; then
             echo "status=success" >> $GITHUB_OUTPUT
             echo "✅ Firebase App Distribution upload succeeded"
           else
             echo "status=failure" >> $GITHUB_OUTPUT
-            echo "❌ Firebase App Distribution upload failed - the APK artifact was uploaded"
+            echo "::error title=Firebase App Distribution::Upload failed (see the Upload to Firebase App Distribution step log). The APK artifact was uploaded."
           fi
 
       - name: Record Firebase upload time
@@ -1076,6 +1115,7 @@ jobs:
 
             const firebaseAvailable = '${{ needs.prepare-test-build.outputs.firebase_available }}' === 'true';
             const firebaseSuccess = '${{ steps.firebase_result.outputs.status }}' === 'success';
+            const firebaseNotConfigured = '${{ steps.firebase_result.outputs.status }}' === 'not_configured';
 
             const lines = [
               t('test_apk.heading.success'),
@@ -1113,6 +1153,8 @@ jobs:
 
             if (firebaseAvailable && firebaseSuccess) {
               lines.push(t('test_apk.firebase.installable'));
+            } else if (firebaseAvailable && firebaseNotConfigured) {
+              lines.push(t('test_apk.firebase.not_configured'));
             } else if (firebaseAvailable && !firebaseSuccess) {
               lines.push(t('test_apk.firebase.upload_failed'));
             }

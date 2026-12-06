@@ -93,6 +93,7 @@
   "test_apk.success.result": "### 📦 Build result\n| Item | Value |\n|------|-----|\n| **App version** | `{version}({build_number})` |\n| **Branch** | `{branch}` |\n| **Commit** | `{commit}` |\n| **Total duration** | {total} |",
   "test_apk.firebase.installable": "🔥 **Ready to install from the Firebase App Tester app**",
   "test_apk.firebase.upload_failed": "⚠️ **Firebase upload failed - please download the APK from the artifact**",
+  "test_apk.firebase.not_configured": "⚠️ **Firebase upload skipped - `FIREBASE_APP_ID` in the test APK workflow is still a placeholder. Set it (or run the Firebase wizard); the APK is in the artifact**",
   "test_apk.artifact_download": "📦 **[Download artifact]({url})**",
   "test_apk.run_log": "🔗 **[Workflow run log]({url})**",
   "test_apk.issue_success.heading": "🤖 ✅ **Android APK build complete**",
