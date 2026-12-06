@@ -14,5 +14,8 @@
   "Dark": "다크",
   "Newest": "최신",
   "Selected": "선택",
-  "Reply in the terminal to continue.": "터미널에서 답하면 진행합니다."
+  "Reply in the terminal to continue.": "터미널에서 답하면 진행합니다.",
+  "Switch to Desktop": "데스크톱으로 보기",
+  "This page is {pageWidth}px wide but {device} shows {frameWidth}px, so the right side is cut off.": "이 페이지는 가로 {pageWidth}px인데 {device} 화면은 {frameWidth}px라서 오른쪽이 잘립니다.",
+  "Device set by this mockup: {device}": "이 시안이 지정한 기기: {device}"
 }
