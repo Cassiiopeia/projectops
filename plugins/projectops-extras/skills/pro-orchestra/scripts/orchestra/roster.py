@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional, Union
 
-from . import store
+from . import role_pointers, store
 from .leases import has_passed, is_timestamp_with_zone, now_text
 from .refusal import Refusal
 
@@ -75,21 +75,13 @@ def set_role(run: Path, role: str, agent_id: str, runtime: Optional[str], profil
             conflict = _session_conflict_refusal(agents, session_id, agent_id)
             if conflict:
                 return conflict
-        now = now_text()
-        previous = roles.get(role)
-        is_same_holder = bool(previous) and previous.get("agent_id") == agent_id
-        history = _history_of(previous)
-        if previous and not is_same_holder:
-            history.append(_history_entry(previous, now))
-            _take_role_from_agent(agents, previous.get("agent_id"), role)
         agent = _agent_entry(agents, agent_id)
-        agent.update({"role": role, "runtime": runtime, "profile": profile})
+        agent.update({"runtime": runtime, "profile": profile})
         if session_id is not None:
             agent["session_id"] = session_id
             # An agent that moved to a new session keeps that one session in every other role it holds
-            _follow_in_role_pointers(roles, agent_id, session_id)
-        roles[role] = {"agent_id": agent_id, "session_id": agent["session_id"], "runtime": runtime, "profile": profile,
-                       "since": previous.get("since") if is_same_holder else now, "history": history}
+            role_pointers.follow_agent_session(roles, agent_id, session_id)
+        role_pointers.point_role_at_agent(roles, agents, role, agent_id, agent)
         return _ref_of(agent_id, agent)
 
     return _change_roster(run, assign)
@@ -134,7 +126,7 @@ def bind_session(run: Path, session_id: str, role_or_agent: str,
         agent["session_id"] = session_id
         # An agent that claims again is alive, whatever the reaper recorded before
         _forget_reaper_marks(agent)
-        _follow_in_role_pointers(roles, agent_id, session_id)
+        role_pointers.follow_agent_session(roles, agent_id, session_id)
         return _ref_of(agent_id, agent)
 
     return _change_roster(run, bind)
@@ -172,6 +164,7 @@ def register_child(run: Path, parent_session_or_agent: str, child: dict,
                    lock_timeout_seconds: Optional[float] = None) -> Union[AgentRef, Refusal]:
     """Record a spawned agent or job under its parent (agent id or bound session id)
     child: {id, kind (subagent|session|job), transcript, lease_until, and optionally role, runtime, profile, session_id, label}
+    A role binds at once as in set_role (whois, status, send find the child by it); the lead role is never taken from its holder
     The same parent registering the same child again refreshes it; another parent is refused (lock_timeout_seconds: see resolve_session)
     """
     refusal = _child_refusal(child)
@@ -192,6 +185,9 @@ def register_child(run: Path, parent_session_or_agent: str, child: dict,
             conflict = _session_conflict_refusal(agents, child["session_id"], child_id)
             if conflict:
                 return conflict
+        lead_refusal = role_pointers.lead_role_refusal(roles, child.get("role"), child_id)
+        if lead_refusal:
+            return lead_refusal
         entry = _agent_entry(agents, child_id)
         entry.update({"parent": parent_id, "kind": child["kind"]})
         _forget_reaper_marks(entry)
@@ -199,7 +195,9 @@ def register_child(run: Path, parent_session_or_agent: str, child: dict,
             if child.get(key) is not None:
                 entry[key] = child[key]
         if child.get("session_id") is not None:
-            _follow_in_role_pointers(roles, child_id, child["session_id"])
+            role_pointers.follow_agent_session(roles, child_id, child["session_id"])
+        if child.get("role") is not None:
+            role_pointers.point_role_at_agent(roles, agents, child["role"], child_id, entry)
         return _ref_of(child_id, entry)
 
     return _change_roster(run, attach, lock_timeout_seconds)
@@ -382,31 +380,6 @@ def _fill_empty_fields(agent: dict, details: dict) -> None:
             agent[key] = details[key]
 
 
-def _history_of(holder: Optional[dict]) -> list:
-    """Earlier holders of a role, oldest first (a copy; empty when there are none or the entry is hand-edited)"""
-    history = holder.get("history") if holder else None
-    return list(history) if isinstance(history, list) else []
-
-
-def _history_entry(holder: dict, until: str) -> dict:
-    return {"agent_id": holder.get("agent_id"), "session_id": holder.get("session_id"), "runtime": holder.get("runtime"),
-            "profile": holder.get("profile"), "until": until}
-
-
-def _take_role_from_agent(agents: dict, agent_id: Optional[str], role: str) -> None:
-    """The displaced holder keeps its entry (and session) but no longer carries the role"""
-    displaced = agents.get(agent_id)
-    if displaced is not None and displaced.get("role") == role:
-        displaced["role"] = None
-
-
-def _follow_in_role_pointers(roles: dict, agent_id: str, session_id: str) -> None:
-    """A role pointer holds a copy of its holder's session (status reads it there)"""
-    for holder in roles.values():
-        if holder.get("agent_id") == agent_id:
-            holder["session_id"] = session_id
-
-
 # AgentRef fields that come from the agent's entry (the id is the key)
 _REF_FIELD_NAMES = tuple(field.name for field in dataclasses.fields(AgentRef) if field.name != "agent_id")
 
@@ -425,6 +398,10 @@ def role_name_refusal(role) -> Optional[Refusal]:
 
 def _text_refusal(code: str, value) -> Optional[Refusal]:
     return None if isinstance(value, str) and value.strip() else Refusal(code)
+
+
+def _optional_role_name_refusal(role) -> Optional[Refusal]:
+    return None if role is None else role_name_refusal(role)
 
 
 def _optional_text_refusal(value, code: str) -> Optional[Refusal]:
@@ -449,7 +426,8 @@ def _child_refusal(child) -> Optional[Refusal]:
             or (None if transcript is None or isinstance(transcript, str) else Refusal("bad_transcript"))
             or (None if lease_until is None or is_timestamp_with_zone(lease_until)
                 else Refusal("bad_lease_until", {"lease_until": str(lease_until)}))
-            or _details_refusal(**{key: child.get(key) for key in DETAIL_KEYS + ("runtime_ref", "worktree", "label")}))
+            or _details_refusal(**{key: child.get(key) for key in DETAIL_KEYS + ("runtime_ref", "worktree", "label")})
+            or _optional_role_name_refusal(child.get("role")))
 
 
 # File access under the lock

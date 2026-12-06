@@ -40,6 +40,7 @@ REFUSAL_NEXT_STEPS = {
     "unknown_parent": "pass --parent as an agent id or a bound session id of this run (orchestra_cli.py whois --session <id>)",
     "session_already_bound": "a session belongs to one agent: use this agent's own session id (details.agent_id owns it), "
                              "or leave --session out",
+    "role_held": "the lead role changes hands only through lead take; register the child under another role name (e.g. worker)",
     "child_already_registered": "that agent already hangs under details.parent; register it there, or use another --id",
     "parent_cycle": "an agent cannot be its own ancestor: check --id against --parent",
     "bad_kind": "use one of the kinds in details.kinds",

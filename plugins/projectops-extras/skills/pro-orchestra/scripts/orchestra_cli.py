@@ -101,7 +101,8 @@ def _status_of_run(context: run_context.RunContext) -> dict:
     task_counts = _count_by_status(task_rows)
     lead_row = next((row for row in role_rows if row["role"] == LEAD_ROLE_NAME), None)
     handover = lead_state.read_state(run)
-    summary_lines = [_lead_line(texts, lead_row), *_handover_lines(texts, handover), _task_counts_line(texts, task_counts)]
+    summary_lines = [_lead_line(texts, lead_row), *_handover_lines(texts, handover), *_other_roles_lines(texts, role_rows),
+                     _task_counts_line(texts, task_counts)]
     return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
             "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows,
             "table_markdown": _table_markdown(role_rows, task_rows),
@@ -145,6 +146,13 @@ def _handover_lines(texts: strings.Strings, handover) -> list:
         return [texts.text("status.save_point", since=handover.get("since"))]
     return [texts.text("status.awaiting_lead", since=handover.get("since"),
                        successor=handover.get("successor") or texts.text("succession.same_account"))]
+
+
+def _other_roles_lines(texts: strings.Strings, role_rows: list) -> list:
+    """One line with every role besides the lead (a registered child holds its role here); nothing when there is none"""
+    items = [texts.text("status.role_item", role=row["role"], agent_id=row["agent_id"] or "?")
+             for row in role_rows if row["role"] != LEAD_ROLE_NAME]
+    return [texts.text("status.roles", roles=", ".join(items))] if items else []
 
 
 def _task_counts_line(texts: strings.Strings, task_counts: dict) -> str:

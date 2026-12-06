@@ -105,6 +105,11 @@ For `stop_and_ask`, `decide add --task tN` with the failure summaries.
   `agent register --parent <your agent id> --id <agent id dispatch gave> --kind subagent|session --runtime <runtime>
   --runtime-ref <ref>` (new Orca tab: `dispatch:<dispatchId>`; open tab: its terminal handle), so `send` and `reap` reach it.
   `next` spells it out. A tab that holds a task of the run is not handed another one.
+- A session you opened yourself (an Orca tab already open, outside `dispatch`) is recorded the same way with `--kind session
+  --role <role> --session <its session id>`. The role binds at once, so `whois --role <role>`, `status` and `send --to <role>`
+  find it before it claims anything. One holder per role: a later registration of the same role takes it and the earlier
+  holder moves to the role's history, so give each session you address on its own a role name of its own. `lead` is never
+  taken this way (`role_held`; only `lead take` hands it over).
 - Every message between sessions goes through `send` (kind and reply rules in the protocol); never send a bare acknowledgement.
 - The lineage hook (`hooks/orchestra_hook.py`, projectops-extras) records `Agent` children and background `Bash` jobs under
   the session that made them and denies a call that opens an agent session (`mcp__paseo__create_agent`,
@@ -133,7 +138,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Message to another session (returns the call that sends it) | `send --from ROLE --to ROLE --kind order\|report\|question\|answer\|handoff --task tN --text-file F` |
 | Question for the user, their answer, open ones | `decide add --question-file F [--task tN]` / `decide answer dN --text-file F` / `decide list [--all]` |
 | Which agent holds a role, or owns a session | `whois --role lead` / `whois --session S` |
-| Record a sub-agent, session or job under its parent | `agent register --parent P --id I --kind subagent\|session\|job [--runtime-ref R] [--worktree W] [--session S]` |
+| Record a sub-agent, session or job under its parent | `agent register --parent P --id I --kind subagent\|session\|job [--role ROLE] [--runtime-ref R] [--worktree W] [--session S]` |
 | Expired leases: status calls to make, then act on the answers | `reap` / `reap --observed-file F` |
 | Is it time to pass the lead on, refresh, or save and wait | `lead check [--turns N] [--transcript F] [--profile P] [--model M]` |
 | Become the lead (first command of a successor) | `lead take [--agent-id A] [--session S] [--profile P] [--force]` |
