@@ -44,6 +44,8 @@ def build_parser() -> argparse.ArgumentParser:
                              "plus the read result (lines·text·stdout·stderr·rows·json)")
     parser.add_argument("--fields", metavar="a,b,c",
                         help="Keep only these top-level keys (ok·code·summary·next·known_fix·memory·learn_hint·journal·harness are always kept)")
+    parser.add_argument("--field", metavar="a.b.0",
+                        help="Print only this value of a success response (strings raw); a,b > {path: value}")
     sub = parser.add_subparsers(dest="command", required=True)
     for cmd in load_commands():
         p = sub.add_parser(cmd.name, help=cmd.help)
@@ -69,10 +71,12 @@ def _split_tail(raw: list[str], commands: list[Command]) -> tuple[list[str], lis
 
 BRIEF_OPTION = "--brief"
 FIELDS_OPTION = "--fields"
+# --field a.b.0: same rule as the shared run_cli (common.emit configure_output)
+FIELD_OPTION = "--field"
 
 
-def _pop_output_options(raw: list[str]) -> tuple[list[str], bool, list[str] | None, str | None]:
-    """Take out --brief · --fields wherever they are (before or after the subcommand) > (rest, is_brief, key list, error).
+def _pop_output_options(raw: list[str]) -> tuple[list[str], bool, list[str] | None, str | None, str | None]:
+    """Take out --brief · --fields · --field wherever they are (before or after the subcommand) > (rest, is_brief, key list, field path, error).
 
     Taken out before parsing instead of added to each subparser — covers nested actions (web shot, etc.) without touching them.
     What follows `--` (local sudo -- <command>) is someone else's command args, so it is left alone.
@@ -82,27 +86,36 @@ def _pop_output_options(raw: list[str]) -> tuple[list[str], bool, list[str] | No
     kept: list[str] = []
     is_brief = False
     field_names: list[str] | None = None
+    field_path: str | None = None
     index = 0
     while index < len(head):
         token = head[index]
         if token == BRIEF_OPTION:
             is_brief = True
+        elif token == FIELD_OPTION or token.startswith(FIELD_OPTION + "="):
+            if token == FIELD_OPTION:
+                index += 1
+                if index >= len(head) or head[index].startswith("--"):
+                    return raw, is_brief, field_names, field_path, "--field has no path (e.g. --field file)"
+                field_path = head[index]
+            else:
+                field_path = token.split("=", 1)[1]
         elif token == FIELDS_OPTION or token.startswith(FIELDS_OPTION + "="):
             if token == FIELDS_OPTION:
                 index += 1
                 if index >= len(head) or head[index].startswith("--"):
-                    return raw, is_brief, field_names, "--fields has no key names (e.g. --fields path,url)"
+                    return raw, is_brief, field_names, field_path, "--fields has no key names (e.g. --fields path,url)"
                 value = head[index]
             else:
                 value = token.split("=", 1)[1]
             names = [name.strip() for name in value.split(",") if name.strip()]
             if not names:
-                return raw, is_brief, field_names, "--fields has no key names (e.g. --fields path,url)"
+                return raw, is_brief, field_names, field_path, "--fields has no key names (e.g. --fields path,url)"
             field_names = [*(field_names or []), *names]
         else:
             kept.append(token)
         index += 1
-    return kept + rest, is_brief, field_names, None
+    return kept + rest, is_brief, field_names, field_path, None
 
 
 def tool_timeout_payload(error: subprocess.TimeoutExpired) -> dict:
@@ -122,11 +135,13 @@ def tool_timeout_payload(error: subprocess.TimeoutExpired) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from common.emit import configure_output
     from common.stable_entry import refresh_and_check
     refresh_and_check(sys.argv[0])   # refresh the fixed entry point like other skill CLIs (never blocks the command on failure)
     parser = build_parser()
     raw = list(sys.argv[1:] if argv is None else argv)
-    raw, is_brief, field_names, option_error = _pop_output_options(raw)
+    raw, is_brief, field_names, field_path, option_error = _pop_output_options(raw)
+    configure_output(field=field_path)
     # When main is called several times in one process (tests), write fresh each time so the previous call's shape does not leak
     OUTPUT_CTX.clear()
     OUTPUT_CTX.update(is_brief=is_brief, field_names=field_names)
