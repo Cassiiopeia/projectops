@@ -134,6 +134,24 @@ Use the `pro-skill-creator` skill to write the skill itself. Then add one catalo
 
 New files are counted by the guard checks only once git tracks them: run `git add -N <new files>` before `npm test` and `python3 -m pytest scripts/tests/`.
 
+## How to add an orchestra runtime
+
+`pro-orchestra` starts, messages, checks and stops workers through runtime adapters in
+`plugins/projectops-extras/skills/pro-orchestra/scripts/orchestra/runtimes/`. Every other module asks the registry, so a new
+runtime touches only this list.
+
+| # | File | What to change | Caught by |
+|---|---|---|---|
+| 1 | `runtimes/<name>.py` | One adapter that fills the contract in `runtimes/base.py`: detection (`detect`, `is_caller`), the calls the lead makes (`spawn_call`, `send_call`, `status_call`, `stop_call`, optional `handoff_call` and `open_workers` for open sessions), how a worker gets its id (`is_agent_id_assigned_by_dispatch`, `is_agent_id_runtime_ref`, `caller_agent_id_env`) and `is_spawn_call` for the hook. The CLI returns calls and never makes them; a read-only lookup with a timeout is the only command an adapter may run | — |
+| 2 | `runtimes/__init__.py` | One entry in `_REGISTERED`. The order is the preference when nothing is configured | — |
+| 3 | The same adapter | Settings go in `default_settings` and setup answers in `setting_answers` (`runtimes.<name>.<key>`); they reach the defaults and the setup parser on their own | — |
+| 4 | `plugins/projectops-extras/hooks/hooks.json` | Only if the runtime opens sessions through a new MCP tool: add the tool to the `orchestra_hook.py` matcher (Bash commands are already seen) | — |
+| 5 | `SKILL.md`, `references/config.md`, `docs/en/skills.md`, `docs/SKILLS.md` | A row in the SKILL.md runtime table, its settings, and the "Where a task runs" row of both skill guides | — |
+
+A runtime name, environment variable or tool name written outside `runtimes/` fails CI through
+`docs/architecture/rules/no-runtime-name-outside-runtimes.rule`. Verify with a real run: `init`, `add`, `dispatch`, make the
+returned call, then `claim`, `report` and `verify` from the worker.
+
 ## How to add a new workflow
 
 1. Shared by every project → put it in `project-types/common/` **and** copy it to `.github/workflows/`. Type specific → only `project-types/<type>/`.

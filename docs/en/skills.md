@@ -598,7 +598,7 @@ It **splits heavy work between one lead agent and several short-lived workers, a
 
 | What the CLI decides in code | How |
 |---|---|
-| Where a task runs | inline, an in-process sub-agent, or its own agent session (Paseo), from the task kind and size |
+| Where a task runs | inline, an in-process sub-agent, or its own agent session (Paseo, or Orca: a new tab or an idle tab already open in the repo), from the task kind and size; `workers.mode` says whether open tabs, new sessions or only sub-agents are used |
 | Which account and model | the kind sets a tier (design, UI design and review: top; implement, investigate, verify: mid; ops: low); `pro-usage-guard` says which profiles may take work, a window about to reset is spent first |
 | Whether to start another worker now | file overlap with a running task, free memory, the lead's review backlog, a lead handover in progress |
 | Who is alive | workers renew a lease with `heartbeat`; `reap` asks the runtime about expired ones, resumes a lost worker's task from its transcript, worktree and checkpoints, and adopts or stops orphans |
