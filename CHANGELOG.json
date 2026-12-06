@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T14:21:03Z",
-    "currentVersion": "4.132.4",
+    "lastUpdated": "2026-12-06T14:23:42Z",
+    "currentVersion": "4.132.5",
     "projectType": "basic",
-    "totalReleases": 464,
+    "totalReleases": 465,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.132.5",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-06",
+      "pr_number": 1380,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The launch tool now accepts `--field` to print a single value, like the other commands\n\n* **Documentation**\n  * Added the project note for the mockup viewer device sizes",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The launch tool now accepts `--field` to print a single value, like the other commands"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Added the project note for the mockup viewer device sizes"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.132.4",
       "project_type": "basic",
