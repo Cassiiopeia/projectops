@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.132.1  
-**Last updated:** 2026-12-06T12:00:13Z  
+**Current version:** 4.132.2  
+**Last updated:** 2026-12-06T13:22:22Z  
+
+---
+
+## [4.132.2] - 2026-12-06
+
+**PR:** #1376  
+
+**Bug fixes**
+- The shared command entry point now updates itself when it meets a newer skill, so extras skills such as remote link and skill bug no longer fail with an unknown-skill error after an update
+- Remote link no longer crashes on Windows Git Bash when a page path starts with a slash; it restores the page path or explains how to pass it
+
+**Other**
+- Removed unused imports from the standalone command tools
 
 ---
 

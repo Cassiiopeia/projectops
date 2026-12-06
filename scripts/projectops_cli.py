@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 # Stable entry point content revision: overwrite only when higher than the installed one (+1 when this file, SKILL_CLIS or EXTRAS_SKILL_CLIS changes, otherwise new skills get bad_args)
-RESOLVER_REVISION = 10
+RESOLVER_REVISION = 11
 STABLE_ENTRYPOINT_NAME = "projectops_cli.py"
 STABLE_ENTRYPOINT_MODE = 0o755
 SKILLS_ROOT_ENV = "PROJECTOPS_SKILLS_ROOT"
@@ -251,7 +251,48 @@ def scripts_not_found_message(skill: str) -> str:
                        "next": f"install the projectops plugin or set {SKILLS_ROOT_ENV}"})
 
 
+def find_newer_resolver(cwd=None, home=None, environment=None):
+    """Installed copy of this file with a higher RESOLVER_REVISION (checkout > plugin cache), else None"""
+    environment = os.environ if environment is None else environment
+    home = Path.home() if home is None else home
+    cwd = readable_cwd(environment) if cwd is None else cwd
+    candidates = []
+    override = environment.get(SKILLS_ROOT_ENV)
+    if override:
+        candidates.append(Path(override).expanduser() / "scripts" / STABLE_ENTRYPOINT_NAME)
+    if cwd:
+        candidates.extend(parent / "scripts" / STABLE_ENTRYPOINT_NAME for parent in (cwd.resolve(), *cwd.resolve().parents))
+    for cache_root in versioned_cache_roots(home, environment):
+        candidates.extend(cache_root.glob(f"*/{CORE_PLUGIN_NAME}/*/scripts/{STABLE_ENTRYPOINT_NAME}"))
+    newest, newest_revision = None, RESOLVER_REVISION
+    for candidate in candidates:
+        revision = _installed_revision(candidate) if candidate.is_file() else -1
+        if revision > newest_revision:
+            newest, newest_revision = candidate, revision
+    return newest
+
+
+def _replace_stable_entrypoint(source: Path) -> None:
+    """Copy a newer resolver over the installed entry point (failure only skips the update)"""
+    entrypoint = Path(__file__).resolve()
+    if entrypoint.name != STABLE_ENTRYPOINT_NAME or entrypoint.parent.name != "bin":
+        return
+    temporary = entrypoint.with_name(f"{entrypoint.name}.{os.getpid()}.tmp")
+    try:
+        temporary.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+        os.chmod(temporary, STABLE_ENTRYPOINT_MODE)
+        os.replace(temporary, entrypoint)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+
+
 def main(arguments: list) -> int:
+    if arguments and not is_known_skill(normalize_skill_name(arguments[0])):
+        # Unknown skill: an older entry point than the installed plugins > update itself and run the newer one
+        newer = find_newer_resolver()
+        if newer is not None:
+            _replace_stable_entrypoint(newer)
+            return subprocess.call([sys.executable, str(newer), *arguments])
     if not arguments or not is_known_skill(normalize_skill_name(arguments[0])):
         print(json.dumps({"ok": False, "code": "bad_args", "summary": "usage: projectops_cli.py <skill> <subcommand> ...",
                           "available_skills": sorted([*SKILL_CLIS, *EXTRAS_SKILL_CLIS]),

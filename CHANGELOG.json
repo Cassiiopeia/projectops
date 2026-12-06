@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T12:00:13Z",
-    "currentVersion": "4.132.1",
+    "lastUpdated": "2026-12-06T13:22:22Z",
+    "currentVersion": "4.132.2",
     "projectType": "basic",
-    "totalReleases": 461,
+    "totalReleases": 462,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.132.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-06",
+      "pr_number": 1376,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The shared command entry point now updates itself when it meets a newer skill, so extras skills such as remote link and skill bug no longer fail with an unknown-skill error after an update\n  * Remote link no longer crashes on Windows Git Bash when a page path starts with a slash; it restores the page path or explains how to pass it\n\n* **Other**\n  * Removed unused imports from the standalone command tools",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The shared command entry point now updates itself when it meets a newer skill, so extras skills such as remote link and skill bug no longer fail with an unknown-skill error after an update",
+            "Remote link no longer crashes on Windows Git Bash when a page path starts with a slash; it restores the page path or explains how to pass it"
+          ]
+        },
+        "other": {
+          "title": "Other",
+          "items": [
+            "Removed unused imports from the standalone command tools"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.132.1",
       "project_type": "basic",

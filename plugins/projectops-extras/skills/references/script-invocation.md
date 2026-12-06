@@ -62,8 +62,9 @@ echo "PYTHON=$PYTHON SCRIPTS=$SCRIPTS PROJECT_ROOT=$PROJECT_ROOT"
 ## Fallback lookup block (extras)
 
 The same rules for skills in the `projectops-extras` plugin, which live in `plugins/projectops-extras/skills/` in a
-checkout and in `*/projectops-extras/<version>/` in the plugin cache. Extras CLIs do not refresh the fixed entry point;
-the next core skill call does, so an old copy answering `bad_args` is also a reason to use this block.
+checkout and in `*/projectops-extras/<version>/` in the plugin cache. Extras CLIs do not refresh the fixed entry point.
+An entry point asked for a skill it does not know replaces itself with a newer installed copy and runs it; a copy too old
+for that (installed before plugin 4.132.2) still answers `bad_args`, which is a reason to use this block once.
 
 ```bash
 PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(0)" 2>/dev/null && echo "$_path" && break; done)

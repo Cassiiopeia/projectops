@@ -5,7 +5,6 @@ Does not use scripts/common (standard library only, runs from the skill folder a
 """
 from __future__ import annotations
 
-import argparse
 import json
 import sys
 from pathlib import Path

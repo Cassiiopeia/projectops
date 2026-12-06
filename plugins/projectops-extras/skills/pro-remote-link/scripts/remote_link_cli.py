@@ -5,7 +5,6 @@ Relay apps (Paseo): the app's own CLI makes a fresh pairing link. Per-app facts 
 """
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import sys
@@ -17,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from remote_apps import SUPPORTED_APPS, harness_path  # noqa: E402
 from tunnel import links, probe, processes, state  # noqa: E402
+from tunnel.url_path import url_path  # noqa: E402
 from tunnel.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response,  # noqa: E402
                                    render_fields, split_output_options)
 
@@ -186,7 +186,7 @@ def build_parser() -> JsonArgumentParser:
     commands.add_parser("status").set_defaults(handler=cmd_status)
     opener = commands.add_parser("open")
     opener.add_argument("--port", type=int, required=True)
-    opener.add_argument("--path", default="/", help="page to check through the tunnel")
+    opener.add_argument("--path", type=url_path, default="/", help="page to check through the tunnel")
     opener.add_argument("--fresh", action="store_true", help="always start a new tunnel")
     opener.set_defaults(handler=cmd_open)
     porter = commands.add_parser("ports")
@@ -194,7 +194,7 @@ def build_parser() -> JsonArgumentParser:
     porter.set_defaults(handler=cmd_ports)
     local = commands.add_parser("local")
     local.add_argument("--port", type=int, required=True)
-    local.add_argument("--path", default="/")
+    local.add_argument("--path", type=url_path, default="/")
     local.set_defaults(handler=cmd_local)
     stopper = commands.add_parser("stop")
     target = stopper.add_mutually_exclusive_group(required=True)
