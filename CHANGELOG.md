@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.132.5  
-**Last updated:** 2026-12-06T14:23:42Z  
+**Current version:** 4.132.6  
+**Last updated:** 2026-12-06T14:36:21Z  
+
+---
+
+## [4.132.6] - 2026-12-06
+
+**PR:** #1382  
+
+**Bug fixes**
+- When usage limits are enforced, a Claude session that is over its rule now stops at its next tool call, including running turns and repeating goal loops
+- Claude sessions started from Orca or Paseo folders now follow the rules of the account they are signed in to
+
+**Documentation**
+- Explains how to lift the usage guard from Codex or a terminal when every Claude profile is stopped
 
 ---
 

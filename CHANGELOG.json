@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T14:23:42Z",
-    "currentVersion": "4.132.5",
+    "lastUpdated": "2026-12-06T14:36:21Z",
+    "currentVersion": "4.132.6",
     "projectType": "basic",
-    "totalReleases": 465,
+    "totalReleases": 466,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.132.6",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-06",
+      "pr_number": 1382,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * When usage limits are enforced, a Claude session that is over its rule now stops at its next tool call, including running turns and repeating goal loops\n  * Claude sessions started from Orca or Paseo folders now follow the rules of the account they are signed in to\n\n* **Documentation**\n  * Explains how to lift the usage guard from Codex or a terminal when every Claude profile is stopped",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "When usage limits are enforced, a Claude session that is over its rule now stops at its next tool call, including running turns and repeating goal loops",
+            "Claude sessions started from Orca or Paseo folders now follow the rules of the account they are signed in to"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Explains how to lift the usage guard from Codex or a terminal when every Claude profile is stopped"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.132.5",
       "project_type": "basic",
