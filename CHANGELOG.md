@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.132.3  
-**Last updated:** 2026-12-06T13:26:00Z  
+**Current version:** 4.132.4  
+**Last updated:** 2026-12-06T14:21:03Z  
+
+---
+
+## [4.132.4] - 2026-12-06
+
+**PR:** #1379  
+
+**Bug fixes**
+- The mockup viewer shows phone and tablet pages at real device sizes, so pages no longer stretch to the browser height
+- The viewer warns when a page is wider than the selected device and offers a one-click switch to Desktop
+- A mockup can name the device it is made for, and the viewer opens it there instead of the last device you used
+- Starting the mockup server now explains its empty redirect and gives a command to check that it is running
 
 ---
 

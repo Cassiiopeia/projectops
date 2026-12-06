@@ -1,14 +1,36 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T13:26:00Z",
-    "currentVersion": "4.132.3",
+    "lastUpdated": "2026-12-06T14:21:03Z",
+    "currentVersion": "4.132.4",
     "projectType": "basic",
-    "totalReleases": 463,
+    "totalReleases": 464,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.132.4",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-06",
+      "pr_number": 1379,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The mockup viewer shows phone and tablet pages at real device sizes, so pages no longer stretch to the browser height\n  * The viewer warns when a page is wider than the selected device and offers a one-click switch to Desktop\n  * A mockup can name the device it is made for, and the viewer opens it there instead of the last device you used\n  * Starting the mockup server now explains its empty redirect and gives a command to check that it is running",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The mockup viewer shows phone and tablet pages at real device sizes, so pages no longer stretch to the browser height",
+            "The viewer warns when a page is wider than the selected device and offers a one-click switch to Desktop",
+            "A mockup can name the device it is made for, and the viewer opens it there instead of the last device you used",
+            "Starting the mockup server now explains its empty redirect and gives a command to check that it is running"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.132.3",
       "project_type": "basic",
