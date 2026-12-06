@@ -623,12 +623,12 @@ Run state lives in `~/.projectops/work/orchestra/<project>/` (task ledger, roste
 
 **What does it do?**
 It **answers "give me the Orca link" or "give me the Paseo link" with one link you can open from anywhere**. Each app connects its own way:
-- **Orca (tunnel)**: reuses the running cloudflared quick tunnel for Orca Web (or opens a new one), then returns your saved Orca pairing link with the tunnel address swapped in. No Cloudflare account is needed; only `cloudflared` must be installed.
+- **Orca (tunnel)**: reuses the running cloudflared quick tunnel for Orca Web (or opens a new one), then returns an Orca web link for that tunnel. The first time it pairs through the Orca CLI (`orca pair`) by itself and keeps that pairing for later links, pointing its address at the tunnel. No Cloudflare account is needed, and if `cloudflared` is missing it downloads the official binary into its own folder (no admin rights).
 - **Paseo (relay)**: no tunnel. The Paseo CLI (`paseo daemon pair`) makes a fresh `https://app.paseo.sh/#offer=...` link every time. If the relay is off it asks you before turning it on, and if the daemon has no password it adds a warning with the command to set one. It never restarts the daemon, changes its listen address or turns on the web UI.
 
 App-specific facts (port, CLI location, link shape) live in one harness file per app that the agent updates when the app changes. The `apps` command lists the supported apps and whether each is running and reachable now. A new app needs one harness file and a small adapter. Works on macOS, Windows and Linux.
 
-**Modifies**: starts or stops quick tunnels; saves the Orca pairing link in an owner-only file under `~/.projectops/remote-link/`
+**Modifies**: starts or stops quick tunnels; may download `cloudflared` and create an Orca pairing; saves the pairing code in an owner-only file under `~/.projectops/work/remote-link/`
 **Returns**: one link (it is a key to your computer, so it is sent only to you in the chat)
 
 **When to use it**

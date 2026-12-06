@@ -18,7 +18,7 @@ Reply in the user's language. If the user names no app, run `apps` and use the o
 
 | App | Connection | Needs | Harness |
 |---|---|---|---|
-| `orca` | tunnel: cloudflared quick tunnel (`*.trycloudflare.com`) + the user's saved pairing link | `cloudflared` installed; no Cloudflare account | `harness/orca.md` |
+| `orca` | tunnel: cloudflared quick tunnel (`*.trycloudflare.com`) + a pairing code from `orca pair`, rewritten for the tunnel | Orca desktop running; cloudflared (installed by `open` when missing); no Cloudflare account | `harness/orca.md` |
 | `paseo` | relay: the Paseo CLI makes a fresh `https://app.paseo.sh/#offer=...` link; no tunnel, nothing saved | Paseo desktop running, relay on | `harness/paseo.md` |
 
 Each app has a harness with its facts (port, CLI location, link shape, what to do when it is not running).
@@ -26,7 +26,7 @@ A local copy `~/.projectops/work/remote-link/harness/<app>.md` wins over the bun
 which file is in effect). If a fact there turns out wrong, fix the local copy and add a line to its change log.
 
 **Adding an app:** write `harness/<app>.md` and `scripts/remote_apps/<app>.py` (`NAME`, `CONNECTION`, `inspect()`;
-relay apps add `fresh_link()`), then register it in `scripts/remote_apps/__init__.py`.
+relay apps add `fresh_link()`; tunnel apps may add `tunnel_link(host, should_pair_again)` to build their own link), then register it in `scripts/remote_apps/__init__.py`.
 
 ## Calling the CLI
 
@@ -40,10 +40,10 @@ Output is JSON (`ok`, `code`, `summary`, `next`).
 | `status` | Quick tunnels running on this machine, which one this skill manages, whether it answers |
 | `ports --process NAME` | TCP ports a process (name contains NAME) listens on: macOS, Windows, Linux |
 | `local --port N [--path P]` | Status code and `<title>` of a local page (use it instead of curl, so it works the same on Windows) |
-| `open --port N [--path P] [--fresh]` | Reuse the live tunnel for the port, or stop stale ones for that port and start a new detached one. Waits until it answers |
+| `open --port N [--path P] [--fresh]` | Reuse the live tunnel for the port, or stop stale ones for that port and start a new detached one. Waits until it answers. Without cloudflared it first downloads the official release binary into `~/.projectops/work/remote-link/bin/` (no admin rights; `installed_cloudflared` in the reply) |
 | `stop --port N` · `stop --all` | Stop quick tunnels |
-| `link save --app orca` | Save the link in `TUNNEL_LINK` (owner-only file under `~/.projectops/work/remote-link/`). Tunnel apps only |
-| `link get --app orca --url URL` | Tunnel apps: the saved link with every tunnel host switched to URL |
+| `link save --app orca` | Save the pairing code or link in `TUNNEL_LINK` (owner-only file under `~/.projectops/work/remote-link/`). Tunnel apps only |
+| `link get --app orca --url URL [--pair-again]` | Orca: the web link for that tunnel, built from the saved pairing code; with none saved (or `--pair-again`) it makes one with `orca pair` and saves it |
 | `link get --app paseo [--enable-relay]` | Relay apps: a fresh pairing link from the app's CLI. `--enable-relay` only after the user agreed |
 
 ## Flow: Orca (tunnel)
@@ -51,11 +51,13 @@ Output is JSON (`ok`, `code`, `summary`, `next`).
 1. Read the harness. Check the port it names with `local`; if it is not Orca Web, use `ports` and the harness "not running" steps.
 2. `open --port <port> --path web-index.html` → `url`. A reused tunnel is normal and fast. Write `--path` without the
    leading slash: Git Bash on Windows rewrites `/page` into a file path (the CLI restores it when it can).
-3. `link get --app orca --url <url>` → `link`. Send the user only that link.
-4. `no_saved_link` or `host_not_found`: ask the user once for a fresh pairing link from Orca desktop, then
-   `TUNNEL_LINK='<link>' ... link save --app orca` and repeat step 3. On `host_not_found`, also note in the harness that
-   the link format changed.
-5. `local_dns_ready: false` only means this computer's resolver has not seen the new name yet. Other devices are fine; do not retry for that.
+3. `link get --app orca --url <url>` → `link`. Send the user only that link. The first time it pairs through the Orca
+   CLI by itself (`source: orca_cli`); later calls reuse that pairing (`source: saved`).
+4. The user says the link is refused (they removed the device in Orca): `link get ... --pair-again`.
+5. `no_saved_link` or `pair_failed` (no Orca CLI, or it gave no code): ask the user once for a pairing code by hand
+   (harness "Getting a pairing code by hand"), then `TUNNEL_LINK='<code>' ... link save --app orca` and repeat step 3.
+   `host_not_found`: try `--pair-again` first, then the same, and note in the harness that the link format changed.
+6. `local_dns_ready: false` only means this computer's resolver has not seen the new name yet. Other devices are fine; do not retry for that.
 
 ## Flow: Paseo (relay)
 
@@ -78,12 +80,13 @@ Output is JSON (`ok`, `code`, `summary`, `next`).
 
 | `code` | Do |
 |---|---|
-| `tool_missing` | Orca: install cloudflared (`next` has the command). Paseo: the CLI was not found, see the harness |
+| `tool_missing` | Orca: cloudflared is missing and its download failed; `next` has the manual ways (winget waits on an admin prompt, so only with the user at the screen). Paseo: the CLI was not found, see the harness |
 | `local_not_listening` | Orca Web is not on that port: follow the harness |
+| `rate_limited` | Cloudflare refused a new quick tunnel (HTTP 429). Wait a few minutes, then `open` once more; never retry in a loop |
 | `no_tunnel_url` · `not_answering` | Read the log path in the reply; retry `open` once |
-| `no_saved_link` · `host_not_found` | Ask for a fresh Orca pairing link (Orca step 4) |
+| `no_saved_link` · `host_not_found` | Orca steps 4 and 5 |
 | `url_required` | Tunnel app without `--url`: run `open` first |
 | `relay_off` | Ask the user before `--enable-relay` (Paseo step 3) |
 | `app_not_running` | Start the app as the harness says, then `apps` again |
-| `pair_failed` | The app's CLI gave no link: read `stderr` and the harness; the output shape may have changed |
+| `pair_failed` | The app's CLI gave no link: read `summary` (or `stderr`) and the harness; the output shape may have changed. Orca: step 5 |
 | `not_needed` | Relay apps have nothing to save; use `link get` |

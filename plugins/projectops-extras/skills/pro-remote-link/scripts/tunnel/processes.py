@@ -29,10 +29,6 @@ def _run(command: list[str], timeout: int = 15) -> str:
     return completed.stdout or ""
 
 
-def cloudflared_path() -> str | None:
-    return shutil.which("cloudflared")
-
-
 def _process_rows() -> list[tuple[int, str]]:
     """List of (pid, command line). Empty list on failure"""
     if IS_WINDOWS:

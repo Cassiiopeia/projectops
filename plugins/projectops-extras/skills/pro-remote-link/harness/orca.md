@@ -4,7 +4,8 @@
 > write it into the local copy `~/.projectops/work/remote-link/harness/orca.md` (create it from this file), add a line under
 > "Change log", and tell the user. The local copy wins over this file.
 
-Last checked: Orca 1.4.253 on macOS, 2026-11-11. Windows and Linux lines marked "not checked yet" are best guesses.
+Last checked: Orca 1.4.253 on macOS, 2026-11-11; Orca 1.4.292 on Windows 11, 2026-12-06. Lines marked "not checked yet"
+are best guesses.
 
 ## Where Orca Web listens
 
@@ -19,7 +20,8 @@ Last checked: Orca 1.4.253 on macOS, 2026-11-11. Windows and Linux lines marked 
 ## If Orca is not running
 
 - macOS: `open -a Orca`.
-- Windows (PowerShell, not checked yet): `Start-Process "$env:LOCALAPPDATA\Programs\Orca\Orca.exe"`;
+- Any OS with the Orca CLI (see "Where the CLI is"): `orca open` starts Orca and waits until it answers.
+- Windows (PowerShell, checked on 1.4.292): `Start-Process "$env:LOCALAPPDATA\Programs\Orca\Orca.exe"`;
   if that path is missing, find `Orca.exe` under `$env:LOCALAPPDATA\Programs` or the Start menu shortcut.
 - Linux (not checked yet): start the `orca` desktop entry or AppImage the user installed.
 - Wait up to 30 seconds and check again. Still nothing: tell the user Orca desktop is not running on that computer and stop.
@@ -28,22 +30,46 @@ Last checked: Orca 1.4.253 on macOS, 2026-11-11. Windows and Linux lines marked 
 ## The link the user opens
 
 - Shape: `https://<tunnel>/web-index.html#pairing=<percent-encoded orca://pair?code=...>`
-- The `code` is base64 of a JSON object. Its `endpoint` is `wss://<tunnel host>`; the rest
-  (`deviceToken`, `pairedDeviceId`, `publicKeyB64`, `hostDescriptor`) binds the browser to this Mac.
-- Only the tunnel host changes between tunnels. `link get` swaps every `*.trycloudflare.com` inside the link,
-  including inside the base64 JSON, without knowing the field names.
-- The page to check through the tunnel: `/web-index.html`.
+- The `code` is base64 of a JSON object (`v`, `endpoint`, `deviceToken`, `publicKeyB64`, `pairedDeviceId`, `scope`;
+  older codes also had `hostDescriptor`). The rest binds the browser to this computer.
+- `link get` builds this link itself (`scripts/remote_apps/orca.py`): it takes the pairing code (bare or inside an
+  earlier web link), sets `endpoint` to `wss://<tunnel host>` whatever address it had, and wraps it as above.
+  Through the tunnel the browser dials the tunnel host over TLS on 443, so a LAN address such as `ws://192.168.x.x:6768`
+  or `ws://<host>:6768` never works from outside.
+- If the code cannot be decoded, `link get` falls back to swapping every `*.trycloudflare.com` inside the saved link.
+- The page to check through the tunnel: `/web-index.html`. The WebSocket upgrade on `/` answers 101 through the tunnel.
 
-## Getting a fresh pairing link
+## Where the CLI is
 
-- In Orca desktop the user creates a link for a browser or phone (the mobile / web pairing entry in the sidebar).
-  The user pastes it in chat. Save it with `link save --app orca` (the link goes in `TUNNEL_LINK`, never on the command line).
-- A saved link keeps working while that paired device is still listed in Orca. Paired device ids are in
-  `orca-devices.json` in Orca's app data folder: macOS `~/Library/Application Support/orca/`,
-  Windows `%APPDATA%\orca\` (not checked yet), Linux `~/.config/orca/` (not checked yet).
-  If the user removed the device in Orca, the old link is refused and a fresh one is needed.
+- PATH (`orca`), or inside the app: Windows `%LOCALAPPDATA%\Programs\Orca\resources\bin\orca.exe` (checked on 1.4.292),
+  macOS `/Applications/Orca.app/Contents/Resources/bin/orca` (not checked yet), Linux `/opt/Orca/resources/bin/orca`
+  (not checked yet). On Linux `orca` on PATH is usually the GNOME screen reader, so the adapter does not use PATH there.
+- Another folder: set `PROJECTOPS_ORCA_CLI` to the full path.
+
+## Getting a pairing code
+
+- Automatic: with no saved pairing (or `link get --pair-again`), `link get` runs
+  `orca pair --mobile --address <tunnel host> --json` against the running Orca and saves `result.pairingUrl`
+  (`orca://pair?code=...`, endpoint `ws://<host>:6768`, rewritten as above). Orca reuses an unused offer until
+  `--rotate`; nothing restarts and paired devices stay connected. `orca pair devices` lists paired devices and
+  `orca pair revoke <id>` removes one.
+- A saved code keeps working while that paired device is still listed in Orca. If the user removed the device,
+  the old link is refused: run `link get --pair-again`.
+
+## Getting a pairing code by hand
+
+Only when the CLI is missing or `orca pair` fails (`no_saved_link`, `pair_failed`):
+
+- Windows (checked on 1.4.292): Orca desktop > Orca Mobile > "Pair another device" > "Copy pairing code" copies
+  `orca://pair?code=...` with a LAN endpoint. Those two buttons are not in the UI Automation tree; when driving the
+  screen, click them by position.
+- macOS: the mobile / web pairing entry in the sidebar gives a link for a browser or phone.
+- The user pastes it in chat. Save it with `TUNNEL_LINK='<code or link>' ... link save --app orca` (never on the
+  command line). Either form works; `link get` rewrites the endpoint.
 
 ## Change log
 
 - 2026-11-11: first version.
 - 2026-11-15: skill renamed to pro-remote-link (CLI `remote_link_cli.py`); the local copy lives at `~/.projectops/work/remote-link/harness/orca.md`.
+- 2026-12-06: checked on Windows (Orca 1.4.292). `link get` makes the pairing code with `orca pair` and rewrites its
+  endpoint to the tunnel host; the desktop "Copy pairing code" (LAN endpoint) also works. Added the CLI location.
