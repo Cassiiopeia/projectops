@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional, Union
@@ -23,6 +24,8 @@ CHILD_KINDS = (KIND_SUBAGENT, KIND_SESSION, KIND_JOB)
 DEFAULT_AGENT_KIND = KIND_SESSION
 # Entry keys only the reaper sets, cleared when the agent claims or registers again
 REAPER_MARK_KEYS = ("ended_at", "stop_requested_at")
+# Role names go into shell lines of briefs and messages: letters, digits, - and _ only
+ROLE_NAME_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 # Agent fields a caller may give when binding or registering (the rest are set here)
 DETAIL_KEYS = ("role", "runtime", "profile")
 
@@ -62,7 +65,7 @@ def set_role(run: Path, role: str, agent_id: str, runtime: Optional[str], profil
     """Name an agent as holder of a role > the previous holder moves to roles.<role>.history and loses the role
     Same agent again only updates its runtime, profile and (when given) session
     """
-    refusal = (_text_refusal("bad_role", role) or _text_refusal("bad_agent_id", agent_id)
+    refusal = (role_name_refusal(role) or _text_refusal("bad_agent_id", agent_id)
                or _optional_text_refusal(session_id, "bad_session") or _details_refusal(runtime=runtime, profile=profile))
     if refusal:
         return refusal
@@ -236,6 +239,32 @@ def children_of(run: Path, agent_id: str) -> list:
     return _read_roster(run, collect)
 
 
+# Agent lease (each returns False when nothing had to change; the file is not written then)
+
+def refresh_agent_lease(run: Path, agent_id: str, lease_until: str) -> bool:
+    """heartbeat: the lease an agent registered with moves to lease_until (False: unknown agent, no lease, or ended)"""
+    def refresh(roles: dict, agents: dict) -> bool:
+        entry = agents.get(agent_id)
+        if entry is None or not entry.get("lease_until") or entry.get("ended_at"):
+            return False
+        entry["lease_until"] = lease_until
+        return True
+
+    return _change_roster(run, refresh)
+
+
+def end_agent_lease(run: Path, agent_id: str) -> bool:
+    """The agent's work is handed in: its lease is cleared, so the reaper stops asking about it (False: unknown agent, no lease)"""
+    def end(roles: dict, agents: dict) -> bool:
+        entry = agents.get(agent_id)
+        if entry is None or not entry.get("lease_until"):
+            return False
+        entry["lease_until"] = None
+        return True
+
+    return _change_roster(run, end)
+
+
 # Changes by the reaper (each returns False when nothing had to change; the file is not written then)
 
 def renew_agent_lease(run: Path, agent_id: str, lease_until: str) -> bool:
@@ -387,6 +416,12 @@ def _ref_of(agent_id: str, entry: dict) -> AgentRef:
 
 
 # Checks on caller values
+
+def role_name_refusal(role) -> Optional[Refusal]:
+    """bad_role unless the role name matches ROLE_NAME_PATTERN"""
+    is_valid = isinstance(role, str) and ROLE_NAME_PATTERN.fullmatch(role) is not None
+    return None if is_valid else Refusal("bad_role", {"role": str(role)[:60]})
+
 
 def _text_refusal(code: str, value) -> Optional[Refusal]:
     return None if isinstance(value, str) and value.strip() else Refusal(code)

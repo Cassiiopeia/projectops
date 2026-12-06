@@ -6,7 +6,8 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import ledger
+from . import ledger, roster
+from .leases import lease_end_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
 from .text_input import text_or_file
@@ -41,8 +42,8 @@ def cmd_claim(args) -> dict:
         # The claim stands even when its checkpoint folder could not be made: that is a warning, not a refusal
         problem = outcome.pop(ledger.CHECKPOINT_PROBLEM_KEY, None) if isinstance(outcome, dict) else None
         answer = _task_answer(context, outcome, "ledger.claimed",
-                              "work on it; orchestra_cli.py heartbeat {task_id} --agent <id> at each step, "
-                              "then report {task_id} --summary <text> --agent <id>")
+                              "work on it; orchestra_cli.py heartbeat {task_id} --agent-id <id> at each step, "
+                              "then report {task_id} --summary-file <file> --agent-id <id>")
         if problem:
             answer["warnings"] = [context.texts.text("ledger.checkpoint_failed", task_id=args.task_id, problem=problem)]
         return answer
@@ -52,9 +53,13 @@ def cmd_claim(args) -> dict:
 
 def cmd_heartbeat(args) -> dict:
     def execute(context: RunContext) -> dict:
-        outcome = ledger.heartbeat(context.run, args.task_id, context.lease_minutes(args.lease_minutes), args.agent_id)
+        lease_minutes = context.lease_minutes(args.lease_minutes)
+        outcome = ledger.heartbeat(context.run, args.task_id, lease_minutes, args.agent_id)
+        if not isinstance(outcome, ledger.Refusal) and outcome.get("agent_id"):
+            # The agent's own roster lease (agent register) lives as long as its task lease
+            roster.refresh_agent_lease(context.run, outcome["agent_id"], lease_end_text(lease_minutes))
         return _task_answer(context, outcome, "ledger.heartbeat",
-                            "orchestra_cli.py report {task_id} --summary <text> --agent <id> when done")
+                            "orchestra_cli.py report {task_id} --summary-file <file> --agent-id <id> when done")
 
     return in_run(args, execute)
 
@@ -65,6 +70,7 @@ def cmd_report(args) -> dict:
         if isinstance(summary, Refusal):
             return refusal_answer(context, summary)
         outcome = ledger.report(context.run, args.task_id, summary, args.path or [], args.agent_id)
+        _end_idle_agent_lease(context, outcome)
         return _task_answer(context, outcome, "ledger.reported",
                             "lead: review it, then orchestra_cli.py verify {task_id} (or fail {task_id} --reason <text>)")
 
@@ -74,6 +80,7 @@ def cmd_report(args) -> dict:
 def cmd_verify(args) -> dict:
     def execute(context: RunContext) -> dict:
         outcome = ledger.verify(context.run, args.task_id)
+        _end_idle_agent_lease(context, outcome)
         return _task_answer(context, outcome, "ledger.verified", "orchestra_cli.py status")
 
     return in_run(args, execute)
@@ -88,6 +95,7 @@ def cmd_fail(args) -> dict:
         advice = ledger.fail(context.run, args.task_id, reason, context.retry_policy(), args.agent_id)
         if isinstance(advice, ledger.Refusal):
             return refusal_answer(context, advice)
+        _end_idle_agent_lease(context, ledger.get_task(context.run, args.task_id))
         action = advice["action"]
         return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
                 "task_id": args.task_id, "status": ledger.STATUS_FAILED, "action": action,
@@ -96,6 +104,21 @@ def cmd_fail(args) -> dict:
                 "next": FAIL_NEXT_STEPS[action]}
 
     return in_run(args, execute)
+
+
+# Agent lease
+
+def _end_idle_agent_lease(context: RunContext, outcome) -> None:
+    """After report, verify or fail: the task's agent holds no other claimed or running task > its roster lease ends
+    So the reaper never asks about a worker that finished and sits idle (runs after the ledger lock is released)
+    """
+    if isinstance(outcome, ledger.Refusal) or not outcome.get("agent_id"):
+        return
+    agent_id = outcome["agent_id"]
+    holds_active_task = any(task.get("agent_id") == agent_id and task["status"] in ledger.ACTIVE_STATUSES
+                            for task in ledger.list_tasks(context.run))
+    if not holds_active_task:
+        roster.end_agent_lease(context.run, agent_id)
 
 
 # Answers
@@ -119,7 +142,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     lease_help = "how long the lease holds without a heartbeat (default: the lease_minutes setting)"
     # Caller check for the commands a worker sends after claiming (dest agent_id, like claim's --agent-id)
     agent_option = argparse.ArgumentParser(add_help=False)
-    agent_option.add_argument("--agent", "--agent-id", dest="agent_id",
+    agent_option.add_argument("--agent-id", "--agent", dest="agent_id",
                               help="agent id the task was claimed with; another agent is refused (not_owner)")
 
     add = commands_parser.add_parser("add", parents=[common, run_option], help="add a task to the run")

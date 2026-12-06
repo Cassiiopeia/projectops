@@ -21,6 +21,8 @@ STATUS_ANSWERED = "answered"
 DECISION_ID_PATTERN = re.compile(r"d(\d+)")
 # Section title in decisions.md for a decision that belongs to no task
 NO_TASK_LABEL = "run"
+# Indent of a value's continuation lines: a heading allows at most 3 spaces before its #, so 4 never makes one
+CONTINUATION_INDENT = "    "
 MARKDOWN_HEADER = (
     "# Decisions\n\n"
     "Questions for the user, oldest first. Generated from decisions.json on every change: do not edit by hand.\n"
@@ -119,10 +121,10 @@ def _render_entry(entry: dict) -> str:
 
 
 def _indented(text) -> str:
-    """Continuation lines are indented so text from a caller can never start a heading of its own
+    """Continuation lines are indented, so text from a caller can never start a heading of its own
     Splits like str.splitlines: a lone carriage return, CRLF, U+2028 and the other separators break a line as well as a line feed
     """
-    return "\n  ".join(str(text or "").strip().splitlines())
+    return f"\n{CONTINUATION_INDENT}".join(str(text or "").strip().splitlines())
 
 
 # File access under the lock

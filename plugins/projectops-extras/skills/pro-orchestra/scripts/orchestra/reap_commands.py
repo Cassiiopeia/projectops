@@ -76,7 +76,7 @@ def _next_step_after(results: list, counts: dict) -> str:
     interrupted = [row for row in results if row["action"] == reaper.ACTION_INTERRUPTED]
     stopped_ids = [row["task_id"] for row in interrupted if row["retry_action"] == ledger.ACTION_STOP_AND_ASK]
     if len(interrupted) > len(stopped_ids):
-        steps.append("start a new worker for each other interrupted task (orchestra_cli.py dispatch <task>): its brief carries the resume record")
+        steps.append("start a new worker for each other interrupted task (orchestra_cli.py dispatch <task id>): its brief carries the resume record")
     if stopped_ids:
         steps.append(f"ask the user about {', '.join(stopped_ids)} (orchestra_cli.py decide add --task <id>): workers were lost "
                      "so often that the retry cap is reached, and the task is not claimable until the user decides")

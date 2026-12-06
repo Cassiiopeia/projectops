@@ -12,7 +12,8 @@ Rules the CLI enforces and rules you apply. Settings named here are in `config.m
 <OS temp>/orchestra/                      worker briefs (drafts)
 ```
 
-`<project>` is the repo key (`owner-repo`, else the folder name). Every write takes a file lock and replaces the file
+`<project>` is the repo key (`owner-repo`, else the folder name; a linked worktree counts as its main repo). `--run <id>`
+finds a run from any folder, since run ids are unique across projects. Every write takes a file lock and replaces the file
 atomically, so several sessions can call the CLI at once. Never edit these files by hand; `status` shows the live state.
 
 Task statuses: `todo` > `claimed` > `running` > `reported` > `verified`; also `failed`, `interrupted`, `cancelled`.
@@ -43,14 +44,15 @@ message, counts it, logs one line (first 200 characters) and returns the runtime
 ## Worker preamble
 
 `dispatch` writes the brief to the OS temp folder and passes it as the worker's prompt. The preamble is 13 lines (the cap is
-15); `ORCH` is the quoted Python and `orchestra_cli.py` path, `<…>` is filled by dispatch:
+15); `ORCH` is the quoted Python and `orchestra_cli.py` path, `<…>` is filled by dispatch, and every value is shell-quoted
+(role names are letters, digits, `-` and `_` only):
 
 ```text
 Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root> (a worktree of it is fine). ORCH below stands for: <python> <orchestra_cli.py>
 1. First command, before anything else: ORCH claim <task> --run <run> --role <role> --agent-id "$PASEO_AGENT_ID" --session "$CLAUDE_CODE_SESSION_ID" --runtime <runtime> --profile <profile> --model <model>
-2. At every step: ORCH heartbeat <task> --run <run> --agent "$PASEO_AGENT_ID" (renews your lease).
-3. When done, write the summary (up to 10 lines) to a file and run: ORCH report <task> --run <run> --agent "$PASEO_AGENT_ID" --summary-file <file> --path <result file>
-4. If you cannot finish, write the reason to a file and run: ORCH fail <task> --run <run> --agent "$PASEO_AGENT_ID" --reason-file <file>
+2. At every step: ORCH heartbeat <task> --run <run> --agent-id "$PASEO_AGENT_ID" (renews your lease).
+3. When done, write the summary (up to 10 lines) to a file and run: ORCH report <task> --run <run> --agent-id "$PASEO_AGENT_ID" --summary-file <file> --path <result file>
+4. If you cannot finish, write the reason to a file and run: ORCH fail <task> --run <run> --agent-id "$PASEO_AGENT_ID" --reason-file <file>
 5. Your reply is up to 10 lines plus file paths; anything larger goes into a file, never into the reply.
 6. Touch only the task's scope: <scope>. Start no separate agent session; in-process sub-agents are fine.
 7. Devices (emulator, simulator, browser) only through pro-launch leases.
@@ -99,16 +101,19 @@ migration, workflow). Anything else goes to a `review` task on another model or 
 `fail` appends the reason, counts an attempt and answers with the advice: 1st failure `retry_same`; from
 `retry.other_model_after_failures` (2) `retry_other_model`; from `retry.stop_after_failures` (3) `stop_and_ask`: claim and
 dispatch refuse the task (`retries_exhausted`), so ask the user (`decide add --task tN` with the failure summaries) and,
-once they answer, add a new task for the changed approach. A lost worker counts as an attempt too. The next worker's
-brief carries the last two failure reasons.
+once they answer, add a new task for the changed approach (there is no reset). A lost worker counts as an attempt too. The next
+worker's brief carries the last two failure reasons. For `retry_other_model`, `dispatch tN` has no model override yet: edit the
+model in the returned `call.input` before you make the call.
 
 ## Leases, reaping and checkpoints
 
-- A claim and a registered session carry `lease_until` (`lease_minutes`, 15); `heartbeat` renews it. Sub-agents and
-  background jobs recorded by the hook carry no lease: they end with their parent.
+- A claim and a registered session carry `lease_until` (`lease_minutes`, 15); `heartbeat` renews both. `report`, `verify`
+  and `fail` end the agent's own lease once it holds no other claimed or running task, so a finished worker is never reaped.
+  Sub-agents and background jobs recorded by the hook carry no lease: they end with their parent.
 - `reap` is two-phase. No answers: it lists each expired agent with its runtime's status call and changes nothing. You make the
   calls and run `reap --observed-file F` with `{"<agent id>": "alive" | "gone"}`. `alive` renews the lease; `gone` marks its
-  tasks `interrupted` with a resume record (transcript, worktree, `git diff` reference, checkpoint folder) so the next worker
+  tasks `interrupted` with a resume record (transcript, found by its session id when none was recorded; worktree, `git diff`
+  reference, checkpoint folder) so the next worker
   continues instead of restarting. Live children of a gone parent are adopted by the lead or stopped (`reap.orphans`: `adopt` | `stop`).
 - Jobs with several items save each result under `checkpoints/<task-id>/` and resume from the last saved item.
 
@@ -132,8 +137,9 @@ session on its own profile the same way (`refresh`), instead of compacting.
 | `manual_handoff` | No runtime here can open a session: tell the user to open one on `successor` and give it `message`; the run waits |
 | `save_and_wait` | Start no new worker, let workers reach a checkpoint, run `wait_command` in the background, then `lead check` again |
 
+The successor's `message` names the repo folder to work in and passes `--run` to every command, so it works from any folder.
 The successor runs `lead take` first: it updates the roster, prints the handoff and the fixed notice for the user, which it
 tells the user before anything else: `The lead is now <session> (<profile>).` Sends nothing back to the old lead.
-`status` from any session shows the current lead. If `lead check` cannot run (usage-guard down) while dispatch is paused,
+`status` (or `status --run <run>` from another folder) shows the current lead. If `lead check` cannot run (usage-guard down) while dispatch is paused,
 `lead resume` ends the pause (the lead any time, anyone after the recorded wait time). `lead take --force` takes over when
 the lead is gone.

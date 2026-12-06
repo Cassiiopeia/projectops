@@ -38,7 +38,8 @@ def _compare_refusal(context: RunContext, compare_run_id: str) -> Optional[Refus
 
 def _one_run_answer(context: RunContext, figures: dict) -> dict:
     texts = context.texts
-    run_figures = metrics_tables.run_figures(figures)
+    # A figure that is not known (no transcript, or no turn to divide by) reads as - in the sentence
+    run_figures = {name: _text_of(value) for name, value in metrics_tables.run_figures(figures).items()}
     lines = [texts.text("metrics.summary", run_id=context.run_id, **run_figures)]
     if figures["lead_turns"] is not None:
         lines.append(texts.text("metrics.lead_usage", **run_figures))

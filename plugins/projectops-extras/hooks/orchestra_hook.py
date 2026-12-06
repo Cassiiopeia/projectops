@@ -57,17 +57,14 @@ def build_response(payload: dict) -> dict | None:
     if scripts is None:
         return None
     sys.path.insert(0, str(scripts))
-    from orchestra import project, roster, store  # noqa: E402 - path set above
+    from orchestra import project  # noqa: E402 - path set above
 
-    # Current run of this project > calling agent
+    # Current run of this project binding the session, else another project's current run that binds it
     project_info = project.detect(Path(str(payload.get("cwd") or os.getcwd())))
-    run_id = store.current_run_id(project_info.key)
-    if run_id is None:
+    bound = find_bound_run(project_info, session_id)
+    if bound is None:
         return None
-    run = store.run_dir(project_info.key, run_id)
-    caller = roster.resolve_session(run, session_id, LOCK_TIMEOUT_SECONDS)
-    if caller is None:
-        return None
+    project_info, run, caller = bound
     # A sub-agent's call carries its parent's session id: agent_id, when the input has it, marks the call as made inside a
     # sub-agent; without it a sub-agent is indistinguishable from its session's agent (agent_type is not used: a lead
     # started with --agent may carry it)
@@ -81,6 +78,47 @@ def build_response(payload: dict) -> dict | None:
     # Recorded before the call runs: a call denied later by another hook leaves a child that never started (accepted)
     record_child_in_roster(run, caller.agent_id, subagent_id, payload, tool_input)
     return None
+
+
+def find_bound_run(project_info, session_id: str):
+    """(project, run, caller) of the current run whose roster binds the session, or None
+    The working folder's project first (the usual case); a worker started outside the repo is found in another project's run
+    """
+    from orchestra import roster, store
+
+    cwd_run = current_run_of(project_info.key)
+    caller = roster.resolve_session(cwd_run, session_id, LOCK_TIMEOUT_SECONDS) if cwd_run else None
+    if caller is not None:
+        return project_info, cwd_run, caller
+    for project_key in store.project_keys_with_current_run():
+        if project_key == project_info.key:
+            continue
+        # A busy or broken run of another project is skipped, not waited for
+        try:
+            run = current_run_of(project_key)
+            caller = roster.resolve_session(run, session_id, LOCK_TIMEOUT_SECONDS) if run else None
+        except (store.LockTimeoutError, store.StoreError, OSError, ValueError):
+            continue
+        if caller is not None:
+            return project_info_of(project_key, run, project_info), run, caller
+    return None
+
+
+def current_run_of(project_key: str) -> Path | None:
+    from orchestra import store
+
+    run_id = store.current_run_id(project_key)
+    return store.run_dir(project_key, run_id) if run_id else None
+
+
+def project_info_of(project_key: str, run: Path, fallback):
+    """The run's project from the root its run.json records (its version.yml decides allow_worker_sessions); no root: no version.yml"""
+    from orchestra import project, store
+
+    recorded_root = store.root_of(run)
+    detected = project.detect(recorded_root) if recorded_root else None
+    return project.ProjectInfo(key=project_key, root=detected.root if detected else fallback.root,
+                               version_yml=detected.version_yml if detected else None)
 
 
 def deny_worker_session(project_info) -> dict | None:

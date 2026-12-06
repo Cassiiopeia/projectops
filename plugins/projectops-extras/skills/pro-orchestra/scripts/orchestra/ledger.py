@@ -110,8 +110,9 @@ def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[s
     Exactly one of several simultaneous claims wins; the others see already_claimed
     session_id, when given, is bound to the worker in the roster; a refused binding leaves the task untouched
     """
-    if not is_valid_lease_minutes(lease_minutes):
-        return bad_lease_refusal(lease_minutes)
+    refusal = roster.role_name_refusal(role) or (None if is_valid_lease_minutes(lease_minutes) else bad_lease_refusal(lease_minutes))
+    if refusal:
+        return refusal
 
     checkpoint_problems: list = []
 

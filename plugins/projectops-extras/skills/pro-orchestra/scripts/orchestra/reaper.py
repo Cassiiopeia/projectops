@@ -17,6 +17,7 @@ from .brief import one_line
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes, lease_end_text
 from .ledger import DEFAULT_RETRY_POLICY, RetryPolicy
 from .refusal import Refusal
+from .session_transcript import find_transcript
 
 ACTION_INTERRUPTED = "interrupted"
 ACTION_RENEWED = "renewed"
@@ -119,10 +120,11 @@ def count_actions(results: list) -> dict:
 
 
 def resume_record(task: dict, agent: Optional[roster.AgentRef]) -> dict:
-    """Where the next worker continues: the lost worker's transcript and worktree (null when unknown),
-    the diff of its work against the base commit (a string for that worker to run, never run here), its checkpoint folder
+    """Where the next worker continues: the lost worker's transcript (recorded, else found by its session id) and worktree
+    (null when unknown), the diff of its work against the base commit (a string for that worker to run, never run here), its checkpoint folder
     """
-    return {"transcript": agent.transcript if agent else None,
+    transcript = (agent.transcript or find_transcript(agent.session_id, agent.profile)) if agent else None
+    return {"transcript": transcript,
             "worktree": _text_or_none(task.get("worktree")) or (agent.worktree if agent else None),
             "diff_ref": f"git diff {_diff_base_of(task)}",
             "checkpoint": checkpoint_reference(task["id"])}

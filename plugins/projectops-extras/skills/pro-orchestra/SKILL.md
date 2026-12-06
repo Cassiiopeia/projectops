@@ -47,7 +47,7 @@ resolved id. `runtimes.paseo.models` and `runtimes.paseo.mode` are optional over
      `manual_handoff`, `save_and_wait`) as `references/protocol.md` §Lead handoff says.
    - `reap`: make each status call it lists, then `reap --observed-file <file>` with the answers (`alive` or `gone`).
    - `route --kind K --estimate small|large [--long] [--needs-other-account]`: `inline` means do it yourself with a few
-     short commands; otherwise `dispatch --task tN` and make the returned `call`. The worker claims the task itself.
+     short commands; otherwise `dispatch tN` and make the returned `call`. The worker claims the task itself.
      A `gated` answer (memory, review backlog, handover) says what to do first in `next`.
    - Reports: see "Review" below, then `verify tN` or `fail tN --reason-file <file>`.
    - Questions only the user can settle: `decide add`, relay, `decide answer`.
@@ -65,20 +65,25 @@ riskier: `add --kind review` and dispatch it, on another model or provider than 
 ### Failures
 
 `fail` returns `retry_same` (1st failure), `retry_other_model` (2nd) or `stop_and_ask` (3rd). For `retry_other_model`,
-make the dispatch call with another model of the same tier or the next tier up that `pro-usage-guard pick` allows.
+make the dispatch call with another model of the same tier or the next tier up that `pro-usage-guard pick` allows:
+`dispatch` has no model override yet, so edit the model in the returned `call.input` before you make the call.
 For `stop_and_ask`, `decide add --task tN` with the failure summaries.
 
 ### Workers and children
 
-- The brief `dispatch` writes (preamble in `references/protocol.md`) makes the worker run `claim <task> --role worker
-  --agent-id <id> --session <id>`, `heartbeat` at each step and `report` (or `fail`) with `--summary-file` / `--reason-file`.
+- The brief `dispatch` writes (preamble in `references/protocol.md`) makes the worker run `claim <task> --run <run> --role worker
+  --agent-id <id> --session <id>`, `heartbeat` at each step and `report` (or `fail`) with `--agent-id`, `--summary-file` / `--reason-file`.
+  Every command takes `--run`, which finds the run from any folder (a worktree, or a session started elsewhere).
+- Role names are letters, digits, `-` and `_` only (`bad_role` otherwise).
+- `heartbeat` also renews the lease the worker registered with; `report`, `verify` and `fail` end it once the agent holds no
+  other claimed or running task, so `reap` never asks about a finished, idle worker.
 - A worker in a worktree records it with `agent register --worktree <path>` (line 12 of its preamble), so a takeover starts there.
 - You record an in-process sub-agent's id: `agent register --parent <your agent id> --id <agent id dispatch gave>
   --kind subagent --runtime-ref <id the Agent tool returned>`, so `send` and `reap` reach it.
 - Every message between sessions goes through `send` (kind and reply rules in the protocol); never send a bare acknowledgement.
 - The lineage hook (`hooks/orchestra_hook.py`, projectops-extras) records `Agent` children and background `Bash` jobs under
   the session that made them and denies `mcp__paseo__create_agent` from workers unless `allow_worker_sessions` is on.
-  It stays silent when no run is current.
+  It finds the worker's run from any working folder and stays silent when no current run binds the session.
 
 ## What you want -> command
 
@@ -88,17 +93,17 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | You want | Command |
 |---|---|
 | Detect runtimes and profiles, ask only what is open, write settings | `setup [--answer id=value ...] [--apply --yes] [--project --yes]` |
-| Every setting with the layer it came from | `effective` |
+| Every setting with the layer it came from | `effective [--run R]` |
 | Start a run and become its lead | `init --goal G --session "$CLAUDE_CODE_SESSION_ID" [--agent-id A] [--runtime R] [--profile P] [--transcript F]` |
-| Current lead, task counts, roles, tasks (works from any session) | `status` |
+| Current lead, task counts, roles, tasks (works from any session) | `status [--run R]` |
 | Add a task | `add --title T --kind K [--scope PATH ...] [--depends-on tN ...]` |
 | Inline or worker, which profile and model, may dispatch start | `route --kind K --estimate small\|large [--long] [--needs-other-account]` |
-| Start a worker: brief, runtime call, route reason | `dispatch --task tN [--runtime R] [--role ROLE] [--long] [--needs-other-account]` |
+| Start a worker: brief, runtime call, route reason | `dispatch tN [--runtime R] [--role ROLE] [--long] [--needs-other-account]` |
 | Worker takes a task | `claim tN --role ROLE --agent-id A --session S [--runtime R] [--profile P] [--model M]` |
-| Renew a lease | `heartbeat tN --agent A` |
-| Hand in a result | `report tN --agent A --summary-file F [--path P ...]` |
+| Renew a lease | `heartbeat tN --agent-id A` |
+| Hand in a result | `report tN --agent-id A --summary-file F [--path P ...]` |
 | Accept a reported task (lead) | `verify tN` |
-| Record a failed attempt and get the retry advice | `fail tN --agent A --reason-file F` |
+| Record a failed attempt and get the retry advice | `fail tN --agent-id A --reason-file F` |
 | Message to another session (returns the call that sends it) | `send --from ROLE --to ROLE --kind order\|report\|question\|answer\|handoff --task tN --text-file F` |
 | Question for the user, their answer, open ones | `decide add --question-file F [--task tN]` / `decide answer dN --text-file F` / `decide list [--all]` |
 | Which agent holds a role, or owns a session | `whois --role lead` / `whois --session S` |
@@ -122,6 +127,13 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 - Never edit `ledger.json`, `roster.json`, `decisions.md` or `handoff.md` by hand.
 - Never let a worker message another worker, or open its own agent session (the hook denies it).
 - Never pass text in double quotes with `$` or backticks in it (`--summary-file`, `--reason-file`, `--text-file`).
+
+## Known limits (phase 2)
+
+- No `cancel` command: a task that is no longer wanted stays in the ledger (fail it, or leave it and `close --force`).
+- No reset after `stop_and_ask`: add a new task for the same work once the user has decided.
+- PowerShell workers need `PASEO_AGENT_ID` and `CLAUDE_CODE_SESSION_ID` set by hand (the brief uses `"$NAME"` references).
+- `lead take` checks and writes in two steps, not atomically: two sessions taking at the same moment can both succeed.
 
 ## References
 

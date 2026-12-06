@@ -1,5 +1,6 @@
 """Run state on disk: project and run folders, current-run pointer, file lock, atomic JSON write
 Layout: work/orchestra/<project>/{current.json, runs/<run-id>/{run,ledger,roster}.json}
+Lock order when one change holds several: messages state > ledger > roster or decisions (never the other way round)
 """
 from __future__ import annotations
 
@@ -31,6 +32,8 @@ CURRENT_FILE_NAME = "current.json"
 RUN_FILE_NAME = "run.json"
 # run.json key close sets: the time the run ended
 CLOSED_AT_KEY = "closed_at"
+# run.json key init sets: the repo folder the run was started in (a --run from another folder finds its project there)
+ROOT_KEY = "root"
 LEDGER_FILE_NAME = "ledger.json"
 ROSTER_FILE_NAME = "roster.json"
 LOCK_FILE_SUFFIX = ".lock"
@@ -113,6 +116,37 @@ def clear_current(key: str, run_id: str) -> bool:
     return True
 
 
+def project_keys_with_run(run_id: str) -> list:
+    """Project keys under work/orchestra that hold runs/<run_id> (run ids are unique, so at most one is expected)"""
+    if not _is_plain_folder_name(run_id):
+        return []
+    try:
+        with os.scandir(work_dir(SKILL_FOLDER_NAME, should_migrate=False)) as entries:
+            return sorted(entry.name for entry in entries
+                          if _is_plain_folder_name(entry.name) and Path(entry.path, RUNS_FOLDER_NAME, run_id).is_dir())
+    except OSError:
+        return []
+
+
+def project_keys_with_current_run() -> list:
+    """Project keys under work/orchestra that have a current.json"""
+    try:
+        with os.scandir(work_dir(SKILL_FOLDER_NAME, should_migrate=False)) as entries:
+            return sorted(entry.name for entry in entries
+                          if _is_plain_folder_name(entry.name) and Path(entry.path, CURRENT_FILE_NAME).is_file())
+    except OSError:
+        return []
+
+
+def root_of(run: Path) -> Optional[Path]:
+    """Repo folder run.json records, when it still exists (runs made before it was recorded have none)"""
+    try:
+        root_text = read_json(Path(run) / RUN_FILE_NAME, {}).get(ROOT_KEY)
+    except StoreError:
+        return None
+    return Path(root_text) if isinstance(root_text, str) and root_text and Path(root_text).is_dir() else None
+
+
 def closed_at_of(run: Path) -> Optional[str]:
     """Time run.json records for a closed run, None for an open one (an unreadable run.json counts as open)"""
     try:
@@ -132,13 +166,16 @@ def new_roster() -> dict:
     return {"roles": {}, "agents": {}}
 
 
-def create_run(key: str, goal: Optional[str]) -> str:
-    """New run folder with run.json, ledger.json and roster.json (current is not moved here); returns the run id"""
+def create_run(key: str, goal: Optional[str], root: Optional[Path] = None) -> str:
+    """New run folder with run.json (with the repo root when given), ledger.json and roster.json; returns the run id
+    current is not moved here
+    """
     runs_folder = project_dir(key) / RUNS_FOLDER_NAME
     runs_folder.mkdir(parents=True, exist_ok=True)
     run_id = _claim_new_run_folder(runs_folder)
     run = runs_folder / run_id
     write_json(run / RUN_FILE_NAME, {"run_id": run_id, "project": key, "goal": goal,
+                                     ROOT_KEY: str(root) if root is not None else None,
                                      "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
     write_json(run / LEDGER_FILE_NAME, new_ledger())
     write_json(run / ROSTER_FILE_NAME, new_roster())

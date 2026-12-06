@@ -7,7 +7,7 @@ import argparse
 import os
 from typing import Optional
 
-from . import caller_identity, lead_state, messages, roster, runtimes, succession, succession_policy, usage
+from . import caller_identity, lead_state, ledger, messages, roster, runtimes, succession, succession_policy, usage
 from .caller_identity import AGENT_ID_ENV, SESSION_ID_ENV
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -39,7 +39,8 @@ def cmd_lead_check(args) -> dict:
             profiles, pick_answers = [], {}
             warnings.append(context.texts.text("succession.usage_unavailable", detail=error.detail))
         check = succession.lead_check(context.run, context.effective, lead_profile, usage.with_go_models(profiles, pick_answers),
-                                      args.turns, transcript_bytes, args.model, has_model_data=bool(pick_answers))
+                                      args.turns, transcript_bytes, args.model, has_model_data=bool(pick_answers),
+                                      repo_root=context.project_info.root)
         return _check_answer(context, check, pick_answers, warnings)
 
     return in_run(args, execute)
@@ -116,6 +117,9 @@ def _next_step(check: succession.Check, agent_name: Optional[str]) -> Optional[s
 def cmd_lead_take(args) -> dict:
     """The caller becomes the lead: roster, the handoff text, and the fixed notice about the old lead"""
     def execute(context: RunContext) -> dict:
+        closed_refusal = ledger.run_closed_refusal(context.run)
+        if closed_refusal:
+            return refusal_answer(context, closed_refusal)
         taken = succession.take(context.run, args.agent_id or caller_identity.environment_agent_id(),
                                 args.runtime or caller_identity.environment_runtime(), args.profile,
                                 args.session_id or caller_identity.environment_session_id(), args.is_forced)

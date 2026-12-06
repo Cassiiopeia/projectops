@@ -4,7 +4,8 @@ Runs against the current run (or --run); messages.py decides and refuses, nothin
 from __future__ import annotations
 
 import argparse
-from . import messages
+
+from . import ledger, messages
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 from .text_input import add_text_source, text_or_file
@@ -15,6 +16,9 @@ LOOP_GUARD_CODE = "loop_guard"
 def cmd_send(args) -> dict:
     """Message > checked and counted > the runtime's send call for the agent to make"""
     def execute(context: RunContext) -> dict:
+        closed_refusal = ledger.run_closed_refusal(context.run)
+        if closed_refusal:
+            return refusal_answer(context, closed_refusal)
         text = text_or_file(args.text, args.text_file)
         if isinstance(text, Refusal):
             return refusal_answer(context, text)

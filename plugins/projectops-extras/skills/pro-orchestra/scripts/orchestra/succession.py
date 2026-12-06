@@ -73,6 +73,7 @@ class _Situation:
     has_model_data: bool
     lead_used_percent: Optional[float]
     notes: tuple
+    repo_root: Optional[Path] = None  # the folder the successor's message names
 
 
 # Mode
@@ -94,7 +95,7 @@ def _mode_for(allowed_profile_count: int) -> str:
 
 def lead_check(run: Path, effective: Effective, lead_profile: Optional[str], profiles: Sequence[usage.ProfileUsage],
                lead_turns: Optional[float] = None, transcript_bytes: Optional[float] = None,
-               lead_model: Optional[str] = None, has_model_data: bool = True) -> Check:
+               lead_model: Optional[str] = None, has_model_data: bool = True, repo_root: Optional[Path] = None) -> Check:
     """Is it time to pass the lead role on? usage first (handoff point), then context size (refresh), else continue
     lead_model: provider:model or a short name (default: the top tier's model); has_model_data: profiles carry usage-guard's per-model go
     At a handover this writes handoff.md and records the state that pauses new dispatch
@@ -106,8 +107,8 @@ def lead_check(run: Path, effective: Effective, lead_profile: Optional[str], pro
                                policy.unknown_model_note(effective, lead)) if note]
     current_mode = _mode_for(len(policy.allowed_profiles(effective, profiles, lead)))
     used_percent = policy.five_hour_used_percent(lead.profile) if lead.profile else None
-    situation = _Situation(run, effective, lead, tuple(profiles), current_mode, handoff_at, has_model_data, used_percent,
-                           tuple(notes))
+    situation = _Situation(run, effective, lead, tuple(profiles), current_mode, handoff_at, has_model_data, used_percent, tuple(notes),
+                           repo_root)
     trigger = _usage_trigger(lead, handoff_at, used_percent, has_model_data)
     if trigger:
         return _check_for_usage(situation, trigger)
@@ -238,7 +239,7 @@ def _pass_lead(situation: _Situation, trigger: str, reason: str, successor_alias
         notes.append("usage-guard gave no per-model answer, so the successor's access to the model was not checked")
     if successor_alias and trigger != TRIGGER_REFRESH and successor_used_percent is None:
         notes.append(f"the five_hour use of {successor_alias} is not readable, so its room is unknown")
-    message = successor_message(situation.run, reason, successor_alias, model, handoff_path, runtime is None, notes)
+    message = successor_message(situation.run, reason, successor_alias, model, handoff_path, runtime is None, notes, situation.repo_root)
     if lead_state.set_state(situation.run, lead_state.STATE_AWAITING_LEAD, action, successor_alias, handoff_path):
         handover_metrics.record_handover(situation.run, trigger == TRIGGER_REFRESH, trigger, action, successor_alias, model, runtime)
     return Check(action, situation.mode, trigger, reason, successor_alias, model, message, handoff_path=handoff_path,

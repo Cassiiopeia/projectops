@@ -15,6 +15,7 @@ from .defaults import DEFAULTS, LEAD_ROLE_NAME
 from .leases import now_text
 from .projectops_paths import prepare_log_dir
 from .refusal import Refusal
+from .roster import role_name_refusal
 
 KIND_ORDER = "order"
 KIND_REPORT = "report"
@@ -111,8 +112,9 @@ def _request_refusal(sender_role, receiver_role, kind, task_id, text) -> Optiona
     if not isinstance(text, str) or not text.strip():
         return Refusal("bad_text")
     for role in (sender_role, receiver_role):
-        if not isinstance(role, str) or not role.strip():
-            return Refusal("bad_role")
+        role_refusal = role_name_refusal(role)
+        if role_refusal:
+            return role_refusal
     if sender_role == receiver_role:
         return Refusal("send_to_self", {"role": sender_role})
     is_sender_lead = sender_role == LEAD_ROLE_NAME

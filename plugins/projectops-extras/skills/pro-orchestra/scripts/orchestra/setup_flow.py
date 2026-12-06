@@ -1,6 +1,6 @@
 """Setup: what this machine has, the few questions detection cannot settle, and the settings an answer set writes
 Questions: runtime (only with several detected), tier models (only when usage-guard shows no profile serves the configured
-model), succession (only with two or more profiles), allow list (only for the allow-list policy)
+model), succession (only with two or more usable profiles), allow list (only for the allow-list policy)
 A model id is never guessed: a tier question has no options and no recommended answer. Runtime details such as the Paseo
 session mode are not asked: `--answer runtimes.paseo.mode=<id>` sets them when the user wants to
 """
@@ -33,6 +33,11 @@ class Detection:
     usage_problem: Optional[str]
     plugin_rows: list = field(default_factory=list)
 
+    @property
+    def usable_profile_count(self) -> int:
+        """Profiles usage-guard reads with status ok (a stale login or an error row cannot take the lead)"""
+        return sum(1 for profile in self.profiles if profile.status == usage.STATUS_OK)
+
 
 def detect(effective: Effective) -> Detection:
     """Runtimes, usage-guard profiles with one pick per configured tier model, and the plugin state per Claude profile folder"""
@@ -58,7 +63,7 @@ def open_questions(texts: Strings, detection: Detection, effective: Effective, a
             questions.append(_question(tier_answer_id(tier), texts.text(
                 "setup.question.tier", tier=tier, model=effective.get(f"tiers.{tier}"), providers=_provider_names(detection)), [], None))
     if _is_succession_open(detection, effective, answers):
-        questions.append(_question(ANSWER_SUCCESSION, texts.text("setup.question.succession", profile_count=len(detection.profiles)),
+        questions.append(_question(ANSWER_SUCCESSION, texts.text("setup.question.succession", profile_count=detection.usable_profile_count),
                                    list(POLICIES), effective.get(ANSWER_SUCCESSION)))
     if answers.get(ANSWER_SUCCESSION) == POLICY_ALLOW_LIST and ANSWER_ALLOW not in answers and not effective.get(ANSWER_ALLOW):
         questions.append(_question(ANSWER_ALLOW, texts.text("setup.question.allow"), [], effective.get(f"tiers.{TIER_ORDER[-1]}")))
@@ -91,7 +96,7 @@ def _is_runtime_open(detection: Detection, effective: Effective, answers: dict) 
 
 
 def _is_succession_open(detection: Detection, effective: Effective, answers: dict) -> bool:
-    if len(detection.profiles) < MIN_PROFILES_FOR_SUCCESSION or ANSWER_SUCCESSION in answers:
+    if detection.usable_profile_count < MIN_PROFILES_FOR_SUCCESSION or ANSWER_SUCCESSION in answers:
         return False
     # A value another layer already sets is the user's decision, not a default
     return effective.sources.get(ANSWER_SUCCESSION, LAYER_DEFAULT) == LAYER_DEFAULT

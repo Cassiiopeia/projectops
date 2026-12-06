@@ -9,6 +9,9 @@ from .refusal import Refusal
 
 # Longest lease a claim or heartbeat may ask for (7 days); a longer one is a typo, and a huge one would overflow the date
 MAX_LEASE_MINUTES = 10080
+# ISO 8601 UTC designator and the offset it stands for
+UTC_DESIGNATOR = "Z"
+UTC_OFFSET_TEXT = "+00:00"
 
 
 def now_text() -> str:
@@ -30,20 +33,30 @@ def is_valid_lease_minutes(value) -> bool:
 
 
 def is_timestamp_with_zone(value: Optional[str]) -> bool:
-    """ISO 8601 text that names its zone (a time without one cannot be compared with the lease clock)"""
+    """ISO 8601 text that names its zone (a time without one cannot be compared with the lease clock); a trailing Z is UTC"""
+    return parse_timestamp(value) is not None
+
+
+def parse_timestamp(value) -> Optional[datetime]:
+    """ISO 8601 text with its zone > datetime; None when it is not text, unreadable or has no zone
+    A trailing Z is read as +00:00 (fromisoformat accepts Z only from Python 3.11)
+    """
     if not isinstance(value, str):
-        return False
+        return None
+    text = value[:-1] + UTC_OFFSET_TEXT if value.endswith(UTC_DESIGNATOR) else value
     try:
-        return datetime.fromisoformat(value).tzinfo is not None
+        moment = datetime.fromisoformat(text)
     except ValueError:
-        return False
+        return None
+    return moment if moment.tzinfo is not None else None
 
 
 def is_within_minutes(timestamp_text, minutes: float) -> bool:
     """The timestamp (ISO 8601 with its zone) is at most this many minutes old; anything unreadable counts as old"""
-    if not is_timestamp_with_zone(timestamp_text):
+    moment = parse_timestamp(timestamp_text)
+    if moment is None:
         return False
-    age = datetime.now(timezone.utc) - datetime.fromisoformat(timestamp_text)
+    age = datetime.now(timezone.utc) - moment
     return age <= timedelta(minutes=minutes)
 
 
@@ -51,9 +64,10 @@ def has_passed(timestamp_text, now: Optional[datetime] = None) -> bool:
     """The time (ISO 8601 with its zone) is now or earlier; anything unreadable has not passed
     now: the clock to compare with (a datetime with its zone); default the real time
     """
-    if not is_timestamp_with_zone(timestamp_text):
+    moment = parse_timestamp(timestamp_text)
+    if moment is None:
         return False
-    return (now or datetime.now(timezone.utc)) >= datetime.fromisoformat(timestamp_text)
+    return (now or datetime.now(timezone.utc)) >= moment
 
 
 def bad_lease_refusal(lease_minutes) -> Refusal:

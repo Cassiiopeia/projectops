@@ -13,21 +13,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from orchestra import (close_commands, config, decision_commands, dispatch_commands, init_commands,  # noqa: E402
                        lead_state, ledger_commands, message_commands, metrics_commands, project, reap_commands,
-                       roster_commands, router_commands, setup_commands, store, strings, succession_commands)
+                       roster_commands, router_commands, run_context, setup_commands, store, strings,
+                       succession_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 
 # --brief keeps these keys, and these identifying keys inside list rows
 BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warnings", "project", "run_id", "lead_role", "lead",
-              "task_counts", "table_markdown", "task_id", "status", "action", "role", "agent", "mode", "route_reason",
+              "task_counts", "task_id", "status", "action", "role", "agent", "mode", "route_reason",
               "profile", "model", "gates", "can_dispatch", "runtime", "agent_id", "call", "brief_path", "decision_id",
               "kind", "sender", "receiver", "receiver_agent_id", "messages_since_status_change", "reason", "trigger",
               "successor", "successor_agent_name", "message", "wait_command", "handoff_path", "handoff", "old_lead_message",
-              "is_downgrade", "phase", "counts", "compare_run_id", "detected", "is_applied", "written", "answers",
+              "is_downgrade", "phase", "counts", "compare_run_id", "is_applied", "written", "answers",
               "project_layer_missing", "recommended_project", "transcript", "closed_at", "is_forced", "worktrees",
               "previous_run_id")
 BRIEF_ROW_KEYS = ("id", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
                   "key", "value", "source", "time", "reason", "task_id", "question", "action", "task_ids", "status_call", "call",
                   "parent", "to_parent", "resume", "retry_action", "count", "text", "options", "recommended")
+# Lists --brief leaves out whole (status shows the counts instead of every task)
+BRIEF_DROPPED_LISTS = ("tasks",)
 # Task statuses in lifecycle order for the counts line; statuses not listed follow in alphabetical order
 STATUS_DISPLAY_ORDER = ("todo", "claimed", "running", "reported", "verified", "failed", "interrupted", "cancelled")
 # Longest cell text in the markdown table
@@ -63,6 +66,8 @@ def emit(payload: dict, is_brief: bool = False) -> int:
 def _brief(payload: dict) -> dict:
     kept = {key: value for key, value in payload.items() if key in BRIEF_KEYS}
     for key, value in payload.items():
+        if key in BRIEF_DROPPED_LISTS:
+            continue
         if isinstance(value, list) and value and all(isinstance(row, dict) for row in value):
             kept[key] = [{name: row[name] for name in BRIEF_ROW_KEYS if name in row} for row in value]
     return kept
@@ -80,15 +85,12 @@ def _use_utf8_output() -> None:
 # status
 
 def cmd_status(args) -> dict:
-    """Current run: lead first (any session can find it), then task counts, then a short table of roles and tasks"""
-    texts = strings.Strings(strings.language(args.lang))
-    project_info = project.detect(Path.cwd())
-    run_id = store.current_run_id(project_info.key)
-    if run_id is None:
-        return {"ok": False, "code": "no_current_run", "project": project_info.key,
-                "summary": texts.text("status.no_run", project=project_info.key),
-                "next": 'orchestra_cli.py init --goal "<what this run should achieve>"'}
-    run = store.run_dir(project_info.key, run_id)
+    """The run (--run, else current): lead first (any session can find it), then task counts, then a short table of roles and tasks"""
+    return run_context.in_run(args, _status_of_run)
+
+
+def _status_of_run(context: run_context.RunContext) -> dict:
+    texts, run, run_id, project_info = context.texts, context.run, context.run_id, context.project_info
     # run.json, ledger and roster change under their locks (run.json only at close), so they are read under them too
     run_meta = store.read_json_locked(run / store.RUN_FILE_NAME, {})
     ledger = store.read_json_locked(run / store.LEDGER_FILE_NAME, store.new_ledger())
@@ -159,7 +161,7 @@ def _table_markdown(role_rows: list, task_rows: list) -> str:
     if role_rows:
         sections.append(_markdown_table(
             ("role", "agent", "runtime", "profile"),
-            [(row["role"], row["session_id"] or row["agent_id"], row["runtime"], row["profile"]) for row in role_rows]))
+            [(row["role"], row["agent_id"], row["runtime"], row["profile"]) for row in role_rows]))
     if task_rows:
         sections.append(_markdown_table(
             ("task", "kind", "status", "owner", "title"),
@@ -183,9 +185,17 @@ def _table_cell(cell_value) -> str:
 # effective
 
 def cmd_effective(args) -> dict:
-    """Every setting of this project with its value and the layer it comes from (default, user, project, personal)"""
+    """Every setting of this project with its value and the layer it comes from (default, user, project, personal)
+    --run: the project of that run (found from any folder); without it the project of this folder, run or no run
+    """
     texts = strings.Strings(strings.language(args.lang))
-    project_info = project.detect(Path.cwd())
+    if args.run:
+        located = run_context.locate_run(args)
+        if isinstance(located, dict):
+            return located
+        project_info = located.project_info
+    else:
+        project_info = project.detect(Path.cwd())
     effective = config.load(project_info)
     key_rows = [{"key": key, "value": value, "source": source} for key, value, source in effective.leaf_rows()]
     payload = {"ok": True, "code": "ok", "project": project_info.key, "keys": key_rows,
@@ -222,10 +232,11 @@ def build_parser() -> argparse.ArgumentParser:
     setup_commands.register(commands_parser, common)
     init_commands.register(commands_parser, common)
 
-    status = commands_parser.add_parser("status", parents=[common], help="current lead, task counts, roles and tasks")
+    run_option = run_context.run_option_parser()
+    status = commands_parser.add_parser("status", parents=[common, run_option], help="current lead, task counts, roles and tasks")
     status.set_defaults(handler=cmd_status)
 
-    effective = commands_parser.add_parser("effective", parents=[common],
+    effective = commands_parser.add_parser("effective", parents=[common, run_option],
                                            help="every setting of this project with its value and source layer")
     effective.set_defaults(handler=cmd_effective)
 

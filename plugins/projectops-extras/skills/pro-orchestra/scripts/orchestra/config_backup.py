@@ -1,9 +1,11 @@
-"""Backup of config.json before the orchestra section is rewritten: a private copy beside the file
+"""Backup of config.json before the orchestra section is rewritten: a private copy beside the file, the newest few kept
 Name: config.json.bak-pro-orchestra-<UTC yyyymmddhhmmss>-<4 hex>, the same folder and mode as pro-gbrain's registry backup
 """
 from __future__ import annotations
 
+import contextlib
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +16,10 @@ BACKUP_INFIX = ".bak-pro-orchestra-"
 PRIVATE_FILE_MODE = 0o600
 # Random hex after the second, so two saves in the same second keep two backups
 BACKUP_RANDOM_HEX_LENGTH = 4
+# Backups kept after a save (older ones this skill made are deleted)
+BACKUPS_KEPT = 5
+# Exact name tail this skill writes: only such files are ever deleted
+BACKUP_SUFFIX_PATTERN = re.compile(r"\d{14}-[0-9a-f]{%d}" % BACKUP_RANDOM_HEX_LENGTH)
 
 
 def backup_before_write(config_file: Path) -> Optional[Path]:
@@ -30,6 +36,7 @@ def backup_before_write(config_file: Path) -> Optional[Path]:
         handle.write(content)
         handle.flush()
         os.fsync(handle.fileno())
+    _delete_old_backups(config_file)
     return backup_file
 
 
@@ -39,3 +46,13 @@ def backup_files(config_file: Path) -> list:
         return sorted(config_file.parent.glob(f"{config_file.name}{BACKUP_INFIX}*"))
     except OSError:
         return []
+
+
+def _delete_old_backups(config_file: Path) -> None:
+    """Keep the newest BACKUPS_KEPT of this skill's backups beside the file; a file that cannot be deleted stays"""
+    prefix = f"{config_file.name}{BACKUP_INFIX}"
+    own_backups = [path for path in backup_files(config_file)
+                   if path.is_file() and BACKUP_SUFFIX_PATTERN.fullmatch(path.name[len(prefix):])]
+    for old_backup in own_backups[:-BACKUPS_KEPT]:
+        with contextlib.suppress(OSError):
+            old_backup.unlink()

@@ -133,7 +133,7 @@ def _warnings(texts: strings.Strings, plan: _Plan, effective: config.Effective) 
 def _summary(texts: strings.Strings, plan: _Plan) -> str:
     detection = plan.detection
     lines = [texts.text("setup.summary", project=plan.info.key, runtimes=", ".join(detection.runtime_names) or "-",
-                        profile_count=len(detection.profiles), question_count=len(plan.questions))]
+                        profile_count=detection.usable_profile_count, question_count=len(plan.questions))]
     unknown_folders = [row["folder"] for row in detection.plugin_rows if row["state"] == plugin_coverage.STATE_UNKNOWN]
     if unknown_folders:
         lines.append(texts.text("setup.plugin_unknown", folders=", ".join(unknown_folders)))

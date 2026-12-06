@@ -6,10 +6,11 @@ from __future__ import annotations
 import os
 from typing import Optional
 
+from ..caller_identity import CLAUDE_CODE_ENV
 from .base import tool_call
 
 # Claude Code sets this in every process it starts
-DETECTION_ENV_NAME = "CLAUDECODE"
+DETECTION_ENV_NAME = CLAUDE_CODE_ENV
 # Provider the Agent tool can run
 SUPPORTED_PROVIDER = "claude"
 AGENT_TOOL_NAME = "Agent"

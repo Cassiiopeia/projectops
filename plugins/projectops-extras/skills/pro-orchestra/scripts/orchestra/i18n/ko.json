@@ -160,7 +160,7 @@
     "parent_cycle": "{agent_id}를 {parent} 아래에 둘 수 없습니다. 자기 자신의 조상이 됩니다.",
     "bad_kind": "알 수 없는 종류 '{kind}'입니다. 종류: {kinds}.",
     "bad_agent_id": "에이전트 id는 비어 있지 않은 문자열이어야 합니다.",
-    "bad_role": "역할 이름은 비어 있지 않은 문자열이어야 합니다.",
+    "bad_role": "역할 이름은 영문자, 숫자, -, _만 쓸 수 있습니다 (받은 값: {role}).",
     "bad_session": "세션 id는 비어 있지 않은 문자열이어야 합니다.",
     "bad_child": "하위 에이전트에는 id와 종류가 필요합니다.",
     "bad_transcript": "대화 기록은 파일 경로여야 합니다.",
@@ -213,7 +213,7 @@
     "pointer_cleared": "아직 현재 실행으로 남아 있어 이번에 현재 실행 표시를 지웠습니다."
   },
   "setup": {
-    "summary": "{project} 설정: 런타임 {runtimes}, usage-guard 프로필 {profile_count}개, 남은 질문 {question_count}개.",
+    "summary": "{project} 설정: 런타임 {runtimes}, 사용 가능한 usage-guard 프로필 {profile_count}개, 남은 질문 {question_count}개.",
     "applied_user": "내 설정을 {config_path}에 기록했습니다.",
     "applied_project": "권장 리드 정책을 {version_yml_path}에 기록했습니다.",
     "nothing_to_write": "답변이 없어 기록한 것이 없습니다.",
@@ -230,7 +230,7 @@
     "question": {
       "runtime": "작업 배정은 어느 런타임을 우선할까요? 감지됨: {runtimes}. 별도 에이전트 세션이 필요한 작업은 세션을 열 수 있는 런타임으로 갑니다.",
       "tier": "{tier} 등급 모델 {model}을(를) 쓸 수 있는 프로필이 없습니다(확인된 제공자: {providers}). {tier} 등급은 어떤 제공자:모델을 쓸까요?",
-      "succession": "프로필이 {profile_count}개입니다. 리드의 한도가 부족할 때 누가 이어받을까요: same-model, same-provider, allow-list?",
+      "succession": "사용 가능한 프로필이 {profile_count}개입니다. 리드의 한도가 부족할 때 누가 이어받을까요: same-model, same-provider, allow-list?",
       "allow": "리드를 이어받을 수 있는 제공자:모델을 우선순위 순으로 쉼표로 구분해 알려 주세요."
     },
     "project_write_failed": "내 설정은 {config_path}에 저장했지만 version.yml({version_yml_path})은 기록하지 못했습니다: {reason}",

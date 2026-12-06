@@ -7,7 +7,7 @@ import argparse
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Optional, Union
 
 from . import config, ledger, project, store, strings
 from .leases import MAX_LEASE_MINUTES
@@ -28,7 +28,7 @@ REFUSAL_NEXT_STEPS = {
     "scope_overlap": "wait for the conflicting task, or claim again with --allow-overlap if sharing the files is fine",
     "bad_lease": f"pass --lease-minutes with a finite number above 0 and at most {MAX_LEASE_MINUTES}, "
                  "or leave it out for the default",
-    "not_owner": "only the agent that claimed the task can do this; check --agent against orchestra_cli.py status",
+    "not_owner": "only the agent that claimed the task can do this; check --agent-id against orchestra_cli.py status",
     "not_active": "orchestra_cli.py status",
     "not_reported": "orchestra_cli.py status",
     "not_failable": "orchestra_cli.py status",
@@ -44,7 +44,7 @@ REFUSAL_NEXT_STEPS = {
     "parent_cycle": "an agent cannot be its own ancestor: check --id against --parent",
     "bad_kind": "use one of the kinds in details.kinds",
     "bad_agent_id": "pass a non-empty agent id",
-    "bad_role": "pass a non-empty role name",
+    "bad_role": "pass a role name of letters, digits, - and _ only (e.g. worker, reviewer-2)",
     "bad_session": "pass a non-empty session id",
     "bad_child": "pass the child as an object with id and kind",
     "bad_transcript": "pass the transcript as a file path",
@@ -131,19 +131,44 @@ def run_option_parser() -> argparse.ArgumentParser:
 
 def in_run(args, execute: Callable[[RunContext], dict]) -> dict:
     """Find the run (--run, else current) > run the command, or answer that there is no such run"""
+    located = locate_run(args)
+    return located if isinstance(located, dict) else execute(located)
+
+
+def locate_run(args) -> Union[RunContext, dict]:
+    """The run of --run (else the current run of this folder's project) as a RunContext, or the no_current_run / unknown_run answer
+    A --run that this folder's project does not hold is looked up under every project (run ids are unique)
+    """
     texts = strings.Strings(strings.language(args.lang))
     project_info = project.detect(Path.cwd())
-    run_id = args.run or store.current_run_id(project_info.key)
+    run_id = getattr(args, "run", None) or store.current_run_id(project_info.key)
     if run_id is None:
         return {"ok": False, "code": "no_current_run", "project": project_info.key,
                 "summary": texts.text("status.no_run", project=project_info.key),
                 "next": 'orchestra_cli.py init --goal "<what this run should achieve>"'}
     run = _existing_run_folder(project_info.key, run_id)
+    if run is None and getattr(args, "run", None):
+        project_info, run = _run_of_other_project(run_id, project_info)
     if run is None:
         return {"ok": False, "code": "unknown_run", "project": project_info.key, "run_id": run_id,
                 "summary": texts.text("ledger.unknown_run", run_id=run_id, project=project_info.key),
                 "next": "orchestra_cli.py status (shows the current run)"}
-    return execute(RunContext(texts, project_info, run, run_id))
+    return RunContext(texts, project_info, run, run_id)
+
+
+def _run_of_other_project(run_id: str, cwd_project: project.ProjectInfo) -> tuple:
+    """(project, run folder) when exactly one project holds the run, else (cwd_project, None)
+    The project's root and version.yml come from the root run.json records; without one, no version.yml is read
+    """
+    keys = store.project_keys_with_run(run_id)
+    if len(keys) != 1:
+        return cwd_project, None
+    run = store.run_dir(keys[0], run_id)
+    recorded_root = store.root_of(run)
+    if recorded_root is None:
+        return project.ProjectInfo(key=keys[0], root=cwd_project.root, version_yml=None), run
+    detected = project.detect(recorded_root)
+    return project.ProjectInfo(key=keys[0], root=detected.root, version_yml=detected.version_yml), run
 
 
 def _existing_run_folder(project_key: str, run_id: str) -> Optional[Path]:
@@ -156,9 +181,9 @@ def _existing_run_folder(project_key: str, run_id: str) -> Optional[Path]:
 
 def refusal_answer(context: RunContext, refusal: Refusal) -> dict:
     """ok false with the refusal code, its details, a summary text and the next step"""
-    answer = {"ok": False, "code": refusal.code, "project": context.project_info.key, "run_id": context.run_id}
-    if "task_id" in refusal.details:
-        answer["task_id"] = refusal.details["task_id"]
+    # task_id stays null on a refusal that is not about one task
+    answer = {"ok": False, "code": refusal.code, "project": context.project_info.key, "run_id": context.run_id,
+              "task_id": refusal.details.get("task_id")}
     answer.update({"details": refusal.details,
                    "summary": context.texts.text(f"refusal.{refusal.code}", **text_params(refusal.details)),
                    "next": REFUSAL_NEXT_STEPS.get(refusal.code)})

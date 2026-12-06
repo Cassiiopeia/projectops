@@ -160,7 +160,7 @@
     "parent_cycle": "{agent_id} cannot go under {parent}: it would be its own ancestor.",
     "bad_kind": "Unknown kind '{kind}'. Kinds: {kinds}.",
     "bad_agent_id": "An agent id must be non-empty text.",
-    "bad_role": "A role name must be non-empty text.",
+    "bad_role": "A role name is letters, digits, - and _ only (got {role}).",
     "bad_session": "A session id must be non-empty text.",
     "bad_child": "A child needs an id and a kind.",
     "bad_transcript": "The transcript must be a file path.",
@@ -213,7 +213,7 @@
     "pointer_cleared": "It was still the current run, so the pointer to it was cleared now."
   },
   "setup": {
-    "summary": "Setup for {project}: runtimes {runtimes}; {profile_count} usage-guard profile(s); {question_count} open question(s).",
+    "summary": "Setup for {project}: runtimes {runtimes}; {profile_count} usable usage-guard profile(s); {question_count} open question(s).",
     "applied_user": "Your settings were written to {config_path}.",
     "applied_project": "The recommended lead policy was written to {version_yml_path}.",
     "nothing_to_write": "No answers were given, so nothing was written.",
@@ -230,7 +230,7 @@
     "question": {
       "runtime": "Which runtime should dispatch prefer? Detected: {runtimes}. A task that needs its own agent session still goes to a runtime that can open one.",
       "tier": "No profile serves the {tier} tier model {model} (providers seen: {providers}). Which provider:model should the {tier} tier use?",
-      "succession": "{profile_count} profiles found. Who may take over the lead when its window runs low: same-model, same-provider or allow-list?",
+      "succession": "{profile_count} usable profiles found. Who may take over the lead when its window runs low: same-model, same-provider or allow-list?",
       "allow": "Which provider:model entries may take over the lead, most preferred first (comma separated)?"
     },
     "project_write_failed": "Your settings were saved to {config_path}, but version.yml ({version_yml_path}) could not be written: {reason}",

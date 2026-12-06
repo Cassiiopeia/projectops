@@ -9,7 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from .caller_identity import AGENT_ID_ENV, SESSION_ID_ENV
 from .config import Effective
+from .shell_words import quoted
 
 PREAMBLE_MAX_LINES = 15
 # orchestra_cli.py sits one folder above this package
@@ -26,8 +28,8 @@ FAILURES_SHOWN = 2
 BRIEF_VALUE_MAX_CHARACTERS = 300
 NO_FORBIDDEN_COMMANDS_TEXT = "none set by the project"
 # Environment variables of a worker in its own agent session: Paseo sets the agent id, Claude Code the session id
-OWN_AGENT_ID_REFERENCE = '"$PASEO_AGENT_ID"'
-OWN_SESSION_ID_REFERENCE = '"$CLAUDE_CODE_SESSION_ID"'
+OWN_AGENT_ID_REFERENCE = f'"${AGENT_ID_ENV}"'
+OWN_SESSION_ID_REFERENCE = f'"${SESSION_ID_ENV}"'
 # Roster kind of the worker when it records its worktree (agent register --kind): own session or in-process sub-agent
 OWN_SESSION_KIND = "session"
 SUBAGENT_KIND = "subagent"
@@ -50,7 +52,7 @@ class WorkerPlacement:
 
 def cli_command() -> str:
     """Command prefix that runs orchestra_cli.py with the Python that runs this one (paths quoted: they may hold spaces)"""
-    return f'"{sys.executable}" "{CLI_SCRIPT_PATH}"'
+    return f"{quoted(sys.executable)} {quoted(str(CLI_SCRIPT_PATH))}"
 
 
 def one_line(value, limit: int = BRIEF_VALUE_MAX_CHARACTERS) -> str:
@@ -91,19 +93,21 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         or NO_FORBIDDEN_COMMANDS_TEXT
     checkpoint_place = f"{placement.checkpoint_dir}/{task_id}/" if placement.checkpoint_dir \
         else f"checkpoints/{task_id}/ in the run folder"
-    agent_reference = placement.agent_id or OWN_AGENT_ID_REFERENCE
+    # Shell words: every value is quoted, the environment references stay double-quoted so the shell expands them
+    agent_reference = quoted(placement.agent_id) if placement.agent_id else OWN_AGENT_ID_REFERENCE
+    task_word, run_flag, role_word = quoted(task_id), f"--run {quoted(run_id)}", quoted(role)
     workplace = f"Work in {placement.repo_root}" if placement.repo_root else "Work inside this repo"
     return [
         f"Orchestra run {run_id}: you are the {role}, your task is {task_id}. {workplace} (a worktree of it is fine). "
         f"ORCH below stands for: {cli_command()}",
-        f"1. First command, before anything else: ORCH claim {task_id} --run {run_id} --role {role} "
+        f"1. First command, before anything else: ORCH claim {task_word} {run_flag} --role {role_word} "
         f"--agent-id {agent_reference}{_session_flag(placement)}{_placement_flags(placement)} {_ids_note(placement)}",
-        f"2. At every step: ORCH heartbeat {task_id} --run {run_id} --agent {agent_reference} (renews your lease).",
-        f"3. When done, write the summary (up to 10 lines) to a file and run: ORCH report {task_id} --run {run_id} "
-        f"--agent {agent_reference} --summary-file <file> --path <result file> (one --path per file). "
+        f"2. At every step: ORCH heartbeat {task_word} {run_flag} --agent-id {agent_reference} (renews your lease).",
+        f"3. When done, write the summary (up to 10 lines) to a file and run: ORCH report {task_word} {run_flag} "
+        f"--agent-id {agent_reference} --summary-file <file> --path <result file> (one --path per file). "
         "Inline --summary text must be in single quotes: backticks and $ inside double quotes run commands.",
-        f"4. If you cannot finish, write the reason to a file and run: ORCH fail {task_id} --run {run_id} "
-        f"--agent {agent_reference} --reason-file <file> (--reason follows the same quoting rule).",
+        f"4. If you cannot finish, write the reason to a file and run: ORCH fail {task_word} {run_flag} "
+        f"--agent-id {agent_reference} --reason-file <file> (--reason follows the same quoting rule).",
         "5. Your reply is up to 10 lines plus file paths; anything larger goes into a file, never into the reply.",
         f"6. Touch only the task's scope: {', '.join(one_line(entry) for entry in task['scope'])}. "
         "Start no separate agent session; in-process sub-agents are fine.",
@@ -111,8 +115,8 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         f"8. Never run these commands: {forbidden_text}.",
         f"9. A job with several items or over about 10 minutes: save each item's result under {checkpoint_place} "
         "as you go, and resume from the last saved item if you are restarted.",
-        f"10. Messages go only to the lead, through ORCH send --run {run_id} --from {role} --to lead --kind <kind> "
-        f"--task {task_id} --text-file <file> (then make the call it returns). Kinds: order (lead to you: answer with one "
+        f"10. Messages go only to the lead, through ORCH send {run_flag} --from {role_word} --to lead --kind <kind> "
+        f"--task {task_word} --text-file <file> (then make the call it returns). Kinds: order (lead to you: answer with one "
         "report or one question), question (you to lead: one answer comes back), report and answer (nothing comes back).",
         '11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.',
         _worktree_line(run_id, agent_reference, placement),
@@ -122,8 +126,9 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
 def _worktree_line(run_id: str, agent_reference: str, placement: WorkerPlacement) -> str:
     """Line 12: a worker in its own worktree records it, so a takeover after a loss starts there"""
     kind = SUBAGENT_KIND if placement.agent_id else OWN_SESSION_KIND
-    parent = placement.lead_agent_id or f"<lead agent id from: ORCH whois --run {run_id} --role lead>"
-    return (f"12. If you work in a worktree, record it right after claiming: ORCH agent register --run {run_id} "
+    run_flag = f"--run {quoted(run_id)}"
+    parent = quoted(placement.lead_agent_id) if placement.lead_agent_id else f"<lead agent id from: ORCH whois {run_flag} --role lead>"
+    return (f"12. If you work in a worktree, record it right after claiming: ORCH agent register {run_flag} "
             f"--parent {parent} --id {agent_reference} --kind {kind} --worktree <path>")
 
 
@@ -135,12 +140,12 @@ def _session_flag(placement: WorkerPlacement) -> str:
 def _ids_note(placement: WorkerPlacement) -> str:
     if placement.agent_id:
         return f"(your agent id {placement.agent_id} is assigned: use it as given)"
-    return ("(agent id = the value of $PASEO_AGENT_ID, session id = the value of $CLAUDE_CODE_SESSION_ID; "
+    return (f"(agent id = the value of ${AGENT_ID_ENV}, session id = the value of ${SESSION_ID_ENV}; "
             "when one is empty, use the id your own runtime shows for it, or ask the lead before claiming)")
 
 
 def _placement_flags(placement: WorkerPlacement) -> str:
-    flags = [f"--{name} {value}" for name, value in (("runtime", placement.runtime), ("profile", placement.profile),
+    flags = [f"--{name} {quoted(value)}" for name, value in (("runtime", placement.runtime), ("profile", placement.profile),
                                                      ("model", placement.model)) if value]
     return "".join(f" {flag}" for flag in flags)
 

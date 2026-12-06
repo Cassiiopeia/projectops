@@ -1,6 +1,7 @@
 # Orchestra settings
 
-Every value has a default in code, so nothing is required. `effective` prints each setting with the layer it came from.
+Every value has a default in code, so nothing is required. `effective` prints each setting with the layer it came from
+(`effective --run <run>` shows the settings of that run's project from any folder).
 
 ## Layers
 
@@ -16,7 +17,8 @@ Later layers override earlier ones.
 Accounts and aliases are never copied here: profiles come from `pro-usage-guard`, and `effective` warns when `version.yml`
 holds one. `config.json` is read and edited with the Read and Write tools (`../../references/config-rules.md` §7); change only the `orchestra` key and keep the rest.
 `setup` writes layer 2 (`--apply --yes`) and, once and only while the block is missing, layer 3 (`--project --yes`);
-it copies `config.json` to a private backup beside it before rewriting the `orchestra` section.
+it copies `config.json` to a private backup beside it before rewriting the `orchestra` section and keeps the newest 5
+of its own backups (`config.json.bak-pro-orchestra-*`).
 
 `version.yml` takes nested blocks, scalars and lists, not inline `{ }` maps:
 
@@ -52,7 +54,7 @@ metadata:
 | `retry.other_model_after_failures` · `retry.stop_after_failures` | `2` · `3` | Failures before advising another model, and before stopping the task |
 | `expiring_first_minutes` | `60` | Spend a window that resets within this many minutes before it is lost |
 | `expiring_min_room_percent` | `10` | ... but only while it still has this many points of room |
-| `lease_minutes` | `15` | A claim holds this long without a `heartbeat` |
+| `lease_minutes` | `15` | A claim, and the agent's registered lease, hold this long without a `heartbeat` |
 | `reap.orphans` | `adopt` | Live agents under a gone parent: `adopt` (hang them under the lead) or `stop` |
 | `allow_worker_sessions` | `false` | Let workers open separate agent sessions (the hook denies it otherwise) |
 | `forbid` | `[]` | Commands no worker may run, listed in every brief (for example `device release --all`) |

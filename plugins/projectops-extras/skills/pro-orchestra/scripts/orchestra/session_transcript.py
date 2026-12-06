@@ -36,7 +36,7 @@ def find_transcript(session_id, profile: Optional[str] = None, working_folder: O
             direct = projects_folder / slug / file_name
             if direct.is_file():
                 return str(direct)
-            found = next(iter(sorted(projects_folder.glob(f"*/{file_name}"))), None)
+            found = next((path for path in sorted(projects_folder.glob(f"*/{file_name}")) if path.is_file()), None)
         except OSError:
             continue
         if found is not None:

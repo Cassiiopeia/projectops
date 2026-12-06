@@ -26,7 +26,7 @@ def cmd_init(args) -> dict:
     if refusal:
         return _refusal_answer(texts, project_info.key, refusal)
     previous_run_id = _previous_run_id(project_info.key)
-    run_id = store.create_run(project_info.key, args.goal)
+    run_id = store.create_run(project_info.key, args.goal, project_info.root)
     answer = {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "lead_role": LEAD_ROLE_NAME,
               "goal": args.goal, "next": "orchestra_cli.py status"}
     lines = [texts.text("init.started", run_id=run_id, project=project_info.key)]

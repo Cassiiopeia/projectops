@@ -31,11 +31,16 @@ AGENT_ID_RANDOM_BYTES = 2
 
 def cmd_dispatch(args) -> dict:
     """Task > runtime > gates > profile and model > brief > the call that starts the worker (the ledger keeps the reason)"""
+    task_id = args.task_id or args.task_option
+    if not task_id:
+        return {"ok": False, "code": "bad_args", "summary": "dispatch needs the id of the task to start a worker for",
+                "next": "orchestra_cli.py dispatch <task id>"}
+
     def execute(context: RunContext) -> dict:
-        closed_refusal = ledger.run_closed_refusal(context.run)
-        if closed_refusal:
-            return refusal_answer(context, closed_refusal)
-        task = ledger.dispatchable_task(context.run, args.task_id, context.retry_policy())
+        refusal = ledger.run_closed_refusal(context.run) or roster.role_name_refusal(args.role)
+        if refusal:
+            return refusal_answer(context, refusal)
+        task = ledger.dispatchable_task(context.run, task_id, context.retry_policy())
         if isinstance(task, Refusal):
             return refusal_answer(context, task)
         refusal = router.kind_refusal(context.effective, task["kind"])
@@ -226,7 +231,8 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     run_option = run_option_parser()
     dispatch = commands_parser.add_parser("dispatch", parents=[common, run_option],
                                           help="start a worker for a task: runtime, profile, model, brief and the call to make")
-    dispatch.add_argument("--task", dest="task_id", required=True, help="id of the task to start a worker for")
+    dispatch.add_argument("task_id", nargs="?", help="id of the task to start a worker for")
+    dispatch.add_argument("--task", dest="task_option", help="same as the task id argument (kept for older calls)")
     dispatch.add_argument("--runtime", help=f"runtime to use ({', '.join(runtimes.names())}); default: the first detected one that fits")
     dispatch.add_argument("--role", default=DEFAULT_WORKER_ROLE, help="role name of the worker (default: worker)")
     dispatch.add_argument("--long", dest="is_long", action="store_true",
