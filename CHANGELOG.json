@@ -1,14 +1,42 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T06:48:51Z",
-    "currentVersion": "4.131.0",
+    "lastUpdated": "2026-12-06T07:04:46Z",
+    "currentVersion": "4.131.1",
     "projectType": "basic",
-    "totalReleases": 458,
+    "totalReleases": 459,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.131.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-06",
+      "pr_number": 1368,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Flutter test APK builds no longer send an unset Firebase app id; they use the Firebase deploy workflow's value or say clearly that it is missing\n  * A failed Firebase upload in a test APK build is now shown as an error instead of a silent success\n  * Store readiness check reports Firebase workflows whose app id is still a template value\n  * The skill bug watcher no longer reports unrelated simulator commands after a recovered failure\n\n* **Documentation**\n  * Knowledge note for the create-pr --title change",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Flutter test APK builds no longer send an unset Firebase app id; they use the Firebase deploy workflow's value or say clearly that it is missing",
+            "A failed Firebase upload in a test APK build is now shown as an error instead of a silent success",
+            "Store readiness check reports Firebase workflows whose app id is still a template value",
+            "The skill bug watcher no longer reports unrelated simulator commands after a recovered failure"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Knowledge note for the create-pr --title change"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.131.0",
       "project_type": "basic",

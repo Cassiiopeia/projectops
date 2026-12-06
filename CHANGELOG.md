@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.131.0  
-**Last updated:** 2026-12-06T06:48:51Z  
+**Current version:** 4.131.1  
+**Last updated:** 2026-12-06T07:04:46Z  
+
+---
+
+## [4.131.1] - 2026-12-06
+
+**PR:** #1368  
+
+**Bug fixes**
+- Flutter test APK builds no longer send an unset Firebase app id; they use the Firebase deploy workflow's value or say clearly that it is missing
+- A failed Firebase upload in a test APK build is now shown as an error instead of a silent success
+- Store readiness check reports Firebase workflows whose app id is still a template value
+- The skill bug watcher no longer reports unrelated simulator commands after a recovered failure
+
+**Documentation**
+- Knowledge note for the create-pr --title change
 
 ---
 
