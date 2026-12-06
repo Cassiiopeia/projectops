@@ -13,6 +13,8 @@ PROJECTOPS_CLI_PATTERN = re.compile(
     r"(?:[ \t]+([a-z][\w-]*))?")
 # Shell variable holding a CLI path (L=~/.projectops/bin/launch_cli.py) > "$L web ..." is read as the path itself
 CLI_PATH_VARIABLE_PATTERN = re.compile(r"\b([A-Za-z_]\w*)=[\"']?([^\s\"';|&]*_cli\.py)\b")
+# Shell function wrapping a CLI (L(){ ... projectops_cli.py launch "$@"; }) > "L learn ..." is read as "<body> learn ..."
+CLI_FUNCTION_WRAPPER_PATTERN = re.compile(r"""\b([A-Za-z_]\w*)\s*\(\)\s*\{([^{}]*?_cli\.py[^{}]*?)\s*["']?\$@["']?\s*;?\s*\}""")
 # Calls made by the report itself (prevents recursion)
 REPORT_CALL_MARKERS = ("bug_cli.py", "projectops_cli.py skill-bug", "Cassiiopeia projectops", "pro-skill-bug")
 # Failure codes that are normal by design (waiting for user confirmation, etc.)
@@ -58,6 +60,9 @@ WORKAROUND_RULES_BY_GROUP = {
     "figma": {"segment_pattern": re.compile(r"^curl\b.*api\.figma\.com"),
               "command_pattern": re.compile(r"(?s)(?=.*api\.figma\.com)(?=.*\b(?:urllib|requests)\b)")},
 }
+# Subcommands a raw tool can stand in for, per skill (first word); a failure elsewhere (learn, recall, cred...) sets no pending
+# workaround. Skills not listed: every subcommand
+WORKAROUND_SUBCOMMANDS_BY_SKILL = {"launch": ("detect", "devices", "device", "app", "web", "desktop")}
 # Subcommands whose success clears the group's pending workaround: a new device leased via the skill > later raw tool calls target that device
 FRESH_START_SUBCOMMANDS_BY_GROUP = {"launch": ("device acquire",)}
 _SEGMENT_SEPARATOR_PATTERN =re.compile(r"&&|\|\||[;|\n()]")
@@ -77,7 +82,7 @@ def classify_call(command: str, output: str, tool_use_id: str | None = None) -> 
     """One Bash call > {kind: projectops|other, skill, subcommand, group, is_failure, failure_kind, code, ...} (None for report calls)"""
     if any(marker in command for marker in REPORT_CALL_MARKERS):
         return None
-    command = _expand_cli_path_variables(command)
+    command = _expand_cli_function_wrappers(_expand_cli_path_variables(command))
     match = PROJECTOPS_CLI_PATTERN.search(command)
     if not match:
         return {"kind": "other"}
@@ -102,6 +107,15 @@ def _expand_cli_path_variables(command: str) -> str:
     """$NAME / ${NAME} > the CLI path assigned to NAME in the same command (other variables untouched)"""
     for name, path in CLI_PATH_VARIABLE_PATTERN.findall(command):
         command = re.sub(r"\$(?:\{" + name + r"\}|" + name + r"\b)", lambda _match: path, command)
+    return command
+
+
+def _expand_cli_function_wrappers(command: str) -> str:
+    """NAME(){ ... _cli.py ... "$@"; } NAME args > definition dropped, each NAME call replaced by the wrapped CLI call"""
+    for match in list(CLI_FUNCTION_WRAPPER_PATTERN.finditer(command)):
+        name, body = match.group(1), match.group(2).strip()
+        command = command.replace(match.group(0), "", 1)
+        command = re.sub(r"(^|[;&|\n(]\s*)" + re.escape(name) + r"(?=\s)", lambda found: found.group(1) + body, command)
     return command
 
 
@@ -185,13 +199,18 @@ def _check_projectops_call(state: dict, call: dict, agent_id: str) -> list[dict]
             alarms.append(_alarm("usage_error_repeated", call, usage_error_count))
     if same_count >= SAME_FAILURE_REPEAT_COUNT:
         alarms.append(_alarm("same_failure_repeated", call, same_count))
-    # Pending workaround: only skills with a workaround group
-    if call["group"]:
+    # Pending workaround: only skills with a workaround group, and only subcommands a raw tool can stand in for
+    if call["group"] and _can_raw_tool_replace(call["skill"], call["subcommand"]):
         pending = {key: call[key] for key in
                    ("skill", "subcommand", "group", "code", "failure_kind", "tool_use_id", "excerpt", "agent_id")}
         pending.update({"failure_count": same_count, "calls_seen": 0})
         _pending_failures(state)[agent_id] = pending
     return alarms
+
+
+def _can_raw_tool_replace(skill: str, subcommand: str) -> bool:
+    allowed = WORKAROUND_SUBCOMMANDS_BY_SKILL.get(skill)
+    return allowed is None or subcommand.split(" ", 1)[0] in allowed
 
 
 def _advance_workaround_window(state: dict, call: dict, agent_id: str) -> None:
