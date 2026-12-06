@@ -58,11 +58,13 @@ If that entry point is missing, or returns `scripts_not_found` or `bad_args` lis
 - **Make it look like this product.** Real tokens, real fonts, the repo's components. Pick the fidelity per question (`references/fidelity.md`).
 - Ask the question on the page. Show 2 to 4 options that truly differ. Use real content, not lorem ipsum.
 - Things that move or respond must really move and respond. Comparing motion or testing a flow: `references/motion.md`. Build as much of the interaction as the decision needs.
+- **Fixed device size.** Draw a phone at fixed pixels (for example 393x852), never `100vh`/`100dvh`. Keep the first state readable: controls visible, badges outside the device screen, no large empty area.
+- **Wide page = Desktop page.** A board that puts several real-size phones side by side is wider than Phone and Tablet: add `<meta name="ui-design-device" content="desktop">` so the viewer opens it on Desktop, or use `.ui-options`. The viewer warns when a page is wider than the selected device.
 - Run `check`. Fix what it finds or say why it stays.
 
 ### 3. Show it and wait
 
-Give the full `url` (it has the key), say in one line what is on the page, and **end your turn**. New files appear in the open tab by themselves; earlier ones stay in its list.
+Give the full `url` (it has the key), say in one line what is on the page, and **end your turn**. The url answers `302` with an empty body (it turns the key into a cookie); check a running server with `liveness_check` from `start`, not `curl` on the url. New files appear in the open tab by themselves; earlier ones stay in its list.
 
 **If the user cannot open localhost** (they say so, or they are on a remote session such as Remote Control): do not hand over only a URL. `capture` it, open the image with Read so it shows in the conversation, and offer to post it to the issue.
 

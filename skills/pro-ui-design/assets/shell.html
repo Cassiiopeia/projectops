@@ -25,7 +25,14 @@
   .segment button{border:0;background:none;padding:6px 12px;font-size:13px}
   .segment button.on{background:var(--ink);color:var(--panel)}
   .action{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 12px;font-size:13px}
-  iframe{flex:1;width:100%;border:0;background:var(--bg)}
+  .toolbar-note{font-size:12px;color:var(--sub)}
+  .toolbar-note[hidden]{display:none}
+  .notice{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:9px 14px;font-size:13px;background:var(--panel);border-bottom:1px solid var(--line);border-left:3px solid var(--accent)}
+  .notice[hidden]{display:none}
+  .stage{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+  iframe{flex:1;width:100%;min-height:0;border:0;background:var(--bg)}
+  .stage.has-fixed-device{padding:16px}
+  .stage.has-fixed-device iframe{flex:none;max-width:100%;margin:auto;box-shadow:0 0 0 1px var(--line)}
   .waiting{flex:1;display:flex;align-items:center;justify-content:center;color:var(--sub);text-align:center;padding:24px}
   .waiting[hidden],iframe[hidden]{display:none}
   .status-bar{padding:9px 14px;background:var(--panel);border-top:1px solid var(--line);font-size:13px;color:var(--sub)}
@@ -44,13 +51,20 @@
 <main>
   <div class="toolbar">
     <span class="segment" id="device-toggle"></span>
+    <span class="toolbar-note" id="device-note" hidden></span>
     <span class="segment" id="theme-toggle"></span>
     <span class="segment" id="speed-toggle"></span>
     <button class="action" id="play-all" data-i18n="Play all"></button>
     <button class="action" id="reset" data-i18n="Start over"></button>
   </div>
-  <div class="waiting" id="waiting" data-i18n="Waiting for the first mockup..."></div>
-  <iframe id="screen" title="Mockup" hidden></iframe>
+  <div class="notice" id="wide-notice" role="status" hidden>
+    <span id="wide-notice-text"></span>
+    <button class="action" id="wide-notice-switch" data-i18n="Switch to Desktop"></button>
+  </div>
+  <div class="stage" id="stage">
+    <div class="waiting" id="waiting" data-i18n="Waiting for the first mockup..."></div>
+    <iframe id="screen" title="Mockup" hidden></iframe>
+  </div>
   <div class="status-bar" id="status-bar" data-i18n="Look, press around, then reply in the terminal."></div>
 </main>
 <div id="stopped" data-i18n="The mockup server stopped. Ask the agent to start it again; this tab reconnects by itself."></div>

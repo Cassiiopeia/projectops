@@ -42,7 +42,11 @@ Mockups use `var(--...)`, not literal colors. No external URLs: mockups must wor
 | `.ui-device` > `.ui-device-screen` | Device frame. Follows the toolbar, or pin with `data-device="tablet"` |
 | `.subtitle` · `h2` | Page question and hint. Always ask the question on the page |
 
-A full-document web mockup (`<!DOCTYPE html>` with its own `@media` rules) gets its phone and tablet width from the viewer, which resizes the iframe. Do not add a device toggle of your own.
+A full-document web mockup (`<!DOCTYPE html>` with its own `@media` rules) gets its phone and tablet size from the viewer, which resizes the iframe to 393x852 (phone) or 820x1180 (tablet); `capture --device` uses the same sizes. Do not add a device toggle of your own.
+
+- **Declare the device a page is made for**: `<meta name="ui-design-device" content="desktop|tablet|phone">`. The viewer opens the page on that device over the person's stored toolbar choice until they press another device for that page.
+- **Sizes in pixels**: a phone screen is a fixed box (for example 393x852), not `100vh`/`100dvh`, so it never stretches with the browser.
+- **Several real-size phones side by side** make a page about 1200 to 1900px wide: declare `desktop`. On Phone or Tablet the viewer shows a notice and a Desktop button when a page is wider than the frame.
 
 Show 2 to 4 options. Name files for what they show (`sheet-motion.html`) and never reuse a name: the viewer keeps every earlier file, and a new one appears by itself. Put images and fonts in subfolders freely and reference them as `/files/<path>` or a plain relative path. Files starting with `_` are hidden from the list.
 

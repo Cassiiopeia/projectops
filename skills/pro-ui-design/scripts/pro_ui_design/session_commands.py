@@ -26,6 +26,9 @@ HEALTH_REQUEST_TIMEOUT_SECONDS = 2
 KEY_HEADER = "X-UI-Design-Key"
 SKILL_FOLDER_NAME = "pro-ui-design"
 LOG_TAIL_CHARACTERS = 500
+# The url redirects (302) to turn ?key= into a cookie, so curl -s on it prints nothing even when the server is fine
+URL_REDIRECT_NOTE = ("The url answers 302 (it turns ?key= into a cookie and redirects to the same path), so curl -s on it "
+                     "prints an empty body. That is normal, not a dead server.")
 NEXT_AFTER_START = ("Write mockup HTML into screens_dir as a new file, run check, then give the user the full url. "
                     "If the user cannot open localhost, use capture and show the image instead.")
 NEXT_WITHOUT_PROFILE = "First run tokens to find this project's design files. "
@@ -100,7 +103,10 @@ def _build_viewer_settings(root: Path, resolved: dict) -> dict:
 
 
 def _describe_session(session: Session) -> dict:
-    return {"url": session.url, "port": session.port, "title": session.title, "issue": session.issue,
+    return {"url": session.url, "url_note": URL_REDIRECT_NOTE,
+            # Key header instead of the cookie redirect: prints the session JSON (screens, current) when alive
+            "liveness_check": f'curl -s -H "{KEY_HEADER}: {session.key}" "http://localhost:{session.port}/api/state"',
+            "port": session.port, "title": session.title, "issue": session.issue,
             "run_dir": session.run_dir, "screens_dir": str(session.screens_dir), "state_dir": str(session.state_dir)}
 
 
