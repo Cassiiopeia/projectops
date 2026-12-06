@@ -36,6 +36,35 @@ def _preflight_head_branch(args, api, pat) -> int | None:
     return None
 
 
+_CREATE_PR_USAGE = "create-pr <owner> <repo> <title> <body_file> --head <branch> --base <branch> (or --title, --body-file)"
+
+
+def move_title_option_to_positional(argv: list, value_options: set) -> list:
+    """create-pr argv: --title T > T in the title slot (third positional), so the title stays a required positional
+    (an optional positional would swallow later positionals on Python < 3.12)"""
+    for position, token in enumerate(argv):
+        if token == "--title" and position + 1 < len(argv):
+            title, rest = argv[position + 1], argv[:position] + argv[position + 2:]
+            break
+        if token.startswith("--title="):
+            title, rest = token.split("=", 1)[1], argv[:position] + argv[position + 1:]
+            break
+    else:
+        return argv
+    # Insert after owner and repo: count positionals, skipping option values
+    positional_count, skip_next = 0, False
+    for position, token in enumerate(rest):
+        if skip_next:
+            skip_next = False
+        elif token in value_options:
+            skip_next = True
+        elif not token.startswith("-"):
+            positional_count += 1
+            if positional_count == 3:  # subcommand name, owner, repo
+                return rest[:position + 1] + [title] + rest[position + 1:]
+    return rest + [title]
+
+
 def _resolve_head_and_base(args) -> int | None:
     """Merge positional and --head/--base into one > args.head·args.base. Response code on a problem, otherwise None"""
     if args.body_file_option and args.body_file:
@@ -44,7 +73,7 @@ def _resolve_head_and_base(args) -> int | None:
         args.body_file = None
     args.head = args.head_option or args.head_positional
     args.base = args.base_option or args.base_positional
-    usage = "create-pr <owner> <repo> <title> <body_file> --head <branch> --base <branch>"
+    usage = _CREATE_PR_USAGE
     if not args.head or not args.base:
         return emit({"ok": False, "code": "missing_argument", "error": "head and base branches are required", "usage": usage})
     # Branch names have no spaces: a space means the title landed in the head slot (order error)
@@ -58,8 +87,7 @@ def _resolve_head_and_base(args) -> int | None:
 def cmd_create_pr(args, api) -> int:
     invalid = _resolve_head_and_base(args)
     if invalid is None:
-        invalid = merge_body_file_argument(
-            args, "create-pr <owner> <repo> <title> <body_file> --head <branch> --base <branch> (or --body-file <file>)")
+        invalid = merge_body_file_argument(args, _CREATE_PR_USAGE)
     if invalid is not None:
         return invalid
     pat = api.get_github_pat(args.owner, args.repo)
@@ -231,6 +259,9 @@ def _configure_create_pr(parser) -> None:
     parser.add_argument("owner")
     parser.add_argument("repo")
     parser.add_argument("title")
+    # Listed for --help only: the CLI moves --title into the title slot before parsing
+    parser.add_argument("--title", dest="title_option", default=None, metavar="TITLE",
+                        help="PR title (instead of the title positional)")
     add_body_file_arguments(parser)
     # The 6 positional arguments are often in the wrong order, so flags are accepted too (flags win)
     parser.add_argument("head_positional", nargs="?", metavar="head")
@@ -289,7 +320,7 @@ def _configure_merge_pr(parser) -> None:
 
 
 COMMANDS = [
-    Command(name="create-pr", help="create a PR", run=cmd_create_pr,
+    Command(name="create-pr", help="create a PR", run=cmd_create_pr, rewrite_argv=move_title_option_to_positional,
             configure=_configure_create_pr),
     Command(name="list-prs", help="list PRs", run=cmd_list_prs,
             configure=_configure_list_prs),

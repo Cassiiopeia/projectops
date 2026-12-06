@@ -3,17 +3,19 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 
 @dataclass(frozen=True)
 class Command:
-    """One subcommand: name, help, run function run(args, api), argument setup configure(parser)."""
+    """One subcommand: name, help, run function run(args, api), argument setup configure(parser),
+    optional rewrite_argv(argv, value_options) applied to the whole argv before parsing."""
 
     name: str
     help: str
     run: Callable[[argparse.Namespace, Any], int]
     configure: Callable[[argparse.ArgumentParser], None]
+    rewrite_argv: Optional[Callable[[list, set], list]] = None
 
 
 class Dependencies:

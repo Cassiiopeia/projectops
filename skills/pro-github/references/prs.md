@@ -20,6 +20,7 @@ Always give `head` as `owner:branch` (prevents 422 errors with branch names that
 ```bash
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py create-pr {owner} {repo} "{title}" "{PR body file path}" --head "{owner}:{head_branch}" --base {base_branch}
 # Positional arguments (… "{title}" "{body}" "{owner}:{head}" {base}) also work, but the order is often wrong, so prefer the flags
+# All-flag form also works: --title "{title}" --body-file "{PR body file path}" --head ... --base ...
 ```
 
 If head or base contains a space, the title landed in a branch slot, so it is rejected with `code: argument_order`.

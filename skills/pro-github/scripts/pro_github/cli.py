@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import functools
 
-from common.cli_parser import JSONArgumentParser
+from common.cli_parser import JSONArgumentParser, _BadArgsExit
 from pro_github.commands import (
     actions, actions_secrets, api_call, assignees, comments, conventions, evidence_gaps, finish, images, issues, labels, pulls,
     repository, repository_admin,
@@ -37,15 +37,41 @@ def load_commands() -> list[Command]:
     return first + rest
 
 
+class _SubcommandUsageParser(JSONArgumentParser):
+    """Unknown arguments after a known subcommand > bad_args with that subcommand's usage, not the top-level choice list"""
+
+    def parse_known_args(self, args=None, namespace=None):
+        args = self._rewrite_for_subcommand(args)
+        parsed, extras = super().parse_known_args(args, namespace)
+        subcommand_parser = getattr(self, "_subcommand_parsers", {}).get(getattr(parsed, "command", None))
+        if extras and subcommand_parser is not None:
+            raise _BadArgsExit(f"unrecognized arguments: {' '.join(extras)}", subcommand_parser)
+        return parsed, extras
+
+    def _rewrite_for_subcommand(self, args):
+        """Apply the subcommand's rewrite_argv (top-level parser only; argv[0] is the subcommand name)"""
+        rewriters = getattr(self, "_argv_rewriters", {})
+        if not args or args[0] not in rewriters:
+            return args
+        subcommand_parser = self._subcommand_parsers[args[0]]
+        value_options = {option for action in subcommand_parser._actions if action.nargs != 0
+                         for option in action.option_strings}
+        return rewriters[args[0]](list(args), value_options)
+
+
 def build_parser(api) -> JSONArgumentParser:
     """api: dependency gateway handlers use for GitHub calls and PAT lookup (registry.Dependencies)"""
-    parser = JSONArgumentParser(
+    parser = _SubcommandUsageParser(
         prog="github_cli",
         description="GitHub API CLI for the pro-github skill",
     )
     sub = parser.add_subparsers(dest="command", required=True)
+    parser._subcommand_parsers = sub.choices
+    parser._argv_rewriters = {}
     for command in load_commands():
         command_parser = sub.add_parser(command.name, help=command.help)
         command.configure(command_parser)
         command_parser.set_defaults(func=functools.partial(command.run, api=api))
+        if command.rewrite_argv is not None:
+            parser._argv_rewriters[command.name] = command.rewrite_argv
     return parser
