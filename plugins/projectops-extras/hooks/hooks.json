@@ -1,8 +1,5 @@
 {
   "description": "projectops-extras: detect suspected projectops tool bugs and have the agent file them with pro-skill-bug, then show a notice (#997); pro-usage-guard dispatch guard (off unless usage-guard.enforce_hook is true); pro-orchestra lineage hook (inert unless a run is current)",
-  "modules": [
-    "./skill_bug_notice.ts"
-  ],
   "hooks": {
     "PreToolUse": [
       {

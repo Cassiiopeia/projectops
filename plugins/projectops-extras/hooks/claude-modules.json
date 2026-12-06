@@ -1,0 +1,5 @@
+{
+  "modules": [
+    "./skill_bug_notice.ts"
+  ]
+}

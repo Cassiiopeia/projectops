@@ -8,5 +8,6 @@
   },
   "homepage": "https://github.com/Cassiiopeia/projectops",
   "repository": "https://github.com/Cassiiopeia/projectops",
-  "license": "MIT"
+  "license": "MIT",
+  "hooks": "./hooks/claude-modules.json"
 }
