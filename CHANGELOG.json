@@ -1,14 +1,49 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-04T05:49:04Z",
-    "currentVersion": "4.129.0",
+    "lastUpdated": "2026-12-06T00:08:07Z",
+    "currentVersion": "4.130.0",
     "projectType": "basic",
-    "totalReleases": 455,
+    "totalReleases": 456,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.130.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-06",
+      "pr_number": 1361,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * New optional skill pro-orchestra: one lead agent splits heavy work among workers across accounts and tools\n  * Workers are picked by task kind, remaining usage, free memory and file overlap\n  * The lead role passes to a fresh session when usage or context runs high\n  * Lost workers are found and their tasks resumed without losing work\n  * Run metrics compare token use and wall time between runs\n\n* **Bug fixes**\n  * Runs are found from any folder, including linked worktrees\n\n* **Documentation**\n  * Skill guide, message protocol and settings reference for pro-orchestra",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "New optional skill pro-orchestra: one lead agent splits heavy work among workers across accounts and tools",
+            "Workers are picked by task kind, remaining usage, free memory and file overlap",
+            "The lead role passes to a fresh session when usage or context runs high",
+            "Lost workers are found and their tasks resumed without losing work",
+            "Run metrics compare token use and wall time between runs"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Runs are found from any folder, including linked worktrees"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Skill guide, message protocol and settings reference for pro-orchestra"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.129.0",
       "project_type": "basic",

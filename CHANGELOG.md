@@ -1,7 +1,26 @@
 # Changelog
 
-**Current version:** 4.129.0  
-**Last updated:** 2026-12-04T05:49:04Z  
+**Current version:** 4.130.0  
+**Last updated:** 2026-12-06T00:08:07Z  
+
+---
+
+## [4.130.0] - 2026-12-06
+
+**PR:** #1361  
+
+**New features**
+- New optional skill pro-orchestra: one lead agent splits heavy work among workers across accounts and tools
+- Workers are picked by task kind, remaining usage, free memory and file overlap
+- The lead role passes to a fresh session when usage or context runs high
+- Lost workers are found and their tasks resumed without losing work
+- Run metrics compare token use and wall time between runs
+
+**Bug fixes**
+- Runs are found from any folder, including linked worktrees
+
+**Documentation**
+- Skill guide, message protocol and settings reference for pro-orchestra
 
 ---
 
