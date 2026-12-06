@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T00:08:07Z",
-    "currentVersion": "4.130.0",
+    "lastUpdated": "2026-12-06T04:03:08Z",
+    "currentVersion": "4.130.1",
     "projectType": "basic",
-    "totalReleases": 456,
+    "totalReleases": 457,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.130.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-06",
+      "pr_number": 1365,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Codex can read the projectops-extras hooks config again, so its hooks load\n\n* **Documentation**\n  * Added the knowledge note for pro-orchestra",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Codex can read the projectops-extras hooks config again, so its hooks load"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Added the knowledge note for pro-orchestra"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.130.0",
       "project_type": "basic",

@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.130.0  
-**Last updated:** 2026-12-06T00:08:07Z  
+**Current version:** 4.130.1  
+**Last updated:** 2026-12-06T04:03:08Z  
+
+---
+
+## [4.130.1] - 2026-12-06
+
+**PR:** #1365  
+
+**Bug fixes**
+- Codex can read the projectops-extras hooks config again, so its hooks load
+
+**Documentation**
+- Added the knowledge note for pro-orchestra
 
 ---
 
