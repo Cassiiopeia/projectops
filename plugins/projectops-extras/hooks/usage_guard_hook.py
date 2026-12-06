@@ -1,7 +1,5 @@
-"""PreToolUse hook (Agent, Paseo create_agent / send_agent_prompt)
-New work (Agent, create_agent): denied when pro-usage-guard answers stop; target = the new agent's provider, else this session
-Messages to a running agent: never gated by usage; denied only when one session keeps sending to the same agent
-Off unless config.json usage-guard.enforce_hook is true
+"""PreToolUse (every tool) + UserPromptSubmit guard, off unless config.json usage-guard.enforce_hook is true
+New work (Agent, create_agent): stop > deny | send_agent_prompt: send-loop limit only | other tools: this session stopped > deny
 """
 from __future__ import annotations
 
@@ -26,7 +24,6 @@ AGENT_TOOL = "Agent"
 PASEO_CREATE_TOOL = "mcp__paseo__create_agent"
 PASEO_SEND_TOOL = "mcp__paseo__send_agent_prompt"
 NEW_WORK_TOOLS = (AGENT_TOOL, PASEO_CREATE_TOOL)
-GUARDED_TOOLS = (*NEW_WORK_TOOLS, PASEO_SEND_TOOL)
 USER_PROMPT_EVENT = "UserPromptSubmit"
 MODEL_BLOCK_KINDS = ("model_only", "model_deny")
 # Send loop: at most this many messages from one session to one agent inside the window
@@ -50,9 +47,14 @@ def main(stdin_text: str) -> int:
             response = handle_user_prompt(payload)
         else:
             tool_name = payload.get("tool_name")
-            if tool_name not in GUARDED_TOOLS or not is_enforced():
+            if not tool_name or not is_enforced():
                 return 0
-            response = build_response(payload) if tool_name in NEW_WORK_TOOLS else check_send_loop(payload)
+            if tool_name in NEW_WORK_TOOLS:
+                response = build_response(payload)
+            elif tool_name == PASEO_SEND_TOOL:
+                response = check_send_loop(payload)
+            else:
+                response = check_running_turn(payload)
     except Exception:  # noqa: BLE001 - a hook bug must not block the user's work
         return 0
     if response:
@@ -173,12 +175,25 @@ def build_response(payload: dict) -> dict | None:
                     f"({error or 'timeout'}); on_unknown = stop. Run usage_cli.py check to see why.")
     if result.get("action") == "go":
         return None
-    reason = f"[pro-usage-guard] {result.get('summary')}"
-    if result.get("free_at_local"):
-        reason += f" free_at: {result['free_at_local']}."
+    reason = stop_reason(result)
     target = result.get("agent") or result.get("profile")
     return deny(reason + f" Do not dispatch new work to this profile; use another profile, or run "
                          f"`usage_cli.py wait --profile {result.get('profile')}` in the background ({target}).")
+
+
+def stop_reason(result: dict) -> str:
+    reason = f"[pro-usage-guard] {result.get('summary')}"
+    return reason + (f" free_at: {result['free_at_local']}." if result.get("free_at_local") else "")
+
+
+def check_running_turn(payload: dict) -> dict | None:
+    """Tool call inside a turn > deny only on a definite stop for this session; unreadable usage never blocks here"""
+    result, _section, _error = _run_check(payload)
+    if result is None or result.get("verdict") != "stop" or result.get("agent"):
+        return None
+    reason = stop_reason(result)
+    return deny(reason + " This profile is over its usage rule: stop calling tools, end this turn now and write a short "
+                         "handoff in text (what is done, what is left). Do not retry, wait or loop.")
 
 
 def handle_user_prompt(payload: dict) -> dict | None:
@@ -204,9 +219,7 @@ def handle_user_prompt(payload: dict) -> dict | None:
                 "Summarize current progress for handoff and stop; do not spawn subagents or start new work."
             ),
         }}
-    reason = f"[pro-usage-guard] {result.get('summary')}"
-    if result.get("free_at_local"):
-        reason += f" free_at: {result['free_at_local']}."
+    reason = stop_reason(result)
     if not model_blocked:
         reason += f" Start your prompt with `{prefix}` for one wrap-up handoff turn (subagents stay blocked)."
     return block_prompt(reason)
@@ -222,7 +235,7 @@ def _check(payload: dict, outcome: dict) -> None:
             agent = f"paseo:{name}"
             profile, _via = profiles.find_agent(context.profiles, context.section, agent)
         if profile is None:
-            profile = profiles.find(context.profiles, current_session_folder())
+            profile = profiles.find_session_profile(context.profiles, current_session_folder())
         if profile is None:
             outcome["error"] = "profile not found"
             return

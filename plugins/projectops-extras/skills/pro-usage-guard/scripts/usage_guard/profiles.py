@@ -11,6 +11,10 @@ from . import config, providers
 from .snapshot import ProfileRef
 
 PASEO_CONFIG_PARTS = (".paseo", "config.json")
+# Claude Code state file inside a config folder (holds oauthAccount, no tokens)
+CLAUDE_STATE_FILE_NAME = ".claude.json"
+# ProfileRef.note of a folder discovered only from this process's CLAUDE_CONFIG_DIR
+CLAUDE_CONFIG_DIR_NOTE = "CLAUDE_CONFIG_DIR"
 # Paseo provider env variable that points a provider at a profile folder, per provider
 PASEO_FOLDER_ENV = {"claude": "CLAUDE_CONFIG_DIR", "codex": "CODEX_HOME"}
 
@@ -77,6 +81,38 @@ def find(profiles: list[Profile], target: str) -> Profile | None:
         found = next((item for item in profiles if matcher(item)), None)
         if found:
             return found
+    return None
+
+
+def find_session_profile(profiles: list[Profile], folder: str) -> Profile | None:
+    """This session's config folder > its profile; a folder known only through CLAUDE_CONFIG_DIR (Orca, Paseo homes)
+    takes the listed profile signed in to the same account, so that profile's rules apply"""
+    found = find(profiles, folder)
+    if found and (found.is_saved or found.ref.note != CLAUDE_CONFIG_DIR_NOTE):
+        return found
+    others = [item for item in profiles if item is not found]
+    return find_same_account(others, folder) or found
+
+
+def find_same_account(profiles: list[Profile], folder: str) -> Profile | None:
+    """Claude folder > the Claude profile signed in to the same account (oauthAccount.accountUuid)"""
+    account = claude_account_id(folder)
+    if not account:
+        return None
+    return next((item for item in profiles if item.provider == "claude" and item.ref.path
+                 and claude_account_id(item.ref.path) == account), None)
+
+
+def claude_account_id(folder: str) -> str | None:
+    """accountUuid from <folder>/.claude.json, or <folder>.json beside it (~/.claude > ~/.claude.json)"""
+    base = Path(folder).expanduser()
+    for candidate in (base / CLAUDE_STATE_FILE_NAME, base.with_name(base.name + ".json")):
+        try:
+            account = json.loads(candidate.read_text(encoding="utf-8")).get("oauthAccount") or {}
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(account, dict) and account.get("accountUuid"):
+            return str(account["accountUuid"])
     return None
 
 
