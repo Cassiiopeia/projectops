@@ -267,8 +267,9 @@ def extend_expired_lease(run: Path, task_id: str, lease_minutes: float) -> Union
 
 
 def record_route_reason(run: Path, task_id: str, reason: str,
-                        retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> Union[Task, Refusal]:
+                        retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY, worker_ref: Optional[str] = None) -> Union[Task, Refusal]:
     """Keep dispatch's one-line reason and time on the task (claim clears the time); the status stays as it is
+    worker_ref: the open session the task was handed to (kept so the next dispatch skips it while the task is open)
     Refused like claim when no worker could take the task any more, so a dispatch that lost the race writes nothing
     """
     def keep_reason(task: Task, tasks: list) -> Optional[Refusal]:
@@ -276,6 +277,10 @@ def record_route_reason(run: Path, task_id: str, reason: str,
         if refusal:
             return refusal
         task.update({"route_reason": reason, "dispatched_at": now_text()})
+        if worker_ref:
+            task["worker_ref"] = worker_ref
+        else:
+            task.pop("worker_ref", None)
         return None
 
     return _change_one_task(run, task_id, keep_reason)
@@ -360,6 +365,17 @@ def count_pending_dispatches(run: Path, within_minutes: float, except_task_id: O
                    and is_within_minutes(task.get("dispatched_at"), within_minutes))
 
     return _read_tasks(run, count)
+
+
+def busy_worker_refs(run: Path, except_task_id: Optional[str] = None) -> set:
+    """Open sessions holding a task: handed and claimed or running, or handed and not claimed yet (claim clears dispatched_at)
+    except_task_id: the task being dispatched again does not hold its own tab
+    """
+    def collect(tasks: list) -> set:
+        return {task["worker_ref"] for task in tasks if task.get("worker_ref") and task["id"] != except_task_id and (
+            task["status"] in ACTIVE_STATUSES or (task["status"] in CLAIMABLE_STATUSES and task.get("dispatched_at")))}
+
+    return _read_tasks(run, collect)
 
 
 # Checks shared by claim, ready_tasks and dispatch

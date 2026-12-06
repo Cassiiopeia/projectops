@@ -9,7 +9,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Callable, Optional, Union
 
-from . import config, ledger, project, store, strings
+from . import config, ledger, project, runtimes, store, strings
 from .leases import MAX_LEASE_MINUTES
 from .refusal import Refusal
 
@@ -57,8 +57,12 @@ REFUSAL_NEXT_STEPS = {
     "usage_guard_failed": "run usage_cli.py status of pro-usage-guard by hand to see why it fails, then run the command again",
     "unknown_tier": "fix the kinds setting for that kind: its tier is low, mid or top",
     "unknown_runtime": "use one of the runtimes in details.runtimes",
-    "runtime_unavailable": "set up a runtime that fits (for a separate session: Paseo), or name another with --runtime",
-    "runtime_mismatch": "name a runtime that gives its own agent session (--runtime paseo), or drop --long / --needs-other-account",
+    "runtime_unavailable": f"set up a runtime that fits (for a separate session: {' or '.join(runtimes.session_runtime_names())}), "
+                           "or name another with --runtime",
+    "runtime_mismatch": f"name a runtime that gives its own agent session ({', '.join(runtimes.session_runtime_names())}), "
+                        "or drop --long / --needs-other-account",
+    "no_open_worker": "leave a tab idle in this repo, or set workers.mode to auto or spawn (setup --answer workers.mode=auto)",
+    "worker_mode_mismatch": "change workers.mode (setup --answer workers.mode=auto), or drop --long / --needs-other-account",
     "bad_text_file": "write the text to a non-empty UTF-8 file of at most 64 KB and pass its path",
     "no_runtime_profile": "map that profile to an agent of the runtime (usage-guard agent_map), or name another runtime",
     "ack_not_sent": "do not acknowledge: act instead (verify, next order, report); a real message names its kind and carries the content",

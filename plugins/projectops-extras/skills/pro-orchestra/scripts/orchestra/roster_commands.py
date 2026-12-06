@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import leases, roster
+from . import leases, roster, runtimes
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
 
@@ -81,7 +81,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     register_child.add_argument("--kind", required=True, help="subagent, session or job")
     register_child.add_argument("--transcript", help="path of its transcript, when known")
     register_child.add_argument("--role", help="role name of the child, e.g. worker")
-    register_child.add_argument("--runtime", help="runtime that runs it (claude-code, paseo, ...)")
+    register_child.add_argument("--runtime", help=f"runtime that runs it ({', '.join(runtimes.names())})")
     register_child.add_argument("--runtime-ref", help="the id the runtime's own tool returned for it (for messages to reach it)")
     register_child.add_argument("--profile", help="account profile alias it runs on")
     register_child.add_argument("--worktree", help="folder it works in (a worker that takes over after it is lost starts there)")

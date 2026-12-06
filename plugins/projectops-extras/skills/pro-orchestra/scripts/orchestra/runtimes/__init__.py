@@ -1,14 +1,21 @@
-"""Runtime registry: runtime name > adapter (one module per runtime, same Runtime contract)"""
+"""Runtime registry: runtime name > adapter (one module per runtime, same Runtime contract)
+A new runtime is one adapter module plus one entry in _REGISTERED; nothing outside this folder names a runtime
+"""
 from __future__ import annotations
 
+import copy
+import os
 from typing import Optional
 
-from . import claude_code, paseo
+from . import claude_code, orca, paseo
 from .base import Runtime
+from .claude_code import SESSION_ID_ENV
 
 # Order is the preference when no runtime is named: in-process first, then separate sessions
-_REGISTERED = (claude_code.RUNTIME, paseo.RUNTIME)
+_REGISTERED = (claude_code.RUNTIME, paseo.RUNTIME, orca.RUNTIME)
 RUNTIMES = {runtime.name: runtime for runtime in _REGISTERED}
+# Prefix of a runtime setting key and of its setup answer id: runtimes.<name>.<key>
+SETTINGS_KEY_PREFIX = "runtimes"
 
 
 def get(name: str) -> Optional[Runtime]:
@@ -19,6 +26,61 @@ def names() -> list:
     return list(RUNTIMES)
 
 
+def session_runtime_names() -> list:
+    """Runtimes that give a worker its own agent session"""
+    return [runtime.name for runtime in _REGISTERED if runtime.is_separate_session]
+
+
 def detected() -> list:
     """Runtimes usable on this machine, in registry order"""
     return [runtime for runtime in _REGISTERED if runtime.detect()]
+
+
+# Calling process
+
+def caller_runtime() -> Optional[Runtime]:
+    """The runtime the calling session runs in: a separate-session runtime that sets an agent id first, else in-process"""
+    session_runtimes = [runtime for runtime in _REGISTERED if runtime.is_separate_session and runtime.is_caller()]
+    if session_runtimes:
+        return session_runtimes[0]
+    return next((runtime for runtime in _REGISTERED if runtime.is_caller()), None)
+
+
+def caller_runtime_agent_id() -> Optional[str]:
+    """The agent id the caller's runtime sets for it; None when the runtime sets none"""
+    runtime = caller_runtime()
+    return (os.environ.get(runtime.caller_agent_id_env) or None) if runtime and runtime.caller_agent_id_env else None
+
+
+def caller_agent_id() -> Optional[str]:
+    """The caller's agent id in its runtime, else its Claude Code session id"""
+    return caller_runtime_agent_id() or caller_session_id()
+
+
+def caller_session_id() -> Optional[str]:
+    return os.environ.get(SESSION_ID_ENV) or None
+
+
+def agent_id_env_names() -> list:
+    """Environment variables that hold a session's own agent id, in registry order"""
+    return [runtime.caller_agent_id_env for runtime in _REGISTERED if runtime.caller_agent_id_env]
+
+
+# Hook
+
+def is_session_spawn(tool_name: str, tool_input: dict) -> bool:
+    """The tool call opens a separate agent session in some runtime"""
+    return any(runtime.is_separate_session and runtime.is_spawn_call(tool_name, tool_input) for runtime in _REGISTERED)
+
+
+# Settings
+
+def default_settings() -> dict:
+    """runtimes.<name> defaults of every runtime that has settings"""
+    return {runtime.name: copy.deepcopy(runtime.default_settings) for runtime in _REGISTERED if runtime.default_settings}
+
+
+def setting_answer_ids() -> dict:
+    """Setup answer id (runtimes.<name>.<key>) > checker"""
+    return {f"{SETTINGS_KEY_PREFIX}.{runtime.name}.{key}": checker
+            for runtime in _REGISTERED for key, checker in runtime.setting_answers.items()}

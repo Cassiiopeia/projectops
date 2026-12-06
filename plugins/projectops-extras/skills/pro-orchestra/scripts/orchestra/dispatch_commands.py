@@ -11,13 +11,14 @@ from typing import Optional, Union
 
 from . import brief, ledger, roster, router, runtimes, usage
 from .checkpoints import CHECKPOINTS_FOLDER_NAME
-from .defaults import LEAD_ROLE_NAME
+from .defaults import LEAD_ROLE_NAME, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT
 from .projectops_paths import temp_dir
 from .config import Effective
 from .refusal import Refusal
 from .router_commands import GATE_NEXT_STEPS
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 from .runtimes.base import SESSION_ENV_ROLE, SESSION_ENV_RUN, SESSION_ENV_TASK, Runtime
+from .shell_words import quoted
 from .store import SKILL_FOLDER_NAME
 
 DEFAULT_WORKER_ROLE = "worker"
@@ -30,7 +31,9 @@ AGENT_ID_RANDOM_BYTES = 2
 # Command
 
 def cmd_dispatch(args) -> dict:
-    """Task > runtime > gates > profile and model > brief > the call that starts the worker (the ledger keeps the reason)"""
+    """Task > route > worker mode > gates > open idle tab, or runtime, profile and model > brief > the call to make
+    The ledger keeps the reason
+    """
     task_id = args.task_id or args.task_option
     if not task_id:
         return {"ok": False, "code": "bad_args", "summary": "dispatch needs the id of the task to start a worker for",
@@ -50,12 +53,27 @@ def cmd_dispatch(args) -> dict:
         decision = router.route(context.effective, task["kind"], router.ESTIMATE_LARGE, args.is_long,
                                 args.needs_other_account)
         decision_fields = {"task_id": task["id"], "kind": task["kind"], "mode": decision.mode, "route_reason": decision.reason}
-        runtime = _choose_runtime(args.runtime, decision.mode, context.effective.get("runtimes.preferred"))
-        if isinstance(runtime, Refusal):
-            return {**refusal_answer(context, runtime), **decision_fields}
+        worker_mode = _worker_mode(context.effective)
+        refusal = _worker_mode_refusal(worker_mode, decision.mode)
+        if refusal:
+            return {**refusal_answer(context, refusal), **decision_fields}
         gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"])
         if gate_reasons:
             return _gated_answer(context, decision_fields, gate_reasons)
+        # An open tab runs on its own account, which usage-guard cannot see: work that needs another account's quota skips it
+        if (decision.mode == router.MODE_SESSION and worker_mode in (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS)
+                and not args.needs_other_account):
+            open_worker = _choose_open_worker(args.runtime, str(context.project_info.root),
+                                              ledger.busy_worker_refs(context.run, task["id"]))
+            if open_worker is not None:
+                return _handed_answer(context, task, decision, open_worker, args.role)
+            if worker_mode == WORKER_MODE_OPEN_TABS:
+                return {**refusal_answer(context, Refusal("no_open_worker", {
+                    "reason": "no detected runtime shows an idle tab of this repo"})), **decision_fields}
+        runtime = _choose_runtime(args.runtime, decision.mode, context.effective.get("runtimes.preferred"),
+                                  is_in_process_only=worker_mode == WORKER_MODE_SUBAGENT)
+        if isinstance(runtime, Refusal):
+            return {**refusal_answer(context, runtime), **decision_fields}
         placement = _choose_placement(context, task["kind"], runtime, args.successor_profile)
         if isinstance(placement, Refusal):
             return {**refusal_answer(context, placement), **decision_fields}
@@ -64,11 +82,49 @@ def cmd_dispatch(args) -> dict:
     return in_run(args, execute)
 
 
+# Worker mode
+
+def _worker_mode(effective: Effective) -> str:
+    mode = effective.get("workers.mode")
+    return mode if mode in (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT) else WORKER_MODE_AUTO
+
+
+def _worker_mode_refusal(worker_mode: str, route_mode: str) -> Optional[Refusal]:
+    """subagent mode cannot give a task its own session"""
+    if worker_mode == WORKER_MODE_SUBAGENT and route_mode == router.MODE_SESSION:
+        return Refusal("worker_mode_mismatch", {"reason": "workers.mode is subagent, but the task needs its own agent session"})
+    return None
+
+
+@dataclass(frozen=True)
+class _OpenWorker:
+    """An idle open session that can take the task: its runtime and the reference its runtime gives it (a terminal handle)"""
+    runtime: Runtime
+    ref: str
+    agent: Optional[str]
+    title: Optional[str]
+
+
+def _choose_open_worker(requested_name: Optional[str], repo_root: str, busy_refs: set) -> Optional[_OpenWorker]:
+    """The first idle open session of a detected runtime that can take a handed task and holds none of this run's tasks
+    (the named runtime only, when given)
+    """
+    for runtime in runtimes.detected():
+        if not runtime.can_hand_to_open_worker or (requested_name and runtime.name != requested_name):
+            continue
+        for worker in runtime.open_workers(repo_root):
+            if worker.get("ref") and worker["ref"] not in busy_refs:
+                return _OpenWorker(runtime, worker["ref"], worker.get("agent"), worker.get("title"))
+    return None
+
+
 # Runtime
 
-def _choose_runtime(requested_name: Optional[str], mode: str, preferred_name: Optional[str] = None) -> Union[Runtime, Refusal]:
-    """The named runtime, else the setup's preferred one when it fits, else the first detected one that fits
-    A task that needs its own session needs a session runtime
+def _choose_runtime(requested_name: Optional[str], mode: str, preferred_name: Optional[str] = None,
+                    is_in_process_only: bool = False) -> Union[Runtime, Refusal]:
+    """The named runtime, else the setup's preferred one when it fits, else the caller's own runtime when it fits (a lead in
+    a tab app starts workers there), else the first detected one that fits
+    A task that needs its own session needs a session runtime; subagent mode keeps every worker in process
     """
     needs_session = mode == router.MODE_SESSION
     if requested_name:
@@ -81,9 +137,15 @@ def _choose_runtime(requested_name: Optional[str], mode: str, preferred_name: Op
             return Refusal("runtime_mismatch", {"reason": f"the task needs its own agent session (long run or another account), "
                                                           f"which {requested_name} cannot give"})
         return runtime
-    usable = [runtime for runtime in runtimes.detected() if runtime.is_separate_session or not needs_session]
+    usable = [runtime for runtime in runtimes.detected() if (runtime.is_separate_session or not needs_session)
+              and not (is_in_process_only and runtime.is_separate_session)]
     if usable:
-        return next((runtime for runtime in usable if runtime.name == preferred_name), usable[0])
+        caller = runtimes.caller_runtime()
+        for wanted_name in (preferred_name, caller.name if caller and needs_session else None):
+            match = next((runtime for runtime in usable if wanted_name and runtime.name == wanted_name), None)
+            if match:
+                return match
+        return usable[0]
     wanted = "a separate agent session" if needs_session else "an agent runtime"
     return Refusal("runtime_unavailable", {"reason": f"no detected runtime of {', '.join(runtimes.names())} gives {wanted}"})
 
@@ -182,8 +244,8 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     """Write the brief > build the call > keep the route reason on the task > answer with the call"""
     choice = placement.choice
     runtime_settings = _runtime_settings(context.effective, runtime)
-    # An in-process sub-agent cannot read an id of its own, so dispatch assigns one; a session worker reads its own
-    agent_id = None if runtime.is_separate_session else f"{role}-{task['id']}-{secrets.token_hex(AGENT_ID_RANDOM_BYTES)}"
+    # A worker that cannot read an id of its own before the call returns gets one from dispatch
+    agent_id = _assigned_agent_id(runtime, role, task["id"])
     repo_root = context.project_info.root
     lead = roster.who(context.run, LEAD_ROLE_NAME)
     worker_brief = brief.build(task, context.effective, context.run_id, role, brief.WorkerPlacement(
@@ -195,7 +257,8 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     title_prefix = agent_id or f"{role} {task['id']}"
     title = brief.one_line(f"{title_prefix}: {task['title']}")
     call = runtime.spawn_call(worker_brief, placement.agent_name, runtime.model_name_for(placement.model_name, runtime_settings),
-                              str(repo_root), env, title, runtime_settings)
+                              str(repo_root), env, title, runtime_settings, brief_path=str(brief_path),
+                              provider=choice.model.partition(":")[0])
     place = f"on {choice.profile} with {choice.model}" if choice.profile else f"with {choice.model} on the lead's account"
     route_reason = f"{decision.reason}; {runtime.name} {place} ({choice.reason})"
     recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy())
@@ -208,12 +271,55 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
             "route_reason": route_reason, "call": call, "brief_path": str(brief_path),
             "summary": context.texts.text(summary_key, task_id=task["id"], kind=task["kind"], runtime=runtime.name,
                                           profile=choice.profile, model=choice.model, brief_path=brief_path),
-            "next": f"make the call (call.tool with call.input); the worker claims {task['id']} itself, "
-                    "then orchestra_cli.py status shows it"}
+            "next": _next_after_call(task["id"], agent_id, runtime)}
     _, forbid_problem = brief.forbidden_commands(context.effective)
     if forbid_problem:
         answer["warnings"] = [context.texts.text("dispatch.forbid_ignored", problem=forbid_problem)]
     return answer
+
+
+def _handed_answer(context: RunContext, task: dict, decision: router.Route, open_worker: _OpenWorker, role: str) -> dict:
+    """An idle open tab takes the task on its own account and model: brief > handoff call > route reason"""
+    runtime = open_worker.runtime
+    agent_id = _assigned_agent_id(runtime, role, task["id"])
+    repo_root = context.project_info.root
+    lead = roster.who(context.run, LEAD_ROLE_NAME)
+    worker_brief = brief.build(task, context.effective, context.run_id, role, brief.WorkerPlacement(
+        runtime=runtime.name, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME, repo_root=repo_root, agent_id=agent_id,
+        lead_agent_id=lead.agent_id if lead else None))
+    brief_path = _write_brief(context, task["id"], worker_brief)
+    title = brief.one_line(f"{agent_id or role + ' ' + task['id']}: {task['title']}")
+    call = runtime.handoff_call(str(brief_path), open_worker.ref, title)
+    worker_label = brief.one_line(f"{open_worker.title or open_worker.ref} ({open_worker.agent or 'agent'})")
+    route_reason = f"{decision.reason}; {runtime.name} open tab {worker_label} on its own account"
+    recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy(),
+                                          worker_ref=open_worker.ref)
+    if isinstance(recorded, Refusal):
+        return refusal_answer(context, recorded)
+    return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "task_id": task["id"],
+            "kind": task["kind"], "mode": decision.mode, "role": role, "runtime": runtime.name, "agent_id": agent_id,
+            "open_worker": {"ref": open_worker.ref, "agent": open_worker.agent, "title": open_worker.title},
+            "profile": None, "model": None, "route_reason": route_reason, "call": call, "brief_path": str(brief_path),
+            "summary": context.texts.text("dispatch.handed_to_open_worker", task_id=task["id"], kind=task["kind"],
+                                          runtime=runtime.name, worker=worker_label, brief_path=brief_path),
+            "next": _next_after_call(task["id"], agent_id, runtime, runtime_ref=open_worker.ref)}
+
+
+def _assigned_agent_id(runtime: Runtime, role: str, task_id: str) -> Optional[str]:
+    """<role>-<task>-<random hex> for a runtime whose worker cannot read an id of its own; None when it reads its own"""
+    return f"{role}-{task_id}-{secrets.token_hex(AGENT_ID_RANDOM_BYTES)}" if runtime.is_agent_id_assigned_by_dispatch else None
+
+
+def _next_after_call(task_id: str, agent_id: Optional[str], runtime: Runtime, runtime_ref: Optional[str] = None) -> str:
+    """Make the call; a worker with an assigned id is registered with its runtime reference, so send and reap reach it
+    runtime_ref: known before the call (an open tab's own reference: stopping it then only asks, never closes the tab)
+    """
+    steps = f"make the call (call.tool with call.input) before the next dispatch; the worker claims {task_id} itself"
+    if agent_id:
+        kind = "session" if runtime.is_separate_session else "subagent"
+        steps += (f"; then orchestra_cli.py agent register --parent <your agent id> --id {agent_id} --kind {kind} "
+                  f"--runtime {runtime.name} --runtime-ref {quoted(runtime_ref) if runtime_ref else '<id the call returned>'}")
+    return steps + "; orchestra_cli.py status shows it"
 
 
 def _write_brief(context: RunContext, task_id: str, worker_brief: str) -> Path:

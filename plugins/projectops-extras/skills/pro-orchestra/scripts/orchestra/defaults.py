@@ -1,10 +1,19 @@
 """Spec defaults: single source of every default value (config layer 1). Consumers copy before changing anything"""
 from __future__ import annotations
 
+from . import runtimes
+
 # Role name of the one agent that designs, reviews and talks to the user
 LEAD_ROLE_NAME = "lead"
 # Model tiers, cheapest first (a kind needs its tier or any tier after it)
 TIER_ORDER = ("low", "mid", "top")
+# Worker modes: auto (open idle tab, else a new session, else a sub-agent), open-tabs (only idle tabs), spawn (only new
+# sessions), subagent (only in-process sub-agents of the lead)
+WORKER_MODE_AUTO = "auto"
+WORKER_MODE_OPEN_TABS = "open-tabs"
+WORKER_MODE_SPAWN = "spawn"
+WORKER_MODE_SUBAGENT = "subagent"
+WORKER_MODES = (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT)
 
 DEFAULTS = {
     # Pass the lead role on at this share of the five_hour usage window (%)
@@ -38,14 +47,10 @@ DEFAULTS = {
     "allow_worker_sessions": False,
     # Commands no worker may run, listed in every worker brief (e.g. "device release --all")
     "forbid": [],
-    "runtimes": {
-        "paseo": {
-            # Short model name > the id to use instead, e.g. {"sonnet": "claude-sonnet-5-5"} (empty: pass the short name)
-            "models": {},
-            # Session mode id of Paseo workers, e.g. acceptEdits (None: leave it to Paseo)
-            "mode": None,
-        },
-    },
+    # Per runtime settings (runtimes.<name>.*): each adapter in runtimes/ owns its keys and defaults
+    "runtimes": runtimes.default_settings(),
+    # How workers that need their own session start: auto | open-tabs | spawn | subagent (WORKER_MODES)
+    "workers": {"mode": "auto"},
     # Task kind > model tier
     "kinds": {
         "design": "top",

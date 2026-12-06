@@ -1,0 +1,183 @@
+"""Orca runtime: the lead starts a worker tab, or hands a task to an open idle tab, through Orca's orchestration CLI
+Calls are Bash commands (orca orchestration worker-start, send, worker-show, worker-stop) the lead runs; reading the open tabs
+is the only command run here. Accounts are host-wide in Orca: `orca account select` applies to agents launched after it
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import time
+from pathlib import Path
+from typing import Optional
+
+from .base import agent_names_in, bash_call
+
+# Calls run in the agent's Bash tool, a POSIX shell on every OS (Git Bash on Windows): POSIX quoting, never list2cmdline
+
+CLI_NAME = "orca"
+# Orca sets this in every terminal it starts: the terminal's own handle (term_...)
+TERMINAL_HANDLE_ENV = "ORCA_TERMINAL_HANDLE"
+# usage-guard pick lists a profile's Orca account names under agents.orca
+PICK_AGENTS_KEY = "orca"
+# usage-guard provider > Orca agent id; runtimes.orca.agents overrides it (for example {"claude": "omp"})
+AGENT_BY_PROVIDER = {"claude": "claude", "codex": "codex", "antigravity": "antigravity"}
+# Orca agents whose account `orca account select` can switch
+ACCOUNT_SELECT_AGENTS = ("claude", "codex", "opencode", "devin", "antigravity")
+# Receipt prefix of a worker the lead started: send, status and stop take dispatch:<id>
+DISPATCH_REF_PREFIX = "dispatch:"
+# Agent states of an open tab that can take a task (idle after its last turn)
+IDLE_AGENT_STATES = ("done", "idle")
+# Reading the open tabs must not stall dispatch: one budget for both list commands
+LIST_BUDGET_SECONDS = 8
+TITLE_MAX_CHARACTERS = 60
+SUBJECT_MAX_CHARACTERS = 80
+# Commands that open an Orca agent session (the lineage hook denies them to workers): only at the start of a command segment,
+# so echo or grep of the phrase is not one
+SPAWN_COMMAND_PATTERN = re.compile(r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*(?:\S*/)?orca\s+(?:orchestration\s+worker-start|agent\s+launch)\b")
+
+
+class OrcaRuntime:
+    name = "orca"
+    is_separate_session = True
+    is_agent_id_assigned_by_dispatch = True
+    is_agent_id_runtime_ref = False
+    caller_agent_id_env = TERMINAL_HANDLE_ENV
+    can_hand_to_open_worker = True
+    # agents: provider > Orca agent id (adds to AGENT_BY_PROVIDER); models: short name > Orca model id (unmapped: no --model)
+    default_settings = {"agents": {}, "models": {}}
+    setting_answers: dict = {}
+
+    def detect(self) -> bool:
+        """Inside an Orca terminal with the orca CLI on PATH"""
+        return bool(os.environ.get(TERMINAL_HANDLE_ENV)) and shutil.which(CLI_NAME) is not None
+
+    def is_caller(self) -> bool:
+        return bool(os.environ.get(TERMINAL_HANDLE_ENV))
+
+    def can_run(self, provider: str) -> bool:
+        return provider in AGENT_BY_PROVIDER
+
+    def agent_name_for(self, pick_candidate: dict, profile_alias: str) -> Optional[str]:
+        """The Orca account mapped to the profile (usage-guard agent-map orca), else "" for Orca's current selection"""
+        names = agent_names_in(pick_candidate, PICK_AGENTS_KEY)
+        return names[0] if names else ""
+
+    def model_name_for(self, model: str, settings: dict) -> str:
+        """The Orca model id runtimes.orca.models maps the short name to; "" leaves the model to the agent's own default
+        Orca takes opaque provider ids, and a free login (Antigravity) may not offer a choice at all
+        """
+        models = settings.get("models")
+        mapped = models.get(model) if isinstance(models, dict) else None
+        return mapped if isinstance(mapped, str) and mapped else ""
+
+    def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
+                   brief_path: str = "", provider: str = "") -> dict:
+        agent = _agent_for(provider, settings)
+        words = [CLI_NAME, "orchestration", "worker-start", "--spec-file", shlex.quote(brief_path), "--task-title",
+                 shlex.quote(title[:TITLE_MAX_CHARACTERS]), "--agent", shlex.quote(agent), "--worktree", shlex.quote(f"path:{cwd}"), "--json"]
+        if model:
+            words[-1:-1] = ["--model", shlex.quote(model)]
+        command = " ".join(words)
+        notes = [f"the receipt's dispatchId is the worker: record it with agent register --runtime-ref {DISPATCH_REF_PREFIX}<dispatchId>"]
+        if profile and agent in ACCOUNT_SELECT_AGENTS:
+            # Host-wide switch: agents launched after it use this account, so it runs right before the launch
+            command = f"{CLI_NAME} account select --agent {shlex.quote(agent)} --account {shlex.quote(profile)} --json && {command}"
+            notes.append("account select is host-wide: agents started after it use that account")
+        if not model:
+            notes.append("no --model: the agent starts on its own default; map runtimes.orca.models to an id from "
+                         "`orca agent models` to pin one")
+        return bash_call(command, f"Start Orca {agent} worker: {title[:TITLE_MAX_CHARACTERS]}", note="; ".join(notes))
+
+    def handoff_call(self, brief_path: str, worker_ref: str, title: str) -> Optional[dict]:
+        command = " ".join([CLI_NAME, "orchestration", "worker-start", "--spec-file", shlex.quote(brief_path), "--task-title",
+                            shlex.quote(title[:TITLE_MAX_CHARACTERS]), "--terminal", shlex.quote(worker_ref), "--json"])
+        return bash_call(command, f"Hand task to open Orca tab: {title[:TITLE_MAX_CHARACTERS]}",
+                         note=f"the open tab keeps its own account and model; its runtime ref is the tab itself ({worker_ref}), "
+                              "so a stop only asks it and never closes the user's tab")
+
+    def open_workers(self, repo_root: str) -> list:
+        """Idle agent tabs in this repo other than the caller's own: [{ref: terminal handle, agent, title}]"""
+        deadline = time.monotonic() + LIST_BUDGET_SECONDS
+        agents = [agent for agent in _cli_json(["agent", "list", "--json"], deadline).get("agents") or []
+                  if isinstance(agent, dict) and agent.get("state") in IDLE_AGENT_STATES]
+        if not agents:
+            return []
+        terminals = _cli_json(["terminal", "list", "--json"], deadline).get("terminals") or []
+        # agent list keys a tab by paneKey; terminal list by tabId:leafId
+        handle_by_pane = {f"{terminal.get('tabId')}:{terminal.get('leafId')}": terminal.get("handle") for terminal in terminals
+                          if isinstance(terminal, dict)}
+        own_handle = os.environ.get(TERMINAL_HANDLE_ENV)
+        root = _normalized(repo_root)
+        found = []
+        for agent in agents:
+            handle = handle_by_pane.get(agent.get("paneKey"))
+            worktree_path = str(agent.get("worktreeId") or "").partition("::")[2]
+            if not handle or handle == own_handle or _normalized(worktree_path) != root:
+                continue
+            found.append({"ref": handle, "agent": agent.get("agent"), "title": agent.get("title")})
+        return found
+
+    def send_call(self, agent_id: str, text: str) -> dict:
+        subject = (text.splitlines()[0] if text else "")[:SUBJECT_MAX_CHARACTERS] or "orchestra"
+        command = " ".join([CLI_NAME, "orchestration", "send", "--to", shlex.quote(agent_id), "--subject", shlex.quote(subject),
+                            "--body", shlex.quote(text), "--json"])
+        return bash_call(command, f"Send to Orca worker {agent_id}")
+
+    def status_call(self, agent_id: str) -> dict:
+        if agent_id.startswith(DISPATCH_REF_PREFIX):
+            command = f"{CLI_NAME} orchestration worker-show --dispatch {shlex.quote(agent_id[len(DISPATCH_REF_PREFIX):])} --json"
+        else:
+            command = f"{CLI_NAME} terminal show --terminal {shlex.quote(agent_id)} --json"
+        return bash_call(command, f"Check Orca worker {agent_id}", note="alive while Orca shows it running or its terminal connected")
+
+    def stop_call(self, agent_id: str) -> dict:
+        if agent_id.startswith(DISPATCH_REF_PREFIX):
+            command = f"{CLI_NAME} orchestration worker-stop --dispatch {shlex.quote(agent_id[len(DISPATCH_REF_PREFIX):])} --json"
+            return bash_call(command, f"Stop Orca worker {agent_id}")
+        # An open tab is the user's: interrupt its turn by message, never close it
+        return self.send_call(agent_id, "stop: end the current task now and report what is done")
+
+    def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
+        command = tool_input.get("command") if isinstance(tool_input, dict) else None
+        return tool_name == "Bash" and isinstance(command, str) and SPAWN_COMMAND_PATTERN.search(command) is not None
+
+
+def _agent_for(provider: str, settings: dict) -> str:
+    """Orca agent id for a provider: runtimes.orca.agents first, then the built-in map, else the provider name itself"""
+    overrides = settings.get("agents")
+    mapped = overrides.get(provider) if isinstance(overrides, dict) else None
+    if isinstance(mapped, str) and mapped:
+        return mapped
+    return AGENT_BY_PROVIDER.get(provider, provider or "claude")
+
+
+def _cli_json(arguments: list, deadline: float) -> dict:
+    """result of one read-only orca command; {} when the CLI is missing, slow or answers something else
+    The resolved path, so Windows finds orca.cmd without a shell
+    """
+    executable = shutil.which(CLI_NAME)
+    remaining_seconds = deadline - time.monotonic()
+    if executable is None or remaining_seconds <= 0:
+        return {}
+    try:
+        completed = subprocess.run([executable, *arguments], capture_output=True, encoding="utf-8", errors="replace",
+                                   timeout=remaining_seconds, check=False)
+        answer = json.loads(completed.stdout or "{}")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {}
+    result = answer.get("result") if isinstance(answer, dict) else None
+    return result if isinstance(result, dict) else {}
+
+
+def _normalized(path: str) -> str:
+    try:
+        return str(Path(path).resolve()) if path else ""
+    except OSError:
+        return path
+
+
+RUNTIME = OrcaRuntime()

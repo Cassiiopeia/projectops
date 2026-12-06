@@ -65,9 +65,11 @@ Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root
 
 Then the order (title, kind, scope, verified dependencies, the resume record of a lost worker, the last two failure reasons)
 and the skills that fit the kind (`implement`: `pro-init-worktree`; `verify`: `pro-launch`, `pro-agent-test`;
-`ops`: `pro-github`, `pro-commit`, `pro-report`). An in-process sub-agent gets an agent id from dispatch (it cannot read
-one); a worker in its own session reads `$PASEO_AGENT_ID` and `$CLAUDE_CODE_SESSION_ID`. The session id is what lets the
-lineage hook find the worker. Line 12 uses `--kind subagent` and the assigned id for an in-process sub-agent; the parent is
+`ops`: `pro-github`, `pro-commit`, `pro-report`). The example above is a Paseo worker. A worker that cannot read an id of
+its own before the call returns gets one from dispatch: an in-process sub-agent, and an Orca tab (new or open). A Paseo
+worker reads `$PASEO_AGENT_ID` and `$CLAUDE_CODE_SESSION_ID`; the session id is what lets the lineage hook find it. Each
+runtime adapter names its own variable (`caller_agent_id_env`). Line 12 uses `--kind subagent` for an in-process sub-agent
+and `--kind session` for a worker in its own session; the parent is
 the lead's agent id (dispatch fills it, or tells the worker to look it up with `whois --role lead`). A takeover after a loss
 starts in the recorded worktree.
 

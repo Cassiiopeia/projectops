@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import ledger, roster
+from . import ledger, roster, runtimes
 from .leases import lease_end_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
@@ -159,7 +159,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     claim.add_argument("--agent-id", "--agent", dest="agent_id", required=True, help="id of the worker's agent")
     claim.add_argument("--session", dest="session_id",
                        help="session id of the worker: bound to its agent so the lineage hook finds the worker")
-    claim.add_argument("--runtime", help="runtime that runs the worker (claude-code, paseo, ...)")
+    claim.add_argument("--runtime", help=f"runtime that runs the worker ({', '.join(runtimes.names())})")
     claim.add_argument("--profile", help="account profile alias the worker runs on")
     claim.add_argument("--model", help="provider:model the worker runs")
     claim.add_argument("--lease-minutes", type=float, help=lease_help)

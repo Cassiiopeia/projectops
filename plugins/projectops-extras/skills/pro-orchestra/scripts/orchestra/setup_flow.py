@@ -1,8 +1,9 @@
 """Setup: what this machine has, the few questions detection cannot settle, and the settings an answer set writes
-Questions: runtime (only with several detected), tier models (only when usage-guard shows no profile serves the configured
-model), succession (only with two or more usable profiles), allow list (only for the allow-list policy)
-A model id is never guessed: a tier question has no options and no recommended answer. Runtime details such as the Paseo
-session mode are not asked: `--answer runtimes.paseo.mode=<id>` sets them when the user wants to
+Questions: runtime (only with several detected), worker mode (only when the machine offers two ways or more), tier models
+(only when usage-guard shows no profile serves the configured model), succession (only with two or more usable profiles),
+allow list (only for the allow-list policy)
+A model id is never guessed: a tier question has no options and no recommended answer. Runtime settings are not asked:
+`--answer runtimes.<runtime>.<key>=<value>` sets one when the user wants to
 """
 from __future__ import annotations
 
@@ -11,8 +12,9 @@ from typing import Optional
 
 from . import plugin_coverage, runtimes, usage
 from .config import LAYER_DEFAULT, LAYER_PROJECT, Effective
-from .defaults import DEFAULTS, TIER_ORDER
-from .setup_answers import ANSWER_ALLOW, ANSWER_RUNTIME, ANSWER_SUCCESSION, tier_answer_id
+from .defaults import (DEFAULTS, TIER_ORDER, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN,
+                       WORKER_MODE_SUBAGENT)
+from .setup_answers import ANSWER_ALLOW, ANSWER_RUNTIME, ANSWER_SUCCESSION, ANSWER_WORKER_MODE, tier_answer_id
 from .strings import Strings
 from .succession_policy import POLICIES, POLICY_ALLOW_LIST, parse_target
 
@@ -32,6 +34,7 @@ class Detection:
     pick_answers: dict
     usage_problem: Optional[str]
     plugin_rows: list = field(default_factory=list)
+    worker_modes: list = field(default_factory=list)
 
     @property
     def usable_profile_count(self) -> int:
@@ -47,8 +50,21 @@ def detect(effective: Effective) -> Detection:
         problem = None
     except usage.UsageGuardError as error:
         profiles, pick_answers, problem = [], {}, error.code
-    return Detection([runtime.name for runtime in runtimes.detected()], profiles, pick_answers, problem,
-                     plugin_coverage.coverage())
+    detected = runtimes.detected()
+    return Detection([runtime.name for runtime in detected], profiles, pick_answers, problem,
+                     plugin_coverage.coverage(), available_worker_modes(detected))
+
+
+def available_worker_modes(detected: list) -> list:
+    """Worker modes this machine can serve besides auto: in-process sub-agents, new sessions, open idle tabs"""
+    modes = []
+    if any(runtime.can_hand_to_open_worker for runtime in detected):
+        modes.append(WORKER_MODE_OPEN_TABS)
+    if any(runtime.is_separate_session for runtime in detected):
+        modes.append(WORKER_MODE_SPAWN)
+    if any(not runtime.is_separate_session for runtime in detected):
+        modes.append(WORKER_MODE_SUBAGENT)
+    return modes
 
 
 def open_questions(texts: Strings, detection: Detection, effective: Effective, answers: dict) -> list:
@@ -58,6 +74,10 @@ def open_questions(texts: Strings, detection: Detection, effective: Effective, a
         # Registry order puts the in-process runtime first: it needs no other setup
         questions.append(_question(ANSWER_RUNTIME, texts.text("setup.question.runtime", runtimes=", ".join(detection.runtime_names)),
                                    detection.runtime_names, detection.runtime_names[0]))
+    if _is_worker_mode_open(detection, effective, answers):
+        questions.append(_question(ANSWER_WORKER_MODE, texts.text("setup.question.worker_mode",
+                                                                  modes=", ".join(detection.worker_modes)),
+                                   [WORKER_MODE_AUTO, *detection.worker_modes], WORKER_MODE_AUTO))
     for tier in reversed(TIER_ORDER):
         if tier_answer_id(tier) not in answers and _is_tier_model_unserved(tier, detection, effective):
             questions.append(_question(tier_answer_id(tier), texts.text(
@@ -93,6 +113,13 @@ def _is_runtime_open(detection: Detection, effective: Effective, answers: dict) 
     if len(detection.runtime_names) < 2 or ANSWER_RUNTIME in answers:
         return False
     return effective.get(ANSWER_RUNTIME) not in detection.runtime_names
+
+
+def _is_worker_mode_open(detection: Detection, effective: Effective, answers: dict) -> bool:
+    """Two ways or more to start a worker, and no layer above the defaults chose one yet (asked once, then remembered)"""
+    if len(detection.worker_modes) < 2 or ANSWER_WORKER_MODE in answers:
+        return False
+    return effective.sources.get(ANSWER_WORKER_MODE, LAYER_DEFAULT) == LAYER_DEFAULT
 
 
 def _is_succession_open(detection: Detection, effective: Effective, answers: dict) -> bool:

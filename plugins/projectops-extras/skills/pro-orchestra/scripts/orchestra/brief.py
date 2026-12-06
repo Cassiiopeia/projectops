@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from .caller_identity import AGENT_ID_ENV, SESSION_ID_ENV
+from . import runtimes
+from .caller_identity import SESSION_ID_ENV
 from .config import Effective
 from .shell_words import quoted
 
@@ -27,8 +28,7 @@ FAILURES_SHOWN = 2
 # Longest value (title, path, reason, command) copied into the brief, cut after whitespace is collapsed
 BRIEF_VALUE_MAX_CHARACTERS = 300
 NO_FORBIDDEN_COMMANDS_TEXT = "none set by the project"
-# Environment variables of a worker in its own agent session: Paseo sets the agent id, Claude Code the session id
-OWN_AGENT_ID_REFERENCE = f'"${AGENT_ID_ENV}"'
+# A worker in its own agent session reads its ids from the environment: the runtime's agent id variable, the session id
 OWN_SESSION_ID_REFERENCE = f'"${SESSION_ID_ENV}"'
 # Roster kind of the worker when it records its worktree (agent register --kind): own session or in-process sub-agent
 OWN_SESSION_KIND = "session"
@@ -38,7 +38,7 @@ SUBAGENT_KIND = "subagent"
 @dataclass(frozen=True)
 class WorkerPlacement:
     """Where the worker runs, so its claim records it; checkpoint_dir: where it saves per-item results, repo_root: where it works
-    agent_id: assigned by dispatch to an in-process sub-agent (no session of its own); None in its own session (ids from its environment)
+    agent_id: assigned by dispatch when the worker cannot read an id of its own (sub-agent, CLI-started tab); None: read from its environment
     lead_agent_id: the parent a worker records its worktree under (None: the worker looks the lead up with whois)
     """
     runtime: Optional[str] = None
@@ -94,7 +94,7 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
     checkpoint_place = f"{placement.checkpoint_dir}/{task_id}/" if placement.checkpoint_dir \
         else f"checkpoints/{task_id}/ in the run folder"
     # Shell words: every value is quoted, the environment references stay double-quoted so the shell expands them
-    agent_reference = quoted(placement.agent_id) if placement.agent_id else OWN_AGENT_ID_REFERENCE
+    agent_reference = quoted(placement.agent_id) if placement.agent_id else f'"${_own_agent_id_env(placement)}"'
     task_word, run_flag, role_word = quoted(task_id), f"--run {quoted(run_id)}", quoted(role)
     workplace = f"Work in {placement.repo_root}" if placement.repo_root else "Work inside this repo"
     return [
@@ -125,7 +125,9 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
 
 def _worktree_line(run_id: str, agent_reference: str, placement: WorkerPlacement) -> str:
     """Line 12: a worker in its own worktree records it, so a takeover after a loss starts there"""
-    kind = SUBAGENT_KIND if placement.agent_id else OWN_SESSION_KIND
+    runtime = runtimes.get(placement.runtime) if placement.runtime else None
+    is_own_session = runtime.is_separate_session if runtime else not placement.agent_id
+    kind = OWN_SESSION_KIND if is_own_session else SUBAGENT_KIND
     run_flag = f"--run {quoted(run_id)}"
     parent = quoted(placement.lead_agent_id) if placement.lead_agent_id else f"<lead agent id from: ORCH whois {run_flag} --role lead>"
     return (f"12. If you work in a worktree, record it right after claiming: ORCH agent register {run_flag} "
@@ -140,8 +142,14 @@ def _session_flag(placement: WorkerPlacement) -> str:
 def _ids_note(placement: WorkerPlacement) -> str:
     if placement.agent_id:
         return f"(your agent id {placement.agent_id} is assigned: use it as given)"
-    return (f"(agent id = the value of ${AGENT_ID_ENV}, session id = the value of ${SESSION_ID_ENV}; "
+    return (f"(agent id = the value of ${_own_agent_id_env(placement)}, session id = the value of ${SESSION_ID_ENV}; "
             "when one is empty, use the id your own runtime shows for it, or ask the lead before claiming)")
+
+
+def _own_agent_id_env(placement: WorkerPlacement) -> str:
+    """The environment variable the worker's runtime puts its agent id in (the session id when it has none)"""
+    runtime = runtimes.get(placement.runtime) if placement.runtime else None
+    return (runtime.caller_agent_id_env if runtime else None) or SESSION_ID_ENV
 
 
 def _placement_flags(placement: WorkerPlacement) -> str:

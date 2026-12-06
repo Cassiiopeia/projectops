@@ -17,7 +17,7 @@ from .usage import ProfileUsage
 # Where a task runs
 MODE_INLINE = "inline"      # the lead does it itself
 MODE_SUBAGENT = "subagent"  # in-process sub-agent of the current session
-MODE_SESSION = "session"    # separate agent session (Paseo, Orca, CLI)
+MODE_SESSION = "session"    # separate agent session (any runtime with is_separate_session)
 # Size of the work, as the lead estimates it
 ESTIMATE_SMALL = "small"
 ESTIMATE_LARGE = "large"

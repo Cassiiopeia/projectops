@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from . import caller_identity, project, roster, session_transcript, store, strings
+from . import caller_identity, project, roster, runtimes, session_transcript, store, strings
 from .defaults import LEAD_ROLE_NAME
 from .refusal import Refusal
 from .run_context import REFUSAL_NEXT_STEPS, text_params
@@ -80,7 +80,8 @@ def _register_lead(texts: strings.Strings, run: Path, args):
     """Lead role for the named agent (its session bound), then its transcript: given, else found by session id
     Returns (agent, transcript path or None, its source, warnings), or the refusal
     """
-    agent_id = args.agent_id or args.session_id
+    # The runtime's own id reaches the lead through that runtime's messages; a session id only names the session
+    agent_id = args.agent_id or caller_identity.environment_runtime_agent_id() or args.session_id
     runtime = args.runtime or caller_identity.environment_runtime()
     lead = roster.set_role(run, LEAD_ROLE_NAME, agent_id, runtime, args.profile, args.session_id)
     if isinstance(lead, Refusal):
@@ -117,8 +118,8 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     init = commands_parser.add_parser("init", parents=[common], help="start a run in this project (current run); name yourself to be its lead")
     init.add_argument("--goal", help="what this run should achieve (kept in run.json)")
     init.add_argument("--session", dest="session_id", help="your session id: you become the lead and the session is bound to you")
-    init.add_argument("--agent-id", help="your agent id (default: the session id)")
-    init.add_argument("--runtime", help="runtime that runs you (default: paseo or claude-code, from the environment)")
+    init.add_argument("--agent-id", help=f"your agent id (default: {caller_identity.agent_id_env_text()})")
+    init.add_argument("--runtime", help=f"runtime that runs you ({', '.join(runtimes.names())}; default: from the environment)")
     init.add_argument("--profile", help="account profile alias you run on")
     init.add_argument("--transcript", help="your transcript file (default: the Claude Code transcript of --session, when found)")
     init.set_defaults(handler=cmd_init)

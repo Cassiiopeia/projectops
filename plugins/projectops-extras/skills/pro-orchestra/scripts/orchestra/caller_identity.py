@@ -1,32 +1,48 @@
 """Who the calling session is, as its environment says: agent id, session id and runtime name
-lead take, lead resume and init read the same variables, so the names live here once
+lead take, lead resume and init read it here once; the environment variable names live in the runtime adapters
 """
 from __future__ import annotations
 
-import os
 from typing import Optional
 
-# Paseo sets the agent id, Claude Code the session id (the worker brief uses the same names)
-AGENT_ID_ENV = "PASEO_AGENT_ID"
-SESSION_ID_ENV = "CLAUDE_CODE_SESSION_ID"
-# Claude Code sets this in every process it starts
-CLAUDE_CODE_ENV = "CLAUDECODE"
-# Runtime names (runtimes/ registry) for what the environment shows
-PASEO_RUNTIME_NAME = "paseo"
-CLAUDE_CODE_RUNTIME_NAME = "claude-code"
+from . import runtimes
+
+# Environment variable of the Claude Code session id (the worker brief and help texts use the same name)
+SESSION_ID_ENV = runtimes.SESSION_ID_ENV
 
 
 def environment_agent_id() -> Optional[str]:
-    """The Paseo agent id, else the Claude Code session id"""
-    return os.environ.get(AGENT_ID_ENV) or os.environ.get(SESSION_ID_ENV) or None
+    """The agent id the caller's runtime sets, else the Claude Code session id"""
+    return runtimes.caller_agent_id()
+
+
+def environment_runtime_agent_id() -> Optional[str]:
+    """Only the agent id the caller's runtime sets (no session id fallback)"""
+    return runtimes.caller_runtime_agent_id()
 
 
 def environment_session_id() -> Optional[str]:
-    return os.environ.get(SESSION_ID_ENV) or None
+    return runtimes.caller_session_id()
 
 
 def environment_runtime() -> Optional[str]:
-    """paseo when the session is a Paseo agent, claude-code when it is Claude Code alone, else unknown"""
-    if os.environ.get(AGENT_ID_ENV):
-        return PASEO_RUNTIME_NAME
-    return CLAUDE_CODE_RUNTIME_NAME if os.environ.get(CLAUDE_CODE_ENV) or os.environ.get(SESSION_ID_ENV) else None
+    """Name of the runtime the caller runs in, else unknown"""
+    runtime = runtimes.caller_runtime()
+    return runtime.name if runtime else None
+
+
+def known_agent_id(run) -> Optional[str]:
+    """The caller's id as the run's roster knows it: the runtime's own id, else the session id; the first one when neither is known
+    (a lead registered by session id before its runtime set an id of its own still matches)
+    """
+    from . import roster
+
+    candidates = [candidate for candidate in (environment_runtime_agent_id(), environment_session_id()) if candidate]
+    known = next((candidate for candidate in candidates if roster.agent_by_id(run, candidate) is not None), None)
+    return known or (candidates[0] if candidates else None)
+
+
+def agent_id_env_text() -> str:
+    """Help text naming where an agent id comes from: $<runtime env> or ..., else $<session id env>"""
+    names = [f"${name}" for name in runtimes.agent_id_env_names()]
+    return f"{' or '.join(names)}, else ${SESSION_ID_ENV}" if names else f"${SESSION_ID_ENV}"

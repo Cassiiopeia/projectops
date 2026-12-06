@@ -1,0 +1,7 @@
+# pro-orchestra: runtime names, tools and environment variables live only in the runtime adapters (runtimes/); everything else asks the registry, so a new runtime is one adapter file
+description=No agent runtime name outside pro-orchestra's runtimes/ adapters (ask the registry in runtimes/__init__.py instead)
+paths=plugins/projectops-extras/skills/pro-orchestra/scripts/,plugins/projectops-extras/hooks/orchestra_hook.py
+extensions=.py
+# the adapters and the registry are the one place that names runtimes
+exclude=plugins/projectops-extras/skills/pro-orchestra/scripts/orchestra/runtimes/
+pattern=(?i)\b(?:paseo|orca|claude[-_]code|claudecode)\b

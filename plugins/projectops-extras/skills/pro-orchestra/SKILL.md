@@ -1,6 +1,6 @@
 ---
 name: pro-orchestra
-description: "Run heavy work as one lead agent and many short-lived workers across accounts and tools (Claude Code, Paseo): task ledger, routing by task kind, leases, orphan reaping, lead handoff before a limit. Use for 'orchestrate', 'split this across agents', 'use several accounts'."
+description: "Run heavy work as one lead agent and many short-lived workers across accounts and tools (Claude Code, Paseo, Orca): task ledger, routing by task kind, leases, orphan reaping, lead handoff before a limit. Use for 'orchestrate', 'split this across agents', 'use several accounts'."
 ---
 
 # Orchestra
@@ -29,7 +29,30 @@ or single quotes: backticks and `$` inside double quotes run commands.
 
 `dispatch` returns a runtime call with short model names (`opus`, `sonnet`) and a hint. You drive Paseo with Paseo's own
 skill and resolve the exact model id (`list_models`) and session mode yourself; a rejected name is retried once with the
-resolved id. `runtimes.paseo.models` and `runtimes.paseo.mode` are optional overrides, empty by default.
+resolved id. `runtimes.paseo.models` and `runtimes.paseo.mode` are optional overrides, empty by default. An Orca worker
+starts on its agent's own default model unless `runtimes.orca.models` maps the short name to an id from `orca agent models`
+(an Antigravity free login may offer no choice at all).
+
+## Runtimes and worker modes
+
+| Runtime | Worker | Account | Calls |
+|---|---|---|---|
+| `claude-code` | In-process sub-agent (`Agent`) | The lead's | `Agent`, `SendMessage`, `TaskStop` |
+| `paseo` | New agent session | Per agent: the Paseo provider (`claude-b/<model>`) | `mcp__paseo__*` |
+| `orca` | New tab (`orca orchestration worker-start --agent claude\|codex\|antigravity`) or an idle open tab (`--terminal`) | New tab: host-wide `orca account select` the call runs first when usage-guard maps the profile (`agent-map orca`); open tab: its own | Bash: `orca orchestration worker-start`, `send`, `worker-show`, `worker-stop` |
+
+Only work that needs its own session (`route` says `session`: long, or another account) leaves the lead's process, so a small
+or short task never opens a tab. `workers.mode` decides how such a worker starts; setup asks once, only when the machine offers
+two ways or more, and remembers the answer:
+
+- `auto` (default): an idle open tab of this repo first (no new tab), else a new session in the runtime the lead runs in,
+  else the first detected one.
+- `open-tabs`: idle open tabs only (`no_open_worker` when none is idle). `spawn`: new sessions only. `subagent`: in-process only.
+
+Orca specifics: `runtimes.orca.agents` maps a provider to another Orca agent (for example `{"claude": "omp"}` for omp
+profiles). An open tab keeps its own account and model, so usage-guard cannot gate it. Messages to a terminal handle are lost
+when that terminal closes; the ledger keeps the outcome. A new runtime is one adapter in `scripts/orchestra/runtimes/` plus
+one registry line; the rule `no-runtime-name-outside-runtimes` fails CI when a runtime name leaks elsewhere.
 
 ## Lead procedure
 
@@ -37,8 +60,8 @@ resolved id. `runtimes.paseo.models` and `runtimes.paseo.mode` are optional over
    questions, each with a recommended answer. Ask them one at a time, then `setup --answer id=value ... --apply --yes`.
    With a yes for the team, `setup --project --yes` writes the recommended lead policy to `version.yml` (never profile aliases).
 2. **Start the run.** Follow `pro-usage-guard` "Orchestrator procedure" step 0 once. Then
-   `init --goal "<goal>" --session "$CLAUDE_CODE_SESSION_ID" --profile <alias>` (add `--agent-id "$PASEO_AGENT_ID"` in Paseo,
-   `--transcript <file>` when known). You become the first lead. Without `--session` the lineage hook cannot see the lead.
+   `init --goal "<goal>" --session "$CLAUDE_CODE_SESSION_ID" --profile <alias>` (`--transcript <file>` when known; the agent
+   id defaults to the one your runtime sets, `$PASEO_AGENT_ID` or `$ORCA_TERMINAL_HANDLE`, so its messages reach you). You become the first lead. Without `--session` the lineage hook cannot see the lead.
 3. **Design and plan** with `superpowers:brainstorming` and `superpowers:writing-plans`; get the user's approval first.
 4. **Put the plan in the ledger.** One `add --title ... --kind <kind> --scope <path> [--depends-on tN]` per plan step.
    Kinds and tiers: `references/config.md`.
@@ -78,11 +101,14 @@ For `stop_and_ask`, `decide add --task tN` with the failure summaries.
 - `heartbeat` also renews the lease the worker registered with; `report`, `verify` and `fail` end it once the agent holds no
   other claimed or running task, so `reap` never asks about a finished, idle worker.
 - A worker in a worktree records it with `agent register --worktree <path>` (line 12 of its preamble), so a takeover starts there.
-- You record an in-process sub-agent's id: `agent register --parent <your agent id> --id <agent id dispatch gave>
-  --kind subagent --runtime-ref <id the Agent tool returned>`, so `send` and `reap` reach it.
+- A worker whose id dispatch assigned (in-process sub-agent, Orca tab) is recorded by you right after the call:
+  `agent register --parent <your agent id> --id <agent id dispatch gave> --kind subagent|session --runtime <runtime>
+  --runtime-ref <ref>` (new Orca tab: `dispatch:<dispatchId>`; open tab: its terminal handle), so `send` and `reap` reach it.
+  `next` spells it out. A tab that holds a task of the run is not handed another one.
 - Every message between sessions goes through `send` (kind and reply rules in the protocol); never send a bare acknowledgement.
 - The lineage hook (`hooks/orchestra_hook.py`, projectops-extras) records `Agent` children and background `Bash` jobs under
-  the session that made them and denies `mcp__paseo__create_agent` from workers unless `allow_worker_sessions` is on.
+  the session that made them and denies a call that opens an agent session (`mcp__paseo__create_agent`,
+  `orca orchestration worker-start`, `orca agent launch`) from workers unless `allow_worker_sessions` is on.
   It finds the worker's run from any working folder and stays silent when no current run binds the session.
 
 ## What you want -> command
@@ -134,6 +160,8 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 - No reset after `stop_and_ask`: add a new task for the same work once the user has decided.
 - PowerShell workers need `PASEO_AGENT_ID` and `CLAUDE_CODE_SESSION_ID` set by hand (the brief uses `"$NAME"` references).
 - `lead take` checks and writes in two steps, not atomically: two sessions taking at the same moment can both succeed.
+- Orca: two dispatches made before the first call runs can pick the same idle tab (make each call before the next dispatch);
+  a new tab's account switch is host-wide; remote Orca servers (`--on`) are not used.
 
 ## References
 

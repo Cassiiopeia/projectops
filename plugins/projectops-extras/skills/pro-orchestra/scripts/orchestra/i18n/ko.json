@@ -57,7 +57,8 @@
   "dispatch": {
     "started": "작업 {task_id} ({kind}): {profile}에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
     "started_on_lead_account": "작업 {task_id} ({kind}): 리드 계정에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
-    "forbid_ignored": "forbid 설정을 일부 무시했습니다: {problem}."
+    "forbid_ignored": "forbid 설정을 일부 무시했습니다: {problem}.",
+    "handed_to_open_worker": "{task_id}({kind})를 열린 {runtime} 탭 {worker}에 넘깁니다. 그 탭의 계정과 모델을 그대로 씁니다. 지시서: {brief_path}"
   },
   "message": {
     "ready": "{task_id}의 {kind} 메시지({sender} > {receiver})가 준비됐습니다. {runtime}로 보내려면 call을 실행하세요.",
@@ -203,7 +204,9 @@
     "unknown_answer": "id가 {answer_id}인 질문이 없습니다. 쓸 수 있는 id: {known}.",
     "no_version_yml": "{root}에 version.yml이 없어 프로젝트 설정을 기록할 수 없습니다.",
     "run_closed": "실행 {run_id}는 {closed_at}에 닫혀서 작업을 추가하거나 배정하거나 맡을 수 없습니다.",
-    "current_not_cleared": "실행 {run_id}는 닫혔지만 현재 실행 표시를 지우지 못했습니다({reason})."
+    "current_not_cleared": "실행 {run_id}는 닫혔지만 현재 실행 표시를 지우지 못했습니다({reason}).",
+    "no_open_worker": "이 작업을 받을 수 있는 놀고 있는 열린 탭이 없습니다: {reason}.",
+    "worker_mode_mismatch": "작업자 방식 설정상 허용되지 않습니다: {reason}."
   },
   "close": {
     "closed": "실행 {run_id}를 {closed_at}에 닫았습니다.",
@@ -221,7 +224,7 @@
     "project_layer_missing": "version.yml에 orchestra 블록이 없습니다. 팀 전체에 권장하는 값(--project --yes로 기록): {recommended}",
     "project_layer_exists": "version.yml에 이미 orchestra 블록이 있어 --project는 건드리지 않았습니다.",
     "unanswered": "답하지 않은 질문(기본값 적용): {ids}.",
-    "no_runtime": "감지된 런타임이 없습니다. 작업자를 보내기 전에 Claude Code에서 실행하거나 Paseo를 설정하세요.",
+    "no_runtime": "감지된 런타임이 없습니다. 작업자를 보내기 전에 Claude Code에서 실행하거나 Paseo 또는 Orca를 설정하세요.",
     "runtime_not_detected": "{runtime}을(를) 골랐지만 이 컴퓨터에서 감지되지 않습니다. 작업 배정은 감지된 런타임으로 대신합니다.",
     "usage_unavailable": "usage-guard가 답하지 못해({code}) 프로필과 등급별 모델은 확인하지 못했습니다. usage_cli.py status로 이유를 확인하세요.",
     "no_profile": "usage-guard에 등록된 프로필이 없습니다. 작업자를 보내기 전에 profiles 명령으로 추가하세요.",
@@ -231,7 +234,8 @@
       "runtime": "작업 배정은 어느 런타임을 우선할까요? 감지됨: {runtimes}. 별도 에이전트 세션이 필요한 작업은 세션을 열 수 있는 런타임으로 갑니다.",
       "tier": "{tier} 등급 모델 {model}을(를) 쓸 수 있는 프로필이 없습니다(확인된 제공자: {providers}). {tier} 등급은 어떤 제공자:모델을 쓸까요?",
       "succession": "사용 가능한 프로필이 {profile_count}개입니다. 리드의 한도가 부족할 때 누가 이어받을까요: same-model, same-provider, allow-list?",
-      "allow": "리드를 이어받을 수 있는 제공자:모델을 우선순위 순으로 쉼표로 구분해 알려 주세요."
+      "allow": "리드를 이어받을 수 있는 제공자:모델을 우선순위 순으로 쉼표로 구분해 알려 주세요.",
+      "worker_mode": "별도 세션이 필요한 작업자는 어떻게 시작할까요? auto(놀고 있는 열린 탭 우선, 없으면 새 세션, 그다음 서브에이전트) 또는 한 가지 방식만: {modes}. 한 번 묻고 기억합니다."
     },
     "project_write_failed": "내 설정은 {config_path}에 저장했지만 version.yml({version_yml_path})은 기록하지 못했습니다: {reason}",
     "backup_made": "기존 config.json을 {backup_path}에 먼저 복사해 두었습니다."

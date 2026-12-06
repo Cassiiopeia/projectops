@@ -57,7 +57,8 @@
   "dispatch": {
     "started": "Task {task_id} ({kind}): start a {runtime} worker on {profile} with {model}; its brief is in {brief_path}.",
     "started_on_lead_account": "Task {task_id} ({kind}): start a {runtime} worker with {model} on the lead's account; its brief is in {brief_path}.",
-    "forbid_ignored": "Setting forbid is ignored in part: {problem}."
+    "forbid_ignored": "Setting forbid is ignored in part: {problem}.",
+    "handed_to_open_worker": "{task_id} ({kind}) goes to the open {runtime} tab {worker}; it keeps its own account and model. Brief: {brief_path}"
   },
   "message": {
     "ready": "{kind} for {task_id} ({sender} > {receiver}) is ready: make the call to send it on {runtime}.",
@@ -203,7 +204,9 @@
     "unknown_answer": "No question has the id {answer_id}. Known ids: {known}.",
     "no_version_yml": "{root} has no version.yml, so the project layer cannot be written.",
     "run_closed": "Run {run_id} was closed at {closed_at}: no task can be added, dispatched or claimed in it.",
-    "current_not_cleared": "Run {run_id} is closed, but the pointer to the current run could not be removed ({reason})."
+    "current_not_cleared": "Run {run_id} is closed, but the pointer to the current run could not be removed ({reason}).",
+    "no_open_worker": "No idle open tab can take this task: {reason}.",
+    "worker_mode_mismatch": "The worker mode does not allow this: {reason}."
   },
   "close": {
     "closed": "Run {run_id} closed at {closed_at}.",
@@ -221,7 +224,7 @@
     "project_layer_missing": "version.yml has no orchestra block. Recommended for the whole team (written with --project --yes): {recommended}",
     "project_layer_exists": "version.yml already has an orchestra block, so --project left it as it is.",
     "unanswered": "Not answered (defaults apply): {ids}.",
-    "no_runtime": "No runtime was detected: run from Claude Code, or set up Paseo, before dispatching workers.",
+    "no_runtime": "No runtime was detected: run from Claude Code, or set up Paseo or Orca, before dispatching workers.",
     "runtime_not_detected": "{runtime} was answered but is not detected on this machine; dispatch falls back to a detected runtime.",
     "usage_unavailable": "usage-guard could not answer ({code}), so profiles and tier models were not checked; run its usage_cli.py status to see why.",
     "no_profile": "usage-guard lists no profile; add one with its profiles command before dispatching workers.",
@@ -231,7 +234,8 @@
       "runtime": "Which runtime should dispatch prefer? Detected: {runtimes}. A task that needs its own agent session still goes to a runtime that can open one.",
       "tier": "No profile serves the {tier} tier model {model} (providers seen: {providers}). Which provider:model should the {tier} tier use?",
       "succession": "{profile_count} usable profiles found. Who may take over the lead when its window runs low: same-model, same-provider or allow-list?",
-      "allow": "Which provider:model entries may take over the lead, most preferred first (comma separated)?"
+      "allow": "Which provider:model entries may take over the lead, most preferred first (comma separated)?",
+      "worker_mode": "How should workers that need their own session start? auto (an idle open tab first, else a new session, else a sub-agent), or only one way: {modes}. Asked once, then remembered."
     },
     "project_write_failed": "Your settings were saved to {config_path}, but version.yml ({version_yml_path}) could not be written: {reason}",
     "backup_made": "The previous config.json was copied to {backup_path} first."

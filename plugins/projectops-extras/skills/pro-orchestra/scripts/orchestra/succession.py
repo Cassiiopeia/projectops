@@ -257,7 +257,7 @@ def _handover_notes(situation: _Situation) -> list:
 
 
 def session_runtime() -> Optional[runtimes.Runtime]:
-    """The first detected runtime that can open a separate agent session (Paseo); None in plain Claude Code"""
+    """The first detected runtime that can open a separate agent session; None when only in-process runtimes are detected"""
     return next((runtime for runtime in runtimes.detected() if runtime.is_separate_session), None)
 
 

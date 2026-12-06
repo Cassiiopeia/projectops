@@ -6,11 +6,12 @@ from __future__ import annotations
 import os
 from typing import Optional
 
-from ..caller_identity import CLAUDE_CODE_ENV
 from .base import tool_call
 
 # Claude Code sets this in every process it starts
-DETECTION_ENV_NAME = CLAUDE_CODE_ENV
+DETECTION_ENV_NAME = "CLAUDECODE"
+# Claude Code session id of the calling process (any runtime whose agent is a Claude Code session has it)
+SESSION_ID_ENV = "CLAUDE_CODE_SESSION_ID"
 # Provider the Agent tool can run
 SUPPORTED_PROVIDER = "claude"
 AGENT_TOOL_NAME = "Agent"
@@ -22,9 +23,18 @@ DESCRIPTION_MAX_CHARACTERS = 60
 class ClaudeCodeRuntime:
     name = "claude-code"
     is_separate_session = False
+    is_agent_id_assigned_by_dispatch = True
+    is_agent_id_runtime_ref = False
+    caller_agent_id_env = None
+    can_hand_to_open_worker = False
+    default_settings: dict = {}
+    setting_answers: dict = {}
 
     def detect(self) -> bool:
         return bool(os.environ.get(DETECTION_ENV_NAME))
+
+    def is_caller(self) -> bool:
+        return bool(os.environ.get(DETECTION_ENV_NAME) or os.environ.get(SESSION_ID_ENV))
 
     def can_run(self, provider: str) -> bool:
         return provider == SUPPORTED_PROVIDER
@@ -37,11 +47,18 @@ class ClaudeCodeRuntime:
         """The Agent tool takes the short names (opus, sonnet, haiku)"""
         return model
 
-    def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict) -> dict:
+    def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
+                   brief_path: str = "", provider: str = "") -> dict:
         # The Agent tool takes no account, folder or environment: the brief carries run id and role
         return tool_call(AGENT_TOOL_NAME, {
             "description": title[:DESCRIPTION_MAX_CHARACTERS], "prompt": brief, "model": model,
             "run_in_background": True, "subagent_type": AGENT_SUBAGENT_TYPE})
+
+    def handoff_call(self, brief_path: str, worker_ref: str, title: str) -> Optional[dict]:
+        return None
+
+    def open_workers(self, repo_root: str) -> list:
+        return []
 
     def send_call(self, agent_id: str, text: str) -> dict:
         return tool_call("SendMessage", {"to": agent_id, "message": text, "summary": text.splitlines()[0][:80] if text else ""})
@@ -51,6 +68,10 @@ class ClaudeCodeRuntime:
 
     def stop_call(self, agent_id: str) -> dict:
         return tool_call("TaskStop", {"task_id": agent_id})
+
+    def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
+        """An in-process sub-agent is no separate session: the hook records it as a child instead"""
+        return False
 
 
 RUNTIME = ClaudeCodeRuntime()

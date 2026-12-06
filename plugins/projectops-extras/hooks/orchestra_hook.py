@@ -1,6 +1,8 @@
-"""PreToolUse hook (Agent, Paseo create_agent, Bash): pro-orchestra lineage and the worker depth rule
+"""PreToolUse hook (Agent, session-opening MCP tools, Bash): pro-orchestra lineage and the worker depth rule
 Silent unless the project has a current run and the calling session is bound in its roster (any failure is silent too)
-Then: create_agent from a worker is denied; Agent from a worker and background Bash are recorded as its children
+Then: a call that opens an agent session (any runtime's is_spawn_call) from a worker is denied; Agent from a worker and
+background Bash are recorded as its children
+The matcher in hooks.json lists the tools: a runtime that opens sessions through a new MCP tool adds it there
 """
 from __future__ import annotations
 
@@ -14,9 +16,7 @@ HOOKS_FOLDER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HOOKS_FOLDER))
 
 AGENT_TOOL = "Agent"
-PASEO_CREATE_TOOL = "mcp__paseo__create_agent"
 BASH_TOOL = "Bash"
-HANDLED_TOOLS = (AGENT_TOOL, PASEO_CREATE_TOOL, BASH_TOOL)
 # Same names as orchestra.store: the first check runs before the package is imported
 SKILL_FOLDER_NAME = "orchestra"
 CURRENT_FILE_NAME = "current.json"
@@ -46,18 +46,19 @@ def build_response(payload: dict) -> dict | None:
     tool_name = payload.get("tool_name")
     tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     session_id = str(payload.get("session_id") or "").strip()
-    # Cheap exits first: this runs on every Bash call
-    if tool_name not in HANDLED_TOOLS or not session_id:
-        return None
-    if tool_name == BASH_TOOL and tool_input.get("run_in_background") is not True:
-        return None
-    if not has_any_current_run():
+    # Cheap exits first: this runs on every Bash call (a foreground command can still open a session in a CLI runtime)
+    if not isinstance(tool_name, str) or not session_id or not has_any_current_run():
         return None
     scripts = find_skill_scripts()
     if scripts is None:
         return None
     sys.path.insert(0, str(scripts))
-    from orchestra import project  # noqa: E402 - path set above
+    from orchestra import project, runtimes  # noqa: E402 - path set above
+
+    is_session_spawn = runtimes.is_session_spawn(tool_name, tool_input)
+    is_background_job = tool_name == BASH_TOOL and tool_input.get("run_in_background") is True
+    if not is_session_spawn and tool_name != AGENT_TOOL and not is_background_job:
+        return None
 
     # Current run of this project binding the session, else another project's current run that binds it
     project_info = project.detect(Path(str(payload.get("cwd") or os.getcwd())))
@@ -70,7 +71,7 @@ def build_response(payload: dict) -> dict | None:
     # started with --agent may carry it)
     subagent_id = text_field(payload, "agent_id")
     is_worker = caller.role != LEAD_ROLE_NAME or bool(subagent_id)
-    if tool_name == PASEO_CREATE_TOOL:
+    if is_session_spawn:
         return deny_worker_session(project_info) if is_worker else None
     # The lead's own Agent workers are recorded by dispatch and their claim; only a worker's sub-agents are new
     if tool_name == AGENT_TOOL and not is_worker:
@@ -136,14 +137,14 @@ def record_child_in_roster(run: Path, session_agent_id: str, subagent_id: str, p
     No lease: nothing renews it, so the reaper never asks about it; it ends when its parent does
     The caller is the orchestra agent whose runtime_ref is subagent_id when there is one, else the session's agent
     """
-    from orchestra import roster
-    from orchestra.runtimes import claude_code
+    from orchestra import roster, runtimes
 
     matched = roster.agent_by_runtime_ref(run, subagent_id, LOCK_TIMEOUT_SECONDS) if subagent_id else None
     parent_agent_id = matched.agent_id if matched else session_agent_id
     call_id = str(payload.get("tool_use_id") or "").strip() or uuid.uuid4().hex[:12]
     if payload.get("tool_name") == AGENT_TOOL:
-        child = {"id": f"subagent-{call_id}", "kind": roster.KIND_SUBAGENT, "runtime": claude_code.RUNTIME.name,
+        in_process = next((runtime for runtime in runtimes.detected() if not runtime.is_separate_session), None)
+        child = {"id": f"subagent-{call_id}", "kind": roster.KIND_SUBAGENT, "runtime": in_process.name if in_process else None,
                  "label": one_line_label(tool_input.get("description") or tool_input.get("prompt"))}
     else:
         child = {"id": f"job-{call_id}", "kind": roster.KIND_JOB, "label": one_line_label(tool_input.get("command"))}

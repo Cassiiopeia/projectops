@@ -8,7 +8,7 @@ import os
 from typing import Optional
 
 from . import caller_identity, lead_state, ledger, messages, roster, runtimes, succession, succession_policy, usage
-from .caller_identity import AGENT_ID_ENV, SESSION_ID_ENV
+from .caller_identity import SESSION_ID_ENV, agent_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
 from .refusal import Refusal
@@ -88,7 +88,7 @@ def _check_answer(context: RunContext, check: succession.Check, pick_answers: di
 
 
 def _successor_agent_name(check: succession.Check, pick_answers: dict) -> Optional[str]:
-    """The runtime's own name for the successor's profile (a Paseo provider), from usage-guard's pick candidates"""
+    """The runtime's own name for the successor's profile (its provider or account name), from usage-guard's pick candidates"""
     runtime = runtimes.get(check.runtime) if check.runtime else None
     if runtime is None or not check.successor:
         return None
@@ -120,7 +120,7 @@ def cmd_lead_take(args) -> dict:
         closed_refusal = ledger.run_closed_refusal(context.run)
         if closed_refusal:
             return refusal_answer(context, closed_refusal)
-        taken = succession.take(context.run, args.agent_id or caller_identity.environment_agent_id(),
+        taken = succession.take(context.run, args.agent_id or caller_identity.known_agent_id(context.run),
                                 args.runtime or caller_identity.environment_runtime(), args.profile,
                                 args.session_id or caller_identity.environment_session_id(), args.is_forced)
         if isinstance(taken, Refusal):
@@ -155,7 +155,7 @@ def cmd_lead_take(args) -> dict:
 def cmd_lead_resume(args) -> dict:
     """End the dispatch pause: the lead any time, anyone after the recorded wait time (a pause nothing else can end)"""
     def execute(context: RunContext) -> dict:
-        cleared = succession.resume(context.run, args.agent_id or caller_identity.environment_agent_id())
+        cleared = succession.resume(context.run, args.agent_id or caller_identity.known_agent_id(context.run))
         if isinstance(cleared, Refusal):
             return refusal_answer(context, cleared)
         summary = (context.texts.text("succession.resumed", state=cleared["state"], since=cleared.get("since") or "?")
@@ -201,9 +201,9 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
 
     take = lead_commands.add_parser("take", parents=[common, run_option],
                                     help="become the lead (first command of a successor): roster, handoff text, notice")
-    take.add_argument("--agent-id", help=f"your agent id (default: ${AGENT_ID_ENV}, else ${SESSION_ID_ENV})")
+    take.add_argument("--agent-id", help=f"your agent id (default: {agent_id_env_text()})")
     take.add_argument("--session", dest="session_id", help=f"your session id (default: ${SESSION_ID_ENV})")
-    take.add_argument("--runtime", help="runtime that runs you (default: paseo or claude-code, from the environment)")
+    take.add_argument("--runtime", help=f"runtime that runs you ({', '.join(runtimes.names())}; default: from the environment)")
     take.add_argument("--profile", help="account profile alias you run on")
     take.add_argument("--force", dest="is_forced", action="store_true",
                       help="take the lead although no handover names this session as the successor (the lead is gone)")
@@ -211,7 +211,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
 
     resume = lead_commands.add_parser("resume", parents=[common, run_option],
                                       help="end the dispatch pause of a handover when lead check cannot (usage-guard down)")
-    resume.add_argument("--agent-id", help=f"your agent id (default: ${AGENT_ID_ENV}, else ${SESSION_ID_ENV})")
+    resume.add_argument("--agent-id", help=f"your agent id (default: {agent_id_env_text()})")
     resume.set_defaults(handler=cmd_lead_resume)
 
     handoff = commands_parser.add_parser("handoff", parents=[common, run_option],

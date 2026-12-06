@@ -37,8 +37,6 @@ REPLY_RULES = {
 NO_REPLY_KINDS = (KIND_REPORT, KIND_ANSWER, KIND_HANDOFF)
 # A shorter text with no status change since the last message on the task is an acknowledgement ("got it")
 MIN_TEXT_CHARACTERS_WITHOUT_STATUS_CHANGE = 20
-# Workers of these claim with the runtime's own agent id ($PASEO_AGENT_ID): the orchestra id already is the runtime's
-RUNTIMES_WITH_OWN_AGENT_ID = ("paseo",)
 # Longest message body kept in the log and in a decision
 BODY_MAX_CHARACTERS = 200
 # Messages of a pair kept for the decision text when the loop guard stops them
@@ -97,7 +95,7 @@ def prepare(run: Path, sender_role: str, receiver_role: str, kind: Optional[str]
     return {"call": runtime.send_call(target, _with_header(message)), "kind": kind, "task_id": task_id,
             "receiver_agent_id": receiver.agent_id, "runtime": runtime.name,
             "is_runtime_ref_used": bool(receiver.runtime_ref),
-            "is_runtime_ref_hint_needed": not receiver.runtime_ref and runtime.name not in RUNTIMES_WITH_OWN_AGENT_ID,
+            "is_runtime_ref_hint_needed": not receiver.runtime_ref and not runtime.is_agent_id_runtime_ref,
             "messages_since_status_change": admitted["count"], "log_problem": admitted["log_problem"]}
 
 

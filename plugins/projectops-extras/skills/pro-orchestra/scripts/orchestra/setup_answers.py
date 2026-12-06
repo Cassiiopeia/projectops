@@ -7,21 +7,19 @@ import re
 from typing import Optional, Union
 
 from . import runtimes
-from .defaults import TIER_ORDER
+from .defaults import TIER_ORDER, WORKER_MODES
 from .refusal import Refusal
 from .succession_policy import POLICIES
 
 ANSWER_RUNTIME = "runtimes.preferred"
-ANSWER_PASEO_MODE = "runtimes.paseo.mode"
+ANSWER_WORKER_MODE = "workers.mode"
 ANSWER_SUCCESSION = "lead.succession"
 ANSWER_ALLOW = "lead.allow"
 TIER_ANSWER_PREFIX = "tiers."
-KNOWN_ANSWER_IDS = (ANSWER_RUNTIME, ANSWER_PASEO_MODE, ANSWER_SUCCESSION, ANSWER_ALLOW,
+# Runtime settings (runtimes.<name>.<key>) are answered too; each adapter checks its own values
+RUNTIME_SETTING_CHECKERS = runtimes.setting_answer_ids()
+KNOWN_ANSWER_IDS = (ANSWER_RUNTIME, ANSWER_WORKER_MODE, *RUNTIME_SETTING_CHECKERS, ANSWER_SUCCESSION, ANSWER_ALLOW,
                     *(f"{TIER_ANSWER_PREFIX}{tier}" for tier in reversed(TIER_ORDER)))
-# Answer to the Paseo mode question that leaves the setting alone
-UNSET_WORD = "unset"
-# A Paseo session mode id: letters, digits and a few separators
-MODE_ID_PATTERN = re.compile(r"[A-Za-z0-9_.:-]{1,100}")
 # provider:model, no spaces or commas (the model part may hold colons)
 TARGET_PATTERN = re.compile(r"[^\s,:]+:[^\s,]+")
 # usage-guard profile alias form claude:.claude-b (a model name never starts with a dot): aliases do not belong in model settings
@@ -36,7 +34,7 @@ def tier_answer_id(tier: str) -> str:
 
 def parse(raw_answers) -> Union[dict, Refusal]:
     """["id=value", ...] > {id: checked value}; the first unknown id or bad value is refused (a later answer to an id wins)
-    Checked values: a text, or a list of text for lead.allow; the Paseo mode answered "unset" is None
+    Checked values: a text, or a list of text for lead.allow; a runtime setting answered "unset" is None
     """
     answers: dict = {}
     for raw in raw_answers or []:
@@ -54,7 +52,7 @@ def parse(raw_answers) -> Union[dict, Refusal]:
 
 
 def user_patch(answers: dict) -> dict:
-    """The user layer (config.json orchestra) change the answers make, as nested keys; the unset Paseo mode adds nothing"""
+    """The user layer (config.json orchestra) change the answers make, as nested keys; an unset runtime setting adds nothing"""
     patch: dict = {}
     for answer_id, value in answers.items():
         if value is None:
@@ -73,19 +71,15 @@ def _checked_value(answer_id: str, text: str) -> tuple:
         return None, "the value is empty"
     if answer_id == ANSWER_RUNTIME:
         return (text, None) if text in runtimes.names() else (None, f"use one of {', '.join(runtimes.names())}")
-    if answer_id == ANSWER_PASEO_MODE:
-        return _checked_mode(text)
+    if answer_id == ANSWER_WORKER_MODE:
+        return (text, None) if text in WORKER_MODES else (None, f"use one of {', '.join(WORKER_MODES)}")
+    if answer_id in RUNTIME_SETTING_CHECKERS:
+        return RUNTIME_SETTING_CHECKERS[answer_id](text)
     if answer_id == ANSWER_SUCCESSION:
         return (text, None) if text in POLICIES else (None, f"use one of {', '.join(POLICIES)}")
     if answer_id == ANSWER_ALLOW:
         return _checked_allow(text)
     return _checked_target(text)
-
-
-def _checked_mode(text: str) -> tuple:
-    if text == UNSET_WORD:
-        return None, None
-    return (text, None) if MODE_ID_PATTERN.fullmatch(text) else (None, f"a mode id has letters, digits and . _ : - only (or {UNSET_WORD})")
 
 
 def _checked_allow(text: str) -> tuple:

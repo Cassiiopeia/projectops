@@ -1,24 +1,50 @@
 """Runtime adapter contract: how one agent runtime starts, messages, checks and stops a worker
-An MCP runtime answers with the tool call for the agent to make; nothing is executed here
+Every runtime-specific name (tool, environment variable, setting) lives in its adapter; the rest of the package asks the
+registry (docs/architecture/rules/no-runtime-name-outside-runtimes.rule). A call is returned for the agent to make
 """
 from __future__ import annotations
 
-from typing import Optional, Protocol
+import re
+from typing import Callable, Optional, Protocol
 
 
 # Environment (or label) names that carry the run to a worker; the lineage hook reads the same names
 SESSION_ENV_RUN = "PROJECTOPS_ORCHESTRA_RUN"
 SESSION_ENV_ROLE = "PROJECTOPS_ORCHESTRA_ROLE"
 SESSION_ENV_TASK = "PROJECTOPS_ORCHESTRA_TASK"
+BASH_TOOL_NAME = "Bash"
+# Setup answer that leaves a runtime setting alone
+UNSET_WORD = "unset"
+# A runtime's own mode or model id: letters, digits and a few separators
+IDENTIFIER_PATTERN = re.compile(r"[A-Za-z0-9_./:@-]{1,100}")
+
+# Setting answer checker: answer text > (value, None) or (None, why it is not usable); value None leaves the setting alone
+SettingChecker = Callable[[str], tuple]
 
 
 class Runtime(Protocol):
-    """name: id used by --runtime; is_separate_session: the worker outlives the lead's turn (own agent session)"""
+    """name: id used by --runtime
+    is_separate_session: the worker outlives the lead's turn (own agent session)
+    is_agent_id_assigned_by_dispatch: dispatch gives the worker its orchestra id (it cannot read one of its own before the call returns)
+    is_agent_id_runtime_ref: the orchestra id is also the id the runtime's send, status and stop calls take
+    caller_agent_id_env: environment variable holding a session's own agent id in this runtime (None: it has none)
+    can_hand_to_open_worker: an already open session of this runtime can take a task (handoff_call)
+    default_settings: runtimes.<name> defaults; setting_answers: setting key > checker for setup --answer runtimes.<name>.<key>
+    """
     name: str
     is_separate_session: bool
+    is_agent_id_assigned_by_dispatch: bool
+    is_agent_id_runtime_ref: bool
+    caller_agent_id_env: Optional[str]
+    can_hand_to_open_worker: bool
+    default_settings: dict
+    setting_answers: dict
 
     def detect(self) -> bool:
         """This runtime is usable on this machine"""
+
+    def is_caller(self) -> bool:
+        """The calling process runs inside this runtime"""
 
     def can_run(self, provider: str) -> bool:
         """The runtime can run models of this provider (claude, codex, ...)"""
@@ -29,8 +55,15 @@ class Runtime(Protocol):
     def model_name_for(self, model: str, settings: dict) -> str:
         """The model name this runtime's calls take: the short name (opus, sonnet), or the one config maps it to"""
 
-    def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict) -> dict:
-        """Tool call that starts a worker: profile is agent_name_for's answer, model model_name_for's, settings runtimes.<name> of the config"""
+    def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
+                   brief_path: str = "", provider: str = "") -> dict:
+        """Tool call that starts a worker: profile is agent_name_for's answer, model model_name_for's, settings runtimes.<name>"""
+
+    def handoff_call(self, brief_path: str, worker_ref: str, title: str) -> Optional[dict]:
+        """Tool call that hands a task to an open session (worker_ref from open_workers); None when the runtime cannot"""
+
+    def open_workers(self, repo_root: str) -> list:
+        """Open sessions of this runtime in the repo that are idle and can take a task: [{ref, agent, title}]"""
 
     def send_call(self, agent_id: str, text: str) -> dict:
         """Tool call that sends text to a running worker"""
@@ -41,6 +74,9 @@ class Runtime(Protocol):
     def stop_call(self, agent_id: str) -> dict:
         """Tool call that stops the worker's current run"""
 
+    def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
+        """This tool call opens a separate agent session of this runtime (the lineage hook denies it to workers)"""
+
 
 def tool_call(tool: str, tool_input: dict, note: Optional[str] = None) -> dict:
     """{"tool": MCP or built-in tool name, "input": its arguments}, plus an optional note on how to read the answer"""
@@ -50,8 +86,22 @@ def tool_call(tool: str, tool_input: dict, note: Optional[str] = None) -> dict:
     return call
 
 
+def bash_call(command: str, description: str, note: Optional[str] = None) -> dict:
+    """A shell command for the agent's Bash tool (CLI runtimes)"""
+    return tool_call(BASH_TOOL_NAME, {"command": command, "description": description}, note=note)
+
+
 def agent_names_in(pick_candidate: dict, tool_name: str) -> list:
-    """Names of one usage-guard pick candidate's agents for a tool (paseo, orca): pick lists them under agents"""
+    """Names of one usage-guard pick candidate's agents for a tool: pick lists them under agents.<tool>"""
     agents = pick_candidate.get("agents") if isinstance(pick_candidate, dict) else None
     names = agents.get(tool_name) if isinstance(agents, dict) else None
     return [name for name in names if isinstance(name, str) and name] if isinstance(names, list) else []
+
+
+def checked_identifier(text: str) -> tuple:
+    """Setting answer for a runtime id (mode, model): unset leaves the setting alone"""
+    if text == UNSET_WORD:
+        return None, None
+    if IDENTIFIER_PATTERN.fullmatch(text):
+        return text, None
+    return None, f"an id has letters, digits and . _ / : @ - only (or {UNSET_WORD})"
