@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.132.0  
-**Last updated:** 2026-12-06T08:19:19Z  
+**Current version:** 4.132.1  
+**Last updated:** 2026-12-06T12:00:13Z  
+
+---
+
+## [4.132.1] - 2026-12-06
+
+**PR:** #1373  
+
+**Bug fixes**
+- Disk cleanup, remote link and image commands now answer a mistyped option with the usage of that exact command
+- Orchestra workers registered by role can now be found and messaged by that role
+
+**Improvements**
+- Disk cleanup and remote link commands accept `--field` / `--fields` to print only the values you need
 
 ---
 

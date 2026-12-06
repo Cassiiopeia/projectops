@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T08:19:19Z",
-    "currentVersion": "4.132.0",
+    "lastUpdated": "2026-12-06T12:00:13Z",
+    "currentVersion": "4.132.1",
     "projectType": "basic",
-    "totalReleases": 460,
+    "totalReleases": 461,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.132.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-06",
+      "pr_number": 1373,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Disk cleanup, remote link and image commands now answer a mistyped option with the usage of that exact command\n  * Orchestra workers registered by role can now be found and messaged by that role\n\n* **Improvements**\n  * Disk cleanup and remote link commands accept `--field` / `--fields` to print only the values you need",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Disk cleanup, remote link and image commands now answer a mistyped option with the usage of that exact command",
+            "Orchestra workers registered by role can now be found and messaged by that role"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Disk cleanup and remote link commands accept `--field` / `--fields` to print only the values you need"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.132.0",
       "project_type": "basic",
