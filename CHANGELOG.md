@@ -1,7 +1,25 @@
 # Changelog
 
-**Current version:** 4.130.1  
-**Last updated:** 2026-12-06T04:03:08Z  
+**Current version:** 4.131.0  
+**Last updated:** 2026-12-06T06:48:51Z  
+
+---
+
+## [4.131.0] - 2026-12-06
+
+**PR:** #1367  
+
+**New features**
+- pro-orchestra can run workers in Orca, as new tabs or idle open tabs
+- Codex and omp workers are tracked under their lead like Claude Code workers
+- The installer asks once whether to add the advanced (extras) skills
+
+**Bug fixes**
+- github create-pr accepts --title like its other flags
+- A wrong argument now shows the usage of that command, not the whole command list
+
+**Documentation**
+- Guide for adding a new orchestra runtime
 
 ---
 
