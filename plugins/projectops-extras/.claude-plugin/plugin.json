@@ -1,7 +1,7 @@
 {
   "name": "projectops-extras",
   "description": "Optional projectops skills outside the core dev cycle (Synology NAS service exposure, reporting projectops skill bugs from any session, safe disk-space clean-up on macOS, Windows and Linux, a link to open Orca or Paseo from outside on request, the owner's blueprint for starting a project, knowledge notes for a team brain per issue, change set or merge when the repo turns it on, attaching a repo to GBrain in one command: repo only, own brain or a team brain on a brain server, usage limits of every AI coding tool profile with a go/stop answer from the owner's rules, running heavy work as one lead agent and many workers across accounts and tools).",
-  "version": "4.128.1",
+  "version": "4.129.0",
   "author": {
     "name": "Cassiiopeia",
     "url": "https://github.com/Cassiiopeia"
