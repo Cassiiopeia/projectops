@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.131.1  
-**Last updated:** 2026-12-06T07:04:46Z  
+**Current version:** 4.132.0  
+**Last updated:** 2026-12-06T08:19:19Z  
+
+---
+
+## [4.132.0] - 2026-12-06
+
+**PR:** #1372  
+
+**New features**
+- Standalone skill tools accept --field and --fields to print one value
+
+**Improvements**
+- A wrong option now shows that command's own usage, not the full list
+
+**Documentation**
+- Added notes on test APK Firebase settings and the skill-bug watch fix
 
 ---
 
