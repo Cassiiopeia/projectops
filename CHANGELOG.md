@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.132.2  
-**Last updated:** 2026-12-06T13:22:22Z  
+**Current version:** 4.132.3  
+**Last updated:** 2026-12-06T13:26:00Z  
+
+---
+
+## [4.132.3] - 2026-12-06
+
+**PR:** #1377  
+
+**Documentation**
+- Knowledge notes for the CLI self-update and the Windows page path fix
 
 ---
 

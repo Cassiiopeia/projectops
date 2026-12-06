@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T13:22:22Z",
-    "currentVersion": "4.132.2",
+    "lastUpdated": "2026-12-06T13:26:00Z",
+    "currentVersion": "4.132.3",
     "projectType": "basic",
-    "totalReleases": 462,
+    "totalReleases": 463,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.132.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-06",
+      "pr_number": 1377,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Documentation**\n  * Knowledge notes for the CLI self-update and the Windows page path fix",
+      "parsed_changes": {
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Knowledge notes for the CLI self-update and the Windows page path fix"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.132.2",
       "project_type": "basic",
