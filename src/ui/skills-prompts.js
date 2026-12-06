@@ -34,4 +34,10 @@ export async function selectTargets(choices, preselect = [], action = "apply") {
   });
 }
 
+// Advanced features yes/no; Esc or no input keeps the default
+export async function confirmExtras(message, initialValue) {
+  const answer = await engine.confirm({ message, initialValue });
+  return answer === CANCEL ? initialValue : answer;
+}
+
 export function note(text, title) { engine.note(text, title); }

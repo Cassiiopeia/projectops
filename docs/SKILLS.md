@@ -518,15 +518,19 @@ Skill이 내 스타일로 씁니다. 선호는 `~/.projectops/config/config.json
 
 ---
 
-## Extras (선택 플러그인)
+## 고급 기능 (선택 플러그인)
 
 `/pro-synology-expose`(시놀로지 NAS 서비스를 외부 도메인으로 노출하는 가이드), `/pro-skill-bug`(스킬 버그 보고), `/pro-disk-cleanup`(디스크 용량 정리), `/pro-remote-link`(Orca·Paseo를 밖에서 여는 링크), `/pro-project-blueprint`(평소 방식으로 새 프로젝트 시작), `/pro-brain`(이슈마다 지식 노트, 레포나 브레인에 저장), `/pro-gbrain`(명령 하나로 레포를 GBrain에 연결), `/pro-usage-guard`(프로필별 사용 한도와 규칙에 따른 go/stop), `/pro-orchestra`(리드 하나와 워커 여럿으로 계정·도구를 넘나들며 일을 나눔)는 코어 플러그인에 없고 선택 플러그인 `projectops-extras`에 있습니다. (`/pro-code-consult`는 코어로 옮겨졌습니다.)
+
+`npx projectops`는 스킬을 설치한 뒤 고급 기능도 설치할지 한 번 묻습니다(기본: 아니요). 이 컴퓨터의 다른 도구에 이미 설치돼 있으면, 고른 다른 도구에도 설치할지 묻습니다(기본: 예). 직접 설치하려면:
 
 ```bash
 # Claude Code
 claude plugin install projectops-extras@projectops-marketplace --scope user
-# Codex CLI: `codex plugin marketplace add Cassiiopeia/projectops` 후 플러그인 목록에서 projectops-extras 설치
-# omp: omp plugin install projectops-extras@projectops-marketplace
+# Codex CLI (설치 후 Codex에서 /hooks 로 hook 신뢰 승인 한 번)
+codex plugin add projectops-extras@projectops
+# omp
+omp plugin install projectops-extras@projectops-marketplace --scope user
 ```
 
 Cursor·Gemini CLI·pi에는 extras 설치 경로가 없고, `npx projectops` 동기화 때 이 스킬이 제거됩니다. 계속 쓰려면 레포의 `plugins/projectops-extras/skills/<스킬 폴더>`와 `plugins/projectops-extras/skills/references/`를 둘 다 직접 복사하세요.

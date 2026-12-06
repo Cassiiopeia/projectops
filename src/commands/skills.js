@@ -87,7 +87,37 @@ export async function runSkills(opts = {}) {
     safe(() => (action === "apply" ? adapter.apply(io, ctx) : adapter.remove(io, ctx)), false);
     await yieldToSignals();
   }
+  if (action === "apply") await offerExtras(io, ui, rows, selected);
   return 0;
+}
+
+// Advanced features (extras plugin) after an install: only for chosen IDEs that offer it and do not have it yet
+// Already in another IDE on this machine > offer to match it (default yes); nowhere yet > ask once (default no) and show the commands on no
+async function offerExtras(io, ui, rows, selected) {
+  const extrasRows = rows.filter(({ adapter, status }) => adapter.extras && !status.cliMissing);
+  if (!extrasRows.some(({ adapter }) => selected.has(adapter.id))) return;
+  const installedIn = extrasRows.filter(({ adapter }) => safe(() => adapter.extras.isInstalled(io), false));
+  const missing = extrasRows.filter(({ adapter }) => selected.has(adapter.id) && !installedIn.some((row) => row.adapter === adapter));
+  if (!missing.length) return;
+
+  const labelsOf = (list) => list.map(({ adapter }) => adapter.label).join(", ");
+  io.log("");
+  const isAlreadyUsed = installedIn.length > 0;
+  const message = isAlreadyUsed
+    ? t("skills.extras.promptMatch", { targets: labelsOf(missing), installed: labelsOf(installedIn) })
+    : t("skills.extras.prompt");
+  const answer = await ui.confirmExtras(message, isAlreadyUsed);
+  if (answer !== true) {
+    io.log(t("skills.extras.later"));
+    for (const { adapter } of missing) io.log(`  ${adapter.label}: ${adapter.extras.command}`);
+    return;
+  }
+  for (const { adapter } of missing) {
+    io.log(t("skills.extras.header", { label: adapter.label }));
+    const isInstalled = safe(() => adapter.extras.install(io), false);
+    io.log(isInstalled ? t("skills.extras.installed") : t("skills.extras.failed", { command: adapter.extras.command }));
+    await yieldToSignals();
+  }
 }
 
 function safe(fn, fallback) { try { return fn(); } catch { return fallback; } }

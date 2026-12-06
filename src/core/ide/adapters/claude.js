@@ -9,6 +9,9 @@ import { TEMPLATE_REPO_SLUG } from "../../paths.js";
 
 const MARKETPLACE = TEMPLATE_REPO_SLUG;
 const PLUGIN = "projectops@projectops-marketplace";
+// Advanced features plugin from the same marketplace
+const EXTRAS_PLUGIN = "projectops-extras@projectops-marketplace";
+const EXTRAS_INSTALL_ARGS = ["plugin", "install", EXTRAS_PLUGIN, "--scope", "user"];
 const LEGACY_PLUGINS = ["cassiiopeia@cassiiopeia-marketplace", "cassiiopeia"];
 const LEGACY_MARKETPLACES = ["cassiiopeia-marketplace"];
 
@@ -90,6 +93,20 @@ function remove(io) {
   return false;
 }
 
+// Advanced features: installed when 'claude plugin list --json' names the extras plugin
+function isExtrasInstalled(io) {
+  const listResult = io.run("claude", ["plugin", "list", "--json"]);
+  try {
+    const parsed = JSON.parse(listResult.stdout || "[]");
+    const plugins = Array.isArray(parsed) ? parsed : (parsed.plugins || []);
+    return plugins.some((plugin) => String(plugin.id || plugin.name || "") === EXTRAS_PLUGIN);
+  } catch { return false; }
+}
+
+function installExtras(io) {
+  return io.run("claude", EXTRAS_INSTALL_ARGS).code === 0 && isExtrasInstalled(io);
+}
+
 function manualHint() {
   return t("ide.claude.manual", { market: MARKETPLACE, plugin: PLUGIN });
 }
@@ -119,4 +136,5 @@ function removePluginData(io) {
 export const claudeAdapter = {
   id: "claude", label: "Claude Code", order: 10,
   detect, apply, remove, manualHint,
+  extras: { isInstalled: isExtrasInstalled, install: installExtras, command: ["claude", ...EXTRAS_INSTALL_ARGS].join(" ") },
 };

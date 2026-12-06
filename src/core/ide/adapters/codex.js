@@ -8,6 +8,9 @@ import { TEMPLATE_REPO_SLUG } from "../../paths.js";
 
 const MARKETPLACE = TEMPLATE_REPO_SLUG;
 const PLUGIN = "projectops";
+// Advanced features plugin; Codex names the marketplace after its catalog name (projectops)
+const EXTRAS_PLUGIN = "projectops-extras@projectops";
+const EXTRAS_INSTALL_ARGS = ["plugin", "add", EXTRAS_PLUGIN];
 const LEGACY_NATIVES = ["SUH-DEVOPS-TEMPLATE"];
 const LEGACY_MARKETPLACES = ["SUH-DEVOPS-TEMPLATE"];
 
@@ -45,6 +48,22 @@ function remove(io) {
   return true;
 }
 
+// Advanced features: 'codex plugin list --json' > installed[].pluginId
+function isExtrasInstalled(io) {
+  const listResult = io.run("codex", ["plugin", "list", "--json"]);
+  try {
+    const installed = JSON.parse(listResult.stdout || "{}").installed;
+    return Array.isArray(installed) && installed.some((plugin) => plugin && plugin.pluginId === EXTRAS_PLUGIN);
+  } catch { return false; }
+}
+
+// Codex runs plugin hooks only after the user trusts them in /hooks
+function installExtras(io) {
+  const isInstalled = io.run("codex", EXTRAS_INSTALL_ARGS).code === 0 && isExtrasInstalled(io);
+  if (isInstalled) io.log(t("ide.codex.extrasHooksTrust"));
+  return isInstalled;
+}
+
 function manualHint() { return `  💡 Codex CLI: codex plugin marketplace add ${MARKETPLACE}`; }
 
 // Clean up the old native skills folder/symlink + old marketplace. Failure is harmless.
@@ -63,4 +82,5 @@ function isSymlink(p) { try { return lstatSync(p).isSymbolicLink(); } catch { re
 export const codexAdapter = {
   id: "codex", label: "Codex CLI", order: 40,
   detect, apply, remove, manualHint,
+  extras: { isInstalled: isExtrasInstalled, install: installExtras, command: ["codex", ...EXTRAS_INSTALL_ARGS].join(" ") },
 };

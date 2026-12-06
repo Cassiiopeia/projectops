@@ -18,6 +18,12 @@
 //   apply(io, ctx): boolean                   install or update (idempotent). true on success
 //   remove(io, ctx): boolean                  remove (no-op if not installed, true)
 //   manualHint(io): string                    manual install command shown when the CLI is missing (optional)
+//   extras: IdeExtras                         advanced features (the projectops-extras plugin), only for IDEs with a plugin path (optional)
+//
+// @typedef {Object} IdeExtras
+//   isInstalled(io): boolean                  whether the advanced features plugin is installed in this IDE
+//   install(io): boolean                      install it (never throws, true on success)
+//   command: string                           the install command a person can run later
 //
 // io = runner.defaultIo() or a test stub: { which, run, home, log, projectopsHome? (default home/.projectops) }
 // ctx = { templateVersion, sourceSkillsDir } — shared context such as version display and the Cursor copy source

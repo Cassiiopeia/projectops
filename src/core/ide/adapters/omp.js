@@ -77,9 +77,21 @@ function remove(io) {
   return true;
 }
 
+const EXTRAS_INSTALL_ARGS = ["plugin", "install", EXTRAS_PLUGIN, "--scope", "user"];
+
+function isExtrasInstalled(io) {
+  return !!findPlugin(listPlugins(io), EXTRAS_PLUGIN);
+}
+
+function installExtras(io) {
+  io.run(CLI, EXTRAS_INSTALL_ARGS);
+  return isExtrasInstalled(io);
+}
+
 function manualHint() { return t("ide.omp.manual", { market: MARKETPLACE_SOURCE, plugin: PLUGIN }); }
 
 export const ompAdapter = {
   id: "omp", label: "omp (oh-my-pi)", order: 65,
   detect, apply, remove, manualHint,
+  extras: { isInstalled: isExtrasInstalled, install: installExtras, command: [CLI, ...EXTRAS_INSTALL_ARGS].join(" ") },
 };

@@ -515,15 +515,19 @@ Skills write in your style. Put your preferences in `~/.projectops/config/config
 
 ---
 
-## Extras (optional plugin)
+## Advanced features (optional plugin)
 
 `/pro-synology-expose` (a guide for exposing a Synology NAS service on an external domain), `/pro-skill-bug` (report a projectops skill bug) `/pro-disk-cleanup` (free disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a project the owner's way) `/pro-brain` (a knowledge note per issue, written to the repo or your brains), `/pro-gbrain` (attach a repo to GBrain in one command), `/pro-usage-guard` (usage limits per profile and a go/stop answer from your rules) and `/pro-orchestra` (one lead and many workers across accounts and tools) are not in the core plugin. They live in the optional `projectops-extras` plugin. (`/pro-code-consult` moved to the core plugin.)
+
+`npx projectops` asks once, after it installs the skills, whether to add the advanced features (default no). When they are already installed in one tool on the machine, it offers to install them in the other tools you chose (default yes). To install them by hand:
 
 ```bash
 # Claude Code
 claude plugin install projectops-extras@projectops-marketplace --scope user
-# Codex CLI: run `codex plugin marketplace add Cassiiopeia/projectops`, then install projectops-extras from the plugin list
-# omp: omp plugin install projectops-extras@projectops-marketplace
+# Codex CLI (then trust the hooks once with /hooks in Codex)
+codex plugin add projectops-extras@projectops
+# omp
+omp plugin install projectops-extras@projectops-marketplace --scope user
 ```
 
 Cursor, Gemini CLI and pi have no extras install path. `npx projectops` removes the skill on its next sync. To keep it, copy both `plugins/projectops-extras/skills/<skill folder>` and `plugins/projectops-extras/skills/references/` from this repository by hand.
