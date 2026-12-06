@@ -4,4 +4,5 @@ paths=plugins/projectops-extras/skills/pro-orchestra/scripts/,plugins/projectops
 extensions=.py
 # the adapters and the registry are the one place that names runtimes
 exclude=plugins/projectops-extras/skills/pro-orchestra/scripts/orchestra/runtimes/
-pattern=(?i)\b(?:paseo|orca|claude[-_]code|claudecode)\b
+# case spelled out (no inline flag): the JavaScript rule test reads the same pattern; also catches PASEO_AGENT_ID-style names
+pattern=(?<![A-Za-z])(?:[Pp]aseo|PASEO|[Oo]rca|ORCA|[Cc]laude[-_]?[Cc]ode|CLAUDE[-_]?CODE)(?![a-z])
