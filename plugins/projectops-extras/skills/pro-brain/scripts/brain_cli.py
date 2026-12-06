@@ -15,19 +15,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from brain import collect, commands, connect_commands, credentials, dest_commands, install_guide, repo_facts, setup_team  # noqa: E402
+from brain.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
+                                  split_output_options)
 
 
-class _BadArgumentsExit(Exception):
-    def __init__(self, message):
-        super().__init__(message)
-        self.message = message
-
-
-class JsonArgumentParser(argparse.ArgumentParser):
-    """Parser that returns argument errors as JSON instead of stderr"""
-
-    def error(self, message):
-        raise _BadArgumentsExit(message)
+# --field / --fields of this run (set by main, read by emit)
+_output_fields = None
 
 
 def emit(payload: dict, text_only: bool = False) -> int:
@@ -35,6 +28,11 @@ def emit(payload: dict, text_only: bool = False) -> int:
     payload.setdefault("code", "ok" if payload["ok"] else "error")
     payload.setdefault("summary", None)
     payload.setdefault("next", None)
+    if _output_fields is not None and payload["ok"]:
+        text, is_found = render_fields(payload, _output_fields)
+        sys.stdout.write(text + "\n")
+        sys.stdout.flush()
+        return 0 if is_found else 1
     # gaps --format text: plain log lines for brain sync scripts
     output = payload["text"] if text_only and payload["ok"] and "text" in payload else json.dumps(payload, ensure_ascii=False, default=str)
     sys.stdout.write(output + "\n")
@@ -147,10 +145,12 @@ USAGE = "brain_cli.py status | collect | setup | connect | install | write | doc
 
 
 def main(argv: list[str] | None = None) -> int:
+    global _output_fields
+    argv, _output_fields = split_output_options(list(sys.argv[1:] if argv is None else argv))
     try:
         args = build_parser().parse_args(argv)
-    except _BadArgumentsExit as error:
-        return emit({"ok": False, "code": "bad_args", "summary": error.message, "next": USAGE})
+    except BadArgumentsExit as error:
+        return emit(bad_args_response(error))
     if not args.command:
         return emit({"ok": False, "code": "bad_args", "summary": f"usage: {USAGE}", "next": "brain_cli.py status"})
     text_only = getattr(args, "format", "json") == "text"

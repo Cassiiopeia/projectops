@@ -15,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from gbrain_ops.repo_switch import WRITE_MODES  # noqa: E402
 from gbrain_ops import commands, common, context, credentials, management_parser, registry_commands  # noqa: E402
+from gbrain_ops.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
+                                       split_output_options)
 
 # Same rule as scripts/common/emit.py: one unencodable char on a cp949 console must not kill the CLI
 for _stream in (sys.stdout, sys.stderr):
@@ -24,17 +26,8 @@ for _stream in (sys.stdout, sys.stderr):
 USAGE = "gbrain_cli.py manage | triggers | event | registry | detect | plan | add | repair | status | verify | share | remove [options]"
 
 
-class _BadArgumentsExit(Exception):
-    def __init__(self, message):
-        super().__init__(message)
-        self.message = message
-
-
-class JsonArgumentParser(argparse.ArgumentParser):
-    """Parser that returns argument errors as JSON instead of stderr"""
-
-    def error(self, message):
-        raise _BadArgumentsExit(message)
+# --field / --fields of this run (set by main, read by emit)
+_output_fields = None
 
 
 def emit(payload: dict) -> int:
@@ -42,6 +35,11 @@ def emit(payload: dict) -> int:
     payload.setdefault("code", "ok" if payload["ok"] else "error")
     payload.setdefault("summary", None)
     payload.setdefault("next", None)
+    if _output_fields is not None and payload["ok"]:
+        text, is_found = render_fields(payload, _output_fields)
+        sys.stdout.write(text + "\n")
+        sys.stdout.flush()
+        return 0 if is_found else 1
     sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str) + "\n")
     sys.stdout.flush()
     return 0 if payload["ok"] else 1
@@ -113,10 +111,12 @@ COMMANDS = {"detect": commands.cmd_detect, "plan": commands.cmd_plan, "add": com
 
 
 def main(argv: list[str] | None = None) -> int:
+    global _output_fields
+    argv, _output_fields = split_output_options(list(sys.argv[1:] if argv is None else argv))
     try:
         args = build_parser().parse_args(argv)
-    except _BadArgumentsExit as error:
-        return emit({"ok": False, "code": "bad_args", "summary": error.message, "next": USAGE})
+    except BadArgumentsExit as error:
+        return emit(bad_args_response(error))
     if not args.command:
         return emit({"ok": False, "code": "bad_args", "summary": f"usage: {USAGE}", "next": "gbrain_cli.py detect"})
     try:

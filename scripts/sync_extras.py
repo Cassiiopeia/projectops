@@ -26,6 +26,12 @@ COPIES = [
     ("scripts/common/projectops_paths.py", "skills/pro-gbrain/scripts/gbrain_ops/projectops_paths.py"),
     ("scripts/common/projectops_paths.py", "skills/pro-usage-guard/scripts/usage_guard/projectops_paths.py"),
     ("scripts/common/projectops_paths.py", "skills/pro-orchestra/scripts/orchestra/projectops_paths.py"),
+    # JSON argument parser and bad_args answer: every standalone extras CLI
+    ("scripts/common/json_arguments.py", "skills/pro-skill-bug/scripts/bug/json_arguments.py"),
+    ("scripts/common/json_arguments.py", "skills/pro-brain/scripts/brain/json_arguments.py"),
+    ("scripts/common/json_arguments.py", "skills/pro-gbrain/scripts/gbrain_ops/json_arguments.py"),
+    ("scripts/common/json_arguments.py", "skills/pro-usage-guard/scripts/usage_guard/json_arguments.py"),
+    ("scripts/common/json_arguments.py", "skills/pro-orchestra/scripts/orchestra/json_arguments.py"),
     # Claude Code profile discovery: original lives in pro-brain, pro-gbrain wires the same profiles
     ("plugins/projectops-extras/skills/pro-brain/scripts/brain/claude_profiles.py",
      "skills/pro-gbrain/scripts/gbrain_ops/claude_profiles.py"),
@@ -34,6 +40,7 @@ COPIES = [
 # (original, path from the repo root): core skills whose CLI runs without scripts/common
 CORE_COPIES = [
     ("scripts/common/projectops_paths.py", "skills/pro-image/scripts/pro_image/projectops_paths.py"),
+    ("scripts/common/json_arguments.py", "skills/pro-code-consult/scripts/arch/json_arguments.py"),
 ]
 
 if __name__ == "__main__":

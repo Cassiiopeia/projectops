@@ -19,27 +19,15 @@ import difflib
 import re
 
 from common.emit import configure_output, emit
+from common.json_arguments import BadArgumentsExit, JsonArgumentParser, bad_args_response
 
 
-class _BadArgsExit(SystemExit):
-    """Sentinel that run_cli catches and turns into JSON."""
-    def __init__(self, message: str, parser: "JSONArgumentParser"):
-        super().__init__(2)
-        self.message = message
-        self.parser = parser
+# Parser and error carrier live in json_arguments (shared with the standalone CLIs); these names stay for existing imports
+_BadArgsExit = BadArgumentsExit
 
 
-class JSONArgumentParser(argparse.ArgumentParser):
-    """Only raises the sentinel exception so argparse failures can become JSON."""
-
-    def error(self, message: str) -> None:
-        raise _BadArgsExit(message, self)
-
-    def exit(self, status: int = 0, message: Optional[str] = None) -> None:
-        if status == 0:
-            super().exit(status, message)
-            return
-        raise _BadArgsExit(message or "exit", self)
+class JSONArgumentParser(JsonArgumentParser):
+    """JsonArgumentParser under the name core CLIs import."""
 
 
 def positive_int(value: str) -> int:
@@ -113,15 +101,13 @@ def run_cli(parser: JSONArgumentParser, argv: Optional[Sequence[str]] = None) ->
         args = parser.parse_args(argv)
     except _BadArgsExit as e:
         # Put usage inside the response: the agent reads only stdout JSON and had to call --help separately
+        response = bad_args_response(e)
+        response.pop("summary")
         return emit({
-            "ok": False,
-            "code": "bad_args",
-            "error": e.message,
-            "usage": e.parser.format_usage().strip(),
+            **response,
             "did_you_mean": _did_you_mean(e.message, e.parser),
             "hint": _make_hint(e.parser),
             "available_subcommands": _list_subcommands(e.parser),
-            "next": f"check the arguments with `{e.parser.prog} --help`, fix them and run again",
         })
     if not hasattr(args, "func"):
         return emit({

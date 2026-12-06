@@ -16,6 +16,8 @@ from orchestra import (close_commands, config, decision_commands, dispatch_comma
                        roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
+from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
+                                      split_output_options)
 
 # --brief keeps these keys, and these identifying keys inside list rows
 BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warnings", "project", "run_id", "lead_role", "lead",
@@ -37,17 +39,8 @@ STATUS_DISPLAY_ORDER = ("todo", "claimed", "running", "reported", "verified", "f
 TABLE_CELL_MAX_CHARACTERS = 60
 
 
-class _BadArgumentsExit(Exception):
-    def __init__(self, message):
-        super().__init__(message)
-        self.message = message
-
-
-class JsonArgumentParser(argparse.ArgumentParser):
-    """Argument errors come back as JSON instead of stderr text"""
-
-    def error(self, message):
-        raise _BadArgumentsExit(message)
+# --field / --fields of this run (set by main, read by emit)
+_output_fields = None
 
 
 def emit(payload: dict, is_brief: bool = False) -> int:
@@ -56,6 +49,11 @@ def emit(payload: dict, is_brief: bool = False) -> int:
     payload.setdefault("code", "ok" if payload["ok"] else "error")
     payload.setdefault("summary", None)
     payload.setdefault("next", None)
+    if _output_fields is not None and payload["ok"]:
+        text, is_found = render_fields(payload, _output_fields)
+        sys.stdout.write(text + "\n")
+        sys.stdout.flush()
+        return 0
     if is_brief:
         payload = _brief(payload)
     sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str) + "\n")
@@ -254,11 +252,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list) -> int:
+    global _output_fields
+    argv, _output_fields = split_output_options(list(sys.argv[1:] if argv is None else argv))
     _use_utf8_output()
     try:
         args = build_parser().parse_args(argv)
-    except _BadArgumentsExit as error:
-        return emit({"ok": False, "code": "bad_args", "summary": error.message, "next": "orchestra_cli.py --help"})
+    except BadArgumentsExit as error:
+        return emit(bad_args_response(error))
     try:
         return emit(args.handler(args), getattr(args, "brief", False))
     except store.LockTimeoutError as error:

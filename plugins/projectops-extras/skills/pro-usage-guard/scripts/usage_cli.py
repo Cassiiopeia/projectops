@@ -12,6 +12,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from usage_guard import commands, config, manage, omp_hook, pick, waiting  # noqa: E402
+from usage_guard.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
+                                        split_output_options)
 
 # --brief keeps these keys, and these identifying keys inside list rows
 BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "verdict", "action", "free_at_local",
@@ -19,17 +21,8 @@ BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "verd
 BRIEF_ROW_KEYS = ("alias", "profile", "profile_alias", "provider", "status", "verdict", "index", "name", "text")
 
 
-class _BadArgumentsExit(Exception):
-    def __init__(self, message):
-        super().__init__(message)
-        self.message = message
-
-
-class JsonArgumentParser(argparse.ArgumentParser):
-    """Argument errors come back as JSON instead of stderr text"""
-
-    def error(self, message):
-        raise _BadArgumentsExit(message)
+# --field / --fields of this run (set by main, read by emit)
+_output_fields = None
 
 
 def emit(payload: dict, is_brief: bool = False) -> int:
@@ -37,6 +30,11 @@ def emit(payload: dict, is_brief: bool = False) -> int:
     payload.setdefault("code", "ok" if payload["ok"] else "error")
     payload.setdefault("summary", None)
     payload.setdefault("next", None)
+    if _output_fields is not None and payload["ok"]:
+        text, is_found = render_fields(payload, _output_fields)
+        sys.stdout.write(text + "\n")
+        sys.stdout.flush()
+        return 0 if is_found else 1
     if is_brief:
         payload = _brief(payload)
     sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str) + "\n")
@@ -174,11 +172,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str]) -> int:
+    global _output_fields
+    argv, _output_fields = split_output_options(list(sys.argv[1:] if argv is None else argv))
     try:
         args = build_parser().parse_args(argv)
-    except _BadArgumentsExit as error:
-        return emit({"ok": False, "code": "bad_args", "summary": error.message,
-                     "next": "usage_cli.py <status|check|pick|wait|profiles|rules|model-rules|agent-map|omp-hook> --help"})
+    except BadArgumentsExit as error:
+        return emit(bad_args_response(error))
     try:
         return emit(args.handler(args), getattr(args, "brief", False))
     except config.ConfigError as error:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import functools
 
-from common.cli_parser import JSONArgumentParser, _BadArgsExit
+from common.cli_parser import JSONArgumentParser
 from pro_github.commands import (
     actions, actions_secrets, api_call, assignees, comments, conventions, evidence_gaps, finish, images, issues, labels, pulls,
     repository, repository_admin,
@@ -37,16 +37,11 @@ def load_commands() -> list[Command]:
     return first + rest
 
 
-class _SubcommandUsageParser(JSONArgumentParser):
-    """Unknown arguments after a known subcommand > bad_args with that subcommand's usage, not the top-level choice list"""
+class _ArgvRewritingParser(JSONArgumentParser):
+    """Top-level parser that applies a subcommand's rewrite_argv before parsing"""
 
     def parse_known_args(self, args=None, namespace=None):
-        args = self._rewrite_for_subcommand(args)
-        parsed, extras = super().parse_known_args(args, namespace)
-        subcommand_parser = getattr(self, "_subcommand_parsers", {}).get(getattr(parsed, "command", None))
-        if extras and subcommand_parser is not None:
-            raise _BadArgsExit(f"unrecognized arguments: {' '.join(extras)}", subcommand_parser)
-        return parsed, extras
+        return super().parse_known_args(self._rewrite_for_subcommand(args), namespace)
 
     def _rewrite_for_subcommand(self, args):
         """Apply the subcommand's rewrite_argv (top-level parser only; argv[0] is the subcommand name)"""
@@ -61,7 +56,7 @@ class _SubcommandUsageParser(JSONArgumentParser):
 
 def build_parser(api) -> JSONArgumentParser:
     """api: dependency gateway handlers use for GitHub calls and PAT lookup (registry.Dependencies)"""
-    parser = _SubcommandUsageParser(
+    parser = _ArgvRewritingParser(
         prog="github_cli",
         description="GitHub API CLI for the pro-github skill",
     )

@@ -14,6 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from arch import (assets, cochange, copies, deps, detect, diff_review, installer, ledger, rule_documents,  # noqa: E402
                   scan)
+from arch.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
+                                 split_output_options)
 
 # Default max items per category list (the full count stays in truncated)
 DEFAULT_LIST_LIMIT = 50
@@ -21,17 +23,8 @@ DEFAULT_LIST_LIMIT = 50
 WIDE_VIEW_LIST_LIMIT = 10
 
 
-class _BadArgumentsExit(Exception):
-    def __init__(self, parser, message):
-        super().__init__(message)
-        self.parser, self.message = parser, message
-
-
-class JsonArgumentParser(argparse.ArgumentParser):
-    """Parser that returns argument errors as JSON instead of stderr"""
-
-    def error(self, message):
-        raise _BadArgumentsExit(self, message)
+# --field / --fields of this run (set by main, read by emit)
+_output_fields = None
 
 
 def emit(payload: dict) -> int:
@@ -39,6 +32,11 @@ def emit(payload: dict) -> int:
     payload.setdefault("code", "ok" if payload["ok"] else "error")
     payload.setdefault("summary", None)
     payload.setdefault("next", None)
+    if _output_fields is not None and payload["ok"]:
+        text, is_found = render_fields(payload, _output_fields)
+        sys.stdout.write(text + "\n")
+        sys.stdout.flush()
+        return 0 if is_found else 1
     # Non-UTF-8 console (Windows cp1252, etc.) > \u escapes (avoid crashing on non-ASCII paths)
     is_utf8_stdout = (getattr(sys.stdout, "encoding", "") or "").lower().replace("-", "") == "utf8"
     sys.stdout.write(json.dumps(payload, ensure_ascii=not is_utf8_stdout) + "\n")
@@ -183,12 +181,13 @@ def build_parser() -> JsonArgumentParser:
 
 
 def main(argv=None) -> int:
+    global _output_fields
+    argv, _output_fields = split_output_options(list(sys.argv[1:] if argv is None else argv))
     parser = build_parser()
     try:
         args = parser.parse_args(argv)
-    except _BadArgumentsExit as error:
-        return emit({"ok": False, "code": "bad_args", "summary": error.message, "error": error.message,
-                     "next": f"Check the arguments with `{error.parser.prog} --help`"})
+    except BadArgumentsExit as error:
+        return emit(bad_args_response(error))
     if not getattr(args, "handler", None):
         return emit({"ok": False, "code": "bad_args", "summary": "No subcommand given", "next": "`arch_cli.py --help`"})
     root = _project_root(args.path)
