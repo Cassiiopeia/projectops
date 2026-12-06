@@ -160,8 +160,8 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 - No reset after `stop_and_ask`: add a new task for the same work once the user has decided.
 - PowerShell workers need `PASEO_AGENT_ID` and `CLAUDE_CODE_SESSION_ID` set by hand (the brief uses `"$NAME"` references).
 - `lead take` checks and writes in two steps, not atomically: two sessions taking at the same moment can both succeed.
-- Orca: two dispatches made before the first call runs can pick the same idle tab (make each call before the next dispatch);
-  a new tab's account switch is host-wide; remote Orca servers (`--on`) are not used.
+- Orca: open tabs are found from the `orca agent list` / `terminal list` JSON; if Orca changes that shape, none are found
+  and dispatch starts new tabs instead. A new tab's account switch is host-wide; remote Orca servers (`--on`) are not used.
 
 ## References
 
