@@ -9,7 +9,7 @@ from typing import Optional, Sequence
 
 from . import usage
 from .brief import cli_command
-from .caller_identity import SESSION_ID_ENV, agent_id_env_text
+from .caller_identity import agent_id_env_text, session_id_env_text
 from .shell_words import quoted
 
 
@@ -27,7 +27,7 @@ def successor_message(run: Path, reason: str, successor_alias: Optional[str], mo
         f"You are the new lead of orchestra run {run.name}. The previous lead hands over ({reason}).",
         f"Work in {repo_root}." if repo_root else "Work inside the run's repo.",
         f"1. First command, before anything else: {orchestra} lead take {run_flag}{profile_flag}",
-        f"   (it reads your agent id from {agent_id_env_text()} and your session id from ${SESSION_ID_ENV}; "
+        f"   (it reads your agent id from {agent_id_env_text()} and your session id from {session_id_env_text()}; "
         "pass --agent-id and --session when your runtime shows other ids)",
         f"2. It prints the handoff (also saved in {handoff_path}). Read it, then run {orchestra} status {run_flag} "
         "for the live state.",

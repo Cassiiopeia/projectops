@@ -16,6 +16,10 @@ _REGISTERED = (claude_code.RUNTIME, paseo.RUNTIME, orca.RUNTIME)
 RUNTIMES = {runtime.name: runtime for runtime in _REGISTERED}
 # Prefix of a runtime setting key and of its setup answer id: runtimes.<name>.<key>
 SETTINGS_KEY_PREFIX = "runtimes"
+# Codex sets this in its shells: the same id its hooks receive as session_id
+CODEX_SESSION_ID_ENV = "CODEX_SESSION_ID"
+# Session id variables of the agent tools a worker can be, first set wins (a tool's shell may inherit the other's variable)
+SESSION_ID_ENVS = (CODEX_SESSION_ID_ENV, SESSION_ID_ENV)
 
 
 def get(name: str) -> Optional[Runtime]:
@@ -58,7 +62,20 @@ def caller_agent_id() -> Optional[str]:
 
 
 def caller_session_id() -> Optional[str]:
-    return os.environ.get(SESSION_ID_ENV) or None
+    return next((os.environ[name] for name in SESSION_ID_ENVS if os.environ.get(name)), None)
+
+
+def session_id_reference() -> str:
+    """Shell reference to the session id, quoted: "${A:-$B}" over SESSION_ID_ENVS"""
+    reference = f"${SESSION_ID_ENVS[-1]}"
+    for name in reversed(SESSION_ID_ENVS[:-1]):
+        reference = f"${{{name}:-{reference}}}"
+    return f'"{reference}"'
+
+
+def session_id_env_text() -> str:
+    """Help text naming the session id variables: $A or $B"""
+    return " or ".join(f"${name}" for name in SESSION_ID_ENVS)
 
 
 def agent_id_env_names() -> list:

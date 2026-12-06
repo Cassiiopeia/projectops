@@ -6,7 +6,7 @@
     "identity_missing": "--runtime, --profile, --transcript는 무시했습니다. 리드로 등록하려면 --session 또는 --agent-id로 자신을 지정하세요.",
     "transcript_not_found": "세션 {session_id}의 대화 기록을 찾지 못했습니다. 지표에 리드의 턴 수를 넣으려면 --transcript <파일>을 지정하세요.",
     "previous_run_open": "실행 {run_id}가 현재 실행이었고 열린 채로 남았습니다. orchestra_cli.py close --run {run_id}로 끝낼 수 있습니다.",
-    "hook_blind": "{agent_id}를 세션 없이 리드로 등록했습니다. 이러면 계보 훅이 어느 세션이 리드인지 알 수 없으니 세션도 함께 넘기세요: orchestra_cli.py init --agent-id {agent_id} --session \"$CLAUDE_CODE_SESSION_ID\"."
+    "hook_blind": "{agent_id}를 세션 없이 리드로 등록했습니다. 이러면 계보 훅이 어느 세션이 리드인지 알 수 없으니 세션도 함께 넘기세요: orchestra_cli.py init --agent-id {agent_id} --session \"${CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}\"."
   },
   "status": {
     "no_run": "{project}에는 아직 실행이 없습니다.",

@@ -49,7 +49,7 @@ message, counts it, logs one line (first 200 characters) and returns the runtime
 
 ```text
 Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root> (a worktree of it is fine). ORCH below stands for: <python> <orchestra_cli.py>
-1. First command, before anything else: ORCH claim <task> --run <run> --role <role> --agent-id "$PASEO_AGENT_ID" --session "$CLAUDE_CODE_SESSION_ID" --runtime <runtime> --profile <profile> --model <model>
+1. First command, before anything else: ORCH claim <task> --run <run> --role <role> --agent-id "$PASEO_AGENT_ID" --session "${CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}" --runtime <runtime> --profile <profile> --model <model>
 2. At every step: ORCH heartbeat <task> --run <run> --agent-id "$PASEO_AGENT_ID" (renews your lease).
 3. When done, write the summary (up to 10 lines) to a file and run: ORCH report <task> --run <run> --agent-id "$PASEO_AGENT_ID" --summary-file <file> --path <result file>
 4. If you cannot finish, write the reason to a file and run: ORCH fail <task> --run <run> --agent-id "$PASEO_AGENT_ID" --reason-file <file>
@@ -67,7 +67,8 @@ Then the order (title, kind, scope, verified dependencies, the resume record of 
 and the skills that fit the kind (`implement`: `pro-init-worktree`; `verify`: `pro-launch`, `pro-agent-test`;
 `ops`: `pro-github`, `pro-commit`, `pro-report`). The example above is a Paseo worker. A worker that cannot read an id of
 its own before the call returns gets one from dispatch: an in-process sub-agent, and an Orca tab (new or open). A Paseo
-worker reads `$PASEO_AGENT_ID` and `$CLAUDE_CODE_SESSION_ID`; the session id is what lets the lineage hook find it. Each
+worker reads `$PASEO_AGENT_ID`, and every worker in its own session reads its session id (`$CODEX_SESSION_ID` in Codex,
+`$CLAUDE_CODE_SESSION_ID` in Claude Code); the session id is what lets the lineage hook find it. Each
 runtime adapter names its own variable (`caller_agent_id_env`). Line 12 uses `--kind subagent` for an in-process sub-agent
 and `--kind session` for a worker in its own session; the parent is
 the lead's agent id (dispatch fills it, or tells the worker to look it up with `whois --role lead`). A takeover after a loss

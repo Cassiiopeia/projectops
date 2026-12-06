@@ -42,7 +42,11 @@ def known_agent_id(run) -> Optional[str]:
     return known or (candidates[0] if candidates else None)
 
 
+def session_id_env_text() -> str:
+    return runtimes.session_id_env_text()
+
+
 def agent_id_env_text() -> str:
-    """Help text naming where an agent id comes from: $<runtime env> or ..., else $<session id env>"""
+    """Help text naming where an agent id comes from: $<runtime env> or ..., else the session id variables"""
     names = [f"${name}" for name in runtimes.agent_id_env_names()]
-    return f"{' or '.join(names)}, else ${SESSION_ID_ENV}" if names else f"${SESSION_ID_ENV}"
+    return f"{' or '.join(names)}, else {session_id_env_text()}" if names else session_id_env_text()

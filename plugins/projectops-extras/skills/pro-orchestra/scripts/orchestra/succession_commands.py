@@ -8,7 +8,7 @@ import os
 from typing import Optional
 
 from . import caller_identity, lead_state, ledger, messages, roster, runtimes, succession, succession_policy, usage
-from .caller_identity import SESSION_ID_ENV, agent_id_env_text
+from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
 from .refusal import Refusal
@@ -202,7 +202,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     take = lead_commands.add_parser("take", parents=[common, run_option],
                                     help="become the lead (first command of a successor): roster, handoff text, notice")
     take.add_argument("--agent-id", help=f"your agent id (default: {agent_id_env_text()})")
-    take.add_argument("--session", dest="session_id", help=f"your session id (default: ${SESSION_ID_ENV})")
+    take.add_argument("--session", dest="session_id", help=f"your session id (default: {session_id_env_text()})")
     take.add_argument("--runtime", help=f"runtime that runs you ({', '.join(runtimes.names())}; default: from the environment)")
     take.add_argument("--profile", help="account profile alias you run on")
     take.add_argument("--force", dest="is_forced", action="store_true",

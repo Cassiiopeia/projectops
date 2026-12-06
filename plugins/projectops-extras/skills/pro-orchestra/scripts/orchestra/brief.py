@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import runtimes
-from .caller_identity import SESSION_ID_ENV
+from .caller_identity import session_id_env_text
 from .config import Effective
 from .shell_words import quoted
 
@@ -29,7 +29,7 @@ FAILURES_SHOWN = 2
 BRIEF_VALUE_MAX_CHARACTERS = 300
 NO_FORBIDDEN_COMMANDS_TEXT = "none set by the project"
 # A worker in its own agent session reads its ids from the environment: the runtime's agent id variable, the session id
-OWN_SESSION_ID_REFERENCE = f'"${SESSION_ID_ENV}"'
+OWN_SESSION_ID_REFERENCE = runtimes.session_id_reference()
 # Roster kind of the worker when it records its worktree (agent register --kind): own session or in-process sub-agent
 OWN_SESSION_KIND = "session"
 SUBAGENT_KIND = "subagent"
@@ -94,7 +94,7 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
     checkpoint_place = f"{placement.checkpoint_dir}/{task_id}/" if placement.checkpoint_dir \
         else f"checkpoints/{task_id}/ in the run folder"
     # Shell words: every value is quoted, the environment references stay double-quoted so the shell expands them
-    agent_reference = quoted(placement.agent_id) if placement.agent_id else f'"${_own_agent_id_env(placement)}"'
+    agent_reference = quoted(placement.agent_id) if placement.agent_id else _own_agent_id_reference(placement)
     task_word, run_flag, role_word = quoted(task_id), f"--run {quoted(run_id)}", quoted(role)
     workplace = f"Work in {placement.repo_root}" if placement.repo_root else "Work inside this repo"
     return [
@@ -136,20 +136,34 @@ def _worktree_line(run_id: str, agent_reference: str, placement: WorkerPlacement
 
 def _session_flag(placement: WorkerPlacement) -> str:
     """Only a worker in its own session binds one (an in-process sub-agent shares the lead's session)"""
-    return "" if placement.agent_id else f" --session {OWN_SESSION_ID_REFERENCE}"
+    return f" --session {OWN_SESSION_ID_REFERENCE}" if _has_own_session(placement) else ""
+
+
+def _has_own_session(placement: WorkerPlacement) -> bool:
+    """Read from the environment, or assigned an id but running in a separate session (a new tab)"""
+    runtime = runtimes.get(placement.runtime) if placement.runtime else None
+    return not placement.agent_id or bool(runtime and runtime.is_separate_session)
 
 
 def _ids_note(placement: WorkerPlacement) -> str:
     if placement.agent_id:
         return f"(your agent id {placement.agent_id} is assigned: use it as given)"
-    return (f"(agent id = the value of ${_own_agent_id_env(placement)}, session id = the value of ${SESSION_ID_ENV}; "
+    return (f"(agent id = the value of {_own_agent_id_env(placement)}, session id = the value of {session_id_env_text()}; "
             "when one is empty, use the id your own runtime shows for it, or ask the lead before claiming)")
 
 
-def _own_agent_id_env(placement: WorkerPlacement) -> str:
-    """The environment variable the worker's runtime puts its agent id in (the session id when it has none)"""
+def _own_agent_id_reference(placement: WorkerPlacement) -> str:
+    """Quoted shell reference to the worker's own agent id: its runtime's variable, else the session id"""
     runtime = runtimes.get(placement.runtime) if placement.runtime else None
-    return (runtime.caller_agent_id_env if runtime else None) or SESSION_ID_ENV
+    name = runtime.caller_agent_id_env if runtime else None
+    return f'"${name}"' if name else runtimes.session_id_reference()
+
+
+def _own_agent_id_env(placement: WorkerPlacement) -> str:
+    """$<variable> the worker's runtime puts its agent id in (the session id variables when it has none)"""
+    runtime = runtimes.get(placement.runtime) if placement.runtime else None
+    name = runtime.caller_agent_id_env if runtime else None
+    return f"${name}" if name else session_id_env_text()
 
 
 def _placement_flags(placement: WorkerPlacement) -> str:

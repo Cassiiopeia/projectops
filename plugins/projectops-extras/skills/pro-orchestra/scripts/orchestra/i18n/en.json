@@ -6,7 +6,7 @@
     "identity_missing": "--runtime, --profile and --transcript were ignored: name yourself with --session or --agent-id to be registered as the lead.",
     "transcript_not_found": "No transcript was found for session {session_id}; pass --transcript <file> so metrics can count the lead's turns.",
     "previous_run_open": "Run {run_id} was still current and is left open; orchestra_cli.py close --run {run_id} ends it.",
-    "hook_blind": "{agent_id} is registered as the lead without a session, so the lineage hook cannot tell which session is the lead; pass it too: orchestra_cli.py init --agent-id {agent_id} --session \"$CLAUDE_CODE_SESSION_ID\"."
+    "hook_blind": "{agent_id} is registered as the lead without a session, so the lineage hook cannot tell which session is the lead; pass it too: orchestra_cli.py init --agent-id {agent_id} --session \"${CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}\"."
   },
   "status": {
     "no_run": "No run for {project} yet.",

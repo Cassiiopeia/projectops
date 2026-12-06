@@ -60,7 +60,7 @@ one registry line; the rule `no-runtime-name-outside-runtimes` fails CI when a r
    questions, each with a recommended answer. Ask them one at a time, then `setup --answer id=value ... --apply --yes`.
    With a yes for the team, `setup --project --yes` writes the recommended lead policy to `version.yml` (never profile aliases).
 2. **Start the run.** Follow `pro-usage-guard` "Orchestrator procedure" step 0 once. Then
-   `init --goal "<goal>" --session "$CLAUDE_CODE_SESSION_ID" --profile <alias>` (`--transcript <file>` when known; the agent
+   `init --goal "<goal>" --session "${CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}" --profile <alias>` (`--transcript <file>` when known; the agent
    id defaults to the one your runtime sets, `$PASEO_AGENT_ID` or `$ORCA_TERMINAL_HANDLE`, so its messages reach you). You become the first lead. Without `--session` the lineage hook cannot see the lead.
 3. **Design and plan** with `superpowers:brainstorming` and `superpowers:writing-plans`; get the user's approval first.
 4. **Put the plan in the ledger.** One `add --title ... --kind <kind> --scope <path> [--depends-on tN]` per plan step.
@@ -120,7 +120,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 |---|---|
 | Detect runtimes and profiles, ask only what is open, write settings | `setup [--answer id=value ...] [--apply --yes] [--project --yes]` |
 | Every setting with the layer it came from | `effective [--run R]` |
-| Start a run and become its lead | `init --goal G --session "$CLAUDE_CODE_SESSION_ID" [--agent-id A] [--runtime R] [--profile P] [--transcript F]` |
+| Start a run and become its lead | `init --goal G --session "${CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}" [--agent-id A] [--runtime R] [--profile P] [--transcript F]` |
 | Current lead, task counts, roles, tasks (works from any session) | `status [--run R]` |
 | Add a task | `add --title T --kind K [--scope PATH ...] [--depends-on tN ...]` |
 | Inline or worker, which profile and model, may dispatch start | `route --kind K --estimate small\|large [--long] [--needs-other-account]` |
@@ -158,7 +158,9 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 
 - No `cancel` command: a task that is no longer wanted stays in the ledger (fail it, or leave it and `close --force`).
 - No reset after `stop_and_ask`: add a new task for the same work once the user has decided.
-- PowerShell workers need `PASEO_AGENT_ID` and `CLAUDE_CODE_SESSION_ID` set by hand (the brief uses `"$NAME"` references).
+- PowerShell workers need `PASEO_AGENT_ID` and the session id variable set by hand (the brief uses `"$NAME"` references).
+- Codex: its hooks use the same input as Claude Code (`Bash`, `session_id` = `$CODEX_SESSION_ID`), so the lineage hook works
+  once Codex trusts the projectops-extras hooks (`/hooks` in Codex); a Codex sub-agent is not recorded as a child.
 - `lead take` checks and writes in two steps, not atomically: two sessions taking at the same moment can both succeed.
 - Orca: open tabs are found from the `orca agent list` / `terminal list` JSON; if Orca changes that shape, none are found
   and dispatch starts new tabs instead. A new tab's account switch is host-wide; remote Orca servers (`--on`) are not used.
