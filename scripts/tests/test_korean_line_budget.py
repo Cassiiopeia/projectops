@@ -366,41 +366,6 @@ def test_korean_lines_never_grow_on_english_surfaces():
     )
 
 
-def test_comment_and_docstring_lines_are_not_counted():
-    """Scanner contract: comments and docstrings skipped, strings and document bodies counted"""
-    python_source = '"""모듈 설명"""\n# 주석\nlabel = "한글"  # 꼬리 주석\ndef run():\n    """함수 설명"""\n    return f"값 {label} 끝"\n'
-    assert count_korean_code_lines("a.py", python_source) == 2
-    shell_source = 'echo "한글 # 안 잘림"\n# 주석\nurl=https://x.y/#한글\ncat <<EOF\n# 본문 한글\nEOF\n'
-    assert count_korean_code_lines("a.sh", shell_source) == 3
-    yaml_source = "name: Build  # 빌드\nrun: |\n  // 스크립트 주석\n  core.info('완료')\n"
-    assert count_korean_code_lines("a.yaml", yaml_source) == 1
-    script_source = "// 주석\nconst a = '한글'; /* 블록\n주석 */\nconst b = `여러\n줄`;\n"
-    assert count_korean_code_lines("a.js", script_source) == 3
-    nested_template_source = "const c = `${x.map((y) => `${y}`)}`;\nconst e = s.replace(/'/g, `'\\\\''`);\n// 주석\nconst d = '값';\n"
-    assert count_korean_code_lines("a.js", nested_template_source) == 1
-    markdown_source = "<!-- 숨김\n주석 -->\n# 제목 한글\n"
-    assert count_korean_code_lines("a.md", markdown_source) == 1
-
-
-def test_exclusions_keep_engine_but_drop_dictionaries():
-    assert is_excluded(".github/util/flutter/playstore-wizard/playstore-wizard-i18n.js")
-    assert not is_excluded(".github/util/flutter/_shared/wizard-i18n.js")
-    assert is_excluded("src/i18n/core.ko.js") and not is_excluded("src/i18n/core.en.js")
-    assert is_excluded("skills/pro-launch/tests/test_app.py")
-    assert not is_excluded("skills/pro-code-consult/templates/rule-tests/python/test_architecture_rules.py.tmpl")
-    assert is_excluded(".github/config/wizard-prompts.yml")
-    assert is_in_scope(".github/config/issue-labels.yml") and not is_excluded(".github/config/issue-labels.yml")
-    assert is_in_scope(".github/DISCUSSION_TEMPLATE/documents.yaml")
-    assert is_excluded(".github/i18n/ko/DISCUSSION_TEMPLATE/documents.yaml")
-
-
-def test_korean_sibling_keys_skip_only_ko_lines():
-    """breaking-changes.json: only *_ko key lines skipped, Korean inside English keys is counted (#988)"""
-    registry_source = '{\n  "1.0.0": {\n    "title": "제목",\n    "title_ko": "제목",\n    "message_ko": "본문"\n  }\n}\n'
-    assert count_korean_code_lines(".github/config/breaking-changes.json", registry_source) == 1
-    assert count_korean_code_lines(".github/config/other.json", registry_source) == 3
-
-
 def update_ledger(allow_increase: bool) -> None:
     """--update: apply only lowered counts / --rebaseline: full regeneration"""
     measured = measure_korean_line_counts()

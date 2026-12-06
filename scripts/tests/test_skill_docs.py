@@ -1,6 +1,11 @@
+import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -133,94 +138,20 @@ def test_agent_docs_do_not_recommend_direct_curl_for_github_api():
     assert failures == []
 
 
-def test_commit_cli_bad_args_emits_json():
-    """commit_cli.py must emit JSON on stdout even for bad arguments."""
-    import subprocess
-    import os
-    import json
-    cli_path = ROOT / "skills" / "pro-commit" / "scripts" / "commit_cli.py"
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-    proc = subprocess.run(
-        [sys.executable, str(cli_path), "nonexistent-sub"],
-        capture_output=True, text=True, encoding="utf-8",
-        env=env,
-    )
+@pytest.mark.parametrize("cli_path", [
+    "skills/pro-commit/scripts/commit_cli.py",
+    "skills/pro-report/scripts/report_cli.py",
+    "skills/pro-review/scripts/review_cli.py",
+    "skills/pro-github/scripts/github_cli.py",
+    "skills/pro-changelog-deploy/scripts/changelog_cli.py",
+])
+def test_cli_bad_args_emits_json(cli_path):
+    """A skill CLI answers JSON on stdout even for an unknown subcommand"""
+    proc = subprocess.run([sys.executable, str(ROOT / cli_path), "nonexistent-sub"], capture_output=True,
+                          encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     assert proc.stdout.strip(), f"stdout empty, stderr={proc.stderr}"
     out = json.loads(proc.stdout.strip().splitlines()[-1])
-    assert out["ok"] is False
-    assert out["code"] == "bad_args"
-
-
-def test_report_cli_bad_args_emits_json():
-    """report_cli.py must emit JSON on stdout even for bad arguments."""
-    import subprocess
-    import os
-    import json
-    cli_path = ROOT / "skills" / "pro-report" / "scripts" / "report_cli.py"
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-    proc = subprocess.run(
-        [sys.executable, str(cli_path), "nonexistent-sub"],
-        capture_output=True, text=True, encoding="utf-8",
-        env=env,
-    )
-    assert proc.stdout.strip(), f"stdout empty, stderr={proc.stderr}"
-    out = json.loads(proc.stdout.strip().splitlines()[-1])
-    assert out["ok"] is False
-    assert out["code"] == "bad_args"
-
-
-def test_review_cli_bad_args_emits_json():
-    """review_cli.py must emit JSON on stdout even for bad arguments."""
-    import subprocess
-    import os
-    import json
-    cli_path = ROOT / "skills" / "pro-review" / "scripts" / "review_cli.py"
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-    proc = subprocess.run(
-        [sys.executable, str(cli_path), "nonexistent-sub"],
-        capture_output=True, text=True, encoding="utf-8",
-        env=env,
-    )
-    assert proc.stdout.strip(), f"stdout empty, stderr={proc.stderr}"
-    out = json.loads(proc.stdout.strip().splitlines()[-1])
-    assert out["ok"] is False
-    assert out["code"] == "bad_args"
-
-
-def test_github_cli_bad_args_emits_json():
-    """github_cli.py must emit JSON on stdout even for bad arguments."""
-    import subprocess
-    import os
-    import json
-    cli_path = ROOT / "skills" / "pro-github" / "scripts" / "github_cli.py"
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-    proc = subprocess.run(
-        [sys.executable, str(cli_path), "nonexistent-sub"],
-        capture_output=True, text=True, encoding="utf-8",
-        env=env,
-    )
-    assert proc.stdout.strip(), f"stdout empty, stderr={proc.stderr}"
-    out = json.loads(proc.stdout.strip().splitlines()[-1])
-    assert out["ok"] is False
-    assert out["code"] == "bad_args"
-
-
-def test_changelog_cli_bad_args_emits_json():
-    """changelog_cli.py must emit JSON on stdout even for bad arguments."""
-    import subprocess
-    import os
-    import json
-    cli_path = ROOT / "skills" / "pro-changelog-deploy" / "scripts" / "changelog_cli.py"
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-    proc = subprocess.run(
-        [sys.executable, str(cli_path), "nonexistent-sub"],
-        capture_output=True, text=True, encoding="utf-8",
-        env=env,
-    )
-    assert proc.stdout.strip(), f"stdout empty, stderr={proc.stderr}"
-    out = json.loads(proc.stdout.strip().splitlines()[-1])
-    assert out["ok"] is False
-    assert out["code"] == "bad_args"
+    assert out["ok"] is False and out["code"] == "bad_args"
 
 
 def test_mcp_rules_document_json_argparse_standard():
