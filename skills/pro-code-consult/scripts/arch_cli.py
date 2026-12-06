@@ -32,13 +32,15 @@ def emit(payload: dict) -> int:
     payload.setdefault("code", "ok" if payload["ok"] else "error")
     payload.setdefault("summary", None)
     payload.setdefault("next", None)
+    # Non-UTF-8 console (Windows cp1252, etc.) > \u escapes (avoid crashing on non-ASCII paths)
+    is_utf8_stdout = (getattr(sys.stdout, "encoding", "") or "").lower().replace("-", "") == "utf8"
     if _output_fields is not None and payload["ok"]:
         text, is_found = render_fields(payload, _output_fields)
+        if not is_utf8_stdout:
+            text = text.encode("ascii", "backslashreplace").decode("ascii")
         sys.stdout.write(text + "\n")
         sys.stdout.flush()
         return 0 if is_found else 1
-    # Non-UTF-8 console (Windows cp1252, etc.) > \u escapes (avoid crashing on non-ASCII paths)
-    is_utf8_stdout = (getattr(sys.stdout, "encoding", "") or "").lower().replace("-", "") == "utf8"
     sys.stdout.write(json.dumps(payload, ensure_ascii=not is_utf8_stdout) + "\n")
     sys.stdout.flush()
     return 0 if payload["ok"] else 1

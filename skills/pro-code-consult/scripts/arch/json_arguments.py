@@ -1,6 +1,6 @@
 """JSON argument parser shared by every projectops CLI: argparse errors > an exception carrying the failing parser,
 and one bad_args answer built from it (that subcommand's usage and --help hint, not the top-level list).
-Output options for the standalone CLIs: --field a.b (that value; strings printed raw) and --fields a,b ({path: value}).
+Output options for standalone CLIs without their own: --field a.b (that value; strings printed raw) and --fields a,b ({path: value}).
 
 Standard library only and no other projectops imports: standalone CLIs (extras skills, arch_cli) get generated copies
 through scripts/sync_extras.py. Edit this original only.

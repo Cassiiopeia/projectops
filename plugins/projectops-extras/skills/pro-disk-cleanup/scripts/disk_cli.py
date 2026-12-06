@@ -14,19 +14,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from disk import (catalog, cleaners, discovery, docker_cleanup, generated, guard, removal,  # noqa: E402
                   scan_report, settings, sizes, worktrees)
 from disk.processes import ProcessSnapshot  # noqa: E402
+from disk.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response,  # noqa: E402
+                                 render_fields, split_output_options)
 
 
-class _BadArgumentsExit(Exception):
-    def __init__(self, message):
-        super().__init__(message)
-        self.message = message
-
-
-class JsonArgumentParser(argparse.ArgumentParser):
-    """Parser that returns argument errors as JSON instead of stderr"""
-
-    def error(self, message):
-        raise _BadArgumentsExit(message)
+# --field / --fields of this run (set by main, read by emit)
+_output_fields = None
 
 
 def emit(payload: dict) -> int:
@@ -34,6 +27,11 @@ def emit(payload: dict) -> int:
     payload.setdefault("code", "ok" if payload["ok"] else "error")
     payload.setdefault("summary", None)
     payload.setdefault("next", None)
+    if _output_fields is not None and payload["ok"]:
+        text, is_found = render_fields(payload, _output_fields)
+        sys.stdout.write(text + "\n")
+        sys.stdout.flush()
+        return 0 if is_found else 1
     sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str) + "\n")
     sys.stdout.flush()
     return 0 if payload["ok"] else 1
@@ -243,10 +241,12 @@ def build_parser() -> JsonArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    global _output_fields
+    argv, _output_fields = split_output_options(list(sys.argv[1:] if argv is None else argv))
     try:
         args = build_parser().parse_args(argv)
-    except _BadArgumentsExit as error:
-        return emit({"ok": False, "code": "bad_args", "summary": error.message, "next": "--help"})
+    except BadArgumentsExit as error:
+        return emit(bad_args_response(error))
     try:
         return emit(args.handler(args))
     except KeyboardInterrupt:

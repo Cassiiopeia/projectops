@@ -32,6 +32,8 @@ COPIES = [
     ("scripts/common/json_arguments.py", "skills/pro-gbrain/scripts/gbrain_ops/json_arguments.py"),
     ("scripts/common/json_arguments.py", "skills/pro-usage-guard/scripts/usage_guard/json_arguments.py"),
     ("scripts/common/json_arguments.py", "skills/pro-orchestra/scripts/orchestra/json_arguments.py"),
+    ("scripts/common/json_arguments.py", "skills/pro-disk-cleanup/scripts/disk/json_arguments.py"),
+    ("scripts/common/json_arguments.py", "skills/pro-remote-link/scripts/tunnel/json_arguments.py"),
     # Claude Code profile discovery: original lives in pro-brain, pro-gbrain wires the same profiles
     ("plugins/projectops-extras/skills/pro-brain/scripts/brain/claude_profiles.py",
      "skills/pro-gbrain/scripts/gbrain_ops/claude_profiles.py"),
@@ -41,6 +43,7 @@ COPIES = [
 CORE_COPIES = [
     ("scripts/common/projectops_paths.py", "skills/pro-image/scripts/pro_image/projectops_paths.py"),
     ("scripts/common/json_arguments.py", "skills/pro-code-consult/scripts/arch/json_arguments.py"),
+    ("scripts/common/json_arguments.py", "skills/pro-image/scripts/pro_image/json_arguments.py"),
 ]
 
 if __name__ == "__main__":

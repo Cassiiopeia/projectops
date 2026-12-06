@@ -50,7 +50,7 @@ def emit(payload: dict, is_brief: bool = False) -> int:
     payload.setdefault("summary", None)
     payload.setdefault("next", None)
     if _output_fields is not None and payload["ok"]:
-        text, is_found = render_fields(payload, _output_fields)
+        text, _is_found = render_fields(payload, _output_fields)
         sys.stdout.write(text + "\n")
         sys.stdout.flush()
         return 0

@@ -12,19 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from pro_image import background, commands, history  # noqa: E402
-
-
-class _BadArgumentsExit(Exception):
-    def __init__(self, message):
-        super().__init__(message)
-        self.message = message
-
-
-class JsonArgumentParser(argparse.ArgumentParser):
-    """Parser that returns argument errors as JSON instead of stderr"""
-
-    def error(self, message):
-        raise _BadArgumentsExit(message)
+from pro_image.json_arguments import BadArgumentsExit, JsonArgumentParser, bad_args_response  # noqa: E402
 
 
 # Global output options (same contract as scripts/common/emit.py) — this CLI does not use common, so a small copy
@@ -188,8 +176,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     try:
         args = build_parser().parse_args(_extract_output_options(list(sys.argv[1:] if argv is None else argv)))
-    except _BadArgumentsExit as error:
-        return emit({"ok": False, "code": "bad_args", "summary": error.message, "next": "--help"})
+    except BadArgumentsExit as error:
+        return emit(bad_args_response(error))
     try:
         return emit(args.handler(args))
     except KeyboardInterrupt:
