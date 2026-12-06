@@ -16,10 +16,11 @@ _REGISTERED = (claude_code.RUNTIME, paseo.RUNTIME, orca.RUNTIME)
 RUNTIMES = {runtime.name: runtime for runtime in _REGISTERED}
 # Prefix of a runtime setting key and of its setup answer id: runtimes.<name>.<key>
 SETTINGS_KEY_PREFIX = "runtimes"
-# Codex sets this in its shells: the same id its hooks receive as session_id
+# Codex and omp set these in their shells: the same id their hooks receive as the session id
 CODEX_SESSION_ID_ENV = "CODEX_SESSION_ID"
-# Session id variables of the agent tools a worker can be, first set wins (a tool's shell may inherit the other's variable)
-SESSION_ID_ENVS = (CODEX_SESSION_ID_ENV, SESSION_ID_ENV)
+PI_SESSION_ID_ENV = "PI_SESSION_ID"
+# Session id variables of the agent tools a worker can be, first set wins (a tool's shell may inherit another's variable)
+SESSION_ID_ENVS = (CODEX_SESSION_ID_ENV, PI_SESSION_ID_ENV, SESSION_ID_ENV)
 
 
 def get(name: str) -> Optional[Runtime]:

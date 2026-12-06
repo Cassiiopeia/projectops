@@ -3,6 +3,7 @@ Silent unless the project has a current run and the calling session is bound in 
 Then: a call that opens an agent session (any runtime's is_spawn_call) from a worker is denied; Agent from a worker and
 background Bash are recorded as its children
 The matcher in hooks.json lists the tools: a runtime that opens sessions through a new MCP tool adds it there
+Input: Claude Code and Codex call it from hooks.json; omp through hooks/pre/orchestra_lineage.ts (same JSON)
 """
 from __future__ import annotations
 

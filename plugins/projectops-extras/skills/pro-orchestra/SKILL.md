@@ -161,6 +161,8 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 - PowerShell workers need `PASEO_AGENT_ID` and the session id variable set by hand (the brief uses `"$NAME"` references).
 - Codex: its hooks use the same input as Claude Code (`Bash`, `session_id` = `$CODEX_SESSION_ID`), so the lineage hook works
   once Codex trusts the projectops-extras hooks (`/hooks` in Codex); a Codex sub-agent is not recorded as a child.
+- omp: it does not read `hooks.json`; it loads `hooks/pre/orchestra_lineage.ts`, which feeds omp's bash calls to the same
+  hook with `$PI_SESSION_ID` as the session id. omp sub-agents are not recorded as children.
 - `lead take` checks and writes in two steps, not atomically: two sessions taking at the same moment can both succeed.
 - Orca: open tabs are found from the `orca agent list` / `terminal list` JSON; if Orca changes that shape, none are found
   and dispatch starts new tabs instead. A new tab's account switch is host-wide; remote Orca servers (`--on`) are not used.
