@@ -5,7 +5,6 @@ The extras plugin installs only its own folder, so it does not use scripts/commo
 """
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import sys

@@ -5,7 +5,6 @@ Relay apps (Paseo): the app's own CLI makes a fresh pairing link. Per-app facts 
 """
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import sys
