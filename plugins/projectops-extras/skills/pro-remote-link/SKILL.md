@@ -49,7 +49,8 @@ Output is JSON (`ok`, `code`, `summary`, `next`).
 ## Flow: Orca (tunnel)
 
 1. Read the harness. Check the port it names with `local`; if it is not Orca Web, use `ports` and the harness "not running" steps.
-2. `open --port <port> --path /web-index.html` → `url`. A reused tunnel is normal and fast.
+2. `open --port <port> --path web-index.html` → `url`. A reused tunnel is normal and fast. Write `--path` without the
+   leading slash: Git Bash on Windows rewrites `/page` into a file path (the CLI restores it when it can).
 3. `link get --app orca --url <url>` → `link`. Send the user only that link.
 4. `no_saved_link` or `host_not_found`: ask the user once for a fresh pairing link from Orca desktop, then
    `TUNNEL_LINK='<link>' ... link save --app orca` and repeat step 3. On `host_not_found`, also note in the harness that
