@@ -1,14 +1,46 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T14:36:21Z",
-    "currentVersion": "4.132.6",
+    "lastUpdated": "2026-12-07T23:59:42Z",
+    "currentVersion": "4.133.0",
     "projectType": "basic",
-    "totalReleases": 466,
+    "totalReleases": 467,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.133.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-07",
+      "pr_number": 1386,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Usage limits can now be relaxed on the day a weekly limit resets, without loosening the 5-hour limit\n  * Weekly limit rules default to 90% when no value is given\n\n* **Bug fixes**\n  * A profile over its usage limit now stops at its next step instead of continuing to spend\n\n* **Documentation**\n  * Usage limit setup guide covers the new reset options",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Usage limits can now be relaxed on the day a weekly limit resets, without loosening the 5-hour limit",
+            "Weekly limit rules default to 90% when no value is given"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A profile over its usage limit now stops at its next step instead of continuing to spend"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Usage limit setup guide covers the new reset options"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.132.6",
       "project_type": "basic",

@@ -1,7 +1,23 @@
 # Changelog
 
-**Current version:** 4.132.6  
-**Last updated:** 2026-12-06T14:36:21Z  
+**Current version:** 4.133.0  
+**Last updated:** 2026-12-07T23:59:42Z  
+
+---
+
+## [4.133.0] - 2026-12-07
+
+**PR:** #1386  
+
+**New features**
+- Usage limits can now be relaxed on the day a weekly limit resets, without loosening the 5-hour limit
+- Weekly limit rules default to 90% when no value is given
+
+**Bug fixes**
+- A profile over its usage limit now stops at its next step instead of continuing to spend
+
+**Documentation**
+- Usage limit setup guide covers the new reset options
 
 ---
 
