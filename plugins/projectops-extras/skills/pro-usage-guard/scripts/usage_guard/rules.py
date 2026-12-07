@@ -23,6 +23,7 @@ ANY_TARGET = "*"
 SPECIFICITY_ALIAS, SPECIFICITY_PROVIDER, SPECIFICITY_ANY = 3, 2, 1
 FULL_LIMIT_PERCENT = 100.0
 DEFAULT_PACE_MARGIN = 10
+DEFAULT_WEEKLY_CAP = 90
 
 
 class RuleError(ValueError):
@@ -94,6 +95,8 @@ def normalize_rule(raw: dict) -> dict:
     if is_pace:
         rule["pace"] = True
     rule[limit_key] = int(limit) if limit.is_integer() else limit
+    if raw.get("exempt_on_reset_day") is True:
+        rule["exempt_on_reset_day"] = True
     return rule
 
 
@@ -211,7 +214,8 @@ def real_limits(snapshot: UsageSnapshot, model: str | None) -> tuple[list[dict],
 
 
 def evaluate(snapshot: UsageSnapshot, rules: list[dict], default_alias: str, now: datetime, zone: tzinfo,
-             reset_soon_minutes: int, on_unknown: str, model: str | None = None, on_lookup_error: str = "go") -> dict:
+             reset_soon_minutes: int, on_unknown: str, model: str | None = None, on_lookup_error: str = "go",
+             reset_soon_by_window: dict[str, int] | None = None) -> dict:
     """Facts for the check answer; times stay datetimes (UTC) for the caller to localize"""
     extra = snapshot.extra_usage or {}
     common = {"extra_usage_enabled": extra.get("is_enabled") is True}
@@ -224,7 +228,7 @@ def evaluate(snapshot: UsageSnapshot, rules: list[dict], default_alias: str, now
     blocking, warnings = real_limits(snapshot, model)
     ignored, missing = [], []
     applied = select_rules(rules, snapshot.profile_alias, default_alias, snapshot.provider, now, zone)
-    soon = timedelta(minutes=reset_soon_minutes)
+    soon_by_window = reset_soon_by_window or {}
     for rule in applied:
         window = snapshot.window(rule["window"])
         if window is None or window.used_percent is None:
@@ -233,8 +237,13 @@ def evaluate(snapshot: UsageSnapshot, rules: list[dict], default_alias: str, now
         fact = {"kind": "pace" if is_pace_rule(rule) else "rule", "window": window.name,
                 "used_percent": window.used_percent, "cap": rule.get("cap"), "resets_at": window.resets_at,
                 "rule_index": rule["index"], "rule": _rule_view(rule)}
+        soon = timedelta(minutes=soon_by_window.get(window.name.lower(), reset_soon_minutes))
         if window.resets_at and timedelta(0) < window.resets_at - now <= soon:
             ignored.append({**fact, "why": "reset_soon"})
+            continue
+        if rule.get("exempt_on_reset_day") and window.resets_at and window.resets_at > now \
+                and window.resets_at.astimezone(zone).date() == now.astimezone(zone).date():
+            ignored.append({**fact, "why": "reset_day"})
             continue
         if is_pace_rule(rule):
             is_ahead, allowed, catch_up = pace_check(window.used_percent, window.resets_at,
@@ -263,7 +272,8 @@ def evaluate(snapshot: UsageSnapshot, rules: list[dict], default_alias: str, now
 
 
 def _rule_view(rule: dict) -> dict:
-    return {key: rule[key] for key in ("index", "target", "days", "from", "to", "window", "cap", "pace", "margin")
+    return {key: rule[key] for key in ("index", "target", "days", "from", "to", "window", "cap", "pace", "margin",
+                                                                    "exempt_on_reset_day")
             if key in rule}
 
 

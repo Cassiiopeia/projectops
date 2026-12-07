@@ -285,6 +285,7 @@ Read and written by the extras skill `pro-usage-guard` (`usage_cli.py`), only th
 | `timezone` | | IANA zone for rule days and times. Default: this computer's zone |
 | `on_unknown` | | `stop` (default) or `go` when usage cannot be read |
 | `reset_soon_minutes` | | A capped window that resets within this many minutes is not blocked. Default `30` |
+| `reset_soon_minutes_by_window` | | `{window: minutes}` overrides of `reset_soon_minutes` per window, e.g. `{"seven_day": 1440}`. Unlisted windows use `reset_soon_minutes` |
 | `profiles[]` | | Named profiles only: `alias`, `provider`, `path` (folder, credential file or locator). Discovered profiles are found every run |
 | `extra_paths.<provider>[]` | | Folders the scan misses (another `CLAUDE_CONFIG_DIR`, `CODEX_HOME`) |
 | `agent_map.<tool>.<name>` | | Paseo or Orca provider name > profile alias |

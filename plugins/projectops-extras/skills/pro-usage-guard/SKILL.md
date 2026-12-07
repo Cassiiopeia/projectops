@@ -75,6 +75,8 @@ Turn the user's words into `rules add` and show `rules list` afterwards:
 | "don't burn the week early: stop if b is more than 10 points ahead of the week" | `rules add --target b --window seven_day --pace --margin 10` |
 | "at night use anything up to 95%" | `rules add --target '*' --window five_hour --cap 95 --from 22:00 --to 07:00` |
 | "ignore the cap if it resets within 20 minutes" | `rules options --reset-soon-minutes 20` |
+| "on the weekly reset day, drop only the weekly cap (keep the 5-hour cap)" | `rules options --reset-soon-minutes-for seven_day=1440` (per window; `seven_day=default` removes it) |
+| "weekly cap 90% except on the day it resets" | `rules add --target b --window seven_day --exempt-on-reset-day` (`--cap` defaults to 90 for `seven_day`) |
 | "if a login is expired and usage cannot be read, go ahead anyway" | `rules options --on-unknown go` (default `stop`) |
 | "if the usage endpoint is down and there is no earlier reading, stop" | `rules options --on-lookup-error stop` (default `go`) |
 | "don't ask me about the rules when you orchestrate" | `rules options --ask-on-orchestration off` |

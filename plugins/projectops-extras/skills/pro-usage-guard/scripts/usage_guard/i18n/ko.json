@@ -58,6 +58,7 @@
     "always": "항상",
     "span": "{from}~{to}",
     "pace_text": "{days} {span} {window} 페이스 +{margin}%p",
+    "reset_day_suffix": "(초기화 당일 제외)",
     "none": "규칙 없음 (실제 한도 100%만 막음)"
   },
   "model_rule": {

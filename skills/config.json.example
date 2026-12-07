@@ -67,6 +67,7 @@
     "timezone": "Asia/Seoul",
     "on_unknown": "stop",
     "reset_soon_minutes": 30,
+    "reset_soon_minutes_by_window": {},
     "profiles": [{ "alias": "b", "provider": "claude", "path": "~/.claude-b" }],
     "extra_paths": { "claude": ["~/work/.claude-team"] },
     "agent_map": { "orca": { "{provider name}": "b" } },

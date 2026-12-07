@@ -100,6 +100,15 @@ def reset_soon_minutes(section: dict) -> int:
     return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0 else DEFAULT_RESET_SOON_MINUTES
 
 
+def reset_soon_by_window(section: dict) -> dict[str, int]:
+    """{window: minutes} overrides of reset_soon_minutes; a window not listed uses reset_soon_minutes"""
+    raw = section.get("reset_soon_minutes_by_window")
+    if not isinstance(raw, dict):
+        return {}
+    return {str(window).strip().lower(): int(minutes) for window, minutes in raw.items()
+            if isinstance(minutes, (int, float)) and not isinstance(minutes, bool) and minutes >= 0}
+
+
 def timezone_of(section: dict) -> tuple[tzinfo, str]:
     """(zone, name) from settings; unset or unknown zone > this computer's local zone"""
     name = section.get("timezone")

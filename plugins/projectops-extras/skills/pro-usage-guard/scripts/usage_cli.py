@@ -108,7 +108,9 @@ def build_parser() -> argparse.ArgumentParser:
     rule_add = rule_actions.add_parser("add", parents=[common], help="cap a window for a target")
     rule_add.add_argument("--target", required=True, help="alias, provider:<id> or *")
     rule_add.add_argument("--window", required=True, help="five_hour, seven_day, weekly:<model>, or a provider window")
-    rule_add.add_argument("--cap", type=float, help="percent (a cap rule)")
+    rule_add.add_argument("--cap", type=float, help="percent (a cap rule); seven_day defaults to 90")
+    rule_add.add_argument("--exempt-on-reset-day", action="store_true",
+                          help="ignore this rule on the local calendar day its window resets")
     rule_add.add_argument("--pace", action="store_true", help="pace rule: stop when used runs ahead of elapsed time")
     rule_add.add_argument("--margin", type=float, help="pace rule: allowed lead in percent points (default 10)")
     rule_add.add_argument("--days", help="mon-fri, weekdays, weekend, mon,wed (default every day)")
@@ -123,6 +125,8 @@ def build_parser() -> argparse.ArgumentParser:
     options.add_argument("--on-lookup-error", choices=config.ON_UNKNOWN_CHOICES,
                          help="usage endpoint 429 / 5xx / network with no earlier reading (default go)")
     options.add_argument("--reset-soon-minutes", type=int)
+    options.add_argument("--reset-soon-minutes-for", action="append", metavar="WINDOW=MINUTES",
+                         help="per-window reset-soon override, e.g. seven_day=1440; WINDOW=default removes it (repeatable)")
     options.add_argument("--timezone", help="IANA name, e.g. Asia/Seoul")
     options.add_argument("--enforce-hook", choices=("on", "off"),
                          help="PreToolUse hook denies Agent / Paseo dispatch on stop (Claude Code, projectops-extras plugin)")

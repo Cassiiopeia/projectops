@@ -7,6 +7,7 @@
   "timezone": "Asia/Seoul",
   "on_unknown": "stop",
   "reset_soon_minutes": 30,
+  "reset_soon_minutes_by_window": {"seven_day": 1440},
   "profiles": [{ "alias": "b", "provider": "claude", "path": "/Users/me/.claude-b" }],
   "extra_paths": { "claude": ["/Users/me/work/.claude-team"] },
   "agent_map": { "orca": { "Claude B": "b" } },
@@ -39,7 +40,7 @@
 - `ask_on_orchestration` (default true): ask once per conversation before orchestration whether to apply the rules.
 - No `days` = every day. No `from`/`to` = all day. `to` earlier than `from` = past midnight (the day is the start day).
 - `timezone` (IANA name) decides weekdays and clock times; unset = this computer's zone.
-- Unset `on_unknown` = `stop`, unset `reset_soon_minutes` = 30.
+- Unset `on_unknown` = `stop`, unset `reset_soon_minutes` = 30. `reset_soon_minutes_by_window` overrides it per window (a window not listed keeps the default).
 - `model_rules[]`: `{action: "only"|"deny"|"prefer", model, profiles[], days?, from?, to?}`. Uses the same weekday/clock window semantics as `rules`.
   - Glob patterns (`*`, `?`) match normalized or squashed model names; bare patterns match squashed substrings (`opus` matches `opus5.5` and `claude-opus-4-6`).
   - Precedence: active `deny` blocks first (`kind: model_deny`), then highest-specificity active `only` blocks non-listed profiles (`kind: model_only`). `check` and `pick` short-circuit before fetching usage when a model rule blocks.
@@ -62,7 +63,7 @@
    applies as written.
 4. Rules in force now for this profile. Per window and kind (cap, pace) keep the most specific (alias > `provider:` > `*`),
    then the lowest cap or margin.
-5. Per rule: the window resets within `reset_soon_minutes` > ignored (listed in `ignored`, pace rules too); else
+5. Per rule: the window resets within its reset-soon minutes (`reset_soon_minutes_by_window[window]`, else `reset_soon_minutes`), or the rule has `exempt_on_reset_day` and the window resets later on the same local calendar day (timezone option) > ignored (listed in `ignored` with `why`: `reset_soon` or `reset_day`, pace rules too); else
    used >= cap > `stop`, or for a pace rule used > allowed-by-now > `stop` (`cap` in the answer = allowed-by-now).
    A rule naming a window this provider does not report > `verdict: unknown` (`reason: window_missing`).
 6. Nothing blocks > `go` with `headroom_percent` (smallest cap - used, or 100 - used).

@@ -138,7 +138,8 @@ def cmd_rules_list(args) -> dict:
             "on_lookup_error": config.on_lookup_error(section),
             "model_rules_count": len(config.model_rules(section)),
             "rules_text": "; ".join(f"{row['target']} {row['text']}" for row in rows) or context.strings.text("rule.none"),
-            "reset_soon_minutes": config.reset_soon_minutes(section), "timezone": context.zone_name,
+            "reset_soon_minutes": config.reset_soon_minutes(section),
+            "reset_soon_minutes_by_window": config.reset_soon_by_window(section), "timezone": context.zone_name,
             "summary": f"{len(rows)} rules, {len(config.model_rules(section))} model rules, "
                        f"on_unknown={config.on_unknown(section)}, "
                        f"reset_soon_minutes={config.reset_soon_minutes(section)}, timezone={context.zone_name}",
@@ -147,11 +148,13 @@ def cmd_rules_list(args) -> dict:
 
 def cmd_rules_add(args) -> dict:
     context = Context(args.lang)
+    default_cap = rules.DEFAULT_WEEKLY_CAP if args.window.strip().lower() == "seven_day" else None
     raw_limit = {"pace": True, "margin": args.margin if args.margin is not None else rules.DEFAULT_PACE_MARGIN} \
-        if args.pace else {"cap": args.cap}
+        if args.pace else {"cap": args.cap if args.cap is not None else default_cap}
     try:
         rule = rules.normalize_rule({"target": args.target, "window": args.window, **raw_limit,
-                                     "days": args.days, "from": getattr(args, "from_time"), "to": args.to_time})
+                                     "days": args.days, "from": getattr(args, "from_time"), "to": args.to_time,
+                                     "exempt_on_reset_day": args.exempt_on_reset_day})
     except rules.RuleError as error:
         return {"ok": False, "code": "bad_rule", "summary": str(error)}
     warning = _target_warning(rule["target"], context)
@@ -194,6 +197,24 @@ def cmd_rules_options(args) -> dict:
         if args.reset_soon_minutes < 0:
             return {"ok": False, "code": "bad_value", "summary": "reset_soon_minutes must be 0 or more"}
         changes["reset_soon_minutes"] = args.reset_soon_minutes
+    if args.reset_soon_minutes_for:
+        by_window = config.reset_soon_by_window(section)
+        for pair in args.reset_soon_minutes_for:
+            window, _, value = pair.partition("=")
+            window, value = window.strip().lower(), value.strip().lower()
+            if not window or not value:
+                return {"ok": False, "code": "bad_value", "summary": f"--reset-soon-minutes-for needs WINDOW=MINUTES or WINDOW=default, got {pair}"}
+            if value == "default":
+                by_window.pop(window, None)
+                continue
+            try:
+                minutes = int(value)
+            except ValueError:
+                return {"ok": False, "code": "bad_value", "summary": f"minutes must be a whole number, got {value}"}
+            if minutes < 0:
+                return {"ok": False, "code": "bad_value", "summary": "minutes must be 0 or more"}
+            by_window[window] = minutes
+        changes["reset_soon_minutes_by_window"] = by_window
     if args.enforce_hook:
         changes["enforce_hook"] = args.enforce_hook == "on"
     if getattr(args, "enforce_prompt_hook", None):

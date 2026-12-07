@@ -218,7 +218,7 @@ def check_one(profile: profiles.Profile, snapshot: UsageSnapshot, context: Conte
     view = snapshot_view(snapshot, profile, context, now)
     verdict = rules.evaluate(snapshot, config.rules(context.section), profile.ref.default_alias, now, context.zone,
                              config.reset_soon_minutes(context.section), config.on_unknown(context.section), model,
-                             config.on_lookup_error(context.section))
+                             config.on_lookup_error(context.section), config.reset_soon_by_window(context.section))
     blocking = [_fact_view(item, now, context) for item in verdict["blocking"]]
     ignored = [_fact_view(item, now, context) for item in verdict["ignored"]]
     warnings = [_fact_view(item, now, context) for item in verdict["warnings"]]
@@ -252,6 +252,8 @@ def _fact_view(item: dict, now: datetime, context: Context) -> dict:
     view = {"kind": item["kind"], "window": item["window"], "scope": item.get("scope"),
             "used_percent": item["used_percent"], "cap": item["cap"],
             "resets_at_local": fields["resets_at_local"], "resets_in": fields["resets_in"]}
+    if "why" in item:
+        view["why"] = item["why"]
     if "rule" in item:
         view.update(rule=item["rule"], rule_text=rule_text(item["rule"], context.strings))
     if item.get("free_at"):
@@ -276,6 +278,8 @@ def rule_text(rule: dict, strings: timefmt.Strings) -> str:
         text = strings.text("rule.pace_text", days=days_text, span=span, window=window, margin=rule["margin"])
     else:
         text = strings.text("rule.text", days=days_text, span=span, window=window, cap=rule["cap"])
+    if rule.get("exempt_on_reset_day"):
+        text += " " + strings.text("rule.reset_day_suffix")
     return " ".join(text.split())
 
 
