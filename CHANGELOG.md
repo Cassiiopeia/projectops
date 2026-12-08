@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.133.3  
-**Last updated:** 2026-12-08T04:53:52Z  
+**Current version:** 4.134.0  
+**Last updated:** 2026-12-08T05:25:59Z  
+
+---
+
+## [4.134.0] - 2026-12-08
+
+**PR:** #1401  
+
+**New features**
+- When a lead session stops at its usage limit inside Orca, the check now offers a ready command that wakes it after the limit resets and removes itself
+- The usage check can exit with a code that says whether work may start, for use in schedulers
 
 ---
 
