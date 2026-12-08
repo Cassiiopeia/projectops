@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.135.0  
-**Last updated:** 2026-12-08T05:58:58Z  
+**Current version:** 4.135.1  
+**Last updated:** 2026-12-08T06:03:37Z  
+
+---
+
+## [4.135.1] - 2026-12-08
+
+**PR:** #1408  
+
+**Bug fixes**
+- The previous release was not published to npm because an internal code check failed; the check is fixed so this release publishes the same browser skill speed-ups
 
 ---
 

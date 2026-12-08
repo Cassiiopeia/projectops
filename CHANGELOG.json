@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-08T05:58:58Z",
-    "currentVersion": "4.135.0",
+    "lastUpdated": "2026-12-08T06:03:37Z",
+    "currentVersion": "4.135.1",
     "projectType": "basic",
-    "totalReleases": 472,
+    "totalReleases": 473,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.135.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-08",
+      "pr_number": 1408,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The previous release was not published to npm because an internal code check failed; the check is fixed so this release publishes the same browser skill speed-ups",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The previous release was not published to npm because an internal code check failed; the check is fixed so this release publishes the same browser skill speed-ups"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.135.0",
       "project_type": "basic",
