@@ -1,7 +1,24 @@
 # Changelog
 
-**Current version:** 4.134.0  
-**Last updated:** 2026-12-08T05:25:59Z  
+**Current version:** 4.135.0  
+**Last updated:** 2026-12-08T05:58:58Z  
+
+---
+
+## [4.135.0] - 2026-12-08
+
+**PR:** #1407  
+
+**New features**
+- Web page actions in the browser skill run much faster through an optional background helper
+- Clicks wait for a loading layer to clear instead of failing
+- `web click --text` picks an element by its visible text
+
+**Improvements**
+- A single web read call dropped from about 8 s to about 2.3 s, and to about 0.5 s with the helper
+- After typing into a field, the reply says the form is not submitted yet and names the next step
+- The short-reply option keeps the list of found elements
+- The helper can be turned off with `PROJECTOPS_WEB_RELAY=0`; every call then works as before
 
 ---
 

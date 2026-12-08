@@ -1,14 +1,44 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-08T05:25:59Z",
-    "currentVersion": "4.134.0",
+    "lastUpdated": "2026-12-08T05:58:58Z",
+    "currentVersion": "4.135.0",
     "projectType": "basic",
-    "totalReleases": 471,
+    "totalReleases": 472,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.135.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-08",
+      "pr_number": 1407,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Web page actions in the browser skill run much faster through an optional background helper\n  * Clicks wait for a loading layer to clear instead of failing\n  * `web click --text` picks an element by its visible text\n\n* **Improvements**\n  * A single web read call dropped from about 8 s to about 2.3 s, and to about 0.5 s with the helper\n  * After typing into a field, the reply says the form is not submitted yet and names the next step\n  * The short-reply option keeps the list of found elements\n  * The helper can be turned off with `PROJECTOPS_WEB_RELAY=0`; every call then works as before",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Web page actions in the browser skill run much faster through an optional background helper",
+            "Clicks wait for a loading layer to clear instead of failing",
+            "`web click --text` picks an element by its visible text"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "A single web read call dropped from about 8 s to about 2.3 s, and to about 0.5 s with the helper",
+            "After typing into a field, the reply says the form is not submitted yet and names the next step",
+            "The short-reply option keeps the list of found elements",
+            "The helper can be turned off with `PROJECTOPS_WEB_RELAY=0`; every call then works as before"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.134.0",
       "project_type": "basic",
