@@ -87,6 +87,10 @@ def execute(page, args, state: dict) -> dict:
         return value_not_kept_failure(page, info, status)
     payload = done_payload(args.action, page)
     payload["target"] = info
+    # Filling a field does not submit the form: say so, or an agent reads "done" as "signed in"
+    payload["summary"] = f"Typed into the field; the form is not submitted yet — {payload['url']}"
+    payload["next"] = ("web find --text <submit button label>  # then web click --ref N "
+                       "(or web press --key Enter); web text to check the result")
     if was_retyped:
         payload.update({"mode": "keys_fallback", "summary": "Typed key by key (this box cleared the pasted value)"})
     return payload

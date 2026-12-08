@@ -34,6 +34,13 @@ from pathlib import Path
 _HERE = Path(__file__).resolve()
 if str(_HERE.parent) not in sys.path:
     sys.path.insert(0, str(_HERE.parent))
+# `web` actions go to the resident helper when one is running (web_relay.py); anything else, or any failure, falls through
+if __name__ == "__main__":
+    import web_relay
+
+    _forwarded = web_relay.try_forward(sys.argv[1:])
+    if _forwarded is not None:
+        sys.exit(_forwarded)
 
 from pro_launch.cli import build_parser, main  # noqa: E402,F401
 

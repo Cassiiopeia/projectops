@@ -51,6 +51,8 @@ def open_browser_status(state_f: Path) -> dict | None:
 # Solved with **CDP reconnect** instead of a resident daemon:
 #   open  → launch with --remote-debugging-port and write the port to the state file
 #   after → connect_over_cdp attaches to that browser and detaches (session·cookies kept)
+# The attach/detach per call is the base design and the fallback. `scripts/web_relay.py` is an optional resident helper that
+# keeps the driver and connection between calls for the plain page actions (PROJECTOPS_WEB_RELAY=0 switches it off).
 #
 # ⚠️ Some things live only while attached — console hooks · viewport · response overrides. They vanish
 # when the connection drops (observed). So they are written to the state file and **reapplied on every attach.**

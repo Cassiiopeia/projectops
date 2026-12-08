@@ -32,6 +32,7 @@ scripts/
   node_match.py            shared screen-element matching — exact > normalized (overlapping labels) > partial, text · desc · label (#927)
   knowledge_stale.py       stale-memory table (replacement marks · deleting test pollution) (#932)
   browser_pick.py           which browser to launch
+  web_relay.py              optional resident helper for plain `web` page actions: keeps the browser connection between calls, starts itself, restarts when the code changes, exits when idle; PROJECTOPS_WEB_RELAY=0 turns it off and every call falls back to the per-call attach
   stealth.py                hides automation markers
   pro_launch/
     registry.py             Command · Action declarations and auto-discovery

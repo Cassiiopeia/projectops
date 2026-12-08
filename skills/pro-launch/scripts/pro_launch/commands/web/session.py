@@ -14,6 +14,65 @@ from pro_launch.runtime.procs import pid_alive
 # Time limit (seconds) for connect_over_cdp itself — shorter than the watchdog's attach limit (30s) so it fails cleanly first
 CONNECT_TIMEOUT_SECONDS = 20
 
+# The resident helper (web_relay.py) sets this: the driver and browser connection then outlive one call, and per-page
+# hooks are installed once instead of on every attach. Plain CLI calls leave it off and behave as before.
+KEEP_ALIVE = False
+# cdp url > (playwright handle, browser) held by the helper
+_KEPT: dict = {}
+
+
+class _Detach:
+    """Stand-in for the Playwright handle inside the helper: actions call stop() after every call, the helper keeps the driver."""
+
+    def __init__(self, handle) -> None:
+        self._handle = handle
+
+    def __getattr__(self, name):
+        return getattr(self._handle, name)
+
+    def stop(self) -> None:
+        return None
+
+
+def _drop_kept(cdp: str) -> None:
+    entry = _KEPT.pop(cdp, None)
+    if entry:
+        try:
+            entry[0].stop()
+        except Exception:
+            pass  # the driver is already gone
+
+
+def _kept_connection(cdp: str):
+    """The helper's live connection to this browser, or None (also forgets connections to other, replaced browsers)."""
+    if not KEEP_ALIVE:
+        return None
+    for other in [key for key in _KEPT if key != cdp]:
+        _drop_kept(other)
+    entry = _KEPT.get(cdp)
+    if entry is None:
+        return None
+    try:
+        if entry[1].is_connected():
+            return entry
+    except Exception:
+        pass
+    _drop_kept(cdp)
+    return None
+
+
+def _once(target, flag: str) -> bool:
+    """True when a per-page hook still has to be installed. Plain calls always install; the helper installs once per page."""
+    if not KEEP_ALIVE:
+        return True
+    if getattr(target, flag, False):
+        return False
+    try:
+        setattr(target, flag, True)
+    except Exception:
+        pass  # cannot mark it: installing again is harmless
+    return True
+
 
 # Console errors happen **while the page loads**. Adding the listener after load is too late.
 _CONSOLE_HOOK = r"""
@@ -124,9 +183,12 @@ def web_connect(state: dict, allow_missing_tab: bool = False):
         return None, _hung_failure(state, f"Browser did not respond within {HUNG_PROBE_SECONDS:g}s (the process exists but is hung)")
     # The watchdog bounds the attach phase separately — even when CDP answers, connect or tab listing has hung
     with connect_phase():
-        pw = sync_playwright().start()
+        kept = _kept_connection(state["cdp"])
+        pw = kept[0] if kept else sync_playwright().start()
         try:
-            browser = pw.chromium.connect_over_cdp(state["cdp"], timeout=CONNECT_TIMEOUT_SECONDS * 1000)
+            browser = kept[1] if kept else pw.chromium.connect_over_cdp(state["cdp"], timeout=CONNECT_TIMEOUT_SECONDS * 1000)
+            if KEEP_ALIVE and not kept:
+                _KEPT[state["cdp"]] = (pw, browser)
         except Exception as e:
             pw.stop()
             # Alive but timed out means hung — reporting browser_gone would make the dispatcher drop the pid and orphan it
@@ -146,21 +208,34 @@ def web_connect(state: dict, allow_missing_tab: bool = False):
         ctx = browser.contexts[0] if browser.contexts else browser.new_context()
         page, tab_error = _session_page(ctx, state, allow_missing_tab)
     if tab_error:
-        pw.stop()
+        if not KEEP_ALIVE:
+            pw.stop()
         return None, tab_error
     # Old state files (no key) count as enabled — disabled only when --no-stealth is given explicitly
-    if state.get("stealth", True):
+    if state.get("stealth", True) and _once(ctx, "_pl_stealth"):
         install_stealth(ctx, page)
-    install_console_hook(page)
+    if _once(page, "_pl_console"):
+        install_console_hook(page)
     vp = state.get("viewport")
     if vp:
         try:
             page.set_viewport_size({"width": int(vp[0]), "height": int(vp[1])})
         except Exception:
             pass  # even if sizing fails, open the session at the default size
-    apply_routes(page, state.get("routes") or [])
+    if KEEP_ALIVE and getattr(page, "_pl_routed", False):
+        try:
+            page.unroute_all()  # rules of an earlier call must not stack on this call's rules
+        except Exception:
+            pass
+    rules = state.get("routes") or []
+    apply_routes(page, rules)
+    if KEEP_ALIVE:
+        try:
+            page._pl_routed = bool(rules)
+        except Exception:
+            pass
     arm_dialog(page, state)
-    return (pw, browser, page), None
+    return (_Detach(pw) if KEEP_ALIVE else pw, browser, page), None
 
 
 def _hung_failure(state: dict, error: str) -> dict:
@@ -208,7 +283,14 @@ def arm_dialog(page, state: dict) -> bool:
     With no handler set, dismiss — same as Playwright's default — and only record that it appeared.
     """
     try:
-        page.on("dialog", dialog_handler(state))
+        if KEEP_ALIVE:
+            earlier = getattr(page, "_pl_dialog", None)
+            if earlier is not None:
+                page.remove_listener("dialog", earlier)  # one handler per call, not one more per call
+        handler = dialog_handler(state)
+        page.on("dialog", handler)
+        if KEEP_ALIVE:
+            page._pl_dialog = handler
         return True
     except Exception:
         return False

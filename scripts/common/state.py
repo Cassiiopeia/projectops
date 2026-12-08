@@ -48,12 +48,52 @@ def base_dir() -> Path:
     return projectops_home()
 
 
+# git remote lookups already answered in this process: (folder, git config stamp) > url.
+# One CLI call asks 20+ times (bucket name, state folder, harness, memory) and a git process costs ~0.2 s each on Windows
+_ORIGIN_CACHE: dict = {}
+
+
+def _git_config_stamp(root: Path) -> tuple:
+    """Changes whenever the repo's or the user's git config changes, so a cached remote never outlives an edit of it."""
+    paths: list[Path] = [Path.home() / ".gitconfig"]
+    resolved = Path(root).resolve()
+    for folder in (resolved, *resolved.parents):
+        dot_git = folder / ".git"
+        try:
+            if dot_git.is_dir():
+                paths.append(dot_git / "config")
+                break
+            if dot_git.is_file():
+                # worktree: `.git` is a file pointing at the worktree folder, whose commondir holds the shared config
+                gitdir = Path(dot_git.read_text(encoding="utf-8", errors="replace").split(":", 1)[1].strip())
+                gitdir = gitdir if gitdir.is_absolute() else (folder / gitdir)
+                paths += [gitdir / "config", gitdir / "config.worktree"]
+                common = gitdir / "commondir"
+                if common.is_file():
+                    paths.append((gitdir / common.read_text(encoding="utf-8").strip()).resolve() / "config")
+                break
+        except (OSError, IndexError):
+            break
+    stamp = []
+    for path in paths:
+        try:
+            stamp.append((str(path), path.stat().st_mtime_ns))
+        except OSError:
+            stamp.append((str(path), None))
+    return tuple(stamp)
+
+
 def _origin_url(root: Path) -> str:
+    key = (str(Path(root).resolve()), _git_config_stamp(root))
+    if key in _ORIGIN_CACHE:
+        return _ORIGIN_CACHE[key]
     try:
-        return subprocess.run(["git", "-C", str(root), "remote", "get-url", "origin"],
-                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10).stdout.strip()
+        url = subprocess.run(["git", "-C", str(root), "remote", "get-url", "origin"],
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ""
+    _ORIGIN_CACHE[key] = url
+    return url
 
 
 def in_skill_path(root: Path) -> bool:

@@ -108,6 +108,22 @@ def covering_element(element, should_center: bool) -> str | None:
         return None
 
 
+# A loading layer often covers the page for a few seconds after sign-in or a menu change; wait this long (seconds) for it to go
+COVER_WAIT_SECONDS = 10
+COVER_POLL_MILLISECONDS = 250
+
+
+def wait_for_cover_to_clear(page, element) -> tuple[float, str | None]:
+    """Poll until nothing covers the element or COVER_WAIT_SECONDS pass > (seconds waited, what still covers it)."""
+    waited = 0.0
+    covered_by = covering_element(element, should_center=True)
+    while covered_by and waited < COVER_WAIT_SECONDS:
+        page.wait_for_timeout(COVER_POLL_MILLISECONDS)
+        waited += COVER_POLL_MILLISECONDS / 1000
+        covered_by = covering_element(element, should_center=True)
+    return round(waited, 2), covered_by
+
+
 def covered_retry_command(args) -> str:
     """One-line command to press the covered element again with --dom-click"""
     target = f"--ref {args.ref}" if args.ref is not None else f"--selector \"{args.selector}\""
@@ -127,31 +143,44 @@ def click_with_cover_recovery(page, element, args, info: dict) -> tuple[dict, di
         recovery = {"covered_by": covered_by, "scrolled_to_center": True}
         covered_by = covering_element(element, should_center=True)
         recovery["still_covered"] = bool(covered_by)
+        if covered_by and not args.dom_click:
+            waited, covered_by = wait_for_cover_to_clear(page, element)
+            recovery.update({"waited_for_cover_seconds": waited, "still_covered": bool(covered_by)})
     if covered_by and args.dom_click:
         # Call the element's click() directly, bypassing the cover — may differ from a human click, so only when asked
         element.evaluate("(e) => e.click()")
         recovery["dom_click"] = True
         return recovery, None
     is_probe_armed = arm_input_probe(element)
-    try:
-        element.click(timeout=target_wait_seconds(args) * 1000)
-    except Exception as error:
-        if is_probe_armed:
-            read_delivered_input_count(element)
-        if not is_timeout_error(error):
-            raise
-        # If the page navigates after the press and the element disappears, it looks like a timeout: navigated means success
-        if page.url != url_before_click:
-            recovery["navigated_during_click"] = True
-            return recovery, None
-        failure = not_actionable_failure(page, args, "click", info, error)
-        cover = covered_by or ("intercepts pointer events" in str(error) and covering_element(element, True))
-        if cover:
-            failure.update({"reason": "covered", "covered_by": cover,
-                            "hint": f"'{cover}' intercepts the click (sticky header or overlay). "
-                                    "If it need not match a real user click, --dom-click calls the element's click() directly",
-                            "next": f"{covered_retry_command(args)}  # click without going through the cover"})
-        return recovery, failure
+    for attempt in (1, 2):
+        try:
+            element.click(timeout=target_wait_seconds(args) * 1000)
+            break
+        except Exception as error:
+            if is_probe_armed:
+                read_delivered_input_count(element)
+            if not is_timeout_error(error):
+                raise
+            # If the page navigates after the press and the element disappears, it looks like a timeout: navigated means success
+            if page.url != url_before_click:
+                recovery["navigated_during_click"] = True
+                return recovery, None
+            # A loading layer that appeared after the first check: wait for it to go, then press once more
+            late_cover = covering_element(element, True) if attempt == 1 and not args.dom_click else None
+            if late_cover:
+                waited, late_cover = wait_for_cover_to_clear(page, element)
+                recovery["waited_for_cover_seconds"] = waited
+                if not late_cover:
+                    is_probe_armed = arm_input_probe(element)
+                    continue
+            failure = not_actionable_failure(page, args, "click", info, error)
+            cover = covered_by or late_cover or ("intercepts pointer events" in str(error) and covering_element(element, True))
+            if cover:
+                failure.update({"reason": "covered", "covered_by": cover,
+                                "hint": f"'{cover}' intercepts the click (sticky header or overlay). "
+                                        "If it need not match a real user click, --dom-click calls the element's click() directly",
+                                "next": f"{covered_retry_command(args)}  # click without going through the cover"})
+            return recovery, failure
     # _web_click judges after the screen settles (avoids misjudging pages that swallow events)
     if is_probe_armed and page.url == url_before_click:
         recovery[DELIVERED_INPUT_COUNT_KEY] = read_delivered_input_count(element)
@@ -173,6 +202,9 @@ def dom_click_if_input_dropped(element, args, recovery: dict) -> None:
 
 def _web_click(page, args, state: dict) -> dict:
     """Press exactly one chosen element and return what was pressed and what changed."""
+    # --text is shorthand for matching the element by its visible text (agents often reach for it)
+    if getattr(args, "text", None) and not args.selector and args.ref is None:
+        args.selector = f"text={args.text}"
     el, info, failure = locate_target(page, args, state, "click")
     if failure:
         return failure
@@ -251,6 +283,6 @@ def configure(p) -> None:
 
 
 ACTION = Action(name="click", run=_web_click, configure=configure,
-                options=("ref", "selector", "target_timeout", "confirm_mutating", "frame", "capture_requests"),
+                options=("ref", "selector", "text", "target_timeout", "confirm_mutating", "frame", "capture_requests"),
                 help="Click exactly one chosen element and report what changed",
                 example="web click --ref 3 --expect-url /home")

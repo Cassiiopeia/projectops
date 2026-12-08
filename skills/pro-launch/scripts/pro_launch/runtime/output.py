@@ -77,7 +77,7 @@ VERSION_KEYS = ("plugin_version", "newer_installed")
 # Main result of read commands (logs lines · web text · ssh/local stdout · db rows · http json/text) — dropping it loses the value read
 # handoff: the `web signin` hand-over — without it the result has nothing to sign in with. It holds no secret value,
 # only the path of the password file
-PRIMARY_OUTPUT_KEYS = ("lines", "text", "stdout", "stderr", "rows", "json", "handoff")
+PRIMARY_OUTPUT_KEYS = ("lines", "text", "stdout", "stderr", "rows", "json", "handoff", "items")
 # Keys --brief keeps: head + error + cause + guidance + version + main result
 BRIEF_KEYS = (*HEAD_KEYS, "error", *CAUSE_KEYS, *GUIDANCE_KEYS, *VERSION_KEYS, *PRIMARY_OUTPUT_KEYS)
 # Extra keys --brief keeps for one action only — signin's engine choice and its reason, without growing every other brief result
