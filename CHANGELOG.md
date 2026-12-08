@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.133.2  
-**Last updated:** 2026-12-08T04:47:49Z  
+**Current version:** 4.133.3  
+**Last updated:** 2026-12-08T04:53:52Z  
+
+---
+
+## [4.133.3] - 2026-12-08
+
+**PR:** #1398  
+
+**Bug fixes**
+- The remaining-room figure in the usage check ignores limits that are skipped near a reset, so it shows the real room
 
 ---
 
