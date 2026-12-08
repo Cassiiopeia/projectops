@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.133.1  
-**Last updated:** 2026-12-08T04:16:43Z  
+**Current version:** 4.133.2  
+**Last updated:** 2026-12-08T04:47:49Z  
+
+---
+
+## [4.133.2] - 2026-12-08
+
+**PR:** #1397  
+
+**Bug fixes**
+- The usage check now says which limit window has the least room left, so a weekly value is no longer mistaken for the 5-hour one
 
 ---
 
