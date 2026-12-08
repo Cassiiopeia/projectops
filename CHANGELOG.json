@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-08T04:53:52Z",
-    "currentVersion": "4.133.3",
+    "lastUpdated": "2026-12-08T05:25:59Z",
+    "currentVersion": "4.134.0",
     "projectType": "basic",
-    "totalReleases": 470,
+    "totalReleases": 471,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.134.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-08",
+      "pr_number": 1401,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * When a lead session stops at its usage limit inside Orca, the check now offers a ready command that wakes it after the limit resets and removes itself\n  * The usage check can exit with a code that says whether work may start, for use in schedulers",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "When a lead session stops at its usage limit inside Orca, the check now offers a ready command that wakes it after the limit resets and removes itself",
+            "The usage check can exit with a code that says whether work may start, for use in schedulers"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.133.3",
       "project_type": "basic",
