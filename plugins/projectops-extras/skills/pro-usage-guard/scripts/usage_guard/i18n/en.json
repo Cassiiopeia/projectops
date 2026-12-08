@@ -69,7 +69,7 @@
   },
   "check": {
     "go": "{profile}: go. {headroom}",
-    "headroom": "Smallest room left: {room}%.",
+    "headroom": "Smallest room left: {room}% ({window}).",
     "stop_rule": "{profile}: stopped by the rule {rule} (now {used}%).",
     "stop_real": "{profile}: {window} limit reached ({used}%).",
     "free_at": "Free at {when}.",

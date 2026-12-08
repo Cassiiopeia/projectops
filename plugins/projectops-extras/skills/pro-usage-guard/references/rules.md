@@ -66,7 +66,7 @@
 5. Per rule: the window resets within its reset-soon minutes (`reset_soon_minutes_by_window[window]`, else `reset_soon_minutes`), or the rule has `exempt_on_reset_day` and the window resets later on the same local calendar day (timezone option) > ignored (listed in `ignored` with `why`: `reset_soon` or `reset_day`, pace rules too); else
    used >= cap > `stop`, or for a pace rule used > allowed-by-now > `stop` (`cap` in the answer = allowed-by-now).
    A rule naming a window this provider does not report > `verdict: unknown` (`reason: window_missing`).
-6. Nothing blocks > `go` with `headroom_percent` (smallest cap - used, or 100 - used).
+6. Nothing blocks > `go` with `headroom_percent` (smallest cap - used, or 100 - used) and `headroom_window` (which window it is).
 
 `free_at`: per block the window's reset, or the end of the rule's time span when that comes first; overall the latest one.
 
@@ -83,6 +83,7 @@
 | `extra_usage_enabled` | Claude paid extra usage is on (shown, never used to keep going) |
 | `free_at_local` / `free_at` | When the profile is free again (local text / UTC) |
 | `headroom_percent` | For `go`: smallest room left |
+| `headroom_window` | For `go`: the window that has that smallest room (the summary names it too, for example "1% (weekly)") |
 | `usage` | The snapshot behind the answer (status, plan, windows, hint) |
 | `resolved_by` | For `--agent`: `agent_map` or `paseo_config` |
 

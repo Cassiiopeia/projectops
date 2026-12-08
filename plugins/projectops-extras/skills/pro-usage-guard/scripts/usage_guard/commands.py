@@ -239,6 +239,7 @@ def check_one(profile: profiles.Profile, snapshot: UsageSnapshot, context: Conte
             "blocking": blocking, "ignored": ignored, "warnings": warnings, "missing_windows": verdict["missing"],
             "model": model, "extra_usage_enabled": verdict["extra_usage_enabled"],
             "applied_rules": verdict["applied_rules"], "headroom_percent": verdict.get("headroom_percent"),
+            "headroom_window": verdict.get("headroom_window"),
             "free_at": verdict["free_at"].strftime("%Y-%m-%dT%H:%M:%SZ") if verdict["free_at"] else None,
             "free_at_local": free_local, "evaluated_at_local": timefmt.local_text(now, context.zone, strings),
             "stale": snapshot.is_stale, "age": view.get("age"), "stale_error": snapshot.stale_error,
@@ -286,7 +287,9 @@ def rule_text(rule: dict, strings: timefmt.Strings) -> str:
 def _check_summary(alias, verdict, view, blocking, ignored, free_local, strings) -> str:
     if verdict["verdict"] == "go":
         room = verdict.get("headroom_percent")
-        headroom = strings.text("check.headroom", room=f"{room:g}") if room is not None else ""
+        tightest = verdict.get("headroom_window")
+        headroom = (strings.text("check.headroom", room=f"{room:g}", window=window_label(tightest, tightest, strings))
+                    if room is not None else "")
         parts = [strings.text("check.go", profile=alias, headroom=headroom).strip()]
     elif verdict["verdict"] == "stop":
         first = max(blocking, key=lambda item: item.get("free_at_local") or "")

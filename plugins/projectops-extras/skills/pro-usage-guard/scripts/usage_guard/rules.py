@@ -268,7 +268,7 @@ def evaluate(snapshot: UsageSnapshot, rules: list[dict], default_alias: str, now
                 "applied_rules": [_rule_view(rule) for rule in applied], "free_at": None}
     return {**common, "verdict": "go", "action": "go", "reason": "clear", "blocking": [], "ignored": ignored,
             "missing": [], "warnings": warnings, "applied_rules": [_rule_view(rule) for rule in applied],
-            "free_at": None, "headroom_percent": _headroom(snapshot, applied, model)}
+            "free_at": None, **_headroom(snapshot, applied, model)}
 
 
 def _rule_view(rule: dict) -> dict:
@@ -277,10 +277,13 @@ def _rule_view(rule: dict) -> dict:
             if key in rule}
 
 
-def _headroom(snapshot: UsageSnapshot, applied: list[dict], model: str | None) -> float | None:
-    """Smallest room left over ruled, profile-wide and --model windows: cap - used, else 100 - used"""
+def _headroom(snapshot: UsageSnapshot, applied: list[dict], model: str | None) -> dict:
+    """Smallest room left over ruled, profile-wide and --model windows (cap - used, else 100 - used) and the window that has it"""
     caps = {rule["window"]: float(rule["cap"]) for rule in applied if not is_pace_rule(rule)}
-    rooms = [caps.get(window.name, FULL_LIMIT_PERCENT) - window.used_percent
+    rooms = [(caps.get(window.name, FULL_LIMIT_PERCENT) - window.used_percent, window.name)
              for window in snapshot.windows if window.used_percent is not None
              and (window.name in caps or window.is_account_wide or is_model_window(window, model))]
-    return round(min(rooms), 1) if rooms else None
+    if not rooms:
+        return {"headroom_percent": None, "headroom_window": None}
+    room, name = min(rooms)
+    return {"headroom_percent": round(room, 1), "headroom_window": name}

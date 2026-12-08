@@ -69,7 +69,7 @@
   },
   "check": {
     "go": "{profile}: 진행 가능. {headroom}",
-    "headroom": "가장 적게 남은 여유 {room}%.",
+    "headroom": "가장 적게 남은 여유 {room}% ({window}).",
     "stop_rule": "{profile}: {rule} 규칙에 걸림 (지금 {used}%).",
     "stop_real": "{profile}: {window} 한도 소진 ({used}%).",
     "free_at": "{when}에 풀림.",
