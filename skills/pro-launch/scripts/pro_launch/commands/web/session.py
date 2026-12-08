@@ -56,7 +56,7 @@ def _kept_connection(cdp: str):
         if entry[1].is_connected():
             return entry
     except Exception:
-        pass
+        pass  # a dead or half-closed connection counts as not connected: drop it below and reconnect
     _drop_kept(cdp)
     return None
 
@@ -226,14 +226,14 @@ def web_connect(state: dict, allow_missing_tab: bool = False):
         try:
             page.unroute_all()  # rules of an earlier call must not stack on this call's rules
         except Exception:
-            pass
+            pass  # an old Playwright without unroute_all: the stale rules are replaced by the new ones below
     rules = state.get("routes") or []
     apply_routes(page, rules)
     if KEEP_ALIVE:
         try:
             page._pl_routed = bool(rules)
         except Exception:
-            pass
+            pass  # cannot mark the page: the next call applies the rules again without clearing the old ones
     arm_dialog(page, state)
     return (_Detach(pw) if KEEP_ALIVE else pw, browser, page), None
 
