@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-08T04:16:43Z",
-    "currentVersion": "4.133.1",
+    "lastUpdated": "2026-12-08T04:47:49Z",
+    "currentVersion": "4.133.2",
     "projectType": "basic",
-    "totalReleases": 468,
+    "totalReleases": 469,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.133.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-08",
+      "pr_number": 1397,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The usage check now says which limit window has the least room left, so a weekly value is no longer mistaken for the 5-hour one",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The usage check now says which limit window has the least room left, so a weekly value is no longer mistaken for the 5-hour one"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.133.1",
       "project_type": "basic",
