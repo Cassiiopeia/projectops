@@ -89,7 +89,7 @@ If that file is missing or answers `scripts_not_found`, find the scripts with th
 
 When the work is done, **swap** the status label and close the issue. `pro-report` follows this recipe after posting the report (#819).
 
-**The default is one `finish-issue` call.** It changes only the status label and keeps the others, such as `type:` and `area:`.
+**The default is one `finish-issue` call.** It changes only the status label and keeps the others, such as `type:` and `area:`. The exception is `needs triage`, which it removes because the issue has been looked at.
 
 ```bash
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py finish-issue {owner} {repo} {issue_number}                       # done: status: done + close

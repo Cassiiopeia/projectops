@@ -21,6 +21,9 @@ _OUTCOMES = {
     "in-progress": ("status: in progress", None),
 }
 
+# Label dropped together with the status swap: an issue whose status moves has been looked at
+_TRIAGE_LABEL = "needs triage"
+
 
 def cmd_finish_issue(args, api) -> int:
     pat = api.get_github_pat(args.owner, args.repo)
@@ -44,8 +47,8 @@ def cmd_finish_issue(args, api) -> int:
     except GitHubAPIError as e:
         return emit({"ok": False, "code": f"github_api_{e.status_code}", "error": str(e), "steps": steps})
 
-    # Swap the status label (other labels kept)
-    wanted = [label for label in current if label not in STATUS_LABEL_NAMES] + [status_label]
+    # Swap the status label and drop the triage label (other labels kept)
+    wanted = [label for label in current if label not in STATUS_LABEL_NAMES and label != _TRIAGE_LABEL] + [status_label]
     try:
         replaced = api.set_issue_labels(args.owner, args.repo, args.number, wanted, pat)
         if replaced.get("unchanged"):
