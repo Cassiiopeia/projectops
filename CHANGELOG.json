@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-08T04:47:49Z",
-    "currentVersion": "4.133.2",
+    "lastUpdated": "2026-12-08T04:53:52Z",
+    "currentVersion": "4.133.3",
     "projectType": "basic",
-    "totalReleases": 469,
+    "totalReleases": 470,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.133.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-08",
+      "pr_number": 1398,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The remaining-room figure in the usage check ignores limits that are skipped near a reset, so it shows the real room",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The remaining-room figure in the usage check ignores limits that are skipped near a reset, so it shows the real room"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.133.2",
       "project_type": "basic",
