@@ -67,9 +67,30 @@ Only when the CLI is missing or `orca pair` fails (`no_saved_link`, `pair_failed
 - The user pastes it in chat. Save it with `TUNNEL_LINK='<code or link>' ... link save --app orca` (never on the
   command line). Either form works; `link get` rewrites the endpoint.
 
+## Troubleshooting
+
+Facts from one Windows session (Orca 1.4.292, Korean UI, 2026-12-06). "Suspected" rows are not confirmed.
+
+| Symptom | Cause | Fix | Confidence |
+|---|---|---|---|
+| Page says the code grants limited (mobile) access, the user cannot connect | The code came from "Orca Mobile > Pair another device" (`scope: mobile`); `link get` now prints a `warning` for such codes | Settings > Remote Orca servers > This computer > Share > Custom address `wss://<tunnel host>` > Create link, and use the **browser link** (`scope: runtime`) | verified |
+| "Unauthorized. This pairing link may have expired or already been used." | The link was already opened in a browser; an unused link also expires in about 1 hour | Create a new link for each browser. Never open the link yourself before handing it over | observed |
+| "Orca refused this browser", desktop toast "a device tried to connect but is not paired" | Not confirmed; likely an old link or a stale pairing saved in the browser | New link in a private tab, or "Clear saved server" in the page | suspected |
+| Link stops working after a while | The quick tunnel was replaced and its host changed | Open the tunnel again and create a new link | verified |
+| `no_tunnel_url`, the log shows HTTP 429 | Cloudflare quick tunnel rate limit | Wait a few minutes and try again | verified |
+| `winget install cloudflared` never ends | It waits for a UAC prompt | Use the portable cloudflared exe | verified |
+| `--path /web-index.html` ends with `internal_error` | Git Bash (MSYS) rewrites the path | Run with `MSYS_NO_PATHCONV=1` | verified |
+
+- Every link is for one browser. Say so in the answer and make a new link when the user asks again instead of reusing a saved one.
+- Driving the Orca UI: `pro-launch desktop find` can miss elements of the share dialog and pauses with `user_interrupted` while
+  the user is at the PC. `orca computer get-app-state / set-value / click --element-index --app Orca` worked without taking the
+  pointer; some buttons answer `background_unavailable`. The share dialog shows the new browser link as text, the active
+  links with their last-used time, and a revoke button for each.
+
 ## Change log
 
 - 2026-11-11: first version.
 - 2026-11-15: skill renamed to pro-remote-link (CLI `remote_link_cli.py`); the local copy lives at `~/.projectops/work/remote-link/harness/orca.md`.
 - 2026-12-06: checked on Windows (Orca 1.4.292). `link get` makes the pairing code with `orca pair` and rewrites its
   endpoint to the tunnel host; the desktop "Copy pairing code" (LAN endpoint) also works. Added the CLI location.
+- 2026-12-08: added the Troubleshooting table and the `scope: mobile` warning of `link get`.

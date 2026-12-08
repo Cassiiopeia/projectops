@@ -129,6 +129,14 @@ def web_link(saved: str, host: str) -> str | None:
     return f"https://{host}{ORCA_WEB_PATH}#pairing={pairing}"
 
 
+def pairing_scope(saved: str) -> str | None:
+    """`scope` field of the pairing code inside a saved code or link, None when it cannot be read"""
+    match = PAIRING_PATTERN.search(urllib.parse.unquote(saved))
+    decoded = _decode(match.group(1)) if match else None
+    scope = decoded[0].get("scope") if decoded else None
+    return scope if isinstance(scope, str) else None
+
+
 def tunnel_link(host: str, should_pair_again: bool) -> dict:
     """Link for the tunnel host: the saved pairing (or a new one from `orca pair`, saved for next time) as a web link"""
     saved = None if should_pair_again else links.load(NAME)
@@ -149,5 +157,13 @@ def tunnel_link(host: str, should_pair_again: bool) -> dict:
             return {"ok": False, "code": "host_not_found",
                     "summary": "the saved Orca link has no pairing code or tunnel address (the format may have changed)",
                     "next": "run link get again with --pair-again for a new pairing; if that fails, follow the harness"}
-    return {"link": link, "source": source,
-            "summary": f"Orca web link for {host} ({'new pairing from orca pair' if source == 'orca_cli' else 'saved pairing'})"}
+    answer = {"link": link, "source": source,
+              "summary": f"Orca web link for {host} ({'new pairing from orca pair' if source == 'orca_cli' else 'saved pairing'})"}
+    scope = pairing_scope(saved)
+    if scope == "mobile":
+        answer["warning"] = ("this pairing code has scope `mobile`: a browser opened through it may say the code grants limited "
+                             "(mobile) access. Each link is meant for one browser and expires about an hour after it is made")
+        answer["next"] = ("if the page refuses it, create a browser link in Orca (Settings > Remote Orca servers > This computer > "
+                          "Share > Custom address wss://<tunnel host> > Create link) and save it with link save --app orca; "
+                          "see harness/orca.md 'Troubleshooting'")
+    return answer
