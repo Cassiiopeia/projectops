@@ -23,6 +23,8 @@ BRIEF_ROW_KEYS = ("alias", "profile", "profile_alias", "provider", "status", "ve
 
 # --field / --fields of this run (set by main, read by emit)
 _output_fields = None
+# check --exit-code: the profile may not take work now (stop, or unknown handled as stop)
+EXIT_NOT_GO = 3
 
 
 def emit(payload: dict, is_brief: bool = False) -> int:
@@ -69,6 +71,8 @@ def build_parser() -> argparse.ArgumentParser:
     target.add_argument("--all", action="store_true", help="every profile with a usage source")
     check.add_argument("--model", help="the model the work will use (e.g. fable, gemini): its own window at 100%% also stops")
     check.add_argument("--at", help="evaluate rules at this ISO time instead of now (usage stays current)")
+    check.add_argument("--exit-code", action="store_true",
+                       help="exit 0 only when the answer is go, 3 on stop or unknown (for a scheduler precheck)")
     check.set_defaults(handler=commands.cmd_check)
 
     pick_cmd = commands_parser.add_parser("pick", parents=[common], help="pick best allowed profile for a model")
@@ -183,7 +187,11 @@ def main(argv: list[str]) -> int:
     except BadArgumentsExit as error:
         return emit(bad_args_response(error))
     try:
-        return emit(args.handler(args), getattr(args, "brief", False))
+        payload = args.handler(args)
+        code = emit(payload, getattr(args, "brief", False))
+        if code == 0 and getattr(args, "exit_code", False) and payload.get("action") != "go":
+            return EXIT_NOT_GO
+        return code
     except config.ConfigError as error:
         return emit({"ok": False, "code": "config_unreadable", "summary": str(error),
                      "next": "fix ~/.projectops/config/config.json by hand; it is never overwritten while unreadable"})

@@ -77,6 +77,7 @@ def _check_answer(context: RunContext, check: succession.Check, pick_answers: di
               "mode": check.mode, "trigger": check.trigger, "reason": check.reason, "successor": check.successor,
               "model": check.model, "runtime": check.runtime, "is_downgrade": check.is_downgrade,
               "lead_used_percent": check.lead_used_percent, "message": check.message, "wait_command": check.wait_command,
+              "resume_command": check.resume_command,
               "handoff_path": str(check.handoff_path) if check.handoff_path else None, "notes": list(check.notes),
               "summary": "\n".join(summary_lines)}
     agent_name = _successor_agent_name(check, pick_answers)

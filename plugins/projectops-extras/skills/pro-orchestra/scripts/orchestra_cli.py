@@ -24,7 +24,7 @@ BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warn
               "task_counts", "task_id", "status", "action", "role", "agent", "mode", "route_reason",
               "profile", "model", "gates", "can_dispatch", "runtime", "agent_id", "call", "brief_path", "decision_id",
               "kind", "sender", "receiver", "receiver_agent_id", "messages_since_status_change", "reason", "trigger",
-              "successor", "successor_agent_name", "message", "wait_command", "handoff_path", "handoff", "old_lead_message",
+              "successor", "successor_agent_name", "message", "wait_command", "resume_command", "handoff_path", "handoff", "old_lead_message",
               "is_downgrade", "phase", "counts", "compare_run_id", "is_applied", "written", "answers",
               "project_layer_missing", "recommended_project", "transcript", "closed_at", "is_forced", "worktrees",
               "previous_run_id")

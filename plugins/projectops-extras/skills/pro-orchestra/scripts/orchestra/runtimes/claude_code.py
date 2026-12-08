@@ -73,5 +73,9 @@ class ClaudeCodeRuntime:
         """An in-process sub-agent is no separate session: the hook records it as a child instead"""
         return False
 
+    def resume_schedule_command(self, run_name: str, profile_alias: str, provider: Optional[str], orchestra: str,
+                                usage_check: str) -> Optional[str]:
+        return None
+
 
 RUNTIME = ClaudeCodeRuntime()

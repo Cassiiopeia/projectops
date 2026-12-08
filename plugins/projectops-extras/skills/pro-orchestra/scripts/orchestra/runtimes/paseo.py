@@ -83,5 +83,9 @@ class PaseoRuntime:
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         return tool_name == CREATE_TOOL_NAME
 
+    def resume_schedule_command(self, run_name: str, profile_alias: str, provider: Optional[str], orchestra: str,
+                                usage_check: str) -> Optional[str]:
+        return None
+
 
 RUNTIME = PaseoRuntime()

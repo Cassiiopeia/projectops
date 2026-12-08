@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Optional
 
 from .base import agent_names_in, bash_call
+from ..shell_words import quoted
 
 # Calls run in the agent's Bash tool, a POSIX shell on every OS (Git Bash on Windows): POSIX quoting, never list2cmdline
 
@@ -38,6 +39,10 @@ SUBJECT_MAX_CHARACTERS = 80
 # Commands that open an Orca agent session (the lineage hook denies them to workers): only at the start of a command segment,
 # so echo or grep of the phrase is not one
 SPAWN_COMMAND_PATTERN = re.compile(r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*(?:\S*/)?orca\s+(?:orchestration\s+worker-start|agent\s+launch)\b")
+
+
+# Minutes between the scheduled looks at the usage limit while a lead waits for its window to reset
+RESUME_POLL_MINUTES = 5
 
 
 class OrcaRuntime:
@@ -144,6 +149,29 @@ class OrcaRuntime:
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         command = tool_input.get("command") if isinstance(tool_input, dict) else None
         return tool_name == "Bash" and isinstance(command, str) and SPAWN_COMMAND_PATTERN.search(command) is not None
+
+    def resume_schedule_command(self, run_name: str, profile_alias: str, provider: Optional[str], orchestra: str,
+                                usage_check: str) -> Optional[str]:
+        """Orca scheduled automation: every RESUME_POLL_MINUTES its precheck runs usage_check and the run starts only on
+        exit 0; the woken session lifts the pause, checks the lead state again and removes the automation. Only for a
+        lead inside an Orca terminal"""
+        if not (self.is_caller() and shutil.which(CLI_NAME)):
+            return None
+        name = f"orchestra-resume-{run_name}"
+        run_flag = f"--run {quoted(run_name)}"
+        prompt = (f"The usage limit of profile {profile_alias} has reset. You are the lead of orchestra run {run_name}. "
+                  f"1. Run {orchestra} lead resume {run_flag} if the dispatch pause is still on, then {orchestra} lead check "
+                  f"{run_flag} and follow its answer (continue the ledger). "
+                  f"2. Remove this schedule: run orca automations list --json, find the automation named {name} and run "
+                  "orca automations remove <its id>. Do both before anything else.")
+        return " ".join(["orca automations create", f"--name {quoted(name)}", f'--trigger "*/{RESUME_POLL_MINUTES} * * * *"',
+                         f"--provider {quoted(_agent_for(provider or '', {}))}", "--reuse-session",
+                         f"--precheck {quoted(usage_check)}", f"--prompt {quoted(prompt)}"])
+
+
+def agent_for_provider(provider: str) -> str:
+    """Orca agent id of a usage-guard provider with the built-in mapping (no per-install override)"""
+    return _agent_for(provider, {})
 
 
 def _agent_for(provider: str, settings: dict) -> str:

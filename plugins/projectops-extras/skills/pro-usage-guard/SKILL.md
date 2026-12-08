@@ -36,6 +36,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/usage_cli.py <comman
 |---|---|
 | Usage table, provider x profile (plan, % per window, local reset time, "1h 49m" left, weekly date and weekday) | `status [--profile A ...] [--provider P]` — show `table_markdown` |
 | May this profile take work now? | `check --profile A` / `check --agent paseo:claude-b` / `check --all` |
+| Exit code for a scheduler precheck (0 only on `go`, 3 on stop or unknown) | `check --profile A --exit-code` |
 | Check with model policy and model weekly window | `check --profile A --model opus5.5` |
 | Pick best allowed profile for a model (returns Paseo/Orca agent names too) | `pick --model sonnet5.5 [--profiles a,b] [--provider claude]` |
 | Same answer at another moment (rules only; usage stays current) | `check --profile A --at 2026-12-04T10:00` |

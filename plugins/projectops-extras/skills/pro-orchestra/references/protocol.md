@@ -140,11 +140,21 @@ session on its own profile the same way (`refresh`), instead of compacting.
 | `continue` | Nothing; run `lead check` again at the next step |
 | `handoff` / `refresh` | Start a session on `successor` (the runtime's own agent name is in `successor_agent_name`) with `message` as its first prompt, then stop leading; dispatch stays paused until its `lead take` |
 | `manual_handoff` | No runtime here can open a session: tell the user to open one on `successor` and give it `message`; the run waits |
-| `save_and_wait` | Start no new worker, let workers reach a checkpoint, run `wait_command` in the background, then `lead check` again |
+| `save_and_wait` | Start no new worker, let workers reach a checkpoint, run `wait_command` in the background, then `lead check` again. Inside Orca the answer also carries `resume_command` (see below) |
 
 The successor's `message` names the repo folder to work in and passes `--run` to every command, so it works from any folder.
 The successor runs `lead take` first: it updates the roster, prints the handoff and the fixed notice for the user, which it
 tells the user before anything else: `The lead is now <session> (<profile>).` Sends nothing back to the old lead.
 `status` (or `status --run <run>` from another folder) shows the current lead. If `lead check` cannot run (usage-guard down) while dispatch is paused,
+**Waking the lead after the reset (Orca).** `wait_command` only helps while the session is alive. When the lead runs inside an Orca
+terminal, `lead check` also returns `resume_command`: an `orca automations create` call the lead may run to arm a schedule. Every 5
+minutes its precheck runs `usage-guard check --profile <wait profile> --exit-code` (exit 0 only on `go`, 3 otherwise; a skipped run
+shows as `skipped_precheck` in `orca automations runs --id <id>`). The first `go` starts a run that lifts the pause with `lead resume`,
+runs `lead check` and removes the schedule itself. The CLI never arms it for you (it starts nothing by design), and the schedule keeps
+running until it is removed, so tell the user when you arm it and remove it with `orca automations remove <id>` if the run ends first.
+Measured on Orca 1.4 (Windows): the scheduler starts a run about one minute after the cron tick, and the precheck itself takes under a second, so the wake-up comes at most about 6 minutes after the reset. `wait_command` is faster (the reset plus 30 s) but needs the session to stay alive.
+The precheck is one command line run by Orca's shell: a Python path with spaces needs quoting that the shell accepts. Outside Orca
+(Claude Code, Paseo) no `resume_command` is returned; the same idea needs that runtime's own scheduler.
+
 `lead resume` ends the pause (the lead any time, anyone after the recorded wait time). `lead take --force` takes over when
 the lead is gone.

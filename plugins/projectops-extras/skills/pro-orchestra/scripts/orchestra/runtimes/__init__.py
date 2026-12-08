@@ -51,6 +51,13 @@ def caller_runtime() -> Optional[Runtime]:
     return next((runtime for runtime in _REGISTERED if runtime.is_caller()), None)
 
 
+def resume_schedule_command(run_name: str, profile_alias: str, provider: Optional[str], orchestra: str,
+                            usage_check: str) -> Optional[str]:
+    """The calling runtime's scheduler command that wakes the lead after the usage reset, or None"""
+    runtime = caller_runtime()
+    return runtime.resume_schedule_command(run_name, profile_alias, provider, orchestra, usage_check) if runtime else None
+
+
 def caller_runtime_agent_id() -> Optional[str]:
     """The agent id the caller's runtime sets for it; None when the runtime sets none"""
     runtime = caller_runtime()

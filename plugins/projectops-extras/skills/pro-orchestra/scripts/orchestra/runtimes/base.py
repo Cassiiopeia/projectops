@@ -77,6 +77,11 @@ class Runtime(Protocol):
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         """This tool call opens a separate agent session of this runtime (the lineage hook denies it to workers)"""
 
+    def resume_schedule_command(self, run_name: str, profile_alias: str, provider: Optional[str], orchestra: str,
+                                usage_check: str) -> Optional[str]:
+        """Command line that arms this runtime's scheduler to wake the lead once usage_check (a command that exits 0
+        only when the profile may work again) passes; None when the runtime has no scheduler to offer"""
+
 
 def tool_call(tool: str, tool_input: dict, note: Optional[str] = None) -> dict:
     """{"tool": MCP or built-in tool name, "input": its arguments}, plus an optional note on how to read the answer"""

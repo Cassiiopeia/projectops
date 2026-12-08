@@ -12,7 +12,7 @@ from . import handover_metrics, handover_rules, lead_state, roster, runtimes, su
 from .config import Effective
 from .defaults import DEFAULTS, LEAD_ROLE_NAME
 from .handoff import write_handoff
-from .handover_message import successor_message, wait_command
+from .handover_message import resume_command as resume_schedule, successor_message, wait_command
 from .leases import lease_end_text
 from .refusal import Refusal
 
@@ -45,6 +45,7 @@ class Check:
     model: Optional[str] = None  # short model name the successor runs
     message: Optional[str] = None
     wait_command: Optional[str] = None
+    resume_command: Optional[str] = None  # scheduler command that wakes the lead after the reset; None when the runtime has none
     handoff_path: Optional[Path] = None
     runtime: Optional[str] = None  # runtime that can open the successor's session
     is_downgrade: bool = False
@@ -192,6 +193,11 @@ def _choose_successor(situation: _Situation) -> Optional[tuple]:
     return (lower[0], True) if lower else None
 
 
+def _provider_of(situation: _Situation, alias: str) -> Optional[str]:
+    row = next((profile for profile in situation.profiles if profile.profile_alias == alias), None)
+    return row.provider if row else situation.lead.provider
+
+
 def _save_and_wait(situation: _Situation, trigger: str, reason: str, handoff_path: Path) -> Check:
     """Save point: no new dispatch, workers reach a checkpoint, the usage-guard wait runs until the earliest window reset"""
     allowed = policy.allowed_profiles(situation.effective, situation.profiles, situation.lead)
@@ -201,6 +207,7 @@ def _save_and_wait(situation: _Situation, trigger: str, reason: str, handoff_pat
     if soonest is None:
         notes.append("no reset time is known for any profile, so the wait runs on the lead's own profile")
     command = wait_command(wait_alias) if wait_alias else None
+    resume_command = resume_schedule(situation.run, wait_alias, _provider_of(situation, wait_alias)) if wait_alias else None
     reset_text = f" (resets in {soonest[1]:g} min)" if soonest else ""
     message = "\n".join([
         f"Save point ({reason}).",
@@ -209,12 +216,14 @@ def _save_and_wait(situation: _Situation, trigger: str, reason: str, handoff_pat
         f"3. handoff.md is saved at {handoff_path}.",
         f"4. Wait for the window{reset_text}: {command}" if command else "4. Wait for a usage window to reset.",
         "5. When the wait answers, run lead check again: it passes the lead on or continues.",
+        *([f"6. To continue on its own when the window resets, even if this session is gone, arm the schedule: {resume_command}"]
+          if resume_command else []),
         *([f"Notes: {'; '.join(notes)}"] if notes else [])])
     # The wait ends at the earliest reset: from then on anyone may end the pause (lead resume) if lead check cannot
     resume_after = lease_end_text(soonest[1]) if soonest else None
     lead_state.set_state(situation.run, lead_state.STATE_SAVE_POINT, ACTION_SAVE_AND_WAIT, None, handoff_path, resume_after)
     return Check(ACTION_SAVE_AND_WAIT, situation.mode, trigger, reason, message=message, wait_command=command,
-                 handoff_path=handoff_path, lead_used_percent=situation.lead_used_percent, notes=tuple(notes))
+                 resume_command=resume_command, handoff_path=handoff_path, lead_used_percent=situation.lead_used_percent, notes=tuple(notes))
 
 
 # Handover by context size

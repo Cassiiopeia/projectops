@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
-from . import usage
+from . import runtimes, usage
 from .brief import cli_command
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .shell_words import quoted
@@ -39,6 +39,15 @@ def successor_message(run: Path, reason: str, successor_alias: Optional[str], mo
     if notes:
         lines.append(f"Notes: {'; '.join(notes)}")
     return "\n".join(lines)
+
+
+def resume_command(run: Path, profile_alias: str, provider: Optional[str]) -> Optional[str]:
+    """The calling runtime's scheduled wake-up of the lead (usage-guard check as its gate), None when it has none"""
+    cli_path = usage.find_usage_cli()
+    if cli_path is None:
+        return None
+    usage_check = f"{quoted(sys.executable)} {quoted(str(cli_path))} check --profile {quoted(profile_alias)} --exit-code"
+    return runtimes.resume_schedule_command(run.name, profile_alias, provider, cli_command(), usage_check)
 
 
 def wait_command(profile_alias: str) -> str:
