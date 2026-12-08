@@ -179,6 +179,8 @@ def _deploy_branch_shape(project_root: Path, branches: dict, deploy_branch: str)
             merge_step,
             "the merge pushes to the deploy branch: tell the user which deploy_push_workflows will run "
             "(store ones upload in store_only mode unless the repo variable says otherwise)",
+            "if the merged head commit message contains [skip ci], GitHub skips those push-triggered workflows: "
+            f"say so and start them by hand (actions dispatch ... --ref {deploy_branch})",
             "confirm the pair once with the user (without version.yml, record it in the per-repo config)",
         ],
     }
@@ -198,6 +200,9 @@ def _three_tier_shape(project_root: Path, branches: dict, trigger: str) -> dict:
             f"create-pr ... {base} {trigger} (no release workflow runs on it, so it never automerges: merge it after the user confirms)",
             f"ask the user before promoting {base} > {trigger}; app store repos need an explicit deploy request "
             "(deploy_push_workflows lists what that push runs)",
+            f"before the push, read the head commit message of origin/{base}: the version bot commit ends with [skip ci], "
+            "and GitHub skips every push-triggered workflow when the pushed head carries that marker. If it does, tell the user, "
+            f"and after the push start the deploy workflows by hand (actions dispatch ... --ref {trigger}) instead of waiting for a run that never comes",
         ],
     }
 
