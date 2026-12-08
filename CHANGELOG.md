@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 4.133.0  
-**Last updated:** 2026-12-07T23:59:42Z  
+**Current version:** 4.133.1  
+**Last updated:** 2026-12-08T04:16:43Z  
+
+---
+
+## [4.133.1] - 2026-12-08
+
+**PR:** #1396  
+
+**Bug fixes**
+- Finishing an issue now removes its "needs triage" label automatically
+- The Orca web link warns when its pairing code only grants limited access, and the guide lists common link problems with fixes
+- Deploy guidance now warns that a skip-CI commit on the deploy branch will not start deploy workflows, and says how to run them by hand
 
 ---
 

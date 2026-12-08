@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-07T23:59:42Z",
-    "currentVersion": "4.133.0",
+    "lastUpdated": "2026-12-08T04:16:43Z",
+    "currentVersion": "4.133.1",
     "projectType": "basic",
-    "totalReleases": 467,
+    "totalReleases": 468,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.133.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-08",
+      "pr_number": 1396,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Finishing an issue now removes its \"needs triage\" label automatically\n  * The Orca web link warns when its pairing code only grants limited access, and the guide lists common link problems with fixes\n  * Deploy guidance now warns that a skip-CI commit on the deploy branch will not start deploy workflows, and says how to run them by hand",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Finishing an issue now removes its \"needs triage\" label automatically",
+            "The Orca web link warns when its pairing code only grants limited access, and the guide lists common link problems with fixes",
+            "Deploy guidance now warns that a skip-CI commit on the deploy branch will not start deploy workflows, and says how to run them by hand"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.133.0",
       "project_type": "basic",
