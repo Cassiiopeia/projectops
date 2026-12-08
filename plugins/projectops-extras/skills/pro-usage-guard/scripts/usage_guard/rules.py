@@ -266,9 +266,10 @@ def evaluate(snapshot: UsageSnapshot, rules: list[dict], default_alias: str, now
         return {**common, "verdict": "unknown", "action": on_unknown, "reason": "window_missing", "blocking": [],
                 "ignored": ignored, "missing": missing, "warnings": warnings,
                 "applied_rules": [_rule_view(rule) for rule in applied], "free_at": None}
+    ignored_indexes = {item["rule_index"] for item in ignored}
     return {**common, "verdict": "go", "action": "go", "reason": "clear", "blocking": [], "ignored": ignored,
             "missing": [], "warnings": warnings, "applied_rules": [_rule_view(rule) for rule in applied],
-            "free_at": None, **_headroom(snapshot, applied, model)}
+            "free_at": None, **_headroom(snapshot, [rule for rule in applied if rule["index"] not in ignored_indexes], model)}
 
 
 def _rule_view(rule: dict) -> dict:
