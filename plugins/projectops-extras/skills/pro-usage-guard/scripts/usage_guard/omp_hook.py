@@ -45,14 +45,20 @@ def _read_receipt(path: Path) -> dict | None:
         return None
 
 
+def _usage_cli_args() -> list[str]:
+    stable_entrypoint = projectops_paths.bin_dir() / "projectops_cli.py"
+    if stable_entrypoint.is_file():
+        return [str(stable_entrypoint), SKILL_NAME]
+    return [str(Path(__file__).resolve().parent.parent / "usage_cli.py")]
+
+
 def _render_extension(profile_alias: str | None) -> str:
     python_cmd = sys.executable or ("python" if os.name == "nt" else "python3")
-    usage_cli = str(Path(__file__).resolve().parent.parent / "usage_cli.py")
     cfg_path = str(config.config_path())
     body = TEMPLATE_PATH.read_text(encoding="utf-8")
     replacements = {
         "__PYTHON_CMD__": json.dumps(python_cmd),
-        "__USAGE_CLI_ARGS__": json.dumps([usage_cli]),
+        "__USAGE_CLI_ARGS__": json.dumps(_usage_cli_args()),
         "__CONFIG_PATH__": json.dumps(cfg_path),
         "__PROFILE_ALIAS__": json.dumps((profile_alias or "").strip()),
     }

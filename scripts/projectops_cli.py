@@ -9,7 +9,8 @@ no other module. The copy does not know where it came from, so it searches. Ever
 rules as pro-launch's stable entry point (`launch_cli.py`).
 
 Lookup order: PROJECTOPS_SKILLS_ROOT (explicit) > the current folder if it is a checkout > highest version in the plugin cache
-> unversioned install. Extras skills (EXTRAS_SKILL_CLIS) follow the same order inside the projectops-extras plugin.
+> unversioned install. OMP's flat plugin cache is included alongside the Claude and Codex cache layouts. Extras skills
+(EXTRAS_SKILL_CLIS) follow the same order inside the projectops-extras plugin.
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ import sys
 from pathlib import Path
 
 # Stable entry point content revision: overwrite only when higher than the installed one (+1 when this file, SKILL_CLIS or EXTRAS_SKILL_CLIS changes, otherwise new skills get bad_args)
-RESOLVER_REVISION = 11
+RESOLVER_REVISION = 12
 STABLE_ENTRYPOINT_NAME = "projectops_cli.py"
 STABLE_ENTRYPOINT_MODE = 0o755
 SKILLS_ROOT_ENV = "PROJECTOPS_SKILLS_ROOT"
@@ -63,6 +64,8 @@ EXTRAS_CHECKOUT_PARTS = ("plugins", EXTRAS_PLUGIN_NAME)
 EXTRAS_INSTALL_COMMAND = "claude plugin install projectops-extras@projectops-marketplace --scope user"
 
 _VERSIONED_CACHE_GLOBS = (".claude*/plugins/cache", ".codex/plugins/cache")
+_OMP_CACHE_ROOT_PARTS = (".omp", "plugins", "cache", "plugins")
+_OMP_PLUGIN_CACHE_PREFIX = "projectops-marketplace___"
 _UNVERSIONED_BASES = (".cursor/skills", ".copilot/skills", ".gemini/extensions", ".pi/agent/git")
 _UNVERSIONED_WALK_MAX_DEPTH = 6
 _SEMVER_PATTERN = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)")
@@ -107,13 +110,14 @@ def parse_version(text: str):
 
 
 def versioned_cache_roots(home: Path, environment: dict) -> list:
-    """Plugin cache folder candidates (CLAUDE_CONFIG_DIR > ~/.claude* > ~/.codex), each real path once"""
+    """Plugin cache roots (CLAUDE_CONFIG_DIR > ~/.claude* > ~/.codex > ~/.omp), each real path once"""
     candidates = []
     config_dir = environment.get(CLAUDE_CONFIG_DIR_ENV)
     if config_dir:
         candidates.append(Path(config_dir).expanduser() / "plugins" / "cache")
     for pattern in _VERSIONED_CACHE_GLOBS:
         candidates.extend(sorted(home.glob(pattern)))
+    candidates.append(home.joinpath(*_OMP_CACHE_ROOT_PARTS))
     roots, seen = [], set()
     for candidate in candidates:
         resolved = candidate.resolve()
@@ -126,13 +130,30 @@ def versioned_cache_roots(home: Path, environment: dict) -> list:
 def find_versioned_scripts(skill: str, home: Path, environment: dict) -> list:
     """Every (version, script folder) in the plugin cache"""
     folder = skill_cli(skill)[0]
+    omp_prefix = f"{_OMP_PLUGIN_CACHE_PREFIX}{plugin_name(skill)}___"
     found = []
     for cache_root in versioned_cache_roots(home, environment):
         for candidate in cache_root.glob(f"*/{plugin_name(skill)}/*/skills/{folder}/scripts"):
             version = parse_version(candidate.parents[2].name)
             if version and is_scripts_dir(candidate, skill):
                 found.append((version, candidate))
+        for candidate in cache_root.glob(f"{omp_prefix}*/skills/{folder}/scripts"):
+            bundle_name = candidate.parents[2].name
+            version = parse_version(bundle_name[len(omp_prefix):]) if bundle_name.startswith(omp_prefix) else None
+            if version and is_scripts_dir(candidate, skill):
+                found.append((version, candidate))
     return found
+
+
+def _cached_script_version(scripts_dir: Path, skill: str):
+    """Version of a script in a Claude/Codex cache or OMP's flat plugin bundle."""
+    parts = scripts_dir.resolve().parts
+    if len(parts) >= 5 and parts[-5] == plugin_name(skill):
+        return parse_version(parts[-4])
+    prefix = f"{_OMP_PLUGIN_CACHE_PREFIX}{plugin_name(skill)}___"
+    if len(parts) >= 4 and parts[-3:-1] == ("skills", skill_cli(skill)[0]) and parts[-4].startswith(prefix):
+        return parse_version(parts[-4][len(prefix):])
+    return None
 
 
 def find_checkout_scripts(skill: str, start: Path):
@@ -206,10 +227,7 @@ def find_override_scripts(skill: str, root: Path):
 
 def newer_installed_info(running_scripts_dir: Path, skill: str, home=None, environment=None):
     """{running, installed, use} when running from an old cached version, else None (checkouts are not compared)"""
-    running_parts = running_scripts_dir.resolve().parts
-    if len(running_parts) < 5 or running_parts[-5] != plugin_name(skill):
-        return None
-    running_version = parse_version(running_parts[-4])
+    running_version = _cached_script_version(running_scripts_dir, skill)
     environment = os.environ if environment is None else environment
     versions = find_versioned_scripts(skill, Path.home() if home is None else home, environment)
     newest = max(versions)[0] if versions else None
@@ -264,6 +282,8 @@ def find_newer_resolver(cwd=None, home=None, environment=None):
         candidates.extend(parent / "scripts" / STABLE_ENTRYPOINT_NAME for parent in (cwd.resolve(), *cwd.resolve().parents))
     for cache_root in versioned_cache_roots(home, environment):
         candidates.extend(cache_root.glob(f"*/{CORE_PLUGIN_NAME}/*/scripts/{STABLE_ENTRYPOINT_NAME}"))
+        omp_prefix = f"{_OMP_PLUGIN_CACHE_PREFIX}{CORE_PLUGIN_NAME}___"
+        candidates.extend(cache_root.glob(f"{omp_prefix}*/scripts/{STABLE_ENTRYPOINT_NAME}"))
     newest, newest_revision = None, RESOLVER_REVISION
     for candidate in candidates:
         revision = _installed_revision(candidate) if candidate.is_file() else -1
