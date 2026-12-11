@@ -30,6 +30,9 @@ CODE_PATTERN = re.compile(r'"code":\s*"([\w-]+)"')
 # Help request (-h/--help): normal when argparse prints usage: without an error line
 HELP_FLAG_PATTERN = re.compile(r"(?:^|\s)(?:-h|--help)(?=[\s;|&)]|$)")
 ARGPARSE_ERROR_LINE_PATTERN = re.compile(r"^\S*: error: |\berror: ", re.MULTILINE)
+# One JSON result line printed by a projectops CLI
+RESULT_LINE_PATTERN = re.compile(r'^\{"ok":\s*(true|false)', re.MULTILINE)
+_CALL_END_PATTERN = re.compile(r"&&|\|\||[;|\n]")
 # Exceptions raised inside projectops files (pipe parsers the agent added, <stdin>/<string>, excluded)
 CLI_CRASH_PATTERN = re.compile(r'File "[^"]*(?:_cli\.py|/pro_[a-z_]+/|/scripts/common/|/git_worktree/|/figma_tools/|/oss_consult/)[^"]*", line')
 # Codes where the tool itself says "not available": report on 1st hit / subcommand missing in argparse: classify only (often name typos, so 1 hit does not fire)
@@ -88,19 +91,40 @@ def classify_call(command: str, output: str, tool_use_id: str | None = None) -> 
         return {"kind": "other"}
     tool = match.group(1)
     skill, subcommand = _skill_and_subcommand(tool, [word for word in match.groups()[1:] if word])
-    head = output[:6000]
+    # A help text is the whole result of this call; anything after it is other output read back (a saved log, a file)
+    is_help_output = output.lstrip().startswith("usage:") and bool(HELP_FLAG_PATTERN.search(_call_text(command, match)))
+    head = "" if is_help_output else output[:6000]
     code_match = CODE_PATTERN.search(head)
     code = code_match.group(1) if code_match else None
     is_help_request = bool(HELP_FLAG_PATTERN.search(command)) and not ARGPARSE_ERROR_LINE_PATTERN.search(head)
     is_usage_error = bool(USAGE_ERROR_PATTERN.search(head)) and not is_help_request
     is_crash = bool(CLI_CRASH_PATTERN.search(head))
     is_failure = ((bool(FAILURE_PATTERN.search(head)) or is_usage_error or is_crash) and code not in BY_DESIGN_CODES
-                  and not any(marker in head for marker in NOT_A_TOOL_FAILURE_MARKERS))
+                  and not any(marker in head for marker in NOT_A_TOOL_FAILURE_MARKERS)
+                  and not _is_retried_successfully(command, output))
     return {"kind": "projectops", "tool": tool, "skill": skill, "subcommand": subcommand,
             "group": WORKAROUND_GROUP_BY_SKILL.get(skill), "is_failure": is_failure,
             "failure_kind": _failure_kind(head, code, is_usage_error, is_crash) if is_failure else None,
             "code": code, "is_usage_error": is_failure and is_usage_error, "is_crash": is_failure and is_crash,
             "tool_use_id": tool_use_id, "excerpt": head[:EXCERPT_CHARS]}
+
+
+def _call_text(command: str, match: re.Match) -> str:
+    """One CLI call: from its match up to the next pipe, separator or newline"""
+    end = _CALL_END_PATTERN.search(command, match.end())
+    return command[match.start():end.start() if end else len(command)]
+
+
+def _is_retried_successfully(command: str, output: str) -> bool:
+    """Whether the first call failed and a later call of the same subcommand in this command succeeded
+    Only when every CLI call printed exactly one result line, so results can be paired with calls in order
+    """
+    calls = [_skill_and_subcommand(found.group(1), [word for word in found.groups()[1:] if word])
+             for found in PROJECTOPS_CLI_PATTERN.finditer(command)]
+    results = RESULT_LINE_PATTERN.findall(output)
+    if len(calls) < 2 or len(calls) != len(results) or results[0] != "false":
+        return False
+    return any(call == calls[0] and result == "true" for call, result in zip(calls[1:], results[1:]))
 
 
 def _expand_cli_path_variables(command: str) -> str:

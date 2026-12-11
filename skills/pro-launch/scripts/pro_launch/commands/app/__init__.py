@@ -36,7 +36,7 @@ def configure(p) -> None:
                    help="Android serial or iOS UDID. Default: $DEV → the only attached device")
     p.add_argument("--yes", action="store_true",
                    help="proceed even on a device held by another session (only after asking the user)")
-    p.add_argument("--pkg", default=None, help="launch·terminate·relaunch·permission·push: package name / bundle ID (default: $PKG → device bind package)")
+    p.add_argument("--pkg", "--package", default=None, help="launch·terminate·relaunch·permission·push: package name / bundle ID (default: $PKG → device bind package)")
     add_shot_args(p)
     for action in ACTIONS.values():
         if action.configure:
