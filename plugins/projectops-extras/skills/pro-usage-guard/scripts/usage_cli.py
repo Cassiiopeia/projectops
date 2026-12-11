@@ -127,7 +127,9 @@ def build_parser() -> argparse.ArgumentParser:
     options = rule_actions.add_parser("options", parents=[common], help="on_unknown, reset_soon_minutes, timezone")
     options.add_argument("--on-unknown", choices=config.ON_UNKNOWN_CHOICES, help="login expired or missing (default stop)")
     options.add_argument("--on-lookup-error", choices=config.ON_UNKNOWN_CHOICES,
-                         help="usage endpoint 429 / 5xx / network with no earlier reading (default go)")
+                         help="usage endpoint 429 / 5xx / network with no earlier reading, or a hook check that did not answer (default go)")
+    options.add_argument("--check-timeout-seconds", type=int,
+                         help="how long the hooks wait for a check (default 10, max 15)")
     options.add_argument("--reset-soon-minutes", type=int)
     options.add_argument("--reset-soon-minutes-for", action="append", metavar="WINDOW=MINUTES",
                          help="per-window reset-soon override, e.g. seven_day=1440; WINDOW=default removes it (repeatable)")

@@ -19,7 +19,10 @@ CONFIG_PATH = Path(os.environ.get("PRO_USAGE_GUARD_CONFIG") or config_file()).ex
 CONFIG_SECTION = "usage-guard"
 CONFIG_KEY_ENFORCE = "enforce_hook"
 CONFIG_KEY_ENFORCE_PROMPT = "enforce_prompt_hook"
-FETCH_BUDGET_SECONDS = 3
+# A running tool call never blocks on an unanswered check, so it does not wait long
+RUNNING_TURN_BUDGET_SECONDS = 3
+PROFILE_NOT_FOUND = "profile not found"
+UNLOCK_COMMAND = "python3 ~/.projectops/bin/projectops_cli.py usage-guard rules options --enforce-hook off"
 AGENT_TOOL = "Agent"
 PASEO_CREATE_TOOL = "mcp__paseo__create_agent"
 PASEO_SEND_TOOL = "mcp__paseo__send_agent_prompt"
@@ -141,19 +144,19 @@ def current_session_folder() -> str:
     return os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude")
 
 
-def _run_check(payload: dict) -> tuple[dict | None, dict, str | None]:
-    """Return (check_result_or_None, config_section, error_label)"""
+def _run_check(payload: dict, budget_seconds: int | None = None) -> tuple[dict | None, dict, str | None]:
+    """Return (check_result_or_None, config_section, error_label); no budget = the check_timeout_seconds setting"""
     scripts = next((candidate for candidate in SCRIPTS_CANDIDATES if (candidate / "usage_guard").is_dir()), None)
     if scripts is None:
         return None, {}, None
     if str(scripts) not in sys.path:
         sys.path.insert(0, str(scripts))
+    from usage_guard import config  # noqa: E402 - path set above
+    section = config.load_section()
     outcome: dict = {}
     worker = threading.Thread(target=_check, args=(payload, outcome), daemon=True)
     worker.start()
-    worker.join(FETCH_BUDGET_SECONDS)
-    from usage_guard import config  # noqa: E402 - path set above
-    section = config.load_section()
+    worker.join(budget_seconds or config.check_timeout_seconds(section))
     return outcome.get("result"), section, outcome.get("error")
 
 
@@ -167,18 +170,32 @@ def build_response(payload: dict) -> dict | None:
     result, section, error = _run_check(payload)
     if result is None and not section and error is None:
         return None
-    from usage_guard import config  # noqa: E402
     if result is None:
-        if config.on_unknown(section) == "go":
-            return None
-        return deny(f"[pro-usage-guard] usage could not be read within {FETCH_BUDGET_SECONDS}s "
-                    f"({error or 'timeout'}); on_unknown = stop. Run usage_cli.py check to see why.")
+        reason = unanswered_reason(section, error)
+        return deny(reason) if reason else None
     if result.get("action") == "go":
         return None
     reason = stop_reason(result)
     target = result.get("agent") or result.get("profile")
     return deny(reason + f" Do not dispatch new work to this profile; use another profile, or run "
                          f"`usage_cli.py wait --profile {result.get('profile')}` in the background ({target}).")
+
+
+def unanswered_reason(section: dict, error: str | None) -> str | None:
+    """Check gave no result > block reason, None to let it pass
+    No matching profile follows on_unknown; a timeout or crash is a lookup failure and follows on_lookup_error
+    """
+    from usage_guard import config  # noqa: E402
+    if error == PROFILE_NOT_FOUND:
+        setting, action = "on_unknown", config.on_unknown(section)
+        cause = "no usage profile matches this session"
+    else:
+        setting, action = "on_lookup_error", config.on_lookup_error(section)
+        cause = (f"the usage check failed ({error})" if error
+                 else f"the usage check did not answer within {config.check_timeout_seconds(section)}s")
+    if action == "go":
+        return None
+    return f"[pro-usage-guard] {cause}; {setting} = stop. To lift the guard, run in a terminal: {UNLOCK_COMMAND}"
 
 
 def stop_reason(result: dict) -> str:
@@ -188,7 +205,7 @@ def stop_reason(result: dict) -> str:
 
 def check_running_turn(payload: dict) -> dict | None:
     """Tool call inside a turn > deny only on a definite stop for this session; unreadable usage never blocks here"""
-    result, _section, _error = _run_check(payload)
+    result, _section, _error = _run_check(payload, RUNNING_TURN_BUDGET_SECONDS)
     if result is None or result.get("verdict") != "stop" or result.get("agent"):
         return None
     reason = stop_reason(result)
@@ -202,10 +219,8 @@ def handle_user_prompt(payload: dict) -> dict | None:
         return None
     from usage_guard import config  # noqa: E402
     if result is None:
-        if config.on_unknown(section) == "go":
-            return None
-        return block_prompt(f"[pro-usage-guard] usage could not be read within {FETCH_BUDGET_SECONDS}s "
-                            f"({error or 'timeout'}); on_unknown = stop.")
+        reason = unanswered_reason(section, error)
+        return block_prompt(reason) if reason else None
     if result.get("action") == "go":
         return None
     prefix = config.handoff_prefix(section)
@@ -237,7 +252,7 @@ def _check(payload: dict, outcome: dict) -> None:
         if profile is None:
             profile = profiles.find_session_profile(context.profiles, current_session_folder())
         if profile is None:
-            outcome["error"] = "profile not found"
+            outcome["error"] = PROFILE_NOT_FOUND
             return
         now = commands.timefmt.utc_now()
         model = extract_model(payload)

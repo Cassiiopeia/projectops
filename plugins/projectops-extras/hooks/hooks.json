@@ -8,7 +8,7 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run_python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/usage_guard_hook.py\"",
-            "timeout": 10
+            "timeout": 20
           }
         ]
       },
@@ -29,7 +29,7 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run_python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/usage_guard_hook.py\"",
-            "timeout": 10
+            "timeout": 20
           }
         ]
       }

@@ -22,6 +22,9 @@ ON_UNKNOWN_CHOICES = ("stop", "go")
 DEFAULT_RESET_SOON_MINUTES = 30
 # Endpoint trouble (429, 5xx, network) with no recent reading: go by default, the limits are not known to be hit
 DEFAULT_ON_LOOKUP_ERROR = "go"
+# How long a hook waits for the check before treating it as a lookup error; the max stays under the hooks.json timeout
+DEFAULT_CHECK_TIMEOUT_SECONDS = 10
+MAX_CHECK_TIMEOUT_SECONDS = 15
 # Burn rate (percent points per hour) assumed when fewer than two readings exist in the current reset period
 DEFAULT_ESTIMATE_RATE_FIVE_HOUR = 25
 DEFAULT_ESTIMATE_RATE_WEEKLY = 3
@@ -84,6 +87,13 @@ def on_unknown(section: dict) -> str:
 def on_lookup_error(section: dict) -> str:
     value = section.get("on_lookup_error")
     return value if value in ON_UNKNOWN_CHOICES else DEFAULT_ON_LOOKUP_ERROR
+
+
+def check_timeout_seconds(section: dict) -> int:
+    value = section.get("check_timeout_seconds")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 1:
+        return DEFAULT_CHECK_TIMEOUT_SECONDS
+    return min(int(value), MAX_CHECK_TIMEOUT_SECONDS)
 
 
 def estimate_rates(section: dict) -> dict[str, float]:

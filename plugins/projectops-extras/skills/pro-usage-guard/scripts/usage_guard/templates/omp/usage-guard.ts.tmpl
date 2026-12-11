@@ -15,14 +15,17 @@ const PYTHON_CMD: string = __PYTHON_CMD__;
 const USAGE_CLI_ARGS: string[] = __USAGE_CLI_ARGS__;
 const CONFIG_PATH: string = __CONFIG_PATH__;
 const PINNED_PROFILE: string = __PROFILE_ALIAS__;
-const CHECK_TIMEOUT_MS = 4_000;
+const DEFAULT_CHECK_TIMEOUT_SECONDS = 10;
+const MAX_CHECK_TIMEOUT_SECONDS = 15;
+const UNLOCK_HINT = "To lift the guard, run in a terminal: python3 ~/.projectops/bin/projectops_cli.py usage-guard rules options --enforce-hook off";
 const MODEL_BLOCK_KINDS = new Set(["model_only", "model_deny"]);
 
 interface GuardOptions {
 	enforceHook: boolean;
 	enforcePromptHook: boolean;
 	handoffPrefix: string;
-	onUnknown: string;
+	onLookupError: string;
+	checkTimeoutMs: number;
 }
 
 interface CheckResult {
@@ -35,24 +38,25 @@ interface CheckResult {
 }
 
 function readGuardOptions(): GuardOptions {
+	let section: Record<string, unknown> = {};
 	try {
 		const raw = JSON.parse(readFileSync(CONFIG_PATH, "utf-8"));
-		const section = raw && typeof raw === "object" ? raw["usage-guard"] : null;
-		if (!section || typeof section !== "object") {
-			return { enforceHook: false, enforcePromptHook: false, handoffPrefix: "[handoff]", onUnknown: "stop" };
-		}
-		const prefix = typeof section.handoff_prefix === "string" && section.handoff_prefix.trim()
-			? section.handoff_prefix.trim()
-			: "[handoff]";
-		return {
-			enforceHook: section.enforce_hook === true,
-			enforcePromptHook: section.enforce_prompt_hook === true,
-			handoffPrefix: prefix,
-			onUnknown: section.on_unknown === "go" ? "go" : "stop",
-		};
+		const found = raw && typeof raw === "object" ? raw["usage-guard"] : null;
+		if (found && typeof found === "object") section = found;
 	} catch {
-		return { enforceHook: false, enforcePromptHook: false, handoffPrefix: "[handoff]", onUnknown: "stop" };
+		// unreadable settings: defaults (hooks off)
 	}
+	const prefix = typeof section.handoff_prefix === "string" ? section.handoff_prefix.trim() : "";
+	const seconds = typeof section.check_timeout_seconds === "number" && section.check_timeout_seconds >= 1
+		? Math.min(section.check_timeout_seconds, MAX_CHECK_TIMEOUT_SECONDS)
+		: DEFAULT_CHECK_TIMEOUT_SECONDS;
+	return {
+		enforceHook: section.enforce_hook === true,
+		enforcePromptHook: section.enforce_prompt_hook === true,
+		handoffPrefix: prefix || "[handoff]",
+		onLookupError: section.on_lookup_error === "stop" ? "stop" : "go",
+		checkTimeoutMs: seconds * 1000,
+	};
 }
 
 function targetProfile(): string {
@@ -65,13 +69,13 @@ function isModelBlock(result: CheckResult): boolean {
 	return Array.isArray(result.blocking) && result.blocking.some(item => item?.kind && MODEL_BLOCK_KINDS.has(item.kind));
 }
 
-function runCheck(profile: string, model: string | undefined): Promise<CheckResult | null> {
+function runCheck(profile: string, model: string | undefined, timeoutMs: number): Promise<CheckResult | null> {
 	return new Promise(resolve => {
 		const argv = [...USAGE_CLI_ARGS, "check", "--profile", profile];
 		if (model) argv.push("--model", model);
 		const child = spawn(PYTHON_CMD, argv, {
 			windowsHide: true,
-			timeout: CHECK_TIMEOUT_MS,
+			timeout: timeoutMs,
 			env: { ...process.env, PYTHONIOENCODING: "utf-8" },
 		});
 		let stdout = "";
@@ -93,6 +97,11 @@ function formatBlockReason(result: CheckResult, handoffHint?: string): string {
 	if (handoffHint) parts.push(handoffHint);
 	return parts.join(" ");
 }
+// No result (timeout, spawn error, bad output) is a lookup failure, so on_lookup_error decides, not on_unknown
+function unansweredReason(): string {
+	return `[pro-usage-guard] the usage check timed out or failed; on_lookup_error = stop. ${UNLOCK_HINT}`;
+}
+
 function currentModelId(ctx: unknown): string | undefined {
 	const model = (ctx as { model?: { id?: string; name?: string } } | undefined)?.model;
 	return model?.id || model?.name || undefined;
@@ -107,10 +116,10 @@ export default function usageGuardExtension(pi: PiExtensionAPI) {
 		if (event.toolName !== "task") return;
 		const opts = readGuardOptions();
 		if (!opts.enforceHook) return;
-		const result = await runCheck(targetProfile(), currentModelId(ctx));
+		const result = await runCheck(targetProfile(), currentModelId(ctx), opts.checkTimeoutMs);
 		if (!result) {
-			if (opts.onUnknown === "go") return;
-			return { block: true, reason: "[pro-usage-guard] usage check timed out or failed (on_unknown = stop)." };
+			if (opts.onLookupError === "go") return;
+			return { block: true, reason: unansweredReason() };
 		}
 		if (result.action === "stop") {
 			return { block: true, reason: formatBlockReason(result, "Subagent dispatch is blocked on this profile.") };
@@ -123,10 +132,10 @@ export default function usageGuardExtension(pi: PiExtensionAPI) {
 		if (!opts.enforceHook || !opts.enforcePromptHook) return;
 		const text = typeof event.text === "string" ? event.text.trimStart() : "";
 		if (!text) return;
-		const result = await runCheck(targetProfile(), currentModelId(ctx));
+		const result = await runCheck(targetProfile(), currentModelId(ctx), opts.checkTimeoutMs);
 		if (!result) {
-			if (opts.onUnknown === "go") return;
-			const reason = "[pro-usage-guard] usage check timed out or failed (on_unknown = stop).";
+			if (opts.onLookupError === "go") return;
+			const reason = unansweredReason();
 			(ctx as { ui?: { notify?: (msg: string, level?: string) => void } })?.ui?.notify?.(reason, "warning");
 			return { handled: true };
 		}

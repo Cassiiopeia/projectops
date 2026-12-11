@@ -136,6 +136,7 @@ def cmd_rules_list(args) -> dict:
             "enforce_prompt_hook": config.enforce_prompt_hook(section),
             "handoff_prefix": config.handoff_prefix(section),
             "on_lookup_error": config.on_lookup_error(section),
+            "check_timeout_seconds": config.check_timeout_seconds(section),
             "model_rules_count": len(config.model_rules(section)),
             "rules_text": "; ".join(f"{row['target']} {row['text']}" for row in rows) or context.strings.text("rule.none"),
             "reset_soon_minutes": config.reset_soon_minutes(section),
@@ -193,6 +194,11 @@ def cmd_rules_options(args) -> dict:
         changes["on_unknown"] = args.on_unknown
     if args.on_lookup_error:
         changes["on_lookup_error"] = args.on_lookup_error
+    if args.check_timeout_seconds is not None:
+        if not 1 <= args.check_timeout_seconds <= config.MAX_CHECK_TIMEOUT_SECONDS:
+            return {"ok": False, "code": "bad_value",
+                    "summary": f"check_timeout_seconds must be 1 to {config.MAX_CHECK_TIMEOUT_SECONDS}"}
+        changes["check_timeout_seconds"] = args.check_timeout_seconds
     if args.reset_soon_minutes is not None:
         if args.reset_soon_minutes < 0:
             return {"ok": False, "code": "bad_value", "summary": "reset_soon_minutes must be 0 or more"}

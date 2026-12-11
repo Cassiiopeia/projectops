@@ -27,6 +27,7 @@
   "enforce_prompt_hook": false,
   "handoff_prefix": "[handoff]",
   "on_lookup_error": "go",
+  "check_timeout_seconds": 10,
   "estimate_rate_five_hour": 25,
   "estimate_rate_weekly": 3
 }
@@ -46,6 +47,9 @@
   - Precedence: active `deny` blocks first (`kind: model_deny`), then highest-specificity active `only` blocks non-listed profiles (`kind: model_only`). `check` and `pick` short-circuit before fetching usage when a model rule blocks.
   - `prefer` ranks allowed `go` profiles in `pick` by list order, then remaining allowed `go` profiles by `headroom_percent` descending.
 - `enforce_prompt_hook` (default `false`): enables `UserPromptSubmit` (Claude Code) and `input` (omp) prompt blocking when `enforce_hook` is also `true`.
+- `check_timeout_seconds` (default 10, 1 to 15): how long the hooks wait for a check. A check that does not answer
+  (timeout, crash, bad output) is a lookup error and follows `on_lookup_error`; a session that matches no profile
+  follows `on_unknown`.
 - `handoff_prefix` (default `"[handoff]"`): lets one wrap-up prompt pass when blocked solely by usage cap/pace; never bypasses subagent creation (`Agent`, `create_agent`, `task`) or `model_only`/`model_deny`.
 ## Order of `check`
 

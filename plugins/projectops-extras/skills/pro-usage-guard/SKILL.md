@@ -164,4 +164,5 @@ percents, reset times, recent readings, last error, Retry-After; no tokens), sep
 | 429 / 5xx / network, an earlier reading exists | Estimated: last percent + time since x burn rate (from recent readings in the same reset period, else 25 points/h for 5-hour and 3 points/h for weekly windows; `estimate_rate_five_hour`, `estimate_rate_weekly`). A window whose reset passed restarts at 0. Rules decide on the estimate (`estimated: true`, `age`, `stale_error`); an estimated `stop` says to check again after `retry_after_local` |
 | 429 inside `Retry-After` | No call at all; the estimate above |
 | 429 / 5xx / network, no reading ever | `on_lookup_error` (default `go`), with a warning in `summary` |
+| A hook check does not answer within `check_timeout_seconds` (default 10) or crashes | `on_lookup_error`; the block message gives the unlock command |
 | Login expired, missing, wrong scope | `on_unknown` (default `stop`): this is real "unknown" |
