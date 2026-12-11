@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.135.1  
-**Last updated:** 2026-12-08T06:03:37Z  
+**Current version:** 4.135.2  
+**Last updated:** 2026-12-11T13:06:58Z  
+
+---
+
+## [4.135.2] - 2026-12-11
+
+**PR:** #1418  
+
+**New features**
+- You can set how long the usage guard waits for a usage check
+
+**Bug fixes**
+- A slow or failed usage check no longer blocks your prompts by default
+- Screenshots now work on Android devices with more than one display
+- The usage guard for omp keeps working after a plugin update
+- Fewer false bug reports from the automatic tool watcher
 
 ---
 

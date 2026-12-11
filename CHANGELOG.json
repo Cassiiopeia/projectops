@@ -1,14 +1,42 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-08T06:03:37Z",
-    "currentVersion": "4.135.1",
+    "lastUpdated": "2026-12-11T13:06:58Z",
+    "currentVersion": "4.135.2",
     "projectType": "basic",
-    "totalReleases": 473,
+    "totalReleases": 474,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.135.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-11",
+      "pr_number": 1418,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * You can set how long the usage guard waits for a usage check\n\n* **Bug fixes**\n  * A slow or failed usage check no longer blocks your prompts by default\n  * Screenshots now work on Android devices with more than one display\n  * The usage guard for omp keeps working after a plugin update\n  * Fewer false bug reports from the automatic tool watcher",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "You can set how long the usage guard waits for a usage check"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A slow or failed usage check no longer blocks your prompts by default",
+            "Screenshots now work on Android devices with more than one display",
+            "The usage guard for omp keeps working after a plugin update",
+            "Fewer false bug reports from the automatic tool watcher"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.135.1",
       "project_type": "basic",
