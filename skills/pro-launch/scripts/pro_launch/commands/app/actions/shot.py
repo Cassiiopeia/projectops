@@ -5,6 +5,7 @@ import re
 import subprocess
 import time
 
+from app_input import extract_png
 from common.proc import run, sdk_tool
 
 from pro_launch.registry import Action
@@ -89,8 +90,8 @@ def _app_shot(args) -> int:
             # exec-out passes binary as is. Via shell, line endings change and the PNG breaks
             r = subprocess.run([adb, "-s", dev_id, "exec-out", "screencap", "-p"],
                                capture_output=True, timeout=30)
-            data = r.stdout
-            if not data.startswith(b"\x89PNG"):
+            data = extract_png(r.stdout)
+            if data is None:
                 return out({"ok": False, "code": "capture_failed", "device": dev_id,
                             "error": (r.stderr or b"").decode("utf-8", "replace")[:300]
                                      or "Response is not a PNG",

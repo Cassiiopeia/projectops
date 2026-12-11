@@ -38,6 +38,13 @@ SWIPE_DIRS = {
     "left": ((0.85, 0.5), (0.15, 0.5)), "right": ((0.15, 0.5), (0.85, 0.5)),
 }
 SELECTOR_FIELDS = ("text", "id", "desc")
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def extract_png(data: bytes) -> bytes | None:
+    """`screencap -p` output > the PNG part, None when there is none (multi-display devices print a warning first)"""
+    start = data.find(PNG_SIGNATURE)
+    return data[start:] if start >= 0 else None
 # Env vars Maestro reads as ${...} in a flow (only the MAESTRO_ prefix passes through from the shell)
 INPUT_TEXT_ENV = "MAESTRO_PRO_LAUNCH_INPUT_TEXT"
 # Reading the Android screen tree: max wait per attempt (s) · attempts · pause before retry (s)
@@ -322,7 +329,7 @@ class AndroidBackend(Backend):
     def grab(self, dev):
         # exec-out returns binary as is. Reading via shell changes line endings and breaks the PNG
         r = self._adb(dev, "exec-out", "screencap", "-p", timeout=30, binary=True)
-        return r.stdout if r.stdout.startswith(b"\x89PNG") else None
+        return extract_png(r.stdout)
 
 
 class IOSMaestroBackend(Backend):
