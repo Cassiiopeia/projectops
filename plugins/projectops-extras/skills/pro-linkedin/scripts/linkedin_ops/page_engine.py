@@ -89,8 +89,15 @@ def matches(place, step: dict, pattern) -> list:
     if step.get("do") == "select":
         return [element for element in visible(place.locator("select"))
                 if any(pattern.match(text) for text in element.evaluate(SELECT_NAME_SCRIPT))]
+    if step.get("role") == "text":
+        return visible(place.get_by_text(pattern))
     if step.get("role"):
-        return visible(place.get_by_role(step["role"], name=pattern))
+        found = visible(place.get_by_role(step["role"], name=pattern))
+        if found or step["role"] != "textbox":
+            return found
+        # Some editors name themselves only with a placeholder, which is not part of the accessible name
+        return [element for element in visible(place.get_by_role("textbox"))
+                if pattern.match(element.get_attribute("aria-placeholder") or "")]
     return visible(place.get_by_label(pattern))
 
 
@@ -132,7 +139,9 @@ def comment_containers(page, selectors: list[str]):
 
 
 def read_comments(page, selectors: list[str]) -> list[str]:
-    return [normalize(e.inner_text())[:500] for e in visible(comment_containers(page, selectors))]
+    # A container that only wraps another one has no words of its own and drops out
+    own = [normalize(e.evaluate(OWN_TEXT_SCRIPT, ", ".join(selectors))) for e in visible(comment_containers(page, selectors))]
+    return [text[:500] for text in own if text]
 
 
 def is_comment_of(text: str, author: str, quote: str) -> bool:
@@ -335,6 +344,8 @@ def screenshot(page, plan: dict) -> str | None:
 
 
 def fill(page, plan: dict) -> dict:
+    # Keeps the system file dialog closed; files are set on the input directly
+    page.on("filechooser", lambda chooser: None)
     page.goto(plan["base"] + plan["url"], wait_until="domcontentloaded")
     check_login(page)
     if page_key(page.url) != page_key(plan["url"]):
@@ -386,10 +397,17 @@ def read(page, plan: dict) -> dict:
         return {"ok": True, "comments": [text[:300] for text in read_comments(page, plan["selectors"])[:30]]}
     rows = page.evaluate("""() => {
       const rows = {};
+      const idOf = link => (link.getAttribute('href').match(/forms\\/(\\d+)/) || [])[1];
       for (const link of document.querySelectorAll('a[href*="/edit/forms/"]')) {
-        const id = (link.getAttribute('href').match(/forms\\/(\\d+)/) || [])[1];
+        const id = idOf(link);
         if (!id) continue;
-        const item = link.closest('li, section, article') || link.parentElement;
+        // The row is the largest box around the link that holds no other entry
+        let item = link;
+        while (item.parentElement && item.parentElement !== document.body
+               && [...item.parentElement.querySelectorAll('a[href*="/edit/forms/"]')].every(a => !idOf(a) || idOf(a) === id)
+               && item.parentElement.querySelectorAll('h1, h2').length === 0) {
+          item = item.parentElement;
+        }
         rows[id] = item.innerText.replace(/\\s*\\n\\s*/g, ' | ').trim().slice(0, 300);
       }
       return Object.entries(rows).map(([id, text]) => ({id, text}));
