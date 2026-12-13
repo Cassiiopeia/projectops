@@ -7,6 +7,7 @@ from pro_launch.commands.web.session import web_connect
 from pro_launch.registry import Action
 from pro_launch.runtime import browser_profiles
 from pro_launch.runtime.browser import find_stale_browsers, read_state, write_state
+from pro_launch.runtime.cdp_close import request_browser_close
 from pro_launch.runtime.output import out
 from pro_launch.runtime.procs import kill_browser, manual_kill_command, pid_alive
 from pro_launch.runtime.session_identity import session_identity
@@ -16,6 +17,8 @@ def _web_close(state: dict, state_f: Path) -> int:
     pid = state.get("pid")
     alive = False
     if pid:
+        if state.get("cdp"):
+            request_browser_close(state["cdp"])   # a clean exit, so the wait below ends at once (#1422)
         try:
             alive = kill_browser(int(pid))
         except ValueError:

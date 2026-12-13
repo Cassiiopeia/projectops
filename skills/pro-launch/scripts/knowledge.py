@@ -129,11 +129,18 @@ def _secret_error(text: str) -> dict | None:
             "matched_span": [s["matched_span"] for s in spans]}
 
 
+def _leading_sentences(text: str, limit: int) -> str:
+    """The whole sentences from the start that fit in limit, or an empty string — never a cut sentence."""
+    ends = [match.end() for match in re.finditer(r"[.!?](?=\s)", text) if match.end() <= limit]
+    return text[:ends[-1]] if ends else ""
+
+
 def learn(path: Path, area: str, key: str, how: str, result: str,
           today: str | None = None, detail: str | None = None) -> dict:
     """Insert or update an entry. On failure {"error": code, "message": ...}.
 
-    If how exceeds the cap it is rejected as too_long rather than truncated — silent truncation loses the conclusion mid-sentence (#863).
+    how over the cap is never cut mid-sentence (#863). When whole leading sentences fit, they become how and the full
+    text goes to detail, so an unattended run that does not retry keeps its lesson (#1423). Otherwise too_long.
     """
     if area not in AREAS:
         return {"error": "bad_area", "message": f"area must be one of {'/'.join(AREAS)}"}
@@ -146,11 +153,16 @@ def learn(path: Path, area: str, key: str, how: str, result: str,
     if FORBIDDEN.search(how):
         return {"error": "forbidden_method",
                 "message": "Methods that click coordinates with the host mouse are not remembered — use the project E2E"}
+    detail = (detail or "").strip()
+    shortened_from = None
+    if len(how) > MAX_HOW and _leading_sentences(how, MAX_HOW):
+        shortened_from = len(how)
+        detail = f"{how}\n\n{detail}".strip()
+        how = _leading_sentences(how, MAX_HOW)
     if len(how) > MAX_HOW:
         return {"error": "too_long", "length": len(how), "limit": MAX_HOW,
                 "message": f"how is {len(how)} chars, over the {MAX_HOW}-char limit — keep only the one-line conclusion in how "
                            "and pass the background·reason with --detail"}
-    detail = (detail or "").strip()
     if len(detail) > MAX_DETAIL:
         return {"error": "too_long", "length": len(detail), "limit": MAX_DETAIL,
                 "message": f"detail is {len(detail)} chars, over the {MAX_DETAIL}-char limit — keep only the essentials"}
@@ -184,7 +196,8 @@ def learn(path: Path, area: str, key: str, how: str, result: str,
         entries.sort(key=lambda e: (_score(e), e["last_seen"]), reverse=True)
         del entries[MAX_ENTRIES:]
     save(path, entries)
-    return {"entry": cur, "total": len(entries)}
+    saved = {"entry": cur, "total": len(entries)}
+    return {**saved, "shortened_from": shortened_from} if shortened_from else saved
 
 
 def forget(path: Path, key: str, area: str | None = None) -> int:

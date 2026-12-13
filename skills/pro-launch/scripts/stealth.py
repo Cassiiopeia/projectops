@@ -69,17 +69,42 @@ def _platform_token() -> str:
     return "X11; Linux x86_64"
 
 
+def _windows_file_version(path: str) -> str | None:
+    """Version from the executable's own metadata. Windows Chrome prints nothing for --version: it starts the browser
+    instead, which cost every open its 5 s timeout and left the fallback version in the user agent (#1421)."""
+    import ctypes
+    api = ctypes.windll.version
+    size = api.GetFileVersionInfoSizeW(path, None)
+    if not size:
+        return None
+    buffer = ctypes.create_string_buffer(size)
+    block, length = ctypes.c_void_p(), ctypes.c_uint()
+    if not api.GetFileVersionInfoW(path, 0, size, buffer) or not api.VerQueryValueW(
+            buffer, "\\", ctypes.byref(block), ctypes.byref(length)):
+        return None
+    # VS_FIXEDFILEINFO: signature, structure version, then the file version as two 32-bit halves
+    fields = ctypes.cast(block, ctypes.POINTER(ctypes.c_uint32))
+    high, low = fields[2], fields[3]
+    return f"{high >> 16}.{high & 0xFFFF}.{low >> 16}.{low & 0xFFFF}"
+
+
+def _version_output(chrome_exe: str) -> str:
+    """Text that holds the browser's version, or an empty string."""
+    try:
+        if sys.platform == "win32":
+            return _windows_file_version(chrome_exe) or ""
+        return subprocess.run([chrome_exe, "--version"], capture_output=True, text=True, errors="replace",
+                              timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 def user_agent(chrome_exe: str) -> str:
     """Regular Chrome UA of the same version. No brand text — that alone becomes an identifier."""
     version = _FALLBACK_VERSION
-    try:
-        out = subprocess.run([chrome_exe, "--version"], capture_output=True, text=True, errors="replace",
-                             timeout=5).stdout
-        m = re.search(r"(\d+\.\d+\.\d+\.\d+)", out)
-        if m:
-            version = m.group(1)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    m = re.search(r"(\d+\.\d+\.\d+\.\d+)", _version_output(chrome_exe))
+    if m:
+        version = m.group(1)
     return (f"Mozilla/5.0 ({_platform_token()}) AppleWebKit/537.36 "
             f"(KHTML, like Gecko) Chrome/{version} Safari/537.36")
 

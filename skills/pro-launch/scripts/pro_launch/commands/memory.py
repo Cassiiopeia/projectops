@@ -78,6 +78,8 @@ def cmd_learn(args) -> int:
     e = r["entry"]
     note = (f" — merged with {r['promoted_from']} matching entries from other repos and promoted to machine scope"
             if r.get("promoted_from") else "")
+    if r.get("shortened_from"):
+        note += f" — how was {r['shortened_from']} chars: kept the leading sentences, full text saved as detail"
     rel = r.get("related") or []
     return out({"ok": True, "code": "ok", "entry": e, "scope": r["scope"],
                 "promoted_from": r.get("promoted_from", 0), "related": rel or None,
