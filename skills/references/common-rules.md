@@ -68,6 +68,12 @@ If a tool is missing: ① say what is needed, why, and how big the download is, 
 **Before you say it cannot be done**, **look up** whether the repo's CLIs, automation, or saved credentials (`launch_cli.py cred list`) can do it.
 Look things up right away; run changes only after approval. Propose the blocked point and the part you can do separately. Detail: `agent-conduct.md`.
 
+### When a dialog, prompt or app setting blocks you: try, say what failed, then ask
+
+1. **Try it yourself first.** An OS dialog, a permission prompt, an installer window or a desktop app menu or setting is `pro-desktop-control`'s work (`desktop doctor`, `find`, `click`). Never hand a step to the user untried.
+2. **If it fails, say so plainly**: what you tried and where it stopped.
+3. **Only then ask**, and only for what truly needs a person: a password, Touch ID or passkey, a phone approval, or Accessibility missing for the controller (name which one). Never grant or change an OS permission on your own.
+
 ### Route through the dedicated skill (no bypassing)
 
 Handling things directly with `curl` or the GitHub API skips the procedures a skill guarantees: template format, duplicate checks, local saving, and so on.

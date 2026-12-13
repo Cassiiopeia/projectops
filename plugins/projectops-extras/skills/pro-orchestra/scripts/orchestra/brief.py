@@ -35,6 +35,9 @@ SAFETY_TEXT = ("No permission prompt may stop you, so hold these yourself: no fo
                "message, release or buy nothing the order does not ask for; never close a browser or process you did not "
                "start; when unsure, report and stop.")
 SAFETY_LINE = f"13. {SAFETY_TEXT}"
+# Blocked by a dialog: the same order as skills/references/common-rules.md
+DIALOG_LINE = ("14. An OS dialog, permission prompt or app setting in your way: try pro-desktop-control yourself first, say what "
+               "failed, only then ask, and only for a password, biometrics or a missing Accessibility grant.")
 # A worker in its own agent session reads its ids from the environment: the runtime's agent id variable, the session id
 OWN_SESSION_ID_REFERENCE = runtimes.session_id_reference()
 # Roster kind of the worker when it records its worktree (agent register --kind): own session or in-process sub-agent
@@ -128,6 +131,7 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         '11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.',
         _worktree_line(run_id, agent_reference, placement),
         SAFETY_LINE,
+        DIALOG_LINE,
     ]
 
 
