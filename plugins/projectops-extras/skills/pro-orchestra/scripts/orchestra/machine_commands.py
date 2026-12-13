@@ -36,7 +36,7 @@ NEXT_BY_STEP = {
     STEP_RUNTIME: "ask the user to install one of apps and sign in, then run orchestra_cli.py machine add {name} again",
     STEP_PICK: "ask which one it is, then orchestra_cli.py machine add {name} --ref <its ref> (none of them: --new)",
     STEP_PAIRING_LINK: "ask the question; the user copies the link on THIS computer and never pastes it into the chat, then "
-                       "orchestra_cli.py machine add {name} --os <os> --link-from clipboard --yes",
+                       "orchestra_cli.py machine add {name} --os <os> --link-from clipboard",
     STEP_CONFIRM: "ask the user; after a yes run the same command with --yes",
     STEP_ONLINE: "tell the user what to check, then run orchestra_cli.py machine add {name} again",
     STEP_DETAILS: "make calls.agents and calls.starts; propose the agent, model and effort that machine used last (its mode too when it is not a Claude agent) and confirm them once "
