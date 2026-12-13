@@ -17,7 +17,7 @@ from .config import Effective
 from .refusal import Refusal
 from .router_commands import GATE_NEXT_STEPS
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
-from .runtimes.base import SESSION_ENV_ROLE, SESSION_ENV_RUN, SESSION_ENV_TASK, Runtime
+from .runtimes.base import PERMISSIONS_SETTING, SESSION_ENV_ROLE, SESSION_ENV_RUN, SESSION_ENV_TASK, Runtime
 from .shell_words import quoted
 from .store import SKILL_FOLDER_NAME
 
@@ -153,7 +153,8 @@ def _choose_runtime(requested_name: Optional[str], mode: str, preferred_name: Op
 def _runtime_settings(effective: Effective, runtime: Runtime) -> dict:
     """The config section runtimes.<name> (empty when unset or not a mapping)"""
     settings = effective.get(f"runtimes.{runtime.name}")
-    return settings if isinstance(settings, dict) else {}
+    return {**(settings if isinstance(settings, dict) else {}),
+            PERMISSIONS_SETTING: effective.get(f"workers.{PERMISSIONS_SETTING}")}
 
 
 # Profile and model

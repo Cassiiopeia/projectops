@@ -45,7 +45,7 @@ message, counts it, logs one line (first 200 characters) and returns the runtime
 
 ## Worker preamble
 
-`dispatch` writes the brief to the OS temp folder and passes it as the worker's prompt. The preamble is 13 lines (the cap is
+`dispatch` writes the brief to the OS temp folder and passes it as the worker's prompt. The preamble is 14 lines (the cap is
 15); `ORCH` is the quoted Python and `orchestra_cli.py` path, `<…>` is filled by dispatch, and every value is shell-quoted
 (role names are letters, digits, `-` and `_` only):
 
@@ -63,6 +63,7 @@ Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root
 10. Messages go only to the lead, through ORCH send ... (kinds and reply rules as above).
 11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.
 12. If you work in a worktree, record it right after claiming: ORCH agent register --run <run> --parent <lead agent id> --id "$PASEO_AGENT_ID" --kind session --worktree <path>
+13. No permission prompt may stop you, so hold these yourself: no force push, reset --hard, checkout . or git clean; delete only what your task created; never print or send secrets or personal data; publish, message, release or buy nothing the order does not ask for; never close a browser or process you did not start; when unsure, report and stop.
 ```
 
 Then the order (title, kind, scope, verified dependencies, the resume record of a lost worker, the last two failure reasons)
@@ -138,7 +139,7 @@ session on its own profile the same way (`refresh`), instead of compacting.
 | `action` | You do |
 |---|---|
 | `continue` | Nothing; run `lead check` again at the next step |
-| `handoff` / `refresh` | Start a session on `successor` (the runtime's own agent name is in `successor_agent_name`) with `message` as its first prompt, then stop leading; dispatch stays paused until its `lead take` |
+| `handoff` / `refresh` | Start a session on `successor` (the runtime's own agent name is in `successor_agent_name`) with `message` as its first prompt, in the permission mode `workers.permissions` asks for (SKILL.md "Worker permissions"), then stop leading; dispatch stays paused until its `lead take` |
 | `manual_handoff` | No runtime here can open a session: tell the user to open one on `successor` and give it `message`; the run waits |
 | `save_and_wait` | Start no new worker, let workers reach a checkpoint, run `wait_command` in the background, then `lead check` again. Inside Orca the answer also carries `resume_command` (see below) |
 

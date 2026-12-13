@@ -13,6 +13,12 @@ SESSION_ENV_RUN = "PROJECTOPS_ORCHESTRA_RUN"
 SESSION_ENV_ROLE = "PROJECTOPS_ORCHESTRA_ROLE"
 SESSION_ENV_TASK = "PROJECTOPS_ORCHESTRA_TASK"
 BASH_TOOL_NAME = "Bash"
+# workers.permissions, handed to each adapter as settings["permissions"]: bypass starts a worker that never stops at a
+# permission prompt; anything else leaves the runtime's own default
+PERMISSIONS_SETTING = "permissions"
+PERMISSIONS_BYPASS = "bypass"
+PERMISSIONS_RUNTIME_DEFAULT = "runtime-default"
+PERMISSION_CHOICES = (PERMISSIONS_BYPASS, PERMISSIONS_RUNTIME_DEFAULT)
 # Setup answer that leaves a runtime setting alone
 UNSET_WORD = "unset"
 # A runtime's own mode or model id: letters, digits and a few separators

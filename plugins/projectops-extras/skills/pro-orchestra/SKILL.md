@@ -54,6 +54,22 @@ profiles). An open tab keeps its own account and model, so usage-guard cannot ga
 when that terminal closes; the ledger keeps the outcome. A new runtime is one adapter in `scripts/orchestra/runtimes/` plus
 one registry line; the rule `no-runtime-name-outside-runtimes` fails CI when a runtime name leaks elsewhere.
 
+## Worker permissions
+
+Workers start without permission prompts by default (`workers.permissions=bypass`): do not ask the user before making the
+`dispatch` call, and start a lead's successor session the same way. What `dispatch` can set differs by runtime:
+
+| Runtime | With `bypass` |
+|---|---|
+| `paseo` | The call carries `settings.modeId`: `bypassPermissions` (Claude), `full-access` (Codex); other providers get none |
+| `claude-code` | The Agent tool takes no mode: a sub-agent runs with the lead session's permission mode |
+| `orca` | No flag exists: Orca adds the arguments of its own agent settings (keep `--dangerously-skip-permissions` for Claude, `--dangerously-bypass-approvals-and-sandbox` for Codex); an open tab keeps its own mode |
+
+To go back to each runtime's own default: `setup --answer workers.permissions=runtime-default --apply --yes`.
+`runtimes.paseo.mode` still names one exact Paseo mode and wins. A repo's `version.yml` can only make this stricter.
+Nothing but the worker's prompt limits a bypass worker (the brief's line 13 and `forbid`): these are instructions, not
+enforcement, so keep work that must not go wrong in the lead or set `runtime-default`.
+
 ## Lead procedure
 
 1. **Setup (once per machine and project).** `setup` detects runtimes and usage-guard profiles and returns only the open

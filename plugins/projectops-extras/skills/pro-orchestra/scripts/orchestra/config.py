@@ -13,6 +13,7 @@ from typing import Callable, Iterator, Optional
 
 from . import config_backup, store, version_block
 from .defaults import DEFAULTS
+from .runtimes.base import PERMISSIONS_BYPASS, PERMISSIONS_SETTING
 from .project import ProjectInfo
 from .projectops_paths import config_file, work_dir
 
@@ -93,12 +94,20 @@ def load(info: ProjectInfo) -> Effective:
     projects = section.get(PROJECTS_KEY)
     personal_layer = projects.get(info.key) if isinstance(projects, dict) else None
     project_layer = _read_project_layer(info)
-    layers = (DEFAULTS, _user_layer_of(section), project_layer, personal_layer if isinstance(personal_layer, dict) else {})
+    layers = (DEFAULTS, _user_layer_of(section), _tightening_only(project_layer), personal_layer if isinstance(personal_layer, dict) else {})
     values: dict = {}
     sources: dict = {}
     for layer_name, layer in zip(LAYER_ORDER, layers):
         _merge_into(values, layer, layer_name, sources)
     return Effective(values, sources, _alias_keys_in(project_layer, _known_profile_aliases(whole)))
+
+
+def _tightening_only(project_layer: dict) -> dict:
+    """The shared layer may make worker permissions stricter, never undo a user's stricter choice: bypass is dropped"""
+    workers = project_layer.get("workers")
+    if not isinstance(workers, dict) or workers.get(PERMISSIONS_SETTING) != PERMISSIONS_BYPASS:
+        return project_layer
+    return {**project_layer, "workers": {key: value for key, value in workers.items() if key != PERMISSIONS_SETTING}}
 
 
 def _section_of(whole: dict) -> dict:

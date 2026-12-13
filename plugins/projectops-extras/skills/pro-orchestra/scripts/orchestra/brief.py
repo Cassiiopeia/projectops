@@ -28,6 +28,11 @@ FAILURES_SHOWN = 2
 # Longest value (title, path, reason, command) copied into the brief, cut after whitespace is collapsed
 BRIEF_VALUE_MAX_CHARACTERS = 300
 NO_FORBIDDEN_COMMANDS_TEXT = "none set by the project"
+# Holds whether or not the worker is asked for permission: with workers.permissions=bypass nothing else stops these
+SAFETY_LINE = ("13. No permission prompt may stop you, so hold these yourself: no force push, reset --hard, checkout . or "
+               "git clean; delete only what your task created; never print or send secrets or personal data; publish, "
+               "message, release or buy nothing the order does not ask for; never close a browser or process you did not "
+               "start; when unsure, report and stop.")
 # A worker in its own agent session reads its ids from the environment: the runtime's agent id variable, the session id
 OWN_SESSION_ID_REFERENCE = runtimes.session_id_reference()
 # Roster kind of the worker when it records its worktree (agent register --kind): own session or in-process sub-agent
@@ -120,6 +125,7 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         "report or one question), question (you to lead: one answer comes back), report and answer (nothing comes back).",
         '11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.',
         _worktree_line(run_id, agent_reference, placement),
+        SAFETY_LINE,
     ]
 
 

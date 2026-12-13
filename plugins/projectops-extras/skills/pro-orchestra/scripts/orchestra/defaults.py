@@ -49,8 +49,9 @@ DEFAULTS = {
     "forbid": [],
     # Per runtime settings (runtimes.<name>.*): each adapter in runtimes/ owns its keys and defaults
     "runtimes": runtimes.default_settings(),
-    # How workers that need their own session start: auto | open-tabs | spawn | subagent (WORKER_MODES)
-    "workers": {"mode": "auto"},
+    # mode: how workers that need their own session start: auto | open-tabs | spawn | subagent (WORKER_MODES)
+    # permissions: bypass (workers never stop at a permission prompt) | runtime-default
+    "workers": {"mode": "auto", "permissions": "bypass"},
     # Task kind > model tier
     "kinds": {
         "design": "top",

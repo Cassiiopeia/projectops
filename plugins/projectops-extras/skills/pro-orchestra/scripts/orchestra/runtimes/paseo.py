@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from .base import agent_names_in, checked_identifier, tool_call
+from .base import PERMISSIONS_BYPASS, PERMISSIONS_SETTING, agent_names_in, checked_identifier, tool_call
 
 # Same file usage-guard reads to map profiles to Paseo providers: <home>/.paseo/config.json
 PASEO_CONFIG_PARTS = (".paseo", "config.json")
@@ -19,6 +19,8 @@ TITLE_MAX_CHARACTERS = 60
 # Paseo sets this in every agent session it starts
 AGENT_ID_ENV = "PASEO_AGENT_ID"
 CREATE_TOOL_NAME = f"{TOOL_NAME_PREFIX}create_agent"
+# Paseo mode id that never asks, per provider of the worker's model
+BYPASS_MODE_BY_PROVIDER = {"claude": "bypassPermissions", "codex": "full-access"}
 
 
 class PaseoRuntime:
@@ -57,8 +59,10 @@ class PaseoRuntime:
         # create_agent has no folder or environment: the agent starts in the lead's workspace, and the labels carry the run
         tool_input = {"title": title[:TITLE_MAX_CHARACTERS], "provider": f"{profile}/{model}", "initialPrompt": brief,
                       "labels": dict(env)}
-        # A session mode only when the user set one; otherwise Paseo's agent default applies
+        # runtimes.paseo.mode wins; else the bypass mode of the provider; else Paseo's agent default applies
         mode = settings.get("mode")
+        if not (isinstance(mode, str) and mode) and settings.get(PERMISSIONS_SETTING) == PERMISSIONS_BYPASS:
+            mode = BYPASS_MODE_BY_PROVIDER.get(provider)
         if isinstance(mode, str) and mode:
             tool_input["settings"] = {"modeId": mode}
         return tool_call(CREATE_TOOL_NAME, tool_input,

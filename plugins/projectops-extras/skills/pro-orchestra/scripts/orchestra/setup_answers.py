@@ -9,16 +9,18 @@ from typing import Optional, Union
 from . import runtimes
 from .defaults import TIER_ORDER, WORKER_MODES
 from .refusal import Refusal
+from .runtimes.base import PERMISSION_CHOICES
 from .succession_policy import POLICIES
 
 ANSWER_RUNTIME = "runtimes.preferred"
 ANSWER_WORKER_MODE = "workers.mode"
+ANSWER_PERMISSIONS = "workers.permissions"
 ANSWER_SUCCESSION = "lead.succession"
 ANSWER_ALLOW = "lead.allow"
 TIER_ANSWER_PREFIX = "tiers."
 # Runtime settings (runtimes.<name>.<key>) are answered too; each adapter checks its own values
 RUNTIME_SETTING_CHECKERS = runtimes.setting_answer_ids()
-KNOWN_ANSWER_IDS = (ANSWER_RUNTIME, ANSWER_WORKER_MODE, *RUNTIME_SETTING_CHECKERS, ANSWER_SUCCESSION, ANSWER_ALLOW,
+KNOWN_ANSWER_IDS = (ANSWER_RUNTIME, ANSWER_WORKER_MODE, ANSWER_PERMISSIONS, *RUNTIME_SETTING_CHECKERS, ANSWER_SUCCESSION, ANSWER_ALLOW,
                     *(f"{TIER_ANSWER_PREFIX}{tier}" for tier in reversed(TIER_ORDER)))
 # provider:model, no spaces or commas (the model part may hold colons)
 TARGET_PATTERN = re.compile(r"[^\s,:]+:[^\s,]+")
@@ -73,6 +75,8 @@ def _checked_value(answer_id: str, text: str) -> tuple:
         return (text, None) if text in runtimes.names() else (None, f"use one of {', '.join(runtimes.names())}")
     if answer_id == ANSWER_WORKER_MODE:
         return (text, None) if text in WORKER_MODES else (None, f"use one of {', '.join(WORKER_MODES)}")
+    if answer_id == ANSWER_PERMISSIONS:
+        return (text, None) if text in PERMISSION_CHOICES else (None, f"use one of {', '.join(PERMISSION_CHOICES)}")
     if answer_id in RUNTIME_SETTING_CHECKERS:
         return RUNTIME_SETTING_CHECKERS[answer_id](text)
     if answer_id == ANSWER_SUCCESSION:

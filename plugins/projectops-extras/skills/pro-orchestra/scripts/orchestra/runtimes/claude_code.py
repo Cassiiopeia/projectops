@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 from typing import Optional
 
-from .base import tool_call
+from .base import PERMISSIONS_BYPASS, PERMISSIONS_SETTING, tool_call
 
 # Claude Code sets this in every process it starts
 DETECTION_ENV_NAME = "CLAUDECODE"
@@ -50,9 +50,13 @@ class ClaudeCodeRuntime:
     def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
                    brief_path: str = "", provider: str = "") -> dict:
         # The Agent tool takes no account, folder or environment: the brief carries run id and role
+        note = None
+        if settings.get(PERMISSIONS_SETTING) == PERMISSIONS_BYPASS:
+            note = ("a sub-agent runs with this session's permission mode: if this session asks for approval, "
+                    "start the lead with --dangerously-skip-permissions or use a runtime that opens its own session")
         return tool_call(AGENT_TOOL_NAME, {
             "description": title[:DESCRIPTION_MAX_CHARACTERS], "prompt": brief, "model": model,
-            "run_in_background": True, "subagent_type": AGENT_SUBAGENT_TYPE})
+            "run_in_background": True, "subagent_type": AGENT_SUBAGENT_TYPE}, note=note)
 
     def handoff_call(self, brief_path: str, worker_ref: str, title: str) -> Optional[dict]:
         return None

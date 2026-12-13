@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from .base import agent_names_in, bash_call
+from .base import PERMISSIONS_BYPASS, PERMISSIONS_SETTING, agent_names_in, bash_call
 from ..shell_words import quoted
 
 # Calls run in the agent's Bash tool, a POSIX shell on every OS (Git Bash on Windows): POSIX quoting, never list2cmdline
@@ -92,6 +92,10 @@ class OrcaRuntime:
             # Host-wide switch: agents launched after it use this account, so it runs right before the launch
             command = f"{CLI_NAME} account select --agent {shlex.quote(agent)} --account {shlex.quote(profile)} --json && {command}"
             notes.append("account select is host-wide: agents started after it use that account")
+        # worker-start has no permission flag: Orca adds the arguments of its own agent settings (agentDefaultArgs)
+        if settings.get(PERMISSIONS_SETTING) == PERMISSIONS_BYPASS:
+            notes.append("Orca takes permissions from its own settings: if this worker asks for approval, add the "
+                         "agent's skip-permissions argument to Orca's default arguments for it")
         if not model:
             notes.append("no --model: the agent starts on its own default; map runtimes.orca.models to an id from "
                          "`orca agent models` to pin one")
