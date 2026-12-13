@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.136.0  
-**Last updated:** 2026-12-13T11:32:42Z  
+**Current version:** 4.137.0  
+**Last updated:** 2026-12-13T13:19:20Z  
+
+---
+
+## [4.137.0] - 2026-12-13
+
+**PR:** #1430  
+
+**New features**
+- Clicking or pressing a key now reports the text that appeared and disappeared
 
 ---
 

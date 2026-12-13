@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-13T11:32:42Z",
-    "currentVersion": "4.136.0",
+    "lastUpdated": "2026-12-13T13:19:20Z",
+    "currentVersion": "4.137.0",
     "projectType": "basic",
-    "totalReleases": 476,
+    "totalReleases": 477,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.137.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-13",
+      "pr_number": 1430,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Clicking or pressing a key now reports the text that appeared and disappeared",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Clicking or pressing a key now reports the text that appeared and disappeared"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.136.0",
       "project_type": "basic",
