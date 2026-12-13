@@ -95,6 +95,7 @@ No slash-command UI is needed; read the file directly.
 | Run commands on a remote server over SSH | `pro-ssh` |
 | Audit or refactor AI-written code, check comments and names before committing, install coding conventions | `pro-code-consult` |
 | Create, review or improve a skill | `pro-skill-creator` |
+| Manage your own LinkedIn: posts, comments, replies, awards, certifications, profile photo | `pro-linkedin` (optional `projectops-extras` plugin) |
 | Expose a Synology service on a domain | `pro-synology-expose` (optional `projectops-extras` plugin) |
 | Report a suspected projectops skill bug from any session | `pro-skill-bug` (optional `projectops-extras` plugin) |
 | Find and clear reclaimable disk space safely | `pro-disk-cleanup` (optional `projectops-extras` plugin) |

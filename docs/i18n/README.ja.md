@@ -112,7 +112,7 @@ Node.js 20.12 以上と Git が必要です（Agent Skills には Python 3 も�
 | デザインと保守 | `/pro-oss-consult` | オープンソースとしてリポジトリを採点し、承認したものだけ修正 |
 | デザインと保守 | `/pro-skill-creator` | スキルの作成・レビュー・改善 |
 
-**高度な機能**（任意のプラグイン `projectops-extras`。`npx projectops` がスキルのインストール時に一度だけ確認します）：`/pro-synology-expose`、`/pro-skill-bug`（どのセッションからでもスキルのバグを報告）、`/pro-disk-cleanup`（ディスク容量を安全に整理）、`/pro-remote-link`（Orca・Paseo を外から開くリンクを発行）、`/pro-project-blueprint`（いつもの構成・ブランチ・公開リポジトリのシークレット・デプロイで新規プロジェクトを開始）、`/pro-brain`（Issue・変更のまとまり・マージごとにチームブレイン用のナレッジノート、質問 2 つで設定）、`/pro-gbrain`（質問 1 つでリポジトリを GBrain に接続：リポジトリ、サーバーのブレイン、同期、レジストリ、最後まで検証）、`/pro-usage-guard`（ツール・プロファイルごとの利用上限を読み、ルールに沿って作業を任せてよいかを答える）、`/pro-orchestra`（リード 1 つとワーカー複数でアカウント・ツールをまたいで作業を分担：タスク台帳、種類別の割り当て、リース、上限前のリード引き継ぎ）。インストール：`claude plugin install projectops-extras@projectops-marketplace --scope user`
+**高度な機能**（任意のプラグイン `projectops-extras`。`npx projectops` がスキルのインストール時に一度だけ確認します）：`/pro-synology-expose`、`/pro-skill-bug`（どのセッションからでもスキルのバグを報告）、`/pro-disk-cleanup`（ディスク容量を安全に整理）、`/pro-remote-link`（Orca・Paseo を外から開くリンクを発行）、`/pro-project-blueprint`（いつもの構成・ブランチ・公開リポジトリのシークレット・デプロイで新規プロジェクトを開始）、`/pro-brain`（Issue・変更のまとまり・マージごとにチームブレイン用のナレッジノート、質問 2 つで設定）、`/pro-gbrain`（質問 1 つでリポジトリを GBrain に接続：リポジトリ、サーバーのブレイン、同期、レジストリ、最後まで検証）、`/pro-usage-guard`（ツール・プロファイルごとの利用上限を読み、ルールに沿って作業を任せてよいかを答える）、`/pro-orchestra`（リード 1 つとワーカー複数でアカウント・ツールをまたいで作業を分担：タスク台帳、種類別の割り当て、リース、上限前のリード引き継ぎ）、`/pro-linkedin`（会話で自分の LinkedIn を管理：投稿・コメント・返信・受賞・資格・プロフィール写真、送信前に毎回確認。LinkedIn の規約は自動化を禁止しているため自己責任）。インストール：`claude plugin install projectops-extras@projectops-marketplace --scope user`
 
 ```bash
 # Claude Code

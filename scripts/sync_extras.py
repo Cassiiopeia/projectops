@@ -34,6 +34,8 @@ COPIES = [
     ("scripts/common/json_arguments.py", "skills/pro-orchestra/scripts/orchestra/json_arguments.py"),
     ("scripts/common/json_arguments.py", "skills/pro-disk-cleanup/scripts/disk/json_arguments.py"),
     ("scripts/common/json_arguments.py", "skills/pro-remote-link/scripts/tunnel/json_arguments.py"),
+    ("scripts/common/json_arguments.py", "skills/pro-linkedin/scripts/linkedin_ops/json_arguments.py"),
+    ("scripts/common/projectops_paths.py", "skills/pro-linkedin/scripts/linkedin_ops/projectops_paths.py"),
     # Claude Code profile discovery: original lives in pro-brain, pro-gbrain wires the same profiles
     ("plugins/projectops-extras/skills/pro-brain/scripts/brain/claude_profiles.py",
      "skills/pro-gbrain/scripts/gbrain_ops/claude_profiles.py"),

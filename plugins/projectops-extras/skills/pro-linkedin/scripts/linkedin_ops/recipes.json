@@ -1,0 +1,159 @@
+{
+  "actions": {
+    "post": {
+      "summary": "Publish a post, with an optional image",
+      "url": "/feed/",
+      "params": {
+        "text": {"is_required": true, "is_multiline": true, "max": 3000},
+        "image": {"type": "file"}
+      },
+      "steps": [
+        {"id": "open", "do": "click", "role": "button", "names": ["Start a post", "글 올리기", "업데이트 작성"]},
+        {"id": "clean", "do": "check", "without_buttons": true, "names": ["Remove media", "Remove", "미디어 삭제", "삭제"]},
+        {"id": "media", "do": "click", "role": "button", "names": ["Add media", "Add a photo", "미디어 추가", "사진 추가"], "if_param": "image"},
+        {"id": "upload", "do": "upload", "if_param": "image"},
+        {"id": "next", "do": "click", "role": "button", "names": ["Next", "Done", "다음", "완료"], "if_param": "image"},
+        {"id": "text", "do": "fill_editor", "role": "textbox", "names": ["Text editor for creating content", "What do you want to talk about?", "콘텐츠를 만들기 위한 텍스트 편집기", "나누고 싶은 생각이 있으세요?"], "param": "text", "must_be_empty": true}
+      ],
+      "final": {"id": "final", "role": "button", "names": ["Post", "게시"]},
+      "success": {"kind": "new_text", "param": "text"}
+    },
+    "comment": {
+      "summary": "Comment on a post",
+      "url": "",
+      "params": {
+        "url": {"is_required": true, "type": "post_url"},
+        "text": {"is_required": true, "is_multiline": true, "max": 1250}
+      },
+      "steps": [
+        {"id": "show_box", "do": "click", "when_no_editor": true, "names": ["Comment", "댓글"]},
+        {"id": "text", "do": "fill_editor", "role": "textbox", "names": ["Text editor for creating comment", "Add a comment", "Text editor for creating content", "댓글 작성용 텍스트 편집기", "댓글 추가"], "param": "text"}
+      ],
+      "final": {"id": "final", "names": ["Comment", "Post", "댓글", "게시"], "near_editor": true},
+      "success": {"kind": "new_text", "param": "text", "selectors": ["article.comments-comment-entity", "article.comments-comment-item", "[data-id^='urn:li:comment']"]}
+    },
+    "reply": {
+      "summary": "Reply to a comment or to a reply",
+      "url": "",
+      "params": {
+        "url": {"is_required": true, "type": "post_url"},
+        "author": {"is_required": true},
+        "quote": {"is_required": true},
+        "text": {"is_required": true, "is_multiline": true, "max": 1250}
+      },
+      "steps": [
+        {"id": "open", "do": "open_reply", "names": ["Reply", "답글", "답장"], "selectors": ["article.comments-comment-entity", "article.comments-comment-item", "[data-id^='urn:li:comment']"]},
+        {"id": "text", "do": "fill_editor", "role": "textbox", "names": ["Text editor for creating comment"], "param": "text"}
+      ],
+      "final": {"id": "final", "names": ["Reply", "Post", "Comment", "답글", "답장", "게시", "댓글"], "near_editor": true},
+      "success": {"kind": "new_text", "param": "text", "selectors": ["article.comments-comment-entity", "article.comments-comment-item", "[data-id^='urn:li:comment']"]},
+      "not_kept": ["author", "quote"]
+    },
+    "award-add": {
+      "summary": "Add an honor or award",
+      "url": "/in/me/details/honors/edit/forms/new/",
+      "params": {
+        "title": {"is_required": true},
+        "issuer": {},
+        "month": {"type": "month"},
+        "year": {"type": "year"},
+        "description": {"is_multiline": true, "max": 2000},
+        "image": {"type": "file"},
+        "media_title": {}
+      },
+      "steps": [
+        {"id": "media", "do": "click", "role": "button", "names": ["Add media", "미디어 추가"], "if_param": "image", "opens_dialog": true},
+        {"id": "media_kind", "do": "click", "role": "menuitem", "names": ["Add an image", "이미지 추가"], "if_param": "image"},
+        {"id": "upload", "do": "upload", "if_param": "image"},
+        {"id": "media_title", "do": "fill", "names": ["Title", "제목"], "param": "media_title", "in_media_window": true},
+        {"id": "media_save", "do": "click", "role": "button", "names": ["Save", "Apply", "저장", "적용"], "if_param": "image", "in_media_window": true},
+        {"id": "title", "do": "fill", "names": ["Title", "제목"], "param": "title"},
+        {"id": "issuer", "do": "fill", "names": ["Issuer", "발급기관", "발행기관"], "param": "issuer"},
+        {"id": "month", "do": "select", "names": ["Month", "월"], "param": "month"},
+        {"id": "year", "do": "select", "names": ["Year", "연도", "년"], "param": "year"},
+        {"id": "description", "do": "fill", "names": ["Description", "설명", "내용"], "param": "description"}
+      ],
+      "final": {"id": "final", "role": "button", "names": ["Save", "저장"]},
+      "success": {"kind": "listed", "url": "/in/me/details/honors/", "param": "title"},
+      "not_kept": ["media_title"]
+    },
+    "award-edit": {
+      "same_as": "award-add",
+      "summary": "Edit an honor or award (only the given fields change)",
+      "url": "/in/me/details/honors/edit/forms/{id}/",
+      "params": {
+        "id": {"is_required": true, "type": "form_id"},
+        "title": {},
+        "issuer": {},
+        "month": {"type": "month"},
+        "year": {"type": "year"},
+        "description": {"is_multiline": true, "max": 2000},
+        "image": {"type": "file"},
+        "media_title": {}
+      },
+      "needs_one_of": ["title", "issuer", "month", "year", "description", "image"],
+      "success": {"kind": "form_shows"}
+    },
+    "cert-add": {
+      "summary": "Add a license or certification",
+      "url": "/in/me/details/certifications/edit/forms/new/",
+      "params": {
+        "name": {"is_required": true},
+        "organization": {"is_required": true},
+        "month": {"type": "month"},
+        "year": {"type": "year"},
+        "expiry_month": {"type": "month"},
+        "expiry_year": {"type": "year"},
+        "credential_id": {},
+        "credential_url": {}
+      },
+      "steps": [
+        {"id": "name", "do": "fill", "names": ["Name", "이름", "자격증명"], "param": "name"},
+        {"id": "organization", "do": "fill", "names": ["Issuing organization", "발행기관", "발급기관"], "param": "organization"},
+        {"id": "month", "do": "select", "names": ["Month", "월"], "index": 0, "param": "month"},
+        {"id": "year", "do": "select", "names": ["Year", "연도", "년"], "index": 0, "param": "year"},
+        {"id": "expiry_month", "do": "select", "names": ["Month", "월"], "index": 1, "param": "expiry_month"},
+        {"id": "expiry_year", "do": "select", "names": ["Year", "연도", "년"], "index": 1, "param": "expiry_year"},
+        {"id": "credential_id", "do": "fill", "names": ["Credential ID", "자격 증명 ID"], "param": "credential_id"},
+        {"id": "credential_url", "do": "fill", "names": ["Credential URL", "자격 증명 URL"], "param": "credential_url"}
+      ],
+      "final": {"id": "final", "role": "button", "names": ["Save", "저장"]},
+      "success": {"kind": "listed", "url": "/in/me/details/certifications/", "param": "name"}
+    },
+    "cert-edit": {
+      "same_as": "cert-add",
+      "summary": "Edit a license or certification (only the given fields change)",
+      "url": "/in/me/details/certifications/edit/forms/{id}/",
+      "params": {
+        "id": {"is_required": true, "type": "form_id"},
+        "name": {},
+        "organization": {},
+        "month": {"type": "month"},
+        "year": {"type": "year"},
+        "expiry_month": {"type": "month"},
+        "expiry_year": {"type": "year"},
+        "credential_id": {},
+        "credential_url": {}
+      },
+      "needs_one_of": ["name", "organization", "month", "year", "expiry_month", "expiry_year", "credential_id", "credential_url"],
+      "success": {"kind": "form_shows"}
+    },
+    "photo": {
+      "summary": "Change the profile photo",
+      "url": "/in/me/",
+      "params": {"image": {"is_required": true, "type": "file"}},
+      "steps": [
+        {"id": "open", "do": "click", "role": "button", "names": ["Edit profile photo", "Edit photo", "Add profile photo", "프로필 사진 수정", "프로필 사진 편집"]},
+        {"id": "change", "do": "click", "role": "button", "names": ["Change photo", "Add photo", "Upload photo", "사진 변경", "사진 추가", "사진 올리기"]},
+        {"id": "upload", "do": "upload"}
+      ],
+      "final": {"id": "final", "role": "button", "names": ["Save photo", "Save", "사진 저장", "저장"]},
+      "success": {"kind": "manual"}
+    }
+  },
+  "reads": {
+    "honors": {"url": "/in/me/details/honors/"},
+    "certifications": {"url": "/in/me/details/certifications/"},
+    "comments": {"url": "", "selectors": ["article.comments-comment-entity", "article.comments-comment-item", "[data-id^='urn:li:comment']"]}
+  }
+}
