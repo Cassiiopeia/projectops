@@ -83,6 +83,8 @@ Options per command: `<command> --help` (for `web` · `app` · `desktop`: `<grou
 - **Pass the device for control commands with `--device`.** Without it: `$DEV` → the only attached device. With several devices and no choice, the command stops with `no_device`.
 - **Each command returns one JSON object.** `ok` is success or failure, `code` is the branch (decide by code, not by message text), and `next` lists candidate next commands.
   When an element is not found, you get `candidates` (values actually on screen) and `locale`. **Pick from them; do not keep guessing.**
+- **A web or app command stops at an OS dialog or permission prompt** ("wants to control ...", a file picker, a browser menu or setting): do not hand it to the user.
+  Run `desktop doctor` and `desktop find` on it yourself (`../pro-desktop-control/SKILL.md`), say what failed, and only then ask, and only for a password, biometrics or a missing Accessibility grant.
 - **If a failure response has `known_fix`, try that fix first.** It summarizes verified official knowledge (up to 2 entries). For the full symptom and cause use
   `kb show <id>`; to search when the response has none, use `kb search "<error text>" --code <code>`.
 - **If a response contains `memory`, read it first and try that approach first**; after using it, run `learn --key <that key> --result ok|fail`.

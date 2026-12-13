@@ -60,8 +60,12 @@ that ignore a direct value.
 Refs come from the last `tree` or `find` **of this session**, stored per session. A CLI call is a new process, so the element is found again by
 its path in the window's tree and checked by kind and name before it is pressed. If they differ, the result is `ref_stale` instead of a wrong press.
 
-**Every `find` or `tree` renumbers.** A ref you kept from an earlier `find` now points at whatever the latest `find` numbered —
-if you looked something else up in between (for example, reading a status label), `find` the button again right before you press it.
+**Refs never repeat within a session.** Each `find` or `tree` continues after the last number it handed out, so a ref kept from an earlier
+`find` is answered with `ref_stale` instead of pressing or typing into another element. Use the refs of the latest result only, and `find`
+again right before you press if you looked something else up in between.
+
+**The accessible name can differ from the visible label** (a button shown as "Set up connection" may be named "Set up new trusted publisher
+connection"). When a text search finds nothing, search a shorter word, add `--role button`, or read `tree` and look at `desc`.
 
 ## The input session
 
@@ -167,6 +171,11 @@ and checks the result. Keys are refused (`focus_failed`) for a system window tha
 **Browsers and Electron**: Chrome and Electron build the page tree only for an assistive client. When the page area is empty, `desktop`
 turns it on (`AXEnhancedUserInterface` / `AXManualAccessibility`) and reads again. Pages are deep — pass `--max-nodes 1500 --depth 60`.
 If the page belongs to a `pro-launch web` session, use `web` instead.
+
+**App menus (macOS)**: the menu bar of the app that owns the window (File, View, Window...) is read together with the window and its
+top-level items come back as `menuitem`. Their sub-items exist only while the menu is open, and pressing a menu with `invoke` shows it for
+a moment only, so a deep item (Chrome: View > Developer > Allow JavaScript from Apple Events) is **not reliably reachable**. Say so plainly
+and ask the user for that one step, or use the app's own switch when it has one; do not guess a way around it.
 
 **Captures** come out at point resolution (half the pixels on Retina); text stays readable.
 

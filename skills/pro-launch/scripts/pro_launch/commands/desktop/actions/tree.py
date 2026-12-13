@@ -36,8 +36,11 @@ def read_nodes(args, window: dict | None = None) -> tuple[dict | None, list[dict
 
 
 def remember(window: dict, nodes: list[dict]) -> list[dict]:
-    """Number the nodes, write them to the state file, and return the result shape."""
-    numbered = desktop_input.assign_refs(nodes)
+    """Number the nodes, write them to the state file, and return the result shape.
+
+    Numbers continue after the previous result's last ref, so a ref kept from an earlier find is ref_stale, not another element."""
+    previous_refs = [node.get("ref") or 0 for node in (desktop_state.load_snapshot().get("nodes") or [])]
+    numbered = desktop_input.assign_refs(nodes, first_ref=max(previous_refs, default=0) + 1)
     desktop_state.save_snapshot(public_window(window), numbered)
     return [desktop_input.public_node(n) for n in numbered]
 

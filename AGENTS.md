@@ -84,7 +84,7 @@ No slash-command UI is needed; read the file directly.
 | Review code | `pro-review` |
 | Run the app / server / browser and look for bugs end to end | `pro-agent-test` |
 | Launch an emulator, simulator, browser or server and capture it | `pro-launch` |
-| Drive an installer wizard, OS dialog or desktop app on this computer's screen (not a web page or emulator) | `pro-desktop-control` |
+| Drive an installer wizard, OS dialog, permission prompt, app menu or desktop app setting on this computer's screen (not a web page or emulator) | `pro-desktop-control` |
 | Compare an implementation with a Figma design | `pro-figma` |
 | Show UI mockups to compare and pick, or request a design | `pro-ui-design` |
 | Make an image asset (background, character, icon, illustration, item) in the project's own style, or compare styles | `pro-image` |

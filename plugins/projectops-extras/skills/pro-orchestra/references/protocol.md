@@ -45,7 +45,7 @@ message, counts it, logs one line (first 200 characters) and returns the runtime
 
 ## Worker preamble
 
-`dispatch` writes the brief to the OS temp folder and passes it as the worker's prompt. The preamble is 14 lines (the cap is
+`dispatch` writes the brief to the OS temp folder and passes it as the worker's prompt. The preamble is 15 lines (the cap is
 15); `ORCH` is the quoted Python and `orchestra_cli.py` path, `<…>` is filled by dispatch, and every value is shell-quoted
 (role names are letters, digits, `-` and `_` only):
 
@@ -64,6 +64,7 @@ Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root
 11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.
 12. If you work in a worktree, record it right after claiming: ORCH agent register --run <run> --parent <lead agent id> --id "$PASEO_AGENT_ID" --kind session --worktree <path>
 13. No permission prompt may stop you, so hold these yourself: no force push, reset --hard, checkout . or git clean; delete only what your task created; never print or send secrets or personal data; publish, message, release or buy nothing the order does not ask for; never close a browser or process you did not start; when unsure, report and stop.
+14. An OS dialog, permission prompt or app setting in your way: try pro-desktop-control yourself first, say what failed, only then ask, and only for a password, biometrics or a missing Accessibility grant.
 ```
 
 Then the order (title, kind, scope, verified dependencies, the resume record of a lost worker, the last two failure reasons)
