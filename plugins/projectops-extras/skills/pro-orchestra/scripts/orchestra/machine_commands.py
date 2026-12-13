@@ -298,7 +298,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     add.add_argument("--agent", help="agent (account) name on that machine")
     add.add_argument("--model", help="model id on that machine")
     add.add_argument("--effort", help="thinking effort id")
-    add.add_argument("--mode", help="session mode id (default: the runtime's reviewed automatic mode)")
+    add.add_argument("--mode", help="session mode id (default: follows workers.permissions)")
     add.add_argument("--start", help="the runtime's id of the place a worker session opens in")
     add.add_argument("--repo", help="path of this project on that machine (information only: workers use a fresh clone)")
     add.add_argument("--can", action="append", help="something only that machine has, e.g. ios-simulator (repeat for several)")

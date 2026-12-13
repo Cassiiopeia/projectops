@@ -106,7 +106,8 @@ is and reap again when it is back. A worker that waits for a permission is waiti
 - The order names what must not happen (messages to real people, sign-ins, purchases). `forbid` is added to every brief.
 - While a machine is being registered, its link is for some seconds in the command line of a local process (the runtime's CLI takes it no other
   way). On a computer that several people are signed in to, connect from the app instead and use the `pick` step.
-- New machines use the runtime's reviewed automatic mode (`auto`; another agent may call it otherwise: `--mode`). "Skip all permissions" is the user's choice (`--mode`), never yours.
+- Workers there follow `workers.permissions` like local ones: with the default `bypass` they start in the agent's never-asking mode, with
+  `runtime-default` in the reviewed automatic mode `auto`. A mode named for the machine (`--mode`) wins. The brief carries the same safety rules.
 - usage-guard reads only this computer's accounts. Say that the quota on the other machine is not known.
 
 ## Codes
