@@ -78,6 +78,8 @@
     "runtimes": { "preferred": "claude-code" },
     "tiers": { "top": "claude:opus", "mid": "claude:sonnet", "low": "claude:sonnet" },
     "lead": { "succession": "same-model", "allow": [], "when_exhausted": "wait" },
+    "workers": { "mode": "auto", "effort": "medium" },
+    "machines": { "mac": { "os": "macos", "runtime": "paseo", "ref": "{server id}", "start": "{workspace id}", "worker": { "agent": "claude", "model": "{model id}", "effort": "medium" } } },
     "projects": { "{owner}-{repo}": { "max_workers": 4 } }
   },
   "disk-cleanup": {

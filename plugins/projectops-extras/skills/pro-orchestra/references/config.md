@@ -60,6 +60,9 @@ metadata:
 | `forbid` | `[]` | Commands no worker may run, listed in every brief (for example `device release --all`) |
 | `runtimes.preferred` | unset | Runtime dispatch picks first when it fits (`claude-code`, `paseo`, `orca`); unset: the runtime the lead runs in, then registry order. A task that needs its own session still goes to one that can open it |
 | `workers.mode` | `auto` | How a worker that needs its own session starts: `auto` (idle open tab, else new session), `open-tabs`, `spawn`, `subagent` (in-process only). Setup asks once when two ways or more exist |
+| `workers.effort` | unset | Thinking effort id every new worker starts with (`low`, `medium`, ...); unset leaves it to the runtime. A machine's own effort wins. Orca passes it only together with a mapped model |
+| `platforms` | `[]` | Systems every group (`add --on`) has to cover: `macos`, `windows`, `linux`. Belongs in `version.yml` |
+| `machines.<name>` | none | Other computers that may take work, written by `machine add`: `os`, `runtime`, `ref`, `worker` (`agent`, `model`, `effort`, `mode`), `start`, `repos`, `can`. Only read from the user layer, so a repository can never name one. Holds no link, token or password |
 | `runtimes.paseo.models` | `{}` | Optional override, short name > model id (`{"<short name>": "<model id>"}`); empty passes the short name and you resolve the id with Paseo |
 | `workers.permissions` | `bypass` | `bypass`: workers never stop at a permission prompt (see SKILL.md "Worker permissions"); `runtime-default`: each runtime's own default. `version.yml` can only set `runtime-default` |
 | `runtimes.paseo.mode` | unset | One exact Paseo session mode id for workers (for example `acceptEdits`); wins over `workers.permissions` |
@@ -94,5 +97,5 @@ profile aliases stay in `pro-usage-guard`; orchestra reads them and never stores
 
 `setup` asks only what detection cannot answer, one question at a time with a recommended answer. Each answer id is the
 setting it sets; pass them back as `--answer id=value`: `runtimes.preferred`, `lead.succession`, `lead.allow`,
-`tiers.top`, `tiers.mid`, `tiers.low`, `workers.mode`, `workers.permissions`, and every runtime setting an adapter declares, such as
+`tiers.top`, `tiers.mid`, `tiers.low`, `workers.mode`, `workers.permissions`, `workers.effort`, and every runtime setting an adapter declares, such as
 `runtimes.paseo.mode` (accepted but not asked; `unset` leaves it alone).

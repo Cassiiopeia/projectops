@@ -18,7 +18,9 @@ atomically, so several sessions can call the CLI at once. Never edit these files
 
 Task statuses: `todo` > `claimed` > `running` > `reported` > `verified`; also `failed`, `interrupted`, `cancelled`.
 A task whose `depends_on` are not all `verified` cannot be claimed. `claim` refuses a task whose `--scope` overlaps a
-running one unless `--allow-overlap`.
+running one unless `--allow-overlap`. A task that only reads a fixed commit (a group member, or `--machine` without `--branch`) locks nothing.
+
+Workers on another machine and members of a group get another brief and answer with a JSON block: `machines.md`.
 
 ## Messages
 
@@ -117,7 +119,7 @@ model in the returned `call.input` before you make the call.
   and `fail` end the agent's own lease once it holds no other claimed or running task, so a finished worker is never reaped.
   Sub-agents and background jobs recorded by the hook carry no lease: they end with their parent.
 - `reap` is two-phase. No answers: it lists each expired agent with its runtime's status call and changes nothing. You make the
-  calls and run `reap --observed-file F` with `{"<agent id>": "alive" | "gone"}`. `alive` renews the lease; `gone` marks its
+  calls and run `reap --observed-file F` with `{"<agent id>": "alive" | "gone" | "unreachable"}`. `alive` renews the lease; `unreachable` (its machine did not answer) keeps the task; `gone` marks its
   tasks `interrupted` with a resume record (transcript, found by its session id when none was recorded; worktree, `git diff`
   reference, checkpoint folder) so the next worker
   continues instead of restarting. Live children of a gone parent are adopted by the lead or stopped (`reap.orphans`: `adopt` | `stop`).
