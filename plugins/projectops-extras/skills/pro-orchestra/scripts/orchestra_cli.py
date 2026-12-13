@@ -12,8 +12,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from orchestra import (close_commands, config, decision_commands, dispatch_commands, init_commands,  # noqa: E402
-                       lead_state, ledger_commands, message_commands, metrics_commands, project, reap_commands,
-                       roster_commands, router_commands, run_context, setup_commands, store, strings,
+                       lead_state, ledger_commands, machine_commands, message_commands, metrics_commands, project,
+                       reap_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
@@ -27,7 +27,7 @@ BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warn
               "successor", "successor_agent_name", "message", "wait_command", "resume_command", "handoff_path", "handoff", "old_lead_message",
               "is_downgrade", "phase", "counts", "compare_run_id", "is_applied", "written", "answers",
               "project_layer_missing", "recommended_project", "transcript", "closed_at", "is_forced", "worktrees",
-              "previous_run_id")
+              "previous_run_id", "step", "is_done", "calls", "connect", "missing", "machine", "problem")
 BRIEF_ROW_KEYS = ("id", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
                   "key", "value", "source", "time", "reason", "task_id", "question", "action", "task_ids", "status_call", "call",
                   "parent", "to_parent", "resume", "retry_action", "count", "text", "options", "recommended")
@@ -247,6 +247,7 @@ def build_parser() -> argparse.ArgumentParser:
     effective.set_defaults(handler=cmd_effective)
 
     ledger_commands.register(commands_parser, common)
+    machine_commands.register(commands_parser, common)
     roster_commands.register(commands_parser, common)
     router_commands.register(commands_parser, common)
     dispatch_commands.register(commands_parser, common)

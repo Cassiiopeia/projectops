@@ -100,6 +100,17 @@ REFUSAL_NEXT_STEPS = {
     "bad_answer": "pass --answer <id>=<value> with a value the question accepts (orchestra_cli.py setup lists the questions and their options)",
     "unknown_answer": "use one of the ids in details.known (they are the config keys of the questions)",
     "no_version_yml": "run setup without --project to write only your own settings, or add a version.yml to the repo first",
+    "bad_machine_name": "use letters, digits, - and _ (not here or all), e.g. mac, win, build-box",
+    "bad_machine_value": "pass the id exactly as the runtime lists it",
+    "machines_unreadable": "check that the app of that runtime is running here, then run the command again",
+    "runtime_cannot_reach": "use one of the runtimes in details.runtimes",
+    "no_pairing_link": "ask the user to copy the pairing link again on this computer (the whole https://... text), then run the command again",
+    "own_pairing_link": "that link opens this computer: the line has to run on the OTHER machine; copy its link and run the command again",
+    "machine_not_registered": "read details.problem; make a new pairing link on the other machine and try once more",
+    "unknown_machine_ref": "run orchestra_cli.py machine add <name> --new to connect it again, or pass the --ref of a connected machine",
+    "machine_already_saved": "use the name in details.name, or remove that entry first (orchestra_cli.py machine remove <name>)",
+    "unknown_machine": "orchestra_cli.py machine list shows the names; orchestra_cli.py machine add <name> connects a new one",
+    "machine_in_use": "wait for those tasks, or pass --force (their workers keep running there)",
     "resume_not_allowed": "run orchestra_cli.py lead resume as the current lead (--agent-id), or after details.resume_after "
                           "when the save point recorded one; orchestra_cli.py lead check ends the pause too when it continues",
 }

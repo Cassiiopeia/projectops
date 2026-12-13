@@ -5,7 +5,8 @@ registry (docs/architecture/rules/no-runtime-name-outside-runtimes.rule). A call
 from __future__ import annotations
 
 import re
-from typing import Callable, Optional, Protocol
+from dataclasses import dataclass
+from typing import Callable, Optional, Protocol, Union
 
 
 # Environment (or label) names that carry the run to a worker; the lineage hook reads the same names
@@ -28,6 +29,15 @@ IDENTIFIER_PATTERN = re.compile(r"[A-Za-z0-9_./:@-]{1,100}")
 SettingChecker = Callable[[str], tuple]
 
 
+@dataclass(frozen=True)
+class MachineTarget:
+    """Another machine a worker starts on: ref is the runtime's id of the machine, start its id of the place the session opens in"""
+    ref: str
+    start: Optional[str] = None
+    effort: Optional[str] = None
+    mode: Optional[str] = None
+
+
 class Runtime(Protocol):
     """name: id used by --runtime
     is_separate_session: the worker outlives the lead's turn (own agent session)
@@ -35,6 +45,7 @@ class Runtime(Protocol):
     is_agent_id_runtime_ref: the orchestra id is also the id the runtime's send, status and stop calls take
     caller_agent_id_env: environment variable holding a session's own agent id in this runtime (None: it has none)
     can_hand_to_open_worker: an already open session of this runtime can take a task (handoff_call)
+    can_reach_machines: workers can run on another machine; only then are machine arguments passed and the machine members called
     default_settings: runtimes.<name> defaults; setting_answers: setting key > checker for setup --answer runtimes.<name>.<key>
     """
     name: str
@@ -43,6 +54,7 @@ class Runtime(Protocol):
     is_agent_id_runtime_ref: bool
     caller_agent_id_env: Optional[str]
     can_hand_to_open_worker: bool
+    can_reach_machines: bool
     default_settings: dict
     setting_answers: dict
 
@@ -62,8 +74,10 @@ class Runtime(Protocol):
         """The model name this runtime's calls take: the short name (opus, sonnet), or the one config maps it to"""
 
     def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
-                   brief_path: str = "", provider: str = "") -> dict:
-        """Tool call that starts a worker: profile is agent_name_for's answer, model model_name_for's, settings runtimes.<name>"""
+                   brief_path: str = "", provider: str = "", machine: Optional[MachineTarget] = None) -> dict:
+        """Tool call that starts a worker: profile is agent_name_for's answer, model model_name_for's, settings runtimes.<name>
+        With a machine, profile and model are that machine's own names
+        """
 
     def handoff_call(self, brief_path: str, worker_ref: str, title: str) -> Optional[dict]:
         """Tool call that hands a task to an open session (worker_ref from open_workers); None when the runtime cannot"""
@@ -71,14 +85,35 @@ class Runtime(Protocol):
     def open_workers(self, repo_root: str) -> list:
         """Open sessions of this runtime in the repo that are idle and can take a task: [{ref, agent, title}]"""
 
-    def send_call(self, agent_id: str, text: str) -> dict:
+    def send_call(self, agent_id: str, text: str, machine_ref: Optional[str] = None) -> dict:
         """Tool call that sends text to a running worker"""
 
-    def status_call(self, agent_id: str) -> dict:
+    def status_call(self, agent_id: str, machine_ref: Optional[str] = None) -> dict:
         """Tool call that tells whether the worker is alive"""
 
-    def stop_call(self, agent_id: str) -> dict:
-        """Tool call that stops the worker's current run"""
+    def stop_call(self, agent_id: str, machine_ref: Optional[str] = None) -> dict:
+        """Tool call that stops the worker's current run (on another machine it may only ask: the call's note says so)"""
+
+    def machines(self) -> Union[list, str]:
+        """Machines this runtime is connected to: [{ref, label, is_online, version, problem, registration}], or why they cannot be read"""
+
+    def own_machine_ref(self) -> Optional[str]:
+        """This computer's own id in the runtime"""
+
+    def connect_steps(self, os_name: Optional[str]) -> dict:
+        """What a person does on the other machine: {app, install_url, pair_command, pair_hint, wake_hint}"""
+
+    def link_ref(self, link: str) -> Optional[str]:
+        """The machine id inside a pairing link; None when the text is not one"""
+
+    def register_machine(self, link: str, label: str) -> Optional[str]:
+        """Connect to the machine of a pairing link; None when it went through, else the problem (never the link)"""
+
+    def forget_call(self, ref: str) -> Optional[dict]:
+        """Tool call that disconnects the machine; None when it is not connected"""
+
+    def discovery_calls(self, ref: str) -> dict:
+        """Read-only tool calls on that machine: {agents: its recent agents, starts: places a session can open in}"""
 
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         """This tool call opens a separate agent session of this runtime (the lineage hook denies it to workers)"""

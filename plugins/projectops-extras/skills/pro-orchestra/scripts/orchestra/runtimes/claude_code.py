@@ -27,6 +27,7 @@ class ClaudeCodeRuntime:
     is_agent_id_runtime_ref = False
     caller_agent_id_env = None
     can_hand_to_open_worker = False
+    can_reach_machines = False
     default_settings: dict = {}
     setting_answers: dict = {}
 

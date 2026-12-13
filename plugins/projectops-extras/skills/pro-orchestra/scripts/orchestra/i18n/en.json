@@ -209,7 +209,18 @@
     "run_closed": "Run {run_id} was closed at {closed_at}: no task can be added, dispatched or claimed in it.",
     "current_not_cleared": "Run {run_id} is closed, but the pointer to the current run could not be removed ({reason}).",
     "no_open_worker": "No idle open tab can take this task: {reason}.",
-    "worker_mode_mismatch": "The worker mode does not allow this: {reason}."
+    "worker_mode_mismatch": "The worker mode does not allow this: {reason}.",
+    "bad_machine_name": "'{name}' cannot be a machine name.",
+    "bad_machine_value": "The value of {flag} has characters an id never has.",
+    "machines_unreadable": "{runtime} did not list its machines: {problem}.",
+    "runtime_cannot_reach": "{runtime} cannot run workers on another machine.",
+    "no_pairing_link": "There is no pairing link in the {source}.",
+    "own_pairing_link": "That pairing link belongs to this computer, not to another one.",
+    "machine_not_registered": "{runtime} did not accept the machine: {problem}.",
+    "unknown_machine_ref": "{name} is not connected any more.",
+    "machine_already_saved": "That machine is already saved as {name}.",
+    "unknown_machine": "No machine named '{name}'. Known: {machines}.",
+    "machine_in_use": "Workers on {name} still hold: {task_ids}."
   },
   "close": {
     "closed": "Run {run_id} closed at {closed_at}.",
@@ -242,5 +253,22 @@
     },
     "project_write_failed": "Your settings were saved to {config_path}, but version.yml ({version_yml_path}) could not be written: {reason}",
     "backup_made": "The previous config.json was copied to {backup_path} first."
+  },
+  "machine": {
+    "none": "No other machine is saved yet; work runs on this computer.",
+    "listed": "{count} other machine(s) besides this one.",
+    "ready": "{name} is connected and can take work.",
+    "offline": "{name} is not connected now ({problem}).",
+    "unfinished": "{name} is connected, but its setup is not finished.",
+    "removed": "{name} is forgotten here.",
+    "step": {
+      "runtime": "To reach {name}, this computer needs an app that connects machines: {apps}. Is it all right to install one and sign in?",
+      "pick": "These machines are connected already: {labels}. Is one of them {name}?",
+      "pairing_link": "{name} is not connected yet. Is {app} installed there? (If not: {install_url}, then sign in.) Then run this there and copy the link it prints on this computer: {pair_command}",
+      "confirm": "Connecting {name} lets agents on this computer run commands there. Go ahead?",
+      "online": "{name} is registered but does not answer. Please check there: the computer is awake and online, and {app} is running.",
+      "details": "{name} is connected. Still open: {missing}.",
+      "done": "{name} is ready: workers run on {agent} with {model}."
+    }
   }
 }

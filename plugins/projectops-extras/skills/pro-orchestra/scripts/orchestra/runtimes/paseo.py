@@ -5,9 +5,12 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
-from .base import PERMISSIONS_BYPASS, PERMISSIONS_SETTING, agent_names_in, checked_identifier, tool_call
+from . import paseo_hosts
+from .base import (PERMISSIONS_BYPASS, PERMISSIONS_SETTING, MachineTarget, agent_names_in, bash_call,
+                   checked_identifier, tool_call)
+from ..shell_words import quoted
 
 # Same file usage-guard reads to map profiles to Paseo providers: <home>/.paseo/config.json
 PASEO_CONFIG_PARTS = (".paseo", "config.json")
@@ -21,6 +24,16 @@ AGENT_ID_ENV = "PASEO_AGENT_ID"
 CREATE_TOOL_NAME = f"{TOOL_NAME_PREFIX}create_agent"
 # Paseo mode id that never asks, per provider of the worker's model
 BYPASS_MODE_BY_PROVIDER = {"claude": "bypassPermissions", "codex": "full-access"}
+INSTALL_URL = "https://paseo.sh"
+# Other machine's OS > the line a person runs there to get a pairing link (--relay: new installs have it off)
+PAIR_COMMANDS = {"macos": f"{paseo_hosts.MACOS_CLI} daemon pair --relay",
+                 "windows": f'& "{paseo_hosts.WINDOWS_CLI}" daemon pair --relay',
+                 "linux": f"{paseo_hosts.LINUX_CLI} daemon pair --relay"}
+# Mode of a worker on another machine when workers.permissions is runtime-default: reviewed automatic. No default is
+# inherited there, so a mode is always set
+MACHINE_WORKER_MODE = "auto"
+REMOTE_STOP_TEXT = ("Stop the current task now. Delete the temporary folder you made, then end with the reply block: "
+                    "outcome blocked, with what was not done in not_done.")
 
 
 class PaseoRuntime:
@@ -30,6 +43,7 @@ class PaseoRuntime:
     is_agent_id_runtime_ref = True
     caller_agent_id_env = AGENT_ID_ENV
     can_hand_to_open_worker = False
+    can_reach_machines = True
     # models: short name > the id to use instead (empty: pass the short name); mode: session mode id (None: Paseo's default)
     default_settings = {"models": {}, "mode": None}
     setting_answers = {"mode": checked_identifier}
@@ -55,14 +69,16 @@ class PaseoRuntime:
         return mapped if isinstance(mapped, str) and mapped else model
 
     def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
-                   brief_path: str = "", provider: str = "") -> dict:
+                   brief_path: str = "", provider: str = "", machine: Optional[MachineTarget] = None) -> dict:
         # create_agent has no folder or environment: the agent starts in the lead's workspace, and the labels carry the run
         tool_input = {"title": title[:TITLE_MAX_CHARACTERS], "provider": f"{profile}/{model}", "initialPrompt": brief,
                       "labels": dict(env)}
+        if machine is not None:
+            return _spawn_on_machine(tool_input, machine, settings, provider)
         # runtimes.paseo.mode wins; else the bypass mode of the provider; else Paseo's agent default applies
         mode = settings.get("mode")
-        if not (isinstance(mode, str) and mode) and settings.get(PERMISSIONS_SETTING) == PERMISSIONS_BYPASS:
-            mode = BYPASS_MODE_BY_PROVIDER.get(provider)
+        if not (isinstance(mode, str) and mode):
+            mode = _bypass_mode(settings, provider)
         if isinstance(mode, str) and mode:
             tool_input["settings"] = {"modeId": mode}
         return tool_call(CREATE_TOOL_NAME, tool_input,
@@ -75,13 +91,19 @@ class PaseoRuntime:
     def open_workers(self, repo_root: str) -> list:
         return []
 
-    def send_call(self, agent_id: str, text: str) -> dict:
-        return tool_call(f"{TOOL_NAME_PREFIX}send_agent_prompt", {"agentId": agent_id, "prompt": text})
+    def send_call(self, agent_id: str, text: str, machine_ref: Optional[str] = None) -> dict:
+        return tool_call(f"{TOOL_NAME_PREFIX}send_agent_prompt", _on({"agentId": agent_id, "prompt": text}, machine_ref))
 
-    def status_call(self, agent_id: str) -> dict:
-        return tool_call(f"{TOOL_NAME_PREFIX}get_agent_status", {"agentId": agent_id})
+    def status_call(self, agent_id: str, machine_ref: Optional[str] = None) -> dict:
+        note = "no answer from that machine means unreachable, not gone" if machine_ref else None
+        return tool_call(f"{TOOL_NAME_PREFIX}get_agent_status", _on({"agentId": agent_id}, machine_ref), note=note)
 
-    def stop_call(self, agent_id: str) -> dict:
+    def stop_call(self, agent_id: str, machine_ref: Optional[str] = None) -> dict:
+        if machine_ref:
+            # cancel_agent takes no server: the message interrupts the turn, and the worker cleans up itself
+            return tool_call(f"{TOOL_NAME_PREFIX}send_agent_prompt",
+                             _on({"agentId": agent_id, "prompt": REMOTE_STOP_TEXT, "activeTurnBehavior": "interrupt"}, machine_ref),
+                             note="this asks the worker to stop; it is not a kill")
         return tool_call(f"{TOOL_NAME_PREFIX}cancel_agent", {"agentId": agent_id})
 
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
@@ -90,6 +112,62 @@ class PaseoRuntime:
     def resume_schedule_command(self, run_name: str, profile_alias: str, provider: Optional[str], orchestra: str,
                                 usage_check: str) -> Optional[str]:
         return None
+
+    # Other machines
+
+    def machines(self) -> Union[list, str]:
+        return paseo_hosts.hosts()
+
+    def own_machine_ref(self) -> Optional[str]:
+        return paseo_hosts.own_ref()
+
+    def connect_steps(self, os_name: Optional[str]) -> dict:
+        all_commands = "; ".join(f"{name}: {command}" for name, command in PAIR_COMMANDS.items())
+        return {"app": "Paseo", "install_url": INSTALL_URL, "pair_command": PAIR_COMMANDS.get(os_name or "", all_commands),
+                "pair_hint": "an app that already shows that machine can also copy its pairing link (host settings, Pair a device)"}
+
+    def link_ref(self, link: str) -> Optional[str]:
+        return paseo_hosts.link_ref(link)
+
+    def register_machine(self, link: str, label: str) -> Optional[str]:
+        return paseo_hosts.register(link, label)
+
+    def forget_call(self, ref: str) -> Optional[dict]:
+        known, cli = paseo_hosts.hosts(), paseo_hosts.cli_path()
+        registration = next((row["registration"] for row in known if row["ref"] == ref), None) if isinstance(known, list) else None
+        if not registration or not cli:
+            return None
+        return bash_call(f"{quoted(cli)} host rm {quoted(registration)}", "Disconnect the machine from Paseo agents here",
+                         note="the app's own list of hosts is separate and stays as it is")
+
+    def discovery_calls(self, ref: str) -> dict:
+        return {"agents": tool_call(f"{TOOL_NAME_PREFIX}list_agents", {"serverId": ref, "sinceHours": 720, "includeArchived": True},
+                                    note="the newest rows show the agent, model and effort that machine uses"),
+                "starts": tool_call(f"{TOOL_NAME_PREFIX}list_workspaces", {"serverId": ref},
+                                    note="use the id of this project's workspace, else of any; none at all: create_workspace with "
+                                         "serverId, isolation local and a folder the user names")}
+
+
+def _on(tool_input: dict, machine_ref: Optional[str]) -> dict:
+    return {**tool_input, "serverId": machine_ref} if machine_ref else tool_input
+
+
+def _bypass_mode(settings: dict, provider: str) -> Optional[str]:
+    """The never-asking mode of the provider when workers.permissions is bypass, else None"""
+    return BYPASS_MODE_BY_PROVIDER.get(provider) if settings.get(PERMISSIONS_SETTING) == PERMISSIONS_BYPASS else None
+
+
+def _spawn_on_machine(tool_input: dict, machine: MachineTarget, user_settings: dict, provider: str) -> dict:
+    """create_agent on the other machine: its own agent name, a workspace it has, a mode that is set (no default is inherited)"""
+    settings = {"modeId": machine.mode or _bypass_mode(user_settings, provider) or MACHINE_WORKER_MODE}
+    if machine.effort:
+        settings["thinkingOptionId"] = machine.effort
+    remote_input = {**tool_input, "settings": settings, "notifyOnFinish": True}
+    if machine.start:
+        remote_input["workspaceId"] = machine.start
+    return tool_call(CREATE_TOOL_NAME, _on(remote_input, machine.ref),
+                     note="its final reply comes back with the finished notification; an unknown workspace means the saved start is "
+                          "gone: look it up again and run machine add with --start")
 
 
 RUNTIME = PaseoRuntime()

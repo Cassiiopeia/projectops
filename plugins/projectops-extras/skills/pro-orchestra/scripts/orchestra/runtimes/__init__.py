@@ -41,6 +41,11 @@ def detected() -> list:
     return [runtime for runtime in _REGISTERED if runtime.detect()]
 
 
+def reaching_machines() -> list:
+    """Runtimes that can run a worker on another machine, set up here or not"""
+    return [runtime for runtime in _REGISTERED if runtime.can_reach_machines]
+
+
 # Calling process
 
 def caller_runtime() -> Optional[Runtime]:

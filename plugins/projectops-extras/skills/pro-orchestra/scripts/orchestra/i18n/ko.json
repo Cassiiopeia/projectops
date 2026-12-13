@@ -209,7 +209,18 @@
     "run_closed": "실행 {run_id}는 {closed_at}에 닫혀서 작업을 추가하거나 배정하거나 맡을 수 없습니다.",
     "current_not_cleared": "실행 {run_id}는 닫혔지만 현재 실행 표시를 지우지 못했습니다({reason}).",
     "no_open_worker": "이 작업을 받을 수 있는 놀고 있는 열린 탭이 없습니다: {reason}.",
-    "worker_mode_mismatch": "작업자 방식 설정상 허용되지 않습니다: {reason}."
+    "worker_mode_mismatch": "작업자 방식 설정상 허용되지 않습니다: {reason}.",
+    "bad_machine_name": "'{name}': 컴퓨터 이름으로 쓸 수 없습니다.",
+    "bad_machine_value": "{flag} 값에 쓸 수 없는 글자가 있습니다.",
+    "machines_unreadable": "{runtime}에서 컴퓨터 목록을 읽지 못했습니다: {problem}.",
+    "runtime_cannot_reach": "{runtime}: 다른 컴퓨터에 일을 맡길 수 없습니다.",
+    "no_pairing_link": "{source}에 연결 링크가 없습니다.",
+    "own_pairing_link": "그 연결 링크는 다른 컴퓨터가 아니라 이 컴퓨터의 것입니다.",
+    "machine_not_registered": "{runtime}에 그 컴퓨터를 등록하지 못했습니다: {problem}.",
+    "unknown_machine_ref": "{name} 컴퓨터가 더는 연결돼 있지 않습니다.",
+    "machine_already_saved": "그 컴퓨터는 이미 {name} 이름으로 저장돼 있습니다.",
+    "unknown_machine": "'{name}' 컴퓨터가 없습니다. 아는 이름: {machines}.",
+    "machine_in_use": "{name} 컴퓨터의 작업자가 아직 하고 있는 작업: {task_ids}."
   },
   "close": {
     "closed": "실행 {run_id}를 {closed_at}에 닫았습니다.",
@@ -242,5 +253,22 @@
     },
     "project_write_failed": "내 설정은 {config_path}에 저장했지만 version.yml({version_yml_path})은 기록하지 못했습니다: {reason}",
     "backup_made": "기존 config.json을 {backup_path}에 먼저 복사해 두었습니다."
+  },
+  "machine": {
+    "none": "저장된 다른 컴퓨터가 없습니다. 작업은 이 컴퓨터에서 합니다.",
+    "listed": "이 컴퓨터 말고 {count}대가 저장돼 있습니다.",
+    "ready": "{name}: 연결돼 있고 일을 받을 수 있습니다.",
+    "offline": "{name}: 지금 연결돼 있지 않습니다 ({problem}).",
+    "unfinished": "{name}: 연결됐지만 설정이 덜 끝났습니다.",
+    "removed": "{name}: 여기 목록에서 지웠습니다.",
+    "step": {
+      "runtime": "{name} 컴퓨터에 연결하려면 컴퓨터끼리 이어 주는 앱이 필요합니다: {apps}. 설치하고 로그인해도 될까요?",
+      "pick": "이미 연결된 컴퓨터가 있습니다: {labels}. 이 중에 {name} 컴퓨터가 있나요?",
+      "pairing_link": "{name} 컴퓨터가 아직 연결되지 않았습니다. 거기에 {app} 앱이 설치돼 있나요? (없으면 {install_url} 에서 설치하고 로그인해 주세요.) 그다음 그 컴퓨터에서 이 줄을 실행하고, 나온 링크를 이 컴퓨터에서 복사해 주세요: {pair_command}",
+      "confirm": "{name} 컴퓨터를 연결하면 이 컴퓨터의 에이전트가 거기서 명령을 실행할 수 있습니다. 진행할까요?",
+      "online": "{name} 컴퓨터가 등록됐지만 응답하지 않습니다. 켜져 있고 인터넷에 연결돼 있는지, {app} 앱이 실행 중인지 확인해 주세요.",
+      "details": "{name} 컴퓨터가 연결됐습니다. 아직 정할 것: {missing}.",
+      "done": "{name} 컴퓨터 준비가 끝났습니다. 작업은 {agent} 계정의 {model} 모델로 합니다."
+    }
   }
 }

@@ -27,6 +27,8 @@ LAYER_ORDER = (LAYER_DEFAULT, LAYER_USER, LAYER_PROJECT, LAYER_PERSONAL)
 # config.json: this skill's section; "projects" inside it holds the personal layers, every other key is the user layer
 SECTION_KEY = "orchestra"
 PROJECTS_KEY = "projects"
+# Machines this computer may give work to: user layer only, so a cloned repo can never point work at one
+MACHINES_KEY = "machines"
 # Optional override for tests and trials (path to a config.json)
 CONFIG_PATH_ENV = "PRO_ORCHESTRA_CONFIG"
 # version.yml: project layer, shared with the team
@@ -94,6 +96,7 @@ def load(info: ProjectInfo) -> Effective:
     projects = section.get(PROJECTS_KEY)
     personal_layer = projects.get(info.key) if isinstance(projects, dict) else None
     project_layer = _read_project_layer(info)
+    project_layer.pop(MACHINES_KEY, None)
     layers = (DEFAULTS, _user_layer_of(section), _tightening_only(project_layer), personal_layer if isinstance(personal_layer, dict) else {})
     values: dict = {}
     sources: dict = {}
@@ -108,6 +111,11 @@ def _tightening_only(project_layer: dict) -> dict:
     if not isinstance(workers, dict) or workers.get(PERMISSIONS_SETTING) != PERMISSIONS_BYPASS:
         return project_layer
     return {**project_layer, "workers": {key: value for key, value in workers.items() if key != PERMISSIONS_SETTING}}
+
+
+def user_settings() -> dict:
+    """The user layer alone (config.json orchestra without the personal layers)"""
+    return copy.deepcopy(_user_layer_of(_section_of(store.read_json(config_path(), {}))))
 
 
 def _section_of(whole: dict) -> dict:
@@ -211,6 +219,22 @@ def save_user(patch: dict) -> dict:
         raise ConfigError("reserved_key", f"'{PROJECTS_KEY}' holds the personal layers; use the personal layer to change them",
                           "save the setting without the 'projects' key")
     return _user_layer_of(_update_orchestra_section(lambda section: deep_merge(section, patch)))
+
+
+def remove_user_entry(key: str, name: str) -> bool:
+    """Take one named entry out of a mapping of the user layer (merging a patch cannot delete); False when it is not there"""
+    is_removed = False
+
+    def without_entry(section: dict) -> dict:
+        nonlocal is_removed
+        entries = section.get(key)
+        if not isinstance(entries, dict) or name not in entries:
+            return section
+        is_removed = True
+        return {**section, key: {other: entry for other, entry in entries.items() if other != name}}
+
+    _update_orchestra_section(without_entry)
+    return is_removed
 
 
 def save_personal(project_key: str, patch: dict) -> dict:
