@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.135.2  
-**Last updated:** 2026-12-11T13:06:58Z  
+**Current version:** 4.135.3  
+**Last updated:** 2026-12-13T11:01:03Z  
+
+---
+
+## [4.135.3] - 2026-12-13
+
+**PR:** #1427  
+
+**Bug fixes**
+- Clicking a button that changes its label no longer stalls for 30 seconds
+- Uploading a file is reported as success when the page replaces the file box
+- The browser opens and closes several seconds faster on Windows
+- A login made right before closing the browser is now kept on Windows
+- The browser now reports its real version on Windows
+- A slightly long lesson is saved instead of being dropped
+- Both launch commands now run the same code when pointed at a checkout
 
 ---
 
