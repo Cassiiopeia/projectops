@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from . import decisions, ledger, messages, roster, store
+from . import decisions, groups, ledger, messages, roster, store
 from .brief import one_line
 from .leases import now_text
 from .projectops_paths import log_dir
@@ -66,6 +66,8 @@ def _task_line(task: dict) -> str:
     if task.get("agent_id"):
         owner = ", ".join(one_line(value) for value in (task.get("agent_id"), task.get("runtime"), task.get("profile")) if value)
         parts.append(f"owner {task.get('owner_role') or 'worker'} ({owner})")
+    if task.get("machine") or groups.group_id_of(task):
+        parts.append(f"on {groups.machine_name(task)}" + (f", group {groups.group_id_of(task)}" if groups.group_id_of(task) else ""))
     parts.append("scope " + ", ".join(one_line(entry) for entry in task.get("scope") or []))
     resume = {key: value for key, value in (task.get("resume") or {}).items() if value}
     if resume:

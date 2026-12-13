@@ -8,8 +8,9 @@ import sys
 from dataclasses import dataclass, field
 from typing import Optional
 
-from . import config
+from . import config, runtimes
 from .leases import now_text
+from .refusal import Refusal
 from .runtimes.base import MachineTarget
 
 SECTION_KEY = config.MACHINES_KEY
@@ -22,6 +23,7 @@ OS_NAMES = (OS_MACOS, OS_WINDOWS, OS_LINUX)
 # Names go into shell lines and task records; here and all have their own meaning
 NAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")
 RESERVED_NAMES = (HERE, ALL)
+NAME_SHOWN_MAX_CHARACTERS = 40
 WORKER_KEYS = ("agent", "model", "effort", "mode")
 # A worker cannot start without these two
 REQUIRED_WORKER_KEYS = ("agent", "model")
@@ -89,6 +91,33 @@ def _machine_of(name: str, entry: dict) -> Machine:
 
 def _text(value) -> Optional[str]:
     return value if isinstance(value, str) and value else None
+
+
+def unknown_refusal(name) -> Refusal:
+    return Refusal("unknown_machine", {"name": str(name)[:NAME_SHOWN_MAX_CHARACTERS], "machines": [HERE, *saved()]})
+
+
+def live_row(machine: Machine) -> dict:
+    """The saved entry plus is_online and problem, read from its runtime now"""
+    runtime = runtimes.get(machine.runtime) if machine.runtime else None
+    known = runtime.machines() if runtime and runtime.can_reach_machines else "its runtime cannot reach other machines"
+    if isinstance(known, str):
+        return {**machine.to_dict(), "is_online": False, "problem": known}
+    row = next((row for row in known if row["ref"] == machine.ref), None)
+    if row is None:
+        return {**machine.to_dict(), "is_online": False, "problem": "not registered in the runtime any more"}
+    return {**machine.to_dict(), "is_online": row["is_online"], "problem": row["problem"]}
+
+
+def call_arguments(task: Optional[dict]) -> Optional[dict]:
+    """Extra arguments for the runtime's send, status and stop calls: {} for a worker here, {machine_ref} for one elsewhere
+    None when its machine is not saved any more: a call without the reference would look for the worker on this computer
+    """
+    name = task.get("machine") if task else None
+    if not name:
+        return {}
+    machine = find(name)
+    return {"machine_ref": machine.ref} if machine and machine.ref else None
 
 
 # Writing

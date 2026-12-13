@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from . import brief, ledger, roster, router, runtimes, usage
+from . import brief, ledger, reply_dispatch, roster, router, runtimes, usage
 from .checkpoints import CHECKPOINTS_FOLDER_NAME
 from .defaults import LEAD_ROLE_NAME, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT
 from .projectops_paths import temp_dir
@@ -49,6 +49,11 @@ def cmd_dispatch(args) -> dict:
         refusal = router.kind_refusal(context.effective, task["kind"])
         if refusal:
             return refusal_answer(context, refusal)
+        if task.get("machine"):
+            gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"], is_on_other_machine=True)
+            if gate_reasons:
+                return _gated_answer(context, {"task_id": task["id"], "kind": task["kind"], "machine": task["machine"]}, gate_reasons)
+            return reply_dispatch.machine_answer(context, task, args.role, _write_brief)
         # Dispatch always asks for a worker, so the work counts as large
         decision = router.route(context.effective, task["kind"], router.ESTIMATE_LARGE, args.is_long,
                                 args.needs_other_account)
@@ -62,7 +67,7 @@ def cmd_dispatch(args) -> dict:
             return _gated_answer(context, decision_fields, gate_reasons)
         # An open tab runs on its own account, which usage-guard cannot see: work that needs another account's quota skips it
         if (decision.mode == router.MODE_SESSION and worker_mode in (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS)
-                and not args.needs_other_account):
+                and not args.needs_other_account and not reply_dispatch.is_reply_task(task)):
             open_worker = _choose_open_worker(args.runtime, str(context.project_info.root),
                                               ledger.busy_worker_refs(context.run, task["id"]))
             if open_worker is not None:
@@ -249,9 +254,14 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     agent_id = _assigned_agent_id(runtime, role, task["id"])
     repo_root = context.project_info.root
     lead = roster.who(context.run, LEAD_ROLE_NAME)
-    worker_brief = brief.build(task, context.effective, context.run_id, role, brief.WorkerPlacement(
+    is_reply_task = reply_dispatch.is_reply_task(task)
+    placement_facts = brief.WorkerPlacement(
         runtime=runtime.name, profile=choice.profile, model=choice.model, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME,
-        repo_root=repo_root, agent_id=agent_id, lead_agent_id=lead.agent_id if lead else None))
+        repo_root=repo_root, agent_id=agent_id, lead_agent_id=lead.agent_id if lead else None)
+    worker_brief = (reply_dispatch.reply_brief_for(context, task) if is_reply_task
+                    else brief.build(task, context.effective, context.run_id, role, placement_facts))
+    if isinstance(worker_brief, Refusal):
+        return refusal_answer(context, worker_brief)
     brief_path = _write_brief(context, task["id"], worker_brief)
     env = {SESSION_ENV_RUN: context.run_id, SESSION_ENV_ROLE: role, SESSION_ENV_TASK: task["id"]}
     # Title starts with the assigned agent id, or role and task id when the worker reads its own
@@ -259,7 +269,7 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     title = brief.one_line(f"{title_prefix}: {task['title']}")
     call = runtime.spawn_call(worker_brief, placement.agent_name, runtime.model_name_for(placement.model_name, runtime_settings),
                               str(repo_root), env, title, runtime_settings, brief_path=str(brief_path),
-                              provider=choice.model.partition(":")[0])
+                              provider=choice.model.partition(":")[0], effort=context.effective.get("workers.effort"))
     place = f"on {choice.profile} with {choice.model}" if choice.profile else f"with {choice.model} on the lead's account"
     route_reason = f"{decision.reason}; {runtime.name} {place} ({choice.reason})"
     recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy())
@@ -272,7 +282,8 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
             "route_reason": route_reason, "call": call, "brief_path": str(brief_path),
             "summary": context.texts.text(summary_key, task_id=task["id"], kind=task["kind"], runtime=runtime.name,
                                           profile=choice.profile, model=choice.model, brief_path=brief_path),
-            "next": _next_after_call(task["id"], agent_id, runtime)}
+            "next": reply_dispatch.recording_steps(task["id"], role, runtime, choice.model, agent_id) if is_reply_task
+            else _next_after_call(task["id"], agent_id, runtime)}
     _, forbid_problem = brief.forbidden_commands(context.effective)
     if forbid_problem:
         answer["warnings"] = [context.texts.text("dispatch.forbid_ignored", problem=forbid_problem)]

@@ -1,4 +1,4 @@
-"""Machine commands of orchestra_cli: add (a checklist that continues where it stopped), list, check, remove
+"""Machine commands of orchestra_cli: add (a checklist that continues where it stopped), list, check, stop, remove
 add answers one open step at a time: a question for the user, or calls for the lead. It registers a machine itself instead of
 returning that call, because the call would put the pairing link into the chat
 """
@@ -12,7 +12,7 @@ from typing import Optional, Union
 
 from . import clipboard, ledger, machines, project, runtimes, store, strings
 from .refusal import Refusal
-from .run_context import REFUSAL_NEXT_STEPS, text_params
+from .run_context import REFUSAL_NEXT_STEPS, RunContext, in_run, refusal_answer, run_option_parser, text_params
 from .runtimes.base import IDENTIFIER_PATTERN, Runtime
 
 LINK_FROM_CLIPBOARD = "clipboard"
@@ -176,11 +176,11 @@ def _saved_answer(args, texts: strings.Strings, runtime: Runtime, ref: str, know
                         params={"agent": machine.worker["agent"], "model": machine.worker["model"]})
 
 
-# list, check, remove
+# list, check, stop, remove
 
 def cmd_list(args) -> dict:
     texts = _texts(args)
-    rows = [_live_row(machine) for machine in machines.saved().values()]
+    rows = [machines.live_row(machine) for machine in machines.saved().values()]
     here = {"name": machines.HERE, "os": machines.this_os(), "is_online": True, "is_ready": True}
     return {"ok": True, "code": "ok", "machines": [here, *rows],
             "summary": texts.text("machine.listed", count=len(rows)) if rows else texts.text("machine.none"),
@@ -192,8 +192,8 @@ def cmd_check(args) -> dict:
     texts = _texts(args)
     machine = machines.find(args.name)
     if machine is None:
-        return _refusal_answer(texts, unknown_machine(args.name))
-    row = _live_row(machine)
+        return _refusal_answer(texts, machines.unknown_refusal(args.name))
+    row = machines.live_row(machine)
     if not row["is_online"]:
         state = "offline"
     else:
@@ -209,7 +209,7 @@ def cmd_remove(args) -> dict:
     texts = _texts(args)
     machine = machines.find(args.name)
     if machine is None:
-        return _refusal_answer(texts, unknown_machine(args.name))
+        return _refusal_answer(texts, machines.unknown_refusal(args.name))
     open_task_ids = _held_task_ids_on(machine.name)
     if open_task_ids and not args.is_forced:
         return _refusal_answer(texts, Refusal("machine_in_use", {"name": machine.name, "task_ids": open_task_ids}))
@@ -218,6 +218,25 @@ def cmd_remove(args) -> dict:
     machines.remove(machine.name)
     return {"ok": True, "code": "ok", "call": call, "summary": texts.text("machine.removed", name=machine.name),
             "next": "make the call only when the user also wants to disconnect it: other work may use the connection" if call else None}
+
+
+def cmd_stop(args) -> dict:
+    """The call that asks the worker of a task on another machine to stop: it cleans up and answers blocked"""
+    def execute(context: RunContext) -> dict:
+        task = ledger.get_task(context.run, args.task_id)
+        if isinstance(task, Refusal):
+            return refusal_answer(context, task)
+        arguments = machines.call_arguments(task)
+        if arguments is None:
+            return refusal_answer(context, machines.unknown_refusal(task["machine"]))
+        runtime = runtimes.get(task["runtime"]) if task.get("runtime") else None
+        if not arguments or runtime is None or task["status"] not in ledger.ACTIVE_STATUSES:
+            return refusal_answer(context, Refusal("no_machine_worker", {"task_id": task["id"], "status": task["status"]}))
+        return {"ok": True, "code": "ok", "task_id": task["id"], "call": runtime.stop_call(task["agent_id"], **arguments),
+                "summary": context.texts.text("machine.stop", task_id=task["id"], name=task["machine"]),
+                "next": f"make the call; then report its reply block as usual, or orchestra_cli.py fail {task['id']} when none comes"}
+
+    return in_run(args, execute)
 
 
 def _held_task_ids_on(name: str) -> list:
@@ -230,25 +249,10 @@ def _held_task_ids_on(name: str) -> list:
             if task.get("machine") == name and task["status"] in ledger.ACTIVE_STATUSES]
 
 
-def _live_row(machine: machines.Machine) -> dict:
-    runtime = runtimes.get(machine.runtime) if machine.runtime else None
-    known = runtime.machines() if runtime and runtime.can_reach_machines else "its runtime cannot reach other machines"
-    if isinstance(known, str):
-        return {**machine.to_dict(), "is_online": False, "problem": known}
-    row = next((row for row in known if row["ref"] == machine.ref), None)
-    if row is None:
-        return {**machine.to_dict(), "is_online": False, "problem": "not registered in the runtime any more"}
-    return {**machine.to_dict(), "is_online": row["is_online"], "problem": row["problem"]}
-
-
 # Answers
 
 def _texts(args) -> strings.Strings:
     return strings.Strings(strings.language(args.lang))
-
-
-def unknown_machine(name) -> Refusal:
-    return Refusal("unknown_machine", {"name": str(name)[:40], "machines": [machines.HERE, *machines.saved()]})
 
 
 def _refusal_answer(texts: strings.Strings, refusal: Refusal) -> dict:
@@ -273,7 +277,7 @@ def _step_answer(texts: strings.Strings, name: str, step: str, params: Optional[
 # Parser
 
 def register(commands_parser, common: argparse.ArgumentParser) -> None:
-    """Add machine add|list|check|remove to the CLI parser (common holds --lang and --brief)"""
+    """Add machine add|list|check|stop|remove to the CLI parser (common holds --lang and --brief)"""
     machine = commands_parser.add_parser("machine", help="other machines that may take work: connect, list, check, remove")
     commands = machine.add_subparsers(dest="machine_command", required=True, parser_class=type(machine))
 
@@ -301,6 +305,10 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     check = commands.add_parser("check", parents=[common], help="can this machine take work now")
     check.add_argument("name")
     check.set_defaults(handler=cmd_check)
+
+    stop = commands.add_parser("stop", parents=[common, run_option_parser()], help="ask the worker of a task on another machine to stop")
+    stop.add_argument("task_id")
+    stop.set_defaults(handler=cmd_stop)
 
     remove = commands.add_parser("remove", parents=[common], help="forget a machine (returns the call that also disconnects it)")
     remove.add_argument("name")

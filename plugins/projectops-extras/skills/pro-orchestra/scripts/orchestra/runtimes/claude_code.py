@@ -49,15 +49,16 @@ class ClaudeCodeRuntime:
         return model
 
     def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
-                   brief_path: str = "", provider: str = "") -> dict:
+                   brief_path: str = "", provider: str = "", effort: Optional[str] = None) -> dict:
         # The Agent tool takes no account, folder or environment: the brief carries run id and role
         note = None
         if settings.get(PERMISSIONS_SETTING) == PERMISSIONS_BYPASS:
             note = ("a sub-agent runs with this session's permission mode: if this session asks for approval, "
                     "start the lead with --dangerously-skip-permissions or use a runtime that opens its own session")
+        effort_input = {"effort": effort} if effort else {}
         return tool_call(AGENT_TOOL_NAME, {
             "description": title[:DESCRIPTION_MAX_CHARACTERS], "prompt": brief, "model": model,
-            "run_in_background": True, "subagent_type": AGENT_SUBAGENT_TYPE}, note=note)
+            "run_in_background": True, "subagent_type": AGENT_SUBAGENT_TYPE, **effort_input}, note=note)
 
     def handoff_call(self, brief_path: str, worker_ref: str, title: str) -> Optional[dict]:
         return None

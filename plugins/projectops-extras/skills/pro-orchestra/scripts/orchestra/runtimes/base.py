@@ -74,9 +74,10 @@ class Runtime(Protocol):
         """The model name this runtime's calls take: the short name (opus, sonnet), or the one config maps it to"""
 
     def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
-                   brief_path: str = "", provider: str = "", machine: Optional[MachineTarget] = None) -> dict:
+                   brief_path: str = "", provider: str = "", machine: Optional[MachineTarget] = None,
+                   effort: Optional[str] = None) -> dict:
         """Tool call that starts a worker: profile is agent_name_for's answer, model model_name_for's, settings runtimes.<name>
-        With a machine, profile and model are that machine's own names
+        With a machine, profile and model are that machine's own names; effort: thinking effort id (None: the runtime's default)
         """
 
     def handoff_call(self, brief_path: str, worker_ref: str, title: str) -> Optional[dict]:

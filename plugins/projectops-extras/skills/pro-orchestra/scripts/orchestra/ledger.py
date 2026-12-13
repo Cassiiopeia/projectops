@@ -10,33 +10,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Collection, Iterator, Optional, Sequence, Union
 
-from . import checkpoints, metrics, roster, store
+from . import checkpoints, groups, metrics, roster, store
 from .defaults import DEFAULTS
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes, is_within_minutes, lease_end_text, now_text
 from .refusal import Refusal
 from .scopes import is_valid_scope, scopes_overlap
+from .statuses import (ACTIVE_STATUSES, ATTEMPT_COUNTED_STATUSES, CLAIMABLE_STATUSES, FAILABLE_STATUSES, INTERRUPTIBLE_STATUSES,
+                       STATUS_CANCELLED, STATUS_CLAIMED, STATUS_FAILED, STATUS_INTERRUPTED, STATUS_REPORTED, STATUS_RUNNING, STATUS_TODO,
+                       STATUS_VERIFIED)
 
 # A task is a plain dict (the ledger.json record); a request the ledger declines is a Refusal
 Task = dict
-
-STATUS_TODO = "todo"
-STATUS_CLAIMED = "claimed"
-STATUS_RUNNING = "running"
-STATUS_REPORTED = "reported"
-STATUS_VERIFIED = "verified"
-STATUS_FAILED = "failed"
-STATUS_INTERRUPTED = "interrupted"
-STATUS_CANCELLED = "cancelled"
-# A worker holds the task: its files count as in use and its lease can expire
-ACTIVE_STATUSES = (STATUS_CLAIMED, STATUS_RUNNING)
-# A worker can take these over (failed only while retries remain)
-CLAIMABLE_STATUSES = (STATUS_TODO, STATUS_INTERRUPTED, STATUS_FAILED)
-# A failed or lost task counts its attempts against the retry cap (a lost worker is lost for good: no endless re-dispatch)
-ATTEMPT_COUNTED_STATUSES = (STATUS_FAILED, STATUS_INTERRUPTED)
-# Failing is possible while the work is held, and after a report the lead rejects
-FAILABLE_STATUSES = (STATUS_CLAIMED, STATUS_RUNNING, STATUS_REPORTED)
-# Interrupting also covers finished work sent back (a merge conflict after verify)
-INTERRUPTIBLE_STATUSES = (STATUS_CLAIMED, STATUS_RUNNING, STATUS_REPORTED, STATUS_VERIFIED)
 
 # fail > what to do next
 ACTION_RETRY_SAME = "retry_same"
@@ -45,6 +29,11 @@ ACTION_STOP_AND_ASK = "stop_and_ask"
 
 # resume record keys (a worker continues from these instead of restarting)
 RESUME_KEYS = ("transcript", "worktree", "diff_ref", "checkpoint")
+# Optional task keys that say where and on what a worker runs: machine (absent: this computer), commit (a worker on a fresh clone
+# of it), branch (it may push there), checks ({name, command}), order (text beyond the title)
+WORK_KEYS = ("machine", "commit", "branch", "checks", "order")
+# Keys of one attempt, gone when a worker takes the task: bad replies so far, when its machine stopped answering
+ATTEMPT_KEYS = ("bad_replies", "unreachable_since")
 # claim returns this extra key (not stored) when the checkpoint folder could not be created; the claim itself still stands
 CHECKPOINT_PROBLEM_KEY = "checkpoint_problem"
 # Task ids are t1, t2, ...; the number never repeats
@@ -74,8 +63,24 @@ DEFAULT_RETRY_POLICY = RetryPolicy()
 # Changing tasks
 
 def add(run: Path, title: str, kind: str, scope: Sequence[str], depends_on: Sequence[str] = (),
-        valid_kinds: Optional[Collection[str]] = None) -> Union[Task, Refusal]:
-    """New todo task with the next id (t1, t2, ...): check title, kind, scope > check dependencies > append"""
+        valid_kinds: Optional[Collection[str]] = None, work: Optional[dict] = None) -> Union[Task, Refusal]:
+    """New todo task with the next id (t1, t2, ...): check title, kind, scope > check dependencies > append
+    work: where and on what it runs when that is not simply here (WORK_KEYS), kept on the task as given
+    """
+    added = _add_tasks(run, title, kind, scope, depends_on, valid_kinds, [work or {}])
+    return added if isinstance(added, Refusal) else added[0]
+
+
+def add_group(run: Path, title: str, kind: str, scope: Sequence[str], depends_on: Sequence[str],
+              valid_kinds: Optional[Collection[str]], work: dict, machine_names: Sequence[Optional[str]],
+              missing_platforms: Sequence[str]) -> Union[list, Refusal]:
+    """The same task once per machine (None: this computer) under one new group id; all are added or none"""
+    works = [{**work, **({"machine": name} if name else {})} for name in machine_names]
+    return _add_tasks(run, title, kind, scope, depends_on, valid_kinds, works, {"missing_platforms": list(missing_platforms)})
+
+
+def _add_tasks(run: Path, title: str, kind: str, scope: Sequence[str], depends_on: Sequence[str],
+               valid_kinds: Optional[Collection[str]], works: list, group: Optional[dict] = None) -> Union[list, Refusal]:
     kinds = DEFAULTS["kinds"] if valid_kinds is None else valid_kinds
     if not isinstance(title, str) or not title.strip():
         return Refusal("bad_title")
@@ -87,20 +92,23 @@ def add(run: Path, title: str, kind: str, scope: Sequence[str], depends_on: Sequ
         return Refusal("bad_dependencies")
     wanted_dependencies = list(dict.fromkeys(depends_on))
 
-    def append_task(tasks: list) -> Union[Task, Refusal]:
+    def append_tasks(tasks: list) -> Union[list, Refusal]:
         closed_refusal = run_closed_refusal(run)
         if closed_refusal:
             return closed_refusal
-        known_ids = {task.get("id") for task in tasks}
-        missing = [dependency for dependency in wanted_dependencies if dependency not in known_ids]
+        missing = [dependency for dependency in wanted_dependencies if not groups.is_known_dependency(dependency, tasks)]
         if missing:
             return Refusal("unknown_dependency", {"missing": missing})
-        task = _new_task(_next_task_id(tasks), title.strip(), kind, [entry.strip() for entry in scope],
-                         wanted_dependencies)
-        tasks.append(task)
-        return copy.deepcopy(task)
+        group_fields = {"group": {"id": groups.next_group_id(tasks), **group}} if group is not None else {}
+        added = []
+        for work in works:
+            task = _new_task(_next_task_id(tasks), title.strip(), kind, [entry.strip() for entry in scope], wanted_dependencies)
+            task.update({**{key: work[key] for key in WORK_KEYS if work.get(key)}, **group_fields})
+            tasks.append(task)
+            added.append(copy.deepcopy(task))
+        return added
 
-    return _change_tasks(run, append_task)
+    return _change_tasks(run, append_tasks)
 
 
 def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[str], profile: Optional[str],
@@ -132,6 +140,7 @@ def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[s
         task.update({"status": STATUS_CLAIMED, "owner_role": role, "agent_id": agent_id, "runtime": runtime,
                      "profile": profile, "model": model, "lease_until": lease_end_text(lease_minutes),
                      "dispatched_at": None})
+        _forget_attempt(task)
         task["metrics"] = {"started": now_text(), "ended": None}
         # Folder for the worker's partial results (a taken-over task keeps what the lost worker saved);
         # a folder that cannot be made does not undo the claim: the returned task carries CHECKPOINT_PROBLEM_KEY
@@ -167,8 +176,9 @@ def heartbeat(run: Path, task_id: str, lease_minutes: float,
 
 
 def report(run: Path, task_id: str, summary: str, paths: Sequence[str],
-           agent_id: Optional[str] = None) -> Union[Task, Refusal]:
+           agent_id: Optional[str] = None, reply: Optional[dict] = None) -> Union[Task, Refusal]:
     """Worker hands in the result: active > reported with summary and file paths, lease released
+    reply: the checked reply block of a worker that works on a fixed commit; such a task is not reported without one
     Earlier failure reasons stay in result.failures; agent_id, when given, must be the agent that holds the task
     """
     def hand_in(task: Task, tasks: list) -> Optional[Refusal]:
@@ -176,8 +186,13 @@ def report(run: Path, task_id: str, summary: str, paths: Sequence[str],
             return _wrong_status_refusal("not_active", task)
         if _is_other_agent(task, agent_id):
             return _not_owner_refusal(task, agent_id)
+        if task.get("commit") and reply is None:
+            return Refusal("reply_required", {"task_id": task["id"]})
+        _forget_attempt(task)
         task.update({"status": STATUS_REPORTED, "lease_until": None,
                      "result": {"summary": summary, "paths": list(paths), "failures": _failures_of(task)}})
+        if reply is not None:
+            task["result"]["reply"] = reply
         task["metrics"]["ended"] = now_text()
         return None
 
@@ -186,11 +201,33 @@ def report(run: Path, task_id: str, summary: str, paths: Sequence[str],
     return outcome
 
 
+def count_bad_reply(run: Path, task_id: str) -> int:
+    """One more unusable reply of the worker that holds the task; how many that makes (0: no such task)"""
+    def count(task: Task, tasks: list) -> None:
+        task["bad_replies"] = task.get("bad_replies", 0) + 1
+
+    outcome = _change_one_task(run, task_id, count)
+    return 0 if isinstance(outcome, Refusal) else outcome["bad_replies"]
+
+
+def mark_unreachable(run: Path, task_id: str) -> Union[Task, Refusal]:
+    """The machine of the task's worker does not answer: the task stays held, only the time is noted (an attempt is not counted)"""
+    def mark(task: Task, tasks: list) -> Optional[Refusal]:
+        if not _is_lease_expired(task):
+            return _lease_not_expired_refusal(task)
+        task.setdefault("unreachable_since", now_text())
+        return None
+
+    return _change_one_task(run, task_id, mark)
+
+
 def verify(run: Path, task_id: str) -> Union[Task, Refusal]:
-    """Lead accepts a reported task: reported > verified (its dependants become ready)"""
+    """Lead accepts a reported task: reported > verified (its dependants become ready); a blocked worker did no job to accept"""
     def accept(task: Task, tasks: list) -> Optional[Refusal]:
         if task["status"] != STATUS_REPORTED:
             return _wrong_status_refusal("not_reported", task)
+        if groups.is_blocked(task):
+            return Refusal("blocked_reply", {"task_id": task["id"]})
         task["status"] = STATUS_VERIFIED
         return None
 
@@ -260,6 +297,7 @@ def extend_expired_lease(run: Path, task_id: str, lease_minutes: float) -> Union
     def renew(task: Task, tasks: list) -> Optional[Refusal]:
         if not _is_lease_expired(task):
             return _lease_not_expired_refusal(task)
+        task.pop("unreachable_since", None)
         task["lease_until"] = lease_end_text(lease_minutes)
         return None
 
@@ -392,16 +430,27 @@ def _claim_status_refusal(task: Task, retry_policy: RetryPolicy) -> Optional[Ref
 
 
 def _pending_dependency_refusal(task: Task, tasks: list) -> Optional[Refusal]:
-    status_by_id = {other["id"]: other["status"] for other in tasks}
-    pending = [dependency for dependency in task["depends_on"] if status_by_id.get(dependency) != STATUS_VERIFIED]
+    pending = [dependency for dependency in task["depends_on"] if not groups.is_dependency_met(dependency, tasks)]
     return Refusal("dependencies_pending", {"task_id": task["id"], "pending": pending}) if pending else None
 
 
 def _scope_overlap_refusal(task: Task, tasks: list) -> Optional[Refusal]:
+    """Two held tasks must not change the same files, on whatever machine; a task that only reads a fixed commit is in nobody's way"""
+    if _is_read_only(task):
+        return None
     conflicts = [other["id"] for other in tasks
-                 if other["id"] != task["id"] and other["status"] in ACTIVE_STATUSES
+                 if other["id"] != task["id"] and other["status"] in ACTIVE_STATUSES and not _is_read_only(other)
                  and scopes_overlap(task["scope"], other["scope"])]
     return Refusal("scope_overlap", {"task_id": task["id"], "conflicts": conflicts}) if conflicts else None
+
+
+def _is_read_only(task: Task) -> bool:
+    return bool(task.get("commit")) and not task.get("branch")
+
+
+def _forget_attempt(task: Task) -> None:
+    for key in ATTEMPT_KEYS:
+        task.pop(key, None)
 
 
 def _dispatch_refusal(task: Task, tasks: list, retry_policy: RetryPolicy) -> Optional[Refusal]:

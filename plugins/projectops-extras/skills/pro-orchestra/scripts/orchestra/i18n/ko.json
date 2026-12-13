@@ -37,7 +37,8 @@
       "retry_same": "작업 {task_id}가 실패했습니다 ({attempts}회째). 같은 모델로 다시 시도하세요.",
       "retry_other_model": "작업 {task_id}가 실패했습니다 ({attempts}회째). 다른 모델로 다시 시도하세요.",
       "stop_and_ask": "작업 {task_id}가 {attempts}번 실패했습니다. 멈추고 사용자에게 물으세요."
-    }
+    },
+    "not_cleaned_up": "{task_id} 작업자가 임시 폴더를 지웠다고 확인하지 않았습니다."
   },
   "roster": {
     "whois_role": "역할 {role}: {agent_id} ({runtime}, {profile}), 세션 {session_id}.",
@@ -60,7 +61,9 @@
     "started": "작업 {task_id} ({kind}): {profile}에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
     "started_on_lead_account": "작업 {task_id} ({kind}): 리드 계정에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
     "forbid_ignored": "forbid 설정을 일부 무시했습니다: {problem}.",
-    "handed_to_open_worker": "{task_id}({kind})를 열린 {runtime} 탭 {worker}에 넘깁니다. 그 탭의 계정과 모델을 그대로 씁니다. 지시서: {brief_path}"
+    "handed_to_open_worker": "{task_id}({kind})를 열린 {runtime} 탭 {worker}에 넘깁니다. 그 탭의 계정과 모델을 그대로 씁니다. 지시서: {brief_path}",
+    "started_on_machine": "작업 {task_id} ({kind}): {machine} 컴퓨터에서 {agent} 계정, {model} 모델로 작업자를 시작합니다. 지시서: {brief_path}.",
+    "other_machine_usage": "{machine} 컴퓨터의 {agent} 계정 사용량은 여기서 확인할 수 없습니다."
   },
   "message": {
     "ready": "{task_id}의 {kind} 메시지({sender} > {receiver})가 준비됐습니다. {runtime}로 보내려면 call을 실행하세요.",
@@ -99,7 +102,7 @@
     "plan": "임대가 만료된 에이전트가 {count}개 있습니다. 각 런타임에 아직 살아 있는지 물어보세요.",
     "plan_row": "- {agent_id} ({runtime}), 작업: {task_ids}",
     "no_runtime": "{agent_id}의 런타임이 기록되어 있지 않습니다. 직접 확인한 뒤 alive 또는 gone을 넘기세요.",
-    "applied": "정리 결과: 작업 {interrupted}개 중단, 에이전트 {renewed}개 임대 갱신, 고아 {adopted}개 입양, 고아 {stop_orphan}개 중지 대상, 고아 {kept_orphan}개 유지, 부모와 함께 종료 {ended_with_parent}개, {skipped}개 건너뜀.",
+    "applied": "정리 결과: 작업 {interrupted}개 중단, 에이전트 {renewed}개 임대 갱신, 고아 {adopted}개 입양, 고아 {stop_orphan}개 중지 대상, 고아 {kept_orphan}개 유지, 부모와 함께 종료 {ended_with_parent}개, {skipped}개 건너뜀, {unreachable}개 응답 없음.",
     "nothing_applied": "할 일이 없습니다. 넘겨받은 관찰 결과가 없고, 처리할 고아도 없습니다.",
     "orphan_kept_no_lead": "고아 {agent_id}는 사라진 부모 {parent} 아래에 남습니다. 입양할 리드가 이 실행에 없습니다.",
     "orphan_kept_cannot_move": "고아 {agent_id}는 사라진 부모 {parent} 아래에 남습니다. 리드 아래로 옮기지 못했습니다."
@@ -220,7 +223,25 @@
     "unknown_machine_ref": "{name} 컴퓨터가 더는 연결돼 있지 않습니다.",
     "machine_already_saved": "그 컴퓨터는 이미 {name} 이름으로 저장돼 있습니다.",
     "unknown_machine": "'{name}' 컴퓨터가 없습니다. 아는 이름: {machines}.",
-    "machine_in_use": "{name} 컴퓨터의 작업자가 아직 하고 있는 작업: {task_ids}."
+    "machine_in_use": "{name} 컴퓨터의 작업자가 아직 하고 있는 작업: {task_ids}.",
+    "machine_not_ready": "{name} 컴퓨터 설정이 덜 끝났습니다.",
+    "machine_offline": "{name} 컴퓨터가 지금 연결돼 있지 않습니다 ({problem}).",
+    "no_machine_worker": "작업 {task_id} ({status}): 다른 컴퓨터에서 일하는 작업자가 없습니다.",
+    "needs_machine": "{flags}: 다른 컴퓨터나 묶음 작업에만 쓸 수 있습니다.",
+    "no_git_remote": "이 저장소에는 원격 저장소가 없어서 다른 컴퓨터가 코드를 받을 수 없습니다.",
+    "unknown_commit": "커밋 {revision}: 여기에 없습니다.",
+    "commit_not_pushed": "커밋 {commit}: 아직 원격 저장소에 올라가지 않았습니다.",
+    "bad_branch": "'{branch}': 쓸 수 없는 브랜치 이름입니다.",
+    "protected_branch": "{branch}: 기본 브랜치라서 작업자가 올릴 수 없습니다.",
+    "branch_in_group": "묶음은 같은 커밋을 여러 컴퓨터에서 확인만 하고, 코드를 바꾸지 않습니다.",
+    "bad_check": "확인 항목 '{check}': 겹치지 않는 짧은 이름이 필요합니다.",
+    "no_checks": "묶음에는 확인 항목 이름이 필요합니다. 그래야 모든 컴퓨터가 같은 항목으로 답합니다.",
+    "bad_platforms": "platforms 설정에 쓸 수 있는 값: {platforms}.",
+    "unknown_group": "이 실행에 묶음 {group}은(는) 없습니다. 있는 묶음: {groups}.",
+    "bad_reply": "{task_id}의 답을 쓸 수 없습니다: {problem}.",
+    "reply_required": "{task_id} 작업자는 정해진 형식으로 답해야 하는데, 그 답이 없습니다.",
+    "no_reply_task": "작업 {task_id}: 작업자가 직접 보고하는 작업이라 답 파일이 필요 없습니다.",
+    "blocked_reply": "{task_id} 작업자가 막혀서 끝내지 못했습니다. 받아들일 결과가 없습니다."
   },
   "close": {
     "closed": "실행 {run_id}를 {closed_at}에 닫았습니다.",
@@ -269,6 +290,17 @@
       "online": "{name} 컴퓨터가 등록됐지만 응답하지 않습니다. 켜져 있고 인터넷에 연결돼 있는지, {app} 앱이 실행 중인지 확인해 주세요.",
       "details": "{name} 컴퓨터가 연결됐습니다. 아직 정할 것: {missing}.",
       "done": "{name} 컴퓨터 준비가 끝났습니다. 작업은 {agent} 계정의 {model} 모델로 합니다."
-    }
+    },
+    "stop": "{task_id}: {name} 컴퓨터의 작업자에게 멈추라고 요청합니다. 강제 종료가 아니라 요청입니다."
+  },
+  "group": {
+    "added": "묶음 {group} 추가 ({members}): {title}.",
+    "passed": "{group}: 컴퓨터 {count}대에서 모두 통과했습니다.",
+    "failed": "{group}: 모두 끝났고, 통과하지 못한 것이 있습니다.",
+    "incomplete": "{group}: 아직 다 끝나지 않아서 통과가 아닙니다.",
+    "not_comparable": "{group}: 컴퓨터마다 다른 커밋을 테스트해서 비교할 수 없습니다.",
+    "missing_platforms": "맡을 컴퓨터가 없는 운영체제: {platforms}.",
+    "silent": "아직 결과가 없는 컴퓨터: {machines}.",
+    "not_cleaned": "임시 폴더가 남아 있을 수 있는 컴퓨터: {machines}."
   }
 }

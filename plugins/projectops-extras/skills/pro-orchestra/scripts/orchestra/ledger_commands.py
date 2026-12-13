@@ -6,12 +6,14 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import ledger, roster, runtimes
+from . import group_commands, groups, ledger, replies, reply_dispatch, roster, runtimes
 from .leases import lease_end_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
 from .text_input import text_or_file
 
+# An unusable reply is asked for again until this many came from one worker
+BAD_REPLIES_BEFORE_FAIL = 2
 # fail > next step for each advice
 FAIL_NEXT_STEPS = {
     ledger.ACTION_RETRY_SAME: "start a new worker for the same task on the same model",
@@ -25,8 +27,11 @@ FAIL_NEXT_STEPS = {
 def cmd_add(args) -> dict:
     """New task from flags: title, kind, scope paths, dependencies"""
     def execute(context: RunContext) -> dict:
-        outcome = ledger.add(context.run, args.title, args.kind, args.scope or [], args.depends_on or [],
-                             valid_kinds=context.effective.get("kinds", {}))
+        outcome = group_commands.add_tasks(context, args)
+        if isinstance(outcome, list):
+            return _group_answer(context, outcome)
+        if not isinstance(outcome, Refusal) and reply_dispatch.is_reply_task(outcome):
+            return _task_answer(context, outcome, "ledger.added", "orchestra_cli.py dispatch {task_id}")
         return _task_answer(context, outcome, "ledger.added",
                             "orchestra_cli.py claim {task_id} --role <role> --agent-id <id> --runtime <runtime>")
 
@@ -39,6 +44,11 @@ def cmd_claim(args) -> dict:
         outcome = ledger.claim(context.run, args.task_id, args.role, args.agent_id, args.runtime, args.profile,
                                args.model, context.lease_minutes(args.lease_minutes), args.allow_overlap,
                                context.retry_policy(), args.session_id)
+        if not isinstance(outcome, Refusal) and reply_dispatch.is_reply_task(outcome):
+            outcome.pop(ledger.CHECKPOINT_PROBLEM_KEY, None)
+            return _task_answer(context, outcome, "ledger.claimed",
+                                "go on with other work until the runtime says the worker finished; then save its final reply to a file "
+                                "unchanged and run orchestra_cli.py report {task_id} --reply-file <file>")
         # The claim stands even when its checkpoint folder could not be made: that is a warning, not a refusal
         problem = outcome.pop(ledger.CHECKPOINT_PROBLEM_KEY, None) if isinstance(outcome, dict) else None
         answer = _task_answer(context, outcome, "ledger.claimed",
@@ -66,6 +76,8 @@ def cmd_heartbeat(args) -> dict:
 
 def cmd_report(args) -> dict:
     def execute(context: RunContext) -> dict:
+        if args.reply_file:
+            return _report_reply(context, args)
         summary = text_or_file(args.summary, args.summary_file)
         if isinstance(summary, Refusal):
             return refusal_answer(context, summary)
@@ -75,6 +87,52 @@ def cmd_report(args) -> dict:
                             "lead: review it, then orchestra_cli.py verify {task_id} (or fail {task_id} --reason <text>)")
 
     return in_run(args, execute)
+
+
+def _report_reply(context: RunContext, args) -> dict:
+    """The final reply of a worker that cannot write here > its checked block on the task; an unusable one is asked for once more"""
+    text = text_or_file(None, args.reply_file)
+    task = ledger.get_task(context.run, args.task_id)
+    refusal = next((found for found in (text, task) if isinstance(found, Refusal)), None)
+    if refusal is None and not reply_dispatch.is_reply_task(task):
+        refusal = Refusal("no_reply_task", {"task_id": task["id"]})
+    if refusal:
+        return refusal_answer(context, refusal)
+    reply = replies.parse(text, task)
+    if isinstance(reply, Refusal):
+        return _bad_reply_answer(context, task, reply)
+    outcome = ledger.report(context.run, args.task_id, replies.summary_of(reply), args.path or [], args.agent_id, reply)
+    _end_idle_agent_lease(context, outcome)
+    answer = _task_answer(context, outcome, "ledger.reported", _next_after_reply(task, reply))
+    if not isinstance(outcome, Refusal):
+        answer["outcome"] = reply["outcome"]
+        if not reply["cleaned_up"]:
+            answer["warnings"] = [context.texts.text("ledger.not_cleaned_up", task_id=args.task_id)]
+    return answer
+
+
+def _bad_reply_answer(context: RunContext, task: dict, refusal: Refusal) -> dict:
+    answer = refusal_answer(context, refusal)
+    if task["status"] not in ledger.ACTIVE_STATUSES:
+        return answer
+    problem = refusal.details["problem"]
+    if ledger.count_bad_reply(context.run, task["id"]) < BAD_REPLIES_BEFORE_FAIL:
+        answer["next"] = (f"ask that worker once for the block: orchestra_cli.py send --from lead --to {task['owner_role']} --kind order --task {task['id']} "
+                          f"--text-file <file that says: {problem}; send only the JSON block again>, then report the new reply")
+    else:
+        answer["next"] = f"the worker could not give a usable block twice: orchestra_cli.py fail {task['id']} --reason-file <file> with that problem"
+    return answer
+
+
+def _next_after_reply(task: dict, reply: dict) -> str:
+    if reply["outcome"] == replies.OUTCOME_BLOCKED:
+        return ("the worker could not do the job: solve what not_done and checks name (or ask the user), then orchestra_cli.py fail {task_id} "
+                "--reason-file <file> and dispatch it again, here or on a machine that can")
+    group_id = groups.group_id_of(task)
+    following = f"; after the last one orchestra_cli.py compare {group_id}" if group_id else ""
+    if task.get("branch"):
+        return "git fetch, review the pushed commit (result.reply), then orchestra_cli.py verify {task_id} or fail it" + following
+    return "check the findings in the code, then orchestra_cli.py verify {task_id} (the job is done also when outcome is failed)" + following
 
 
 def cmd_verify(args) -> dict:
@@ -104,6 +162,24 @@ def cmd_fail(args) -> dict:
                 "next": FAIL_NEXT_STEPS[action]}
 
     return in_run(args, execute)
+
+
+# Groups
+
+def _group_answer(context: RunContext, tasks: list) -> dict:
+    """The tasks of a new group, one per machine"""
+    group_id = groups.group_id_of(tasks[0])
+    missing = tasks[0]["group"]["missing_platforms"]
+    rows = [{"id": task["id"], "machine": groups.machine_name(task), "status": task["status"]} for task in tasks]
+    answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "group": group_id,
+              "commit": tasks[0]["commit"], "members": rows, "missing_platforms": missing,
+              "summary": context.texts.text("group.added", group=group_id, title=tasks[0]["title"],
+                                            members=", ".join(f"{row['id']} {row['machine']}" for row in rows)),
+              "next": f"orchestra_cli.py dispatch {' / dispatch '.join(row['id'] for row in rows)}, make every call before you wait, "
+                      f"then orchestra_cli.py compare {group_id}"}
+    if missing:
+        answer["warnings"] = [context.texts.text("group.missing_platforms", platforms=", ".join(missing))]
+    return answer
 
 
 # Agent lease
@@ -150,7 +226,9 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     add.add_argument("--kind", required=True, help="task kind (decides the model tier), e.g. implement, design, review")
     add.add_argument("--scope", action="append",
                      help="path or folder the task touches, inside the repo (repeat for several; . is the whole repo)")
-    add.add_argument("--depends-on", action="append", help="task id that must be verified first (repeat for several)")
+    add.add_argument("--depends-on", action="append", help="task id that must be verified first, g1 (the group passed) "
+                                                             "or g1:finished (every machine answered); repeat for several")
+    group_commands.add_work_options(add)
     add.set_defaults(handler=cmd_add)
 
     claim = commands_parser.add_parser("claim", parents=[common, run_option], help="take a task as a worker")
@@ -178,6 +256,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     summary_source = report.add_mutually_exclusive_group(required=True)
     summary_source.add_argument("--summary", help="up to 10 lines on what was done (shell characters in it run: prefer --summary-file)")
     summary_source.add_argument("--summary-file", help="file holding the summary text (up to 10 lines)")
+    summary_source.add_argument("--reply-file", help="file holding the final reply of a worker on another machine or in a group, unchanged")
     report.add_argument("--path", action="append", help="file the result is in (repeat for several)")
     report.set_defaults(handler=cmd_report)
 

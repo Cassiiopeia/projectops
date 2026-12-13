@@ -282,7 +282,8 @@ def _parse_tier_model(tier: str, text) -> Optional[TierModel]:
 
 # Gates
 
-def gates(run: Path, effective: Effective, kind: str, except_task_id: Optional[str] = None) -> list:
+def gates(run: Path, effective: Effective, kind: str, except_task_id: Optional[str] = None,
+          is_on_other_machine: bool = False) -> list:
     """Why a worker of this kind must not start now: lead_handover, memory_low, review_backlog, max_workers (empty = go ahead)
     except_task_id: a task being dispatched again does not count as a worker that is still starting up
     """
@@ -290,7 +291,8 @@ def gates(run: Path, effective: Effective, kind: str, except_task_id: Optional[s
     reasons = []
     if lead_state.read_state(run):
         reasons.append(GATE_LEAD_HANDOVER)
-    if _is_memory_low(effective, kind):
+    # The worker uses the other machine's memory
+    if not is_on_other_machine and _is_memory_low(effective, kind):
         reasons.append(GATE_MEMORY_LOW)
     if _is_review_backlog_full(effective, task_counts):
         reasons.append(GATE_REVIEW_BACKLOG)

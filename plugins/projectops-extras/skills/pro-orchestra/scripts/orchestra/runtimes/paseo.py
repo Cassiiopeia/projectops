@@ -69,18 +69,22 @@ class PaseoRuntime:
         return mapped if isinstance(mapped, str) and mapped else model
 
     def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
-                   brief_path: str = "", provider: str = "", machine: Optional[MachineTarget] = None) -> dict:
+                   brief_path: str = "", provider: str = "", machine: Optional[MachineTarget] = None,
+                   effort: Optional[str] = None) -> dict:
         # create_agent has no folder or environment: the agent starts in the lead's workspace, and the labels carry the run
         tool_input = {"title": title[:TITLE_MAX_CHARACTERS], "provider": f"{profile}/{model}", "initialPrompt": brief,
                       "labels": dict(env)}
         if machine is not None:
-            return _spawn_on_machine(tool_input, machine, settings, provider)
+            return _spawn_on_machine(tool_input, machine, settings, provider, effort)
         # runtimes.paseo.mode wins; else the bypass mode of the provider; else Paseo's agent default applies
         mode = settings.get("mode")
         if not (isinstance(mode, str) and mode):
             mode = _bypass_mode(settings, provider)
-        if isinstance(mode, str) and mode:
-            tool_input["settings"] = {"modeId": mode}
+        session_settings = {"modeId": mode} if isinstance(mode, str) and mode else {}
+        if effort:
+            session_settings["thinkingOptionId"] = effort
+        if session_settings:
+            tool_input["settings"] = session_settings
         return tool_call(CREATE_TOOL_NAME, tool_input,
                          note=f"provider is {profile}/{model}: if Paseo does not accept that model name, "
                               f"resolve the exact id with list_models and use it in provider")
@@ -157,11 +161,12 @@ def _bypass_mode(settings: dict, provider: str) -> Optional[str]:
     return BYPASS_MODE_BY_PROVIDER.get(provider) if settings.get(PERMISSIONS_SETTING) == PERMISSIONS_BYPASS else None
 
 
-def _spawn_on_machine(tool_input: dict, machine: MachineTarget, user_settings: dict, provider: str) -> dict:
+def _spawn_on_machine(tool_input: dict, machine: MachineTarget, user_settings: dict, provider: str,
+                      effort: Optional[str]) -> dict:
     """create_agent on the other machine: its own agent name, a workspace it has, a mode that is set (no default is inherited)"""
     settings = {"modeId": machine.mode or _bypass_mode(user_settings, provider) or MACHINE_WORKER_MODE}
-    if machine.effort:
-        settings["thinkingOptionId"] = machine.effort
+    if machine.effort or effort:
+        settings["thinkingOptionId"] = machine.effort or effort
     remote_input = {**tool_input, "settings": settings, "notifyOnFinish": True}
     if machine.start:
         remote_input["workspaceId"] = machine.start

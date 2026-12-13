@@ -29,10 +29,12 @@ FAILURES_SHOWN = 2
 BRIEF_VALUE_MAX_CHARACTERS = 300
 NO_FORBIDDEN_COMMANDS_TEXT = "none set by the project"
 # Holds whether or not the worker is asked for permission: with workers.permissions=bypass nothing else stops these
-SAFETY_LINE = ("13. No permission prompt may stop you, so hold these yourself: no force push, reset --hard, checkout . or "
+# Body shared with the brief of a worker on another machine (reply_brief.py)
+SAFETY_TEXT = ("No permission prompt may stop you, so hold these yourself: no force push, reset --hard, checkout . or "
                "git clean; delete only what your task created; never print or send secrets or personal data; publish, "
                "message, release or buy nothing the order does not ask for; never close a browser or process you did not "
                "start; when unsure, report and stop.")
+SAFETY_LINE = f"13. {SAFETY_TEXT}"
 # A worker in its own agent session reads its ids from the environment: the runtime's agent id variable, the session id
 OWN_SESSION_ID_REFERENCE = runtimes.session_id_reference()
 # Roster kind of the worker when it records its worktree (agent register --kind): own session or in-process sub-agent
@@ -183,11 +185,17 @@ def _order_lines(task: dict) -> list:
              f"Kind: {task['kind']}. Scope: {', '.join(one_line(entry) for entry in task['scope'])}."]
     if task.get("depends_on"):
         lines.append(f"Already verified: {', '.join(one_line(entry) for entry in task['depends_on'])}.")
+    if task.get("order"):
+        lines += ["", task["order"], ""]
     lines += _resume_lines(task.get("resume"))
+    return lines + failure_lines(task)
+
+
+def failure_lines(task: dict) -> list:
+    """The newest failure reasons of earlier attempts, for a worker that tries again"""
     failures = ((task.get("result") or {}).get("failures") or [])[-FAILURES_SHOWN:]
-    lines += [f"Earlier attempt failed ({one_line(failure.get('time'))}): {one_line(failure.get('reason'))}"
-              for failure in failures if isinstance(failure, dict)]
-    return lines
+    return [f"Earlier attempt failed ({one_line(failure.get('time'))}): {one_line(failure.get('reason'))}"
+            for failure in failures if isinstance(failure, dict)]
 
 
 def _resume_lines(resume) -> list:
