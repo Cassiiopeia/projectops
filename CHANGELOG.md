@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.137.0  
-**Last updated:** 2026-12-13T13:19:20Z  
+**Current version:** 4.137.1  
+**Last updated:** 2026-12-13T13:56:36Z  
+
+---
+
+## [4.137.1] - 2026-12-13
+
+**PR:** #1431  
+
+**Bug fixes**
+- LinkedIn skill: posts, replies, photo and entry lists match the current site
 
 ---
 

@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-13T13:19:20Z",
-    "currentVersion": "4.137.0",
+    "lastUpdated": "2026-12-13T13:56:36Z",
+    "currentVersion": "4.137.1",
     "projectType": "basic",
-    "totalReleases": 477,
+    "totalReleases": 478,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.137.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-13",
+      "pr_number": 1431,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * LinkedIn skill: posts, replies, photo and entry lists match the current site",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "LinkedIn skill: posts, replies, photo and entry lists match the current site"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.137.0",
       "project_type": "basic",
