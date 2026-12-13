@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile | Fixture Network</title>
+<style>
+body{font:14px system-ui;margin:0;background:#f4f2ee}
+header{background:#fff;padding:10px 24px;border-bottom:1px solid #ddd}
+main{max-width:720px;margin:16px auto}
+section{background:#fff;border:1px solid #ddd;border-radius:8px;padding:16px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;border-top:1px solid #eee;padding:8px 0}
+.title{font-weight:600;white-space:pre-wrap}
+.icon{border:0;background:none;font-size:18px;cursor:pointer}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;justify-content:center;align-items:flex-start;overflow:auto}
+.modal{background:#fff;width:560px;margin:24px;border-radius:8px;padding:20px;max-height:80vh;overflow:auto}
+label,.label{display:block;margin-top:12px;font-weight:600}
+input[type=text],textarea{width:100%;box-sizing:border-box;padding:6px}
+.dd{padding:6px 12px;border:1px solid #888;background:#fff;min-width:130px;text-align:left}
+.menu{position:fixed;background:#fff;border:1px solid #888;max-height:180px;overflow:auto;margin:0;padding:0;list-style:none;z-index:9;min-width:130px}
+.menu li{padding:6px 12px;cursor:pointer}
+.menu li:hover{background:#eef}
+.toast{position:fixed;bottom:20px;left:20px;background:#222;color:#fff;padding:10px 16px;border-radius:6px}
+.foot{display:flex;justify-content:space-between;margin-top:20px}
+.primary{background:#0a66c2;color:#fff;border:0;border-radius:16px;padding:8px 20px}
+.primary[disabled]{background:#bbb}
+.thumb{max-width:120px;display:block;margin-top:8px}
+</style>
+</head>
+<body>
+<header><b>Fixture Network</b></header>
+<main id="app"></main>
+<div id="layer"></div>
+<script>
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const app=document.getElementById('app'), layer=document.getElementById('layer');
+let awards=[];
+const rid=()=>'ember'+Math.floor(Math.random()*90000+10000);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const el=(tag,attrs={},...kids)=>{const n=document.createElement(tag);n.id=rid();
+  for(const [k,v] of Object.entries(attrs)){if(k.startsWith('on'))n[k]=v;else if(v!==false&&v!=null)n.setAttribute(k,v===true?'':v);}
+  n.append(...kids.filter(k=>k!=null));return n;};
+async function load(){awards=(await (await fetch('/api/awards')).json()).awards;}
+const when=a=>[a.month?MONTHS[a.month-1].slice(0,3):'',a.year||''].join(' ').trim();
+function row(a,editable){return el('div',{class:'row'},
+  el('div',{},el('div',{class:'title'},a.title),el('div',{},a.issuer+' · '+when(a))),
+  editable?el('button',{class:'icon','aria-label':'Edit award',onclick:()=>openForm(a)},'✎'):null);}
+async function profile(){
+  app.replaceChildren(el('section',{},el('h2',{},'Sam Fixture'),el('p',{},'Student developer')),
+    el('section',{},el('h3',{},'About'),el('p',{},'This is a test profile. Nothing here is real.')));
+  const box=el('section',{},el('h3',{},'Honors & awards'),el('p',{},'Loading…'));app.append(box);
+  await wait(1100);await load();
+  box.replaceChildren(el('h3',{},'Honors & awards'),...awards.slice(0,2).map(a=>row(a,false)),
+    el('a',{href:'#awards'},'Show all '+awards.length+' awards →'));}
+async function list(){
+  app.replaceChildren(el('section',{},el('p',{},'Loading…')));
+  await wait(800);await load();
+  app.replaceChildren(el('section',{},el('div',{class:'row'},
+    el('div',{},el('a',{href:'#'},'← Back'),el('h2',{},'Honors & awards')),
+    el('button',{class:'icon','aria-label':'Add award',onclick:()=>openForm(null)},'+')),
+    ...awards.map(a=>row(a,true))));}
+function dropdown(name,options,value){
+  let current=value, menu=null;
+  const show=()=>{const o=options.find(x=>x[0]===current);btn.textContent=(o?o[1]:name)+' ▾';};
+  const close=()=>{menu&&menu.remove();menu=null;btn.setAttribute('aria-expanded','false');};
+  const btn=el('button',{type:'button',class:'dd','aria-haspopup':'listbox','aria-expanded':'false',onclick:async()=>{
+    if(menu)return close();btn.setAttribute('aria-expanded','true');
+    const r=btn.getBoundingClientRect();
+    menu=el('ul',{class:'menu',role:'listbox','aria-label':name,style:`left:${r.left}px;top:${r.bottom}px`});
+    layer.append(menu);await wait(250);
+    if(menu)menu.append(...options.map(([v,t])=>el('li',{role:'option',onclick:()=>{current=v;show();close();}},t)));
+  }});
+  show();return {node:btn,get:()=>current,close};}
+function openForm(award){
+  const data=award?{...award}:{title:'',issuer:'',month:null,year:null,description:'',media:null};
+  let dirty=false, busy=false;
+  const mark=()=>dirty=true;
+  const overlay=el('div',{class:'overlay'});
+  const title=el('input',{type:'text',maxlength:'120',oninput:mark});title.value=data.title;
+  const issuer=el('input',{type:'text',oninput:mark});issuer.value=data.issuer;
+  const desc=el('textarea',{rows:'6',maxlength:'2000',oninput:()=>{mark();count.textContent=desc.value.length+'/2000';}});
+  desc.value=data.description;const count=el('small',{},desc.value.length+'/2000');
+  const month=dropdown('Month',MONTHS.map((m,i)=>[i+1,m]),data.month);
+  const year=dropdown('Year',Array.from({length:60},(_,i)=>[2030-i,String(2030-i)]),data.year);
+  const media=el('div',{});const error=el('p',{style:'color:#b00'});
+  const save=el('button',{class:'primary',onclick:async()=>{
+    const body={id:data.id||null,title:title.value,issuer:issuer.value,month:month.get(),year:year.get(),
+      description:desc.value,media:data.media};
+    if(!body.title.trim()||!body.issuer.trim()){error.textContent='Title and Issuer are required.';
+      fetch('/api/event',{method:'POST',body:'validation_error'});return;}
+    save.disabled=true;save.textContent='Saving…';
+    await fetch('/api/awards',{method:'POST',body:JSON.stringify(body)});await wait(1200);
+    done('Award saved');}},'Save');
+  function done(text){month.close();year.close();overlay.remove();
+    const t=el('div',{class:'toast',role:'status'},text);layer.append(t);setTimeout(()=>t.remove(),2500);
+    location.hash==='#awards'?list():location.hash='#awards';}
+  function drawMedia(){
+    if(data.media){media.replaceChildren(el('img',{class:'thumb',src:data.media.dataUrl,alt:data.media.name}),
+      el('div',{},data.media.name),el('button',{type:'button',onclick:()=>{data.media=null;mark();drawMedia();}},'Remove media'));return;}
+    const add=el('button',{type:'button',onclick:async()=>{
+      await wait(400);
+      const file=el('input',{type:'file',accept:'image/*',style:'display:none',onchange:async()=>{
+        const f=file.files[0];if(!f)return;busy=true;save.disabled=true;media.replaceChildren(el('p',{},'Uploading…'));
+        const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f);});
+        await wait(1500);data.media={name:f.name,dataUrl:url};busy=false;save.disabled=false;mark();drawMedia();}});
+      media.replaceChildren(el('button',{type:'button',onclick:()=>file.click()},'Upload a photo'),
+        el('button',{type:'button',onclick:drawMedia},'Cancel upload'),file);}},'+ Add media');
+    media.replaceChildren(add);}
+  drawMedia();
+  const close=()=>{if(busy)return;if(dirty&&!window.confirmDiscard){
+      const ask=el('div',{class:'overlay'},el('div',{class:'modal'},el('p',{},'Discard changes?'),
+        el('button',{onclick:()=>{ask.remove();month.close();year.close();overlay.remove();}},'Discard'),
+        el('button',{onclick:()=>ask.remove()},'Keep editing')));layer.append(ask);return;}
+    month.close();year.close();overlay.remove();};
+  overlay.append(el('div',{class:'modal',role:'dialog','aria-label':award?'Edit award':'Add award'},
+    el('button',{class:'icon','aria-label':'Dismiss',style:'float:right',onclick:close},'✕'),
+    el('h2',{},award?'Edit award':'Add award'),
+    el('label',{},'Title*'),title,el('label',{},'Issuer*'),issuer,
+    el('div',{class:'label'},'Issue date'),month.node,' ',year.node,
+    el('label',{},'Description'),desc,count,
+    el('div',{class:'label'},'Media'),media,
+    award?el('p',{},'Record code: '+award.code):null,error,
+    el('div',{class:'foot'},award?el('button',{onclick:async()=>{
+      await fetch('/api/delete',{method:'POST',body:award.id});done('Award deleted');}},'Delete award'):el('span'),save)));
+  layer.append(overlay);}
+const route=()=>location.hash==='#awards'?list():profile();
+addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>
