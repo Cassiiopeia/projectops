@@ -218,7 +218,7 @@
     "bad_machine_value": "{flag} 값에 쓸 수 없는 글자가 있습니다.",
     "machines_unreadable": "{runtime}에서 컴퓨터 목록을 읽지 못했습니다: {problem}.",
     "runtime_cannot_reach": "{runtime}: 다른 컴퓨터에 일을 맡길 수 없습니다.",
-    "no_pairing_link": "{source}에 연결 링크가 없습니다.",
+    "no_pairing_link": "연결 링크를 찾지 못했습니다 (읽은 곳: {source}). 링크 전체를 다시 복사해 주세요.",
     "no_clipboard": "이 컴퓨터의 클립보드를 읽을 수 없습니다. 링크를 이 컴퓨터의 터미널에 직접 붙여 넣어야 합니다.",
     "own_pairing_link": "그 연결 링크는 다른 컴퓨터가 아니라 이 컴퓨터의 것입니다.",
     "machine_not_registered": "{runtime}에 그 컴퓨터를 등록하지 못했습니다: {problem}.",
@@ -278,6 +278,7 @@
     "backup_made": "기존 config.json을 {backup_path}에 먼저 복사해 두었습니다."
   },
   "machine": {
+    "link_left": "연결 링크가 클립보드에 남아 있습니다. 다른 것을 복사해 덮어써 주세요.",
     "none": "저장된 다른 컴퓨터가 없습니다. 작업은 이 컴퓨터에서 합니다.",
     "listed": "이 컴퓨터 말고 {count}대가 저장돼 있습니다.",
     "ready": "{name}: 연결돼 있고 일을 받을 수 있습니다.",

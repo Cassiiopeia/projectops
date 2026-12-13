@@ -73,7 +73,10 @@ def cmd_add(args) -> dict:
         ref = connected
         refreshed = runtime.machines()
         known = refreshed if isinstance(refreshed, list) else []
-    return _saved_answer(args, texts, runtime, ref, known)
+    answer = _saved_answer(args, texts, runtime, ref, known)
+    if getattr(args, "is_link_left", False):
+        answer["warnings"] = [texts.text("machine.link_left")]
+    return answer
 
 
 def _arguments_refusal(args) -> Optional[Refusal]:
@@ -128,8 +131,7 @@ def _connect(args, texts: strings.Strings, runtime: Runtime, known: list) -> Uni
     ref = runtime.link_ref(link)
     if ref is None:
         return _refusal_answer(texts, Refusal("no_pairing_link", {"source": args.link_from}))
-    if args.link_from == LINK_FROM_CLIPBOARD:
-        clipboard.clear()
+    args.is_link_left = args.link_from == LINK_FROM_CLIPBOARD and not clipboard.clear()
     if ref == runtime.own_machine_ref():
         return _refusal_answer(texts, Refusal("own_pairing_link", {"source": args.link_from}))
     is_registered = any(row["ref"] == ref for row in known)

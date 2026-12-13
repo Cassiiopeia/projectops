@@ -278,6 +278,7 @@
     "backup_made": "The previous config.json was copied to {backup_path} first."
   },
   "machine": {
+    "link_left": "The pairing link is still in the clipboard: copy something else over it.",
     "none": "No other machine is saved yet; work runs on this computer.",
     "listed": "{count} other machine(s) besides this one.",
     "ready": "{name} is connected and can take work.",
