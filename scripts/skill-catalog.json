@@ -7,7 +7,7 @@
     { "name": "pro-review", "plugin": "core", "intent": "Review code" },
     { "name": "pro-agent-test", "plugin": "core", "intent": "Run the app / server / browser and look for bugs end to end" },
     { "name": "pro-launch", "plugin": "core", "intent": "Launch an emulator, simulator, browser or server and capture it" },
-    { "name": "pro-desktop-control", "plugin": "core", "intent": "Drive an installer wizard, OS dialog or desktop app on this computer's screen (not a web page or emulator)" },
+    { "name": "pro-desktop-control", "plugin": "core", "intent": "Drive an installer wizard, OS dialog, permission prompt, app menu or desktop app setting on this computer's screen (not a web page or emulator)" },
     { "name": "pro-figma", "plugin": "core", "intent": "Compare an implementation with a Figma design" },
     { "name": "pro-ui-design", "plugin": "core", "intent": "Show UI mockups to compare and pick, or request a design" },
     { "name": "pro-image", "plugin": "core", "intent": "Make an image asset (background, character, icon, illustration, item) in the project's own style, or compare styles" },

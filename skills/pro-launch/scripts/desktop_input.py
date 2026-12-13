@@ -68,9 +68,9 @@ def is_worth_listing(node: dict) -> bool:
     return bool(node["text"] or node["desc"] or node["clickable"] or node["role"] in ("edit", "textfield"))
 
 
-def assign_refs(nodes: list[dict]) -> list[dict]:
-    """Number from 1. `find`·`tree` results and `click --ref` share the same numbers."""
-    return [{**n, "ref": i} for i, n in enumerate(nodes, start=1)]
+def assign_refs(nodes: list[dict], first_ref: int = 1) -> list[dict]:
+    """Number from first_ref. `find`·`tree` results and `click --ref` share the same numbers."""
+    return [{**n, "ref": i} for i, n in enumerate(nodes, start=first_ref)]
 
 
 def public_node(node: dict) -> dict:

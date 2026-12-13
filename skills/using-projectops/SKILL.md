@@ -34,7 +34,7 @@ When two rows match, the more specific one wins; GitHub work always goes through
 | Review code | `pro-review` |
 | Run the app / server / browser and look for bugs end to end | `pro-agent-test` |
 | Launch an emulator, simulator, browser or server and capture it | `pro-launch` |
-| Drive an installer wizard, OS dialog or desktop app on this computer's screen (not a web page or emulator) | `pro-desktop-control` |
+| Drive an installer wizard, OS dialog, permission prompt, app menu or desktop app setting on this computer's screen (not a web page or emulator) | `pro-desktop-control` |
 | Compare an implementation with a Figma design | `pro-figma` |
 | Show UI mockups to compare and pick, or request a design | `pro-ui-design` |
 | Make an image asset (background, character, icon, illustration, item) in the project's own style, or compare styles | `pro-image` |
@@ -65,6 +65,8 @@ When two rows match, the more specific one wins; GitHub work always goes through
   Output is JSON: read `ok`, branch on `code`, follow `next`. Do not parse prose or guess keys.
 - **Approval gates**: commits, issue and PR creation, pushes, deletions and changes to external accounts need the
   user's yes (`../references/common-rules.md`). Status label moves in the work pipeline do not.
+- **Blocked by an OS dialog, permission prompt or app setting**: try `pro-desktop-control` yourself, say what failed, only then ask the user,
+  and only for a password, biometrics or a missing Accessibility grant (`../references/common-rules.md`).
 - **Settings**: one file, `~/.projectops/config/config.json`. Read it directly; never search the plugin cache for it.
 - **Repo rules win**: the repo's `CLAUDE.md` or `AGENTS.md` overrides skill defaults.
 - **Code you write** follows the repo's style, including its comment style: no issue numbers, history or

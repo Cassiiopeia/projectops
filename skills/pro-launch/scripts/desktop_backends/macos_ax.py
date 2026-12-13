@@ -20,6 +20,10 @@ FRAME_TOLERANCE_POINTS = 2
 VALUE_ROLES = ("textfield", "combobox")
 # First segment of a menu bar icon (AXExtrasMenuBar) path
 EXTRAS_PATH_HEAD = -1
+# First segment of an app menu (AXMenuBar: File, View, Window...) path
+MENU_BAR_PATH_HEAD = -2
+# Application attribute that each negative path head points at
+APP_ROOT_ATTRIBUTE_BY_PATH_HEAD = {EXTRAS_PATH_HEAD: "AXExtrasMenuBar", MENU_BAR_PATH_HEAD: "AXMenuBar"}
 
 
 def _attr(element, name):
@@ -240,9 +244,13 @@ class MacBackend(desktop_input.DesktopBackend):
 
     def _roots(self, app, win, window: dict) -> list[tuple[object, list[int]]]:
         roots = [(win, [])]
-        extras = None if window.get("overlay") else _attr(app, "AXExtrasMenuBar")
-        if extras is not None:
-            roots.append((extras, [EXTRAS_PATH_HEAD]))
+        if window.get("overlay"):
+            return roots
+        # Walked after the window, so a node budget fills with the window first (menu items such as Chrome's View > Developer)
+        for path_head, attribute in APP_ROOT_ATTRIBUTE_BY_PATH_HEAD.items():
+            root = _attr(app, attribute)
+            if root is not None:
+                roots.append((root, [path_head]))
         return roots
 
     def nodes(self, window: dict, max_nodes: int, max_depth: int) -> list[dict] | None:
@@ -279,8 +287,8 @@ class MacBackend(desktop_input.DesktopBackend):
         if win is None or not path:
             return None
         el = win
-        if path[0] == EXTRAS_PATH_HEAD:
-            el, path = _attr(app, "AXExtrasMenuBar"), path[1:]
+        if path[0] in APP_ROOT_ATTRIBUTE_BY_PATH_HEAD:
+            el, path = _attr(app, APP_ROOT_ATTRIBUTE_BY_PATH_HEAD[path[0]]), path[1:]
         for i in path:
             children = list(_attr(el, "AXChildren") or []) if el is not None else []
             if i >= len(children):
