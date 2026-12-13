@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.135.3  
-**Last updated:** 2026-12-13T11:01:03Z  
+**Current version:** 4.136.0  
+**Last updated:** 2026-12-13T11:32:42Z  
+
+---
+
+## [4.136.0] - 2026-12-13
+
+**PR:** #1428  
+
+**New features**
+- LinkedIn skill: write posts, reply to comments and manage awards by conversation (optional plugin)
 
 ---
 

@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-13T11:01:03Z",
-    "currentVersion": "4.135.3",
+    "lastUpdated": "2026-12-13T11:32:42Z",
+    "currentVersion": "4.136.0",
     "projectType": "basic",
-    "totalReleases": 475,
+    "totalReleases": 476,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.136.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-13",
+      "pr_number": 1428,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * LinkedIn skill: write posts, reply to comments and manage awards by conversation (optional plugin)",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "LinkedIn skill: write posts, reply to comments and manage awards by conversation (optional plugin)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.135.3",
       "project_type": "basic",
