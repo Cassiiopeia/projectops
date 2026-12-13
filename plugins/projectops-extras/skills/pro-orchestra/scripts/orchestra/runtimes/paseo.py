@@ -26,9 +26,11 @@ CREATE_TOOL_NAME = f"{TOOL_NAME_PREFIX}create_agent"
 BYPASS_MODE_BY_PROVIDER = {"claude": "bypassPermissions", "codex": "full-access"}
 INSTALL_URL = "https://paseo.sh"
 # Other machine's OS > the line a person runs there to get a pairing link (--relay: new installs have it off)
+# Windows (PowerShell) has an install for one user and one for everybody; on Linux the folder depends on the package
 PAIR_COMMANDS = {"macos": f"{paseo_hosts.MACOS_CLI} daemon pair --relay",
-                 "windows": f'& "{paseo_hosts.WINDOWS_CLI}" daemon pair --relay',
-                 "linux": f"{paseo_hosts.LINUX_CLI} daemon pair --relay"}
+                 "windows": (f'& (@("$env:LOCALAPPDATA{paseo_hosts.WINDOWS_USER_CLI}", "{paseo_hosts.WINDOWS_CLI}") | '
+                             "Where-Object { Test-Path $_ } | Select-Object -First 1) daemon pair --relay"),
+                 "linux": f'"$(command -v paseo || echo {paseo_hosts.LINUX_CLI})" daemon pair --relay'}
 # Mode of a worker on another machine when workers.permissions is runtime-default: reviewed automatic. No default is
 # inherited there, so a mode is always set
 MACHINE_WORKER_MODE = "auto"

@@ -25,6 +25,8 @@ HIDDEN_LINK = "#offer=<hidden>"
 ERROR_MAX_CHARACTERS = 200
 MACOS_CLI = "/Applications/Paseo.app/Contents/Resources/bin/paseo"
 WINDOWS_CLI = r"C:\Program Files\Paseo\resources\bin\paseo.cmd"
+# Below %LOCALAPPDATA%
+WINDOWS_USER_CLI = r"\Programs\Paseo\resources\bin\paseo.cmd"
 LINUX_CLI = "/opt/Paseo/resources/bin/paseo"
 
 
@@ -40,8 +42,8 @@ def _bundled_paths() -> list:
     if sys.platform == "darwin":
         return [Path(MACOS_CLI), Path.home() / MACOS_CLI.lstrip("/")]
     if sys.platform.startswith("win"):
-        local_programs = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Programs"
-        return [Path(WINDOWS_CLI), local_programs / "Paseo" / "resources" / "bin" / "paseo.cmd"]
+        local_data = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        return [Path(WINDOWS_CLI), Path(local_data + WINDOWS_USER_CLI)]
     return [Path(LINUX_CLI)]
 
 
