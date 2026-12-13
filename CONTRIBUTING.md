@@ -34,10 +34,14 @@ You need Node.js 20.12 or newer, Python 3.12 (for the script and skill tests) an
 git clone https://github.com/<you>/projectops.git
 cd projectops
 git remote add upstream https://github.com/Cassiiopeia/projectops.git
-python3 -m pip install pytest pyyaml
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install pytest pyyaml
 ```
 
-On Windows, use `python` instead of `python3`; `python3` can be the Microsoft Store stub.
+A virtual environment is needed on macOS with Homebrew Python and on recent Linux distributions: a plain `pip install` stops with "externally-managed-environment" (PEP 668).
+On Windows, use `python` instead of `python3` (`python3` can be the Microsoft Store stub) and activate with `.venv\Scripts\activate`.
+Open a new terminal later? Run the `activate` line again before the checks.
 
 The project has no runtime npm dependencies, so there is nothing else to install.
 
