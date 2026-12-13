@@ -1,6 +1,7 @@
 """`web close` — close the browser · --stale cleans up abandoned ones · --session-end cleans up what this session launched (#956)."""
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from pro_launch.commands.web.session import web_connect
@@ -12,13 +13,22 @@ from pro_launch.runtime.output import out
 from pro_launch.runtime.procs import kill_browser, manual_kill_command, pid_alive
 from pro_launch.runtime.session_identity import session_identity
 
+EXIT_WAIT_SECONDS = 2.0
+
+
+def _wait_for_exit(pid: int) -> None:
+    """Let the browser finish its own shutdown: a signal in the middle of it leaves the profile locks behind."""
+    deadline = time.time() + EXIT_WAIT_SECONDS
+    while pid_alive(pid) and time.time() < deadline:
+        time.sleep(0.05)
+
 
 def _web_close(state: dict, state_f: Path) -> int:
     pid = state.get("pid")
     alive = False
     if pid:
-        if state.get("cdp"):
-            request_browser_close(state["cdp"])   # a clean exit, so the wait below ends at once
+        if state.get("cdp") and request_browser_close(state["cdp"]):
+            _wait_for_exit(int(pid))
         try:
             alive = kill_browser(int(pid))
         except ValueError:

@@ -11,6 +11,7 @@ import time
 
 # Liveness checks have a single source in scripts/common (shared with common/state.py) — re-exported here
 from common.proc import _pid_alive_windows, pid_alive  # noqa: F401
+from pro_launch.runtime.windows_processes import read_process_rows
 
 
 def _kill_browser_windows(pid: int, grace: float) -> bool:
@@ -78,17 +79,11 @@ def process_command_lines() -> str | None:
     Windows has no ps, and command lines with Korean paths fail to decode with the default code page,
     making stdout None — so the encoding is explicit.
     """
+    if sys.platform == "win32":
+        return "\n".join(row["command"] for row in process_table() or []) or None
     try:
-        if sys.platform == "win32":
-            r = subprocess.run(
-                ["powershell", "-NoProfile", "-Command",
-                 "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
-                 "(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine } "
-                 "| ForEach-Object { $_.CommandLine }) -join \"`n\""],
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15)
-        else:
-            r = subprocess.run(["ps", "-ax", "-ww", "-o", "command="], capture_output=True, text=True,
-                               encoding="utf-8", errors="replace", timeout=5)
+        r = subprocess.run(["ps", "-ax", "-ww", "-o", "command="], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=5)
     except Exception:
         return None
     return r.stdout or None
@@ -146,6 +141,9 @@ def elapsed_seconds_from_ps(etime: str) -> int | None:
 
 
 def _process_table_windows() -> list[dict] | None:
+    rows = read_process_rows()
+    if rows is not None:
+        return rows
     script = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
               "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine } | ForEach-Object { "
               "[pscustomobject]@{pid=$_.ProcessId; ppid=$_.ParentProcessId; command=$_.CommandLine; "
@@ -375,28 +373,24 @@ def process_ids_with_arguments(*arguments: str) -> list[int]:
 
     Empty list if unreadable. Our own processes excluded.
     """
-    try:
-        if sys.platform == "win32":
-            r = subprocess.run(
-                ["powershell", "-NoProfile", "-Command",
-                 "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
-                 "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine } "
-                 "| ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"],
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15)
-        else:
+    if sys.platform == "win32":
+        pairs = [(row["pid"], row["command"]) for row in process_table() or []]
+    else:
+        try:
             r = subprocess.run(["ps", "-ax", "-ww", "-o", "pid=,command="], capture_output=True, text=True,
                                encoding="utf-8", errors="replace", timeout=5)
-    except Exception:
-        return []
+        except Exception:
+            return []
+        split = (line.strip().partition(" ") for line in (r.stdout or "").splitlines())
+        pairs = [(int(head), command) for head, _, command in split if head.isdigit()]
     wanted = list(arguments)
     found = []
-    for line in (r.stdout or "").splitlines():
-        head, _, command = line.strip().partition(" ")
-        if not head.isdigit() or int(head) == os.getpid():
+    for pid, command in pairs:
+        if pid == os.getpid():
             continue
         tokens = command.split()
         if any(tokens[i:i + len(wanted)] == wanted for i in range(len(tokens))):
-            found.append(int(head))
+            found.append(pid)
     return found
 
 
