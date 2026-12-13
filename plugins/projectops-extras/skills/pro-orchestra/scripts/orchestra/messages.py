@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from . import decisions, ledger, roster, runtimes, store
+from . import decisions, ledger, machines, roster, runtimes, store
 from .brief import one_line
 from .defaults import DEFAULTS, LEAD_ROLE_NAME
 from .leases import now_text
@@ -88,11 +88,16 @@ def prepare(run: Path, sender_role: str, receiver_role: str, kind: Optional[str]
     runtime = runtimes.get(receiver.runtime_name) if receiver.runtime_name else None
     if runtime is None:
         return _runtime_refusal(receiver)
+    # Only the task's own worker runs on the task's machine; the lead and other roles are here
+    is_task_worker = task is not None and receiver.agent_id == task.get("agent_id")
+    call_arguments = machines.call_arguments(task) if is_task_worker else {}
+    if call_arguments is None:
+        return machines.unknown_refusal(task["machine"])
     admitted = _admit(run, message, task, max_messages_without_status_change)
     if isinstance(admitted, Refusal):
         return admitted
     target = receiver.runtime_ref or receiver.agent_id
-    return {"call": runtime.send_call(target, _with_header(message)), "kind": kind, "task_id": task_id,
+    return {"call": runtime.send_call(target, _with_header(message), **call_arguments), "kind": kind, "task_id": task_id,
             "receiver_agent_id": receiver.agent_id, "runtime": runtime.name,
             "is_runtime_ref_used": bool(receiver.runtime_ref),
             "is_runtime_ref_hint_needed": not receiver.runtime_ref and not runtime.is_agent_id_runtime_ref,

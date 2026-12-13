@@ -52,6 +52,8 @@ class OrcaRuntime:
     is_agent_id_runtime_ref = False
     caller_agent_id_env = TERMINAL_HANDLE_ENV
     can_hand_to_open_worker = True
+    # Its remote servers are not used: workers on them have not been tried
+    can_reach_machines = False
     # agents: provider > Orca agent id (adds to AGENT_BY_PROVIDER); models: short name > Orca model id (unmapped: no --model)
     default_settings = {"agents": {}, "models": {}}
     setting_answers: dict = {}
@@ -80,12 +82,13 @@ class OrcaRuntime:
         return mapped if isinstance(mapped, str) and mapped else ""
 
     def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
-                   brief_path: str = "", provider: str = "") -> dict:
+                   brief_path: str = "", provider: str = "", effort: Optional[str] = None) -> dict:
         agent = _agent_for(provider, settings)
         words = [CLI_NAME, "orchestration", "worker-start", "--spec-file", shlex.quote(brief_path), "--task-title",
                  shlex.quote(title[:TITLE_MAX_CHARACTERS]), "--agent", shlex.quote(agent), "--worktree", shlex.quote(f"path:{cwd}"), "--json"]
         if model:
-            words[-1:-1] = ["--model", shlex.quote(model)]
+            # --effort is only accepted together with --model
+            words[-1:-1] = ["--model", shlex.quote(model), *(["--effort", shlex.quote(effort)] if effort else [])]
         command = " ".join(words)
         notes = [f"the receipt's dispatchId is the worker: record it with agent register --runtime-ref {DISPATCH_REF_PREFIX}<dispatchId>"]
         if profile and agent in ACCOUNT_SELECT_AGENTS:

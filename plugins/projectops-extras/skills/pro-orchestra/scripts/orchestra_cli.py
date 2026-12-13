@@ -11,9 +11,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (close_commands, config, decision_commands, dispatch_commands, init_commands,  # noqa: E402
-                       lead_state, ledger_commands, message_commands, metrics_commands, project, reap_commands,
-                       roster_commands, router_commands, run_context, setup_commands, store, strings,
+from orchestra import (close_commands, config, decision_commands, dispatch_commands, group_commands, groups, init_commands,  # noqa: E402
+                       lead_state, ledger_commands, machine_commands, message_commands, metrics_commands, project,
+                       reap_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
@@ -27,10 +27,12 @@ BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warn
               "successor", "successor_agent_name", "message", "wait_command", "resume_command", "handoff_path", "handoff", "old_lead_message",
               "is_downgrade", "phase", "counts", "compare_run_id", "is_applied", "written", "answers",
               "project_layer_missing", "recommended_project", "transcript", "closed_at", "is_forced", "worktrees",
-              "previous_run_id")
+              "previous_run_id", "step", "is_done", "calls", "connect", "missing", "machine", "problem",
+              "group", "commit", "state", "is_finished", "is_passed", "missing_platforms", "outcome", "table_markdown")
 BRIEF_ROW_KEYS = ("id", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
                   "key", "value", "source", "time", "reason", "task_id", "question", "action", "task_ids", "status_call", "call",
-                  "parent", "to_parent", "resume", "retry_action", "count", "text", "options", "recommended")
+                  "parent", "to_parent", "resume", "retry_action", "count", "text", "options", "recommended",
+                  "machine", "group", "outcome", "check", "results", "state", "where", "code")
 # Lists --brief leaves out whole (status shows the counts instead of every task)
 BRIEF_DROPPED_LISTS = ("tasks",)
 # Task statuses in lifecycle order for the counts line; statuses not listed follow in alphabetical order
@@ -111,7 +113,8 @@ def _status_of_run(context: run_context.RunContext) -> dict:
 
 def _task_row(task: dict) -> dict:
     return {"id": task.get("id"), "title": task.get("title"), "kind": task.get("kind"),
-            "status": task.get("status"), "owner_role": task.get("owner_role")}
+            "status": task.get("status"), "owner_role": task.get("owner_role"),
+            **({"machine": groups.machine_name(task), "group": groups.group_id_of(task)} if task.get("commit") else {})}
 
 
 def _role_row(role: str, entry: dict) -> dict:
@@ -171,8 +174,14 @@ def _table_markdown(role_rows: list, task_rows: list) -> str:
     if task_rows:
         sections.append(_markdown_table(
             ("task", "kind", "status", "owner", "title"),
-            [(row["id"], row["kind"], row["status"], row["owner_role"], row["title"]) for row in task_rows]))
+            [(_task_label(row), row["kind"], row["status"], row["owner_role"], row["title"]) for row in task_rows]))
     return "\n\n".join(sections)
+
+
+def _task_label(row: dict) -> str:
+    """t3, or t3 (g1 mac) for a task whose worker runs on a fixed commit somewhere"""
+    place = " ".join(part for part in (row.get("group"), row.get("machine")) if part)
+    return f"{row['id']} ({place})" if place else row["id"]
 
 
 def _markdown_table(headers: tuple, rows: list) -> str:
@@ -247,6 +256,8 @@ def build_parser() -> argparse.ArgumentParser:
     effective.set_defaults(handler=cmd_effective)
 
     ledger_commands.register(commands_parser, common)
+    machine_commands.register(commands_parser, common)
+    group_commands.register(commands_parser, common)
     roster_commands.register(commands_parser, common)
     router_commands.register(commands_parser, common)
     dispatch_commands.register(commands_parser, common)

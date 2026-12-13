@@ -85,7 +85,7 @@ REFUSAL_NEXT_STEPS = {
     "bad_decision_text": "pass the answer with --text-file <file> (or --text '<text>' in single quotes)",
     "not_successor": "no handover names this session as the next lead: a lead starts one with orchestra_cli.py lead check; "
                      "when the lead is gone, run lead take again with --force",
-    "bad_observed": "pass one JSON object of agent id and alive or gone, e.g. --observed '{\"agent-1\": \"gone\"}' "
+    "bad_observed": "pass one JSON object of agent id and alive, gone or unreachable, e.g. --observed '{\"agent-1\": \"gone\"}' "
                     "(orchestra_cli.py reap without flags lists the agents to ask)",
     "bad_task_id": "task ids are t1, t2, ...: fix the task id in ledger.json by hand",
     "lease_not_expired": "nothing to do: the worker renewed its lease or the task is not held any more; orchestra_cli.py status",
@@ -100,6 +100,38 @@ REFUSAL_NEXT_STEPS = {
     "bad_answer": "pass --answer <id>=<value> with a value the question accepts (orchestra_cli.py setup lists the questions and their options)",
     "unknown_answer": "use one of the ids in details.known (they are the config keys of the questions)",
     "no_version_yml": "run setup without --project to write only your own settings, or add a version.yml to the repo first",
+    "bad_machine_name": "use letters, digits, - and _ (not here or all), e.g. mac, win, build-box",
+    "bad_machine_value": "pass the id exactly as the runtime lists it",
+    "machines_unreadable": "check that the app of that runtime is running here, then run the command again",
+    "runtime_cannot_reach": "use one of the runtimes in details.runtimes",
+    "no_pairing_link": "ask the user to copy the pairing link again on this computer (the whole https://... text), then run the command again",
+    "no_clipboard": "the user runs this once in a terminal window on this computer, pastes the link there and presses Enter (never in the chat): "
+                    "python3 ~/.projectops/bin/projectops_cli.py orchestra machine add <name> --os <os> --link-from stdin --yes; then go on "
+                    "with machine add <name>",
+    "own_pairing_link": "that link opens this computer: the line has to run on the OTHER machine; copy its link and run the command again",
+    "machine_not_registered": "read details.problem; make a new pairing link on the other machine and try once more",
+    "unknown_machine_ref": "run orchestra_cli.py machine add <name> --new to connect it again, or pass the --ref of a connected machine",
+    "machine_already_saved": "use the name in details.name, or remove that entry first (orchestra_cli.py machine remove <name>)",
+    "unknown_machine": "orchestra_cli.py machine list shows the names; orchestra_cli.py machine add <name> connects a new one",
+    "machine_in_use": "wait for those tasks, or pass --force (their workers keep running there)",
+    "machine_not_ready": "orchestra_cli.py machine add <name> finishes its setup",
+    "machine_offline": "ask the user to wake that computer and start the app there, or run the task on another machine",
+    "no_machine_worker": "only a claimed task on another machine is stopped this way; orchestra_cli.py status",
+    "needs_machine": "add --machine <name> or --on <names>, or leave those flags out",
+    "no_git_remote": "another machine gets the code through git: add a remote named origin and push, or work on this computer",
+    "unknown_commit": "pass an existing commit to --commit (git fetch first when another machine pushed it)",
+    "commit_not_pushed": "another machine can only clone what is on the remote: with the user's permission push the branch, then run the command again",
+    "bad_branch": "pass a valid git branch name",
+    "protected_branch": "pass an issue branch: workers never push to the default branch",
+    "branch_in_group": "a group only checks; give the change to one task with --machine <name> --branch <branch>",
+    "bad_check": "pass --check '<name>=<command>' with a different short name each",
+    "no_checks": "pass --check '<name>=<command>' at least once (take the commands from the repo's documents or CI, else ask the user once)",
+    "bad_platforms": "platforms lists macos, windows or linux (version.yml > metadata.template.options.orchestra)",
+    "unknown_group": "use one of the ids in details.groups",
+    "bad_reply": "orchestra_cli.py status",
+    "blocked_reply": "solve what blocked it (result.reply: checks, not_done), then orchestra_cli.py fail <task> and dispatch it again",
+    "reply_required": "save the worker's final reply to a file and run orchestra_cli.py report <task> --reply-file <file>",
+    "no_reply_task": "that worker reports itself (--summary-file); --reply-file is for workers on another machine or in a group",
     "resume_not_allowed": "run orchestra_cli.py lead resume as the current lead (--agent-id), or after details.resume_after "
                           "when the save point recorded one; orchestra_cli.py lead check ends the pause too when it continues",
 }

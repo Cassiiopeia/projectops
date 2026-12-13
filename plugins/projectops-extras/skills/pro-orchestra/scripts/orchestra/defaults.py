@@ -51,7 +51,8 @@ DEFAULTS = {
     "runtimes": runtimes.default_settings(),
     # mode: how workers that need their own session start: auto | open-tabs | spawn | subagent (WORKER_MODES)
     # permissions: bypass (workers never stop at a permission prompt) | runtime-default
-    "workers": {"mode": "auto", "permissions": "bypass"},
+    # effort: thinking effort id every new worker starts with (low, medium, ...); None leaves it to the runtime
+    "workers": {"mode": "auto", "permissions": "bypass", "effort": None},
     # Task kind > model tier
     "kinds": {
         "design": "top",

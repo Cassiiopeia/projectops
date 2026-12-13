@@ -145,8 +145,9 @@ runtime touches only this list.
 | 1 | `runtimes/<name>.py` | One adapter that fills the contract in `runtimes/base.py`: detection (`detect`, `is_caller`), the calls the lead makes (`spawn_call`, `send_call`, `status_call`, `stop_call`, optional `handoff_call` and `open_workers` for open sessions), how a worker gets its id (`is_agent_id_assigned_by_dispatch`, `is_agent_id_runtime_ref`, `caller_agent_id_env`) and `is_spawn_call` for the hook. The CLI returns calls and never makes them; a read-only lookup with a timeout is the only command an adapter may run | — |
 | 2 | `runtimes/__init__.py` | One entry in `_REGISTERED`. The order is the preference when nothing is configured | — |
 | 3 | The same adapter | Settings go in `default_settings` and setup answers in `setting_answers` (`runtimes.<name>.<key>`); they reach the defaults and the setup parser on their own | — |
-| 4 | `plugins/projectops-extras/hooks/hooks.json` | Only if the runtime opens sessions through a new MCP tool: add the tool to the `orchestra_hook.py` matcher (Bash commands are already seen) | — |
-| 5 | `SKILL.md`, `references/config.md`, `docs/en/skills.md`, `docs/SKILLS.md` | A row in the SKILL.md runtime table, its settings, and the "Where a task runs" row of both skill guides | — |
+| 4 | The same adapter | Only if it can start workers on another computer: `can_reach_machines = True`, the optional machine arguments of the four calls, and the machine members of the contract (`machines`, `connect_steps`, `link_ref`, `register_machine`, `forget_call`, `discovery_calls`). Registering a computer is the one change an adapter makes itself, because a returned call would show the pairing link | — |
+| 5 | `plugins/projectops-extras/hooks/hooks.json` | Only if the runtime opens sessions through a new MCP tool: add the tool to the `orchestra_hook.py` matcher (Bash commands are already seen) | — |
+| 6 | `SKILL.md`, `references/config.md`, `docs/en/skills.md`, `docs/SKILLS.md` | A row in the SKILL.md runtime table, its settings, and the "Where a task runs" row of both skill guides | — |
 
 A runtime name, environment variable or tool name written outside `runtimes/` fails CI through
 `docs/architecture/rules/no-runtime-name-outside-runtimes.rule`. Verify with a real run: `init`, `add`, `dispatch`, make the

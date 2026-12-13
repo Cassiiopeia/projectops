@@ -1,6 +1,6 @@
 ---
 name: pro-orchestra
-description: "Run heavy work as one lead agent and many short-lived workers across accounts and tools (Claude Code, Paseo, Orca): task ledger, routing by task kind, leases, orphan reaping, lead handoff before a limit. Use for 'orchestrate', 'split this across agents', 'use several accounts'."
+description: "Run heavy work as one lead agent and many workers across accounts, tools (Claude Code, Paseo, Orca) and computers: task ledger, routing, leases, lead handoff before a limit, one check on every platform. Use for 'orchestrate', 'split this across agents', 'connect my Mac', 'test on Mac and Windows'."
 ---
 
 # Orchestra
@@ -9,6 +9,7 @@ description: "Run heavy work as one lead agent and many short-lived workers acro
 
 - Heavy or long work that would bloat one agent's context: a multi-step plan, many files, E2E runs, a batch of items.
 - "Split this across agents", "run workers on my other account", "orchestrate this", "keep going when this account runs out".
+- "Connect my Mac", "test this on Mac and Windows", "check every platform": work on other computers (`references/machines.md`).
 - A session already running as lead that needs its state, workers or handoff managed.
 
 Light work stays in one agent: splitting costs more than it saves. `route` says so (`inline`).
@@ -70,6 +71,17 @@ To go back to each runtime's own default: `setup --answer workers.permissions=ru
 Nothing but the worker's prompt limits a bypass worker (the brief's line 13 and `forbid`): these are instructions, not
 enforcement, so keep work that must not go wrong in the lead or set `runtime-default`.
 
+A worker on another machine follows the same setting: `dispatch` puts the never-asking mode of its agent into the call
+(a custom provider counts as the one it is named after, `claude-b` as Claude). A mode named for the machine wins, and with
+`runtime-default` it starts in the reviewed automatic mode `auto`.
+
+## Other machines
+
+`machine add <name>` connects another computer from nothing, one open step at a time; `add --machine <name>` gives it a task, and
+`add --on mac,here --check NAME=COMMAND` runs one check everywhere on one commit, which `compare g1` turns into one table. Workers there need no
+projectops: they answer with a JSON block that you record. **Read `references/machines.md` before the first of these commands.**
+Today Paseo reaches other machines; Orca's remote servers are not used.
+
 ## Lead procedure
 
 1. **Setup (once per machine and project).** `setup` detects runtimes and usage-guard profiles and returns only the open
@@ -84,7 +96,7 @@ enforcement, so keep work that must not go wrong in the lead or set `runtime-def
 5. **At each step** (not on a timer), in this order:
    - `lead check --turns <steps taken> [--transcript <file>]`: act on `action` (`continue`, `handoff`, `refresh`,
      `manual_handoff`, `save_and_wait`) as `references/protocol.md` §Lead handoff says.
-   - `reap`: make each status call it lists, then `reap --observed-file <file>` with the answers (`alive` or `gone`).
+   - `reap`: make each status call it lists, then `reap --observed-file <file>` with the answers (`alive`, `gone`, or `unreachable` for a machine that does not answer).
    - `route --kind K --estimate small|large [--long] [--needs-other-account]`: `inline` means do it yourself with a few
      short commands; otherwise `dispatch tN` and make the returned `call`. The worker claims the task itself.
      A `gated` answer (memory, review backlog, handover) says what to do first in `next`.
@@ -145,10 +157,16 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Current lead, task counts, roles, tasks (works from any session) | `status [--run R]` |
 | Add a task | `add --title T --kind K [--scope PATH ...] [--depends-on tN ...]` |
 | Inline or worker, which profile and model, may dispatch start | `route --kind K --estimate small\|large [--long] [--needs-other-account]` |
+| Connect another computer, or continue its setup | `machine add <name> [--os O] [--ref R \| --new] [--link-from clipboard\|stdin --yes] [--agent A --model M --effort E --start S]` |
+| Which machines can take work now | `machine list` / `machine check <name>` / `machine remove <name>` |
+| Ask a worker on another machine to stop | `machine stop tN` |
+| A task on another machine, or one check on several | `add ... --machine <name> [--branch B]` / `add ... --on mac,here\|all --check NAME=COMMAND ... [--commit REV] [--order-file F]` |
+| Results of one check side by side | `compare g1` |
 | Start a worker: brief, runtime call, route reason | `dispatch tN [--runtime R] [--role ROLE] [--long] [--needs-other-account]` |
 | Worker takes a task | `claim tN --role ROLE --agent-id A --session S [--runtime R] [--profile P] [--model M]` |
 | Renew a lease | `heartbeat tN --agent-id A` |
 | Hand in a result | `report tN --agent-id A --summary-file F [--path P ...]` |
+| Record the final reply of a worker on another machine or in a group | `report tN --reply-file F` |
 | Accept a reported task (lead) | `verify tN` |
 | Record a failed attempt and get the retry advice | `fail tN --agent-id A --reason-file F` |
 | Message to another session (returns the call that sends it) | `send --from ROLE --to ROLE --kind order\|report\|question\|answer\|handoff --task tN --text-file F` |
@@ -186,13 +204,15 @@ The table lists the main commands and flags; run `<command> --help` for all flag
   hook with `$PI_SESSION_ID` as the session id. omp sub-agents are not recorded as children.
 - `lead take` checks and writes in two steps, not atomically: two sessions taking at the same moment can both succeed.
 - Orca: open tabs are found from the `orca agent list` / `terminal list` JSON; if Orca changes that shape, none are found
-  and dispatch starts new tabs instead. A new tab's account switch is host-wide; remote Orca servers (`--on`) are not used.
+  and dispatch starts new tabs instead. A new tab's account switch is host-wide; remote Orca servers (`worker-start --on`) are not used.
+- Another machine's usage limits cannot be read from here, and stopping a worker there is a request, not a kill.
 
 ## References
 
 | Doc | Read it when |
 |---|---|
 | `references/protocol.md` | Messages, the worker preamble, merging, review, retries, the lead handoff, leases and reaping |
+| `references/machines.md` | Connecting a computer, work on it, one check on every platform, from a failed check to a fix |
 | `references/config.md` | Settings, layers, kinds and tiers, what to put in `version.yml` |
 | `../references/config-rules.md` §7 | Where `config.json` lives and how it is edited |
 | `../pro-usage-guard/SKILL.md` | Usage rules, `check`, `pick`, `wait`; orchestra reads profiles and go/stop from it |

@@ -631,6 +631,7 @@ It **splits heavy work between one lead agent and several short-lived workers, a
 | Which account and model | the kind sets a tier (design, UI design and review: top; implement, investigate, verify: mid; ops: low); `pro-usage-guard` says which profiles may take work, a window about to reset is spent first |
 | Whether to start another worker now | file overlap with a running task, free memory, the lead's review backlog, a lead handover in progress |
 | Who is alive | workers renew a lease with `heartbeat`; `reap` asks the runtime about expired ones, resumes a lost worker's task from its transcript, worktree and checkpoints, and adopts or stops orphans |
+| What another computer does | `machine add` connects a Mac, Windows or Linux computer from nothing, one question at a time; `add --on mac,here` runs the same checks on the same commit everywhere and `compare` shows one table. A computer that did not answer is never counted as passed |
 | When the lead passes the baton | at 90% of its five-hour window (or a usage stop) it writes `handoff.md` and hands over to the next account under your policy; with one account it saves state and waits for the reset |
 
 Run state lives in `~/.projectops/work/orchestra/<project>/` (task ledger, roster by role name, `decisions.md` for questions only you can answer, `handoff.md`), so a new session finds it with `status`. Messages between sessions have kinds with fixed reply rules and a loop guard, so agents do not ping-pong. `metrics --compare` shows two runs side by side. The first run asks only what it cannot detect (`setup`, one question at a time with a recommended answer); the lead policy for the team is written to `version.yml` only after your yes, and never holds account names. The CLI never starts a session or calls an MCP tool: `dispatch` and `send` return the exact call and the agent makes it. A PreToolUse hook in `projectops-extras` records sub-agents and background jobs under their parent and denies workers opening agent sessions; it stays silent when no run is current.
@@ -641,6 +642,7 @@ Run state lives in `~/.projectops/work/orchestra/<project>/` (task ledger, roste
 **When to use it**
 - "Split this across agents", "run workers on my other account", "orchestrate this plan"
 - "Keep going when this account runs out", "who is the lead now?"
+- "Connect my Mac too", "test this on Mac and Windows"
 
 ---
 

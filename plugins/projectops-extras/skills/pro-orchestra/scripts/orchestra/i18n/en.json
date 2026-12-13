@@ -28,6 +28,7 @@
   "ledger": {
     "added": "Task {task_id} added: {title}.",
     "claimed": "Task {task_id} claimed by {owner_role} ({agent_id}), lease until {lease_until}.",
+    "uncommitted": "There are uncommitted changes here: the workers test commit {commit}, without them.",
     "checkpoint_failed": "Task {task_id} is claimed, but its checkpoint folder could not be created ({problem}). Create checkpoints/{task_id}/ in the run folder by hand before saving partial results.",
     "heartbeat": "Task {task_id} lease renewed until {lease_until}.",
     "reported": "Task {task_id} reported; the lead verifies it next.",
@@ -37,7 +38,8 @@
       "retry_same": "Task {task_id} failed (attempt {attempts}); retry it on the same model.",
       "retry_other_model": "Task {task_id} failed (attempt {attempts}); retry it on another model.",
       "stop_and_ask": "Task {task_id} failed {attempts} times; stop it and ask the user."
-    }
+    },
+    "not_cleaned_up": "The worker of {task_id} did not confirm that it deleted its temporary folder."
   },
   "roster": {
     "whois_role": "Role {role}: {agent_id} on {runtime} ({profile}), session {session_id}.",
@@ -60,7 +62,9 @@
     "started": "Task {task_id} ({kind}): start a {runtime} worker on {profile} with {model}; its brief is in {brief_path}.",
     "started_on_lead_account": "Task {task_id} ({kind}): start a {runtime} worker with {model} on the lead's account; its brief is in {brief_path}.",
     "forbid_ignored": "Setting forbid is ignored in part: {problem}.",
-    "handed_to_open_worker": "{task_id} ({kind}) goes to the open {runtime} tab {worker}; it keeps its own account and model. Brief: {brief_path}"
+    "handed_to_open_worker": "{task_id} ({kind}) goes to the open {runtime} tab {worker}; it keeps its own account and model. Brief: {brief_path}",
+    "started_on_machine": "Task {task_id} ({kind}): start a worker on {machine} as {agent} with {model}; its brief is in {brief_path}.",
+    "other_machine_usage": "How much usage {agent} on {machine} has left cannot be read from here."
   },
   "message": {
     "ready": "{kind} for {task_id} ({sender} > {receiver}) is ready: make the call to send it on {runtime}.",
@@ -99,7 +103,7 @@
     "plan": "{count} agent(s) have an expired lease. Ask each runtime whether the agent still lives.",
     "plan_row": "- {agent_id} ({runtime}), tasks: {task_ids}",
     "no_runtime": "No runtime is recorded for {agent_id}: look at it by hand and pass alive or gone.",
-    "applied": "Reaped: {interrupted} task(s) interrupted, {renewed} agent(s) renewed, {adopted} orphan(s) adopted, {stop_orphan} orphan(s) to stop, {kept_orphan} orphan(s) kept, {ended_with_parent} child(ren) ended with their parent, {skipped} skipped.",
+    "applied": "Reaped: {interrupted} task(s) interrupted, {renewed} agent(s) renewed, {adopted} orphan(s) adopted, {stop_orphan} orphan(s) to stop, {kept_orphan} orphan(s) kept, {ended_with_parent} child(ren) ended with their parent, {skipped} skipped, {unreachable} not reachable.",
     "nothing_applied": "Nothing to do: no observation was given, and no orphan needs a decision.",
     "orphan_kept_no_lead": "Orphan {agent_id} stays under its gone parent {parent}: the run has no lead to adopt it.",
     "orphan_kept_cannot_move": "Orphan {agent_id} stays under its gone parent {parent}: moving it under the lead was not possible."
@@ -209,7 +213,37 @@
     "run_closed": "Run {run_id} was closed at {closed_at}: no task can be added, dispatched or claimed in it.",
     "current_not_cleared": "Run {run_id} is closed, but the pointer to the current run could not be removed ({reason}).",
     "no_open_worker": "No idle open tab can take this task: {reason}.",
-    "worker_mode_mismatch": "The worker mode does not allow this: {reason}."
+    "worker_mode_mismatch": "The worker mode does not allow this: {reason}.",
+    "bad_machine_name": "'{name}' cannot be a machine name.",
+    "bad_machine_value": "The value of {flag} has characters an id never has.",
+    "machines_unreadable": "{runtime} did not list its machines: {problem}.",
+    "runtime_cannot_reach": "{runtime} cannot run workers on another machine.",
+    "no_pairing_link": "There is no pairing link in the {source}.",
+    "no_clipboard": "The clipboard of this computer cannot be read, so the link has to be typed into a terminal here.",
+    "own_pairing_link": "That pairing link belongs to this computer, not to another one.",
+    "machine_not_registered": "{runtime} did not accept the machine: {problem}.",
+    "unknown_machine_ref": "{name} is not connected any more.",
+    "machine_already_saved": "That machine is already saved as {name}.",
+    "unknown_machine": "No machine named '{name}'. Known: {machines}.",
+    "machine_in_use": "Workers on {name} still hold: {task_ids}.",
+    "machine_not_ready": "The setup of {name} is not finished.",
+    "machine_offline": "{name} is not connected now ({problem}).",
+    "no_machine_worker": "Task {task_id} ({status}) has no worker running on another machine.",
+    "needs_machine": "{flags} only make sense for work on another machine or in a group.",
+    "no_git_remote": "This repository has no remote, so another machine cannot get its code.",
+    "unknown_commit": "There is no commit {revision} here.",
+    "commit_not_pushed": "Commit {commit} is not on the remote yet.",
+    "bad_branch": "'{branch}' is not a usable branch name.",
+    "protected_branch": "{branch} is the default branch; workers never push to it.",
+    "branch_in_group": "A group checks one commit on several machines and changes nothing.",
+    "bad_check": "Check '{check}' needs a short name that is not used twice.",
+    "no_checks": "A group needs the names of the checks, so that every machine answers the same ones.",
+    "bad_platforms": "The platforms setting may only list: {platforms}.",
+    "unknown_group": "No group {group} in this run. Groups: {groups}.",
+    "bad_reply": "The reply for {task_id} cannot be used: {problem}.",
+    "reply_required": "The worker of {task_id} answers with a reply block, which is missing.",
+    "no_reply_task": "Task {task_id} has no reply block: its worker reports itself.",
+    "blocked_reply": "The worker of {task_id} was blocked, so there is no result to accept."
   },
   "close": {
     "closed": "Run {run_id} closed at {closed_at}.",
@@ -242,5 +276,34 @@
     },
     "project_write_failed": "Your settings were saved to {config_path}, but version.yml ({version_yml_path}) could not be written: {reason}",
     "backup_made": "The previous config.json was copied to {backup_path} first."
+  },
+  "machine": {
+    "link_left": "The pairing link is still in the clipboard: copy something else over it.",
+    "none": "No other machine is saved yet; work runs on this computer.",
+    "listed": "{count} other machine(s) besides this one.",
+    "ready": "{name} is connected and can take work.",
+    "offline": "{name} is not connected now ({problem}).",
+    "unfinished": "{name} is connected, but its setup is not finished.",
+    "removed": "{name} is forgotten here.",
+    "step": {
+      "runtime": "To reach {name}, this computer needs an app that connects machines: {apps}. Is it all right to install one and sign in?",
+      "pick": "These machines are connected already: {labels}. Is one of them {name}?",
+      "pairing_link": "{name} is not connected yet. Is {app} installed there? (If not: {install_url}, then sign in.) Then run this there and copy the link it prints on this computer: {pair_command}",
+      "confirm": "Connecting {name} lets agents on this computer run commands there. Go ahead?",
+      "online": "{name} is registered but does not answer. Please check there: the computer is awake and online, and {app} is running.",
+      "details": "{name} is connected. Still open: {missing}.",
+      "done": "{name} is ready: workers run on {agent} with {model}."
+    },
+    "stop": "{task_id}: the worker on {name} is asked to stop. This is a request, not a kill."
+  },
+  "group": {
+    "added": "Group {group} added ({members}): {title}.",
+    "passed": "{group} passed on all {count} machine(s).",
+    "failed": "{group} is finished, and something did not pass.",
+    "incomplete": "{group} is not complete, so it has not passed.",
+    "not_comparable": "{group}: the machines tested different commits, so the results cannot be compared.",
+    "missing_platforms": "No machine covers: {platforms}.",
+    "silent": "No result yet from: {machines}.",
+    "not_cleaned": "The temporary folder may still be there on: {machines}."
   }
 }

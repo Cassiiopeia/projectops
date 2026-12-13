@@ -309,6 +309,8 @@ Layers (later wins): code defaults < this section (user) < `version.yml` `metada
 | `tiers.top` · `tiers.mid` · `tiers.low` | | `provider:model` of each tier. Defaults `claude:opus`, `claude:sonnet`, `claude:sonnet` |
 | `kinds.<kind>` | | Task kind > tier (`low`, `mid`, `top`) |
 | `lead.succession` · `lead.allow` · `lead.when_exhausted` | | Who may become lead (`same-model`, `same-provider`, `allow-list`), the `provider:model` list, and `wait` or `downgrade` when no successor has room |
+| `workers.mode` · `workers.effort` | | How workers with their own session start (`auto` by default) and the thinking effort id of new workers (unset by default) |
+| `machines.<name>` | | Other computers that may take work, written by `machine add`: `os`, `runtime`, `ref`, `worker.agent` · `.model` · `.effort` · `.mode`, `start`, `repos.<project>`, `can[]`. Read from this section only, never from `version.yml`. The pairing link is never stored |
 | `handoff_at` · `refresh_after.turns` · `refresh_after.bytes` | | Percent of the five-hour window at which the lead passes the role on (default `90`), and the lead's steps or transcript bytes after which it refreshes |
 | `max_workers` · `review_backlog` · `lease_minutes` · `reap.orphans` · `allow_worker_sessions` · `forbid[]` | | Worker cap (none by default), unreviewed tasks that pause dispatch (`3`), lease length (`15`), orphan handling (`adopt` or `stop`), separate sessions for workers (`false`), commands no worker may run |
 | `projects.<project>` | | Personal layer for one project (`owner-repo`): any key above |

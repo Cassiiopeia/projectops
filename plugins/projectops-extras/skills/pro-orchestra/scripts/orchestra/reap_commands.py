@@ -11,7 +11,7 @@ from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 from .text_input import add_text_source, text_or_file
 
 # Written into next: how to hand the answers back
-OBSERVED_EXAMPLE = '--observed \'{"<agent id>": "alive"}\' (alive or gone per agent; --observed-file <file> for a longer answer)'
+OBSERVED_EXAMPLE = '--observed \'{"<agent id>": "alive"}\' (alive or gone per agent, unreachable when its machine did not answer; --observed-file <file> for a longer answer)'
 
 
 def cmd_reap(args) -> dict:
@@ -80,6 +80,9 @@ def _next_step_after(results: list, counts: dict) -> str:
     if stopped_ids:
         steps.append(f"ask the user about {', '.join(stopped_ids)} (orchestra_cli.py decide add --task <id>): workers were lost "
                      "so often that the retry cap is reached, and the task is not claimable until the user decides")
+    if counts[reaper.ACTION_UNREACHABLE]:
+        steps.append("tell the user which machine does not answer (details: orchestra_cli.py machine check <name>); its tasks are kept, "
+                     "reap again once it is back")
     if counts[orphans.ACTION_STOP_ORPHAN]:
         steps.append("make the stop call of each stop_orphan row")
     return "; ".join(steps) or "orchestra_cli.py status"
@@ -92,7 +95,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     run_option = run_option_parser()
     reap = commands_parser.add_parser("reap", parents=[common, run_option],
                                       help="expired leases: the status calls to make, then act on the answers")
-    add_text_source(reap, "observed", 'what the status calls answered, JSON {"<agent id>": "alive" | "gone"}', is_required=False)
+    add_text_source(reap, "observed", 'what the status calls answered, JSON {"<agent id>": "alive" | "gone" | "unreachable"}', is_required=False)
     reap.add_argument("--lease-minutes", type=float,
                       help="new lease of an agent found alive (default: the lease_minutes setting)")
     reap.set_defaults(handler=cmd_reap)
