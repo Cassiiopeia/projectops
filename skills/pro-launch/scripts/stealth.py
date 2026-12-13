@@ -71,7 +71,7 @@ def _platform_token() -> str:
 
 def _windows_file_version(path: str) -> str | None:
     """Version from the executable's own metadata. Windows Chrome prints nothing for --version: it starts the browser
-    instead, which cost every open its 5 s timeout and left the fallback version in the user agent (#1421)."""
+    instead, which cost every open its 5 s timeout and left the fallback version in the user agent."""
     import ctypes
     api = ctypes.windll.version
     size = api.GetFileVersionInfoSizeW(path, None)

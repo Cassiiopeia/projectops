@@ -1,4 +1,4 @@
-"""`web click` must not stall when the clicked element stops matching its selector (#1419).
+"""`web click` must not stall when the clicked element stops matching its selector.
 
 A Playwright locator re-runs its selector on every call. A button whose label changes on click ("Save" > "Saving...")
 no longer matches `button:has-text('Save')`, so reading the input watcher through the locator waited the full default

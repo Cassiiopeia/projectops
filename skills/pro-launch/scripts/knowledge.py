@@ -139,8 +139,8 @@ def learn(path: Path, area: str, key: str, how: str, result: str,
           today: str | None = None, detail: str | None = None) -> dict:
     """Insert or update an entry. On failure {"error": code, "message": ...}.
 
-    how over the cap is never cut mid-sentence (#863). When whole leading sentences fit, they become how and the full
-    text goes to detail, so an unattended run that does not retry keeps its lesson (#1423). Otherwise too_long.
+    how over the cap is never cut mid-sentence. When whole leading sentences fit, they become how and the full
+    text goes to detail, so an unattended run that does not retry keeps its lesson. Otherwise too_long.
     """
     if area not in AREAS:
         return {"error": "bad_area", "message": f"area must be one of {'/'.join(AREAS)}"}

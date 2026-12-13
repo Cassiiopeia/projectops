@@ -18,7 +18,7 @@ def _web_close(state: dict, state_f: Path) -> int:
     alive = False
     if pid:
         if state.get("cdp"):
-            request_browser_close(state["cdp"])   # a clean exit, so the wait below ends at once (#1422)
+            request_browser_close(state["cdp"])   # a clean exit, so the wait below ends at once
         try:
             alive = kill_browser(int(pid))
         except ValueError:

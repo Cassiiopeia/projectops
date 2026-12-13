@@ -62,7 +62,7 @@ def arm_input_probe(element):
     then delivery is not judged.
 
     Read through the node, not the locator: a locator looks the selector up again, and a button relabeled by the
-    click no longer matches it, so the read waited out the whole default timeout (#1419)
+    click no longer matches it, so the read waited out the whole default timeout
     """
     try:
         node = element.element_handle(timeout=PROBE_PIN_TIMEOUT_MILLISECONDS)

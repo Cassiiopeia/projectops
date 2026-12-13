@@ -1,7 +1,7 @@
 """Ask a browser to close itself over CDP, using only the standard library.
 
-A headless browser on Windows has no window, so `taskkill` without `/F` cannot reach it (#1422). `Browser.close` is the
-clean way out: cookies are written before it exits. A Playwright call waits without limit on a hung browser (#712), so
+A headless browser on Windows has no window, so `taskkill` without `/F` cannot reach it. `Browser.close` is the
+clean way out: cookies are written before it exits. A Playwright call waits without limit on a hung browser, so
 this speaks the few bytes of HTTP and websocket itself, with a timeout on every step.
 """
 from __future__ import annotations

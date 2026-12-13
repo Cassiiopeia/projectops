@@ -128,11 +128,14 @@ def _upload_into_input(page, args, state: dict, paths: list[Path]) -> dict:
     if failure:
         return failure | {"action": "upload"}
     timeout_milliseconds = target_wait_seconds(args) * 1000
-    via = _set_files(page, element, paths,
+    # Read and mark the node, not the locator: a page that swaps the input for "Uploading" leaves the selector with
+    # nothing to match, and the next read waited 30s and reported a successful upload as failed
+    node = element.element_handle(timeout=timeout_milliseconds)
+    via = _set_files(page, node, paths,
                      lambda files: element.set_input_files(files, timeout=timeout_milliseconds), "input")
     if isinstance(via, dict):
         return via | {"target": info}
-    after = element.evaluate(FILE_INPUT_JS)
+    after = node.evaluate(FILE_INPUT_JS)
     return _uploaded_payload(page, paths, after, info, via=via)
 
 

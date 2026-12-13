@@ -16,6 +16,8 @@ def execute(page, args, state: dict) -> dict:
     if failure:
         return failure
     before = element.evaluate(CHECKED_JS)
+    # The selector may stop matching once checked (:not(:checked)), so the result is read from this node
+    node = element.element_handle(timeout=target_wait_seconds(args) * 1000)
     should_check = not args.off
     try:
         failure = perform_on_target(page, args, "check", info, lambda: element.set_checked(
@@ -30,7 +32,7 @@ def execute(page, args, state: dict) -> dict:
                     "url": page.url, "error": message[:300],
                     "next": "web inspect --role checkbox  # pick an element that can be checked"}
         raise
-    after = element.evaluate(CHECKED_JS)
+    after = node.evaluate(CHECKED_JS)
     payload = done_payload("check", page)
     payload.update({"target": info, "checked_before": before, "checked": after,
                     "summary": f"'{(info.get('text') or info.get('aria') or info.get('tag'))[:40]}' "

@@ -22,10 +22,11 @@ import sys
 from pathlib import Path
 
 # Stable entry point content revision: overwrite only when higher than the installed one (+1 when this file, SKILL_CLIS or EXTRAS_SKILL_CLIS changes, otherwise new skills get bad_args)
-RESOLVER_REVISION = 12
+RESOLVER_REVISION = 13
 STABLE_ENTRYPOINT_NAME = "projectops_cli.py"
 STABLE_ENTRYPOINT_MODE = 0o755
 SKILLS_ROOT_ENV = "PROJECTOPS_SKILLS_ROOT"
+LAUNCH_SCRIPTS_ENV = "PROJECTOPS_LAUNCH_SCRIPTS"
 CLAUDE_CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR"
 # On Windows, python3 may be the Microsoft Store stub
 STABLE_ENTRYPOINT_COMMAND = f"{'python' if sys.platform == 'win32' else 'python3'} ~/.projectops/bin/projectops_cli.py <skill>"
@@ -199,6 +200,10 @@ def resolve_scripts_dir(skill: str, cwd=None, home=None, environment=None):
     environment = os.environ if environment is None else environment
     cwd = readable_cwd(environment) if cwd is None else cwd
     home = Path.home() if home is None else home
+    # pro-launch's own entry point honors this variable, so this one must too
+    launch_override = environment.get(LAUNCH_SCRIPTS_ENV) if skill == "launch" else None
+    if launch_override and is_scripts_dir(Path(launch_override).expanduser(), skill):
+        return Path(launch_override).expanduser()
     override = environment.get(SKILLS_ROOT_ENV)
     if override:
         return find_override_scripts(skill, Path(override).expanduser())
