@@ -10,7 +10,7 @@ from pathlib import Path
 from linkedin_ops import projectops_paths, recipes, store
 
 LAUNCH_CLI_ENV = "PRO_LINKEDIN_LAUNCH_CLI"
-ENGINE_PATHS = [Path(__file__).with_name(name) for name in ("page_engine.py", "page_confirm.py")]
+ENGINE_PATHS = [Path(__file__).with_name(name) for name in ("page_engine.py", "page_confirm.py", "page_reads.py")]
 SCRIPT_TIMEOUT_SECONDS = 120
 
 
@@ -68,12 +68,12 @@ def open_window(url_path: str) -> dict:
     return launch(arguments)
 
 
-def run_engine(plan: dict) -> dict:
+def run_engine(plan: dict, timeout: int = SCRIPT_TIMEOUT_SECONDS) -> dict:
     """Send the page script plus this plan to `web script`; returns the engine's result"""
     engine = "\n".join(path.read_text(encoding="utf-8") for path in ENGINE_PATHS)
     plan = {**plan, "base": recipes.base_url()}
     snippet = f"{engine}\nresult = run(page, json.loads({json.dumps(plan, ensure_ascii=False)!r}))\n"
-    reply = launch(["script", "--timeout", str(SCRIPT_TIMEOUT_SECONDS), "--confirm-mutating"], stdin=snippet)
+    reply = launch(["script", "--timeout", str(timeout), "--confirm-mutating"], stdin=snippet, timeout=timeout)
     if not reply.get("ok"):
         code = str(reply.get("code"))
         if code in ("not_open", "browser_gone", "no_browser", "browser_not_open", "tab_gone"):

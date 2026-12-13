@@ -5,7 +5,9 @@ Every locator must match exactly one visible element; nothing is guessed. The fi
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import random
 import re
 import time
 from urllib.parse import urlsplit
@@ -424,6 +426,7 @@ def status(page, plan: dict) -> dict:
 
 def run(page, plan: dict) -> dict:
     try:
-        return {"fill": fill, "submit": submit, "read": read, "status": status}[plan["mode"]](page, plan)
+        modes = {"fill": fill, "submit": submit, "read": read, "status": status, "collect": globals().get("collect")}
+        return modes[plan["mode"]](page, plan)
     except StepFailed as failure:
         return {"ok": False, "code": failure.code, "error": str(failure), "pressed": False, **failure.details}

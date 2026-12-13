@@ -10,7 +10,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from linkedin_ops import browser, commands, drafts, recipes, store  # noqa: E402
+from linkedin_ops import audience, browser, commands, drafts, recipes, store  # noqa: E402
+from linkedin_ops import writing_commands  # noqa: E402
 from linkedin_ops.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response,  # noqa: E402
                                          render_fields, split_output_options)
 
@@ -56,6 +57,28 @@ def build_parser() -> JsonArgumentParser:
     override.add_argument("--names", help="labels separated by |")
     override.add_argument("--url")
     override.add_argument("--reset", action="store_true")
+    feed = add("audience", audience.command, "how the user's network writes and what gets reactions (counts only)")
+    feed.add_argument("action", choices=["run", "report"])
+    feed.add_argument("--limit", type=int, default=100)
+    for name, handler, actions, flags, help_text in (
+            ("writing", writing_commands.setup, ["show", "set", "unset"], ["key", "value"],
+             "choose sources, themes and disclosure rules"),
+            ("topics", writing_commands.topics, ["list", "refresh", "add", "set"],
+             ["sources", "title", "date", "category", "theme", "series", "status", "id"], "the backlog of things to post"),
+            ("series", writing_commands.series, ["add", "calendar"], ["name", "ids"], "group topics and plan dates"),
+            ("voice", writing_commands.voice, ["show", "set", "unset"], ["key", "value"], "the user's tone and rules")):
+        command = add(name, handler, help_text)
+        command.add_argument("action", choices=actions)
+        for flag in flags:
+            command.add_argument("--" + flag)
+        if name == "topics":
+            command.add_argument("--days", type=int)
+            command.add_argument("--limit", type=int, default=20)
+        if name == "series":
+            command.add_argument("--weeks", type=int, default=4)
+            command.add_argument("--per-week", type=int)
+    checker = add("check", writing_commands.draft_check, "flag a draft that breaks the writing rules")
+    checker.add_argument("--input", default="-")
     return parser
 
 

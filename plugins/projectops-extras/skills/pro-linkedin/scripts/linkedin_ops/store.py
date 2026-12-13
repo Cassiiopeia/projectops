@@ -14,7 +14,7 @@ CONFIG_SECTION = "linkedin"
 # key > (default, lowest, highest); pacing limits are clamped so they cannot be switched off
 NUMBER_SETTINGS = {"min_gap_seconds": (120, 60, 3600), "daily_limit": (10, 1, 25)}
 TEXT_SETTINGS = {"browser_profile": "linkedin"}
-BOOL_SETTINGS = {"headed": True}
+BOOL_SETTINGS = {"headed": True, "audience": False}
 LOCK_STALE_SECONDS = 600
 
 
@@ -74,9 +74,10 @@ def parse_setting(key: str, raw: str):
             raise SettingError(f"{key} must be a whole number from {low} to {high}")
         return int(raw)
     if key in BOOL_SETTINGS:
-        if raw.lower() not in ("true", "false"):
-            raise SettingError(f"{key} must be true or false")
-        return raw.lower() == "true"
+        words = {"true": True, "on": True, "false": False, "off": False}
+        if raw.lower() not in words:
+            raise SettingError(f"{key} must be on or off")
+        return words[raw.lower()]
     if key in TEXT_SETTINGS:
         if not raw.replace("-", "").replace("_", "").isalnum():
             raise SettingError(f"{key} takes letters, digits, - and _")
