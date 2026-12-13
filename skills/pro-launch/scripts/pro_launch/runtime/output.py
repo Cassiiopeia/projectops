@@ -81,7 +81,7 @@ PRIMARY_OUTPUT_KEYS = ("lines", "text", "stdout", "stderr", "rows", "json", "han
 # Keys --brief keeps: head + error + cause + guidance + version + main result
 BRIEF_KEYS = (*HEAD_KEYS, "error", *CAUSE_KEYS, *GUIDANCE_KEYS, *VERSION_KEYS, *PRIMARY_OUTPUT_KEYS)
 # Extra keys --brief keeps for one action only — signin's engine choice and its reason, without growing every other brief result
-ACTION_BRIEF_KEYS = {"signin": ("engine", "reason")}
+ACTION_BRIEF_KEYS = {"signin": ("engine", "reason"), "click": ("screen_changes",), "press": ("screen_changes",)}
 # Keys kept in --brief on failure — the evidence next points to
 FAILURE_BRIEF_KEYS = ("reasons", "output_tail", "non_device_consumers", "unused_options", "valid_options")
 # --fields aliases: requested name > actual key with the same meaning (capture path comes out as file)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 
+from pro_launch.commands.web.screen_changes import READ_ONLY_IF_NEEDED, describe_changes, read_visible_text
 from pro_launch.commands.web.session import safe_title, settle
 from pro_launch.commands.web.frames import child_frames
 from pro_launch.commands.web.element import (is_timeout_error, locate_target, not_actionable_failure,
@@ -219,6 +220,7 @@ def _web_click(page, args, state: dict) -> dict:
     before_url, before_title = page.url, safe_title(page)
     before_fingerprint = read_page_fingerprint(page)
     before_frames_fingerprint = read_frames_fingerprint(page)
+    before_text = read_visible_text(page)
     recovery, failure = click_with_cover_recovery(page, el, args, info)
     if failure:
         return failure
@@ -277,6 +279,10 @@ def _web_click(page, args, state: dict) -> dict:
                            "The click may not have reached the element: check with web text, then try --dom-click or web script")
     else:
         payload["next"] = "web text  # read the changed screen"
+    screen_changes = describe_changes(before_text, read_visible_text(page))
+    if screen_changes:
+        payload["screen_changes"] = screen_changes
+        payload["next"] = READ_ONLY_IF_NEEDED
     return payload
 
 

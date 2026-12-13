@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 from pro_launch.commands.web.element import locate_target, outcome_wait_seconds, perform_on_target, target_wait_seconds
+from pro_launch.commands.web.screen_changes import READ_ONLY_IF_NEEDED, describe_changes, read_visible_text
 from pro_launch.commands.web.session import safe_title, settle
 from pro_launch.registry import Action
 
@@ -22,6 +23,7 @@ def execute(page, args, state: dict) -> dict:
         if failure:
             return failure
     before_url, before_title = page.url, safe_title(page)
+    before_text = read_visible_text(page)
     try:
         if element is not None:
             failure = perform_on_target(page, args, "press", info, lambda: element.press(
@@ -43,10 +45,14 @@ def execute(page, args, state: dict) -> dict:
     settle(page, state, outcome_wait_seconds(args))
     after_url, after_title = page.url, safe_title(page)
     changed = after_url != before_url or after_title != before_title
-    return {"action": "press", "key": args.key, "target": info, "changed": changed,
+    payload = {"action": "press", "key": args.key, "target": info, "changed": changed,
             "before": {"url": before_url, "title": before_title}, "url": after_url, "title": after_title,
             "summary": f"Pressed {args.key} → " + ("URL or title changed" if changed else "URL and title unchanged"),
             "next": "web text  # read the resulting screen"}
+    screen_changes = describe_changes(before_text, read_visible_text(page))
+    if screen_changes:
+        payload.update({"screen_changes": screen_changes, "next": READ_ONLY_IF_NEEDED})
+    return payload
 
 
 def configure(p) -> None:

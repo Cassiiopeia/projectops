@@ -406,6 +406,7 @@ A browser whose profile was used within that window is never stopped just becaus
 | `before` · `url` · `title` | Before and after the click |
 | `changed` | Whether the URL or title changed. **`false` may mean you clicked the wrong thing.** If it expands in place, check with `text` |
 | `content_changed` · `frame_content_changed` | Whether the page content changed (element count, open dialogs, visible text length). `frame_content_changed` covers child iframes (up to 10), so a step change inside a login iframe is not reported as `nothing visible changed` (#1132) |
+| `screen_changes` | Visible text that `appeared` and `disappeared` (also in `press`, kept by `--brief`; up to 8 lines of 80 characters, the rest counted in `more_*`). Read it before calling `text` or `inspect` again |
 | `code: expect_not_met` | You passed `--expect-*` and it did not arrive. It is a failure |
 | `code: ref_stale` | The screen changed and that number is gone. Run `find` again. For a control that only exists while its row is hovered, run `web hover` on the row first, then `find` |
 | `page_reloaded` | The page reloaded between commands, and this session did not ask for it (the site, a person or another session did). Refs, typed text and open menus are gone. Also added to `summary`, so `--brief` shows it. If it repeats at every command and `web open` warns about the color scheme, restart the browser (`kb show web-page-reloads-on-theme-flip`) |
