@@ -103,7 +103,19 @@ jobs:
         # ledger check exits 0 even with violations, so check the verdict directly
         run: |
           python3 skills/pro-code-consult/scripts/arch_cli.py ledger . check > ledger.json
-          python3 -c "import json,sys; d=json.load(open('ledger.json')); print(d['summary']); sys.exit(d['verdict']!='pass')"
+          python3 - <<'PY'
+          import json, sys
+          verdict = json.load(open("ledger.json"))
+          print(verdict["summary"])
+          for rule in verdict["rules"]:
+              for entry in rule["new"]:
+                  print(f"::error file={entry['path']},line={entry['line']},title=Architecture rule {rule['id']}::{rule['description']}")
+          if verdict["verdict"] != "pass":
+              print("Fix the lines listed above (the rule text is in docs/architecture/rules/<rule id>.rule).")
+              print("Do not add them to the .allow file: those lists can only shrink.")
+              print("Run the same check locally: python3 skills/pro-code-consult/scripts/arch_cli.py ledger . check")
+              sys.exit(1)
+          PY
 
   # ===================================================================
   # Windows Python watch checks — only on main push / manual run (#1018: closes the gap where Windows ran only the CLI smoke)
