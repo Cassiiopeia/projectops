@@ -105,6 +105,9 @@ REFUSAL_NEXT_STEPS = {
     "machines_unreadable": "check that the app of that runtime is running here, then run the command again",
     "runtime_cannot_reach": "use one of the runtimes in details.runtimes",
     "no_pairing_link": "ask the user to copy the pairing link again on this computer (the whole https://... text), then run the command again",
+    "no_clipboard": "the user runs this once in a terminal window on this computer, pastes the link there and presses Enter (never in the chat): "
+                    "python3 ~/.projectops/bin/projectops_cli.py orchestra machine add <name> --os <os> --link-from stdin --yes; then go on "
+                    "with machine add <name>",
     "own_pairing_link": "that link opens this computer: the line has to run on the OTHER machine; copy its link and run the command again",
     "machine_not_registered": "read details.problem; make a new pairing link on the other machine and try once more",
     "unknown_machine_ref": "run orchestra_cli.py machine add <name> --new to connect it again, or pass the --ref of a connected machine",

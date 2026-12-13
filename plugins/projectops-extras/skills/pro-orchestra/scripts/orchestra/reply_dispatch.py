@@ -53,7 +53,7 @@ def machine_answer(context: RunContext, task: dict, role: str, write_brief) -> d
     call = runtime.spawn_call(worker_brief, agent, model, "", env, title, settings, provider=agent.partition("-")[0],
                               machine=machine.target(), effort=context.effective.get("workers.effort"))
     route_reason = f"{task['kind']}: runs on {machine.name} ({machine.os}) with {agent}/{model} through {runtime.name}"
-    recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy())
+    recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy(), machine_ref=machine.ref)
     if isinstance(recorded, Refusal):
         return refusal_answer(context, recorded)
     brief_path = write_brief(context, task["id"], worker_brief)

@@ -6,11 +6,13 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import group_commands, groups, ledger, replies, reply_dispatch, roster, runtimes
+from . import git_source, group_commands, groups, ledger, replies, reply_dispatch, roster, runtimes
 from .leases import lease_end_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
 from .text_input import text_or_file
+
+COMMIT_SHOWN_CHARACTERS = 12
 
 # An unusable reply is asked for again until this many came from one worker
 BAD_REPLIES_BEFORE_FAIL = 2
@@ -29,13 +31,21 @@ def cmd_add(args) -> dict:
     def execute(context: RunContext) -> dict:
         outcome = group_commands.add_tasks(context, args)
         if isinstance(outcome, list):
-            return _group_answer(context, outcome)
+            return _with_uncommitted_warning(context, args, _group_answer(context, outcome), outcome[0]["commit"])
         if not isinstance(outcome, Refusal) and reply_dispatch.is_reply_task(outcome):
-            return _task_answer(context, outcome, "ledger.added", "orchestra_cli.py dispatch {task_id}")
+            answer = _task_answer(context, outcome, "ledger.added", "orchestra_cli.py dispatch {task_id}")
+            return _with_uncommitted_warning(context, args, answer, outcome["commit"])
         return _task_answer(context, outcome, "ledger.added",
                             "orchestra_cli.py claim {task_id} --role <role> --agent-id <id> --runtime <runtime>")
 
     return in_run(args, execute)
+
+
+def _with_uncommitted_warning(context: RunContext, args, answer: dict, commit: str) -> dict:
+    """Without --commit the lead may expect its current edits to be tested: say so when there are any"""
+    if not args.commit and git_source.has_uncommitted_changes(group_commands.repo_folder(context)):
+        answer["warnings"] = [*answer.get("warnings", []), context.texts.text("ledger.uncommitted", commit=commit[:COMMIT_SHOWN_CHARACTERS])]
+    return answer
 
 
 def cmd_claim(args) -> dict:

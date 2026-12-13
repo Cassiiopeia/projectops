@@ -305,9 +305,11 @@ def extend_expired_lease(run: Path, task_id: str, lease_minutes: float) -> Union
 
 
 def record_route_reason(run: Path, task_id: str, reason: str,
-                        retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY, worker_ref: Optional[str] = None) -> Union[Task, Refusal]:
+                        retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY, worker_ref: Optional[str] = None,
+                        machine_ref: Optional[str] = None) -> Union[Task, Refusal]:
     """Keep dispatch's one-line reason and time on the task (claim clears the time); the status stays as it is
     worker_ref: the open session the task was handed to (kept so the next dispatch skips it while the task is open)
+    machine_ref: the runtime's id of the machine the worker starts on (its name may be given to another machine later)
     Refused like claim when no worker could take the task any more, so a dispatch that lost the race writes nothing
     """
     def keep_reason(task: Task, tasks: list) -> Optional[Refusal]:
@@ -319,6 +321,8 @@ def record_route_reason(run: Path, task_id: str, reason: str,
             task["worker_ref"] = worker_ref
         else:
             task.pop("worker_ref", None)
+        if machine_ref:
+            task["machine_ref"] = machine_ref
         return None
 
     return _change_one_task(run, task_id, keep_reason)

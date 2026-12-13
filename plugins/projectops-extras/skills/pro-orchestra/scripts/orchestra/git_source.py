@@ -10,6 +10,8 @@ from . import project
 from .refusal import Refusal
 
 GIT_TIMEOUT_SECONDS = 15
+# The remote whose address the workers clone
+CLONED_REMOTE = "origin"
 # https://user:token@host/... > https://host/... (an ssh address carries only a login name and stays as it is)
 URL_CREDENTIALS_PATTERN = re.compile(r"^(https?://)[^/@]*@", re.IGNORECASE)
 # Never pushed to by a worker, whatever the remote calls its default branch
@@ -23,21 +25,25 @@ def clone_url(root: Path) -> Union[str, Refusal]:
 
 
 def pushed_commit(folder: Path, revision: str) -> Union[str, Refusal]:
-    """Full id of the revision, when a remote branch known here contains it: another machine cannot clone anything else"""
+    """Full id of the revision, when a branch of the cloned remote contains it: another machine gets nothing else"""
     details = {"revision": revision[:REVISION_MAX_CHARACTERS]}
     if revision.startswith("-"):
         return Refusal("unknown_commit", details)
     commit = _git(folder, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
     if not commit:
         return Refusal("unknown_commit", details)
-    if not _git(folder, "branch", "--remotes", "--contains", commit):
+    if not _git(folder, "branch", "--remotes", "--list", f"{CLONED_REMOTE}/*", "--contains", commit):
         return Refusal("commit_not_pushed", {**details, "commit": commit})
     return commit
 
 
+def has_uncommitted_changes(folder: Path) -> bool:
+    return bool(_git(folder, "status", "--porcelain", "--untracked-files=no"))
+
+
 def branch_refusal(folder: Path, branch: str) -> Optional[Refusal]:
     """A usable branch name that is not the default branch"""
-    if branch.startswith("-") or not _git(folder, "check-ref-format", "--branch", branch):
+    if branch.startswith("-") or "@{" in branch or not _git(folder, "check-ref-format", "--branch", branch):
         return Refusal("bad_branch", {"branch": branch[:REVISION_MAX_CHARACTERS]})
     default_branch = (_git(folder, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD") or "").partition("/")[2]
     if branch in (*PROTECTED_BRANCHES, default_branch):

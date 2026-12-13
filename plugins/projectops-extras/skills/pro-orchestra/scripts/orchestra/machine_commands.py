@@ -36,10 +36,10 @@ NEXT_BY_STEP = {
     STEP_RUNTIME: "ask the user to install one of apps and sign in, then run orchestra_cli.py machine add {name} again",
     STEP_PICK: "ask which one it is, then orchestra_cli.py machine add {name} --ref <its ref> (none of them: --new)",
     STEP_PAIRING_LINK: "ask the question; the user copies the link on THIS computer and never pastes it into the chat, then "
-                       "orchestra_cli.py machine add {name} --os <os> --link-from clipboard (no clipboard here: --link-from stdin)",
+                       "orchestra_cli.py machine add {name} --os <os> --link-from clipboard --yes",
     STEP_CONFIRM: "ask the user; after a yes run the same command with --yes",
     STEP_ONLINE: "tell the user what to check, then run orchestra_cli.py machine add {name} again",
-    STEP_DETAILS: "make calls.agents and calls.starts; propose the agent, model and effort that machine used last and confirm them once "
+    STEP_DETAILS: "make calls.agents and calls.starts; propose the agent, model and effort that machine used last (its mode too when it is not a Claude agent) and confirm them once "
                   "with the user; the folder paths show the system; then orchestra_cli.py machine add {name} --os <os> --agent <agent> "
                   "--model <model id> [--effort <id>] [--mode <id>] --start <id from calls.starts> [--repo <path of this project there>]",
     STEP_DONE: "orchestra_cli.py add --machine {name} ... for one task there, or add --on {name},here ... for the same check on both",
@@ -123,15 +123,17 @@ def _connect(args, texts: strings.Strings, runtime: Runtime, known: list) -> Uni
     if not args.is_confirmed:
         return _step_answer(texts, args.name, STEP_CONFIRM)
     link = _read_link(args.link_from)
-    ref = runtime.link_ref(link) if link else None
+    if link is None:
+        return _refusal_answer(texts, Refusal("no_clipboard", {"name": args.name, "os": args.os or "<os>"}))
+    ref = runtime.link_ref(link)
     if ref is None:
         return _refusal_answer(texts, Refusal("no_pairing_link", {"source": args.link_from}))
+    if args.link_from == LINK_FROM_CLIPBOARD:
+        clipboard.clear()
     if ref == runtime.own_machine_ref():
         return _refusal_answer(texts, Refusal("own_pairing_link", {"source": args.link_from}))
     is_registered = any(row["ref"] == ref for row in known)
     problem = None if is_registered else runtime.register_machine(link, args.name)
-    if args.link_from == LINK_FROM_CLIPBOARD:
-        clipboard.clear()
     if problem:
         return _refusal_answer(texts, Refusal("machine_not_registered", {"runtime": runtime.name, "problem": problem}))
     _wait_until_online(runtime, ref)
@@ -139,8 +141,9 @@ def _connect(args, texts: strings.Strings, runtime: Runtime, known: list) -> Uni
 
 
 def _read_link(source: str) -> Optional[str]:
-    text = clipboard.read() if source == LINK_FROM_CLIPBOARD else sys.stdin.read(LINK_MAX_CHARACTERS)
-    return text.strip() if text else None
+    """None when the clipboard cannot be read here; one line of standard input, so Enter ends it"""
+    text = clipboard.read() if source == LINK_FROM_CLIPBOARD else sys.stdin.readline(LINK_MAX_CHARACTERS)
+    return None if text is None else text.strip()
 
 
 def _wait_until_online(runtime: Runtime, ref: str) -> None:

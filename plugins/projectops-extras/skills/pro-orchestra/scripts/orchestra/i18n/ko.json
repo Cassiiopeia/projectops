@@ -28,6 +28,7 @@
   "ledger": {
     "added": "작업 {task_id}를 추가했습니다: {title}.",
     "claimed": "작업 {task_id}를 {owner_role}({agent_id})가 맡았습니다. 임대 만료 {lease_until}.",
+    "uncommitted": "아직 커밋하지 않은 변경이 있습니다. 작업자는 그 변경이 빠진 커밋 {commit}을 확인합니다.",
     "checkpoint_failed": "작업 {task_id}는 맡았지만 체크포인트 폴더를 만들지 못했습니다 ({problem}). 중간 결과를 저장하기 전에 실행 폴더에 checkpoints/{task_id}/를 직접 만드세요.",
     "heartbeat": "작업 {task_id}의 임대를 {lease_until}까지 갱신했습니다.",
     "reported": "작업 {task_id}를 보고했습니다. 다음은 리드의 검증입니다.",
@@ -218,6 +219,7 @@
     "machines_unreadable": "{runtime}에서 컴퓨터 목록을 읽지 못했습니다: {problem}.",
     "runtime_cannot_reach": "{runtime}: 다른 컴퓨터에 일을 맡길 수 없습니다.",
     "no_pairing_link": "{source}에 연결 링크가 없습니다.",
+    "no_clipboard": "이 컴퓨터의 클립보드를 읽을 수 없습니다. 링크를 이 컴퓨터의 터미널에 직접 붙여 넣어야 합니다.",
     "own_pairing_link": "그 연결 링크는 다른 컴퓨터가 아니라 이 컴퓨터의 것입니다.",
     "machine_not_registered": "{runtime}에 그 컴퓨터를 등록하지 못했습니다: {problem}.",
     "unknown_machine_ref": "{name} 컴퓨터가 더는 연결돼 있지 않습니다.",

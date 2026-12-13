@@ -64,7 +64,7 @@ def add_tasks(context: RunContext, args) -> Union[ledger.Task, list, Refusal]:
 
 def _work_of(context: RunContext, args, order) -> Union[dict, Refusal]:
     """What a reply worker needs besides the order: one pushed commit, the checks, the branch it may push"""
-    folder = _repo_folder(context)
+    folder = repo_folder(context)
     commit = git_source.pushed_commit(folder, args.commit or DEFAULT_REVISION)
     if isinstance(commit, Refusal):
         return commit
@@ -79,7 +79,7 @@ def _work_of(context: RunContext, args, order) -> Union[dict, Refusal]:
     return {key: value for key, value in work.items() if value}
 
 
-def _repo_folder(context: RunContext) -> Path:
+def repo_folder(context: RunContext) -> Path:
     """The folder the lead stands in while it belongs to this project (its worktree has its own HEAD), else the project root"""
     return Path.cwd() if project.detect(Path.cwd()).key == context.project_info.key else context.project_info.root
 

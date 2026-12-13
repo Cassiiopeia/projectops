@@ -28,6 +28,7 @@
   "ledger": {
     "added": "Task {task_id} added: {title}.",
     "claimed": "Task {task_id} claimed by {owner_role} ({agent_id}), lease until {lease_until}.",
+    "uncommitted": "There are uncommitted changes here: the workers test commit {commit}, without them.",
     "checkpoint_failed": "Task {task_id} is claimed, but its checkpoint folder could not be created ({problem}). Create checkpoints/{task_id}/ in the run folder by hand before saving partial results.",
     "heartbeat": "Task {task_id} lease renewed until {lease_until}.",
     "reported": "Task {task_id} reported; the lead verifies it next.",
@@ -218,6 +219,7 @@
     "machines_unreadable": "{runtime} did not list its machines: {problem}.",
     "runtime_cannot_reach": "{runtime} cannot run workers on another machine.",
     "no_pairing_link": "There is no pairing link in the {source}.",
+    "no_clipboard": "The clipboard of this computer cannot be read, so the link has to be typed into a terminal here.",
     "own_pairing_link": "That pairing link belongs to this computer, not to another one.",
     "machine_not_registered": "{runtime} did not accept the machine: {problem}.",
     "unknown_machine_ref": "{name} is not connected any more.",

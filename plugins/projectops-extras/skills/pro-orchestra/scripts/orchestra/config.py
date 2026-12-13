@@ -13,8 +13,8 @@ from typing import Callable, Iterator, Optional
 
 from . import config_backup, store, version_block
 from .defaults import DEFAULTS
-from .runtimes.base import PERMISSIONS_BYPASS, PERMISSIONS_SETTING
 from .project import ProjectInfo
+from .runtimes.base import IDENTIFIER_PATTERN, PERMISSIONS_BYPASS, PERMISSIONS_SETTING
 from .projectops_paths import config_file, work_dir
 
 LAYER_DEFAULT = "default"
@@ -101,7 +101,7 @@ def load(info: ProjectInfo) -> Effective:
     values: dict = {}
     sources: dict = {}
     for layer_name, layer in zip(LAYER_ORDER, layers):
-        _merge_into(values, layer, layer_name, sources)
+        _merge_into(values, _with_usable_effort(layer), layer_name, sources)
     return Effective(values, sources, _alias_keys_in(project_layer, _known_profile_aliases(whole)))
 
 
@@ -111,6 +111,15 @@ def _tightening_only(project_layer: dict) -> dict:
     if not isinstance(workers, dict) or workers.get(PERMISSIONS_SETTING) != PERMISSIONS_BYPASS:
         return project_layer
     return {**project_layer, "workers": {key: value for key, value in workers.items() if key != PERMISSIONS_SETTING}}
+
+
+def _with_usable_effort(layer: dict) -> dict:
+    """workers.effort goes into every worker's call: a value that is no id (a number, a text with spaces) is left out of its layer"""
+    workers = layer.get("workers")
+    effort = workers.get("effort") if isinstance(workers, dict) else None
+    if effort is None or (isinstance(effort, str) and IDENTIFIER_PATTERN.fullmatch(effort)):
+        return layer
+    return {**layer, "workers": {key: value for key, value in workers.items() if key != "effort"}}
 
 
 def user_settings() -> dict:

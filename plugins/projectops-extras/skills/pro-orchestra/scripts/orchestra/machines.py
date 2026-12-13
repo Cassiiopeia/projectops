@@ -111,13 +111,15 @@ def live_row(machine: Machine) -> dict:
 
 def call_arguments(task: Optional[dict]) -> Optional[dict]:
     """Extra arguments for the runtime's send, status and stop calls: {} for a worker here, {machine_ref} for one elsewhere
-    None when its machine is not saved any more: a call without the reference would look for the worker on this computer
+    The id kept at dispatch wins: the name may have been removed or given to another machine since
+    None when neither is known: a call without the reference would look for the worker on this computer
     """
     name = task.get("machine") if task else None
     if not name:
         return {}
     machine = find(name)
-    return {"machine_ref": machine.ref} if machine and machine.ref else None
+    machine_ref = task.get("machine_ref") or (machine.ref if machine else None)
+    return {"machine_ref": machine_ref} if machine_ref else None
 
 
 # Writing
