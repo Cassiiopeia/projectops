@@ -37,6 +37,8 @@ UNREADABLE_FRAME_MARK = "?"
 # Watcher counting whether the press actually reached the page: capture phase of the element's window
 # Observed: in a long-running shared browser a tab can drop all CDP mouse/key input > do not silently report "no change"
 INPUT_PROBE_EVENT_TYPES = "['pointerdown', 'mousedown', 'click']"
+# The element is on screen when the watcher is installed, so pinning its node should be immediate
+PROBE_PIN_TIMEOUT_MILLISECONDS = 1000
 # Internal value passed inside recovery: number of events that arrived (not in the response)
 DELIVERED_INPUT_COUNT_KEY = "_delivered_input_count"
 ARM_INPUT_PROBE_JS = """(e) => {
@@ -55,19 +57,25 @@ READ_INPUT_PROBE_JS = """(e) => {
 }"""
 
 
-def arm_input_probe(element) -> bool:
-    """Install the watcher. False if it cannot (e.g. mid-navigation) — then delivery is not judged."""
+def arm_input_probe(element):
+    """Install the watcher and return the pinned node to read it from. None if it cannot (e.g. mid-navigation) —
+    then delivery is not judged.
+
+    Read through the node, not the locator: a locator looks the selector up again, and a button relabeled by the
+    click no longer matches it, so the read waited out the whole default timeout (#1419)
+    """
     try:
-        element.evaluate(ARM_INPUT_PROBE_JS)
-        return True
+        node = element.element_handle(timeout=PROBE_PIN_TIMEOUT_MILLISECONDS)
+        node.evaluate(ARM_INPUT_PROBE_JS)
+        return node
     except Exception:
-        return False
+        return None
 
 
-def read_delivered_input_count(element) -> int | None:
-    """Number of input events that arrived, then remove the watcher (success or failure). None if unreadable after navigation or recreation."""
+def read_delivered_input_count(node) -> int | None:
+    """Number of input events that arrived, then remove the watcher (success or failure). None if unreadable after navigation."""
     try:
-        return element.evaluate(READ_INPUT_PROBE_JS)
+        return node.evaluate(READ_INPUT_PROBE_JS)
     except Exception:
         return None
 
@@ -151,14 +159,14 @@ def click_with_cover_recovery(page, element, args, info: dict) -> tuple[dict, di
         element.evaluate("(e) => e.click()")
         recovery["dom_click"] = True
         return recovery, None
-    is_probe_armed = arm_input_probe(element)
+    probe_node = arm_input_probe(element)
     for attempt in (1, 2):
         try:
             element.click(timeout=target_wait_seconds(args) * 1000)
             break
         except Exception as error:
-            if is_probe_armed:
-                read_delivered_input_count(element)
+            if probe_node:
+                read_delivered_input_count(probe_node)
             if not is_timeout_error(error):
                 raise
             # If the page navigates after the press and the element disappears, it looks like a timeout: navigated means success
@@ -171,7 +179,7 @@ def click_with_cover_recovery(page, element, args, info: dict) -> tuple[dict, di
                 waited, late_cover = wait_for_cover_to_clear(page, element)
                 recovery["waited_for_cover_seconds"] = waited
                 if not late_cover:
-                    is_probe_armed = arm_input_probe(element)
+                    probe_node = arm_input_probe(element)
                     continue
             failure = not_actionable_failure(page, args, "click", info, error)
             cover = covered_by or late_cover or ("intercepts pointer events" in str(error) and covering_element(element, True))
@@ -182,8 +190,8 @@ def click_with_cover_recovery(page, element, args, info: dict) -> tuple[dict, di
                                 "next": f"{covered_retry_command(args)}  # click without going through the cover"})
             return recovery, failure
     # _web_click judges after the screen settles (avoids misjudging pages that swallow events)
-    if is_probe_armed and page.url == url_before_click:
-        recovery[DELIVERED_INPUT_COUNT_KEY] = read_delivered_input_count(element)
+    if probe_node and page.url == url_before_click:
+        recovery[DELIVERED_INPUT_COUNT_KEY] = read_delivered_input_count(probe_node)
     return recovery, None
 
 
