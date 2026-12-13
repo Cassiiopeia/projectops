@@ -17,3 +17,7 @@ after,launch-tiny-r2,launch,tiny,2,checkout,True,63.5,61.9,22.9,11,2,0,17736,250
 after,launch-heavy-r2,launch,heavy,2,checkout,True,151.7,150.3,42.0,17,5,0,48224,654833,4769,0.3062
 after,launch-tiny-r3,launch,tiny,3,checkout,True,56.5,55.0,24.2,11,2,0,34977,385092,2354,0.2021
 after,launch-heavy-r3,launch,heavy,3,checkout,True,112.7,111.1,41.3,19,0,0,42200,754324,4448,0.2888
+screen_changes,launch-tiny-r1,launch,tiny,1,checkout,True,61.4,59.7,20.8,10,0,0,44198,346668,2000,0.2316
+screen_changes,launch-heavy-r1,launch,heavy,1,checkout,True,125.0,123.3,37.8,21,4,0,52025,795658,3935,0.3271
+screen_changes,launch-tiny-r2,launch,tiny,2,checkout,True,55.1,53.4,22.5,10,3,0,33117,357186,2232,0.1906
+screen_changes,launch-heavy-r2,launch,heavy,2,checkout,True,129.4,127.7,45.1,22,2,0,36079,697117,4912,0.2632
