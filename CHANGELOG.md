@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.137.1  
-**Last updated:** 2026-12-13T13:56:36Z  
+**Current version:** 4.138.0  
+**Last updated:** 2026-12-13T15:27:31Z  
+
+---
+
+## [4.138.0] - 2026-12-13
+
+**PR:** #1437  
+
+**New features**
+- **Changed default:** orchestra workers now start without permission prompts
+- Opt out with workers.permissions=runtime-default
+
+**Bug fixes**
+- Opening a browser on Windows is about 1.5 s faster
+- Closing a browser on macOS no longer leaves profile locks
 
 ---
 

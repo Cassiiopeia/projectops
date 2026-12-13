@@ -1,14 +1,41 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-13T13:56:36Z",
-    "currentVersion": "4.137.1",
+    "lastUpdated": "2026-12-13T15:27:31Z",
+    "currentVersion": "4.138.0",
     "projectType": "basic",
-    "totalReleases": 478,
+    "totalReleases": 479,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.138.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-13",
+      "pr_number": 1437,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * **Changed default:** orchestra workers now start without permission prompts\n  * Opt out with workers.permissions=runtime-default\n\n* **Bug fixes**\n  * Opening a browser on Windows is about 1.5 s faster\n  * Closing a browser on macOS no longer leaves profile locks",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "**Changed default:** orchestra workers now start without permission prompts",
+            "Opt out with workers.permissions=runtime-default"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Opening a browser on Windows is about 1.5 s faster",
+            "Closing a browser on macOS no longer leaves profile locks"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.137.1",
       "project_type": "basic",
