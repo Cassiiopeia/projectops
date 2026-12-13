@@ -1,14 +1,55 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-13T15:27:31Z",
-    "currentVersion": "4.138.0",
+    "lastUpdated": "2026-12-13T16:17:39Z",
+    "currentVersion": "4.139.0",
     "projectType": "basic",
-    "totalReleases": 479,
+    "totalReleases": 480,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.139.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-13",
+      "pr_number": 1449,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * pro-orchestra can start workers on other computers (Paseo): connect, list, check and remove a machine, run one check on every platform and compare the results\n  * Remote workers follow the workers.permissions setting and carry the same safety rules as local ones\n\n* **Bug fixes**\n  * Agents blocked by an OS dialog, permission prompt or app setting now try pro-desktop-control first, say what failed, and only then ask\n  * desktop find and tree no longer reuse ref numbers, so an old ref answers ref_stale instead of hitting another element\n  * macOS: the app menu bar (File, View, Window...) is now read by desktop find and tree\n\n* **Improvements**\n  * CI architecture check now names the file and line of each failing rule and how to fix it\n  * Docs site: Vite raised to 6.4.6 (Dependabot alert)\n\n* **Documentation**\n  * CONTRIBUTING setup uses a virtual environment (pip is blocked on macOS Homebrew Python); PR checklist no longer asks for new tests; new feature request form",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "pro-orchestra can start workers on other computers (Paseo): connect, list, check and remove a machine, run one check on every platform and compare the results",
+            "Remote workers follow the workers.permissions setting and carry the same safety rules as local ones"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Agents blocked by an OS dialog, permission prompt or app setting now try pro-desktop-control first, say what failed, and only then ask",
+            "desktop find and tree no longer reuse ref numbers, so an old ref answers ref_stale instead of hitting another element",
+            "macOS: the app menu bar (File, View, Window...) is now read by desktop find and tree"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "CI architecture check now names the file and line of each failing rule and how to fix it",
+            "Docs site: Vite raised to 6.4.6 (Dependabot alert)"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "CONTRIBUTING setup uses a virtual environment (pip is blocked on macOS Homebrew Python); PR checklist no longer asks for new tests; new feature request form"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.138.0",
       "project_type": "basic",

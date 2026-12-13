@@ -1,7 +1,29 @@
 # Changelog
 
-**Current version:** 4.138.0  
-**Last updated:** 2026-12-13T15:27:31Z  
+**Current version:** 4.139.0  
+**Last updated:** 2026-12-13T16:17:39Z  
+
+---
+
+## [4.139.0] - 2026-12-13
+
+**PR:** #1449  
+
+**New features**
+- pro-orchestra can start workers on other computers (Paseo): connect, list, check and remove a machine, run one check on every platform and compare the results
+- Remote workers follow the workers.permissions setting and carry the same safety rules as local ones
+
+**Bug fixes**
+- Agents blocked by an OS dialog, permission prompt or app setting now try pro-desktop-control first, say what failed, and only then ask
+- desktop find and tree no longer reuse ref numbers, so an old ref answers ref_stale instead of hitting another element
+- macOS: the app menu bar (File, View, Window...) is now read by desktop find and tree
+
+**Improvements**
+- CI architecture check now names the file and line of each failing rule and how to fix it
+- Docs site: Vite raised to 6.4.6 (Dependabot alert)
+
+**Documentation**
+- CONTRIBUTING setup uses a virtual environment (pip is blocked on macOS Homebrew Python); PR checklist no longer asks for new tests; new feature request form
 
 ---
 
