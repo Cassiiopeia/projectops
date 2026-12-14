@@ -182,10 +182,21 @@ jobs:
             VERSION_HEADING=$(python3 .github/scripts/i18n/messages.py get readme.version_heading 2>/dev/null) \
               || VERSION_HEADING="최신 버전"
 
-            # Check whether the file starts with a heading and add after it
-            if grep -q "^# " README.md; then
-              # Add after the first heading
-              sed -i '/^# /a\\n<!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->\n## '"$VERSION_HEADING"' : '"$VERSION_TEXT" README.md
+            # Line of the first level-1 heading outside fenced code blocks; a "# " shell comment
+            # inside a ``` or ~~~ fence is not a heading. Empty when there is none.
+            FIRST_HEADING_LINE=$(awk '
+              {
+                if (match($0, /^ ? ? ?(```|~~~)/)) {
+                  marker = substr($0, RSTART + RLENGTH - 3, 3)
+                  if (fence == "") { fence = marker; next }
+                  if (marker == fence) { fence = ""; next }
+                }
+                if (fence == "" && /^# /) { print NR; exit }
+              }' README.md)
+
+            if [ -n "$FIRST_HEADING_LINE" ]; then
+              # Add once, after the first heading only
+              sed -i "${FIRST_HEADING_LINE}"'a\\n<!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->\n## '"$VERSION_HEADING"' : '"$VERSION_TEXT" README.md
             else
               # Add at the top of the file
               sed -i '1i\<!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->\n## '"$VERSION_HEADING"' : '"$VERSION_TEXT"'\n' README.md
@@ -257,6 +268,14 @@ jobs:
             fi
 
             echo "✅ Version info updated: $VERSION_TEXT"
+          fi
+
+          # Only the first marker is kept up to date; extra copies (left by older versions of this
+          # workflow, sometimes inside code blocks) are reported so they can be removed by hand.
+          MARKER_COUNT=$(grep -c "AUTO-VERSION-SECTION" README.md || true)
+          if [ "${MARKER_COUNT:-0}" -gt 1 ]; then
+            MARKER_LINES=$(grep -n "AUTO-VERSION-SECTION" README.md | cut -d: -f1 | paste -sd, -)
+            echo "::warning file=README.md::README.md has more than one AUTO-VERSION-SECTION block (lines $MARKER_LINES). Only the first is updated; remove the others by hand."
           fi
 
       - name: Commit and push changes
