@@ -9,8 +9,9 @@ from pathlib import Path
 from common.workflow_scan import list_workflow_files, read_text, read_triggers, read_workflow_name, runs_on_push_to
 from release_context import STORE_WORKFLOW_KEYWORDS
 
-# File name keyword of the release PR workflow (version finalize, notes, automerge)
-RELEASE_WORKFLOW_KEYWORD = "RELEASE-CHANGELOG"
+# File name keywords of the release PR workflow (version finalize, notes, automerge). AUTO-CHANGELOG-CONTROL is
+# its earlier file name, still installed in repos that have not run the update, and it automerges the same way
+RELEASE_WORKFLOW_KEYWORDS = ("RELEASE-CHANGELOG", "AUTO-CHANGELOG-CONTROL")
 # Events the release workflow listens on; their branch filter is the release PR base
 _RELEASE_PR_EVENTS = ("pull_request_target", "pull_request")
 
@@ -35,7 +36,8 @@ def list_deploy_push_workflows(project_root: Path, branch: str) -> list[dict]:
 
 def does_release_workflow_target(project_root: Path, branch: str) -> bool | None:
     """Whether the installed release workflow runs for PRs into this branch. None when it is not installed"""
-    release_files = [path for path in list_workflow_files(project_root) if RELEASE_WORKFLOW_KEYWORD in path.name.upper()]
+    release_files = [path for path in list_workflow_files(project_root)
+                     if any(keyword in path.name.upper() for keyword in RELEASE_WORKFLOW_KEYWORDS)]
     if not release_files:
         return None
     for path in release_files:
