@@ -19,6 +19,7 @@ a release-note provider, a language, a skill), read [ARCHITECTURE.md](ARCHITECTU
   OS, and the run log (see below) for installer problems.
 - **Ask a question**: use [Discussions](https://github.com/Cassiiopeia/projectops/discussions) rather than an issue.
 - **Fix something small**: look for issues labeled `good first issue` or `help wanted`.
+- **See what is planned**: [ROADMAP.md](ROADMAP.md).
 - **Claim an issue before you start**: comment `/assign` on its own line on a `good first issue` or `help wanted` issue and
   a bot assigns it to you (`/unassign` gives it back), so two people do not fix the same thing. If no pull request is linked within 7 days, the
   assignment is released and the issue is free again.
