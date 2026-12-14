@@ -47,18 +47,19 @@ function readDevelopmentBranch(versionYmlText) {
   return null;
 }
 
-// Branch the welcome comment names for pull requests: version.yml's development branch when it exists on the
-// remote, otherwise the repository's default branch. Read at run time because the workflow also runs in
-// repositories that keep no development branch, or no version.yml at all.
+// Branch the welcome comment names for pull requests: version.yml's development branch (develop when the key is
+// missing, the same fallback the other projectops scripts use) when it exists on the remote, otherwise the
+// repository's default branch. Read at run time because the workflow also runs in repositories that keep no
+// development branch, or no version.yml at all.
 async function resolvePullRequestBase({ github, context, workspace = process.env.GITHUB_WORKSPACE || "." }) {
   const defaultBranch = (context.payload.repository && context.payload.repository.default_branch) || "main";
   let configured = null;
   try {
-    configured = readDevelopmentBranch(fs.readFileSync(path.join(workspace, "version.yml"), "utf8"));
+    configured = readDevelopmentBranch(fs.readFileSync(path.join(workspace, "version.yml"), "utf8")) || "develop";
   } catch {
     return defaultBranch;
   }
-  if (!configured || configured === defaultBranch) return defaultBranch;
+  if (configured === defaultBranch) return defaultBranch;
   try {
     await github.rest.repos.getBranch({ ...context.repo, branch: configured });
     return configured;
