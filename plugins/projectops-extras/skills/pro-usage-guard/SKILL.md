@@ -45,7 +45,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/usage_cli.py <comman
 | A folder the scan misses (another `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_CODE_HOME`) | `profiles add --provider claude --path ~/work/.claude-team [--alias work]` |
 | Forget a saved alias | `profiles remove --alias A` |
 | Stopped: sleep until it frees up, then answer once (`go`, `unknown` or `timeout`) | `wait --profile A [--max 8h]` / `wait --agent paseo:claude-b` (run in the background) |
-| Usage rules | `rules list` / `rules add --target b --window five_hour --cap 80 --days mon-fri --from 09:00 --to 18:00` / `rules add --target b --window seven_day --pace --margin 10` / `rules remove --index N` |
+| Usage rules | `rules list` / `rules add --target b --window five_hour --cap 80 --days mon-fri --from 09:00 --to 18:00` / `rules add --target b --window seven_day --pace --margin 10` / `rules add ... --until 2026-12-20` (temporary rule) / `rules remove --index N` |
 | Model policy rules (`only`, `deny`, `prefer`, with optional days/time) | `model-rules list` / `model-rules add --action only --model opus* --profiles main` / `model-rules add --action prefer --model sonnet* --profiles b,main` / `model-rules remove --index N` |
 | Options (unknown handling, reset-soon, timezone, hooks, handoff prefix) | `rules options [--on-unknown stop\|go] [--on-lookup-error go\|stop] [--reset-soon-minutes 30] [--timezone Asia/Seoul] [--ask-on-orchestration on\|off] [--enforce-hook on\|off] [--enforce-prompt-hook on\|off] [--handoff-prefix "[handoff]"]` |
 | Paseo / Orca provider name > profile | `agent-map set --tool orca --name <name> --alias b` / `agent-map list` |
@@ -75,6 +75,7 @@ Turn the user's words into `rules add` and show `rules list` afterwards:
 | "on b, keep Fable under 70% of its weekly limit" | `rules add --target b --window weekly:fable --cap 70` |
 | "don't burn the week early: stop if b is more than 10 points ahead of the week" | `rules add --target b --window seven_day --pace --margin 10` |
 | "at night use anything up to 95%" | `rules add --target '*' --window five_hour --cap 95 --from 22:00 --to 07:00` |
+| "this week only, keep b's weekly usage under 50%" | `rules add --target b --window seven_day --cap 50 --until <last day of this week, YYYY-MM-DD>` (work out the date in the configured timezone and say it back) |
 | "ignore the cap if it resets within 20 minutes" | `rules options --reset-soon-minutes 20` |
 | "on the weekly reset day, drop only the weekly cap (keep the 5-hour cap)" | `rules options --reset-soon-minutes-for seven_day=1440` (per window; `seven_day=default` removes it) |
 | "weekly cap 90% except on the day it resets" | `rules add --target b --window seven_day --exempt-on-reset-day` (`--cap` defaults to 90 for `seven_day`) |

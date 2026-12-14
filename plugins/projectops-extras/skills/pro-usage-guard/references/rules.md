@@ -40,6 +40,11 @@
   margin, where share gone = 1 - time left / window length (5 h or 7 days). Free again when time catches up.
 - `ask_on_orchestration` (default true): ask once per conversation before orchestration whether to apply the rules.
 - No `days` = every day. No `from`/`to` = all day. `to` earlier than `from` = past midnight (the day is the start day).
+- `until` (`YYYY-MM-DD`, `rules add --until`): the last local day the rule applies, in the `timezone` option. From the
+  midnight that ends that day the rule is expired: `check` and `pick` skip it (even mid-span for an overnight span), and
+  `rules list` marks it `expired: true` with "(expired <date>)" in its text. Expired rules stay in the config until
+  `rules remove --index N`. While in force, a block's `free_at` is never later than that midnight. `rules add` refuses a
+  date already past. No `until` = no end.
 - `timezone` (IANA name) decides weekdays and clock times; unset = this computer's zone.
 - Unset `on_unknown` = `stop`, unset `reset_soon_minutes` = 30. `reset_soon_minutes_by_window` overrides it per window (a window not listed keeps the default).
 - `model_rules[]`: `{action: "only"|"deny"|"prefer", model, profiles[], days?, from?, to?}`. Uses the same weekday/clock window semantics as `rules`.

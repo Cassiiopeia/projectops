@@ -3,6 +3,7 @@ Every edit re-reads config.json, changes this section only and returns what chan
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 from . import config, model_rules, profiles, providers, rules
@@ -128,7 +129,9 @@ def cmd_profiles_remove(args) -> dict:
 def cmd_rules_list(args) -> dict:
     context = Context(args.lang)
     section = context.section
-    rows = [{"index": index, **rule, "text": rule_text(rule, context.strings)}
+    now = datetime.now(timezone.utc)
+    rows = [{"index": index, **rule, "text": rule_text(rule, context.strings, now, context.zone),
+             **({"expired": True} if rules.is_expired(rule, now, context.zone) else {})}
             for index, rule in enumerate(config.rules(section))]
     return {"rules": rows, "on_unknown": config.on_unknown(section),
             "ask_on_orchestration": config.ask_on_orchestration(section),
@@ -155,9 +158,11 @@ def cmd_rules_add(args) -> dict:
     try:
         rule = rules.normalize_rule({"target": args.target, "window": args.window, **raw_limit,
                                      "days": args.days, "from": getattr(args, "from_time"), "to": args.to_time,
-                                     "exempt_on_reset_day": args.exempt_on_reset_day})
+                                     "until": args.until, "exempt_on_reset_day": args.exempt_on_reset_day})
     except rules.RuleError as error:
         return {"ok": False, "code": "bad_rule", "summary": str(error)}
+    if rules.is_expired(rule, datetime.now(timezone.utc), context.zone):
+        return {"ok": False, "code": "bad_rule", "summary": f"--until {rule['until']} is already past ({context.zone_name})"}
     warning = _target_warning(rule["target"], context)
     section = dict(context.section)
     section["rules"] = config.rules(section) + [rule]

@@ -1,10 +1,11 @@
 """Rule engine: snapshot + rules + now > go / stop / unknown (order and fields: references/rules.md)
-Rules: {target, days?, from?, to?, window, cap} or {target, ..., window, pace: true, margin}; no days/from/to = always
+Rules: {target, days?, from?, to?, until?, window, cap} or {target, ..., window, pace: true, margin}; no days/from/to = always
+until (YYYY-MM-DD) = last local day the rule applies; from the next midnight it is expired and ignored
 """
 from __future__ import annotations
 
 import re
-from datetime import datetime, time, timedelta, tzinfo
+from datetime import date, datetime, time, timedelta, tzinfo
 
 from .pace import WEEKLY_LENGTH, pace_check, window_length
 from .snapshot import STATUS_NETWORK, STATUS_OK, STATUS_RATE_LIMITED, STATUS_SERVER, UsageSnapshot, Window
@@ -66,6 +67,16 @@ def parse_clock(text) -> int | None:
     return int(match.group(1)) * 60 + int(match.group(2))
 
 
+def parse_until(text) -> date | None:
+    """"2026-12-20" > that date (the last day the rule applies); empty > None (no end)"""
+    if text in (None, ""):
+        return None
+    try:
+        return date.fromisoformat(str(text).strip())
+    except ValueError as error:
+        raise RuleError(f"bad date (YYYY-MM-DD): {text}") from error
+
+
 def normalize_rule(raw: dict) -> dict:
     """Validated rule in stored form (days list, HH:MM text, numeric cap or pace margin)"""
     target = str(raw.get("target") or "").strip()
@@ -91,6 +102,9 @@ def normalize_rule(raw: dict) -> dict:
         rule["days"] = days
     if start is not None and start != end:
         rule["from"], rule["to"] = _clock_text(start), _clock_text(end)
+    until = parse_until(raw.get("until"))
+    if until is not None:
+        rule["until"] = until.isoformat()
     rule["window"] = window
     if is_pace:
         rule["pace"] = True
@@ -124,8 +138,26 @@ def specificity(rule: dict, alias: str, default_alias: str, provider: str) -> in
     return SPECIFICITY_ANY if target == ANY_TARGET else 0
 
 
+def is_expired(rule: dict, now: datetime, zone: tzinfo) -> bool:
+    """Past the rule's until day in the configured zone"""
+    until = parse_until(rule.get("until"))
+    return until is not None and now.astimezone(zone).date() > until
+
+
 def active_until(rule: dict, now: datetime, zone: tzinfo) -> tuple[bool, datetime | None]:
     """(is the rule in force at now, when it stops being in force; None = no end)"""
+    until = parse_until(rule.get("until"))
+    if until is None:
+        return _active_span(rule, now, zone)
+    if is_expired(rule, now, zone):
+        return False, None
+    is_active, ends = _active_span(rule, now, zone)
+    expires = datetime.combine(until + timedelta(days=1), time(0), tzinfo=zone)
+    return is_active, (min(ends, expires) if ends else expires) if is_active else None
+
+
+def _active_span(rule: dict, now: datetime, zone: tzinfo) -> tuple[bool, datetime | None]:
+    """active_until by days and clock span alone"""
     local = now.astimezone(zone)
     days = rule.get("days") or list(WEEKDAYS)
     start, end = parse_clock(rule.get("from")), parse_clock(rule.get("to"))
@@ -273,8 +305,8 @@ def evaluate(snapshot: UsageSnapshot, rules: list[dict], default_alias: str, now
 
 
 def _rule_view(rule: dict) -> dict:
-    return {key: rule[key] for key in ("index", "target", "days", "from", "to", "window", "cap", "pace", "margin",
-                                                                    "exempt_on_reset_day")
+    return {key: rule[key] for key in ("index", "target", "days", "from", "to", "until", "window", "cap", "pace",
+                                       "margin", "exempt_on_reset_day")
             if key in rule}
 
 
