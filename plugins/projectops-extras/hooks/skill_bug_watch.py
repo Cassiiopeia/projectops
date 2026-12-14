@@ -36,7 +36,7 @@ def main(stdin_text: str) -> int:
     except Exception:   # noqa: BLE001 — a hook error must not block the user's work
         return 0
     if response:
-        print(json.dumps(response, ensure_ascii=False))
+        print(json.dumps(response))
     return 0
 
 
@@ -128,4 +128,4 @@ def build_instruction(session_id: str, alarms: list[dict], first_alarm_number: i
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.stdin.read() if not sys.stdin.isatty() else ""))
+    sys.exit(main(sys.stdin.buffer.read().decode("utf-8") if not sys.stdin.isatty() else ""))
