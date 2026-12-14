@@ -345,7 +345,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     recordNow = now;
     const ctx = createContext({
       mode, force: true, types, version, versionCode, branch, paths, deployTarget, publishTargets, includeSecretBackup,
-      aiPrSummary, codeReviewCoderabbit, changelogProvider, changelogBaseUrl, deployBranch, intent, semverAuto, appRelease, labelStyle, closeOnRelease, projectsSync, language, excludedWorkflows, storeLocales, storeLocalesIos, storeLocalesPlay,
+      aiPrSummary, codeReviewCoderabbit, changelogProvider, changelogBaseUrl, deployBranch, intent, semverAuto, appRelease, labelStyle, closeOnRelease, projectsSync, language, issueCommentLanguage: init.issueCommentLanguage, excludedWorkflows, storeLocales, storeLocalesIos, storeLocalesPlay,
       deployTriggerBranch, ciMinutesSaver,
       repoName, templateVersion, resolvers, envValues, envUseDefaults, now, today,
       // Keeps version mode from downgrading an existing full record (full wins)

@@ -63,6 +63,7 @@ ${typeListLines("supported: ")}
                            Branch whose push runs the deploy workflows, when it is not the default branch. Omitted: the default branch
       --label-style STYLE  en = 'status: todo' labels, ko = legacy Korean names. New installs en, existing installs keep ko
       --language LANG      en | ko. Language of issue/PR templates, bot comments and version.yml comments written into the repo
+      --issue-comment-language LANG  repo | auto | en | ko. Language of the issue helper comment (auto = the issue's own, default repo)
                            (not the CLI screen — that is --lang). New installs en, existing installs keep the stored value
       --deploy TARGET      where the app is deployed, pick one: docker-ssh (SSH + Docker server workflows) | vercel | none
                            omitted: docker-ssh for server stacks; mobile types ignore it
@@ -148,6 +149,7 @@ ${typeListLines("지원: ")}
                            Branch whose push runs the deploy workflows, when it is not the default branch. Omitted: the default branch
       --label-style STYLE  en = 'status: todo' 라벨, ko = 기존 한글 이름. 신규 en, 기존 설치는 ko 유지
       --language LANG      en | ko. 레포에 쓰이는 이슈/PR 템플릿·봇 댓글·version.yml 주석의 언어
+      --issue-comment-language LANG  repo | auto | en | ko. 이슈 도우미 댓글 언어 (auto = 이슈에 쓴 언어, 기본 repo)
                            (CLI 화면 언어는 --lang 이다). 신규 en, 기존 설치는 저장값 유지
       --deploy TARGET      앱을 어디에 배포하나, 택1: docker-ssh(SSH + Docker 서버 워크플로우) | vercel | none
                            생략: 서버 스택은 docker-ssh, 모바일 타입은 무시

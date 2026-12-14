@@ -75,6 +75,8 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
     storeLocalesPlay: stored.storeLocalesPlay ?? null,
     // On for new installs only. Existing repos get no key and keep current behavior
     closeOnRelease: stored.closeOnRelease ?? (existing ? null : true),
+    // Unset = the repository language, so nothing is written
+    issueCommentLanguage: flags.issueCommentLanguage ?? stored.issueCommentLanguage ?? null,
     // New en / existing ko. An update alone never changes existing repo text or labels
     language: resolveRepoLanguage({ flag: flags.language ?? null, stored: stored.language, existing: !!existing }),
     labelStyle: resolveLabelStyle({ flag: flags.labelStyle ?? null, stored: stored.labelStyle, existing: !!existing }),
@@ -99,7 +101,7 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
 const TEMPLATE_OPTION_FIELDS = [
   "intent", "deployTarget", "publishTargets", "includeSecretBackup", "aiPrSummary", "projectsSync",
   "changelogProvider", "changelogBaseUrl", "codeReviewCoderabbit", "semverAuto", "appRelease",
-  "excludedWorkflows", "storeLocales", "storeLocalesIos", "storeLocalesPlay", "closeOnRelease", "language", "labelStyle",
+  "excludedWorkflows", "storeLocales", "storeLocalesIos", "storeLocalesPlay", "closeOnRelease", "language", "labelStyle", "issueCommentLanguage",
   "deployTriggerBranch", "ciMinutesSaver",
 ];
 

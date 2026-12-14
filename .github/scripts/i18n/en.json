@@ -1,4 +1,5 @@
 {
+  "issue_helper.heading.branch": "Branch",
   "issue_helper.heading.commit": "Commit message",
   "issue_helper.guide.summary": "💡 Why use this branch name?",
   "issue_helper.guide.intro": "Using this branch name format (`YYYYMMDD_#issue-number_title`) enables the following automatically:",
