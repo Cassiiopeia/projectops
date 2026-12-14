@@ -158,7 +158,7 @@ Supported types: <!-- generated: project-types:types-list -->`flutter`, `spring`
 ## Community
 
 - **First contribution?** Pick a [`good first issue`](https://github.com/Cassiiopeia/projectops/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and comment `/assign` on its own line; a bot assigns it to you for 7 days.
-- [CONTRIBUTING.md](CONTRIBUTING.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md) (report vulnerabilities privately)
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [ROADMAP.md](ROADMAP.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md) (report vulnerabilities privately)
 - [Issues](https://github.com/Cassiiopeia/projectops/issues) for bugs and requests, [Discussions](https://github.com/Cassiiopeia/projectops/discussions) for questions. Finished issues get `status: done` and close when a release merges.
 
 ## Documentation
