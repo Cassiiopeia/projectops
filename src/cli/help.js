@@ -79,6 +79,8 @@ ${typeListLines("supported: ")}
                                              This is PR code review only; release notes do not depend on it
       --projects-sync / --no-projects-sync   keep a GitHub Projects board's Status in step with issue labels. Needs the secret
                                              _GITHUB_PAT_TOKEN and variable PROJECT_URL. omitted: off for new installs, kept if installed
+      --issue-assignment / --no-issue-assignment   let contributors claim 'good first issue' / 'help wanted' issues with
+                                             /assign; claims with no PR are released after 7 days. omitted: off for new installs, kept if installed
       --ci-minutes-saver / --no-ci-minutes-saver   private repos: CI on PRs only, docs-only changes skipped,
                                              iOS CI build and secret backup on manual dispatch only. omitted: off
       --remove-legacy      rename retired old-generation workflows to .bak so they stop running next to their replacements.
@@ -164,6 +166,8 @@ ${typeListLines("지원: ")}
                                              PR 코드 리뷰 전용이며 릴리스 노트와 무관하다
       --projects-sync / --no-projects-sync   GitHub Projects 보드의 Status 를 이슈 라벨과 맞춘다. secret _GITHUB_PAT_TOKEN 과
                                              변수 PROJECT_URL 이 필요. 생략: 신규는 제외, 이미 설치돼 있으면 유지
+      --issue-assignment / --no-issue-assignment   기여자가 'good first issue' / 'help wanted' 이슈에 /assign 으로
+                                             담당을 맡는다. 7일간 PR 이 없으면 풀린다. 생략: 신규는 제외, 이미 설치돼 있으면 유지
       --ci-minutes-saver / --no-ci-minutes-saver   private repos: CI on PRs only, docs-only changes skipped,
                                              iOS CI build and secret backup on manual dispatch only. omitted: off
       --remove-legacy      은퇴한 구세대 워크플로우를 .bak 으로 바꿔 신형과 함께 돌지 않게 한다.

@@ -202,7 +202,7 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
   const { values: resolved, sources } = resolveOptions({
     flags: {
       intent: opts.intent, deployTarget: opts.deployTarget, publishTargets: opts.publishTargets,
-      includeSecretBackup: opts.includeSecretBackup, aiPrSummary: opts.aiPrSummary, projectsSync: opts.projectsSync,
+      includeSecretBackup: opts.includeSecretBackup, aiPrSummary: opts.aiPrSummary, projectsSync: opts.projectsSync, issueAssignment: opts.issueAssignment,
       deployBranch: opts.deployBranch, deployTriggerBranch: opts.deployTriggerBranch, ciMinutesSaver: opts.ciMinutesSaver, codeReviewCoderabbit: opts.codeReviewCoderabbit,
       language: opts.language, labelStyle: opts.labelStyle,
     },
@@ -299,7 +299,7 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
       const orphans = trace.step("orphan-scan",
         () => detectOrphanWorkflows({ tempDir, targetRoot: cwd, selectedTypes: types,
           // Also catch workflows that were turned off but remain and keep running
-          options: { includeSecretBackup: context.includeSecretBackup, aiPrSummary: context.aiPrSummary, projectsSync: context.projectsSync, deployTarget } }),
+          options: { includeSecretBackup: context.includeSecretBackup, aiPrSummary: context.aiPrSummary, projectsSync: context.projectsSync, issueAssignment: context.issueAssignment, deployTarget } }),
         { selectedTypes: types });
       orphanPending = orphans.map((o) => o.filename);
       for (const o of orphans) trace.event("orphan", "detected", o.filename, { type: o.type, action: "notice only (non-interactive)" });

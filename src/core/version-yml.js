@@ -103,6 +103,7 @@ const COMMENTS = {
     intent: "project kind (app/library/both/none/manual), drives the deploy questions",
     semverAuto: "decide the version bump from commit titles (false means always patch)",
     projectsSync: "include the GitHub Projects status sync workflow",
+    issueAssignment: "include the /assign issue claiming workflow for contributors",
     closeOnRelease: "close issues labelled done when a release is merged (false or missing means do not close)",
     language: "issue/PR template language (en | ko)",
     labelStyle: "status label style (en: status: todo / ko: Korean names)",
@@ -123,6 +124,7 @@ const COMMENTS = {
     intent: "프로젝트 성격(app/library/both/none/manual) — 배포 질문 유도 기준",
     semverAuto: "커밋 제목으로 버전 승격 폭 결정 (false면 항상 patch)",
     projectsSync: "GitHub Projects 상태 동기화 워크플로우 포함 여부",
+    issueAssignment: "기여자 /assign 이슈 담당 워크플로우 포함 여부",
     closeOnRelease: "릴리스 머지 때 완료 라벨 이슈를 닫는다 (false/미기재면 닫지 않음)",
     language: "이슈/PR 템플릿 언어 (en | ko)",
     labelStyle: "상태 라벨 표기 (en: status: todo / ko: 작업전)",
@@ -162,7 +164,7 @@ export function resolveUpdatedBy(existingContent = "", cwd = ".") {
 // (options-ask.js imports this function — defined here (version-yml) to avoid a circular import.)
 export function parseTemplateOptions(content) {
   const out = { deploy: null, publish: null, secretBackup: null,
-                changelogProvider: null, changelogBaseUrl: null, codeReviewCoderabbit: null, aiPrSummary: null, projectsSync: null,
+                changelogProvider: null, changelogBaseUrl: null, codeReviewCoderabbit: null, aiPrSummary: null, projectsSync: null, issueAssignment: null,
                 deployBranch: null, deployTriggerBranch: null, ciMinutesSaver: null, intent: null, semverAuto: null, appRelease: null, labelStyle: null, closeOnRelease: null, language: null, excludedWorkflows: null, storeLocales: null, storeLocalesIos: null, storeLocalesPlay: null };
   // The development branch sits directly under metadata — outside template.options, so scanned separately.
   out.deployBranch = readDevelopmentBranch(content);
@@ -265,6 +267,12 @@ export function parseTemplateOptions(content) {
       m = line.match(/^\s+projects_sync:\s*["']?(true|false)["']?/);
       if (m) {
         out.projectsSync = m[1] === "true";
+        continue;
+      }
+      // Issue claiming (/assign). null (unset) is read by the caller as "keep if already installed, else exclude".
+      m = line.match(/^\s+issue_assignment:\s*["']?(true|false)["']?/);
+      if (m) {
+        out.issueAssignment = m[1] === "true";
         continue;
       }
       // Close done issues on release. null (unset) signals an "existing integrated repo" — the workflow does nothing.
@@ -494,7 +502,7 @@ const OWNED_TOP = new Set(["version", "version_code", "project_types", "project_
 // Keys under metadata.template.options that the generator writes itself. Only keys not listed here are kept.
 // Must match the 6-space keys buildVersionYml writes — a missing one gets written twice on every re-run.
 // nexus · npm_publish · synology are old keys — the parser rewrites them in the new form (publish · secret_backup), so keeping them would double-record.
-export const OWNED_OPTION_KEYS = new Set(["intent", "deploy", "publish", "secret_backup", "semver_auto", "projects_sync", "close_on_release",
+export const OWNED_OPTION_KEYS = new Set(["intent", "deploy", "publish", "secret_backup", "semver_auto", "projects_sync", "issue_assignment", "close_on_release",
   "language", "label_style", "deploy_trigger_branch", "ci_minutes_saver", "app_release", "excluded_workflows", "store_locales", "store_locales_ios", "store_locales_play",
   "code_review", "changelog",
   "nexus", "npm_publish", "synology"]);
@@ -643,7 +651,7 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
   if (templateOptions) {
     const { templateVersion = "unknown", deployTarget = "docker-ssh", publishTargets = [], includeSecretBackup = false, optionsDate = today,
             changelogProvider = "commit", changelogBaseUrl = "", codeReviewCoderabbit = true, aiPrSummary = true, intent = null, mode = null,
-            semverAuto = true, appRelease = null, labelStyle = null, deployTriggerBranch = "", ciMinutesSaver = false, closeOnRelease = null, projectsSync = null, language = null, excludedWorkflows = null, storeLocales = null, storeLocalesIos = null, storeLocalesPlay = null } = templateOptions;
+            semverAuto = true, appRelease = null, labelStyle = null, deployTriggerBranch = "", ciMinutesSaver = false, closeOnRelease = null, projectsSync = null, issueAssignment = null, language = null, excludedWorkflows = null, storeLocales = null, storeLocalesIos = null, storeLocalesPlay = null } = templateOptions;
     const publishJson = `[${publishTargets.map((t) => `"${t}"`).join(",")}]`;
     // intent (project nature) — if unset, inferred from deploy/publish and recorded (skips the intro question on re-integration)
     const intentVal = intent || inferIntent(deployTarget, publishTargets) || "manual";
@@ -663,6 +671,8 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
     out += `      semver_auto: ${semverAuto}   # ${C.semverAuto}\n`;
     // Projects board sync — no key written when unset.
     if (projectsSync !== null) out += `      projects_sync: ${projectsSync}   # ${C.projectsSync}\n`;
+    // Issue claiming — no key written when unset.
+    if (issueAssignment !== null) out += `      issue_assignment: ${issueAssignment}   # ${C.issueAssignment}\n`;
     // Close done issues on release — no key written when unset (existing repos keep current behavior).
     if (closeOnRelease !== null) out += `      close_on_release: ${closeOnRelease}   # ${C.closeOnRelease}\n`;
     // Status label style — no key written when unset (existing repos unchanged).

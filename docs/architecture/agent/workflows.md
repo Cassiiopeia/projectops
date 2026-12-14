@@ -27,7 +27,7 @@ snake_case.sh / snake_case.py
 | `PROJECT-TEMPLATE-PLUGIN-VERSION-SYNC` | Push to main | Plugin manifest version sync (**this repo only**) |
 | `PROJECT-TEMPLATE-CI` | Push/PR on develop and main | Tests — fast lane / wide lane (**this repo only**, see the section below) |
 | `PROJECT-TEMPLATE-NPM-PUBLISH` | Push to main | Publishes the `projectops` npm package after every CI job on the same commit passes (**this repo only**) |
-| `PROJECT-TEMPLATE-ISSUE-ASSIGNMENT` | Issue comment · daily · manual | Claim comments such as `/assign` on `good first issue` / `help wanted` issues > assign, and release after 7 days without a linked PR (**this repo only**, #1155) |
+| `PROJECT-TEMPLATE-ISSUE-ASSIGNMENT` | Issue comment · daily · manual | This repo's copy of `PROJECT-COMMON-ISSUE-ASSIGNMENT` (**this repo only**; same jobs, keep the two in step) |
 | `PROJECT-COMMON-VERSION-CONTROL` | Direct push to main (safety net) | Patch bump on pushes other than release merges |
 | `PROJECT-COMMON-RELEASE-CHANGELOG` | PR to main (develop→main) | Version finalization (semver bump — #546) + AI changelog + automerge |
 | `PROJECT-COMMON-README-VERSION-UPDATE` | Push to main | README version sync |
@@ -37,6 +37,7 @@ snake_case.sh / snake_case.py
 | `PROJECT-COMMON-TEMPLATE-UTIL-VERSION-SYNC` | version.json change | Util HTML version sync (copied only to repos with util modules — #491) |
 | `PROJECT-COMMON-PROJECTS-SYNC-MANAGER` | Issue label change | Issue Label → Projects Status sync (optional — `common/projects-sync/`, `--projects-sync`, #716) |
 | `PROJECT-COMMON-AI-PR-SUMMARY` | Work PR opened/updated | Change summary comment (optional — `common/pr-summary/`, #566) |
+| `PROJECT-COMMON-ISSUE-ASSIGNMENT` | Issue comment · daily · manual | `/assign` on `good first issue` / `help wanted` issues > assign the commenter, `/unassign` > release, daily release of claims older than 7 days with no linked PR (optional — `common/issue-assignment/`, `--issue-assignment`). Logic in `.github/scripts/issue_assignment.cjs`, copied by name in `copy/simple.js` because the copy guard reads only `.py`/`.sh` |
 
 ### ⚠️ Fastlane lanes called by workflows must exist (#601 — agent must read)
 
@@ -265,6 +266,7 @@ The deploy/publish axes **may not apply at all, depending on the type.** The `ax
 | `PROJECT-COMMON-VERCEL-DEPLOY` | Vercel production deploy (React/Next, etc.) | common/deploy/vercel/ | `--deploy vercel` |
 | `PROJECT-COMMON-SECRET-FILE-UPLOAD` | GitHub Secret → server (SSH) upload | common/secret-backup/ | `--secret-backup` |
 | `PROJECT-COMMON-AI-PR-SUMMARY` | Change summary comment on work PRs | common/pr-summary/ | Chosen in the PR comment question |
+| `PROJECT-COMMON-ISSUE-ASSIGNMENT` | `/assign` issue claiming for contributors | common/issue-assignment/ | `--issue-assignment` (off for new installs, kept if installed) |
 
 > Vercel needs the `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` secrets.
 

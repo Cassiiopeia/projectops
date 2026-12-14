@@ -18,7 +18,7 @@ export function serverDeployEnabled(deployTarget) {
 //           "new-only"    — leave alone if it already exists (secret-backup: users edit the server path)
 //   copyLabel / orphanLabel — trace group name and orphan notice name. Keep them as in existing logs.
 export function commonOptionalGroups(commonDir, opts = {}) {
-  const { includeSecretBackup = false, aiPrSummary = true, projectsSync = true, deployTarget = "docker-ssh" } = opts;
+  const { includeSecretBackup = false, aiPrSummary = true, projectsSync = true, issueAssignment = false, deployTarget = "docker-ssh" } = opts;
   const selectedDeploy = deployTarget || "docker-ssh";
   const groups = [];
 
@@ -37,6 +37,8 @@ export function commonOptionalGroups(commonDir, opts = {}) {
     { dir: "pr-summary", enabled: aiPrSummary === true, policy: "bak-replace", copyLabel: "pr-summary", orphanLabel: "pr-summary" },
     // Projects board sync. Needs secrets and variables, so off by default for new installs
     { dir: "projects-sync", enabled: projectsSync === true, policy: "bak-replace", copyLabel: "projects-sync", orphanLabel: "projects-sync" },
+    // Issue claiming (/assign). Comments on public issues, so off unless asked for
+    { dir: "issue-assignment", enabled: issueAssignment === true, policy: "bak-replace", copyLabel: "issue-assignment", orphanLabel: "issue-assignment" },
     // Secret server backup
     { dir: "secret-backup", enabled: includeSecretBackup === true, policy: "new-only", copyLabel: "secret-backup", orphanLabel: "secret-backup" },
   );

@@ -134,6 +134,8 @@ Read: `files.*`, `labels.names`, `issues_sample`, `meta.has_discussions`
 - **Entry path (C4) and contributor journey steps 1 and 7** are filled from `number` · `created_at` · `is_pr` in `issues_sample`.
   If the open issues labeled `good first issue` have a `created_at` over a year old, or there are zero open ones, that is "abandoned". Measure how long external PRs (`is_pr`)
   wait for review from their `created_at` and open state. The sample is only a recent subset, so write "based on the sample".
+- **C4 claiming**: when outside people ask for these issues in comments and wait for the maintainer to assign them, or claimed issues stall with no PR,
+  the entry path leaks at the claim step. The fix is the issue claiming workflow (`remediation.md` "When adding issue claiming").
 - In `issues_sample`, leave out PRs and issues opened by bots (`[bot]`) and AI agents.
   Do not conclude who is a maintainer from `author_association` alone (coursebook's maintainer shows up as CONTRIBUTOR).
 

@@ -18,6 +18,7 @@ export function createContext(overrides = {}) {
     publishTargets: null,    // subset of ['nexus','npm','github-packages']
     includeSecretBackup: null,
     projectsSync: null,  // Whether to include Projects board sync. null = unset (new false / already-installed repos keep it)
+    issueAssignment: null, // Whether to include /assign issue claiming. null = unset (new false / already-installed repos keep it)
     aiPrSummary: null,   // Whether to include the AI change summary workflow
     // changelog provider axis (null = unset)
     changelogProvider: null, // 'commit' (default) | 'coderabbit' | 'openai' | 'gemini' | 'claude' | 'ollama' | 'commit'

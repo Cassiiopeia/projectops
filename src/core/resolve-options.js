@@ -14,6 +14,8 @@ import { resolveRepoLanguage } from "./repo-language.js";
 
 // File that marks Projects sync as on when already installed
 export const PROJECTS_SYNC_WORKFLOW = ".github/workflows/PROJECT-COMMON-PROJECTS-SYNC-MANAGER.yaml";
+// File that marks issue claiming as on when already installed
+export const ISSUE_ASSIGNMENT_WORKFLOW = ".github/workflows/PROJECT-COMMON-ISSUE-ASSIGNMENT.yaml";
 
 // Clean up axis values that do not apply to the type. Mobile app or basic alone leaves both axes empty
 // and intent settles as none. Kept separate so the same rule can be reapplied to values from questions.
@@ -53,6 +55,8 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
     aiPrSummary: flags.aiPrSummary ?? stored.aiPrSummary ?? true,
     // Installed in a new repo without setup (Secret, PROJECT_URL) it only piles up notices. Existing installs keep it.
     projectsSync: flags.projectsSync ?? stored.projectsSync ?? existsSync(join(cwd, PROJECTS_SYNC_WORKFLOW)),
+    // Posts bot comments on public issues, so only a repo that asks for it gets it. Existing installs keep it.
+    issueAssignment: flags.issueAssignment ?? stored.issueAssignment ?? existsSync(join(cwd, ISSUE_ASSIGNMENT_WORKFLOW)),
     // Keeps version mode from downgrading an existing full integration record (full wins)
     recordMode: existing?.templateMode === "full" ? "full" : "version",
     // Not written to version.yml when empty (skills fall back to develop). Records only what the user chose or passed as a flag.
@@ -97,7 +101,7 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
 // Values recorded as version.yml options (same names as the resolveOptions result)
 // If each entry point (full, version) picked its own, missing options revert to generator defaults (version mode ai_summary false > true)
 const TEMPLATE_OPTION_FIELDS = [
-  "intent", "deployTarget", "publishTargets", "includeSecretBackup", "aiPrSummary", "projectsSync",
+  "intent", "deployTarget", "publishTargets", "includeSecretBackup", "aiPrSummary", "projectsSync", "issueAssignment",
   "changelogProvider", "changelogBaseUrl", "codeReviewCoderabbit", "semverAuto", "appRelease",
   "excludedWorkflows", "storeLocales", "storeLocalesIos", "storeLocalesPlay", "closeOnRelease", "language", "labelStyle",
   "deployTriggerBranch", "ciMinutesSaver",
