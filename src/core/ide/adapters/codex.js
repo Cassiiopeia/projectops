@@ -1,40 +1,82 @@
 // Codex CLI adapter (skills management, marketplace registration/removal).
-// Marketplace add/upgrade is the main path. The native ~/.agents/skills/projectops symlink is used for detection and removal.
+// Marketplace registration and plugin installation are separate Codex operations.
 import { join } from "node:path";
 import { existsSync, lstatSync, rmSync } from "node:fs";
-import { migrateConfigRoot } from "../legacy.js";
+import { LEGACY_CODEX_NAME, migrateConfigRoot } from "../legacy.js";
 import { t } from "../../../i18n/index.js";
 import { TEMPLATE_REPO_SLUG } from "../../paths.js";
 
 const MARKETPLACE = TEMPLATE_REPO_SLUG;
 const PLUGIN = "projectops";
-// Advanced features plugin; Codex names the marketplace after its catalog name (projectops)
+const CORE_PLUGIN = "projectops@projectops";
+const OLD_PLUGIN = `${LEGACY_CODEX_NAME}@${LEGACY_CODEX_NAME}`;
 const EXTRAS_PLUGIN = "projectops-extras@projectops";
 const EXTRAS_INSTALL_ARGS = ["plugin", "add", EXTRAS_PLUGIN];
-const LEGACY_NATIVES = ["SUH-DEVOPS-TEMPLATE"];
-const LEGACY_MARKETPLACES = ["SUH-DEVOPS-TEMPLATE"];
+const LEGACY_NATIVES = [LEGACY_CODEX_NAME, "SUH-DEVOPS-TEMPLATE"];
+const LEGACY_MARKETPLACES = [LEGACY_CODEX_NAME, "SUH-DEVOPS-TEMPLATE"];
 
 function nativeTarget(io) { return join(io.home(), ".agents/skills/projectops"); }
 
+function list(io, args, field) {
+  const result = io.run("codex", ["plugin", ...args, "list", "--json"]);
+  if (result.code !== 0) return null;
+  try {
+    const rows = JSON.parse(result.stdout)[field];
+    return Array.isArray(rows) ? rows : null;
+  } catch { return null; }
+}
+
+function installedPlugins(io) {
+  return list(io, [], "installed")?.filter((p) => p?.installed === true);
+}
+
+function findPlugin(plugins, id) {
+  return plugins?.find((p) => p.pluginId === id);
+}
+
 function detect(io) {
-  const tgt = nativeTarget(io);
-  const nativeInstalled = existsSync(tgt);
-  if (nativeInstalled) return { installed: true, version: null, cliMissing: false, note: "native skills" };
-  if (!io.which("codex")) return { installed: false, version: null, cliMissing: true, note: t("ide.cliMissing") };
-  return { installed: false, version: null, cliMissing: false, note: t("ide.installable") };
+  const native = [PLUGIN, ...LEGACY_NATIVES].some((name) => existsSync(join(io.home(), ".agents/skills", name)));
+  if (!io.which("codex")) return { installed: native, version: null, cliMissing: true, note: t("ide.cliMissing") };
+  const plugins = installedPlugins(io);
+  const core = findPlugin(plugins, CORE_PLUGIN) || findPlugin(plugins, OLD_PLUGIN);
+  return { installed: native || !!core, version: core?.version || null, cliMissing: false,
+    note: t(plugins ? "ide.installable" : "ide.codex.listError") };
+}
+
+function addPlugin(io, id) {
+  if (io.run("codex", ["plugin", "add", id]).code !== 0) return false;
+  return findPlugin(installedPlugins(io), id)?.enabled === true;
 }
 
 function apply(io) {
   if (!io.which("codex")) { io.log(manualHint()); return false; }
-  migrateLegacy(io);
+  const plugins = installedPlugins(io);
+  if (!plugins) { io.log(t("ide.codex.listError")); return false; }
+  const current = findPlugin(plugins, CORE_PLUGIN);
+  const legacy = findPlugin(plugins, OLD_PLUGIN);
+  // Re-adding a plugin enables it, including during unattended updates.
+  if ((current || legacy)?.enabled === false) { io.log(t("ide.codex.disabled")); return true; }
+
+  const markets = list(io, ["marketplace"], "marketplaces");
+  if (!markets) { io.log(t("ide.codex.listError")); return false; }
+  const registered = markets.some((m) => m.name === PLUGIN);
+  io.log(t(registered ? "ide.codex.marketUpgrading" : "ide.codex.marketAdding"));
+  const action = registered ? ["upgrade", PLUGIN] : ["add", MARKETPLACE];
+  if (io.run("codex", ["plugin", "marketplace", ...action]).code !== 0 || !addPlugin(io, CORE_PLUGIN)) {
+    io.log(t("ide.codex.marketError", { command: manualHint() }));
+    return false;
+  }
+  io.log(t("ide.codex.marketDone"));
   migrateConfigRoot(io);
-  io.log(t("ide.codex.marketAdding"));
-  const add = io.run("codex", ["plugin", "marketplace", "add", MARKETPLACE]);
-  io.log(t(add.code === 0 ? "ide.codex.marketAdded" : "ide.codex.marketSkipped"));
-  io.log(t("ide.codex.marketUpgrading"));
-  if (io.run("codex", ["plugin", "marketplace", "upgrade", PLUGIN]).code === 0) { io.log(t("ide.codex.marketDone")); return true; }
-  io.log(t("ide.codex.marketError", { market: MARKETPLACE }));
-  return false;
+  if (legacy?.enabled !== false && !migrateLegacy(io, legacy, markets)) {
+    io.log(t("ide.codex.migrationFailed"));
+    return false;
+  }
+  if (findPlugin(plugins, EXTRAS_PLUGIN)?.enabled && !addPlugin(io, EXTRAS_PLUGIN)) {
+    io.log(t("skills.extras.failed", { command: codexAdapter.extras.command }));
+    return false;
+  }
+  return true;
 }
 
 function remove(io) {
@@ -48,33 +90,33 @@ function remove(io) {
   return true;
 }
 
-// Advanced features: 'codex plugin list --json' > installed[].pluginId
 function isExtrasInstalled(io) {
-  const listResult = io.run("codex", ["plugin", "list", "--json"]);
-  try {
-    const installed = JSON.parse(listResult.stdout || "{}").installed;
-    return Array.isArray(installed) && installed.some((plugin) => plugin && plugin.pluginId === EXTRAS_PLUGIN);
-  } catch { return false; }
+  return !!findPlugin(installedPlugins(io), EXTRAS_PLUGIN);
 }
 
 // Codex runs plugin hooks only after the user trusts them in /hooks
 function installExtras(io) {
-  const isInstalled = io.run("codex", EXTRAS_INSTALL_ARGS).code === 0 && isExtrasInstalled(io);
+  const isInstalled = addPlugin(io, EXTRAS_PLUGIN);
   if (isInstalled) io.log(t("ide.codex.extrasHooksTrust"));
   return isInstalled;
 }
 
-function manualHint() { return `  💡 Codex CLI: codex plugin marketplace add ${MARKETPLACE}`; }
+function manualHint() { return `codex plugin marketplace add ${MARKETPLACE}; codex plugin add ${CORE_PLUGIN}`; }
 
-// Clean up the old native skills folder/symlink + old marketplace. Failure is harmless.
-function migrateLegacy(io) {
+// Retire legacy installations only once their replacement is verified.
+function migrateLegacy(io, legacy, markets) {
+  if (legacy && io.run("codex", ["plugin", "remove", OLD_PLUGIN]).code !== 0) return false;
+  for (const name of LEGACY_MARKETPLACES) {
+    if (markets.some((m) => m.name === name) &&
+        io.run("codex", ["plugin", "marketplace", "remove", name]).code !== 0) return false;
+  }
   for (const name of LEGACY_NATIVES) {
     const old = join(io.home(), ".agents/skills", name);
-    if (existsSync(old) || isSymlink(old)) {
-      try { rmSync(old, { recursive: true, force: true }); io.log(t("ide.codex.legacy", { name })); } catch { /* ignore */ }
+    if (isSymlink(old) || (name !== LEGACY_CODEX_NAME && existsSync(old))) {
+      try { rmSync(old, { recursive: true, force: true }); io.log(t("ide.codex.legacy", { name })); } catch { return false; }
     }
   }
-  if (io.which("codex")) for (const mp of LEGACY_MARKETPLACES) io.run("codex", ["plugin", "marketplace", "remove", mp]);
+  return true;
 }
 
 function isSymlink(p) { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } }

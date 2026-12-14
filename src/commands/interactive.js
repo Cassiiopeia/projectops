@@ -105,9 +105,9 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     // skills mode — install IDE skills (no template integration). Runs interactively.
     if (mode === "skills") {
       io.ideStatus?.();
-      await skills({ templateVersion, tempDir, interactive: true });
-      io.outro?.(t("flow.doneSkills"));
-      return 0;
+      const code = await skills({ templateVersion, tempDir, interactive: true });
+      if (!code) io.outro?.(t("flow.doneSkills"));
+      return code || 0;
     }
 
     // issues mode runs right away without gathering info
@@ -432,11 +432,12 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     await yieldToSignals();
     // IDE skills offer after integration (gate question first, default N)
     // Update mode: update only already-installed IDE skills without asking (IDEs not installed are left alone)
+    let skillsCode = 0;
     if (updateRun) {
-      await skills({ templateVersion, tempDir, interactive: false, installedOnly: true });
+      skillsCode = await skills({ templateVersion, tempDir, interactive: false, installedOnly: true });
     } else {
       const wantSkills = await io.askYesNo(t("flow.askSkills"), false);
-      if (wantSkills === true) { io.ideStatus?.(); await skills({ templateVersion, tempDir, interactive: true }); }
+      if (wantSkills === true) { io.ideStatus?.(); skillsCode = await skills({ templateVersion, tempDir, interactive: true }); }
     }
 
     await yieldToSignals();
@@ -485,7 +486,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
       withLang("en", () => printSummary(summaryCtx, cwd, (x) => buf.push(x)));
       trace.appendText(buf.join(""));
     }
-    io.outro?.(t("flow.done", { mode }));
+    if (!skillsCode) io.outro?.(t("flow.done", { mode }));
 
     // Close in finally after printing the finish screen — closing here would drop the screen below from the record.
     trace.event("run", "end", mode || "", {
@@ -493,7 +494,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
       workflowsSkipped: result?.workflows?.skipped ?? 0,
     });
     skipRecord = !recordArtifacts;
-    return 0;
+    return skillsCode || 0;
   } catch (err) {
     trace.event("run", "error", "interactive", {
       message: err?.message || String(err),

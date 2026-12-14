@@ -69,12 +69,11 @@ gemini extensions update projectops
 
 Codex는 plugin marketplace source로 이 레포를 등록합니다. OpenAI 공식 marketplace 등재가 아니라, 사용자가 직접 신뢰한 GitHub repo를 marketplace source로 추가하는 흐름입니다.
 
-**방법 1 (기본):** Plugin marketplace 등록
-
-macOS / Linux:
+**방법 1 (기본):** 마켓플레이스 등록 후 기본 플러그인 설치
 
 ```bash
 codex plugin marketplace add Cassiiopeia/projectops
+codex plugin add projectops@projectops
 ```
 
 마법사 설치:
@@ -83,12 +82,13 @@ codex plugin marketplace add Cassiiopeia/projectops
 npx projectops --mode skills
 ```
 
-마법사는 Codex marketplace를 등록합니다. 등록 후 `/plugins`에서 `projectops` 항목을 확인하세요.
+등록만 하면 두 플러그인 모두 설치되지 않습니다. 마법사는 기본 플러그인을 설치하고 고급 기능은 따로 물어봅니다. `codex plugin list`로 확인하세요. 비활성 상태를 유지하려면 해당 플러그인의 add 명령은 건너뛰세요.
 
 업데이트:
 
 ```bash
 codex plugin marketplace upgrade projectops
+codex plugin add projectops@projectops
 ```
 
 **방법 2 (Fallback):** git clone + symlink로 즉시 활성화

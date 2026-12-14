@@ -69,12 +69,11 @@ After installing, Gemini reads `GEMINI.md` according to `contextFileName` in the
 
 Codex registers this repository as a plugin marketplace source. It is not listed in the official OpenAI marketplace; instead, you add a GitHub repo you trust yourself as a marketplace source.
 
-**Method 1 (default):** Register the plugin marketplace
-
-macOS / Linux:
+**Method 1 (default):** Register the marketplace and install core
 
 ```bash
 codex plugin marketplace add Cassiiopeia/projectops
+codex plugin add projectops@projectops
 ```
 
 Wizard install:
@@ -83,12 +82,13 @@ Wizard install:
 npx projectops --mode skills
 ```
 
-The wizard registers the Codex marketplace. After registering, check the `projectops` entry in `/plugins`.
+Registration alone leaves both plugins uninstalled. The wizard installs core and offers extras separately. Check with `codex plugin list`. Skip the add command for disabled plugins to keep them disabled.
 
 Update:
 
 ```bash
 codex plugin marketplace upgrade projectops
+codex plugin add projectops@projectops
 ```
 
 **Method 2 (fallback):** Activate immediately with git clone + symlink
