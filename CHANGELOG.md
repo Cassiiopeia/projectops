@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.139.0  
-**Last updated:** 2026-12-13T16:17:39Z  
+**Current version:** 4.139.1  
+**Last updated:** 2026-12-14T05:57:13Z  
+
+---
+
+## [4.139.1] - 2026-12-14
+
+**PR:** #1460  
+
+**Bug fixes**
+- Run Codex hooks on Windows without sh.
+- Read Korean prompts correctly in hooks.
+- Verify Codex plugin installs and updates.
+
+**Documentation**
+- Show both Codex plugin install commands.
 
 ---
 

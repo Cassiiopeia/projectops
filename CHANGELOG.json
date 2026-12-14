@@ -1,14 +1,41 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-13T16:17:39Z",
-    "currentVersion": "4.139.0",
+    "lastUpdated": "2026-12-14T05:57:13Z",
+    "currentVersion": "4.139.1",
     "projectType": "basic",
-    "totalReleases": 480,
+    "totalReleases": 481,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.139.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-14",
+      "pr_number": 1460,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n﻿## Release notes\n\n* **Bug fixes**\n  * Run Codex hooks on Windows without sh.\n  * Read Korean prompts correctly in hooks.\n  * Verify Codex plugin installs and updates.\n\n* **Documentation**\n  * Show both Codex plugin install commands.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Run Codex hooks on Windows without sh.",
+            "Read Korean prompts correctly in hooks.",
+            "Verify Codex plugin installs and updates."
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Show both Codex plugin install commands."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.139.0",
       "project_type": "basic",
