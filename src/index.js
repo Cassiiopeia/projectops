@@ -204,7 +204,7 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
       intent: opts.intent, deployTarget: opts.deployTarget, publishTargets: opts.publishTargets,
       includeSecretBackup: opts.includeSecretBackup, aiPrSummary: opts.aiPrSummary, projectsSync: opts.projectsSync,
       deployBranch: opts.deployBranch, deployTriggerBranch: opts.deployTriggerBranch, ciMinutesSaver: opts.ciMinutesSaver, codeReviewCoderabbit: opts.codeReviewCoderabbit,
-      language: opts.language, labelStyle: opts.labelStyle,
+      language: opts.language, labelStyle: opts.labelStyle, issueCommentLanguage: opts.issueCommentLanguage,
     },
     existing, types, cwd,
   });

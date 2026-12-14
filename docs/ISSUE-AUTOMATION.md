@@ -95,6 +95,8 @@ on:
 **커스터마이징**: `version.yml` → `metadata.template.options.issue_helper`
 (branch_prefix / max_branch_length / timezone / commit_template / commit_type_map / comment_marker / guide_signature / show_guide — 섹션 없으면 기본값. `guide_signature` 기본값은 `Guide by ProjectOps`)
 
+댓글 언어: `npx projectops --mode version --force --issue-comment-language auto` 로 이슈에 쓴 언어를 따라가게 한다 (`repo` 기본, `auto`, `en`, `ko`).
+
 ---
 
 ## QA 봇

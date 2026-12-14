@@ -29,6 +29,7 @@ export function createContext(overrides = {}) {
     intent: null,            // Project nature (app/library/both/none/manual). null = unset (inferred)
     semverAuto: null,        // Automatic semver bump. null = unset → true for new and existing. Only an explicit false turns it off
     closeOnRelease: null,    // Close done issues on release. null = unset (new true / no key in existing repos)
+    issueCommentLanguage: null, // Issue helper comment language: repo | auto | en | ko. null = unset (repo)
     language: null,          // Repo text language. null = unset (new en / existing repos ko)
     labelStyle: null,        // Status label style. null = unset (new en / existing repos ko)
     excludedWorkflows: null, // Workflow file names not to install. null = none

@@ -1,4 +1,5 @@
 {
+  "issue_helper.heading.branch": "브랜치",
   "issue_helper.heading.commit": "커밋 메시지",
   "issue_helper.guide.summary": "💡 왜 이 브랜치명을 써야 하나요?",
   "issue_helper.guide.intro": "이 브랜치명 형식(`YYYYMMDD_#이슈번호_제목`)을 쓰면 아래 기능이 자동으로 연동됩니다:",
