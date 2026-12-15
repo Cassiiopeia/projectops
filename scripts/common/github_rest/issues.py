@@ -307,3 +307,29 @@ def search_issues(
         }
         for i in items
     ]
+
+
+def list_issue_records(owner: str, repo: str, pat: str, state: str = "open", since: str | None = None,
+                       limit: int = 500) -> list[dict]:
+    """Issues and pull requests with dates and counts (since: update time, pull requests flagged is_pull_request)"""
+    per_page = 100
+    query = f"state={state}&sort=updated&direction=desc&per_page={per_page}"
+    if since:
+        query += "&since=" + urllib.parse.quote(since)
+    found: list[dict] = []
+    page = 1
+    while len(found) < limit:
+        items = client._request("GET", f"{_API_BASE}/repos/{owner}/{repo}/issues?{query}&page={page}", None, pat)
+        for item in items:
+            found.append({
+                "number": item["number"], "title": item["title"], "url": item["html_url"], "state": item["state"],
+                "state_reason": item.get("state_reason"), "is_pull_request": "pull_request" in item,
+                "labels": [label["name"] for label in item.get("labels", [])],
+                "assignees": [person["login"] for person in item.get("assignees", [])],
+                "comments_count": item.get("comments", 0),
+                "created_at": item.get("created_at"), "updated_at": item.get("updated_at"), "closed_at": item.get("closed_at"),
+            })
+        if len(items) < per_page:
+            break
+        page += 1
+    return found[:limit]
