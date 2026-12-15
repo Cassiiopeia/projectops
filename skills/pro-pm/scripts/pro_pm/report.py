@@ -90,5 +90,6 @@ def build_digest(snapshot: dict) -> dict:
         "closed_done_with_evidence": len(status["done"]) - len(status["missing_evidence"]) - len(status["evidence_unknown"]),
         "missing_evidence": status["missing_evidence"],
         "merged_prs": [{"number": pr["number"], "title": pr["title"][:100], "url": pr["url"]} for pr in snapshot["merged_prs"]],
+        "is_merged_pr_list_cut": snapshot.get("is_pr_list_full", False),
         "running": status["running"], "waiting": status["waiting"],
     }

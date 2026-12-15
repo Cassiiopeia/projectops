@@ -39,7 +39,7 @@ The CLI never changes GitHub. Every change goes through `pro-github`.
 ### Status, waiting, digest
 1. Run the command for the repos in play (ask which repos only if the user did not say and the working repo is not enough).
 2. The answer may carry `memory`: rules this owner confirmed or the tool saw twice. Follow them; if one is marked `verify`, say it may be stale.
-3. Report in the user's language: running, waiting (each as one question with your recommendation), done today, gaps. Name what the CLI could not read (`errors`, `unread_comment_numbers`, `evidence_unknown`).
+3. Report in the user's language: running, waiting (each as one question with your recommendation), done today, gaps. Name what the CLI could not read (`errors`, `unread_comment_numbers`, `evidence_unknown`, `is_merged_pr_list_cut`).
 
 ### Fill gaps
 - Evidence: add it with `pro-github add-comment` **only if you verified it yourself**; otherwise name the worker or person who must. No invented evidence, no secrets, no private photos.

@@ -10,6 +10,8 @@ from pro_pm.model import CONTRIBUTOR_LABEL, has_status_scheme, is_done_issue
 DEFAULT_COMMENT_CALL_LIMIT = 80
 # Records read per repo and state
 RECORD_LIMIT = 500
+# The shared client reads one page of closed PRs; a full page means older merges may be missing
+CLOSED_PR_PAGE_SIZE = 50
 
 
 def day_start(day: str) -> str:
@@ -23,8 +25,8 @@ def collect_repo(owner: str, repo: str, pat: str, since_day: str, comment_call_l
     repo_labels = gh_client.list_labels(owner, repo, pat)
     open_records = gh_client.list_issue_records(owner, repo, pat, state="open", limit=RECORD_LIMIT)
     changed_records = gh_client.list_issue_records(owner, repo, pat, state="all", since=since, limit=RECORD_LIMIT)
-    merged_prs = [pr for pr in gh_client.list_pulls(owner, repo, pat, state="closed")
-                  if (pr.get("merged_at") or "") >= since]
+    closed_prs = gh_client.list_pulls(owner, repo, pat, state="closed")
+    merged_prs = [pr for pr in closed_prs if (pr.get("merged_at") or "") >= since]
 
     issues_changed = [r for r in changed_records if not r["is_pull_request"]]
     open_issues = [r for r in open_records if not r["is_pull_request"]]
@@ -43,5 +45,6 @@ def collect_repo(owner: str, repo: str, pat: str, since_day: str, comment_call_l
     return {
         "repo": f"{owner}/{repo}", "since_day": since_day, "has_status_scheme": has_status_scheme(repo_labels),
         "open_issues": open_issues, "issues_changed": issues_changed, "merged_prs": merged_prs,
+        "is_pr_list_full": len(closed_prs) >= CLOSED_PR_PAGE_SIZE,
         "comments": comments, "unread_comment_numbers": unread,
     }
