@@ -118,7 +118,7 @@ function classify(srcDir, workflowsDir, envOpts, baseline = null) {
 // hooks: { decisions?: Map<filename, 'skip'|'backup'|'template'> } — conflict decisions for existing (changed) files.
 // Returns {copied, skipped, templateAdded, optionalCopied, copiedFiles[]} — copiedFiles are the file names actually copied or replaced
 export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
-  const { types = [], paths = new Map(), deployTarget = "docker-ssh", publishTargets = [], includeSecretBackup = false, aiPrSummary = true, projectsSync = true, repoName = "", resolvers = {}, envValues = new Map(), envUseDefaults = true, branch = "", deployBranch = "", deployTriggerBranch = "", ciMinutesSaver = false } = context;
+  const { types = [], paths = new Map(), deployTarget = "docker-ssh", publishTargets = [], includeSecretBackup = false, aiPrSummary = true, projectsSync = true, issueAssignment = false, repoName = "", resolvers = {}, envValues = new Map(), envUseDefaults = true, branch = "", deployBranch = "", deployTriggerBranch = "", ciMinutesSaver = false } = context;
   const decisions = hooks.decisions instanceof Map ? hooks.decisions : new Map();
   const trace = hooks.trace ?? null; // Run trace (null-safe: every event is a no-op when not injected)
   const workflowsDir = join(targetRoot, PATHS.workflowsDir);
@@ -263,12 +263,12 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
     if (asks.size) deployValues.set(type, asks);
   }
 
-  // (4.5~5) optional folders under common/ — deploy/<target>, pr-summary, projects-sync, secret-backup.
+  // (4.5~5) optional folders under common/ — deploy/<target>, pr-summary, projects-sync, issue-assignment, secret-backup.
   // Which folders are on is decided in one place, workflow-groups.js. Orphan detection uses the same table.
   //   bak-replace: skip if identical to the template, else keep a .bak and replace.
   //   new-only   : leave alone if it exists. Fill in the repo name only on a fresh install (with a fixed value,
   //                every project would overwrite secrets in the same server folder).
-  for (const group of commonOptionalGroups(commonDir, { includeSecretBackup, aiPrSummary, projectsSync, deployTarget })) {
+  for (const group of commonOptionalGroups(commonDir, { includeSecretBackup, aiPrSummary, projectsSync, issueAssignment, deployTarget })) {
     const groupDir = join(commonDir, group.dir);
     if (!group.enabled || !exists(groupDir)) continue;
     for (const filename of listYamlFiles(groupDir)) {

@@ -80,6 +80,7 @@ The `--mode` value decides what to install. Without it, the CLI runs interactive
 | `--ai-summary` / `--no-ai-summary` | Include or exclude the PR change summary workflow |
 | `--coderabbit` / `--no-coderabbit` | Install the CodeRabbit PR code review config (`.coderabbit.yaml`), `--mode full` only. Needs the CodeRabbit GitHub app; an existing file is backed up as `.bak` and overwritten. Off when omitted (kept on if `version.yml` already stores on). Unrelated to release notes |
 | `--projects-sync` / `--no-projects-sync` | Include or exclude the GitHub Projects status sync workflow (excluded for new installs, kept if already installed) |
+| `--issue-assignment` / `--no-issue-assignment` | Include or exclude the workflow that lets contributors claim `good first issue` and `help wanted` issues with a `/assign` comment; a claim with no linked PR is released after 7 days (excluded for new installs, kept if already installed) |
 | `--ci-minutes-saver` / `--no-ci-minutes-saver` | Save Actions minutes in private repos: CI runs on PRs only and skips docs-only changes; the iOS build and Secret backup run only on manual dispatch (default: off) |
 | `--language LANG` | Language of the issue/PR templates and bot messages written into your repo: `en` `ko`. New installs `en`; existing installs keep the stored value (`ko` if none) |
 | `--label-style STYLE` | Status label names: `en` (`status: todo`) or `ko` (legacy `작업전`). New installs `en` |
@@ -124,6 +125,7 @@ After changing that file, run `node scripts/build_options_reference.mjs` to refr
 | `--ai-summary`, `--no-ai-summary` | `metadata.template.options.code_review.ai_summary` | default: included | Include / exclude the workflow that comments an AI summary on work PRs. |
 | `--coderabbit`, `--no-coderabbit` | `metadata.template.options.code_review.coderabbit` | default: off unless version.yml already says on | Install the CodeRabbit code review config (.coderabbit.yaml). Only --mode full installs it. |
 | `--projects-sync`, `--no-projects-sync` | `metadata.template.options.projects_sync` | default: excluded for new installs; kept if already installed | Include / exclude the GitHub Projects status sync workflow. Needs a PAT secret and PROJECT_URL variable. |
+| `--issue-assignment`, `--no-issue-assignment` | `metadata.template.options.issue_assignment` | default: excluded for new installs; kept if already installed | Include / exclude the workflow that assigns 'good first issue' and 'help wanted' issues to contributors who comment /assign, and releases claims with no linked PR after 7 days. |
 | `--ci-minutes-saver`, `--no-ci-minutes-saver` | `metadata.template.options.ci_minutes_saver` | default: off | Cut GitHub Actions minutes for private repos: CI runs on PRs only and skips docs-only changes, the iOS (macOS) CI build runs only on manual dispatch, secret backup runs only on manual dispatch. |
 | `--remove-legacy` |  | default: off | Rename retired old-generation workflows to .bak. Without it they are only listed in the summary and in doctor. |
 | `-y`, `--yes`, `--force` |  | default: off | Skip every confirmation and use non-interactive defaults. Required for agents and CI. |
@@ -156,6 +158,7 @@ After changing that file, run `node scripts/build_options_reference.mjs` to refr
 | `metadata.template.options.ci_minutes_saver` | boolean | default: `false` | wizard (--ci-minutes-saver) | Install the CI workflows in their Actions-minutes-saving form (PR-only CI, docs-only changes skipped, iOS CI build and secret backup on manual dispatch only). |
 | `metadata.template.options.label_style` | enum | values: `en` `ko` | wizard (--label-style) | Status label names. |
 | `metadata.template.options.projects_sync` | boolean |  | wizard (--projects-sync) | Projects status sync workflow installed. |
+| `metadata.template.options.issue_assignment` | boolean |  | wizard (--issue-assignment) | Issue claiming (/assign) workflow installed. |
 | `metadata.template.options.app_release` | boolean |  | by hand | Releases go through App Store / Play Store review. Release notes get a review warning banner. Never auto-enabled. |
 | `metadata.template.options.excluded_workflows` | string[] |  | by hand | Workflow file names the update must never install. Deleted files are also not restored; a copy is kept in .github/.projectops/incoming/. |
 | `metadata.template.options.store_locales` | string[] |  | by hand | Store release-note languages, first is the default (for example ["ko-KR", "en-US", "ja-JP", "zh-CN"]). Missing = one text for every store language, as before. Per-language text comes from store_notes in CHANGELOG.json; a language without text gets the default-language text (the stores reject an empty What's New). |

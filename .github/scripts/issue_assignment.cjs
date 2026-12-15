@@ -1,5 +1,8 @@
-// Community issue assignment (#1155): /assign · /unassign · free-form claim hint, daily release of 7-day-old claims
-// Called by PROJECT-TEMPLATE-ISSUE-ASSIGNMENT.yaml via actions/github-script (scripts/ is template-only)
+// Issue claiming: /assign · /unassign · free-form claim hint, daily release of 7-day-old claims
+// Called by PROJECT-COMMON-ISSUE-ASSIGNMENT.yaml (and this repository's template copy) via actions/github-script
+
+const fs = require("node:fs");
+const path = require("node:path");
 
 // Labels whose issues are open for outside contributors
 const CLAIMABLE_LABELS = ["good first issue", "help wanted"];
@@ -14,6 +17,8 @@ const CLAIM_PHRASE =
   /\b(i'?m|i am) on it\b|\bi('d| would) (like|love) to (work on|take|tackle|pick up)\b|\b(can|could|may) i (work on|take|tackle|pick up|have)\b|\bi('ll| will) (work on|take|tackle|pick up)\b|\bassign (this|it) to me\b|\bplease assign me\b/i;
 // Marker so the bot can find its own comments
 const BOT_MARKER = "<!-- projectops:issue-assignment -->";
+// version.yml keys that name the branch pull requests go to (current name first, then the older name)
+const DEVELOPMENT_BRANCH_KEYS = ["development_branch", "deploy_branch"];
 
 function hasClaimableLabel(issue) {
   return (issue.labels || []).some((label) => CLAIMABLE_LABELS.includes((label.name || label).toLowerCase()));
@@ -33,26 +38,63 @@ function isAssignableUser(user, ownerLogin) {
   return user.login.toLowerCase() !== ownerLogin.toLowerCase();
 }
 
+// version.yml text > the development branch it names, or null (no such key)
+function readDevelopmentBranch(versionYmlText) {
+  for (const key of DEVELOPMENT_BRANCH_KEYS) {
+    const match = (versionYmlText || "").match(new RegExp(`^\\s*${key}:\\s*["']?([^"'\\s#]+)`, "m"));
+    if (match) return match[1];
+  }
+  return null;
+}
+
+// Branch the welcome comment names for pull requests: version.yml's development branch (develop when the key is
+// missing, the same fallback the other projectops scripts use) when it exists on the remote, otherwise the
+// repository's default branch. Read at run time because the workflow also runs in repositories that keep no
+// development branch, or no version.yml at all.
+async function resolvePullRequestBase({ github, context, workspace = process.env.GITHUB_WORKSPACE || "." }) {
+  const defaultBranch = (context.payload.repository && context.payload.repository.default_branch) || "main";
+  let configured = null;
+  try {
+    configured = readDevelopmentBranch(fs.readFileSync(path.join(workspace, "version.yml"), "utf8")) || "develop";
+  } catch {
+    return defaultBranch;
+  }
+  if (configured === defaultBranch) return defaultBranch;
+  try {
+    await github.rest.repos.getBranch({ ...context.repo, branch: configured });
+    return configured;
+  } catch {
+    return defaultBranch;
+  }
+}
+
+// Links built from the repository the workflow runs in
+function repositoryLinks(repository) {
+  const base = `https://github.com/${repository.owner}/${repository.repo}`;
+  const freeIssues = (label) => `${base}/issues?q=${encodeURIComponent(`is:issue is:open label:"${label}" no:assignee`)}`;
+  return { contribute: `${base}/contribute`, freeIssues };
+}
+
 async function comment(github, repository, issueNumber, text) {
   await github.rest.issues.createComment({ ...repository, issue_number: issueNumber, body: `${BOT_MARKER}\n${text}` });
 }
 
-function welcomeText(login, issueNumber) {
+function welcomeText(login, issueNumber, baseBranch, links) {
   return [
     `Thanks @${login}, this issue is now assigned to you. 🙌`,
     "",
-    `- Open your pull request against \`develop\` and write \`Fixes #${issueNumber}\` in its description.`,
+    `- Open your pull request against \`${baseBranch}\` and write \`Fixes #${issueNumber}\` in its description.`,
     `- If there is no open pull request linked to this issue within ${CLAIM_EXPIRY_DAYS} days, the assignment is released so someone else can pick it up. You can claim it again at any time.`,
     "- Changed your mind? Comment `/unassign` and the issue is free again.",
-    "- Questions are welcome right here. [CONTRIBUTING.md](https://github.com/Cassiiopeia/projectops/blob/main/CONTRIBUTING.md) has the setup and checks.",
+    `- Questions are welcome right here. The [contributing page](${links.contribute}) has the setup and checks.`,
   ].join("\n");
 }
 
-function takenText(login, assignees) {
+function takenText(login, assignees, links) {
   const owners = assignees.map((name) => `@${name}`).join(", ");
   return [
     `Thanks for your interest, @${login}! This issue is already assigned to ${owners}.`,
-    "Other open issues labeled [`good first issue`](https://github.com/Cassiiopeia/projectops/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) are free to claim.",
+    `Other open issues labeled [\`good first issue\`](${links.freeIssues("good first issue")}) are free to claim.`,
   ].join("\n");
 }
 
@@ -74,9 +116,10 @@ function releasedText(login, issueNumber) {
 /**
  * One comment: /unassign > release own claim · taken > say who has it · free-form claim > /assign hint · /assign > assign + welcome
  */
-async function handleClaimComment({ github, context, core }) {
+async function handleClaimComment({ github, context, core, workspace }) {
   const { issue, comment: claim } = context.payload;
   const repository = context.repo;
+  const links = repositoryLinks(repository);
   // Target check (issue, open, label, claim wording, assignable person)
   if (issue.pull_request || issue.state !== "open" || !hasClaimableLabel(issue)) return core.info("skip: not a claimable issue");
   const kind = classifyComment(claim.body);
@@ -93,7 +136,7 @@ async function handleClaimComment({ github, context, core }) {
   }
   if (isMine) return core.info("skip: already assigned to the commenter");
   if (assignees.length > 0) {
-    await comment(github, repository, issue.number, takenText(login, assignees));
+    await comment(github, repository, issue.number, takenText(login, assignees, links));
     return core.info(`taken: #${issue.number} belongs to ${assignees.join(", ")}`);
   }
   if (kind === "hint") {
@@ -104,7 +147,8 @@ async function handleClaimComment({ github, context, core }) {
   const { data } = await github.rest.issues.addAssignees({ ...repository, issue_number: issue.number, assignees: [login] });
   const isAssigned = (data.assignees || []).some((user) => user.login.toLowerCase() === login.toLowerCase());
   if (!isAssigned) return core.warning(`GitHub did not assign ${login} to #${issue.number}`);
-  await comment(github, repository, issue.number, welcomeText(login, issue.number));
+  const baseBranch = await resolvePullRequestBase({ github, context, workspace });
+  await comment(github, repository, issue.number, welcomeText(login, issue.number, baseBranch, links));
   core.info(`assigned: #${issue.number} > ${login}`);
 }
 
@@ -152,4 +196,7 @@ async function releaseStaleClaims({ github, context, core, isDryRun = false, now
   return released;
 }
 
-module.exports = { handleClaimComment, releaseStaleClaims, classifyComment, hasClaimableLabel, CLAIM_EXPIRY_DAYS };
+module.exports = {
+  handleClaimComment, releaseStaleClaims, classifyComment, hasClaimableLabel, readDevelopmentBranch, resolvePullRequestBase,
+  repositoryLinks, CLAIM_EXPIRY_DAYS,
+};

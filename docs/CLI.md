@@ -79,6 +79,7 @@ npx projectops --intent library
 | `--ai-summary` / `--no-ai-summary` | PR 변경 요약 워크플로우 포함 / 제외 |
 | `--coderabbit` / `--no-coderabbit` | CodeRabbit PR 코드 리뷰 설정(`.coderabbit.yaml`) 설치 (`--mode full` 에서만). CodeRabbit GitHub 앱이 따로 필요하고, 이미 있는 파일은 `.bak` 으로 백업하고 덮어쓴다. 생략하면 꺼짐(`version.yml` 에 켜짐이 저장돼 있으면 유지). 릴리스 노트와는 무관 |
 | `--projects-sync` / `--no-projects-sync` | GitHub Projects 상태 동기화 워크플로우 포함 / 제외 (신규 설치 기본 제외, 이미 설치돼 있으면 유지) |
+| `--issue-assignment` / `--no-issue-assignment` | 기여자가 `good first issue` · `help wanted` 이슈에 `/assign` 댓글로 담당을 맡는 워크플로우 포함 / 제외. 7일간 연결된 PR이 없으면 담당이 풀린다 (신규 설치 기본 제외, 이미 설치돼 있으면 유지) |
 | `--ci-minutes-saver` / `--no-ci-minutes-saver` | 비공개 레포의 Actions 사용 시간 절약: CI는 PR에서만 돌고 문서만 바뀐 변경은 건너뜀. iOS 빌드·Secret 백업은 수동 실행에서만 (기본 꺼짐) |
 | `--language LANG` | 레포에 쓰이는 이슈/PR 템플릿·봇 문구 언어: `en` `ko`. 신규 설치 기본 `en`, 기존 설치는 저장값(없으면 `ko`) |
 | `--label-style STYLE` | 상태 라벨 표기: `en`(`status: todo`) `ko`(기존 `작업전`). 신규 설치 기본 `en` |
@@ -123,6 +124,7 @@ npx projectops --intent library
 | `--ai-summary`, `--no-ai-summary` | `metadata.template.options.code_review.ai_summary` | default: included | Include / exclude the workflow that comments an AI summary on work PRs. |
 | `--coderabbit`, `--no-coderabbit` | `metadata.template.options.code_review.coderabbit` | default: off unless version.yml already says on | Install the CodeRabbit code review config (.coderabbit.yaml). Only --mode full installs it. |
 | `--projects-sync`, `--no-projects-sync` | `metadata.template.options.projects_sync` | default: excluded for new installs; kept if already installed | Include / exclude the GitHub Projects status sync workflow. Needs a PAT secret and PROJECT_URL variable. |
+| `--issue-assignment`, `--no-issue-assignment` | `metadata.template.options.issue_assignment` | default: excluded for new installs; kept if already installed | Include / exclude the workflow that assigns 'good first issue' and 'help wanted' issues to contributors who comment /assign, and releases claims with no linked PR after 7 days. |
 | `--ci-minutes-saver`, `--no-ci-minutes-saver` | `metadata.template.options.ci_minutes_saver` | default: off | Cut GitHub Actions minutes for private repos: CI runs on PRs only and skips docs-only changes, the iOS (macOS) CI build runs only on manual dispatch, secret backup runs only on manual dispatch. |
 | `--remove-legacy` |  | default: off | Rename retired old-generation workflows to .bak. Without it they are only listed in the summary and in doctor. |
 | `-y`, `--yes`, `--force` |  | default: off | Skip every confirmation and use non-interactive defaults. Required for agents and CI. |
@@ -155,6 +157,7 @@ npx projectops --intent library
 | `metadata.template.options.ci_minutes_saver` | boolean | default: `false` | wizard (--ci-minutes-saver) | Install the CI workflows in their Actions-minutes-saving form (PR-only CI, docs-only changes skipped, iOS CI build and secret backup on manual dispatch only). |
 | `metadata.template.options.label_style` | enum | values: `en` `ko` | wizard (--label-style) | Status label names. |
 | `metadata.template.options.projects_sync` | boolean |  | wizard (--projects-sync) | Projects status sync workflow installed. |
+| `metadata.template.options.issue_assignment` | boolean |  | wizard (--issue-assignment) | Issue claiming (/assign) workflow installed. |
 | `metadata.template.options.app_release` | boolean |  | by hand | Releases go through App Store / Play Store review. Release notes get a review warning banner. Never auto-enabled. |
 | `metadata.template.options.excluded_workflows` | string[] |  | by hand | Workflow file names the update must never install. Deleted files are also not restored; a copy is kept in .github/.projectops/incoming/. |
 | `metadata.template.options.store_locales` | string[] |  | by hand | Store release-note languages, first is the default (for example ["ko-KR", "en-US", "ja-JP", "zh-CN"]). Missing = one text for every store language, as before. Per-language text comes from store_notes in CHANGELOG.json; a language without text gets the default-language text (the stores reject an empty What's New). |

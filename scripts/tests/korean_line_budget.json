@@ -137,13 +137,13 @@
     "skills/references/output-schemas.md": 1,
     "skills/references/personas.md": 1,
     "skills/references/sensitive-info.md": 2,
-    "src/cli/help.js": 72,
+    "src/cli/help.js": 74,
     "src/core/copy/readme.js": 2,
     "src/core/label-style.js": 9,
     "src/core/migrations/rules/settings-extractors.js": 2,
     "src/core/options-schema.js": 1,
     "src/core/paths-resolve.js": 5,
-    "src/core/version-yml.js": 38,
+    "src/core/version-yml.js": 39,
     "src/i18n/en.js": 1
   }
 }

@@ -37,6 +37,7 @@ export function parseArgs(argv) {
     aiPrSummary: null,   // Whether to include the AI change summary workflow
     codeReviewCoderabbit: null, // --coderabbit: whether to install the CodeRabbit code review config (.coderabbit.yaml) (null = not given → saved value, else off)
     projectsSync: null,  // Whether to include the Projects board sync workflow (null = not given)
+    issueAssignment: null, // Whether to include the /assign issue claiming workflow (null = not given)
     ciMinutesSaver: null, // CI minutes saver substitution (null = not given → saved value, else off)
     json: false,         // --json: machine-readable output (--mode options)
     removeLegacy: false, // Also move old-generation deploy workflows (confirm tier) aside as .bak
@@ -198,6 +199,8 @@ export function parseArgs(argv) {
       case "--no-ai-summary": result.aiPrSummary = false; break;
       case "--projects-sync": result.projectsSync = true; break;
       case "--no-projects-sync": result.projectsSync = false; break;
+      case "--issue-assignment": result.issueAssignment = true; break;
+      case "--no-issue-assignment": result.issueAssignment = false; break;
       case "--ci-minutes-saver": result.ciMinutesSaver = true; break;
       case "--no-ci-minutes-saver": result.ciMinutesSaver = false; break;
       case "--remove-legacy": result.removeLegacy = true; break;

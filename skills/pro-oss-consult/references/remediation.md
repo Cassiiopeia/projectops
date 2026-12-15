@@ -8,6 +8,7 @@ After you find defects: what to **fix through the API**, what to **add as files*
 - [Grades](#grades)
 - [Things that are "drafts", not file additions: do not make anything up](#things-that-are-drafts-not-file-additions-do-not-make-anything-up)
 - [When adding `dependabot.yml`](#when-adding-dependabotyml)
+- [When adding issue claiming (`/assign`)](#when-adding-issue-claiming-assign)
 - [When changing labels](#when-changing-labels)
 - [Translating to English](#translating-to-english)
 - [Handling secrets and private information](#handling-secrets-and-private-information)
@@ -29,7 +30,7 @@ After you find defects: what to **fix through the API**, what to **add as files*
 | Grade | Items | How to apply |
 |---|---|---|
 | **API edit** (after approval) | About description · homepage · topics, enabling Discussions, creating · renaming · recoloring labels | See "API edit path" below |
-| **File addition** (commit after approval) | CONTRIBUTING, yml issue forms, `ISSUE_TEMPLATE/config.yml`, PR template, `dependabot.yml`, AGENTS.md | Get the repo locally and write the files **on a branch** → show changed paths and a proposed message, and leave the commit to the user |
+| **File addition** (commit after approval) | CONTRIBUTING, yml issue forms, `ISSUE_TEMPLATE/config.yml`, PR template, `dependabot.yml`, AGENTS.md, issue claiming workflow (`/assign`) | Get the repo locally and write the files **on a branch** → show changed paths and a proposed message, and leave the commit to the user |
 | **Draft** (user reviews) | README restructuring, comparison table, benchmark section, vhs `.tape`, logo or banner SVG, social preview image, **SECURITY.md, CODE_OF_CONDUCT, AI contribution policy** | Create the files, show them, and ask whether to adopt them |
 | **Suggestion only** | Choosing or changing a license, uploading the social preview (no API), branch protection, governance, archiving the repo, renaming the repo, **changing repo visibility, changing the default branch, closing issues (including in bulk), deleting the repo** | Write only the reason and the method in the report |
 
@@ -69,6 +70,35 @@ SECURITY.md, CODE_OF_CONDUCT and an AI contribution policy are **promises, not f
 
 A flood of update PRs can start the moment it is merged. State **the update interval (`schedule.interval`), grouping (`groups`), and the per-ecosystem PR cap
 (`open-pull-requests-limit`)** in the plan and get approval. Pick ecosystems from the repo's actual manifests (do not add ecosystems that are not there).
+
+## When adding issue claiming (`/assign`)
+
+projectops ships an optional workflow (`PROJECT-COMMON-ISSUE-ASSIGNMENT`) that lets contributors take an issue themselves:
+a `/assign` comment on an open issue labeled `good first issue` or `help wanted` assigns the commenter, `/unassign` gives it back,
+a free-form claim ("can I take this?") gets a hint to use `/assign`, and once a day a claim older than 7 days with no open linked pull request
+is released with a comment. The repository owner and bots are never assigned. It runs on `GITHUB_TOKEN` and needs no secret.
+
+**Recommend it only when C4 has demand behind it**: open `good first issue` · `help wanted` issues that outside people comment on
+("can I work on this", "I'm on it"), claims that the maintainer assigns by hand days later, or claimed issues that sat for weeks with no PR.
+A repo with no outside contributors gets nothing from it but a bot; leave it out there (same rule as GOVERNANCE).
+
+Before planning it:
+
+1. **The labels exist.** Both labels are GitHub defaults; if one was deleted, plan `label create` for it first (API edit grade).
+2. **No other claim bot is installed.** Look through `.github/workflows/` for `/assign`, `/take` or `issue_comment` workflows that add assignees.
+   Two bots answering the same comment confuse contributors. If one exists, suggest keeping one instead of adding.
+3. **CONTRIBUTING says how to claim.** Propose a diff (do not overwrite) adding one line: comment `/assign` on its own line to take an issue,
+   and an assignment with no linked pull request is released after 7 days.
+
+How to add it, on a new branch of a local clone, as with every file addition:
+
+| The repo | Command | What changes |
+|---|---|---|
+| Has projectops installed (`version.yml` has `metadata.template.source: "projectops"`) | `npx projectops --mode workflows --force --issue-assignment` | The workflow, `.github/scripts/issue_assignment.cjs`, and `issue_assignment: true` in `version.yml`, so later updates keep it. **This also brings the other installed workflows up to the current template**, so show `git status` and the whole diff in the plan, not only the new files |
+| No projectops | Copy the two files from the projectops repository's `main` branch: `.github/workflows/project-types/common/issue-assignment/PROJECT-COMMON-ISSUE-ASSIGNMENT.yaml` into `.github/workflows/`, and `.github/scripts/issue_assignment.cjs` to the same path | Only those two files. Say in the plan that nothing keeps them updated |
+
+The welcome comment names the branch pull requests should target: `version.yml`'s development branch when that branch exists, otherwise the
+repository's default branch. The bot writes in English. State both in the plan. Turning it off later is `--no-issue-assignment` plus deleting the file.
 
 ## When changing labels
 

@@ -49,6 +49,9 @@ export function copyScripts(tempDir, targetRoot = ".") {
     "expo_app.py",
     // Closes issues labelled done when a release is merged. Works only in repos with the close_on_release option on.
     "close_issues_on_release.py",
+    // Issue claiming (/assign) logic, loaded by PROJECT-COMMON-ISSUE-ASSIGNMENT through require(), which the
+    // copy guard does not see. Does nothing unless that optional workflow is installed.
+    "issue_assignment.cjs",
     // Reads the Play Store/TestFlight deploy mode from the code config (.github/config/store-deploy.json).
     "store_deploy_config.py",
     // Prepares store release notes per language. Does nothing without store_locales in version.yml.

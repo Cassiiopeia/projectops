@@ -152,7 +152,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     let deployTriggerBranch = init.deployTriggerBranch; // Asked right after the development branch ("" = the default branch)
     let intent = init.intent; // Project nature
     // Values not asked — the saved-value rule lives in resolve-options.js
-    const { semverAuto, appRelease, closeOnRelease, excludedWorkflows, storeLocales, storeLocalesIos, storeLocalesPlay, projectsSync, ciMinutesSaver } = init;
+    const { semverAuto, appRelease, closeOnRelease, excludedWorkflows, storeLocales, storeLocalesIos, storeLocalesPlay, projectsSync, issueAssignment, ciMinutesSaver } = init;
     const semverAutoNewlyOn = initSources.semverAutoNewlyOn;
     // Repo text language and label style: existing repos get the English switch offered only once (below).
     let language = init.language;
@@ -345,7 +345,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     recordNow = now;
     const ctx = createContext({
       mode, force: true, types, version, versionCode, branch, paths, deployTarget, publishTargets, includeSecretBackup,
-      aiPrSummary, codeReviewCoderabbit, changelogProvider, changelogBaseUrl, deployBranch, intent, semverAuto, appRelease, labelStyle, closeOnRelease, projectsSync, language, issueCommentLanguage: init.issueCommentLanguage, excludedWorkflows, storeLocales, storeLocalesIos, storeLocalesPlay,
+      aiPrSummary, codeReviewCoderabbit, changelogProvider, changelogBaseUrl, deployBranch, intent, semverAuto, appRelease, labelStyle, closeOnRelease, projectsSync, issueAssignment, language, issueCommentLanguage: init.issueCommentLanguage, excludedWorkflows, storeLocales, storeLocalesIos, storeLocalesPlay,
       deployTriggerBranch, ciMinutesSaver,
       repoName, templateVersion, resolvers, envValues, envUseDefaults, now, today,
       // Keeps version mode from downgrading an existing full record (full wins)
@@ -395,7 +395,7 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     if (mode === "full" || mode === "workflows") {
       const orphans = detectOrphanWorkflows({ tempDir, targetRoot: cwd, selectedTypes: types,
         // Also catch workflows that were turned off but remain and keep running
-        options: { includeSecretBackup, aiPrSummary: aiPrSummary !== false, projectsSync, deployTarget } });
+        options: { includeSecretBackup, aiPrSummary: aiPrSummary !== false, projectsSync, issueAssignment, deployTarget } });
       if (orphans.length > 0) {
         io.note?.(
           orphans.map((o) => `• ${t("flow.orphanLine", { file: o.filename, type: o.type })}`).join("\n"),

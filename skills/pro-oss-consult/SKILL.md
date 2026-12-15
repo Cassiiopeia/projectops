@@ -195,6 +195,8 @@ Follow the grades in `references/remediation.md`. **For each repo**:
      issue forms, PR templates and dependabot config that reference the label (remediation.md)
    - **Adding files**: create a **new branch** in the target repo and write there, but leave the commit to the user. Show only the changed paths and a proposed commit message. Do not commit to the default branch directly, and
      **do not overwrite existing files** (propose a diff only). Push and open a PR only when the user asks
+   - **Issue claiming (`/assign`)**: only when C4 shows outside people claiming issues. Follow `references/remediation.md` "When adding issue claiming":
+     with projectops installed, run the installer with `--issue-assignment` on the new branch; otherwise copy the two files it names. Same branch and commit rules as other files
    - Creating issues, comments and PRs: `/pro-github`
 4. Keep the `before` values in the report or the conversation so changes can be reverted
 5. After applying, call `collect` again and show how the scores changed
