@@ -155,6 +155,8 @@ VERSION-CONTROL workflow
 
 > VERSION-CONTROL does not create a PR. It detects and skips pushes caused by a release merge (those that include a `version.yml` change), and acts as a patch +1 safety net only for other direct pushes to main.
 
+**No tag for the safety net (`safety_net_tag`).** A tag pushed with `GITHUB_TOKEN` starts no workflow, so in a repo whose release assets are built after the release PR the safety-net tag is a version with no release. Set `metadata.template.options.safety_net_tag: false` in `version.yml` to bump and commit the version without the tag. A missing key or `true` keeps the tag (default). Existing tags are never deleted.
+
 ---
 
 ## Branches have three meanings

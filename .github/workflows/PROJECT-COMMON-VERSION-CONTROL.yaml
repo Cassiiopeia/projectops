@@ -228,6 +228,7 @@ jobs:
           fi
 
       - name: Create Git tag
+        id: git_tag
         if: steps.release_guard.outputs.is_release_merge != 'true'
         run: |
           NEW_VERSION="${{ steps.version.outputs.new_version }}"
@@ -240,6 +241,15 @@ jobs:
           if ! printf '%s' "$NEW_VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+'; then
             echo "::error::Release version is not semver: '$NEW_VERSION'"
             exit 1
+          fi
+
+          # options.safety_net_tag: false = bump and commit the version but push no tag (missing key = true).
+          # A tag pushed with GITHUB_TOKEN starts no workflow, so a repo whose release assets are built after the release PR gets a tag with no assets.
+          SAFETY_NET_TAG=$(python3 .github/scripts/version_manager.py get-option safety_net_tag true 2>/dev/null || echo "true")
+          if [ "$SAFETY_NET_TAG" = "false" ]; then
+            echo "ℹ️ safety_net_tag is false, version bumped without a Git tag"
+            echo "tag_summary=none (safety_net_tag: false)" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
           TAG_NAME="v$NEW_VERSION"
@@ -264,6 +274,7 @@ jobs:
             echo "::error::Tag $TAG_NAME is not on the remote, the release is missing."
             exit 1
           fi
+          echo "tag_summary=$TAG_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Version update summary
         if: always()
@@ -275,7 +286,7 @@ jobs:
           echo "  📦 Project type: ${{ steps.project_info.outputs.project_type }}"
           echo "  📌 Previous version: ${{ steps.current_version.outputs.current_version }}"
           echo "  🆙 New version: ${{ steps.version.outputs.new_version }}"
-          echo "  🔖 Git tag: v${{ steps.version.outputs.new_version }}"
+          echo "  🔖 Git tag: ${{ steps.git_tag.outputs.tag_summary || 'not created' }}"
           echo "  📝 Commit: ${{ github.sha }}"
           echo "  🌿 Branch: $GITHUB_REF_NAME"
           echo "  🕐 Time: $(date '+%Y-%m-%d %H:%M:%S UTC')"
