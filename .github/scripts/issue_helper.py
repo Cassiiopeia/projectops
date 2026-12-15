@@ -18,6 +18,7 @@ Replaces the old external action (Cassiiopeia/github-issue-helper@deploy). stdli
        the old marker always stays as one invisible HTML comment line (LEGACY_SIGNATURE).
 
 Config: version.yml metadata.template.options.issue_helper (all defaults when missing).
+Comment language: metadata.template.options.issue_comment_language (see resolve_comment_language).
 """
 from __future__ import annotations
 
@@ -256,7 +257,55 @@ def build_guide(workflows_dir: Path, lang: str | None = None) -> str:
     )
 
 
-def build_comment_body(cfg: dict, branch_name: str, commit_message: str, guide: str, lang: str | None = None) -> str:
+_COMMENT_LANGUAGE_RE = re.compile(r"""^\s+issue_comment_language:\s*["']?([A-Za-z]+)""", re.M)
+_HANGUL_RE = re.compile("[\uac00-\ud7a3\u3131-\u318e]")
+_LETTER_RE = re.compile(r"[^\W\d_]")
+
+
+def comment_language_option(repo_root: str = ".") -> str:
+    """repo (default: the repository language) | auto (the language of the issue) | en | ko."""
+    try:
+        text = (Path(repo_root) / "version.yml").read_text(encoding="utf-8")
+    except OSError:
+        return "repo"
+    m = _COMMENT_LANGUAGE_RE.search(text)
+    value = m.group(1).lower() if m else "repo"
+    return value if value in ("auto", "en", "ko") else "repo"
+
+
+def detect_issue_language(issue: dict) -> str | None:
+    """ko if the title has Hangul, en if it has other letters; the body decides for a title without letters.
+
+    [tags] are dropped first: they come from the template language, not from the writer.
+    """
+    for text in (_TAG.sub("", issue.get("title") or ""), issue.get("body") or ""):
+        if _HANGUL_RE.search(text):
+            return "ko"
+        if _LETTER_RE.search(text):
+            return "en"
+    return None
+
+
+def resolve_comment_language(option: str, issue: dict) -> str:
+    if option == "auto":
+        return detect_issue_language(issue) or resolve_language()
+    return resolve_language() if option == "repo" else option
+
+
+def build_branch_block(branch_name: str, lang: str, translate_heading: bool) -> str:
+    """Branch heading + code block. A translated heading keeps the contract block in a hidden comment (old consumers)."""
+    contract = f"{BRANCH_HEADING}\n```\n{branch_name}\n```\n"
+    if not translate_heading or lang == "ko":
+        return contract
+    return (
+        f"<!--\n{contract}-->\n\n"
+        f"### {t('issue_helper.heading.branch', lang)}\n"
+        f"```\n{branch_name}\n```\n"
+    )
+
+
+def build_comment_body(cfg: dict, branch_name: str, commit_message: str, guide: str, lang: str | None = None,
+                       translate_heading: bool = False) -> str:
     """Fixed contract 2: keep the ### 브랜치 code block structure + signature (configurable; old signature kept as a hidden comment)."""
     marker = cfg["comment_marker"]
     signature = cfg.get("guide_signature") or DEFAULT_CONFIG["guide_signature"]
@@ -270,8 +319,7 @@ def build_comment_body(cfg: dict, branch_name: str, commit_message: str, guide: 
         f"{legacy}"
         f"{signature}\n"
         "---\n\n"
-        f"{BRANCH_HEADING}\n"
-        f"```\n{branch_name}\n```\n\n"
+        f"{build_branch_block(branch_name, lang, translate_heading)}\n"
         f"### {t('issue_helper.heading.commit', lang)}\n"
         f"```\n{commit_message}\n```\n"
         f"{guide_block}\n"
@@ -297,7 +345,7 @@ def today_yyyymmdd(tz_name: str) -> str:
         return datetime.now(timezone.utc).strftime("%Y%m%d")
 
 
-def prepare_comment(payload: dict, cfg: dict, workflows_dir: Path, date_yyyymmdd: str):
+def prepare_comment(payload: dict, cfg: dict, workflows_dir: Path, date_yyyymmdd: str, language_option: str = "repo"):
     """Payload -> (branch name, commit message, comment body). No network — a testable unit."""
     issue = payload["issue"]
     raw_title = issue["title"]
@@ -318,9 +366,10 @@ def prepare_comment(payload: dict, cfg: dict, workflows_dir: Path, date_yyyymmdd
         "labels": ", ".join(l["name"] for l in issue.get("labels", [])),
         "assignees": ", ".join(a["login"] for a in issue.get("assignees", [])),
     }
-    lang = resolve_language()  # decide once and use the same language for the whole comment
+    lang = resolve_comment_language(language_option, issue)  # one language for the whole comment
     commit_message = render_commit_message(effective_commit_template(cfg, lang), ctx)
-    body = build_comment_body(cfg, branch, commit_message, build_guide(workflows_dir, lang), lang)
+    body = build_comment_body(cfg, branch, commit_message, build_guide(workflows_dir, lang), lang,
+                              translate_heading=language_option != "repo")
     return branch, commit_message, body
 
 
@@ -368,7 +417,7 @@ def main() -> int:
 
     cfg = load_config(".")
     branch, commit_message, body = prepare_comment(
-        payload, cfg, Path(".github") / "workflows", today_yyyymmdd(cfg["timezone"]))
+        payload, cfg, Path(".github") / "workflows", today_yyyymmdd(cfg["timezone"]), comment_language_option("."))
 
     owner = payload["repository"]["owner"]["login"]
     repo = payload["repository"]["name"]

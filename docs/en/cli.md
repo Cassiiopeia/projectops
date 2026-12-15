@@ -119,6 +119,7 @@ After changing that file, run `node scripts/build_options_reference.mjs` to refr
 | `--deploy-trigger-branch NAME` | `metadata.template.options.deploy_trigger_branch` | default: the default branch | Branch whose push runs the deploy workflows. Only when it differs from the default branch. |
 | `--create-development-branch` |  | default: off | Non-interactive runs: create the development branch from the default branch and push it to origin when it does not exist. |
 | `--language LANG` | `metadata.template.options.language` | values: `en` `ko`; default: en for new installs, ko for existing installs | Language of issue/PR templates and bot messages written into the repo. |
+| `--issue-comment-language LANG` | `metadata.template.options.issue_comment_language` | values: `repo` `auto` `en` `ko`; default: repo (the language of --language) | Language of the branch name / commit message comment on new issues. auto = the language of the issue. |
 | `--label-style STYLE` | `metadata.template.options.label_style` | values: `en` `ko`; default: en for new installs, ko for existing installs | Status label names: en = 'status: todo', ko = legacy Korean names. |
 | `--secret-backup`, `--no-secret-backup` | `metadata.template.options.secret_backup` | default: excluded | Include / exclude the workflow that uploads GitHub Secrets to a server over SSH. |
 | `--ai-summary`, `--no-ai-summary` | `metadata.template.options.code_review.ai_summary` | default: included | Include / exclude the workflow that comments an AI summary on work PRs. |
@@ -152,6 +153,7 @@ After changing that file, run `node scripts/build_options_reference.mjs` to refr
 | `metadata.template.options.semver_auto` | boolean | default: `true` | by hand | Decide the release bump from commit titles: 'type!:' = major, 'feat:' = minor, anything else = patch. Applies both to the release PR and to direct pushes to the default branch. |
 | `metadata.template.options.close_on_release` | boolean | default: true for new installs; missing for existing installs | by hand | A release merge closes issues that carry the done label and are referenced by a release commit. |
 | `metadata.template.options.language` | enum | values: `en` `ko` | wizard (--language) | Issue/PR template and bot message language. |
+| `metadata.template.options.issue_comment_language` | enum | values: `repo` `auto` `en` `ko`; default: repo | wizard (--issue-comment-language) | Issue helper comment language. |
 | `metadata.template.options.deploy_trigger_branch` | string | default: the default branch | wizard (--deploy-trigger-branch) | Branch whose push runs the deploy workflows (app store, server, package publish). |
 | `metadata.template.options.ci_minutes_saver` | boolean | default: `false` | wizard (--ci-minutes-saver) | Install the CI workflows in their Actions-minutes-saving form (PR-only CI, docs-only changes skipped, iOS CI build and secret backup on manual dispatch only). |
 | `metadata.template.options.label_style` | enum | values: `en` `ko` | wizard (--label-style) | Status label names. |

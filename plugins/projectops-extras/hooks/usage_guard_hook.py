@@ -61,7 +61,7 @@ def main(stdin_text: str) -> int:
     except Exception:  # noqa: BLE001 - a hook bug must not block the user's work
         return 0
     if response:
-        print(json.dumps(response, ensure_ascii=False))
+        print(json.dumps(response))
     return 0
 
 
@@ -277,4 +277,4 @@ def block_prompt(reason: str) -> dict:
     return {"decision": "block", "reason": reason}
 
 if __name__ == "__main__":
-    sys.exit(main(sys.stdin.read()))
+    sys.exit(main(sys.stdin.buffer.read().decode("utf-8")))

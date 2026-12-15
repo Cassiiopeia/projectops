@@ -117,7 +117,7 @@ claude plugin marketplace add Cassiiopeia/projectops
 claude plugin install projectops@projectops-marketplace --scope user
 ```
 
-Codex: `codex plugin marketplace add Cassiiopeia/projectops`, then open `/plugins` and check the `projectops` entry.
+For Codex, run `codex plugin marketplace add Cassiiopeia/projectops` to register the catalog, then `codex plugin add projectops@projectops` to install core. Verify with `codex plugin list`. For optional extras, run `codex plugin add projectops-extras@projectops`.
 Fallback without the marketplace:
 
 ```bash

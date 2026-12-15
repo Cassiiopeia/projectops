@@ -120,8 +120,11 @@ claude plugin marketplace add Cassiiopeia/projectops
 claude plugin install projectops@projectops-marketplace --scope user
 # Gemini CLI
 gemini extensions install https://github.com/Cassiiopeia/projectops
-# Codex CLI (macOS / Linux)
+# Codex CLI
 codex plugin marketplace add Cassiiopeia/projectops
+codex plugin add projectops@projectops
+# 任意
+# codex plugin add projectops-extras@projectops
 # Cursor、GitHub Copilot、フルメニュー
 npx projectops --mode skills
 ```

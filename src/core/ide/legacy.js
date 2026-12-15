@@ -7,6 +7,8 @@ import { compareCacheName } from "./util.js";
 import { configFile } from "../projectops-paths.js";
 import { t } from "../../i18n/index.js";
 
+export const LEGACY_CODEX_NAME = "cassiiopeia";
+
 // Legacy if version <= maxLegacy. null/empty string cannot be judged → false (safe).
 export function isLegacyVersion(version, maxLegacy) {
   if (!version || !maxLegacy) return false;

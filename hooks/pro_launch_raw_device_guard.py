@@ -12,7 +12,7 @@ import re
 import sys
 from pathlib import Path
 
-PLUGIN_ROOT = Path(os.environ.get("CLAUDE_PLUGIN_ROOT") or Path(__file__).resolve().parents[1])
+PLUGIN_ROOT = Path(os.environ.get("PLUGIN_ROOT") or os.environ.get("CLAUDE_PLUGIN_ROOT") or Path(__file__).resolve().parents[1])
 LAUNCH_SCRIPTS = PLUGIN_ROOT / "skills" / "pro-launch" / "scripts"
 # If none of these words appear, the patterns are not loaded
 TRIGGER_WORDS = ("simctl", "avdmanager", "wipe-data", "emu kill", "emu  kill")
@@ -68,9 +68,9 @@ def main(stdin_text: str) -> int:
     except Exception:   # noqa: BLE001 — a hook error must not block the user's command
         return 0
     if pattern is not None:
-        print(json.dumps(deny_response(command, pattern), ensure_ascii=False))
+        print(json.dumps(deny_response(command, pattern)))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.stdin.read() if not sys.stdin.isatty() else ""))
+    sys.exit(main(sys.stdin.buffer.read().decode("utf-8") if not sys.stdin.isatty() else ""))

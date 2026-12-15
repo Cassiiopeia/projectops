@@ -11,7 +11,7 @@
 //
 // Descriptions are English — this is a machine-read table and must not change with the screen language (i18n).
 
-import { DEPLOY_TARGETS, PUBLISH_TARGETS, INTENT_VALUES, LABEL_STYLES, CHANGELOG_PROVIDERS } from "./constants.js";
+import { DEPLOY_TARGETS, PUBLISH_TARGETS, INTENT_VALUES, LABEL_STYLES, CHANGELOG_PROVIDERS, ISSUE_COMMENT_LANGUAGES } from "./constants.js";
 import { REPO_LANGUAGES } from "./repo-language.js";
 import { VALID_TYPES } from "../context.js";
 import { SUPPORTED_LANGS } from "../i18n/index.js";
@@ -54,6 +54,8 @@ export const FLAGS = [
     description: "Non-interactive runs: create the development branch from the default branch and push it to origin when it does not exist." },
   { flag: "--language", value: "LANG", values: [...REPO_LANGUAGES], default: "en for new installs, ko for existing installs",
     description: "Language of issue/PR templates and bot messages written into the repo.", versionYml: "metadata.template.options.language" },
+  { flag: "--issue-comment-language", value: "LANG", values: [...ISSUE_COMMENT_LANGUAGES], default: "repo (the language of --language)",
+    description: "Language of the branch name / commit message comment on new issues. auto = the language of the issue.", versionYml: "metadata.template.options.issue_comment_language" },
   { flag: "--label-style", value: "STYLE", values: [...LABEL_STYLES], default: "en for new installs, ko for existing installs",
     description: "Status label names: en = 'status: todo', ko = legacy Korean names.", versionYml: "metadata.template.options.label_style" },
   { flag: "--secret-backup", negation: "--no-secret-backup",
@@ -111,6 +113,8 @@ export const VERSION_YML = [
   { path: "metadata.template.options.close_on_release", parserKey: "closeOnRelease", type: "boolean", default: "true for new installs; missing for existing installs",
     description: "A release merge closes issues that carry the done label and are referenced by a release commit.", edit: "by hand" },
   { path: "metadata.template.options.language", parserKey: "language", type: "enum", values: [...REPO_LANGUAGES], description: "Issue/PR template and bot message language.", edit: "wizard (--language)" },
+  { path: "metadata.template.options.issue_comment_language", parserKey: "issueCommentLanguage", type: "enum", values: [...ISSUE_COMMENT_LANGUAGES], default: "repo",
+    description: "Issue helper comment language.", edit: "wizard (--issue-comment-language)" },
   { path: "metadata.template.options.deploy_trigger_branch", parserKey: "deployTriggerBranch", type: "string", default: "the default branch",
     description: "Branch whose push runs the deploy workflows (app store, server, package publish).", edit: "wizard (--deploy-trigger-branch)" },
   { path: "metadata.template.options.ci_minutes_saver", parserKey: "ciMinutesSaver", type: "boolean", default: false,
@@ -228,6 +232,13 @@ export const FLAG_DETAILS = {
     example: "npx projectops --mode full --force --create-development-branch",
     caution: "It pushes to the remote and never asks for credentials (terminal, askpass and ssh password prompts are turned off for that push), so a remote that needs a login fails at once instead of waiting. A failed push (credentials, network, no origin) does not fail the run: the exit code stays 0 and the summary prints the command to run yourself.",
   },
+  "--issue-comment-language": {
+    when: "Set auto when issues arrive in more than one language, for example English contributors in a Korean repo.",
+    effect: "Writes metadata.template.options.issue_comment_language; the issue helper writes its comment in that language. auto = Korean for a Korean title, English otherwise. The branch heading is translated too and the old Korean block stays hidden for the build workflows.",
+    omitted: "Stored value, else repo: the comment follows --language, with the Korean branch heading as before.",
+    example: "npx projectops --mode version --force --issue-comment-language auto",
+    caution: "Use --mode version or full; --mode workflows keeps the existing version.yml and ignores it.",
+  },
   "--language": {
     when: "Set it only to change the language of an existing repo or to start a new repo in Korean.",
     effect: "Chooses the language of the issue/PR templates and bot comments written into the repo, and of the comments inside version.yml.",
@@ -323,6 +334,7 @@ export const KEY_DETAILS = {
   "metadata.template.options.secret_backup": { when: "Edit via --secret-backup.", effect: "Whether the secret backup workflow is installed.", omitted: "false" },
   "metadata.template.options.semver_auto": { when: "Set false only if you want every release to be a patch bump.", effect: "true: the release PR and direct pushes to the default branch pick the bump from commit titles ('type!:' major, 'feat:' minor, otherwise patch). false: always patch.", omitted: "true (also for existing installs when the key is missing).", caution: "A repo that switches from patch-only to true can jump a minor version on its next release; the update summary warns about it." },
   "metadata.template.options.close_on_release": { when: "Set false to keep finished issues open after a release.", effect: "A release merge closes issues that carry the done label and are referenced by a release commit.", omitted: "true for new installs; off (key missing) for existing installs." },
+  "metadata.template.options.issue_comment_language": { when: "Edit via --issue-comment-language.", effect: "Language of the comment the issue helper adds to new and retitled issues.", omitted: "repo: follows options.language." },
   "metadata.template.options.language": { when: "Edit via --language.", effect: "Language of issue/PR templates, bot comments and version.yml comments.", omitted: "en for new installs, ko for existing ones." },
   "metadata.template.options.deploy_trigger_branch": { when: "Edit via --deploy-trigger-branch.", effect: "Branch whose push runs the deploy workflows; the installed deploy workflows trigger on it instead of the default branch.", omitted: "The default branch." },
   "metadata.template.options.ci_minutes_saver": { when: "Edit via --ci-minutes-saver / --no-ci-minutes-saver.", effect: "Installs the CI workflows in their Actions-minutes-saving form (see --ci-minutes-saver).", omitted: "false: workflows unchanged." },

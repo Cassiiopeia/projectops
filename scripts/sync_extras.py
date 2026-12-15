@@ -12,6 +12,7 @@ COPIES = [
     ("skills/references/sensitive-info.md", "skills/references/sensitive-info.md"),   # pro-brain self-review before saving a note
     ("skills/references/script-invocation.md", "skills/references/script-invocation.md"),   # fixed entry point + extras fallback block
     ("hooks/run_python.sh", "hooks/run_python.sh"),
+    ("hooks/run_python.ps1", "hooks/run_python.ps1"),
     ("scripts/common/redact.py", "skills/pro-skill-bug/scripts/bug/redact.py"),   # redaction rules original (extras cannot use common)
     ("scripts/common/proc.py", "skills/pro-remote-link/scripts/tunnel/proc.py"),  # original of the per-OS process liveness check
     ("scripts/common/proc.py", "skills/pro-brain/scripts/brain/proc.py"),  # PGLite owner-lock liveness (a signal-0 probe kills on Windows)

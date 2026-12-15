@@ -19,6 +19,7 @@ export const PUBLISH_TARGETS = Object.freeze(["nexus", "npm", "github-packages"]
 export const INTENT_VALUES = Object.freeze(["app", "library", "both", "none", "manual"]);
 
 /** Status label style — en: `status: todo`, ko: legacy Korean `작업전` */
+export const ISSUE_COMMENT_LANGUAGES = ["repo", "auto", "en", "ko"];
 export const LABEL_STYLES = Object.freeze(["en", "ko"]);
 
 /**

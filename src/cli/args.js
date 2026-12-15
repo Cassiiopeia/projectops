@@ -5,7 +5,7 @@ import { VALID_TYPES } from "../context.js";
 import { SUPPORTED_LANGS, t } from "../i18n/index.js";
 import { REPO_LANGUAGES } from "../core/repo-language.js";
 
-import { DEPLOY_TARGETS, PUBLISH_TARGETS, INTENT_VALUES, LABEL_STYLES } from "../core/constants.js";
+import { DEPLOY_TARGETS, PUBLISH_TARGETS, INTENT_VALUES, LABEL_STYLES, ISSUE_COMMENT_LANGUAGES } from "../core/constants.js";
 
 // core/constants.js owns the value lists. Re-exported here so existing import paths keep working.
 export { DEPLOY_TARGETS, PUBLISH_TARGETS, INTENT_VALUES };
@@ -29,6 +29,7 @@ export function parseArgs(argv) {
     publishTargets: null,    // Publish axis: target array, null = unset
     deployBranch: "",        // Release PR head branch: --deploy-branch, empty = not given
     deployTriggerBranch: "", // Branch that triggers deploy workflows: --deploy-trigger-branch, empty = default branch
+    issueCommentLanguage: null, // --issue-comment-language repo|auto|en|ko
     language: null,          // Repo text language: --language en|ko (differs from the screen language --lang)
     labelStyle: null,        // Status label style: --label-style en|ko
     intent: null,            // Project nature: --intent app|library|both|none|manual, null = unset (inferred)
@@ -162,6 +163,15 @@ export function parseArgs(argv) {
         result.language = v;
         break;
       }
+      case "--issue-comment-language": {
+        const v = (args.shift() ?? "").trim();
+        if (!ISSUE_COMMENT_LANGUAGES.includes(v)) {
+          throw new CliError(`--issue-comment-language must be one of ${ISSUE_COMMENT_LANGUAGES.join(" | ")}: '${v}'`);
+        }
+        result.issueCommentLanguage = v;
+        break;
+      }
+
       case "--label-style": {
         // Status label style. If not given, saved version.yml value → (new en / existing ko).
         const v = (args.shift() ?? "").trim();

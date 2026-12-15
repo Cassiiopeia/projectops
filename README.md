@@ -119,8 +119,11 @@ claude plugin marketplace add Cassiiopeia/projectops
 claude plugin install projectops@projectops-marketplace --scope user
 # Gemini CLI
 gemini extensions install https://github.com/Cassiiopeia/projectops
-# Codex CLI (macOS / Linux)
+# Codex CLI
 codex plugin marketplace add Cassiiopeia/projectops
+codex plugin add projectops@projectops
+# Optional
+# codex plugin add projectops-extras@projectops
 # omp (oh-my-pi)
 omp plugin marketplace add Cassiiopeia/projectops
 omp plugin install projectops@projectops-marketplace
@@ -155,7 +158,7 @@ Supported types: <!-- generated: project-types:types-list -->`flutter`, `spring`
 ## Community
 
 - **First contribution?** Pick a [`good first issue`](https://github.com/Cassiiopeia/projectops/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and comment `/assign` on its own line; a bot assigns it to you for 7 days.
-- [CONTRIBUTING.md](CONTRIBUTING.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md) (report vulnerabilities privately)
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [ROADMAP.md](ROADMAP.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md) (report vulnerabilities privately)
 - [Issues](https://github.com/Cassiiopeia/projectops/issues) for bugs and requests, [Discussions](https://github.com/Cassiiopeia/projectops/discussions) for questions. Finished issues get `status: done` and close when a release merges.
 
 ## Documentation
@@ -163,7 +166,7 @@ Supported types: <!-- generated: project-types:types-list -->`flutter`, `spring`
 Everything is on the **[docs site](https://cassiiopeia.github.io/projectops/)**, in English and [Korean](https://cassiiopeia.github.io/projectops/ko/): [Getting started](https://cassiiopeia.github.io/projectops/getting-started) · [CLI](https://cassiiopeia.github.io/projectops/cli) · [Agent Skills](https://cassiiopeia.github.io/projectops/skills) · [Versioning](https://cassiiopeia.github.io/projectops/version-control) · [Changelog](https://cassiiopeia.github.io/projectops/changelog-automation) · [SSH + Docker deploy](https://cassiiopeia.github.io/projectops/ssh-docker-deployment-guide) · [Flutter CI/CD](https://cassiiopeia.github.io/projectops/flutter-cicd-overview) · [Troubleshooting](https://cassiiopeia.github.io/projectops/troubleshooting)
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v4.138.0 (2026-12-13)
+## Latest version : v4.139.0 (2026-12-13)
 
 [View full version history](CHANGELOG.md)
 

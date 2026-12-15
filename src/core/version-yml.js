@@ -4,11 +4,13 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { DEPLOY_TARGETS, LABEL_STYLES } from "./constants.js";
 import { REPO_LANGUAGES } from "./repo-language.js";
+import { ISSUE_COMMENT_LANGUAGES } from "./constants.js";
 import { PROJECT_TYPES } from "./project-types.js";
 
 // Match patterns built from the value lists — adding a language or style to a list makes the parser read it automatically.
 // (Hardcoding languages in the pattern means a newly saved language is unreadable on the next update and reverts to ko.)
 const alt = (values) => values.map((v) => v.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")).join("|");
+const ISSUE_COMMENT_LANGUAGE_RE = new RegExp(`^\\s+issue_comment_language:\\s*["']?(${alt(ISSUE_COMMENT_LANGUAGES)})["']?`);
 const LANGUAGE_RE = new RegExp(`^\\s+language:\\s*["']?(${alt(REPO_LANGUAGES)})["']?`);
 const DEPLOY_TRIGGER_BRANCH_RE = /^\s+deploy_trigger_branch:\s*["']?([A-Za-z0-9._\/-]+)["']?/;
 const CI_MINUTES_SAVER_RE = /^\s+ci_minutes_saver:\s*["']?(true|false)["']?/;
@@ -106,6 +108,7 @@ const COMMENTS = {
     issueAssignment: "include the /assign issue claiming workflow for contributors",
     closeOnRelease: "close issues labelled done when a release is merged (false or missing means do not close)",
     language: "issue/PR template language (en | ko)",
+    issueCommentLanguage: "language of the issue helper comment (repo | auto = the issue's own | en | ko)",
     labelStyle: "status label style (en: status: todo / ko: Korean names)",
     deployTriggerBranch: "branch whose push runs the deploy workflows (missing = the default branch)",
     ciMinutesSaver: "install CI workflows in their Actions-minutes-saving form (missing = off)",
@@ -127,6 +130,7 @@ const COMMENTS = {
     issueAssignment: "기여자 /assign 이슈 담당 워크플로우 포함 여부",
     closeOnRelease: "릴리스 머지 때 완료 라벨 이슈를 닫는다 (false/미기재면 닫지 않음)",
     language: "이슈/PR 템플릿 언어 (en | ko)",
+    issueCommentLanguage: "이슈 도우미 댓글 언어 (repo | auto = 이슈에 쓴 언어 | en | ko)",
     labelStyle: "상태 라벨 표기 (en: status: todo / ko: 작업전)",
     deployTriggerBranch: "branch whose push runs the deploy workflows (missing = the default branch)",
     ciMinutesSaver: "install CI workflows in their Actions-minutes-saving form (missing = off)",
@@ -165,7 +169,7 @@ export function resolveUpdatedBy(existingContent = "", cwd = ".") {
 export function parseTemplateOptions(content) {
   const out = { deploy: null, publish: null, secretBackup: null,
                 changelogProvider: null, changelogBaseUrl: null, codeReviewCoderabbit: null, aiPrSummary: null, projectsSync: null, issueAssignment: null,
-                deployBranch: null, deployTriggerBranch: null, ciMinutesSaver: null, intent: null, semverAuto: null, appRelease: null, labelStyle: null, closeOnRelease: null, language: null, excludedWorkflows: null, storeLocales: null, storeLocalesIos: null, storeLocalesPlay: null };
+                deployBranch: null, deployTriggerBranch: null, ciMinutesSaver: null, intent: null, semverAuto: null, appRelease: null, labelStyle: null, closeOnRelease: null, language: null, issueCommentLanguage: null, excludedWorkflows: null, storeLocales: null, storeLocalesIos: null, storeLocalesPlay: null };
   // The development branch sits directly under metadata — outside template.options, so scanned separately.
   out.deployBranch = readDevelopmentBranch(content);
   let legacyNexus = null;
@@ -243,6 +247,12 @@ export function parseTemplateOptions(content) {
       m = line.match(LANGUAGE_RE);
       if (m) {
         out.language = m[1];
+        continue;
+      }
+      // Issue helper comment language. Unset = the repository language.
+      m = line.match(ISSUE_COMMENT_LANGUAGE_RE);
+      if (m) {
+        out.issueCommentLanguage = m[1];
         continue;
       }
       // Status label style — en (English standard) | ko (legacy Korean). Unset signals an "existing integrated repo", which the caller reads as ko.
@@ -503,7 +513,7 @@ const OWNED_TOP = new Set(["version", "version_code", "project_types", "project_
 // Must match the 6-space keys buildVersionYml writes — a missing one gets written twice on every re-run.
 // nexus · npm_publish · synology are old keys — the parser rewrites them in the new form (publish · secret_backup), so keeping them would double-record.
 export const OWNED_OPTION_KEYS = new Set(["intent", "deploy", "publish", "secret_backup", "semver_auto", "projects_sync", "issue_assignment", "close_on_release",
-  "language", "label_style", "deploy_trigger_branch", "ci_minutes_saver", "app_release", "excluded_workflows", "store_locales", "store_locales_ios", "store_locales_play",
+  "language", "label_style", "issue_comment_language", "deploy_trigger_branch", "ci_minutes_saver", "app_release", "excluded_workflows", "store_locales", "store_locales_ios", "store_locales_play",
   "code_review", "changelog",
   "nexus", "npm_publish", "synology"]);
 
@@ -651,7 +661,7 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
   if (templateOptions) {
     const { templateVersion = "unknown", deployTarget = "docker-ssh", publishTargets = [], includeSecretBackup = false, optionsDate = today,
             changelogProvider = "commit", changelogBaseUrl = "", codeReviewCoderabbit = true, aiPrSummary = true, intent = null, mode = null,
-            semverAuto = true, appRelease = null, labelStyle = null, deployTriggerBranch = "", ciMinutesSaver = false, closeOnRelease = null, projectsSync = null, issueAssignment = null, language = null, excludedWorkflows = null, storeLocales = null, storeLocalesIos = null, storeLocalesPlay = null } = templateOptions;
+            semverAuto = true, appRelease = null, labelStyle = null, deployTriggerBranch = "", ciMinutesSaver = false, closeOnRelease = null, projectsSync = null, issueAssignment = null, language = null, issueCommentLanguage = null, excludedWorkflows = null, storeLocales = null, storeLocalesIos = null, storeLocalesPlay = null } = templateOptions;
     const publishJson = `[${publishTargets.map((t) => `"${t}"`).join(",")}]`;
     // intent (project nature) — if unset, inferred from deploy/publish and recorded (skips the intro question on re-integration)
     const intentVal = intent || inferIntent(deployTarget, publishTargets) || "manual";
@@ -684,6 +694,8 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
     if (storeLocalesIos && storeLocalesIos.length) out += `      store_locales_ios: [${storeLocalesIos.map((l) => `"${l}"`).join(", ")}]   # App Store: ${C.storeLocalesStore}\n`;
     if (storeLocalesPlay && storeLocalesPlay.length) out += `      store_locales_play: [${storeLocalesPlay.map((l) => `"${l}"`).join(", ")}]   # Play: ${C.storeLocalesStore}\n`;
     if (language) out += `      language: ${language}   # ${C.language}\n`;
+    // Written only when it differs from the default (repo)
+    if (issueCommentLanguage && issueCommentLanguage !== "repo") out += `      issue_comment_language: ${issueCommentLanguage}   # ${C.issueCommentLanguage}\n`;
     if (labelStyle) out += `      label_style: ${labelStyle}   # ${C.labelStyle}\n`;
     // Deploy trigger branch — no key written when unset (existing repos unchanged).
     if (deployTriggerBranch) out += `      deploy_trigger_branch: "${deployTriggerBranch}"   # ${C.deployTriggerBranch}\n`;

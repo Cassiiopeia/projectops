@@ -4,6 +4,7 @@
 //    (this is the only copy-exclusion point)
 export const DOCS_TO_REMOVE = [
   "CONTRIBUTING.md",
+  "ROADMAP.md",
   "SECURITY.md",
   "SUPPORT.md",
   "CODE_OF_CONDUCT.md",

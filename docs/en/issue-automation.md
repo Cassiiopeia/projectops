@@ -95,6 +95,8 @@ on:
 **Customization**: `version.yml` → `metadata.template.options.issue_helper`
 (branch_prefix / max_branch_length / timezone / commit_template / commit_type_map / comment_marker / guide_signature / show_guide. Defaults apply if the section is missing. The default `guide_signature` is `Guide by ProjectOps`.)
 
+Comment language: `npx projectops --mode version --force --issue-comment-language auto` writes the comment in the language of each issue (`repo` = default, `auto`, `en`, `ko`).
+
 ---
 
 ## QA bot
