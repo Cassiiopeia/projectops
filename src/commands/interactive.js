@@ -39,6 +39,110 @@ import { listUnappliedBranchValues } from "../core/branch-report.js";
 const CANCEL = prompts.CANCEL;
 const isCancel = (v) => v === CANCEL || typeof v === "symbol";
 
+// Optional-workflow questions (deploy/publish/secret backup/...) > result in runInteractive variable names (one place for the io wiring)
+async function askOptionalWorkflows({ tempDir, types, cwd, branch, io, realTty, current, forceAsk, scope }) {
+  const r = await askAllOptionalWorkflows({
+    tempDir, types, targetRoot: cwd, defaultBranch: branch, current,
+    force: false, tty: realTty,
+    ...(forceAsk ? { forceAsk, scope } : {}),
+    io: {
+      confirm: ({ message, initialValue }) => io.askYesNo(message, initialValue),
+      select: io.engineIo?.select,
+      multiselect: io.engineIo?.multiselect,
+      text: io.engineIo?.text ?? (({ message }) => io.askText?.(message, "")),
+    },
+  });
+  return {
+    deployTarget: r.deploy, publishTargets: r.publish, includeSecretBackup: r.secretBackup,
+    codeReviewCoderabbit: r.codeReviewCoderabbit,
+    aiPrSummary: r.aiPrSummary, // Without this, the PR summary choice is dropped
+    changelogProvider: r.changelogProvider, changelogBaseUrl: r.changelogBaseUrl,
+    deployBranch: r.deployBranch, deployBranchReady: r.deployBranchReady, deployBranchCreated: r.deployBranchCreated,
+    deployTriggerBranch: r.deployTriggerBranch, intent: r.intent,
+  };
+}
+
+// Settings card (analysis card, else a note fallback for stub io)
+function showSettingsCard(io, { cardModeLabel, noteTitle, ...settings }) {
+  if (io.analysisCard) {
+    const { changelogProvider, codeReviewCoderabbit, ...cardSettings } = settings;
+    io.analysisCard({ ...cardSettings, modeLabel: cardModeLabel });
+  } else {
+    const { paths, ...noteSettings } = settings;
+    io.note?.(summarize(noteSettings), noteTitle);
+  }
+}
+
+// Update mode: one bulk confirmation for workflow conflicts (default Y: .bak backup then replace)
+// When replacing, env values are extracted from the existing files so user-filled values survive
+async function decideUpdateConflictsInBulk({ liteCtx, tempDir, cwd, io, trace }) {
+  const conflicts = listWorkflowConflicts(liteCtx, tempDir, cwd);
+  if (!conflicts.length) return { decisions: null, carriedEnvValues: null };
+  io.note?.(conflicts.map((c) => `• ${c.filename}`).join("\n"), t("flow.conflictsTitle", { count: conflicts.length }));
+  const yes = await io.askYesNo(t("flow.conflictsAsk", { count: conflicts.length }), true);
+  trace.event("prompt", "conflict-bulk", yes ? "backup" : "skip", { count: conflicts.length, files: conflicts.map((c) => c.filename) });
+  const decision = yes === true ? "backup" : "skip";
+  const decisions = new Map();
+  for (const { filename } of conflicts) decisions.set(filename, decision);
+  if (decision !== "backup") return { decisions, carriedEnvValues: null };
+  const carried = new Map();
+  for (const { filename } of conflicts) {
+    const p = join(cwd, PATHS.workflowsDir, filename);
+    if (!existsSync(p)) continue;
+    for (const [k, v] of extractEnvValues(readFileSync(p, "utf8"))) carried.set(k, v);
+  }
+  return { decisions, carriedEnvValues: carried.size ? carried : null };
+}
+
+// Existing workflow conflicts: one 3-way choice per type (skip/backup/template), applied to that type's files. null = no conflicts
+async function askConflictDecisionPerType({ ctx, tempDir, cwd, io }) {
+  const conflicts = listWorkflowConflicts(ctx, tempDir, cwd);
+  if (!conflicts.length) return null;
+  const perType = new Map();
+  const decisions = new Map();
+  for (const { filename, type } of conflicts) {
+    if (!perType.has(type)) {
+      const sel = await io.engineIo.select({
+        message: t("flow.conflictType", { type }),
+        options: [
+          { value: "skip", label: t("flow.opt.skip") },
+          { value: "backup", label: t("flow.opt.backup") },
+          { value: "template", label: t("flow.opt.template") },
+        ],
+      });
+      perType.set(type, isCancel(sel) || sel == null ? "skip" : sel); // ESC = skip
+    }
+    decisions.set(filename, perType.get(type));
+  }
+  return decisions;
+}
+
+// Leftover workflows of types dropped by a type change: ask once > .bak neutralize (full/workflows only)
+async function cleanUpOrphanWorkflows({ tempDir, cwd, types, io, trace, options }) {
+  const report = { cleaned: [], pending: [] };
+  const orphans = detectOrphanWorkflows({ tempDir, targetRoot: cwd, selectedTypes: types,
+    // Also catch workflows that were turned off but remain and keep running
+    options });
+  if (orphans.length === 0) return report;
+  io.note?.(
+    orphans.map((o) => `• ${t("flow.orphanLine", { file: o.filename, type: o.type })}`).join("\n"),
+    t("flow.orphanTitle", { count: orphans.length }),
+  );
+  const yes = await io.askYesNo(t("flow.orphanAsk", { count: orphans.length }), true);
+  trace.event("prompt", "orphan-cleanup", yes ? "clean" : "keep", { count: orphans.length });
+  if (yes !== true) {
+    report.pending = orphans.map((o) => o.filename);
+    return report;
+  }
+  const results = applyOrphanCleanup(cwd, orphans);
+  const ok = results.filter((r) => r.action === "bak");
+  const failed = results.filter((r) => r.action === "error");
+  report.cleaned = ok.map((r) => r.filename);
+  for (const r of ok) trace.event("orphan", "neutralized", r.filename);
+  io.note?.(t("flow.orphanDone", { ok: ok.length, failed: failed.length ? t("flow.orphanFailed", { count: failed.length }) : "" }), t("flow.orphanDoneTitle"));
+  return report;
+}
+
 // io default = real prompts. Tests inject a stub io.
 // skills = injection point for runSkills (so tests do not touch real IDE CLIs). Default is the real runSkills.
 export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { type: "git" }, clock, io = prompts, skills = runSkills } = {}) {
@@ -175,8 +279,8 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
 
     // Deploy/publish axes + secret backup questions (full/workflows only)
     if (showOptional) {
-      const r = await askAllOptionalWorkflows({
-        tempDir, types, targetRoot: cwd, defaultBranch: branch,
+      const answers = await askOptionalWorkflows({
+        tempDir, types, cwd, branch, io, realTty,
         current: {
           deploy: existing?.options?.deploy ?? null, publish: existing?.options?.publish ?? null, secretBackup: existing?.options?.secretBackup ?? null,
           codeReviewCoderabbit: existing?.options?.codeReviewCoderabbit ?? null,
@@ -186,26 +290,11 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
           deployTriggerBranch: existing?.options?.deployTriggerBranch ?? null,
           intent: existing?.options?.intent ?? null,
         },
-        force: false, tty: realTty,
-        io: {
-          confirm: ({ message, initialValue }) => io.askYesNo(message, initialValue),
-          select: io.engineIo?.select,
-          multiselect: io.engineIo?.multiselect,
-          text: io.engineIo?.text ?? (({ message }) => io.askText?.(message, "")),
-        },
       });
-      deployTarget = r.deploy;
-      publishTargets = r.publish;
-      includeSecretBackup = r.secretBackup;
-      codeReviewCoderabbit = r.codeReviewCoderabbit;
-      aiPrSummary = r.aiPrSummary; // Without this, the PR summary choice is dropped
-      changelogProvider = r.changelogProvider;
-      changelogBaseUrl = r.changelogBaseUrl;
-      deployBranch = r.deployBranch;
-      deployBranchReady = r.deployBranchReady ?? deployBranchReady;
-      deployBranchCreated = r.deployBranchCreated ?? deployBranchCreated;
-      deployTriggerBranch = r.deployTriggerBranch;
-      intent = r.intent;
+      ({ deployTarget, publishTargets, includeSecretBackup, codeReviewCoderabbit, aiPrSummary, changelogProvider, changelogBaseUrl,
+        deployBranch, deployTriggerBranch, intent } = answers);
+      deployBranchReady = answers.deployBranchReady ?? deployBranchReady;
+      deployBranchCreated = answers.deployBranchCreated ?? deployBranchCreated;
     }
 
     // Confirm/edit loop — ESC means 'stay' (only an explicit 'no' exits)
@@ -213,20 +302,12 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     let confirmed = false;
     // Update mode — show the card but skip the confirm loop (changing settings belongs to the existing modes)
     if (updateRun) {
-      if (io.analysisCard) {
-        io.analysisCard({ mode, modeLabel: t("flow.updateScope", { scope: modeLabel(mode) }), types, version, branch, deployTarget, publishTargets, includeSecretBackup, showOptional, paths });
-      } else {
-        io.note?.(summarize({ mode, types, version, branch, deployTarget, publishTargets, includeSecretBackup, showOptional, changelogProvider, codeReviewCoderabbit }), t("flow.title.update"));
-      }
+      showSettingsCard(io, { mode, cardModeLabel: t("flow.updateScope", { scope: modeLabel(mode) }), noteTitle: t("flow.title.update"), types, version, branch, deployTarget, publishTargets, includeSecretBackup, showOptional, changelogProvider, codeReviewCoderabbit, paths });
       confirmed = true;
     }
     while (!confirmed) {
       // Layer 3 — project analysis overview card. Missing in stubs → note fallback.
-      if (io.analysisCard) {
-        io.analysisCard({ mode, modeLabel: modeLabel(mode), types, version, branch, deployTarget, publishTargets, includeSecretBackup, showOptional, paths });
-      } else {
-        io.note?.(summarize({ mode, types, version, branch, deployTarget, publishTargets, includeSecretBackup, showOptional, changelogProvider, codeReviewCoderabbit }), t("card.title"));
-      }
+      showSettingsCard(io, { mode, cardModeLabel: modeLabel(mode), noteTitle: t("card.title"), types, version, branch, deployTarget, publishTargets, includeSecretBackup, showOptional, changelogProvider, codeReviewCoderabbit, paths });
       const choice = await io.confirmProjectMenu();
       if (choice === "cancel") { trace.event("run", "cancelled", "confirm-loop", { reason: "user-cancel" }); io.cancelMessage?.(t("flow.cancelInstall")); return 0; }
       if (isCancel(choice) || choice == null) continue; // ESC = stay (redraw the loop)
@@ -258,32 +339,17 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
           if (!isCancel(b) && b) branch = b;
         } else if (OPTION_AXES.includes(what)) {
           // Re-ask only the one chosen axis (scope). Other options keep their current values.
-          const r = await askAllOptionalWorkflows({
-            tempDir, types, targetRoot: cwd, defaultBranch: branch,
+          const answers = await askOptionalWorkflows({
+            tempDir, types, cwd, branch, io, realTty, forceAsk: true, scope: [what],
             current: {
               deploy: deployTarget, publish: publishTargets, secretBackup: includeSecretBackup,
               codeReviewCoderabbit, aiPrSummary, changelogProvider, changelogBaseUrl, deployBranch, deployTriggerBranch, intent,
             },
-            force: false, tty: realTty, forceAsk: true, scope: [what],
-            io: {
-              confirm: ({ message, initialValue }) => io.askYesNo(message, initialValue),
-              select: io.engineIo?.select,
-              multiselect: io.engineIo?.multiselect,
-              text: io.engineIo?.text ?? (({ message }) => io.askText?.(message, "")),
-            },
           });
-          deployTarget = r.deploy;
-          publishTargets = r.publish;
-          includeSecretBackup = r.secretBackup;
-          codeReviewCoderabbit = r.codeReviewCoderabbit;
-          aiPrSummary = r.aiPrSummary;
-          changelogProvider = r.changelogProvider;
-          changelogBaseUrl = r.changelogBaseUrl;
-          deployBranch = r.deployBranch;
-          deployBranchReady = r.deployBranchReady ?? deployBranchReady;
-          deployBranchCreated = r.deployBranchCreated ?? deployBranchCreated;
-          deployTriggerBranch = r.deployTriggerBranch;
-          intent = r.intent;
+          ({ deployTarget, publishTargets, includeSecretBackup, codeReviewCoderabbit, aiPrSummary, changelogProvider, changelogBaseUrl,
+            deployBranch, deployTriggerBranch, intent } = answers);
+          deployBranchReady = answers.deployBranchReady ?? deployBranchReady;
+          deployBranchCreated = answers.deployBranchCreated ?? deployBranchCreated;
         }
       }
     }
@@ -320,25 +386,12 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     // the key to keeping values the user filled in (FIREBASE_APP_ID, etc.) from being reset by default re-substitution.
     let updateDecisions = null;
     if (showOptional && updateRun) {
-      const liteCtx = { types, paths, deployTarget, publishTargets, repoName, resolvers, branch, deployBranch, deployTriggerBranch, ciMinutesSaver };
-      const conflicts = listWorkflowConflicts(liteCtx, tempDir, cwd);
-      if (conflicts.length) {
-        io.note?.(conflicts.map((c) => `• ${c.filename}`).join("\n"), t("flow.conflictsTitle", { count: conflicts.length }));
-        const yes = await io.askYesNo(t("flow.conflictsAsk", { count: conflicts.length }), true);
-        trace.event("prompt", "conflict-bulk", yes ? "backup" : "skip", { count: conflicts.length, files: conflicts.map((c) => c.filename) });
-        const decision = yes === true ? "backup" : "skip";
-        updateDecisions = new Map();
-        for (const { filename } of conflicts) updateDecisions.set(filename, decision);
-        if (decision === "backup") {
-          const carried = new Map();
-          for (const { filename } of conflicts) {
-            const p = join(cwd, PATHS.workflowsDir, filename);
-            if (!existsSync(p)) continue;
-            for (const [k, v] of extractEnvValues(readFileSync(p, "utf8"))) carried.set(k, v);
-          }
-          if (carried.size) { envValues = carried; envUseDefaults = false; }
-        }
-      }
+      const bulk = await decideUpdateConflictsInBulk({
+        liteCtx: { types, paths, deployTarget, publishTargets, repoName, resolvers, branch, deployBranch, deployTriggerBranch, ciMinutesSaver },
+        tempDir, cwd, io, trace,
+      });
+      updateDecisions = bulk.decisions;
+      if (bulk.carriedEnvValues) { envValues = bulk.carriedEnvValues; envUseDefaults = false; }
     }
 
     const { now, today } = clock || utcNow();
@@ -357,26 +410,8 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     // Update mode decided in bulk above (updateDecisions), so the 3-way choice is skipped.
     let hooks = updateDecisions ? { decisions: updateDecisions } : {};
     if (showOptional && io.engineIo?.select && !updateRun) {
-      const conflicts = listWorkflowConflicts(ctx, tempDir, cwd);
-      if (conflicts.length) {
-        const perType = new Map();
-        const decisions = new Map();
-        for (const { filename, type } of conflicts) {
-          if (!perType.has(type)) {
-            const sel = await io.engineIo.select({
-              message: t("flow.conflictType", { type }),
-              options: [
-                { value: "skip", label: t("flow.opt.skip") },
-                { value: "backup", label: t("flow.opt.backup") },
-                { value: "template", label: t("flow.opt.template") },
-              ],
-            });
-            perType.set(type, isCancel(sel) || sel == null ? "skip" : sel); // ESC = skip
-          }
-          decisions.set(filename, perType.get(type));
-        }
-        hooks = { decisions };
-      }
+      const decisions = await askConflictDecisionPerType({ ctx, tempDir, cwd, io });
+      if (decisions) hooks = { decisions };
     }
 
     // Legacy migration — only in modes that touch workflows. Interactive confirms the safe tier once.
@@ -391,30 +426,9 @@ export async function runInteractive(baseCtx, { cwd = process.cwd(), source = { 
     }
 
     // Orphan type workflow cleanup — leftover workflows of types dropped from the selection by a type change
-    const orphanReport = { cleaned: [], pending: [] }; // For the guide record
-    if (mode === "full" || mode === "workflows") {
-      const orphans = detectOrphanWorkflows({ tempDir, targetRoot: cwd, selectedTypes: types,
-        // Also catch workflows that were turned off but remain and keep running
-        options: { includeSecretBackup, aiPrSummary: aiPrSummary !== false, projectsSync, issueAssignment, deployTarget } });
-      if (orphans.length > 0) {
-        io.note?.(
-          orphans.map((o) => `• ${t("flow.orphanLine", { file: o.filename, type: o.type })}`).join("\n"),
-          t("flow.orphanTitle", { count: orphans.length }),
-        );
-        const yes = await io.askYesNo(t("flow.orphanAsk", { count: orphans.length }), true);
-        trace.event("prompt", "orphan-cleanup", yes ? "clean" : "keep", { count: orphans.length });
-        if (yes === true) {
-          const results = applyOrphanCleanup(cwd, orphans);
-          const ok = results.filter((r) => r.action === "bak");
-          const failed = results.filter((r) => r.action === "error");
-          orphanReport.cleaned = ok.map((r) => r.filename);
-          for (const r of ok) trace.event("orphan", "neutralized", r.filename);
-          io.note?.(t("flow.orphanDone", { ok: ok.length, failed: failed.length ? t("flow.orphanFailed", { count: failed.length }) : "" }), t("flow.orphanDoneTitle"));
-        } else {
-          orphanReport.pending = orphans.map((o) => o.filename);
-        }
-      }
-    }
+    const orphanReport = mode === "full" || mode === "workflows"
+      ? await cleanUpOrphanWorkflows({ tempDir, cwd, types, io, trace, options: { includeSecretBackup, aiPrSummary: aiPrSummary !== false, projectsSync, issueAssignment, deployTarget } })
+      : { cleaned: [], pending: [] }; // For the guide record
 
     // Last point where a Ctrl+C pressed during the questions stops the run before files are written
     await yieldToSignals();
