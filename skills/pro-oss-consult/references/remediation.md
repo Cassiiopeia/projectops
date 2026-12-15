@@ -81,6 +81,9 @@ is released with a comment. The repository owner and bots are never assigned. It
 **Recommend it only when C4 has demand behind it**: open `good first issue` · `help wanted` issues that outside people comment on
 ("can I work on this", "I'm on it"), claims that the maintainer assigns by hand days later, or claimed issues that sat for weeks with no PR.
 A repo with no outside contributors gets nothing from it but a bot; leave it out there (same rule as GOVERNANCE).
+For a showcase or portfolio repo it is optional, and for some goals another model fits better: check `issue-claiming.md` first and
+state the model and the reason in the plan. Gaps of the projectops bot that the survey found (no per-person limit, no warning before release)
+are listed there; mention them only as notes, not as reasons to skip the bot.
 
 Before planning it:
 
