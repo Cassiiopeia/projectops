@@ -136,6 +136,8 @@ Read: `files.*`, `labels.names`, `issues_sample`, `meta.has_discussions`
   wait for review from their `created_at` and open state. The sample is only a recent subset, so write "based on the sample".
 - **C4 claiming**: when outside people ask for these issues in comments and wait for the maintainer to assign them, or claimed issues stall with no PR,
   the entry path leaks at the claim step. The fix is the issue claiming workflow (`remediation.md` "When adding issue claiming").
+  Which claiming model fits, and whether to recommend a bot at all, depends on the owner's goal: decide it with `issue-claiming.md`.
+  A CONTRIBUTING with no sentence on how to take an issue is a C4 gap whatever the model.
 - In `issues_sample`, leave out PRs and issues opened by bots (`[bot]`) and AI agents.
   Do not conclude who is a maintainer from `author_association` alone (coursebook's maintainer shows up as CONTRIBUTOR).
 

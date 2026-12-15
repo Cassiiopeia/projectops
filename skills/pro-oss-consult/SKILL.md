@@ -75,6 +75,7 @@ Every command is `{PYTHON} {SCRIPTS}/oss_cli.py <command>`. The basis for each j
 | Detect repo type · score the six axes | — (judgment) | `references/rubric.md` |
 | Maturity stage · prerequisites for the next stage | — (judgment) | `references/maturity.md` |
 | README first screen · how to present metrics (axes A and B) | — (judgment) | `references/showcase.md` |
+| Which issue claiming model fits (C4) · whether to recommend `/assign` by the owner's goal | — (judgment) | `references/issue-claiming.md` |
 | Distributed apps (**only after the type is settled**) | — (judgment) | `references/apps.md` |
 | Where to save the report | `get-output-path oss-consult --title "..." [--cwd working-repo]` | `references/report-template.md` |
 | Change About · topics · Discussions | `repo-update OWNER/REPO ... [--dry-run]` | `references/remediation.md` |
@@ -195,7 +196,7 @@ Follow the grades in `references/remediation.md`. **For each repo**:
      issue forms, PR templates and dependabot config that reference the label (remediation.md)
    - **Adding files**: create a **new branch** in the target repo and write there, but leave the commit to the user. Show only the changed paths and a proposed commit message. Do not commit to the default branch directly, and
      **do not overwrite existing files** (propose a diff only). Push and open a PR only when the user asks
-   - **Issue claiming (`/assign`)**: only when C4 shows outside people claiming issues. Follow `references/remediation.md` "When adding issue claiming":
+   - **Issue claiming (`/assign`)**: only when C4 shows outside people claiming issues and `references/issue-claiming.md` recommends the bot for the owner's goal. Follow `references/remediation.md` "When adding issue claiming":
      with projectops installed, run the installer with `--issue-assignment` on the new branch; otherwise copy the two files it names. Same branch and commit rules as other files
    - Creating issues, comments and PRs: `/pro-github`
 4. Keep the `before` values in the report or the conversation so changes can be reverted
