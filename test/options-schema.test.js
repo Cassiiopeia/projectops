@@ -44,7 +44,7 @@ test("every entry has a description and every enum has a value list", () => {
 });
 
 test("--mode options --json is parseable JSON", () => {
-  const out = execFileSync("node", ["bin/projectops.js", "--mode", "options", "--json"], { encoding: "utf8" });
+  const out = execFileSync("node", ["src/bin/projectops.js", "--mode", "options", "--json"], { encoding: "utf8" });
   const j = JSON.parse(out);
   assert.equal(j.tool, "projectops");
   assert.equal(j.schemaVersion, buildSchema().schemaVersion);
@@ -52,7 +52,7 @@ test("--mode options --json is parseable JSON", () => {
 });
 
 test("--mode options prints a human-readable table without network or writes", () => {
-  const out = execFileSync("node", ["bin/projectops.js", "--mode", "options"], { encoding: "utf8" });
+  const out = execFileSync("node", ["src/bin/projectops.js", "--mode", "options"], { encoding: "utf8" });
   assert.match(out, /VERSION\.YML KEYS/);
   assert.match(out, /semver_auto/);
 });

@@ -15,7 +15,7 @@ Anything you add at the repository root has to answer one question: *does a user
 ## Execution flow of `npx projectops`
 
 ```
-bin/projectops.js
+src/bin/projectops.js
   └─ src/index.js            parse args, resolve language, route to a mode
        ├─ core/assets.js     acquire the template (git clone, or a local path in tests)
        ├─ core/detect*.js    detect project types, version, default branch
@@ -35,7 +35,7 @@ bin/projectops.js
 
 | Path | What it is | Ships to user projects |
 |---|---|---|
-| `src/`, `bin/`, `test/` | The npx wizard and its tests | No |
+| `src/`, `test/` | The npx wizard and its tests (entry point `src/bin/projectops.js`; the repo keeps no top-level `bin/`, because the Claude app and Cowork refuse a plugin that has one) | No |
 | `.github/workflows/` | Workflows. `PROJECT-COMMON-*` are the shared set; `PROJECT-TEMPLATE-*` run only here | Common only |
 | `.github/workflows/project-types/<type>/` | Per-type workflows (`flutter`, `spring`, `react`, `node`, `python`, `common`) | By selection |
 | `.github/scripts/` | Python/shell helpers the workflows call (`version_manager`, `changelog_manager`, `issue_helper`, ...) | Yes |
@@ -86,7 +86,7 @@ file and the build commands. Example: adding `go`.
    script logic in `.github/scripts/` added to `copyScripts` (`src/core/copy/simple.js`), branch-name guide lines in
    `issue_helper.py` (`GUIDE_LINES`), CI minutes rewrites (`src/core/ci-minutes-sub.js`), a docs page in both languages.
 6. **Verify:** `npm test` (registry check and generated blocks), then install into a sample repo from the working tree
-   (copy the tree into `.template_download_temp/` of the sample, then `node <repo>/bin/projectops.js --mode full --force`),
+   (copy the tree into `.template_download_temp/` of the sample, then `node <repo>/src/bin/projectops.js --mode full --force`),
    with and without `--type`, also as a monorepo subfolder. Do not commit new tests.
 
 ## How to add a CLI flag

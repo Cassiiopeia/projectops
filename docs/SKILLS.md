@@ -24,6 +24,25 @@ claude plugin install projectops@projectops-marketplace --scope user
 
 설치 후 Claude Code에서 `/pro-` 까지 입력하면 사용 가능한 Skill 목록이 자동완성됩니다.
 
+### Claude 앱(claude.ai·데스크톱·모바일)과 Cowork
+
+Claude 계정에 플러그인으로 추가하면 채팅(웹·데스크톱·모바일)과 Cowork에서 같은 Skill을 씁니다.
+
+1. Claude 앱에서 **Customize > Plugins**(플러그인) 화면을 엽니다.
+2. **Add > Add marketplace**(마켓플레이스 추가)를 누르고 `Cassiiopeia/projectops`를 입력합니다. **커스텀 커넥터 추가**는 MCP 서버용이라 여기서는 쓰지 않습니다.
+3. 목록에 나온 `projectops`(핵심 18종)와 `projectops-extras`(선택 10종) 중 필요한 것을 추가합니다.
+4. 새 버전은 마켓플레이스의 **Check for updates**로 받거나 **Sync automatically**를 켜 둡니다.
+
+계정 플러그인은 다음 세션부터 Claude Code에도 동기화되어 내려옵니다. CLI로 이미 설치해 둔 상태에서 같은 Skill이 두 번 보이면 한쪽을 끄세요.
+
+채팅에서는 Skill이 코드 실행 샌드박스에서 자기 폴더만 가지고 돌아갑니다. 그래서 `~/.projectops/bin/projectops_cli.py`, 내 컴퓨터의 저장소, 저장해 둔 GitHub 토큰을 쓰는 단계는 채팅에서 실행되지 않습니다. 아래 표는 채팅 기준입니다. Cowork는 같은 플러그인과 hooks를 불러오지만 Skill별로 확인하지는 않았습니다.
+
+| 채팅에서 | Skill |
+|---|---|
+| 그대로 동작 (스크립트 없음) | `using-projectops`, `pro-skill-creator`, `pro-synology-expose`, `pro-project-blueprint` (설정 파일 대신 대화로 알려 줌) |
+| 작성·판단 부분만 동작 (파일 저장·CLI 단계는 Claude Code) | `pro-review`, `pro-testcase`, `pro-report`, `pro-code-consult`, `pro-oss-consult`, `pro-presentation` |
+| 내 컴퓨터의 Claude Code 필요 | `pro-github`, `pro-commit`, `pro-changelog-deploy`, `pro-init-worktree`, `pro-launch`, `pro-agent-test`, `pro-desktop-control`, `pro-figma`, `pro-image`, `pro-ui-design`, `pro-ssh`, extras의 `pro-brain`, `pro-gbrain`, `pro-disk-cleanup`, `pro-usage-guard`, `pro-orchestra`, `pro-remote-link`, `pro-skill-bug`, `pro-linkedin` |
+
 ### Cursor
 
 `npx projectops`의 `skills` 모드를 사용하면 `skills/`가 Cursor용 경로로 복사됩니다.

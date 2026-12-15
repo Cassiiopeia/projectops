@@ -41,13 +41,12 @@
     "test": "node --test"
   },
   "bin": {
-    "projectops": "bin/projectops.js"
+    "projectops": "src/bin/projectops.js"
   },
   "engines": {
     "node": ">=20.12"
   },
   "files": [
-    "bin/",
     "src/"
   ],
   "pi": {
