@@ -29,16 +29,16 @@ The principle behind it is in `../references/issue-driven-work.md`: every piece 
 
 ## Calling the CLI
 
-`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py pm <subcommand> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/pm_cli.py`.
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py pm <subcommand> [args]` (Windows: `python`).
 If that file is missing or answers `scripts_not_found`, find the scripts with the fallback block in `../references/script-invocation.md` §Fallback lookup block (`SKILL=pro-pm`).
-Pass each subcommand and its flags as separate arguments (`gaps --ledger`, not one quoted string). With `--ledger` the answer's `ledger` field is a markdown table inside the JSON: print it as is. The CLI never changes GitHub. Every change goes through `pro-github`.
+For work older than today pass an earlier `--since` (a plain "what is open" needs none: `running`, `not_started` and `waiting` always cover every open issue). Pass each subcommand and its flags as separate arguments (`gaps --ledger`, not one quoted string). With `--ledger` the answer's `ledger` field is a markdown table inside the JSON: print it as is. The CLI never changes GitHub. Every change goes through `pro-github`.
 
 ## Procedures
 
 ### Status, waiting, digest
 1. Run the command for the repos in play; without `--repos` it reads the working folder's repo, so a plain "what is open here" needs no question (ask only if that folder has no GitHub origin).
 2. The answer may carry `memory`: rules this owner confirmed or the tool saw twice. Follow them; if one is marked `verify`, say it may be stale.
-3. "What next?" is answered with one recommended next step, chosen in this order: a decision that waits for the person, evidence missing on a done issue, then the running issue closest to done (reason: the person is the bottleneck, and unproven work is not done). Report in the user's language: running, `not_started` (open, not running or waiting; name the few that matter), waiting (each as one question with your recommendation), done today, gaps. Name what the CLI could not read (`errors`, `unread_comment_numbers`, `evidence_unknown`, `is_merged_pr_list_cut`).
+3. "What next?" is answered with one recommended next step, chosen in this order: a decision that waits for the person, evidence missing on a done issue, a status label problem, then the running issue closest to done (the one whose pull requests are all merged; the CLI does not rank them, check with `pro-github`) (reason: the person is the bottleneck, and unproven work is not done). Report in the user's language: running, `not_started` (open, not running or waiting; name the few that matter), waiting (each as one question with your recommendation), done today, gaps. Name what the CLI could not read (`errors`, `unread_comment_numbers`, `evidence_unknown`, `is_merged_pr_list_cut`).
 
 ### Fill gaps
 - Evidence: add it with `pro-github add-comment` **only if you verified it yourself**; otherwise name the worker or person who must. No invented evidence, no secrets, no private photos.

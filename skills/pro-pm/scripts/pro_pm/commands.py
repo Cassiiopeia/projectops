@@ -76,7 +76,7 @@ def cmd_status(args) -> int:
     waiting_total = sum(len(r["waiting"]) for r in repos)
     gap_total = sum(len(r["missing_evidence"]) + len(r["label_anomalies"]) for r in repos)
     payload = {"code": "status", "since": args.since or _today(), "repos": repos, "errors": errors,
-               "summary": f"{len(repos)} repos: {waiting_total} waiting for a person, {gap_total} evidence or label gaps",
+               "summary": f"{len(repos)} repos: {waiting_total} waiting for a person, {gap_total} gap(s) in evidence or labels",
                "next": "word each waiting item as one question with a recommendation; fix gaps with pro-github finish-issue or add-comment"}
     return emit(_attach_memory(payload, snapshots))
 
