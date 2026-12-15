@@ -18,7 +18,7 @@ from common.github_rest.labels import (  # noqa: F401
     list_labels, get_issue_labels, add_issue_labels, remove_issue_label, set_issue_labels,
 )
 from common.github_rest.issues import (  # noqa: F401
-    create_issue, update_issue, get_issue, get_issue_comments, list_issues, list_closed_issues, search_issues,
+    create_issue, update_issue, get_issue, get_issue_comments, list_issues, list_closed_issues, list_issue_records, search_issues,
     add_assignees, remove_assignees,
     add_comment, update_comment, delete_comment,
 )
