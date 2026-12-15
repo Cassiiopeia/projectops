@@ -1,6 +1,7 @@
 """Attach to the open browser and re-apply settings that only live while attached (CDP reconnect)."""
 from __future__ import annotations
 
+import sys
 import time
 
 import stealth
@@ -120,8 +121,9 @@ def apply_routes(page, rules: list[dict]) -> int:
         try:
             page.route(rule["match"], page_route)
             n += 1
-        except Exception:
-            continue
+        except Exception as error:
+            # A rule that is not installed shows real server data where the person expects the override
+            print(f"[pro-launch] route rule not installed: {str(rule.get('match'))[:80]}: {str(error)[:120]}", file=sys.stderr)
     return n
 
 
@@ -213,7 +215,8 @@ def web_connect(state: dict, allow_missing_tab: bool = False):
         return None, tab_error
     # Old state files (no key) count as enabled — disabled only when --no-stealth is given explicitly
     if state.get("stealth", True) and _once(ctx, "_pl_stealth"):
-        install_stealth(ctx, page)
+        if not install_stealth(ctx, page):
+            print("[pro-launch] automation-marker hiding script not installed: sites may detect the automation", file=sys.stderr)
     if _once(page, "_pl_console"):
         install_console_hook(page)
     vp = state.get("viewport")
