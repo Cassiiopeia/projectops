@@ -4,17 +4,15 @@ from __future__ import annotations
 import re
 
 from common.evidence import find_evidence
+from common.github_rest.labels import LABEL_ALIAS_GROUPS
 
-# status key > both label notations (English standard first, Korean legacy second)
-STATUS_GROUPS = {
-    "todo": ("status: todo", "작업전"),
-    "in_progress": ("status: in progress", "작업중"),
-    "needs_review": ("status: needs review", "담당자확인"),
-    "feedback": ("status: feedback", "피드백"),
-    "done": ("status: done", "작업완료"),
-    "on_hold": ("status: on hold", "보류"),
-    "cancelled": ("status: cancelled", "취소"),
+# status key > the English standard label; the Korean notation comes from the shared alias table (single source)
+STATUS_ENGLISH_LABELS = {
+    "todo": "status: todo", "in_progress": "status: in progress", "needs_review": "status: needs review",
+    "feedback": "status: feedback", "done": "status: done", "on_hold": "status: on hold", "cancelled": "status: cancelled",
 }
+STATUS_GROUPS = {key: next(group for group in LABEL_ALIAS_GROUPS if english in group)[::-1]
+                 for key, english in STATUS_ENGLISH_LABELS.items()}
 STATUS_KEY_BY_LABEL = {label: key for key, names in STATUS_GROUPS.items() for label in names}
 # Statuses where a person must act next: review the result, or answer the feedback
 WAITING_STATUS_KEYS = ("needs_review", "feedback")

@@ -8,7 +8,6 @@ description: "See the whole project over several repos: running, waiting for a p
 ## When to use
 
 - "Where do we stand?", "what is running", "what waits for me", "what is missing evidence", "end-of-day digest"
-  (Korean: "지금 어디까지 됐어", "내가 결정할 거 뭐 있어", "증거 빠진 거", "오늘 정리")
 - A loose conversation ("we should also do A, and B is broken, and C...") that must become separate issues
 - Not this skill: one issue or PR action is `pro-github`; starting and watching workers is `pro-orchestra`; implementing is the repo's own flow.
 
