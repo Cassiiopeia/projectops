@@ -139,7 +139,7 @@ export function parseArgs(argv) {
         // Branch whose push runs the deploy. Used only when split from the default branch. Goes into workflow yaml as is, so same check as --deploy-branch.
         const v = (args.shift() ?? "").trim();
         if (v && (!BRANCH_RE.test(v) || v.includes("..") || v.endsWith("/") || v.endsWith(".lock"))) {
-          throw new CliError(t("args.deployBranch", { v }));
+          throw new CliError(t("args.deployTriggerBranch", { v }));
         }
         if (v) result.deployTriggerBranch = v;
         break;
@@ -158,7 +158,7 @@ export function parseArgs(argv) {
         // Differs from the screen language (--lang): this is the language of templates written into the user repo.
         const v = (args.shift() ?? "").trim();
         if (!LANGUAGE_VALUES.includes(v)) {
-          throw new CliError(`--language must be one of ${LANGUAGE_VALUES.join(" | ")}: '${v}'`);
+          throw new CliError(t("args.language", { values: LANGUAGE_VALUES.join(" | "), v }));
         }
         result.language = v;
         break;
@@ -166,7 +166,7 @@ export function parseArgs(argv) {
       case "--issue-comment-language": {
         const v = (args.shift() ?? "").trim();
         if (!ISSUE_COMMENT_LANGUAGES.includes(v)) {
-          throw new CliError(`--issue-comment-language must be one of ${ISSUE_COMMENT_LANGUAGES.join(" | ")}: '${v}'`);
+          throw new CliError(t("args.issueCommentLanguage", { values: ISSUE_COMMENT_LANGUAGES.join(" | "), v }));
         }
         result.issueCommentLanguage = v;
         break;
@@ -176,7 +176,7 @@ export function parseArgs(argv) {
         // Status label style. If not given, saved version.yml value → (new en / existing ko).
         const v = (args.shift() ?? "").trim();
         if (!LABEL_STYLE_VALUES.includes(v)) {
-          throw new CliError(`--label-style must be one of ${LABEL_STYLE_VALUES.join(" | ")}: '${v}'`);
+          throw new CliError(t("args.labelStyle", { values: LABEL_STYLE_VALUES.join(" | "), v }));
         }
         result.labelStyle = v;
         break;
