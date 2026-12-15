@@ -7,6 +7,7 @@ from common.config import get_github_pat
 from common.emit import emit
 from common.gh_client import GitHubAPIError
 from common.memory import stats
+from common.preferences import detect_repo
 from pro_pm import memory_store
 from pro_pm.collect import collect_repo
 from pro_pm.ledger import render_ledger
@@ -17,11 +18,16 @@ NO_EVIDENCE_KEY = "gap:no-evidence"
 LABEL_KEY_PREFIX = "gap:label:"
 
 
-def _split_repos(text: str) -> list[tuple[str, str]]:
+def _split_repos(text: str | None) -> list[tuple[str, str]]:
+    """owner/repo or a GitHub URL, comma-separated; without --repos the origin remote of the working folder"""
+    if not text:
+        owner, repo = detect_repo()
+        return [(owner, repo)] if owner and repo else []
     pairs = []
     for part in text.split(","):
-        owner, _, repo = part.strip().partition("/")
-        if owner and repo:
+        part = part.strip().removesuffix(".git").rstrip("/")
+        owner, _, repo = part.rpartition("github.com/")[2].partition("/")
+        if owner and repo and "/" not in repo:
             pairs.append((owner, repo))
     return pairs
 
@@ -58,7 +64,7 @@ def _need_repos(args) -> bool:
 
 
 def _bad_repos() -> int:
-    return emit({"ok": False, "code": "bad_args", "error": "--repos needs owner/repo[,owner/repo...]",
+    return emit({"ok": False, "code": "bad_args", "error": "--repos needs owner/repo[,owner/repo...] (or run inside a repo whose origin is on GitHub)",
                  "usage": "status --repos owner/repo[,owner/repo] [--since YYYY-MM-DD]"})
 
 

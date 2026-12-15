@@ -19,11 +19,11 @@ The principle behind it is in `../references/issue-driven-work.md`: every piece 
 
 | Want | Command |
 |---|---|
-| Per repo: running, waiting for a person, done in the window, missing evidence, label problems | `status --repos o/a,o/b [--since YYYY-MM-DD]` |
+| Per repo: running, waiting for a person, done in the window, missing evidence, label problems | `status [--repos o/a,o/b] [--since YYYY-MM-DD]` (no `--repos`: the origin of the working folder; GitHub URLs work too). `--since` defaults to today (UTC): "done" and "opened" cover that day only, so pass an earlier date for a week |
 | Only what waits for a person (feedback or needs-review label, or a `Decision needed:` comment line) | `waiting --repos ...` |
 | Closed done issues without evidence, status label problems, repos without status labels (`--ledger` renders a markdown table) | `gaps --repos ... [--ledger]` |
 | Numbers of the day: opened, closed done, merged PRs, evidence, running, waiting | `digest --repos ...` |
-| What was learned about this owner and repo | `memory list\|add\|confirm\|correct\|delete` |
+| What was learned about this owner and repo (not tied to `--repos`) | `memory list\|add\|confirm\|correct\|delete` |
 
 **You (judgement, `references/judgement.md`):** split loose talk into issues, give each a priority with a reason, word each decision as one question with a recommendation, decide what counts as good evidence for this change, write the digest prose.
 
@@ -31,14 +31,14 @@ The principle behind it is in `../references/issue-driven-work.md`: every piece 
 
 `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py pm <subcommand> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/pm_cli.py`.
 If that file is missing or answers `scripts_not_found`, find the scripts with the fallback block in `../references/script-invocation.md` §Fallback lookup block (`SKILL=pro-pm`).
-The CLI never changes GitHub. Every change goes through `pro-github`.
+Pass each subcommand and its flags as separate arguments (`gaps --ledger`, not one quoted string). With `--ledger` the answer's `ledger` field is a markdown table inside the JSON: print it as is. The CLI never changes GitHub. Every change goes through `pro-github`.
 
 ## Procedures
 
 ### Status, waiting, digest
-1. Run the command for the repos in play (ask which repos only if the user did not say and the working repo is not enough).
+1. Run the command for the repos in play; without `--repos` it reads the working folder's repo, so a plain "what is open here" needs no question (ask only if that folder has no GitHub origin).
 2. The answer may carry `memory`: rules this owner confirmed or the tool saw twice. Follow them; if one is marked `verify`, say it may be stale.
-3. Report in the user's language: running, waiting (each as one question with your recommendation), done today, gaps. Name what the CLI could not read (`errors`, `unread_comment_numbers`, `evidence_unknown`, `is_merged_pr_list_cut`).
+3. "What next?" is answered with one recommended next step, chosen in this order: a decision that waits for the person, evidence missing on a done issue, then the running issue closest to done (reason: the person is the bottleneck, and unproven work is not done). Report in the user's language: running, `not_started` (open, not running or waiting; name the few that matter), waiting (each as one question with your recommendation), done today, gaps. Name what the CLI could not read (`errors`, `unread_comment_numbers`, `evidence_unknown`, `is_merged_pr_list_cut`).
 
 ### Fill gaps
 - Evidence: add it with `pro-github add-comment` **only if you verified it yourself**; otherwise name the worker or person who must. No invented evidence, no secrets, no private photos.

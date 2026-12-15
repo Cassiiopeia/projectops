@@ -9,7 +9,7 @@ from pro_pm.memory_store import KINDS
 
 
 def _add_overview_arguments(parser) -> None:
-    parser.add_argument("--repos", required=True, help="owner/repo, comma-separated")
+    parser.add_argument("--repos", default=None, help="owner/repo or GitHub URL, comma-separated (default: origin of the working folder)")
     parser.add_argument("--since", metavar="YYYY-MM-DD", default=None, help="window start (default today, UTC)")
     parser.add_argument("--comment-calls", type=int, default=DEFAULT_COMMENT_CALL_LIMIT,
                         help=f"comment reads per repo (default {DEFAULT_COMMENT_CALL_LIMIT}; the rest are listed as unread)")

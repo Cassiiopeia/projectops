@@ -66,10 +66,15 @@ def label_anomalies(snapshot: dict) -> list[dict]:
 def build_status(snapshot: dict) -> dict:
     """One repo: running, waiting for a person, done in the window, missing evidence, label problems"""
     rows = evidence_rows(snapshot)
+    running = [_brief(r) for r in snapshot["open_issues"] if RUNNING_STATUS_KEY in status_keys_of(r["labels"])]
+    waiting = waiting_for_person(snapshot)
+    listed_numbers = {item["number"] for item in running + waiting}
     return {
         "repo": snapshot["repo"], "has_status_scheme": snapshot["has_status_scheme"],
-        "running": [_brief(r) for r in snapshot["open_issues"] if RUNNING_STATUS_KEY in status_keys_of(r["labels"])],
-        "waiting": waiting_for_person(snapshot),
+        "running": running,
+        # Open and neither running nor waiting (todo, unlabelled): what "what is open" must also show
+        "not_started": [_brief(r) for r in snapshot["open_issues"] if r["number"] not in listed_numbers],
+        "waiting": waiting,
         "done": [{k: row[k] for k in ("number", "title", "url")} for row in rows],
         "missing_evidence": [{k: row[k] for k in ("number", "title", "url")} for row in rows if row["is_missing"]],
         "evidence_unknown": [row["number"] for row in rows if row["is_missing"] is None],
