@@ -137,7 +137,7 @@
     "skills/references/output-schemas.md": 1,
     "skills/references/personas.md": 1,
     "skills/references/sensitive-info.md": 2,
-    "src/cli/help.js": 74,
+    "src/cli/help.js": 80,
     "src/core/copy/readme.js": 2,
     "src/core/label-style.js": 9,
     "src/core/migrations/rules/settings-extractors.js": 2,
