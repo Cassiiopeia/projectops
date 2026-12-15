@@ -185,7 +185,7 @@ def terminate(pids: list[int]) -> list[int]:
 def _send(pid: int, signal_number: int) -> None:
     try:
         os.kill(pid, signal_number)
-    except (ProcessLookupError, PermissionError, OSError):
+    except (ProcessLookupError, PermissionError, OSError):  # the process already ended or is not ours to signal
         pass
 
 

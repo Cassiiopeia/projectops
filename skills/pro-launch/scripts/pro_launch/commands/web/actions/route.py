@@ -18,7 +18,7 @@ def _looks_like_path(text: str) -> bool:
     try:
         json.loads(t)    # JSON values like 1.5 · true are a body, not a file name
         return False
-    except json.JSONDecodeError:
+    except json.JSONDecodeError:  # not JSON: decide from the text shape below
         pass
     return "/" in t or "\\" in t or bool(re.search(r"\.[A-Za-z0-9]{1,5}$", t))
 

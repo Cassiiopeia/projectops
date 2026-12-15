@@ -71,7 +71,7 @@ def remember_root(root: Path) -> None:
         temporary = target.with_name(f"{target.name}.{os.getpid()}.tmp")
         temporary.write_text(json.dumps({"roots": rows[:MAX_RECENT_ROOTS]}), encoding="utf-8")
         os.replace(temporary, target)
-    except OSError:
+    except OSError:  # the recent list is a convenience; losing one update is harmless
         pass
 
 

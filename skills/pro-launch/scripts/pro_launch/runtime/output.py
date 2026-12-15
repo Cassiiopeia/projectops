@@ -421,7 +421,7 @@ def _track_attempt(f: Path, area: str, payload: dict) -> str | None:
     try:
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(last), encoding="utf-8")
-    except OSError:
+    except OSError:  # cannot record the failure for repeat detection; the result itself is still printed
         pass
     if not (ok and prev and now - prev.get("at", 0) < _FIX_WINDOW_SEC):
         return None
@@ -442,5 +442,5 @@ def _append_resolved(f: Path, row: dict) -> None:
     rows = [*(rows if isinstance(rows, list) else []), row][-RESOLVED_KEEP:]
     try:
         f.write_text(json.dumps(rows), encoding="utf-8")
-    except OSError:
+    except OSError:  # cannot record the resolved failure; the result itself is still printed
         pass

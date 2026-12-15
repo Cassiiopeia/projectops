@@ -50,7 +50,7 @@ def record_last_run(root: Path, run_dir: Path, screenshots: Path) -> None:
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps({"sessions": sessions}), encoding="utf-8")
-    except OSError:
+    except OSError:  # the session list is a convenience; the capture itself already succeeded
         pass
 
 

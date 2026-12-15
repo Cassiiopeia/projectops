@@ -109,7 +109,7 @@ def _start_helper() -> None:
             flags["start_new_session"] = True
         subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "serve"], stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **flags)
-    except OSError:
+    except OSError:  # best effort: without the helper the callers use the direct path
         pass
 
 

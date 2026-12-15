@@ -49,7 +49,7 @@ def clear_stale_locks(profile: Path) -> bool:
         try:
             (profile / name).unlink()
             removed = True
-        except (FileNotFoundError, IsADirectoryError, PermissionError):
+        except (FileNotFoundError, IsADirectoryError, PermissionError):  # lock file missing or held: only successfully removed ones count
             pass
     return removed
 

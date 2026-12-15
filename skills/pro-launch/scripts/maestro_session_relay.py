@@ -64,7 +64,7 @@ class MaestroChild:
                 # stderr lines may still be unread even if stdout closed first — wait briefly until it ends
                 try:
                     self.process.wait(timeout=3)
-                except subprocess.TimeoutExpired:
+                except subprocess.TimeoutExpired:  # still running after 3 s: go on with what was read
                     pass
                 time.sleep(0.2)
                 if extra and any("Unknown option" in line for line in self.stderr_tail):
@@ -150,7 +150,7 @@ class MaestroChild:
             return
         try:
             self.process.stdin.close()
-        except OSError:
+        except OSError:  # stdin already closed by the other side
             pass
         for stopper in (None, self.process.terminate, self.process.kill):
             if stopper:
@@ -307,7 +307,7 @@ class Relay:
     def _reply(connection: socket.socket, reply: dict) -> None:
         try:
             connection.sendall((json.dumps(reply, ensure_ascii=False) + "\n").encode("utf-8"))
-        except OSError:
+        except OSError:  # the client hung up before the reply; nothing to tell it
             pass
 
     def _remove_own_state(self) -> None:
@@ -316,7 +316,7 @@ class Relay:
             current = json.loads(self.state_path.read_text(encoding="utf-8"))
             if current.get("relay_pid") == os.getpid():
                 self.state_path.unlink()
-        except (OSError, ValueError):
+        except (OSError, ValueError):  # state file unreadable or gone: nothing left to clean up
             pass
 
 

@@ -109,5 +109,5 @@ def _kill_and_reap(process: subprocess.Popen) -> None:
     process.kill()
     try:
         process.communicate(timeout=5)
-    except (subprocess.TimeoutExpired, ValueError, OSError):
+    except (subprocess.TimeoutExpired, ValueError, OSError):  # the killed browser gave no output; nothing more to read
         pass

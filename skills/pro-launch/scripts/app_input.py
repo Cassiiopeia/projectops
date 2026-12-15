@@ -263,7 +263,7 @@ class AndroidBackend(Backend):
         """Wake the screen + unlock (cannot unlock a password lock — failures are ignored)."""
         try:
             self._adb(dev, "shell", "input keyevent WAKEUP; wm dismiss-keyguard", timeout=10)
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired:  # wake and unlock are best effort; a timeout leaves the screen as it was
             pass
 
     def system_readiness_failure(self, dev: str) -> dict | None:
