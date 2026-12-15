@@ -1,7 +1,24 @@
 # Changelog
 
-**Current version:** 4.140.1  
-**Last updated:** 2026-12-15T10:52:33Z  
+**Current version:** 4.141.0  
+**Last updated:** 2026-12-15T13:30:17Z  
+
+---
+
+## [4.141.0] - 2026-12-15
+
+**PR:** #1500  
+
+**New features**
+- New `pro-pm` skill: see running work, what waits for a person, what is done and what lacks evidence across several repos
+- Principle document for issue-driven work: every task has an issue and the evidence lives there
+- Option to bump a version on a direct push without creating a tag that has no release
+
+**Bug fixes**
+- Code consulting counts files copied by sync scripts once instead of several times
+
+**Improvements**
+- The installer's interactive and finish screens are split into smaller steps with the same behavior
 
 ---
 
