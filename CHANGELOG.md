@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.139.1  
-**Last updated:** 2026-12-14T05:57:13Z  
+**Current version:** 4.140.0  
+**Last updated:** 2026-12-15T02:20:38Z  
+
+---
+
+## [4.140.0] - 2026-12-15
+
+**PR:** #1475  
+
+**New features**
+- Add projectops as a plugin in the Claude app and Cowork.
+- Offer /assign issue claiming to any repository (opt-in).
+- Choose the language of the issue helper comment.
+
+**Documentation**
+- New roadmap with good first issues for first contributors.
+- How to add the projectops marketplace in the Claude app.
 
 ---
 
