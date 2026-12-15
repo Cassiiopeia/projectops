@@ -94,9 +94,31 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
   // so logs do not depend on the runner's locale.
   const langInfo = resolveLang({ flag: opts.lang, pinEnglish: opts.force || !process.stdout.isTTY });
   setLang(langInfo.lang, langInfo.source);
+  const readOnlyExitCode = await runReadOnlyMode(opts, cwd);
+  if (readOnlyExitCode !== null) return readOnlyExitCode;
+
+  if (opts.mode === "skills") return await runSkillsMode({ cwd, source, opts });
+  // Interactive mode — run with no args or --mode interactive
+  if (opts.mode === "interactive") {
+    if (!process.stdout.isTTY) {
+      console.error(t("cli.nonTty"));
+      return 1;
+    }
+    return await runInteractive({}, { cwd, source, clock });
+  }
+  // Explicit mode without --force (the non-interactive CLI needs --force)
+  if (!opts.force && !process.stdout.isTTY) {
+    console.error(t("cli.needForce"));
+    return 1;
+  }
+
+  return await runNonInteractive(opts, { cwd, source, clock });
+}
+
+// Read-only modes (version, help, options, doctor): print and return the exit code, null for any other mode
+async function runReadOnlyMode(opts, cwd) {
   if (opts.showVersion) { console.log(readPkgVersion()); return 0; }
   if (opts.help) { console.log(helpText()); return 0; }
-
   // options mode — prints the option source of truth. AI agents read it in one go without digging through docs. Read-only, no network.
   if (opts.mode === "options") {
     const { buildSchema, renderText } = await import("./core/options-schema.js");
@@ -112,38 +134,32 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
     return 0;   // A diagnosis is not a failure — ends with 0 even when there are items to look at
   }
 
+  return null;
+}
+
+// skills mode: install/update/remove IDE skills (no template integration)
+async function runSkillsMode({ cwd, source, opts }) {
   // skills mode — install/update/remove IDE skills (no template integration).
   // Needs the skills/ source for the Cursor copy, so it runs after fetching the template.
-  if (opts.mode === "skills") {
-    const tempDir = join(cwd, PATHS.tempDir);
-    const interactive = !opts.force && process.stdout.isTTY;
-    // Ctrl+C at a prompt exits the process directly (no trace armed in this mode): still drop the template copy
-    const removeTempDirOnExit = () => remove(tempDir);
-    process.once("exit", removeTempDirOnExit);
-    try {
-      // skills mode: skill CLIs import scripts/common > keep it out of the exclusions
-      acquireTemplate({ tempDir, source, keep: [SHARED_SCRIPTS_DIR_NAME] });
-      const templateVersion = readTemplateVersion(tempDir);
-      return await runSkills({ templateVersion, tempDir, interactive });
-    } finally {
-      process.removeListener("exit", removeTempDirOnExit);
-      remove(tempDir);
-    }
+  const tempDir = join(cwd, PATHS.tempDir);
+  const interactive = !opts.force && process.stdout.isTTY;
+  // Ctrl+C at a prompt exits the process directly (no trace armed in this mode): still drop the template copy
+  const removeTempDirOnExit = () => remove(tempDir);
+  process.once("exit", removeTempDirOnExit);
+  try {
+    // skills mode: skill CLIs import scripts/common > keep it out of the exclusions
+    acquireTemplate({ tempDir, source, keep: [SHARED_SCRIPTS_DIR_NAME] });
+    const templateVersion = readTemplateVersion(tempDir);
+    return await runSkills({ templateVersion, tempDir, interactive });
+  } finally {
+    process.removeListener("exit", removeTempDirOnExit);
+    remove(tempDir);
   }
-  // Interactive mode — run with no args or --mode interactive
-  if (opts.mode === "interactive") {
-    if (!process.stdout.isTTY) {
-      console.error(t("cli.nonTty"));
-      return 1;
-    }
-    return await runInteractive({}, { cwd, source, clock });
-  }
-  // Explicit mode without --force (the non-interactive CLI needs --force)
-  if (!opts.force && !process.stdout.isTTY) {
-    console.error(t("cli.needForce"));
-    return 1;
-  }
+}
 
+
+// Non-interactive install (--force): detect > resolve options > fetch template > checks > install by mode > record > summary
+async function runNonInteractive(opts, { cwd, source, clock }) {
   // Run trace — recording must start at the detect/decide steps so "why it was decided this way" is kept.
   const trace = createRunTrace();
   const recordArtifacts = opts.mode === "full" || opts.mode === "workflows";
@@ -155,6 +171,114 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
     disarmSignals = trace.armSignals({ targetRoot: cwd, now: "", onCancel: () => printCancelNotice(trace.events) });
   }
 
+  const facts = await detectInstallFacts({ opts, cwd, trace });
+  if (facts.invalidPathsMessage) {
+    console.error(facts.invalidPathsMessage);
+    trace.mirrorStop();
+    disarmSignals();
+    return 1;
+  }
+  const { existing, types, version, versionCode, branch, repoName, paths } = facts;
+
+  const { now, today } = clock || utcNow();
+  const tempDir = join(cwd, PATHS.tempDir);
+
+  const { resolved, sources, storeLocalesHint } = resolveInstallOptions({ opts, existing, types, cwd, paths, trace });
+  const { intent, deployTarget, publishTargets } = resolved;
+
+  const context = createContext({
+    mode: opts.mode, force: true, types, version, versionCode, branch, paths,
+    ...resolved,
+    repoName,
+    // The 4 real resolvers (including spring-app-yml)
+    resolvers: makeResolvers(cwd, repoName, paths),
+    now, today,
+  });
+
+  traceResolvedContext({ trace, opts, context, existing, types, version, versionCode, branch, intent, deployTarget, publishTargets });
+
+  let result = null;
+  // Run boundary — the log alone must show "what ran with which arguments".
+  trace.event("run", "start", opts.mode || "", {
+    cli: "non-interactive", types, version, branch,
+    force: true, deploy: deployTarget, publish: publishTargets, intent,
+  });
+  try {
+    trace.step("acquire-template", () => acquireTemplate({ tempDir, source }), { source: source?.type || "git" });
+    context.templateVersion = readTemplateVersion(tempDir);
+    trace.event("detect", "template-version", context.templateVersion, { tempDir: PATHS.tempDir });
+
+    // Short non-interactive banner (1 line, minimal log noise)
+    printBannerCompact({ version: context.templateVersion, mode: opts.mode });
+
+    const gateResult = await runInstallGates({ opts, cwd, tempDir, context, types, deployTarget, recordArtifacts, trace });
+    if (gateResult.isHalted) return 0;
+    const { breakingReport, migrationsResult, orphanPending } = gateResult;
+
+    switch (opts.mode) {
+      case "full": result = trace.step("install-full", () => runFull(context, tempDir, cwd, { trace })); break;
+      case "version": result = trace.step("install-version", () => runVersion(context, tempDir, cwd)); break;
+      case "workflows": result = trace.step("install-workflows", () => runWorkflows(context, tempDir, cwd, { trace })); break;
+      case "issues": result = trace.step("install-issues", () => runIssues(context, tempDir, cwd)); break;
+      default:
+        // Unknown mode → 0 copies, not an error
+        break;
+    }
+    // Development branch creation — only with --create-development-branch. The run continues on failure (manual command shown)
+    const developmentBranchResult = await runDevelopmentBranchStep({
+      isRequested: opts.createDevelopmentBranch === true, targetRoot: cwd,
+      branch: context.deployBranch || "develop", defaultBranch: branch, trace,
+      say: (line) => console.error(line),
+    });
+    const isDevelopmentBranchReady = developmentBranchResult ? developmentBranchResult.status !== "failed" : null;
+    // Typed branch values not applied — after branch creation, so a branch created just now is not reported
+    const unappliedBranches = recordArtifacts ? listUnappliedBranchValues({
+      targetRoot: cwd, defaultBranch: branch, deployBranch: context.deployBranch, deployTriggerBranch: context.deployTriggerBranch,
+      workflowsResult: result?.workflows, isBranchRecorded: result?.isBranchRecorded !== false, isNonInteractive: true, trace,
+    }) : [];
+
+
+    const { files, migrationGuidePath } = recordMigrationGuide({
+      opts, cwd, now, trace, context, types, repoName, existing, branch, deployTarget, publishTargets, intent,
+      storeLocalesHint, developmentBranchResult, isDevelopmentBranchReady, breakingReport, migrationsResult,
+      orphanPending, result, recordArtifacts,
+    });
+    printFinishSummary({
+      opts, cwd, context, types, version, branch, sources, storeLocalesHint, developmentBranchResult,
+      unappliedBranches, migrationGuidePath, migrationsResult, result, files,
+    });
+
+    trace.event("run", "end", opts.mode || "", {
+      workflowsCopied: result?.workflows?.copied ?? 0,
+      workflowsSkipped: result?.workflows?.skipped ?? 0,
+    });
+  } catch (err) {
+    // Log the failure cause — like a server log, it must be easy to pinpoint afterwards.
+    trace.event("run", "error", opts.mode || "", {
+      message: err?.message || String(err),
+      stack: String(err?.stack || "").split("\n").slice(0, 3).join(" | "),
+    });
+    throw err;
+  } finally {
+    // Leave a record however it exits — including early return, mid-run cancel and exceptions.
+    // The finish screen output must be inside try so it is captured in the mirror before closing here.
+    if (recordArtifacts) {
+      trace.finalize({ targetRoot: cwd, fromVersion: existing?.templateVersion || "", toVersion: context.templateVersion, now });
+    } else {
+      trace.mirrorStop();
+    }
+    // A Ctrl+C that arrived during the sync steps is handled here instead of being dropped by disarming
+    await yieldToSignals();
+    disarmSignals();
+    remove(tempDir);
+  }
+
+  return 0;
+}
+
+// Detect what is already installed and the project facts (existing version.yml, types, version, branch, repo name, project paths)
+// An invalid --paths value is returned as invalidPathsMessage so the caller can close the trace before exiting
+async function detectInstallFacts({ opts, cwd, trace }) {
   // Load the existing version.yml — single source of truth for keeping version/version_code/project_paths
   const vyPath = join(cwd, "version.yml");
   const existing = existsSync(vyPath) ? parseExisting(readFileSync(vyPath, "utf8")) : null;
@@ -179,18 +303,12 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
   const branch = detectDefaultBranch(cwd);
   const repoName = detectRepoName(cwd);
   trace.event("detect", "repo", repoName || "(unknown)", { defaultBranch: branch, versionCode });
-  // Settle paths (non-interactive — --paths first → saved value → single candidate automatically → root fallback)
   let cliPaths;
   try {
     cliPaths = parsePathsCsv(opts.pathsCsv);
     validatePathsMap(cliPaths, { root: cwd, types });   // Filter before writing any file
   } catch (e) {
-    if (e instanceof CliError) {
-      console.error(e.message);
-      trace.mirrorStop();
-      disarmSignals();
-      return 1;
-    }
+    if (e instanceof CliError) return { invalidPathsMessage: e.message };
     throw e;
   }
   const paths = await resolveProjectPaths({
@@ -209,10 +327,11 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
         : (existing?.paths?.has(ty) ? "version.yml(stored value)" : "marker file search"),
     });
   }
+  return { existing, types, version, versionCode, branch, repoName, paths };
+}
 
-  const { now, today } = clock || utcNow();
-  const tempDir = join(cwd, PATHS.tempDir);
-
+// Option values (intent, deploy, publish, ...) decided in resolve-options.js, with the basis of each recorded in the trace
+function resolveInstallOptions({ opts, existing, types, cwd, paths, trace }) {
   // Option values are decided in one place, resolve-options.js — same rules as interactive.
   const { values: resolved, sources } = resolveOptions({
     flags: {
@@ -244,15 +363,11 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
       ? `${beforeCleanup.publish.join(",") || "(none)"} → ${publishTargets.join(",") || "(none)"} (cleaned up, not applicable)` : null,
   });
 
-  const context = createContext({
-    mode: opts.mode, force: true, types, version, versionCode, branch, paths,
-    ...resolved,
-    repoName,
-    // The 4 real resolvers (including spring-app-yml)
-    resolvers: makeResolvers(cwd, repoName, paths),
-    now, today,
-  });
+  return { resolved, sources, storeLocalesHint };
+}
 
+// Snapshot of the final values: one trace line pins down what will be installed and how
+function traceResolvedContext({ trace, opts, context, existing, types, version, versionCode, branch, intent, deployTarget, publishTargets }) {
   // Snapshot of the final values — this one line pins down "what will be installed and how".
   trace.event("resolve", "context", opts.mode || "", {
     types, version, versionCode, branch,
@@ -272,146 +387,94 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
   trace.event("resolve", "app-release", String(context.appRelease), {
     reason: existing?.options?.appRelease != null ? "stored value in version.yml kept" : "unset (key not written)",
   });
+}
 
-  let result = null;
-  // trace/recordArtifacts were already created above to record the detection steps
+// Pre-install gates: breaking-change warning > legacy migration > orphan workflow notice (isHalted stops the run)
+async function runInstallGates({ opts, cwd, tempDir, context, types, deployTarget, recordArtifacts, trace }) {
   let breakingReport = null;
   let migrationsResult = null;
   let orphanPending = [];
-  // Run boundary — the log alone must show "what ran with which arguments".
-  trace.event("run", "start", opts.mode || "", {
-    cli: "non-interactive", types, version, branch,
-    force: true, deploy: deployTarget, publish: publishTargets, intent,
-  });
-  try {
-    trace.step("acquire-template", () => acquireTemplate({ tempDir, source }), { source: source?.type || "git" });
-    context.templateVersion = readTemplateVersion(tempDir);
-    trace.event("detect", "template-version", context.templateVersion, { tempDir: PATHS.tempDir });
-
-    // Short non-interactive banner (1 line, minimal log noise)
-    printBannerCompact({ version: context.templateVersion, mode: opts.mode });
-
-    // Breaking changes gate (non-interactive warns and proceeds)
-    const proceed = await trace.stepAsync("breaking-check", () => runBreakingCheck({
-      cwd, tempDir, templateVersion: context.templateVersion,
-      onItems: (items) => { breakingReport = items; },
-    }));
-    trace.event("breaking", "result", proceed ? "proceed" : "halt", { items: (breakingReport ?? []).length });
-    if (!proceed) {
-      trace.event("run", "cancelled", "breaking-gate", { reason: "stopped by breaking-change warning" });
-      return 0;
-    }
-
-    // Legacy migration — only in modes that touch workflows. Non-interactive applies the safe tier automatically.
-    if (recordArtifacts) {
-      migrationsResult = await trace.stepAsync("legacy-migrations", () => runMigrations({ targetRoot: cwd, removeLegacy: opts.removeLegacy === true }));
-      for (const a of migrationsResult.applied ?? []) trace.event("legacy", a.action === "error" ? "error" : "neutralized", a.from ?? a.id ?? "", { to: a.to ?? "", id: a.id ?? "" });
-      for (const e of migrationsResult.confirmPending ?? []) trace.event("legacy", "leftover-old-gen", e.file, { replacement: e.replacedBy ?? "", reason: e.reason ?? "" });
-    }
-
-    // Orphan type workflow notice — non-interactive never neutralizes automatically (may be a deploy pipeline), notice only
-    if (recordArtifacts) {
-      const orphans = trace.step("orphan-scan",
-        () => detectOrphanWorkflows({ tempDir, targetRoot: cwd, selectedTypes: types,
-          // Also catch workflows that were turned off but remain and keep running
-          options: { includeSecretBackup: context.includeSecretBackup, aiPrSummary: context.aiPrSummary, projectsSync: context.projectsSync, issueAssignment: context.issueAssignment, deployTarget } }),
-        { selectedTypes: types });
-      orphanPending = orphans.map((o) => o.filename);
-      for (const o of orphans) trace.event("orphan", "detected", o.filename, { type: o.type, action: "notice only (non-interactive)" });
-      for (const o of orphans) {
-        console.error(t("run.orphanNotice", { type: o.type, file: o.filename }));
-      }
-    }
-
-    switch (opts.mode) {
-      case "full": result = trace.step("install-full", () => runFull(context, tempDir, cwd, { trace })); break;
-      case "version": result = trace.step("install-version", () => runVersion(context, tempDir, cwd)); break;
-      case "workflows": result = trace.step("install-workflows", () => runWorkflows(context, tempDir, cwd, { trace })); break;
-      case "issues": result = trace.step("install-issues", () => runIssues(context, tempDir, cwd)); break;
-      default:
-        // Unknown mode → 0 copies, not an error
-        break;
-    }
-    // Development branch creation — only with --create-development-branch. The run continues on failure (manual command shown)
-    const developmentBranchResult = await runDevelopmentBranchStep({
-      isRequested: opts.createDevelopmentBranch === true, targetRoot: cwd,
-      branch: context.deployBranch || "develop", defaultBranch: branch, trace,
-      say: (line) => console.error(line),
-    });
-    const isDevelopmentBranchReady = developmentBranchResult ? developmentBranchResult.status !== "failed" : null;
-    // Typed branch values not applied — after branch creation, so a branch created just now is not reported
-    const unappliedBranches = recordArtifacts ? listUnappliedBranchValues({
-      targetRoot: cwd, defaultBranch: branch, deployBranch: context.deployBranch, deployTriggerBranch: context.deployTriggerBranch,
-      workflowsResult: result?.workflows, isBranchRecorded: result?.isBranchRecorded !== false, isNonInteractive: true, trace,
-    }) : [];
-
-    // Migration record — Layer 2/3 trace files + Layer 1 guide entry
-    let migrationGuidePath = null;
-    // Compute the record file paths first (the guide references them) and delay the actual write until after the finish screen —
-    // so the terminal mirror captures the finish screen too.
-    const files = recordArtifacts
-      ? trace.paths({ fromVersion: existing?.templateVersion || "", toVersion: context.templateVersion, now })
-      : null;
-    if (recordArtifacts) {
-      migrationGuidePath = appendGuideEntry(cwd, {
-        now, mode: opts.mode, types, repoName,
-        templateFrom: existing?.templateVersion || "", templateTo: context.templateVersion,
-        options: { deploy: deployTarget, publish: publishTargets, secretBackup: context.includeSecretBackup, coderabbit: context.codeReviewCoderabbit, changelogProvider: context.changelogProvider, intent, semverAuto: context.semverAuto , appRelease: context.appRelease, language: context.language, labelStyle: context.labelStyle, closeOnRelease: context.closeOnRelease, projectsSync: context.projectsSync, excludedWorkflows: context.excludedWorkflows, storeLocales: context.storeLocales, storeLocalesIos: context.storeLocalesIos, storeLocalesPlay: context.storeLocalesPlay },
-        storeLocalesHint,                                              // One checklist item
-        branches: { defaultBranch: branch, deployBranch: context.deployBranch || "develop", ready: isDevelopmentBranchReady,
-          created: developmentBranchResult ? developmentBranchResult.status === "created" : null, result: developmentBranchResult },
-        breaking: breakingReport, migrations: migrationsResult, orphans: { cleaned: [], pending: orphanPending },
-        events: trace.events, counters: { skipped: result?.workflows?.skipped ?? 0 },
-        traceFile: files?.traceFile ?? "", logFile: files?.logFile ?? "",
-      }).guidePath;
-    }
-
-    // Finish summary (printed in CLI mode too)
-    printSummary({
-      mode: opts.mode, types, version, deployBranch: context.deployBranch, migrationGuidePath,
-      developmentBranchResult,                                        // Creation result (null without the flag)
-      shouldSuggestCreateBranchFlag: !developmentBranchResult,        // Ran without the flag, so suggest it next time
-      counters: { workflows: result?.workflows?.copied ?? 0, workflowFiles: result?.workflows?.copiedFiles ?? [], utilModules: 0 },
-      skippedConflicts: result?.workflows?.skippedConflicts ?? [],   // Merge notice
-      replacedBak: result?.workflows?.replacedBak ?? [],             // Notice for files replaced without a reference point
-      legacyLeftover: migrationsResult?.confirmPending ?? [],         // Notice for old and new generations running together
-      notInstalled: result?.workflows?.notInstalled ?? [],            // Notice for workflows not installed
-      branchSynced: result?.workflows?.branchSynced ?? [],            // Kept files applied (branch-only diff)
-      unappliedBranches, defaultBranch: branch,                       // Typed branch values not applied
-      semverAutoNewlyOn: sources.semverAutoNewlyOn && context.semverAuto === true, // Notice that the update turned it on
-      storeLocalesHint,                                               // Multi-language store notice
-      verification: result?.verification,   // Post-install verification result (only in full/workflows modes)
-      // The chosen values are needed to mention only what was picked
-      aiPrSummary: context.aiPrSummary, codeReviewCoderabbit: context.codeReviewCoderabbit,
-      logDir: files ? MIGRATION_DIR : null,   // Record location notice
-      logFile: files?.logFile ?? null,
-      traceFile: files?.traceFile ?? null,
-    }, cwd);
-
-    trace.event("run", "end", opts.mode || "", {
-      workflowsCopied: result?.workflows?.copied ?? 0,
-      workflowsSkipped: result?.workflows?.skipped ?? 0,
-    });
-  } catch (err) {
-    // Log the failure cause — like a server log, it must be easy to pinpoint afterwards.
-    trace.event("run", "error", opts.mode || "", {
-      message: err?.message || String(err),
-      stack: String(err?.stack || "").split("\n").slice(0, 3).join(" | "),
-    });
-    throw err;
-  } finally {
-    // Leave a record however it exits — including early return, mid-run cancel and exceptions.
-    // The finish screen output must be inside try so it is captured in the mirror before closing here.
-    if (recordArtifacts) {
-      trace.finalize({ targetRoot: cwd, fromVersion: existing?.templateVersion || "", toVersion: context.templateVersion, now });
-    } else {
-      trace.mirrorStop();
-    }
-    // A Ctrl+C that arrived during the sync steps is handled here instead of being dropped by disarming
-    await yieldToSignals();
-    disarmSignals();
-    remove(tempDir);
+  // Breaking changes gate (non-interactive warns and proceeds)
+  const proceed = await trace.stepAsync("breaking-check", () => runBreakingCheck({
+    cwd, tempDir, templateVersion: context.templateVersion,
+    onItems: (items) => { breakingReport = items; },
+  }));
+  trace.event("breaking", "result", proceed ? "proceed" : "halt", { items: (breakingReport ?? []).length });
+  if (!proceed) {
+    trace.event("run", "cancelled", "breaking-gate", { reason: "stopped by breaking-change warning" });
+    return { isHalted: true };
   }
 
-  return 0;
+  // Legacy migration — only in modes that touch workflows. Non-interactive applies the safe tier automatically.
+  if (recordArtifacts) {
+    migrationsResult = await trace.stepAsync("legacy-migrations", () => runMigrations({ targetRoot: cwd, removeLegacy: opts.removeLegacy === true }));
+    for (const a of migrationsResult.applied ?? []) trace.event("legacy", a.action === "error" ? "error" : "neutralized", a.from ?? a.id ?? "", { to: a.to ?? "", id: a.id ?? "" });
+    for (const e of migrationsResult.confirmPending ?? []) trace.event("legacy", "leftover-old-gen", e.file, { replacement: e.replacedBy ?? "", reason: e.reason ?? "" });
+  }
+
+  // Orphan type workflow notice — non-interactive never neutralizes automatically (may be a deploy pipeline), notice only
+  if (recordArtifacts) {
+    const orphans = trace.step("orphan-scan",
+      () => detectOrphanWorkflows({ tempDir, targetRoot: cwd, selectedTypes: types,
+        // Also catch workflows that were turned off but remain and keep running
+        options: { includeSecretBackup: context.includeSecretBackup, aiPrSummary: context.aiPrSummary, projectsSync: context.projectsSync, issueAssignment: context.issueAssignment, deployTarget } }),
+      { selectedTypes: types });
+    orphanPending = orphans.map((o) => o.filename);
+    for (const o of orphans) trace.event("orphan", "detected", o.filename, { type: o.type, action: "notice only (non-interactive)" });
+    for (const o of orphans) {
+      console.error(t("run.orphanNotice", { type: o.type, file: o.filename }));
+    }
+  }
+
+  return { isHalted: false, breakingReport, migrationsResult, orphanPending };
+}
+
+// Migration record: trace file paths first (the guide references them), the guide entry written only for full/workflows modes
+function recordMigrationGuide({ opts, cwd, now, trace, context, types, repoName, existing, branch, deployTarget, publishTargets, intent,
+  storeLocalesHint, developmentBranchResult, isDevelopmentBranchReady, breakingReport, migrationsResult, orphanPending, result, recordArtifacts }) {
+  let migrationGuidePath = null;
+  // Compute the record file paths first (the guide references them) and delay the actual write until after the finish screen —
+  // so the terminal mirror captures the finish screen too.
+  const files = recordArtifacts
+    ? trace.paths({ fromVersion: existing?.templateVersion || "", toVersion: context.templateVersion, now })
+    : null;
+  if (recordArtifacts) {
+    migrationGuidePath = appendGuideEntry(cwd, {
+      now, mode: opts.mode, types, repoName,
+      templateFrom: existing?.templateVersion || "", templateTo: context.templateVersion,
+      options: { deploy: deployTarget, publish: publishTargets, secretBackup: context.includeSecretBackup, coderabbit: context.codeReviewCoderabbit, changelogProvider: context.changelogProvider, intent, semverAuto: context.semverAuto , appRelease: context.appRelease, language: context.language, labelStyle: context.labelStyle, closeOnRelease: context.closeOnRelease, projectsSync: context.projectsSync, excludedWorkflows: context.excludedWorkflows, storeLocales: context.storeLocales, storeLocalesIos: context.storeLocalesIos, storeLocalesPlay: context.storeLocalesPlay },
+      storeLocalesHint,                                              // One checklist item
+      branches: { defaultBranch: branch, deployBranch: context.deployBranch || "develop", ready: isDevelopmentBranchReady,
+        created: developmentBranchResult ? developmentBranchResult.status === "created" : null, result: developmentBranchResult },
+      breaking: breakingReport, migrations: migrationsResult, orphans: { cleaned: [], pending: orphanPending },
+      events: trace.events, counters: { skipped: result?.workflows?.skipped ?? 0 },
+      traceFile: files?.traceFile ?? "", logFile: files?.logFile ?? "",
+    }).guidePath;
+  }
+  return { files, migrationGuidePath };
+}
+
+// Finish summary (printed in CLI mode too)
+function printFinishSummary({ opts, cwd, context, types, version, branch, sources, storeLocalesHint, developmentBranchResult,
+  unappliedBranches, migrationGuidePath, migrationsResult, result, files }) {
+  printSummary({
+    mode: opts.mode, types, version, deployBranch: context.deployBranch, migrationGuidePath,
+    developmentBranchResult,                                        // Creation result (null without the flag)
+    shouldSuggestCreateBranchFlag: !developmentBranchResult,        // Ran without the flag, so suggest it next time
+    counters: { workflows: result?.workflows?.copied ?? 0, workflowFiles: result?.workflows?.copiedFiles ?? [], utilModules: 0 },
+    skippedConflicts: result?.workflows?.skippedConflicts ?? [],   // Merge notice
+    replacedBak: result?.workflows?.replacedBak ?? [],             // Notice for files replaced without a reference point
+    legacyLeftover: migrationsResult?.confirmPending ?? [],         // Notice for old and new generations running together
+    notInstalled: result?.workflows?.notInstalled ?? [],            // Notice for workflows not installed
+    branchSynced: result?.workflows?.branchSynced ?? [],            // Kept files applied (branch-only diff)
+    unappliedBranches, defaultBranch: branch,                       // Typed branch values not applied
+    semverAutoNewlyOn: sources.semverAutoNewlyOn && context.semverAuto === true, // Notice that the update turned it on
+    storeLocalesHint,                                               // Multi-language store notice
+    verification: result?.verification,   // Post-install verification result (only in full/workflows modes)
+    // The chosen values are needed to mention only what was picked
+    aiPrSummary: context.aiPrSummary, codeReviewCoderabbit: context.codeReviewCoderabbit,
+    logDir: files ? MIGRATION_DIR : null,   // Record location notice
+    logFile: files?.logFile ?? null,
+    traceFile: files?.traceFile ?? null,
+  }, cwd);
 }
