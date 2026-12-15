@@ -72,7 +72,7 @@ def _last_used(path: Path) -> float:
         latest = path.stat().st_mtime
         for child in path.iterdir():
             latest = max(latest, child.lstat().st_mtime)
-    except OSError:
+    except OSError:  # entry vanished or is unreadable: use the newest time seen so far
         pass
     return latest
 

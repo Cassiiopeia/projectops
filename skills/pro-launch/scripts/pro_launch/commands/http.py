@@ -69,7 +69,7 @@ def cmd_http(args) -> int:
         try:
             json.loads(text)
             headers.setdefault("Content-Type", "application/json")
-        except json.JSONDecodeError:
+        except json.JSONDecodeError:  # body is not JSON: no default Content-Type is added
             pass
 
     r = http_request(args.method.upper(), url, headers, data, timeout=args.timeout)
