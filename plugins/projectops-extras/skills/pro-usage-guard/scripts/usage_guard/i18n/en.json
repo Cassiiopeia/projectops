@@ -59,6 +59,8 @@
     "span": "{from}-{to}",
     "pace_text": "{days} {span} {window} pace +{margin} pts",
     "reset_day_suffix": "(not on the reset day)",
+    "until_suffix": "(until {date})",
+    "expired_suffix": "(expired {date})",
     "none": "no rules (only the real 100% limit stops a profile)"
   },
   "model_rule": {
