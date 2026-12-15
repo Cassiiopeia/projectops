@@ -266,9 +266,13 @@ def _make_extras(video: Path, should_make_gif: bool) -> dict:
         try:
             result = subprocess.run([ffmpeg, "-y", "-loglevel", "error", *arguments], capture_output=True,
                                     timeout=FFMPEG_TIMEOUT_SECONDS)
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, subprocess.SubprocessError) as error:
             result = None
-        extras[key] = str(path) if result and result.returncode == 0 and path.exists() else None
+            extras.setdefault("extras_failed", {})[key] = f"{type(error).__name__}: {str(error)[:120]}"
+        is_made = bool(result and result.returncode == 0 and path.exists())
+        extras[key] = str(path) if is_made else None
+        if not is_made and key not in extras.get("extras_failed", {}):
+            extras.setdefault("extras_failed", {})[key] = (result.stderr or b"").decode("utf-8", "replace").strip()[-200:] or "ffmpeg produced no file"
     return extras
 
 
