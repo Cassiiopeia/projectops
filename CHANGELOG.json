@@ -1,14 +1,47 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-15T13:30:17Z",
-    "currentVersion": "4.141.0",
+    "lastUpdated": "2026-12-15T14:05:37Z",
+    "currentVersion": "4.141.1",
     "projectType": "basic",
-    "totalReleases": 484,
+    "totalReleases": 485,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.141.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-15",
+      "pr_number": 1508,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * `pro-pm` answers \"what is open and what next\" in the repo you are in, lists open issues that have not started, and says how to choose the next step\n\n* **Bug fixes**\n  * `pro-launch`: closing the browser no longer deletes the state file when its process id is unreadable\n  * `pro-launch`: failed route overrides, the stealth script, ffmpeg poster/gif and console reads now report why\n\n* **Improvements**\n  * The interactive installer is split into smaller steps with the same behavior\n  * Every silent error handler in `pro-launch` states why it is safe",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "`pro-pm` answers \"what is open and what next\" in the repo you are in, lists open issues that have not started, and says how to choose the next step"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "`pro-launch`: closing the browser no longer deletes the state file when its process id is unreadable",
+            "`pro-launch`: failed route overrides, the stealth script, ffmpeg poster/gif and console reads now report why"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "The interactive installer is split into smaller steps with the same behavior",
+            "Every silent error handler in `pro-launch` states why it is safe"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.141.0",
       "project_type": "basic",

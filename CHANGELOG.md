@@ -1,7 +1,24 @@
 # Changelog
 
-**Current version:** 4.141.0  
-**Last updated:** 2026-12-15T13:30:17Z  
+**Current version:** 4.141.1  
+**Last updated:** 2026-12-15T14:05:37Z  
+
+---
+
+## [4.141.1] - 2026-12-15
+
+**PR:** #1508  
+
+**New features**
+- `pro-pm` answers "what is open and what next" in the repo you are in, lists open issues that have not started, and says how to choose the next step
+
+**Bug fixes**
+- `pro-launch`: closing the browser no longer deletes the state file when its process id is unreadable
+- `pro-launch`: failed route overrides, the stealth script, ffmpeg poster/gif and console reads now report why
+
+**Improvements**
+- The interactive installer is split into smaller steps with the same behavior
+- Every silent error handler in `pro-launch` states why it is safe
 
 ---
 
