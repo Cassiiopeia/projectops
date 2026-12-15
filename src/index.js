@@ -67,7 +67,22 @@ export async function run(argv, options = {}) {
   }
 }
 
+function peekLangAndForce(argv) {
+  let flag = null;
+  let force = false;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--lang" && i + 1 < argv.length) flag = argv[++i];
+    else if (a.startsWith("--lang=")) flag = a.slice("--lang=".length);
+    else if (a === "--force" || a === "-y" || a === "--yes") force = true;
+  }
+  return { flag, force };
+}
+
 async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, clock } = {}) {
+  const pre = peekLangAndForce(argv);
+  const preLang = resolveLang({ flag: pre.flag, pinEnglish: pre.force || !process.stdout.isTTY });
+  setLang(preLang.lang, preLang.source);
   let opts;
   try {
     opts = parseArgs(argv);
