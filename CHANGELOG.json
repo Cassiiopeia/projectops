@@ -1,14 +1,47 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-15T02:20:38Z",
-    "currentVersion": "4.140.0",
+    "lastUpdated": "2026-12-15T10:52:33Z",
+    "currentVersion": "4.140.1",
     "projectType": "basic",
-    "totalReleases": 482,
+    "totalReleases": 483,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.140.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-15",
+      "pr_number": 1485,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Argument errors now respect `--lang` and `PROJECTOPS_LANG`\n  * The `--deploy-trigger-branch` error names the right flag, and three more argument errors use the message catalog\n  * `--help` no longer splits the `--language` entry and now lists `--no-nexus` and `--no-npm-publish`\n\n* **Documentation**\n  * The docs indexes link Getting started, CLI, Harness patterns and React Native Expo CI/CD\n\n* **Other**\n  * This repository's issue helper comment now follows the language of the issue\n\nThanks to Bernardo Araújo Iannini for the four fixes and docs changes in this release.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Argument errors now respect `--lang` and `PROJECTOPS_LANG`",
+            "The `--deploy-trigger-branch` error names the right flag, and three more argument errors use the message catalog",
+            "`--help` no longer splits the `--language` entry and now lists `--no-nexus` and `--no-npm-publish`"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "The docs indexes link Getting started, CLI, Harness patterns and React Native Expo CI/CD"
+          ]
+        },
+        "other": {
+          "title": "Other",
+          "items": [
+            "This repository's issue helper comment now follows the language of the issue"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.140.0",
       "project_type": "basic",

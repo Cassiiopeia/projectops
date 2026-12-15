@@ -1,7 +1,24 @@
 # Changelog
 
-**Current version:** 4.140.0  
-**Last updated:** 2026-12-15T02:20:38Z  
+**Current version:** 4.140.1  
+**Last updated:** 2026-12-15T10:52:33Z  
+
+---
+
+## [4.140.1] - 2026-12-15
+
+**PR:** #1485  
+
+**Bug fixes**
+- Argument errors now respect `--lang` and `PROJECTOPS_LANG`
+- The `--deploy-trigger-branch` error names the right flag, and three more argument errors use the message catalog
+- `--help` no longer splits the `--language` entry and now lists `--no-nexus` and `--no-npm-publish`
+
+**Documentation**
+- The docs indexes link Getting started, CLI, Harness patterns and React Native Expo CI/CD
+
+**Other**
+- This repository's issue helper comment now follows the language of the issue
 
 ---
 
