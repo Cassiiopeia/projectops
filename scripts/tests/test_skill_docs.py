@@ -253,3 +253,48 @@ def test_descriptions_short_and_english():
         if not d or len(d) > 300 or re.search(r"[가-힣]", d):
             bad.append(f"{p.parent.name}: {len(d)}")
     assert bad == []
+
+
+# Account plugin rules from https://claude.com/docs/plugins/platform-support: the Claude app and Cowork
+# refuse a plugin with a top-level bin/ directory, and cap a plugin at 5,000 files and 200 MB.
+_ACCOUNT_PLUGIN_ROOTS = ("", "plugins/projectops-extras")
+_ACCOUNT_PLUGIN_MAX_FILES = 5000
+_ACCOUNT_PLUGIN_MAX_BYTES = 200 * 1024 * 1024
+_SKILL_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+def _tracked_files(prefix):
+    out = subprocess.run(["git", "ls-files", "-z", "--", prefix or "."], cwd=ROOT, capture_output=True,
+                         encoding="utf-8", errors="replace", check=True).stdout
+    return [p for p in out.split("\0") if p]
+
+
+def test_plugins_install_on_claude_app_and_cowork():
+    """Both plugins stay installable from Customize > Plugins: no top-level bin/, within the file and size caps."""
+    problems = []
+    for prefix in _ACCOUNT_PLUGIN_ROOTS:
+        files = _tracked_files(prefix)
+        rel = [p[len(prefix) + 1:] if prefix else p for p in files]
+        label = prefix or "projectops"
+        if any(p.startswith("bin/") for p in rel):
+            problems.append(f"{label}: top-level bin/ makes the Claude app and Cowork refuse the plugin")
+        if len(files) > _ACCOUNT_PLUGIN_MAX_FILES:
+            problems.append(f"{label}: {len(files)} files > {_ACCOUNT_PLUGIN_MAX_FILES}")
+        size = sum((ROOT / p).stat().st_size for p in files if (ROOT / p).is_file())
+        if size > _ACCOUNT_PLUGIN_MAX_BYTES:
+            problems.append(f"{label}: {size} bytes > {_ACCOUNT_PLUGIN_MAX_BYTES}")
+    assert problems == []
+
+
+def test_skill_frontmatter_meets_account_skill_rules():
+    """Folder name equals `name` (lowercase, digits, hyphens, up to 64) and the description is at most 1,024 characters."""
+    bad = []
+    for p in [*sorted((ROOT / "skills").glob("*/SKILL.md")),
+              *sorted((ROOT / "plugins").glob("*/skills/*/SKILL.md"))]:
+        m = re.search(r"^name:[ \t]*(.*)$", p.read_text(encoding="utf-8"), re.MULTILINE)
+        name = m.group(1).strip().strip("\"'") if m else ""
+        if name != p.parent.name or len(name) > 64 or not _SKILL_NAME.match(name):
+            bad.append(f"{p.parent.name}: name {name!r}")
+        if not _frontmatter_description(p) or len(_frontmatter_description(p)) > 1024:
+            bad.append(f"{p.parent.name}: description")
+    assert bad == []

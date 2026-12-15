@@ -63,7 +63,7 @@ To try the installer on a scratch project:
 
 ```bash
 mkdir /tmp/try && cd /tmp/try && git init
-node /path/to/projectops/bin/projectops.js --lang en
+node /path/to/projectops/src/bin/projectops.js --lang en
 ```
 
 ## Translations

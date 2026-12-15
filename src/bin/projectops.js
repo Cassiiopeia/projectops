@@ -11,7 +11,7 @@ if (nodeMajor < 20 || (nodeMajor === 20 && nodeMinor < 12)) {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const indexPath = join(here, "..", "src", "index.js");
+const indexPath = join(here, "..", "index.js");
 const { run } = await import(pathToFileURL(indexPath).href);
 
 const code = await run(process.argv.slice(2), { cwd: process.cwd() });

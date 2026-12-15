@@ -24,6 +24,25 @@ claude plugin install projectops@projectops-marketplace --scope user
 
 After installing, type `/pro-` in Claude Code and the list of available Skills autocompletes.
 
+### Claude app (claude.ai, desktop, mobile) and Cowork
+
+Add projectops to your Claude account as a plugin and the same Skills load in chat (web, desktop, mobile) and in Cowork.
+
+1. In the Claude app, open **Customize > Plugins**.
+2. Select **Add > Add marketplace** and enter `Cassiiopeia/projectops`. **Add custom connector** is for MCP servers and is not used here.
+3. Add `projectops` (the 18 core Skills), `projectops-extras` (10 optional Skills) or both from the list.
+4. Get new versions with **Check for updates** on the marketplace, or turn on **Sync automatically**.
+
+An account plugin also syncs into Claude Code at the next session. If you already installed it from the CLI and a Skill shows up twice, turn one copy off.
+
+In chat a Skill runs in the code execution sandbox with only its own folder. Steps that call `~/.projectops/bin/projectops_cli.py`, read a repository on your computer or use your saved GitHub token do not run there. The table below is for chat. Cowork loads the same plugin and its hooks, but has not been checked Skill by Skill.
+
+| In chat | Skills |
+|---|---|
+| Work as is (no scripts) | `using-projectops`, `pro-skill-creator`, `pro-synology-expose`, `pro-project-blueprint` (you give the details in the conversation instead of the config file) |
+| Writing and judgment only (saving files and CLI steps need Claude Code) | `pro-review`, `pro-testcase`, `pro-report`, `pro-code-consult`, `pro-oss-consult`, `pro-presentation` |
+| Need Claude Code on your computer | `pro-github`, `pro-commit`, `pro-changelog-deploy`, `pro-init-worktree`, `pro-launch`, `pro-agent-test`, `pro-desktop-control`, `pro-figma`, `pro-image`, `pro-ui-design`, `pro-ssh`, and from extras `pro-brain`, `pro-gbrain`, `pro-disk-cleanup`, `pro-usage-guard`, `pro-orchestra`, `pro-remote-link`, `pro-skill-bug`, `pro-linkedin` |
+
 ### Cursor
 
 With the `skills` mode of `npx projectops`, `skills/` is copied to the Cursor path.

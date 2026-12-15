@@ -27,7 +27,6 @@ on:
     paths:
       - "src/**"
       - "test/**"
-      - "bin/**"
       - "package.json"
       - ".github/util/flutter/**"
       # The Python side was missing, so commits touching only skills never ran CI (#587)
@@ -42,7 +41,6 @@ on:
     paths:
       - "src/**"
       - "test/**"
-      - "bin/**"
       - "package.json"
       - ".github/util/flutter/**"
       # The Python side was missing, so commits touching only skills never ran CI (#587)
@@ -90,7 +88,7 @@ jobs:
         run: npm test
 
       - name: CLI smoke test (--help exits 0)
-        run: node bin/projectops.js --help
+        run: node src/bin/projectops.js --help
 
       - name: pytest (skill docs, Korean line budget, workflow permissions)
         run: python3 -m pytest scripts/tests/ .github/scripts/test/ -q
@@ -176,7 +174,7 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: CLI smoke test (--help exits 0)
-        run: node bin/projectops.js --help
+        run: node src/bin/projectops.js --help
 
       - name: Install into a non-ASCII path with spaces
         # User folder names often contain Korean and spaces. English-only paths miss crashes in the copy step
@@ -187,7 +185,7 @@ jobs:
           cd "$target"
           git init -q -b main
           echo '{"name":"smoke","version":"1.0.0"}' > package.json
-          node "$GITHUB_WORKSPACE/bin/projectops.js" --mode full --type node --force
+          node "$GITHUB_WORKSPACE/src/bin/projectops.js" --mode full --type node --force
           test -f version.yml
           test -d .github/workflows
           test ! -d .template_download_temp

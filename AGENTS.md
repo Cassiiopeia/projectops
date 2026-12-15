@@ -3,7 +3,7 @@
 projectops is three things in one repository:
 
 1. A **GitHub project automation template**: versioning, release notes, CI/CD, issue automation (`.github/`).
-2. An **installer CLI**: `npx projectops` copies the template into an existing repo (`src/`, `bin/`).
+2. An **installer CLI**: `npx projectops` copies the template into an existing repo (`src/`, entry point `src/bin/projectops.js`).
 3. An **agent skill package**: `skills/pro-*` (Claude Code, Codex, Gemini CLI, Cursor, pi).
 
 ## If you are an AI agent using projectops in a repo
