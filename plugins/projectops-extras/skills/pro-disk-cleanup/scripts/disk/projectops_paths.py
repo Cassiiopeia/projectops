@@ -18,6 +18,7 @@ import errno
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -29,6 +30,8 @@ HOME_FOLDER_NAME = ".projectops"
 CONFIG_FILE_NAME = "config.json"
 MIGRATION_NOTE_NAME = "MIGRATED.md"
 MIGRATION_LOCK_NAME = ".layout-migration.lock"
+# While this file exists in the home, nothing is moved
+MIGRATION_HOLD_NAME = ".layout-migration.hold"
 # A lock older than this belongs to a crashed run
 MIGRATION_LOCK_STALE_SECONDS = 600
 SKILL_NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -60,8 +63,11 @@ LOG_MAX_BYTES_PER_SKILL = 200 * 1024 * 1024
 SECONDS_PER_DAY = 86400
 # Open browser profile markers (Chrome on macOS/Linux, Chrome on Windows): moving an open profile breaks the session
 BROWSER_IN_USE_MARKERS = ("SingletonLock", "lockfile")
-# Browser profile folders inside launch / agent-test (per-repo profile, machine-wide named profiles)
-BROWSER_PROFILE_PATTERNS = ("*/.browser-profile", "*/browser-profiles/*")
+# Browser profile folders inside launch / agent-test (per-repo, temp-folder and machine-wide named profiles)
+BROWSER_PROFILE_PATTERNS = ("*/.browser-profile", "_scratch/*/.browser-profile",
+                            "*/browser-profiles/*", "*/browser-profiles/*/.browser-profile")
+# Command line of a browser process: tells a lock owner from an unrelated process that got the same pid
+BROWSER_COMMAND_PATTERN = re.compile(r"chrom|msedge|microsoft edge|brave", re.IGNORECASE)
 
 _is_migration_checked = False
 
@@ -217,6 +223,8 @@ def migrate_layout(home: Path | None = None) -> dict:
     pending = [(old, new) for old, new in LEGACY_MOVES if (home / old).is_dir()]
     if not pending:
         return {"moved": [], "deferred": [], "conflicts": []}
+    if (home / MIGRATION_HOLD_NAME).exists():
+        return {"moved": [], "deferred": [old for old, _ in pending], "conflicts": [], "reason": "held"}
     lock = home / MIGRATION_LOCK_NAME
     if not _acquire_lock(lock):
         return {"moved": [], "deferred": [old for old, _ in pending], "conflicts": [], "reason": "another run holds the lock"}
@@ -310,14 +318,52 @@ def _remove_path(path: Path) -> None:
 
 
 def _has_open_browser_profile(folder: Path) -> bool:
-    """Profile roots only, not a full tree walk (launch holds gigabytes); lexists because SingletonLock is a dangling link"""
+    """A browser running on a profile inside the folder, or a lock that cannot be judged.
+
+    Profile roots only, not a full tree walk (launch holds gigabytes).
+    """
     if folder.name not in ("launch", "agent-test"):
         return False
-    for pattern in BROWSER_PROFILE_PATTERNS:
-        for profile in folder.glob(pattern):
-            if any(os.path.lexists(profile / marker) for marker in BROWSER_IN_USE_MARKERS):
-                return True
+    profiles = [profile for pattern in BROWSER_PROFILE_PATTERNS for profile in folder.glob(pattern)]
+    if not profiles:
+        return False
+    commands = _process_commands()
+    if commands is not None and any(f"--user-data-dir={folder}{os.sep}" in command for command in commands.values()):
+        return True
+    return any(_has_live_lock(profile, commands) for profile in profiles)
+
+
+def _has_live_lock(profile: Path, commands: dict | None) -> bool:
+    """SingletonLock is a dangling link "host-pid" that stays behind when a browser is killed.
+
+    The host part is ignored (a Mac renames itself per network). Windows `lockfile` counts as open:
+    the browser removes it on exit.
+    """
+    for marker in BROWSER_IN_USE_MARKERS:
+        path = profile / marker
+        if not os.path.lexists(path):
+            continue
+        if commands is None or not os.path.islink(path):
+            return True
+        owner = os.readlink(path).rpartition("-")[2]
+        if not owner.isdigit():
+            return True
+        if BROWSER_COMMAND_PATTERN.search(commands.get(int(owner), "")):
+            return True
     return False
+
+
+def _process_commands() -> dict | None:
+    """pid > command line of every process; None when it cannot be read (Windows, no ps)"""
+    if os.name == "nt":
+        return None
+    try:
+        listing = subprocess.run(["ps", "-A", "-ww", "-o", "pid=,command="], capture_output=True, text=True,
+                                 errors="replace", timeout=10, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    rows = (line.split(None, 1) for line in listing.splitlines())
+    return {int(row[0]): row[1] for row in rows if len(row) == 2}
 
 
 def _acquire_lock(lock: Path) -> bool:
