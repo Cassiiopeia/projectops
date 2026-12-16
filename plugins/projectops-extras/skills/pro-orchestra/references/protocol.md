@@ -143,6 +143,11 @@ A run without a seated lead is not checked.
 
 The hook also denies a replaced lead a new agent session and a send to one of the run's agents (Paseo MCP and CLI, Orca CLI).
 
+## Paseo capabilities
+
+`scripts/orchestra/runtimes/paseo_capabilities.json` lists every Paseo tool and command with its class (`built_in`,
+`handed_on`, `left_out`); `wired` says whether orchestra already makes that call.
+
 ## Lead handoff
 
 Run `lead check` at each lead step. The CLI counts usable profiles and works in one of two modes.
