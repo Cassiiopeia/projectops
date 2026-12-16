@@ -36,6 +36,8 @@ Talk to the user in the user's language (or the configured `language` preference
 
 ### Credentials — take them and enter them if the user wants
 
+`web open` / `goto` / `download` drive projectops' own browser, never Ego Lite: when Ego Lite is installed the `web open` reply says so (`ego_lite`), and work meant for it goes through the `ego-browser` command.
+
 For a web sign-in, call `web signin --cred <name>` first: it picks the engine (Ego Lite when available, else the steps below) — see `web-sign-in.md` "Ego Lite engine".
 
 **First check for a saved login.** If `cred list` has an entry with `kind: login` whose `provider` (google · apple · naver · kakao · github · app name) and
@@ -562,6 +564,7 @@ Do not click by coordinates.
 | `signin_cred_incomplete` | The credential `web signin` hands over has no account or password (`missing_fields`). Get the value from the user, save it with `cred set`, then run `web signin` again |
 | `no_matching_profile` | No browser profile has the `--need` state recorded. After a person logs in, run `web profile mark` |
 | `tab_gone` | The `LAUNCH_TAB` tab was closed. Run `web tab new --name <same name>` |
+| `goto_failed` with `host_reachable: true` | The site answers but the browser cannot load it: check for a system dialog on screen, then `web close` and open with `--profile repo` to tell a stuck profile from a stuck browser |
 | `playwright_missing` · `browser_not_open` · `browser_gone` | Ask the user and run `web setup` · run `web open` again |
 | `browser_attach_failed` | The browser is running but this attach failed (often a redirect or closing tab). Its record is kept — retry the command, then `web open` |
 | `browser_start_failed` | Still failing after self-recovery. Read `stderr_tail` · `causes` and decide. `web open` already clears a hung browser and leftover profile locks by itself and reports `recovered` — do not delete locks by hand |
