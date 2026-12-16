@@ -341,5 +341,11 @@
   "assign": {
     "result": "{kind} ({role}): {who}; ceiling {ceiling}; skipped: {skipped}",
     "tiers_way": "the tiers way"
+  },
+  "restore": {
+    "nothing_damaged": "Every state file of this run reads fine.",
+    "restore_report": "Damaged: {files}. Nothing was changed.",
+    "restored": "Restored from the copy: {files}. The damaged file is kept beside it.",
+    "no_copy": "Damaged and no usable copy: {files}."
   }
 }
