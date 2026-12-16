@@ -109,6 +109,23 @@ timeout is that short passes. `ORCHESTRA_WAIT_OK=1` in front runs a command anyw
 An unknown slow command cannot be refused: you are told after it took longer, and `log/orchestra/slow_calls.jsonl`
 keeps the time (never the command).
 
+## When the usage limit comes
+
+A lead or worker at its limit cannot take another turn, so a small process without a model watches from outside, one per
+run. `init` and `lead take` start it and say so once; `status` and `lead check` start it again when it died.
+`watch` shows it, `watch --off` / `--on` switches it for the run, `lead.watch=off` for good.
+
+| It sees | It does |
+|---|---|
+| The lead's account at 80%, or full within 30 minutes at this speed | tells the lead once: no new worker there, save points |
+| The lead's account at 90% | tells the lead once to run `lead check` and hand over |
+| The lead or a worker at its limit, proven | `lead.on_limit`: `tell` (default: inbox, system notification, the sentence to paste) or `wait` (wakes it after the reset, one per look) |
+
+Proof, one of: (A) the transcript ends at the usage-limit error and the window is full; (B) the window is full, the
+transcript has been quiet for 10 minutes, the runtime says nothing is running and no job of that agent is alive. Silence
+alone never counts, and a usage that cannot be read (refused, stale, estimated) is unknown: nothing is concluded.
+All runs share one usage reading, renewed every 10 minutes, every 2 when an account is at 70% or nearly full.
+
 ## Take over
 
 Any session becomes the lead with one command: `lead take` (`--force` when the old lead is gone and asked for no successor).
@@ -228,6 +245,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Is it time to pass the lead on, refresh, or save and wait | `lead check [--turns N] [--transcript F] [--profile P] [--model M]` |
 | Become the lead (first command of a successor) | `lead take [--agent-id A] [--session S] [--profile P] [--force]` |
 | End a handover pause when `lead check` cannot | `lead resume` |
+| The usage-limit watcher of the run | `watch` / `watch --off` / `watch --on` / `watch --once` |
 | Keep what only the lead knows | `lead note --kind decided\|promised\|watch\|waiting --text-file F` |
 | Messages to the lead not handled yet | `lead inbox`, then `lead inbox ack <id>...` |
 | Write `handoff.md` for a successor now | `handoff` |
@@ -248,6 +266,10 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 
 ## Known limits (phase 2)
 
+- The watcher runs on this computer: asleep or off, nothing is noticed until it wakes. It is not started on Windows.
+  Proof needs a transcript it can find (Claude Code; pi): a stopped Codex or other session gets the warnings only.
+  Proof B needs Paseo to say nothing is running. It was checked with recorded transcripts and made-up usage, not with a
+  real limit. It starts no successor by itself.
 - The no-waiting guard is a list of known calls, not a judgment: a slow script or command it does not list runs, and is
   reported only afterwards (from the hook input's `duration_ms`). It was exercised in Claude Code; in Codex and omp it was not.
 - `wait` on Windows records no process start time, and a harness sandbox that kills child processes would end its job (not tested).

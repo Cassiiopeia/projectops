@@ -58,6 +58,11 @@ def wake_command(runtime_name: str, agent_id: str, text: str) -> Optional[list]:
     return runtime.wake_command(agent_id, text) if runtime else None
 
 
+def limit_in_transcript(path) -> bool:
+    """The session's transcript ends at a usage-limit error"""
+    return claude_code.limit_in_transcript(path)
+
+
 # Calling process
 
 def caller_runtime() -> Optional[Runtime]:

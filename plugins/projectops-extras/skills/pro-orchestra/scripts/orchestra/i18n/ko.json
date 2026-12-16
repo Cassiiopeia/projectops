@@ -1,5 +1,6 @@
 {
   "init": {
+    "watcher_started": "모델 없이 도는 작은 watcher가 이 run의 사용량 한도를 살핍니다. 끄려면 orchestra_cli.py watch --off.",
     "started": "{project} 실행 {run_id}를 시작했습니다.",
     "goal": "목표: {goal}",
     "lead_registered": "리드: {agent_id} ({runtime}, {profile}), 세션 {session_id}.",
