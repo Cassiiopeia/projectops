@@ -1,4 +1,4 @@
-"""Lead usage from a Claude Code transcript (jsonl): turns, output tokens, cache reads and Bash calls
+"""Lead usage from a Claude Code, omp or pi transcript (jsonl): turns, output tokens, cache reads and Bash calls
 Streamed line by line; a line that is not usable is skipped. One message counts once, however many lines carry its id
 """
 from __future__ import annotations
@@ -93,6 +93,9 @@ def _assistant_line_of(text_line: str) -> Optional[tuple]:
     message = entry.get("message") if isinstance(entry, dict) else None
     if not isinstance(message, dict) or entry.get("isSidechain") is True:
         return None
+    if entry.get("type") == "message":
+        message = _claude_shaped_message(entry, message)
+        entry = {"type": message.get("role")}
     if (entry.get("type") or message.get("role")) != "assistant":
         return None
     usage = message.get("usage")
@@ -106,6 +109,16 @@ def _assistant_line_of(text_line: str) -> Optional[tuple]:
     message_id = message.get("id")
     return (message_id if isinstance(message_id, str) and message_id else None,
             (output_tokens or 0, cache_read_tokens or 0, bash_call_ids, bash_calls_without_id))
+
+
+def _claude_shaped_message(entry: dict, message: dict) -> dict:
+    """omp/pi message (usage.output, usage.cacheRead, toolCall blocks) in the Claude Code field names"""
+    usage = message.get("usage") if isinstance(message.get("usage"), dict) else {}
+    content = message.get("content") if isinstance(message.get("content"), list) else []
+    calls = [{"type": "tool_use", "id": block.get("id"), "name": BASH_TOOL_NAME} for block in content
+             if isinstance(block, dict) and block.get("type") == "toolCall" and block.get("name") == "bash"]
+    return {"id": entry.get("id"), "role": message.get("role"), "content": calls,
+            "usage": {"output_tokens": usage.get("output"), "cache_read_input_tokens": usage.get("cacheRead")}}
 
 
 def _bash_calls_of(content) -> tuple:
