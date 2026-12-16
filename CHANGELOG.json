@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-15T14:05:37Z",
-    "currentVersion": "4.141.1",
+    "lastUpdated": "2026-12-16T12:58:15Z",
+    "currentVersion": "4.141.2",
     "projectType": "basic",
-    "totalReleases": 485,
+    "totalReleases": 486,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.141.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-16",
+      "pr_number": 1526,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Disk cleanup no longer treats its own command as a process using a worktree\n  * Removing one publish target keeps the other stored targets\n  * Codex installs made before the rename repair themselves\n  * App recording says when another process already holds the simulator\n  * Web click failures say why and offer the DOM click\n  * Web open failures tell a stuck browser from an unreachable site\n  * Bug reports and orchestration find omp and pi sessions",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Disk cleanup no longer treats its own command as a process using a worktree",
+            "Removing one publish target keeps the other stored targets",
+            "Codex installs made before the rename repair themselves",
+            "App recording says when another process already holds the simulator",
+            "Web click failures say why and offer the DOM click",
+            "Web open failures tell a stuck browser from an unreachable site",
+            "Bug reports and orchestration find omp and pi sessions"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.141.1",
       "project_type": "basic",

@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.141.1  
-**Last updated:** 2026-12-15T14:05:37Z  
+**Current version:** 4.141.2  
+**Last updated:** 2026-12-16T12:58:15Z  
+
+---
+
+## [4.141.2] - 2026-12-16
+
+**PR:** #1526  
+
+**Bug fixes**
+- Disk cleanup no longer treats its own command as a process using a worktree
+- Removing one publish target keeps the other stored targets
+- Codex installs made before the rename repair themselves
+- App recording says when another process already holds the simulator
+- Web click failures say why and offer the DOM click
+- Web open failures tell a stuck browser from an unreachable site
+- Bug reports and orchestration find omp and pi sessions
 
 ---
 
