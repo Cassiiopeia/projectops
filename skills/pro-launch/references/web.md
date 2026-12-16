@@ -567,6 +567,8 @@ Do not click by coordinates.
 | `no_matching_profile` | No browser profile has the `--need` state recorded. After a person logs in, run `web profile mark` |
 | `tab_gone` | The `LAUNCH_TAB` tab was closed. Run `web tab new --name <same name>` |
 | `goto_failed` with `host_reachable: true` | The site answers but the browser cannot load it: check for a system dialog on screen, then `web close` and open with `--profile repo` to tell a stuck profile from a stuck browser |
+| `route_rules` on a timed-out `open` / `goto` | `web route` rules are active for this profile: `web route --clear`, then retry (`web close` also removes them; a crash or relaunch does not) |
+| `service_worker: true` on a timed-out `open` / `goto` | The site's service worker may never answer: `web open --url <url> --no-service-workers` |
 | `playwright_missing` · `browser_not_open` · `browser_gone` | Ask the user and run `web setup` · run `web open` again |
 | `browser_attach_failed` | The browser is running but this attach failed (often a redirect or closing tab). Its record is kept — retry the command, then `web open` |
 | `browser_start_failed` | Still failing after self-recovery. Read `stderr_tail` · `causes` and decide. `web open` already clears a hung browser and leftover profile locks by itself and reports `recovered` — do not delete locks by hand |
