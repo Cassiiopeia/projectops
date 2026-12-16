@@ -1,4 +1,4 @@
-"""What the seated lead may not run in the foreground: waiting, builds, test suites, deploys (#1536)
+"""What the seated lead may not run in the foreground: waiting, builds, test suites, deploys
 
 Pure text rules; the list of blocking calls is data (runtimes/blocking_calls.json). A command is judged by the words at
 the start of each shell segment, so the same words inside quotes, a heredoc or a search pattern do not count.

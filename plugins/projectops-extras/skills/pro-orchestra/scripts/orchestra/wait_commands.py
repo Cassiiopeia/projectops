@@ -1,4 +1,4 @@
-"""`wait` — run a long command as a detached job that wakes the lead once when it ends, so the lead never waits (#1536)
+"""`wait` — run a long command as a detached job that wakes the lead once when it ends, so the lead never waits
 
 Two forms. Default: start a detached job and return at once; the job wakes whoever holds the lead seat when it ends.
 --here: run the job in this process, for a harness that wakes its session when a background command ends.
