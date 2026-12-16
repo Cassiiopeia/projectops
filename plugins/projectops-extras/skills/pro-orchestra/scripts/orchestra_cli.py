@@ -11,17 +11,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (assign_commands, close_commands, config, decision_commands, dispatch_commands, group_commands, groups, init_commands,  # noqa: E402
-                       lead_state, ledger_commands, machine_commands, message_commands, metrics_commands, project,
+from orchestra import (assign_commands, close_commands, config, decision_commands, dispatch_commands, group_commands, groups, inbox,  # noqa: E402
+                       init_commands, lead_state, ledger_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
-                       succession_commands)
+                       succession_commands, wait_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
                                       split_output_options)
 
 # --brief keeps these keys, and these identifying keys inside list rows
 BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warnings", "project", "run_id", "lead_role", "lead",
-              "task_counts", "task_id", "status", "action", "role", "agent", "mode", "route_reason",
+              "task_counts", "unhandled_messages", "task_id", "status", "action", "role", "agent", "mode", "route_reason",
               "profile", "model", "gates", "rules", "repository_rules", "brief_bytes", "entry", "chosen", "skipped", "max_tier", "moved", "replaced_ids", "can_dispatch", "runtime", "agent_id", "call", "brief_path", "decision_id",
               "kind", "sender", "receiver", "receiver_agent_id", "messages_since_status_change", "reason", "trigger",
               "successor", "successor_agent_name", "message", "wait_command", "resume_command", "handoff_path", "handoff", "old_lead_message",
@@ -107,7 +107,7 @@ def _status_of_run(context: run_context.RunContext) -> dict:
                      _task_counts_line(texts, task_counts)]
     return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
             "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows,
-            "table_markdown": _table_markdown(role_rows, task_rows),
+            "table_markdown": _table_markdown(role_rows, task_rows), "unhandled_messages": len(inbox.unhandled(run)),
             "summary": "\n".join(summary_lines), "next": None}
 
 
@@ -273,6 +273,7 @@ def build_parser() -> argparse.ArgumentParser:
     close_commands.register(commands_parser, common)
     style_commands.register(commands_parser, common)
     assign_commands.register(commands_parser, common)
+    wait_commands.register(commands_parser, common)
     return parser
 
 

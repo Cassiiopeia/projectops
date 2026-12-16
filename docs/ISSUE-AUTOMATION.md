@@ -52,9 +52,7 @@
 
 ```markdown
 <!-- Guide by SUH-LAB (구버전 워크플로우 호환용 표식, 화면에는 보이지 않음) -->
-
-Guide by ProjectOps
----
+<!-- Guide by ProjectOps -->
 
 ### 브랜치
 ```
@@ -70,6 +68,8 @@ Guide by ProjectOps
 ```bash
 git checkout -b 20260112_#145_로그인_기능_추가
 ```
+
+<sub>브랜치 이름 제공: <a href="https://github.com/Cassiiopeia/projectops">ProjectOps</a></sub>
 ```
 
 ### 브랜치명 규칙
@@ -93,7 +93,7 @@ on:
 ```
 
 **커스터마이징**: `version.yml` → `metadata.template.options.issue_helper`
-(branch_prefix / max_branch_length / timezone / commit_template / commit_type_map / comment_marker / guide_signature / show_guide — 섹션 없으면 기본값. `guide_signature` 기본값은 `Guide by ProjectOps`)
+(branch_prefix / max_branch_length / timezone / commit_template / commit_type_map / comment_marker / guide_signature / show_guide / show_credit — 섹션 없으면 기본값. 댓글 끝에 작은 출처 줄이 붙고, `show_credit: false` 로 끄며, 직접 정한 `guide_signature` 는 그 줄의 문구를 대신한다.)
 
 댓글 언어: `npx projectops --mode version --force --issue-comment-language auto` 로 이슈에 쓴 언어를 따라가게 한다 (`repo` 기본, `auto`, `en`, `ko`).
 

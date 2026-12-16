@@ -38,6 +38,8 @@ Every command is `{PYTHON} {SCRIPTS}/commit_cli.py <command>`.
 - **In auto mode (`auto_approve == true`), still show the proposed message before committing.** Show it and proceed at once; do not wait for a reply.
 - **Do not show config key names or file paths to the user.** The user toggles auto/manual in natural language ("go ahead automatically" / "ask me every time"; Korean: "자동으로 진행해줘" / "매번 확인받게 해줘") and the agent updates the config itself. Every time you write the approval setting, also apply Rule D (format lock) in `references/approval-gate.md`.
 
+A commit does not finish an issue: that takes proof for its "Done when" lines (`../references/issue-driven-work.md`).
+
 ## Before you start: decide auto approval
 
 Read only one file, `~/.projectops/config/config.json` (Windows: `C:\Users\<user>\.projectops\config\config.json`), with Read,

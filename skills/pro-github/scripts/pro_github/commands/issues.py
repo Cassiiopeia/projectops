@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from common.done_when import creation_hints
 from common.emit import emit
 from common.gh_client import GitHubAPIError
 from pro_github.issue_followup import build_work_start_hints, rename_body_file_to_issue_number
@@ -18,7 +19,8 @@ def cmd_get_issue(args, api) -> int:
         issue = api.get_issue(args.owner, args.repo, args.number, pat)
         comments = api.get_issue_comments(args.owner, args.repo, args.number, pat) if args.with_comments else None
         return emit({
-            "issue": issue,
+            # Each field is printed once: `issue` holds only what has no top-level key
+            "issue": {key: issue.get(key) for key in ("created_at", "updated_at", "comments_count")},
             "comments": comments,
             "summary": f"#{issue['number']} {issue['state']} — {issue['title']}",
             "number": issue["number"],
@@ -26,7 +28,6 @@ def cmd_get_issue(args, api) -> int:
             "url": issue["url"],
             "html_url": issue["url"],
             "state": issue["state"],
-            # Also put it at the top level so nobody guesses issue.labels before swapping labels
             "labels": issue.get("labels", []),
             "assignees": issue.get("assignees", []),
             "body": issue.get("body", ""),
@@ -106,6 +107,10 @@ def cmd_create_issue(args, api) -> int:
             f"some assignees could not be set: {', '.join(missing)} (check repo collaborators and permissions). The issue was created."
         )
     _add_created_issue_followups(out, args, body_path)
+    hints = creation_hints(args.title, body, labels)
+    if hints:
+        out["hints"] = hints
+        out["next"] = f"{out['next']}; improve the issue body (update-issue): {'; '.join(hints)}"
     return emit(out)
 
 

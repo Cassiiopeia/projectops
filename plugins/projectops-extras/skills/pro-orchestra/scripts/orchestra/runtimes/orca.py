@@ -20,6 +20,10 @@ from ..shell_words import quoted
 # Calls run in the agent's Bash tool, a POSIX shell on every OS (Git Bash on Windows): POSIX quoting, never list2cmdline
 
 CLI_NAME = "orca"
+# The CLI the macOS app ships: the app does not put it on PATH
+MACOS_CLI = "/Applications/Orca.app/Contents/Resources/bin/orca"
+# worker-list liveness or state of a worker that no longer works
+ENDED_STATES = ("exited", "stopped")
 # Orca sets this in every terminal it starts: the terminal's own handle (term_...)
 TERMINAL_HANDLE_ENV = "ORCA_TERMINAL_HANDLE"
 # usage-guard pick lists a profile's Orca account names under agents.orca
@@ -42,7 +46,7 @@ SPAWN_COMMAND_PATTERN = re.compile(r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*(?:\S*/)?o
 
 
 # orca orchestration send --to <id> and orca terminal send --terminal <handle>, at the start of a command segment
-SEND_COMMAND_PATTERN = re.compile(r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*(?:\S*/)?orca\s+(?:orchestration|terminal)\s+send\b[^;&|\n]*?"
+SEND_COMMAND_PATTERN = re.compile(r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*(?:['\"])?(?:\S*/)?orca(?:['\"])?\s+(?:orchestration|terminal)\s+send\b[^;&|\n]*?"
                                   r"--(?:to|terminal)[= ]['\"]?([\w:.-]+)")
 
 
@@ -140,20 +144,28 @@ class OrcaRuntime:
 
     def send_call(self, agent_id: str, text: str) -> dict:
         subject = (text.splitlines()[0] if text else "")[:SUBJECT_MAX_CHARACTERS] or "orchestra"
-        command = " ".join([CLI_NAME, "orchestration", "send", "--to", shlex.quote(agent_id), "--subject", shlex.quote(subject),
+        command = " ".join([_cli_word(), "orchestration", "send", "--to", shlex.quote(agent_id), "--subject", shlex.quote(subject),
                             "--body", shlex.quote(text), "--json"])
         return bash_call(command, f"Send to Orca worker {agent_id}")
 
+    def wake_command(self, agent_id: str, text: str) -> Optional[list]:
+        """`orchestration send`: the Orca help says never to type into an agent's input"""
+        cli = _installed_cli()
+        if cli is None:
+            return None
+        subject = (text.splitlines()[0] if text else "")[:SUBJECT_MAX_CHARACTERS] or "orchestra"
+        return [cli, "orchestration", "send", "--to", agent_id, "--subject", subject, "--body", text, "--json"]
+
     def status_call(self, agent_id: str) -> dict:
         if agent_id.startswith(DISPATCH_REF_PREFIX):
-            command = f"{CLI_NAME} orchestration worker-show --dispatch {shlex.quote(agent_id[len(DISPATCH_REF_PREFIX):])} --json"
+            command = f"{_cli_word()} orchestration worker-show --dispatch {shlex.quote(agent_id[len(DISPATCH_REF_PREFIX):])} --json"
         else:
-            command = f"{CLI_NAME} terminal show --terminal {shlex.quote(agent_id)} --json"
+            command = f"{_cli_word()} terminal show --terminal {shlex.quote(agent_id)} --json"
         return bash_call(command, f"Check Orca worker {agent_id}", note="alive while Orca shows it running or its terminal connected")
 
     def stop_call(self, agent_id: str) -> dict:
         if agent_id.startswith(DISPATCH_REF_PREFIX):
-            command = f"{CLI_NAME} orchestration worker-stop --dispatch {shlex.quote(agent_id[len(DISPATCH_REF_PREFIX):])} --json"
+            command = f"{_cli_word()} orchestration worker-stop --dispatch {shlex.quote(agent_id[len(DISPATCH_REF_PREFIX):])} --json"
             return bash_call(command, f"Stop Orca worker {agent_id}")
         # An open tab is the user's: interrupt its turn by message, never close it
         return self.send_call(agent_id, "stop: end the current task now and report what is done")
@@ -162,6 +174,15 @@ class OrcaRuntime:
         command = tool_input.get("command") if tool_name == "Bash" else None
         found = SEND_COMMAND_PATTERN.search(command) if isinstance(command, str) else None
         return found.group(1) if found else None
+
+    def live_states(self) -> Optional[dict]:
+        """orchestration worker-list: read-only and answered outside Orca too; open tabs are not in it"""
+        workers = _cli_json(["orchestration", "worker-list", "--json"], time.monotonic() + LIST_BUDGET_SECONDS).get("workers")
+        if not isinstance(workers, list):
+            return None
+        return {f"{DISPATCH_REF_PREFIX}{worker.get('dispatchId')}":
+                worker.get("liveness") not in ENDED_STATES and worker.get("state") not in ENDED_STATES
+                for worker in workers if isinstance(worker, dict)}
 
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         command = tool_input.get("command") if isinstance(tool_input, dict) else None
@@ -186,6 +207,16 @@ class OrcaRuntime:
                          f"--precheck {quoted(usage_check)}", f"--prompt {quoted(prompt)}"])
 
 
+def _installed_cli() -> Optional[str]:
+    """orca on PATH, else the macOS app's own copy"""
+    return shutil.which(CLI_NAME) or (MACOS_CLI if os.path.isfile(MACOS_CLI) else None)
+
+
+def _cli_word() -> str:
+    """The first word of a shell command: the bare name when the shell finds it"""
+    return CLI_NAME if shutil.which(CLI_NAME) else quoted(_installed_cli() or CLI_NAME)
+
+
 def agent_for_provider(provider: str) -> str:
     """Orca agent id of a usage-guard provider with the built-in mapping (no per-install override)"""
     return _agent_for(provider, {})
@@ -204,7 +235,7 @@ def _cli_json(arguments: list, deadline: float) -> dict:
     """result of one read-only orca command; {} when the CLI is missing, slow or answers something else
     The resolved path, so Windows finds orca.cmd without a shell
     """
-    executable = shutil.which(CLI_NAME)
+    executable = _installed_cli()
     remaining_seconds = deadline - time.monotonic()
     if executable is None or remaining_seconds <= 0:
         return {}

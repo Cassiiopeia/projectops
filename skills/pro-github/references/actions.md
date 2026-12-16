@@ -58,7 +58,8 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions resolve-branch {
 
 ## Run · rerun · wait · list (#939)
 
-Do not use curl to run a workflow or wait for it to finish. Reading the PAT from the config file for curl was the main reason it ended up in session logs.
+When you lead a pro-orchestra run, run `actions wait` through `orchestra_cli.py wait --for "..."` so the user can still
+reach you. Do not use curl to run a workflow or wait for it to finish. Reading the PAT from the config file for curl was the main reason it ended up in session logs.
 
 ```bash
 # Run (workflow_dispatch). It does not return a run id, so find the new run with runs

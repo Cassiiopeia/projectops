@@ -89,6 +89,9 @@ class Runtime(Protocol):
     def send_call(self, agent_id: str, text: str, machine_ref: Optional[str] = None) -> dict:
         """Tool call that sends text to a running worker"""
 
+    def wake_command(self, agent_id: str, text: str) -> Optional[list]:
+        """Command line a plain process runs to message that agent (no tool calls there). None when it cannot reach it"""
+
     def status_call(self, agent_id: str, machine_ref: Optional[str] = None) -> dict:
         """Tool call that tells whether the worker is alive"""
 
@@ -118,6 +121,10 @@ class Runtime(Protocol):
 
     def send_target(self, tool_name: str, tool_input: dict) -> Optional[str]:
         """The worker id a tool call of the lead's session sends to, None when the call sends nothing"""
+        ...
+
+    def live_states(self) -> Optional[dict]:
+        """{worker ref: is it still working} from the runtime's own list; None when it cannot be asked from here"""
         ...
 
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:

@@ -52,6 +52,12 @@ def send_target(tool_name: str, tool_input: dict) -> Optional[str]:
     return next((target for target in targets if target), None)
 
 
+def wake_command(runtime_name: str, agent_id: str, text: str) -> Optional[list]:
+    """Command line that messages that agent from a plain process, or None"""
+    runtime = RUNTIMES.get(runtime_name)
+    return runtime.wake_command(agent_id, text) if runtime else None
+
+
 # Calling process
 
 def caller_runtime() -> Optional[Runtime]:

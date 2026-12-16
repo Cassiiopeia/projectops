@@ -3,8 +3,10 @@ The account is a Paseo provider (claude-b, ...) that usage-guard maps from the p
 """
 from __future__ import annotations
 
+import json
 import os
 import re
+import subprocess
 from pathlib import Path
 from typing import Optional, Union
 
@@ -24,8 +26,17 @@ TITLE_MAX_CHARACTERS = 60
 AGENT_ID_ENV = "PASEO_AGENT_ID"
 CREATE_TOOL_NAME = f"{TOOL_NAME_PREFIX}create_agent"
 SEND_TOOL_NAME = f"{TOOL_NAME_PREFIX}send_agent_prompt"
+# Seconds paseo ls may take before lead take goes on without it
+LIST_TIMEOUT_SECONDS = 8
+ALIVE_STATUSES = ("running", "initializing")
+# The paseo executable at the start of a shell command: bare, a path, or a quoted path with spaces (.cmd on Windows)
+_COMMAND_START = (r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*"
+                  r"(?:'(?:[^'\n]*[\\/])?paseo(?:\.cmd|\.exe)?'|\"(?:[^\"\n]*[\\/])?paseo(?:\.cmd|\.exe)?\""
+                  r"|(?:\S*[\\/])?paseo(?:\.cmd|\.exe)?)")
+# A shell command that opens a new agent: `paseo run`, not its help
+SPAWN_COMMAND_PATTERN = re.compile(_COMMAND_START + r"\s+run\b(?![^;&|\n]*\s--help)")
 # paseo send <id> at the start of a command segment, options may come first
-SEND_COMMAND_PATTERN = re.compile(r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*(?:\S*/)?paseo\s+send\s+(?:--?[\w-]+(?:[= ](?!-)\S+)?\s+)*?['\"]?([a-zA-Z0-9][\w-]{5,})")
+SEND_COMMAND_PATTERN = re.compile(_COMMAND_START + r"\s+send\s+(?:--?[\w-]+(?:[= ](?!-)\S+)?\s+)*?['\"]?([a-zA-Z0-9][\w-]{5,})")
 # Paseo mode id that never asks, per provider of the worker's model
 BYPASS_MODE_BY_PROVIDER = {"claude": "bypassPermissions", "codex": "full-access"}
 INSTALL_URL = "https://paseo.sh"
@@ -91,6 +102,8 @@ class PaseoRuntime:
             session_settings["thinkingOptionId"] = effort
         if session_settings:
             tool_input["settings"] = session_settings
+        if not self.is_caller():
+            return _cli_spawn(tool_input, brief_path, cwd)
         return tool_call(CREATE_TOOL_NAME, tool_input,
                          note=f"provider is {profile}/{model}: if Paseo does not accept that model name, "
                               f"resolve the exact id with list_models and use it in provider")
@@ -102,9 +115,18 @@ class PaseoRuntime:
         return []
 
     def send_call(self, agent_id: str, text: str, machine_ref: Optional[str] = None) -> dict:
-        return tool_call(f"{TOOL_NAME_PREFIX}send_agent_prompt", _on({"agentId": agent_id, "prompt": text}, machine_ref))
+        if not self.is_caller() and not machine_ref:
+            return _cli_call(["send", agent_id, "--no-wait", "--behavior", "steer", "--prompt", text],
+                             f"Send to Paseo agent {agent_id}")
+        return tool_call(SEND_TOOL_NAME, _on({"agentId": agent_id, "prompt": text}, machine_ref))
+
+    def wake_command(self, agent_id: str, text: str) -> Optional[list]:
+        cli = paseo_hosts.cli_path()
+        return [cli, "send", agent_id, "--no-wait", "--behavior", "steer", "--prompt", text] if cli else None
 
     def status_call(self, agent_id: str, machine_ref: Optional[str] = None) -> dict:
+        if not self.is_caller() and not machine_ref:
+            return _cli_call(["inspect", agent_id, "--json"], f"Check Paseo agent {agent_id}")
         note = "no answer from that machine means unreachable, not gone" if machine_ref else None
         return tool_call(f"{TOOL_NAME_PREFIX}get_agent_status", _on({"agentId": agent_id}, machine_ref), note=note)
 
@@ -114,7 +136,25 @@ class PaseoRuntime:
             return tool_call(f"{TOOL_NAME_PREFIX}send_agent_prompt",
                              _on({"agentId": agent_id, "prompt": REMOTE_STOP_TEXT, "activeTurnBehavior": "interrupt"}, machine_ref),
                              note="this asks the worker to stop; it is not a kill")
+        if not self.is_caller():
+            return _cli_call(["stop", agent_id], f"Stop Paseo agent {agent_id}")
         return tool_call(f"{TOOL_NAME_PREFIX}cancel_agent", {"agentId": agent_id})
+
+    def live_states(self) -> Optional[dict]:
+        """paseo ls, archived and background agents included: working while it runs or has background work"""
+        cli = paseo_hosts.cli_path()
+        if not cli:
+            return None
+        try:
+            completed = subprocess.run([cli, "ls", "--all", "--global", "--json"], capture_output=True, encoding="utf-8", errors="replace",
+                                       timeout=LIST_TIMEOUT_SECONDS, check=False)
+            rows = json.loads(completed.stdout) if completed.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return None
+        if not isinstance(rows, list):
+            return None
+        return {row.get("id"): row.get("status") in ALIVE_STATUSES or bool((row.get("backgroundWork") or {}).get("count"))
+                for row in rows if isinstance(row, dict)}
 
     def send_target(self, tool_name: str, tool_input: dict) -> Optional[str]:
         if tool_name == SEND_TOOL_NAME:
@@ -125,6 +165,8 @@ class PaseoRuntime:
         return found.group(1) if found else None
 
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
+        if tool_name == "Bash" and isinstance(tool_input, dict):
+            return SPAWN_COMMAND_PATTERN.search(str(tool_input.get("command") or "")) is not None
         return tool_name == CREATE_TOOL_NAME
 
     def resume_schedule_command(self, run_name: str, profile_alias: str, provider: Optional[str], orchestra: str,
@@ -164,6 +206,28 @@ class PaseoRuntime:
                 "starts": tool_call(f"{TOOL_NAME_PREFIX}list_workspaces", {"serverId": ref},
                                     note="use the id of this project's workspace, else of any; none at all: create_workspace with "
                                          "serverId, isolation local and a folder the user names")}
+
+
+def _cli_call(arguments: list, description: str, note: Optional[str] = None) -> dict:
+    """The command line way of a tool: the same thing for a lead that is not inside Paseo"""
+    command = " ".join([quoted(paseo_hosts.cli_path() or "paseo"), *(quoted(word) for word in arguments)])
+    return bash_call(command, description, note=note)
+
+
+def _cli_spawn(tool_input: dict, brief_path: str, cwd: str) -> dict:
+    """paseo run with what create_agent would get; the prompt is read from the brief file when there is one"""
+    settings = tool_input.get("settings") or {}
+    flags = ["run", "--no-wait", "--json", "--title", tool_input["title"], "--provider", tool_input["provider"], "--cwd", cwd]
+    flags += ["--mode", settings["modeId"]] if settings.get("modeId") else []
+    flags += ["--thinking", settings["thinkingOptionId"]] if settings.get("thinkingOptionId") else []
+    for name, value in tool_input["labels"].items():
+        flags += ["--label", f"{name}={value}"]
+    call = _cli_call(flags, f"Start Paseo agent: {tool_input['title']}",
+                     note="started from outside Paseo: the phone app shows it at the top level, not under you; "
+                          "record the id it prints with agent register --runtime-ref")
+    prompt = f'"$(cat {quoted(brief_path)})"' if brief_path else quoted(tool_input["initialPrompt"])
+    call["input"]["command"] += f" {prompt}"
+    return call
 
 
 def _on(tool_input: dict, machine_ref: Optional[str]) -> dict:

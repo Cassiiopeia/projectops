@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import urllib.error
 
+from common.done_when import infer_kind, kind_hint, parse_done_when, review_done_when
 from common.evidence import (
-    LEVEL_OFF, NO_EVIDENCE_LINE_EXAMPLE, find_evidence, read_evidence_settings,
+    LEVEL_OFF, NO_EVIDENCE_LINE_EXAMPLE, find_evidence, has_no_evidence_reason, read_evidence_settings,
 )
 from common.gh_client import GitHubAPIError
 
@@ -36,3 +37,29 @@ def check_bodies(bodies: list[str], settings: dict) -> dict:
         return {"level": LEVEL_OFF, "kinds_checked": [], "evidence_found": [], "is_missing": False}
     found = find_evidence(bodies, settings["kinds"])
     return {"level": settings["level"], "kinds_checked": settings["kinds"], "evidence_found": found, "is_missing": not found}
+
+
+# What to write when lines still lack proof
+RESULT_COMMENT_HINT = ("write one comment with a \"Result\" heading that repeats the \"Done when\" lines, "
+                       "each with its proof (or \"(proof: none, reason)\" on the line in the issue)")
+
+
+def review_issue_lines(api, owner: str, repo: str, number: int, pat: str, comments: list[dict]) -> dict | None:
+    """Issue body > "Done when" review against the comments. None when the issue has no section (checked as before)
+
+    A comment with "Evidence: none — reason" waives every line and is listed in no_evidence_reason
+    """
+    issue = api.get_issue(owner, repo, number, pat)
+    lines = parse_done_when(issue.get("body"))
+    if lines is None:
+        return None
+    review = review_done_when(lines, comments)
+    if not any(line.proofs for line in lines):
+        hint = kind_hint(infer_kind(issue.get("title"), issue.get("labels") or []), comments)
+        if hint:
+            review["hints"].append(hint)
+    reasons = [comment.get("url") for comment in comments if has_no_evidence_reason(comment.get("body") or "")]
+    if reasons:
+        review["no_evidence_reason"] = reasons
+        review["missing_proof"] = []
+    return review

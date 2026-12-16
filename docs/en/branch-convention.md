@@ -28,8 +28,9 @@ e.g.: 20260712_#427_드롭다운_디자인_변경
 The structure of the `### 브랜치` heading plus a code block is fixed.
 Old versions of BUILD-TRIGGER keep running in user repositories, so backward compatibility is required.
 
-The signature (default `Guide by ProjectOps`) can be changed with the `issue_helper.guide_signature` setting. Old consumers look for the old text `Guide by SUH-LAB`, so
-the comment always keeps one line with the old marker as an invisible HTML comment. When you build a new consumer, accept both texts.
+Installed consumers search the comment for `Guide by ProjectOps` or `Guide by SUH-LAB`, so the comment always keeps both
+as invisible HTML comments. What people see is a small credit line at the end (`issue_helper.show_credit`;
+`guide_signature` replaces its text). When you build a new consumer, accept both texts.
 
 ## Extension rules (agents must read)
 

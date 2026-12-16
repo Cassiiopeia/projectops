@@ -69,6 +69,10 @@ class ClaudeCodeRuntime:
     def send_call(self, agent_id: str, text: str) -> dict:
         return tool_call("SendMessage", {"to": agent_id, "message": text, "summary": text.splitlines()[0][:80] if text else ""})
 
+    def wake_command(self, agent_id: str, text: str) -> Optional[list]:
+        """Only its own harness wakes it: nothing outside can message a session"""
+        return None
+
     def status_call(self, agent_id: str) -> dict:
         return tool_call("ListAgents", {}, note=f"alive while {agent_id} is listed; a finished sub-agent reports on its own")
 
@@ -76,6 +80,9 @@ class ClaudeCodeRuntime:
         return tool_call("TaskStop", {"task_id": agent_id})
 
     def send_target(self, tool_name: str, tool_input: dict) -> Optional[str]:
+        return None
+
+    def live_states(self) -> Optional[dict]:
         return None
 
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:

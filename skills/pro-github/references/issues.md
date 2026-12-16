@@ -25,7 +25,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py get-issue {owner} {repo}
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py get-issue {owner} {repo} {issue_number} --with-comments
 ```
 
-Output JSON: `{"ok":true,"issue":{number,title,url,state,body,labels,assignees,created_at,updated_at,comments_count},"comments":...,"number","title","url","state","labels","assignees","body","summary","next":null}`. Read labels directly from the top-level `labels` (`--field labels`).
+Output JSON: `{"ok":true,"issue":{created_at,updated_at,comments_count},"comments":...,"number","title","url","state","labels","assignees","body","summary","next":null}`. Read labels directly from the top-level `labels` (`--field labels`).
 
 Read several issues at once:
 
