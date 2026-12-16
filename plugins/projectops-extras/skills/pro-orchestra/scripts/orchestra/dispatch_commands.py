@@ -65,7 +65,7 @@ def cmd_dispatch(args) -> dict:
         gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"])
         if gate_reasons:
             return _gated_answer(context, decision_fields, gate_reasons)
-        # An open tab's account cannot be checked against workers.accounts_allowed, so a set list skips open tabs
+        # An open tab's account and model cannot be seen: an account list or a matching assign entry skips open tabs
         # An open tab runs on its own account, which usage-guard cannot see: work that needs another account's quota skips it
         if (decision.mode == router.MODE_SESSION and worker_mode in (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS)
                 and not args.needs_other_account and not reply_dispatch.is_reply_task(task)
