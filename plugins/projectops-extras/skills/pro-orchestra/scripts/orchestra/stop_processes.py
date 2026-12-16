@@ -11,10 +11,9 @@ import time
 from pathlib import Path
 
 from . import detached, store
+from .runtimes import PROCESS_ID_ENVS as ID_VARIABLES
 from .wait_commands import jobs_folder
 
-# Environment names a runtime gives its processes, with the agent's or session's id as value
-ID_VARIABLES = ("PASEO_AGENT_ID", "CODEX_SESSION_ID")
 # Seconds between TERM and KILL
 TERMINATE_SECONDS = 5
 
