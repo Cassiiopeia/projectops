@@ -346,8 +346,8 @@ function runIssuesMode({ baseCtx, mode, existing, io, tempDir, cwd }) {
     language: resolveRepoLanguage({ flag: null, stored: existing?.options?.language, existing: !!existing }),
     labelStyle: resolveLabelStyle({ flag: null, stored: existing?.options?.labelStyle, existing: !!existing }),
   });
-  runIssues(ctx, tempDir, cwd);
-  io.summary?.({ mode, types: [], version: "", counters: {} }, cwd);
+  const { keptTemplates } = runIssues(ctx, tempDir, cwd);
+  io.summary?.({ mode, types: [], version: "", counters: {}, keptTemplates }, cwd);
   io.outro?.(t("flow.doneIssues"));
   return 0;
 }
@@ -585,6 +585,7 @@ function printFinishSummary({ io, trace, cwd, mode, settings, result, files, mig
     mode, types: settings.types, version: settings.version, deployBranch: settings.deployBranch, deployBranchReady: settings.deployBranchReady, migrationGuidePath,
     counters: { workflows: result?.workflows?.copied ?? 0, workflowFiles: result?.workflows?.copiedFiles ?? [], utilModules: 0 },
     skippedConflicts: result?.workflows?.skippedConflicts ?? [],   // Merge notice
+    keptTemplates: result?.keptTemplates ?? [],                     // Changed templates left as they were
     replacedBak: result?.workflows?.replacedBak ?? [],             // Notice for files replaced without a reference point
     legacyLeftover: migrationsResult?.confirmPending ?? [],         // Notice for old and new generations running together
     notInstalled: result?.workflows?.notInstalled ?? [],            // Notice for workflows not installed

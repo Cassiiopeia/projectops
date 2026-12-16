@@ -19,6 +19,7 @@ import { copyCoderabbit } from "../core/copy/coderabbit.js";
 import { ensureGitignore } from "../core/copy/gitignore.js";
 import { applyLabelStyle } from "../core/label-style.js";
 import { applyRepoLanguage } from "../core/repo-language.js";
+import { guardUserTemplates } from "../core/user-templates.js";
 import { t } from "../i18n/index.js";
 import { verifyInstall } from "../core/verify.js";
 import { toTemplateOptions } from "../core/resolve-options.js";
@@ -63,6 +64,8 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
   // 5. scripts / config
   //    Areas outside workflows are recorded too — so the log alone shows "were my scripts updated".
   step("copy-scripts", () => copyScripts(tempDir, targetRoot));
+  // Templates and the label list the user changed are put back after the last step that rewrites them
+  const userTemplates = guardUserTemplates(tempDir, targetRoot, { templateVersion, now });
   step("copy-config", () => copyConfigFolder(tempDir, targetRoot));
 
   // 6. util (per type)
@@ -94,6 +97,9 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
   // Status label style — the template source is English, so Korean repos rename back after copying is done.
   step("apply-label-style", () => applyLabelStyle(targetRoot, labelStyle), { labelStyle });
 
+  const keptTemplates = step("keep-user-templates", () => userTemplates.finish());
+  for (const kept of keptTemplates) hooks.trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming });
+
   // 9. Post-install verification — rereads the final result written to disk.
   //    Substitution happens scattered per file and auto tokens depend on resolver results,
   //    so looking at the final content is the only way to see what will actually deploy.
@@ -113,5 +119,5 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
     hooks.trace?.event("verify", "required-key", name, { workflows: users });
   }
 
-  return { workflows: wfCounters, verification };
+  return { workflows: wfCounters, verification, keptTemplates };
 }

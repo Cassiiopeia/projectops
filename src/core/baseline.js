@@ -56,6 +56,8 @@ export function writeBaseline(targetRoot, { templateVersion, installedAt, entrie
     templateVersion: templateVersion || "unknown",
     installedAt: installedAt || "",
     files,
+    // Written by user-templates.js, carried over here
+    ...(previous?.templates && { templates: previous.templates }),
   };
   writeText(join(targetRoot, BASELINE_PATH), JSON.stringify(out, null, 2) + "\n");
   return out;
