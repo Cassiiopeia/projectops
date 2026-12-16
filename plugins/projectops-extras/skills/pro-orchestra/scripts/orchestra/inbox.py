@@ -1,0 +1,45 @@
+"""Every message a worker sends to the lead, kept until a lead says it was handled
+inbox.json in the run folder; lead inbox lists the unhandled ones and lead inbox ack closes them. Printing one does not
+close it: a lead that dies right after lead take loses nothing
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Optional
+
+from . import journal
+from .leases import now_text
+from .refusal import Refusal
+
+INBOX_FILE_NAME = "inbox.json"
+MESSAGE_MAX_CHARACTERS = 4000
+
+
+def path_of(run: Path) -> Path:
+    return Path(run) / INBOX_FILE_NAME
+
+
+def text_refusal(text: str) -> Optional[Refusal]:
+    return journal.text_refusal(text, MESSAGE_MAX_CHARACTERS)
+
+
+def add(run: Path, sender_role: str, kind: str, task_id: Optional[str], text: str) -> str:
+    return journal.append(path_of(run), "m", {"from": sender_role, "kind": kind, "task": task_id, "text": text,
+                                              "handled_at": None})
+
+
+def unhandled(run: Path) -> list:
+    return [entry for entry in journal.entries(path_of(run)) if not entry.get("handled_at")]
+
+
+def acknowledge(run: Path, entry_ids: list) -> list:
+    """The ids that were marked handled now; unknown and already handled ids are left out"""
+    def mark(current: list) -> list:
+        marked = []
+        for entry in current:
+            if entry.get("id") in entry_ids and not entry.get("handled_at"):
+                entry["handled_at"] = now_text()
+                marked.append(entry["id"])
+        return marked
+
+    return journal.change(path_of(run), mark)

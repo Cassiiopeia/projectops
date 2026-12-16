@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from . import caller_identity, ledger, roster, store
+from .leases import minutes_since
 from .defaults import LEAD_ROLE_NAME
 from .refusal import Refusal
 
@@ -34,6 +35,19 @@ def term_of(entry: Optional[dict]) -> int:
         return 0
     term = entry.get("term")
     return term if isinstance(term, int) else FIRST_TERM
+
+
+def is_alive(entry: dict, lease_minutes: float) -> bool:
+    """The holder gave a lead command (or took the seat) within the lease"""
+    idle = minutes_since(entry.get("seen_at") or entry.get("since"))
+    return idle is not None and idle < lease_minutes
+
+
+def mark_seen(run: Path, given_term: Optional[int]) -> None:
+    """The lead renews its lease with every lead command"""
+    entry = holder_entry(run)
+    if entry and (given_term == term_of(entry) or _caller_ids() & _ids_of(entry)):
+        roster.touch_role(run, LEAD_ROLE_NAME)
 
 
 def refusal(run: Path, given_term: Optional[int]) -> Optional[Refusal]:

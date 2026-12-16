@@ -88,6 +88,11 @@ Any session becomes the lead with one command: `lead take` (`--force` when the o
 There is exactly one lead. Each new one raises the term, printed by `init` and `lead take`; an earlier lead is refused and
 gives no more orders. Details: `references/protocol.md` §Lead seat.
 
+While leading, write what only you know as it happens: `lead note --kind decided|promised|watch|waiting --text-file <file>`.
+`lead take` answers with `package` (read it first), tell the user you lead now, then `lead inbox` and `lead inbox ack <id>`
+for each message you handled. Forcing out a lead that was active within its lease needs `--reason` and the user's word;
+make the `stop_call` of the answer.
+
 ## Lead procedure
 
 1. **Setup (once per machine and project).** `setup` detects runtimes and usage-guard profiles and returns only the open
@@ -191,6 +196,8 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Is it time to pass the lead on, refresh, or save and wait | `lead check [--turns N] [--transcript F] [--profile P] [--model M]` |
 | Become the lead (first command of a successor) | `lead take [--agent-id A] [--session S] [--profile P] [--force]` |
 | End a handover pause when `lead check` cannot | `lead resume` |
+| Keep what only the lead knows | `lead note --kind decided\|promised\|watch\|waiting --text-file F` |
+| Messages to the lead not handled yet | `lead inbox`, then `lead inbox ack <id>...` |
 | Write `handoff.md` for a successor now | `handoff` |
 | Figures of a run, or two runs side by side | `metrics [--run R] [--compare R2] [--transcript F]` |
 | End the run: closed time, pointer cleared, figures, next steps | `close [--force] [--transcript F]` |
