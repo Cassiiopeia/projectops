@@ -18,6 +18,11 @@ REFUSAL_NEXT_STEPS = {
     "not_lead": "orchestra_cli.py lead take (only the lead gives this command; --force when the lead is gone and asked for no "
                 "successor). A lead whose session has no id of its own passes --term with the number lead take printed",
     "not_lead_anymore": "stop acting as lead; only when the user asks you to lead again: orchestra_cli.py lead take --force",
+    "lead_alive": "the lead was active a moment ago: tell the user who and since when (details), and only on their word run "
+                  "lead take --force --reason '<why>'",
+    "sensitive_text": "rewrite it without the secret, address or number",
+    "text_too_long": "shorten it (details.max_characters), put the rest in a file and name the path",
+    "bad_note_kind": "use one of the kinds in details.kinds",
     "lead_changed": "another session became the lead first: orchestra_cli.py status shows who; stop, or ask the user",
     "unknown_task": "orchestra_cli.py status",
     "unknown_kind": "use one of the kinds in details.kinds",
@@ -181,7 +186,10 @@ def in_run(args, execute: Callable[[RunContext], dict]) -> dict:
         return execute(located)
     with seat.locked(located.run):
         refused = seat.refusal(located.run, args.term) if gate(args, located.run) else None
-        return refusal_answer(located, refused) if refused else execute(located)
+        if refused:
+            return refusal_answer(located, refused)
+        seat.mark_seen(located.run, args.term)
+        return execute(located)
 
 
 def locate_run(args) -> Union[RunContext, dict]:

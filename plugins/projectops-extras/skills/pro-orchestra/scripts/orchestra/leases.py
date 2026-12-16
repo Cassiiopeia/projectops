@@ -60,6 +60,12 @@ def is_within_minutes(timestamp_text, minutes: float) -> bool:
     return age <= timedelta(minutes=minutes)
 
 
+def minutes_since(timestamp_text) -> Optional[float]:
+    """Minutes between an ISO 8601 time and now; None when it cannot be read"""
+    moment = parse_timestamp(timestamp_text)
+    return None if moment is None else (datetime.now(timezone.utc) - moment).total_seconds() / 60
+
+
 def has_passed(timestamp_text, now: Optional[datetime] = None) -> bool:
     """The time (ISO 8601 with its zone) is now or earlier; anything unreadable has not passed
     now: the clock to compare with (a datetime with its zone); default the real time

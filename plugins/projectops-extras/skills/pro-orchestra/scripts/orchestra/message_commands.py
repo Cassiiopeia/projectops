@@ -42,13 +42,17 @@ def _refused_answer(context: RunContext, refusal: Refusal) -> dict:
 def _ready_answer(context: RunContext, outcome: dict, sender_role: str, receiver_role: str) -> dict:
     kind, task_id = outcome["kind"], outcome["task_id"]
     summary_key = "message.ready" if task_id else "message.ready_without_task"
+    if outcome["is_held"]:
+        summary_key = "message.held"
     answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "kind": kind,
               "task_id": task_id, "sender": sender_role, "receiver": receiver_role,
               "receiver_agent_id": outcome["receiver_agent_id"], "runtime": outcome["runtime"],
               "messages_since_status_change": outcome["messages_since_status_change"], "call": outcome["call"],
               "summary": context.texts.text(summary_key, kind=kind, task_id=task_id, sender=sender_role,
                                             receiver=receiver_role, runtime=outcome["runtime"]),
-              "next": f"make the call (call.tool with call.input); reply rule of {kind}: {messages.REPLY_RULES[kind]}"}
+              "inbox_id": outcome["inbox_id"], "is_held": outcome["is_held"],
+              "next": "nothing: the next lead reads it in its inbox" if outcome["is_held"]
+              else f"make the call (call.tool with call.input); reply rule of {kind}: {messages.REPLY_RULES[kind]}"}
     if outcome["is_runtime_ref_hint_needed"]:
         answer["hint"] = context.texts.text("message.runtime_ref_hint", agent_id=outcome["receiver_agent_id"])
     if outcome["log_problem"]:
