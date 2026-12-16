@@ -68,6 +68,7 @@
     "brief_large": "The brief is {bytes} bytes (over 6 KB): narrow rules with applies_to"
   },
   "message": {
+    "held": "The lead is changing: the message is kept in the inbox of the next lead.",
     "ready": "{kind} for {task_id} ({sender} > {receiver}) is ready: make the call to send it on {runtime}.",
     "ready_without_task": "{kind} ({sender} > {receiver}) is ready: make the call to send it on {runtime}.",
     "runtime_ref_hint": "No runtime id is recorded for {agent_id}, so the call uses the orchestra id. If the runtime knows this agent by another id (the one its own tool returned), put that id in the call; agent register --runtime-ref saves it.",
@@ -82,6 +83,10 @@
     "none_all": "No decisions yet."
   },
   "succession": {
+    "noted": "Note {note_id} kept ({kind}).",
+    "inbox": "{count} unhandled messages.",
+    "inbox_handled": "{count} marked handled.",
+    "stop_message": "Stop now: you are no longer the lead of orchestra run {run_id}, {agent_id} is. Give no more orders. Reason: {reason}",
     "continue": "The lead continues ({mode} mode): {reason}.",
     "handoff": "Pass the lead to {successor} on {model}: {reason}.",
     "refresh": "Refresh the lead on {successor}: {reason}.",
@@ -141,6 +146,10 @@
     }
   },
   "refusal": {
+    "lead_alive": "{lead} still leads (since {since}, last seen {seen_at}). Forcing it out needs --reason.",
+    "sensitive_text": "This text looks like it holds a {kind}; it is not kept.",
+    "text_too_long": "Longer than {max_characters} characters.",
+    "bad_note_kind": "Unknown note kind {kind}; use {kinds}.",
     "unknown_task": "No task {task_id} in this run.",
     "unknown_kind": "Unknown kind '{kind}'. Kinds: {kinds}.",
     "bad_title": "A task needs a title.",
@@ -164,6 +173,9 @@
     "unknown_agent": "No agent or role named {target} in this run.",
     "unknown_parent": "No agent or session {parent} in this run to register under.",
     "session_already_bound": "Session {session_id} already belongs to {agent_id}.",
+    "not_lead": "You are not the lead of this run; {lead} is (since {since}).",
+    "not_lead_anymore": "You are no longer the lead: {lead} is (since {since}). Give no more orders.",
+    "lead_changed": "Another session became the lead first: {lead}.",
     "role_held": "Role {role} is held by {agent_id}; only lead take hands it over.",
     "child_already_registered": "{agent_id} is already registered under {parent}.",
     "parent_cycle": "{agent_id} cannot go under {parent}: it would be its own ancestor.",

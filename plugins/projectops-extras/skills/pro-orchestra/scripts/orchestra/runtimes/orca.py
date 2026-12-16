@@ -41,6 +41,11 @@ SUBJECT_MAX_CHARACTERS = 80
 SPAWN_COMMAND_PATTERN = re.compile(r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*(?:\S*/)?orca\s+(?:orchestration\s+worker-start|agent\s+launch)\b")
 
 
+# orca orchestration send --to <id> and orca terminal send --terminal <handle>, at the start of a command segment
+SEND_COMMAND_PATTERN = re.compile(r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*(?:\S*/)?orca\s+(?:orchestration|terminal)\s+send\b[^;&|\n]*?"
+                                  r"--(?:to|terminal)[= ]['\"]?([\w:.-]+)")
+
+
 # Minutes between the scheduled looks at the usage limit while a lead waits for its window to reset
 RESUME_POLL_MINUTES = 5
 
@@ -152,6 +157,11 @@ class OrcaRuntime:
             return bash_call(command, f"Stop Orca worker {agent_id}")
         # An open tab is the user's: interrupt its turn by message, never close it
         return self.send_call(agent_id, "stop: end the current task now and report what is done")
+
+    def send_target(self, tool_name: str, tool_input: dict) -> Optional[str]:
+        command = tool_input.get("command") if tool_name == "Bash" else None
+        found = SEND_COMMAND_PATTERN.search(command) if isinstance(command, str) else None
+        return found.group(1) if found else None
 
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         command = tool_input.get("command") if isinstance(tool_input, dict) else None

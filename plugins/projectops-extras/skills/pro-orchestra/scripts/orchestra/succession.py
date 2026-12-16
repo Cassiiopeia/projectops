@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence, Union
 
-from . import handover_metrics, handover_rules, lead_state, roster, runtimes, succession_policy as policy, usage
+from . import handover_metrics, handover_rules, lead_state, roster, runtimes, seat, succession_policy as policy, usage
 from .config import Effective
 from .defaults import DEFAULTS, LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -55,11 +55,14 @@ class Check:
 
 @dataclass(frozen=True)
 class Takeover:
-    """lead take: the new lead's roster entry, the lead it replaced (None for the first lead or the same agent), the handoff"""
+    """lead take: the new lead's roster entry, the lead it replaced (None for the first lead or the same agent), the handoff,
+    and the term the new lead holds
+    """
     lead: roster.AgentRef
     previous_lead: Optional[roster.AgentRef]
     handoff_text: str
     handoff_path: Path
+    term: int
 
 
 @dataclass(frozen=True)
@@ -273,12 +276,32 @@ def session_runtime() -> Optional[runtimes.Runtime]:
 # Lead take
 
 def take(run: Path, agent_id: str, runtime: Optional[str], profile: Optional[str], session_id: Optional[str],
-         is_forced: bool = False) -> Union[Takeover, Refusal]:
+         is_forced: bool = False, reason: Optional[str] = None,
+         lease_minutes: float = DEFAULTS["lease_minutes"]) -> Union[Takeover, Refusal]:
     """The caller becomes the lead (the previous lead moves to the role's history) > the pause ends > handoff.md is rewritten and read
     Only the successor a handover names may take it (not_successor); is_forced skips that check. The rewrite makes the file current
     (the ledger may have moved since the old lead saved it); a runtime or profile left out keeps what the roster knows for that agent
+    Forcing out a lead seen within its lease needs a reason (lead_alive), which is kept in the roster
+    Runs under the seat lock; lead_changed when another session became the lead while this one waited for it
     """
     run = Path(run)
+    term_seen = seat.term_of(seat.holder_entry(run))
+    with seat.locked(run):
+        if seat.term_of(seat.holder_entry(run)) != term_seen:
+            return Refusal("lead_changed", {"lead": seat.holder_entry(run)["agent_id"]})
+        holder = seat.holder_entry(run)
+        is_displacing = bool(holder) and agent_id not in (holder["agent_id"], holder.get("session_id"))
+        if is_forced and is_displacing and not reason and seat.is_alive(holder, lease_minutes):
+            return Refusal("lead_alive", {"lead": holder["agent_id"], "since": holder.get("since"),
+                                          "seen_at": holder.get("seen_at") or holder.get("since")})
+        taken = _take_seat(run, agent_id, runtime, profile, session_id, is_forced)
+        if reason and is_displacing and not isinstance(taken, Refusal):
+            roster.note_replacement(run, LEAD_ROLE_NAME, reason)
+        return taken
+
+
+def _take_seat(run: Path, agent_id: str, runtime: Optional[str], profile: Optional[str], session_id: Optional[str],
+               is_forced: bool) -> Union[Takeover, Refusal]:
     known = roster.agent_by_id(run, agent_id) if isinstance(agent_id, str) else None
     caller_profile = profile or (known.profile if known else None)
     refusal = None if is_forced else handover_rules.takeover_refusal(run, agent_id, caller_profile)
@@ -291,7 +314,8 @@ def take(run: Path, agent_id: str, runtime: Optional[str], profile: Optional[str
     lead_state.clear_state(run)
     is_replacement = previous is not None and previous.agent_id != agent_id
     handoff_path = write_handoff(run)
-    return Takeover(outcome, previous if is_replacement else None, handoff_path.read_text(encoding="utf-8"), handoff_path)
+    return Takeover(outcome, previous if is_replacement else None, handoff_path.read_text(encoding="utf-8"), handoff_path,
+                    seat.term_of(seat.holder_entry(run)))
 
 
 def resume(run: Path, caller_id: Optional[str]) -> Union[Optional[dict], Refusal]:

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from . import decisions, ledger, machines, roster, runtimes, store
+from . import decisions, inbox, lead_state, ledger, machines, roster, runtimes, store
 from .brief import one_line
 from .defaults import DEFAULTS, LEAD_ROLE_NAME
 from .leases import now_text
@@ -71,9 +71,13 @@ def prepare(run: Path, sender_role: str, receiver_role: str, kind: Optional[str]
     """Check a message > count and log it > the runtime's send call
     Answer: call, kind, task_id, receiver_agent_id, runtime, the two runtime_ref flags, messages_since_status_change, log_problem
     A refusal sends and counts nothing, except loop_guard, which opens a decision
+    A message to the lead is kept in the inbox; while the lead changes there is no call (is_held), the next lead reads it
     """
     run = Path(run)
     refusal = _request_refusal(sender_role, receiver_role, kind, task_id, text)
+    is_to_lead = receiver_role == LEAD_ROLE_NAME
+    if refusal is None and is_to_lead:
+        refusal = inbox.text_refusal(text)
     if refusal:
         return refusal
     message = _Message(sender_role, receiver_role, kind, task_id, text)
@@ -97,7 +101,11 @@ def prepare(run: Path, sender_role: str, receiver_role: str, kind: Optional[str]
     if isinstance(admitted, Refusal):
         return admitted
     target = receiver.runtime_ref or receiver.agent_id
-    return {"call": runtime.send_call(target, _with_header(message), **call_arguments), "kind": kind, "task_id": task_id,
+    inbox_id = inbox.add(run, sender_role, kind, task_id, text) if is_to_lead else None
+    state = lead_state.read_state(run) if is_to_lead else None
+    is_held = bool(state) and state["state"] == lead_state.STATE_AWAITING_LEAD
+    call = None if is_held else runtime.send_call(target, _with_header(message), **call_arguments)
+    return {"call": call, "inbox_id": inbox_id, "is_held": is_held, "kind": kind, "task_id": task_id,
             "receiver_agent_id": receiver.agent_id, "runtime": runtime.name,
             "is_runtime_ref_used": bool(receiver.runtime_ref),
             "is_runtime_ref_hint_needed": not receiver.runtime_ref and not runtime.is_agent_id_runtime_ref,

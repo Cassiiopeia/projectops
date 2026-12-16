@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import caller_run, git_source, group_commands, groups, ledger, replies, reply_dispatch, roster, runtimes
+from . import caller_run, git_source, group_commands, groups, ledger, replies, reply_dispatch, roster, runtimes, seat
 from .leases import lease_end_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
@@ -244,7 +244,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     add.add_argument("--depends-on", action="append", help="task id that must be verified first, g1 (the group passed) "
                                                              "or g1:finished (every machine answered); repeat for several")
     group_commands.add_work_options(add)
-    add.set_defaults(handler=cmd_add)
+    add.set_defaults(handler=cmd_add, lead_only=seat.always)
 
     claim = commands_parser.add_parser("claim", parents=[common, run_option], help="take a task as a worker")
     claim.add_argument("task_id")
@@ -277,7 +277,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
 
     verify = commands_parser.add_parser("verify", parents=[common, run_option], help="accept a reported task (lead)")
     verify.add_argument("task_id")
-    verify.set_defaults(handler=cmd_verify)
+    verify.set_defaults(handler=cmd_verify, lead_only=seat.always)
 
     fail = commands_parser.add_parser("fail", parents=[common, run_option, agent_option],
                                       help="record a failed attempt and get the retry advice")
@@ -285,4 +285,4 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     reason_source = fail.add_mutually_exclusive_group(required=True)
     reason_source.add_argument("--reason", help="why the attempt failed (shell characters in it run: prefer --reason-file)")
     reason_source.add_argument("--reason-file", help="file holding the reason text")
-    fail.set_defaults(handler=cmd_fail)
+    fail.set_defaults(handler=cmd_fail, lead_only=seat.unless_task_worker)

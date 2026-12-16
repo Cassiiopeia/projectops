@@ -14,7 +14,7 @@
         ]
       },
       {
-        "matcher": "Agent|mcp__paseo__create_agent|Bash",
+        "matcher": "Agent|mcp__paseo__create_agent|mcp__paseo__send_agent_prompt|Bash",
         "hooks": [
           {
             "type": "command",

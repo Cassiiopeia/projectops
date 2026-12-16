@@ -4,6 +4,7 @@ The account is a Paseo provider (claude-b, ...) that usage-guard maps from the p
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Optional, Union
 
@@ -22,6 +23,9 @@ TITLE_MAX_CHARACTERS = 60
 # Paseo sets this in every agent session it starts
 AGENT_ID_ENV = "PASEO_AGENT_ID"
 CREATE_TOOL_NAME = f"{TOOL_NAME_PREFIX}create_agent"
+SEND_TOOL_NAME = f"{TOOL_NAME_PREFIX}send_agent_prompt"
+# paseo send <id> at the start of a command segment, options may come first
+SEND_COMMAND_PATTERN = re.compile(r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*(?:\S*/)?paseo\s+send\s+(?:--?[\w-]+(?:[= ](?!-)\S+)?\s+)*?['\"]?([a-zA-Z0-9][\w-]{5,})")
 # Paseo mode id that never asks, per provider of the worker's model
 BYPASS_MODE_BY_PROVIDER = {"claude": "bypassPermissions", "codex": "full-access"}
 INSTALL_URL = "https://paseo.sh"
@@ -111,6 +115,14 @@ class PaseoRuntime:
                              _on({"agentId": agent_id, "prompt": REMOTE_STOP_TEXT, "activeTurnBehavior": "interrupt"}, machine_ref),
                              note="this asks the worker to stop; it is not a kill")
         return tool_call(f"{TOOL_NAME_PREFIX}cancel_agent", {"agentId": agent_id})
+
+    def send_target(self, tool_name: str, tool_input: dict) -> Optional[str]:
+        if tool_name == SEND_TOOL_NAME:
+            target = tool_input.get("agentId")
+            return target if isinstance(target, str) else None
+        command = tool_input.get("command") if tool_name == "Bash" else None
+        found = SEND_COMMAND_PATTERN.search(command) if isinstance(command, str) else None
+        return found.group(1) if found else None
 
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         return tool_name == CREATE_TOOL_NAME

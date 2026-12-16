@@ -4,7 +4,7 @@ Runs against the current run (or --run); decisions.py keeps decisions.json and r
 from __future__ import annotations
 
 import argparse
-from . import decisions, ledger
+from . import decisions, ledger, seat
 from .brief import one_line
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
@@ -93,7 +93,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     answer = decide_commands.add_parser("answer", parents=[common, run_option], help="record the user's answer")
     answer.add_argument("decision_id", help="decision id, e.g. d1")
     add_text_source(answer, "text", "the answer", is_required=True)
-    answer.set_defaults(handler=cmd_decide_answer)
+    answer.set_defaults(handler=cmd_decide_answer, lead_only=seat.always)
 
     list_parser = decide_commands.add_parser("list", parents=[common, run_option],
                                              help="open decisions (all of them with --all)")

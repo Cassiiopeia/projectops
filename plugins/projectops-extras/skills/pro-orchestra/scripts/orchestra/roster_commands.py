@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import leases, roster, runtimes
+from . import leases, roster, runtimes, seat
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
 
@@ -89,4 +89,4 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     register_child.add_argument("--session", dest="session_id", help="its session id, when it has its own")
     register_child.add_argument("--lease-minutes", type=float,
                                 help="how long the lease holds (default: the lease_minutes setting)")
-    register_child.set_defaults(handler=cmd_agent_register)
+    register_child.set_defaults(handler=cmd_agent_register, lead_only=seat.unless_own_child)

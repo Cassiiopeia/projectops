@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Union
 
-from . import ledger, metrics, metrics_tables, roster, store
+from . import ledger, metrics, metrics_tables, roster, seat, store
 from .leases import now_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
@@ -126,4 +126,4 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     close.add_argument("--force", dest="is_forced", action="store_true",
                        help="close although tasks are still claimed or running (they stay as they are)")
     close.add_argument("--transcript", help="the lead's transcript for the figures (default: the one recorded for the lead)")
-    close.set_defaults(handler=cmd_close)
+    close.set_defaults(handler=cmd_close, lead_only=seat.always)

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import ledger, observations, orphans, reaper
+from . import ledger, observations, orphans, reaper, seat
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 from .text_input import add_text_source, text_or_file
@@ -98,4 +98,4 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     add_text_source(reap, "observed", 'what the status calls answered, JSON {"<agent id>": "alive" | "gone" | "unreachable"}', is_required=False)
     reap.add_argument("--lease-minutes", type=float,
                       help="new lease of an agent found alive (default: the lease_minutes setting)")
-    reap.set_defaults(handler=cmd_reap)
+    reap.set_defaults(handler=cmd_reap, lead_only=seat.when_reaper_acts)

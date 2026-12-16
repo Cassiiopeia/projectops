@@ -25,7 +25,7 @@ BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warn
               "profile", "model", "gates", "rules", "repository_rules", "brief_bytes", "moved", "replaced_ids", "can_dispatch", "runtime", "agent_id", "call", "brief_path", "decision_id",
               "kind", "sender", "receiver", "receiver_agent_id", "messages_since_status_change", "reason", "trigger",
               "successor", "successor_agent_name", "message", "wait_command", "resume_command", "handoff_path", "handoff", "old_lead_message",
-              "is_downgrade", "phase", "counts", "compare_run_id", "is_applied", "written", "answers",
+              "is_downgrade", "term", "package", "stop_call", "note_id", "inbox_id", "is_held", "messages", "phase", "counts", "compare_run_id", "is_applied", "written", "answers",
               "project_layer_missing", "recommended_project", "transcript", "closed_at", "is_forced", "worktrees",
               "previous_run_id", "step", "is_done", "calls", "connect", "missing", "machine", "problem",
               "group", "commit", "state", "is_finished", "is_passed", "missing_platforms", "outcome", "table_markdown")

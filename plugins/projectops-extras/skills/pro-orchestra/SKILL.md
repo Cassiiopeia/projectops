@@ -82,6 +82,17 @@ A worker on another machine follows the same setting: `dispatch` puts the never-
 projectops: they answer with a JSON block that you record. **Read `references/machines.md` before the first of these commands.**
 Today Paseo reaches other machines; Orca's remote servers are not used.
 
+## Take over
+
+Any session becomes the lead with one command: `lead take` (`--force` when the old lead is gone and asked for no successor).
+There is exactly one lead. Each new one raises the term, printed by `init` and `lead take`; an earlier lead is refused and
+gives no more orders. Details: `references/protocol.md` §Lead seat.
+
+While leading, write what only you know as it happens: `lead note --kind decided|promised|watch|waiting --text-file <file>`.
+`lead take` answers with `package` (read it first), tell the user you lead now, then `lead inbox` and `lead inbox ack <id>`
+for each message you handled. Forcing out a lead that was active within its lease needs `--reason` and the user's word;
+make the `stop_call` of the answer.
+
 ## Lead procedure
 
 1. **Setup (once per machine and project).** `setup` detects runtimes and usage-guard profiles and returns only the open
@@ -185,6 +196,8 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Is it time to pass the lead on, refresh, or save and wait | `lead check [--turns N] [--transcript F] [--profile P] [--model M]` |
 | Become the lead (first command of a successor) | `lead take [--agent-id A] [--session S] [--profile P] [--force]` |
 | End a handover pause when `lead check` cannot | `lead resume` |
+| Keep what only the lead knows | `lead note --kind decided\|promised\|watch\|waiting --text-file F` |
+| Messages to the lead not handled yet | `lead inbox`, then `lead inbox ack <id>...` |
 | Write `handoff.md` for a successor now | `handoff` |
 | Figures of a run, or two runs side by side | `metrics [--run R] [--compare R2] [--transcript F]` |
 | End the run: closed time, pointer cleared, figures, next steps | `close [--force] [--transcript F]` |
@@ -210,7 +223,10 @@ The table lists the main commands and flags; run `<command> --help` for all flag
   once Codex trusts the projectops-extras hooks (`/hooks` in Codex); a Codex sub-agent is not recorded as a child.
 - omp: it does not read `hooks.json`; it loads `hooks/pre/orchestra_lineage.ts`, which feeds omp's bash calls to the same
   hook with `$PI_SESSION_ID` as the session id. omp sub-agents are not recorded as children.
-- `lead take` checks and writes in two steps, not atomically: two sessions taking at the same moment can both succeed.
+- `lead take --force` from two sessions one after the other succeeds twice: the later one leads and the earlier one is refused
+  at its next command. Two that arrive at the same instant: one wins (`lead_changed`).
+- A replaced lead is stopped by the CLI and by the hook. In a runtime without the hook (or a session the roster cannot
+  recognise) its direct runtime calls to workers are not blocked.
 - Orca: open tabs are found from the `orca agent list` / `terminal list` JSON; if Orca changes that shape, none are found
   and dispatch starts new tabs instead. A new tab's account switch is host-wide; remote Orca servers (`worker-start --on`) are not used.
 - Another machine's usage limits cannot be read from here, and stopping a worker there is a request, not a kill.
