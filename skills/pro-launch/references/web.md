@@ -36,7 +36,7 @@ Talk to the user in the user's language (or the configured `language` preference
 
 ### Credentials — take them and enter them if the user wants
 
-`web open` / `goto` / `download` drive projectops' own browser, never Ego Lite: when Ego Lite is installed the `web open` reply says so (`ego_lite`), and work meant for it goes through the `ego-browser` command.
+**`--engine ego`** (`web open` · `goto` · `text` · `download` · `close`) drives Ego Lite instead of projectops' own browser; nothing switches to it by itself and nothing is remembered. Ego Lite holds the person's own logins: **ask the user first**, then pass `--confirm-own-logins` once per repo and session (else `own_logins_unconfirmed`). `--readonly` is **not enforced** there (the reply says so); `download` takes `--selector` (CSS or `text=Label`) and needs `--confirm-mutating` for a mutating-looking target. `--profile`, `--need`, `--headed`, tabs, frames and `--ref` are refused (`engine_unsupported`). Finish with `web close --engine ego`; everything else in Ego Lite goes through the `ego-browser` command.
 
 For a web sign-in, call `web signin --cred <name>` first: it picks the engine (Ego Lite when available, else the steps below) — see `web-sign-in.md` "Ego Lite engine".
 

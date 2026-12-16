@@ -48,6 +48,13 @@ def _target_timeout(p) -> None:
                    help="Wait limit (seconds). Default: 4 s for the target element, 10 s for the result after the press (--expect-*, downloads). If given, both use this value")
 
 
+def _engine(p) -> None:
+    p.add_argument("--engine", choices=("ego",), default=None,
+                   help="ego: drive Ego Lite, which holds the person's own logins (ask the user first). Default: projectops' own browser")
+    p.add_argument("--confirm-own-logins", dest="confirm_own_logins", action="store_true",
+                   help="--engine ego: the user agreed to open pages with their own logins (needed once per repo and session)")
+
+
 def _frame(p) -> None:
     # Login forms inside cross-origin iframes etc. — top-document selectors can't see inside
     p.add_argument("--frame", default=None,
@@ -85,7 +92,7 @@ SHARED_OPTIONS = {
     # --timeout for actions on elements (click, type, check, select, hover, press, download).
     # Same flag as timeout, so an action lists only one of the two. Must come after timeout above so undeclared actions keep the default of 10
     "target_timeout": _target_timeout,
-    "frame": _frame,
+    "engine": _engine, "frame": _frame,
     "clear": _clear,
     "out": _out,
     "confirm_mutating": _confirm_mutating,

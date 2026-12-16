@@ -67,6 +67,6 @@ def execute(page, args, state: dict) -> dict:
     return _web_text(page, args)
 
 
-ACTION = Action(name="text", run=execute, configure=configure, options=("selector", "timeout", "frame"),
+ACTION = Action(name="text", run=execute, configure=configure, options=("selector", "timeout", "frame", "engine"),
                 help="Read the visible text — cheaper than a screenshot",
                 example='web text --grep "error" --around 2')

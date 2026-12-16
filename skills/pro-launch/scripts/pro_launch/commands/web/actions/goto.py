@@ -25,5 +25,5 @@ def execute(page, args, state: dict) -> dict:
     return payload
 
 
-ACTION = Action(name="goto", run=execute, options=("url", "timeout"), positional="url",
+ACTION = Action(name="goto", run=execute, options=("url", "timeout", "engine"), positional="url",
                 help="Navigate to a URL", example="web goto http://localhost:3000/items  (same as --url)")

@@ -48,7 +48,7 @@ def ego_lite_note() -> dict:
     """Field saying Ego Lite is installed but not what web open drives. Empty without it (no probe: that can open a window)"""
     if not ego_engine.find_ego_browser_command():
         return {}
-    return {"ego_lite": "Installed. web open drives its own browser; to work in Ego Lite use the ego-browser command (skill ego-browser)"}
+    return {"ego_lite": "Installed. web open drives its own browser; --engine ego drives Ego Lite with the person's own logins"}
 
 
 def goto_failure(error: Exception, url: str | None, state: dict, page) -> dict:
@@ -76,5 +76,10 @@ def goto_failure(error: Exception, url: str | None, state: dict, page) -> dict:
                 "hint": f"{len(rules)} response override rule(s) are active ({matches}); a delay holds every matching "
                         "request, for every session sharing this profile",
                 "next": "web route --clear  # then run the failed command again"})
-    failure.update(ego_lite_note())
+    note = ego_lite_note()
+    if note and url:
+        failure["next"] = (f"{failure['next']}. " if failure.get("next") else "") + (
+            "Another way is Ego Lite, but ask the user first: this opens the page with their own logins in Ego Lite. "
+            f'Only after a yes: web open --url "{url}" --engine ego --confirm-own-logins')
+    failure.update(note)
     return failure
