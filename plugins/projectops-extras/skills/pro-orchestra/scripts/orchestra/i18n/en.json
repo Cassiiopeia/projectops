@@ -351,5 +351,10 @@
     "restore_report": "Damaged: {files}. Nothing was changed.",
     "restored": "Restored from the copy: {files}. The damaged file is kept beside it.",
     "no_copy": "Damaged and no usable copy: {files}."
+  },
+  "stop": {
+    "done": "Stopped: {count}. Still running: {running}. Not verifiable: {unknown}.",
+    "resumed": "The stop flag is down.",
+    "bad_target": "No such task or agent to stop in this run."
   }
 }

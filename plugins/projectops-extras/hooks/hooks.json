@@ -14,7 +14,7 @@
         ]
       },
       {
-        "matcher": "Agent|mcp__paseo__create_agent|mcp__paseo__send_agent_prompt|Bash|TaskOutput|mcp__paseo__wait_for_agent",
+        "matcher": "Agent|mcp__paseo__create_agent|mcp__paseo__send_agent_prompt|Bash|TaskOutput|mcp__paseo__wait_for_agent|Edit|Write|NotebookEdit",
         "hooks": [
           {
             "type": "command",

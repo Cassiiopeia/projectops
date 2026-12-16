@@ -202,3 +202,16 @@ The precheck is one command line run by Orca's shell: a Python path with spaces 
 
 `lead resume` ends the pause (the lead any time, anyone after the recorded wait time). `lead take --force` takes over when
 the lead is gone.
+
+## Stop
+
+`stop <task>` / `stop --agent <id>` / `stop --all` reaches the worker, the agents the roster or Paseo shows under it,
+and their jobs. Order: flag (the hook lets a stopped agent only save and report) > sessions ended deepest first (Paseo:
+`stop` then `archive`; Orca: `worker-stop` for a supervised worker, a terminal tab is never closed) > `git status` and
+unpushed commits written down, nothing committed > recorded job groups and processes whose environment names a stopped
+agent > check. `still_running` and `unknown` are never reported as stopped. `resume` lowers the flag; a `send` brings an
+archived Paseo worker back in the same conversation.
+
+Limits: an in-process sub-agent cannot be ended alone, only its session; without the hook the flag is cooperative;
+a `nohup` process of an OS binary (`sh`, `sleep`) hides its environment on macOS and is not found; Orca sessions are not
+listed, so their git state is not read and they stay `unknown`.

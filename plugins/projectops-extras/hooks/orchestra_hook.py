@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 import uuid
@@ -37,6 +38,8 @@ LABEL_MAX_CHARACTERS = 120
 SKILL_SCRIPTS_FOLDER = ("skills", "pro-orchestra", "scripts")
 SKILL_PACKAGE_NAME = "orchestra"
 TOOL_COPY_FOLDER_NAME = "pro-orchestra"
+# What a stopped worker may still run: one orchestra report or fail, or one git command that only saves
+SAVE_OR_REPORT_PATTERN = re.compile(r"^[^;&|\n`$]*(?:orchestra(?:_cli\.py)?['\"]?\s+(?:report|fail)\b|git\s+(?:status|diff|add|commit)\b)[^;&|\n`$]*$")
 
 
 def main(stdin_text: str) -> int:
@@ -73,7 +76,9 @@ def build_response(payload: dict) -> dict | None:
     is_background_job = tool_name == BASH_TOOL and tool_input.get("run_in_background") is True
     # Cheap text check first: only a command that could keep a lead busy needs the run looked up
     may_keep_busy = wait_guard.may_block(tool_name, tool_input)
-    if not (is_session_spawn or send_target or is_background_job or may_keep_busy or tool_name == AGENT_TOOL):
+    has_stop_flag = has_any_stop_flag()
+    if not (has_stop_flag or is_session_spawn or send_target or is_background_job or may_keep_busy
+            or tool_name == AGENT_TOOL):
         return None
 
     # Current run of this project binding the session, else another project's current run that binds it
@@ -87,6 +92,11 @@ def build_response(payload: dict) -> dict | None:
     # started with --agent may carry it)
     subagent_id = text_field(payload, "agent_id")
     is_worker = caller.role != LEAD_ROLE_NAME or bool(subagent_id)
+    if has_stop_flag:
+        stopped = deny_stopped(run, caller.agent_id, is_worker, is_session_spawn or tool_name == AGENT_TOOL,
+                               tool_name, tool_input)
+        if stopped:
+            return stopped
     if may_keep_busy and not subagent_id:
         busy = deny_busy_lead(project_info, run, {session_id, caller.agent_id}, tool_name, tool_input)
         if busy:
@@ -216,6 +226,31 @@ def project_info_of(project_key: str, run: Path, fallback):
     detected = project.detect(recorded_root) if recorded_root else None
     return project.ProjectInfo(key=project_key, root=detected.root if detected else fallback.root,
                                version_yml=detected.version_yml if detected else None)
+
+
+def deny_stopped(run: Path, agent_id: str, is_worker: bool, is_new_agent: bool, tool_name: str,
+                 tool_input: dict) -> dict | None:
+    """A stopped agent does nothing more but save and report; in a stopped run nobody starts an agent
+    Cooperative in a runtime without this hook
+    """
+    from orchestra import stops
+
+    if stops.read(run)["run"] and is_new_agent:
+        return deny("this run is stopped: no new agents until orchestra_cli.py resume --all")
+    if not is_worker or not stops.is_stopped(run, agent_id=agent_id):
+        return None
+    command = str(tool_input.get("command") or "") if tool_name == BASH_TOOL else ""
+    if SAVE_OR_REPORT_PATTERN.match(command):
+        return None
+    return deny("the lead stopped this work: start nothing and change nothing; report what you have, then end your turn")
+
+
+def has_any_stop_flag() -> bool:
+    """Cheap look before the run is bound: any stop.json under the orchestra work folder"""
+    from orchestra import store
+
+    base = store.work_dir(store.SKILL_FOLDER_NAME, should_migrate=False)
+    return any(base.glob(f"*/{store.RUNS_FOLDER_NAME}/*/stop.json"))
 
 
 def deny_former_lead(run: Path, caller_ids: set, target: str | None) -> dict | None:
