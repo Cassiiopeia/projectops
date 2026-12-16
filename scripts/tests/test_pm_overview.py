@@ -93,6 +93,7 @@ def _run_command(command, monkeypatch, capsys, snapshot, **overrides):
 def test_gaps_command_records_a_recurring_gap_and_shows_it_only_after_two_days(monkeypatch, capsys, tmp_path):
     monkeypatch.setenv("PROJECTOPS_HOME", str(tmp_path))
     snapshot = _snapshot(changed=[_issue(1, "closed", ["status: done"], "completed", 1, closed="2026-12-15T09:00:00Z")], comments={1: ["done."]})
+    monkeypatch.setattr(memory_store.memory, "today", lambda value=None: value or "2026-12-15")
     first = _run_command(commands.cmd_gaps, monkeypatch, capsys, snapshot)
     assert first["repos"][0]["missing_evidence"][0]["number"] == 1 and "memory" not in first and "learn_hint" not in first
     monkeypatch.setattr(memory_store.memory, "today", lambda value=None: value or "2026-12-16")
