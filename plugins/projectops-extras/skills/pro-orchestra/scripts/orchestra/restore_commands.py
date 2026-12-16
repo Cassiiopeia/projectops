@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from . import project, seat, store
+from . import project, run_lookup, seat, store
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 
 # Ids a record carries: compared as text, the damaged file cannot be parsed
@@ -32,9 +32,12 @@ def cmd_restore(args) -> dict:
                         report["kept_as"] = _restore(context.run / report["file"])
         return _answer(context, files, args.is_confirmed)
 
-    # The usual choice of run reads the roster, which may be the damaged file: take the current pointer itself
+    # A run with a damaged run.json is left out of the open runs: it is the one restore is for
     if args.run is None:
-        args.run = store.current_run_id(project.detect(Path.cwd()).key)
+        damaged = [record for record in run_lookup.runs_of(project.detect(Path.cwd()).key)
+                   if record.state == run_lookup.STATE_DAMAGED]
+        if len(damaged) == 1:
+            args.run = damaged[0].run_id
     return in_run(args, execute)
 
 

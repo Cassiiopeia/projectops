@@ -261,7 +261,12 @@
     "unknown_profile": "assign names a profile usage-guard does not know: {profiles}. Known: {known}.",
     "bad_assign": "The assign settings cannot be used: {problems}.",
     "assign_wait": "No entry of assign '{entry}' has room: {skipped}. Earliest reset in {resets_in_minutes} minutes. Nothing is scheduled.",
-    "assign_ask": "No entry of assign '{entry}' has room: {skipped}. The user decides."
+    "assign_ask": "No entry of assign '{entry}' has room: {skipped}. The user decides.",
+    "bad_lock_name": "{name} is not a usable lock name.",
+    "lock_held": "{name} is held by {holder_run} ({holder_agent}) since {since}.",
+    "lock_stale": "The lease of {name} ran out; {holder_run} ({holder_agent}) still has it until seen gone or idle.",
+    "lock_needs_agent": "Who takes the lock is unknown.",
+    "lock_not_yours": "{name} belongs to {holder_run} ({holder_agent})."
   },
   "close": {
     "closed": "Run {run_id} closed at {closed_at}.",
@@ -352,5 +357,18 @@
     "restore_report": "Damaged: {files}. Nothing was changed.",
     "restored": "Restored from the copy: {files}. The damaged file is kept beside it.",
     "no_copy": "Damaged and no usable copy: {files}."
+  },
+  "lock": {
+    "taken": "{name} is yours until {until}.",
+    "released": "{name} is free again.",
+    "was_free": "{name} was not held.",
+    "row": "{name}: {run}, {agent}, until {until}",
+    "stale_mark": "stale",
+    "none": "No lock is held on this computer."
+  },
+  "stop": {
+    "done": "Stopped: {count}. Still running: {running}. Not verifiable: {unknown}.",
+    "resumed": "The stop flag is down.",
+    "bad_target": "No such task or agent to stop in this run."
   }
 }

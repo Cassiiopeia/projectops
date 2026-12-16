@@ -159,6 +159,28 @@ class PaseoRuntime:
         return {row.get("id"): row.get("status") in ALIVE_STATUSES or bool((row.get("backgroundWork") or {}).get("count"))
                 for row in rows if isinstance(row, dict)}
 
+    def session_rows(self) -> Optional[dict]:
+        cli = paseo_hosts.cli_path()
+        rows = _cli_answer([cli, "ls", "--all", "--global", "--json"]) if cli else None
+        if not isinstance(rows, list):
+            return None
+        return {row.get("id"): {"folder": os.path.expanduser(row.get("cwd") or ""),
+                                "parent": (row.get("labels") or {}).get("paseo.parent-agent-id"),
+                                "is_working": row.get("status") in ALIVE_STATUSES}
+                for row in rows if isinstance(row, dict)}
+
+    def end_session(self, agent_id: str) -> bool:
+        """stop, then archive: stop alone leaves background and sub-agent commands running; a send brings it back"""
+        cli = paseo_hosts.cli_path()
+        if not cli:
+            return False
+        for words in (["stop", agent_id], ["archive", agent_id, "--force"]):
+            try:
+                completed = subprocess.run([cli, *words], capture_output=True, timeout=START_TIMEOUT_SECONDS, check=False)
+            except (OSError, subprocess.SubprocessError):
+                return False
+        return completed.returncode == 0
+
     def is_running(self, agent_id: str) -> Optional[bool]:
         """A turn or background work runs now (live_states counts an idle agent as alive); None when it cannot be asked"""
         cli = paseo_hosts.cli_path()

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from . import decisions, inbox, lead_state, ledger, machines, roster, runtimes, store
+from . import decisions, inbox, lead_state, ledger, machines, roster, runtimes, stops, store
 from .brief import one_line
 from .defaults import DEFAULTS, LEAD_ROLE_NAME
 from .leases import now_text
@@ -103,7 +103,9 @@ def prepare(run: Path, sender_role: str, receiver_role: str, kind: Optional[str]
     target = receiver.runtime_ref or receiver.agent_id
     inbox_id = inbox.add(run, sender_role, kind, task_id, text) if is_to_lead else None
     state = lead_state.read_state(run) if is_to_lead else None
-    is_held = bool(state) and state["state"] == lead_state.STATE_AWAITING_LEAD
+    # Held, not lost: nothing is delivered while the lead changes, and nothing wakes a stopped agent
+    is_held = bool(state) and state["state"] == lead_state.STATE_AWAITING_LEAD or (
+        stops.is_stopped(run, task_id=task_id, agent_id=receiver.agent_id) and not is_to_lead)
     call = None if is_held else runtime.send_call(target, _with_header(message), **call_arguments)
     return {"call": call, "inbox_id": inbox_id, "is_held": is_held, "kind": kind, "task_id": task_id,
             "receiver_agent_id": receiver.agent_id, "runtime": runtime.name,
