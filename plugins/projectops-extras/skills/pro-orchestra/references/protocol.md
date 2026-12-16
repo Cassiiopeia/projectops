@@ -48,15 +48,17 @@ message, counts it, logs one line (first 200 characters) and returns the runtime
 ## Worker preamble
 
 `dispatch` writes the brief to the OS temp folder and passes it as the worker's prompt. The preamble is 15 lines (the cap is
-15); `ORCH` is the quoted Python and `orchestra_cli.py` path, `<…>` is filled by dispatch, and every value is shell-quoted
+15); `ORCH` is the Python path plus the fixed entry `projectops_cli.py orchestra` (a checkout: the
+`orchestra_cli.py` path), a worker with its own session is found by it after `claim` (sub-agents keep `--run` and `--agent-id`
+on every line), `<…>` is filled by dispatch, and every value is shell-quoted
 (role names are letters, digits, `-` and `_` only):
 
 ```text
-Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root> (a worktree of it is fine). ORCH below stands for: <python> <orchestra_cli.py>
+Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root> (a worktree of it is fine). ORCH below stands for: <python> <entry> orchestra No session id? Add --run <run> --agent-id "$PASEO_AGENT_ID" to the later commands.
 1. First command, before anything else: ORCH claim <task> --run <run> --role <role> --agent-id "$PASEO_AGENT_ID" --session "${CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}" --runtime <runtime> --profile <profile> --model <model>
-2. At every step: ORCH heartbeat <task> --run <run> --agent-id "$PASEO_AGENT_ID" (renews your lease).
-3. When done, write the summary (up to 10 lines) to a file and run: ORCH report <task> --run <run> --agent-id "$PASEO_AGENT_ID" --summary-file <file> --path <result file>
-4. If you cannot finish, write the reason to a file and run: ORCH fail <task> --run <run> --agent-id "$PASEO_AGENT_ID" --reason-file <file>
+2. At every step: ORCH heartbeat <task> (renews your lease).
+3. When done, write the summary (up to 10 lines) to a file and run: ORCH report <task> --summary-file <file> --path <result file>
+4. If you cannot finish, write the reason to a file and run: ORCH fail <task> --reason-file <file>
 5. Your reply is up to 10 lines plus file paths; anything larger goes into a file, never into the reply.
 6. Touch only the task's scope: <scope>. Start no separate agent session; in-process sub-agents are fine.
 7. Devices (emulator, simulator, browser) only through pro-launch leases.
@@ -64,7 +66,7 @@ Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root
 9. A job with several items or over about 10 minutes: save each item's result under checkpoints/<task>/ as you go, and resume from the last saved item if you are restarted.
 10. Messages go only to the lead, through ORCH send ... (kinds and reply rules as above).
 11. Never send an acknowledgement ("got it"). A question for the user goes to the lead (--kind question), who records it with decide add; never edit run files by hand.
-12. If you work in a worktree, record it right after claiming: ORCH agent register --run <run> --parent <lead agent id> --id "$PASEO_AGENT_ID" --kind session --worktree <path>
+12. If you work in a worktree, record it right after claiming: ORCH agent register --parent <lead agent id> --id "$PASEO_AGENT_ID" --kind session --worktree <path>
 13. No permission prompt may stop you, so hold these yourself: no force push, reset --hard, checkout . or git clean; delete only what your task created; never print or send secrets or personal data; publish, message, release or buy nothing the order does not ask for; never close a browser or process you did not start; when unsure, report and stop.
 14. An OS dialog, permission prompt or app setting in your way: try pro-desktop-control yourself first, say what failed, only then ask, and only for a password, biometrics or a missing Accessibility grant.
 ```

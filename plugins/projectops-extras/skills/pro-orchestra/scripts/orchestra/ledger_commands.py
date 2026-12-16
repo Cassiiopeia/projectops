@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import git_source, group_commands, groups, ledger, replies, reply_dispatch, roster, runtimes, seat
+from . import caller_run, git_source, group_commands, groups, ledger, replies, reply_dispatch, roster, runtimes, seat
 from .leases import lease_end_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
@@ -71,10 +71,15 @@ def cmd_claim(args) -> dict:
     return in_run(args, execute)
 
 
+def _caller_agent_id(args, context: RunContext):
+    """--agent-id, else the calling worker's own id (None for the lead: no owner check, as before)"""
+    return args.agent_id or caller_run.worker_agent_id(context.run)
+
+
 def cmd_heartbeat(args) -> dict:
     def execute(context: RunContext) -> dict:
         lease_minutes = context.lease_minutes(args.lease_minutes)
-        outcome = ledger.heartbeat(context.run, args.task_id, lease_minutes, args.agent_id)
+        outcome = ledger.heartbeat(context.run, args.task_id, lease_minutes, _caller_agent_id(args, context))
         if not isinstance(outcome, ledger.Refusal) and outcome.get("agent_id"):
             # The agent's own roster lease (agent register) lives as long as its task lease
             roster.refresh_agent_lease(context.run, outcome["agent_id"], lease_end_text(lease_minutes))
@@ -91,7 +96,7 @@ def cmd_report(args) -> dict:
         summary = text_or_file(args.summary, args.summary_file)
         if isinstance(summary, Refusal):
             return refusal_answer(context, summary)
-        outcome = ledger.report(context.run, args.task_id, summary, args.path or [], args.agent_id)
+        outcome = ledger.report(context.run, args.task_id, summary, args.path or [], _caller_agent_id(args, context))
         _end_idle_agent_lease(context, outcome)
         return _task_answer(context, outcome, "ledger.reported",
                             "lead: review it, then orchestra_cli.py verify {task_id} (or fail {task_id} --reason <text>)")
@@ -160,7 +165,7 @@ def cmd_fail(args) -> dict:
         reason = text_or_file(args.reason, args.reason_file)
         if isinstance(reason, Refusal):
             return refusal_answer(context, reason)
-        advice = ledger.fail(context.run, args.task_id, reason, context.retry_policy(), args.agent_id)
+        advice = ledger.fail(context.run, args.task_id, reason, context.retry_policy(), _caller_agent_id(args, context))
         if isinstance(advice, ledger.Refusal):
             return refusal_answer(context, advice)
         _end_idle_agent_lease(context, ledger.get_task(context.run, args.task_id))

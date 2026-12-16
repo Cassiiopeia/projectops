@@ -10,11 +10,14 @@ from pathlib import Path
 from typing import Optional
 
 from . import runtimes, style
-from .caller_identity import session_id_env_text
 from .config import Effective
+from .projectops_paths import bin_dir
 from .shell_words import quoted
 
 PREAMBLE_MAX_LINES = 15
+# The fixed entry point under the projectops home, and the folders that mark an installed plugin
+ENTRY_FILE_NAME = "projectops_cli.py"
+INSTALLED_PATH_PARTS = {"plugins", "cache"}
 # A brief above this size is named in the dispatch answer
 BRIEF_WARNING_BYTES = 6 * 1024
 # orchestra_cli.py sits one folder above this package
@@ -63,7 +66,12 @@ class WorkerPlacement:
 
 
 def cli_command() -> str:
-    """Command prefix that runs orchestra_cli.py with the Python that runs this one (paths quoted: they may hold spaces)"""
+    """Command prefix of the worker's CLI (paths quoted: they may hold spaces)
+    An installed plugin is reached through the fixed short entry, which runs the newest version; a checkout keeps its own path
+    """
+    entry = bin_dir() / ENTRY_FILE_NAME
+    if INSTALLED_PATH_PARTS <= set(CLI_SCRIPT_PATH.parts) and entry.is_file():
+        return f"{quoted(sys.executable)} {quoted(str(entry))} orchestra"
     return f"{quoted(sys.executable)} {quoted(str(CLI_SCRIPT_PATH))}"
 
 
@@ -112,18 +120,24 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
     # Shell words: every value is quoted, the environment references stay double-quoted so the shell expands them
     agent_reference = quoted(placement.agent_id) if placement.agent_id else _own_agent_id_reference(placement)
     task_word, run_flag, role_word = quoted(task_id), f"--run {quoted(run_id)}", quoted(role)
+    # A worker with its own session is found by it after claim: later commands name neither run nor agent
+    is_found_by_session = _has_own_session(placement)
+    later_run = "" if is_found_by_session else f" {run_flag}"
+    later_agent = "" if is_found_by_session else f" --agent-id {agent_reference}"
+    fallback_note = (f" No session id? Add {run_flag} --agent-id {agent_reference} to the later commands."
+                     if is_found_by_session else "")
     workplace = f"Work in {placement.repo_root}" if placement.repo_root else "Work inside this repo"
     return [
         f"Orchestra run {run_id}: you are the {role}, your task is {task_id}. {workplace} (a worktree of it is fine). "
-        f"ORCH below stands for: {cli_command()}",
+        f"ORCH below stands for: {cli_command()}{fallback_note}",
         f"1. First command, before anything else: ORCH claim {task_word} {run_flag} --role {role_word} "
         f"--agent-id {agent_reference}{_session_flag(placement)}{_placement_flags(placement)} {_ids_note(placement)}",
-        f"2. At every step: ORCH heartbeat {task_word} {run_flag} --agent-id {agent_reference} (renews your lease).",
-        f"3. When done, write the summary (up to {effective.style.report_max_lines} lines) to a file and run: ORCH report {task_word} {run_flag} "
-        f"--agent-id {agent_reference} --summary-file <file> --path <result file> (one --path per file). "
+        f"2. At every step: ORCH heartbeat {task_word}{later_run}{later_agent} (renews your lease).",
+        f"3. When done, write the summary (up to {effective.style.report_max_lines} lines) to a file and run: ORCH report {task_word}{later_run}"
+        f"{later_agent} --summary-file <file> --path <result file> (one --path per file). "
         "Inline --summary text must be in single quotes: backticks and $ inside double quotes run commands.",
-        f"4. If you cannot finish, write the reason to a file and run: ORCH fail {task_word} {run_flag} "
-        f"--agent-id {agent_reference} --reason-file <file> (--reason follows the same quoting rule).",
+        f"4. If you cannot finish, write the reason to a file and run: ORCH fail {task_word}{later_run}"
+        f"{later_agent} --reason-file <file> (--reason follows the same quoting rule).",
         f"5. Your reply is up to {effective.style.report_max_lines} lines plus file paths; anything larger goes into a file, never into the reply.",
         f"6. Touch only the task's scope: {', '.join(one_line(entry) for entry in task['scope'])}. "
         "Start no separate agent session; in-process sub-agents are fine.",
@@ -131,7 +145,7 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         f"8. Never run these commands: {forbidden_text}.",
         f"9. A job with several items or over about 10 minutes: save each item's result under {checkpoint_place} "
         "as you go, and resume from the last saved item if you are restarted.",
-        f"10. Messages go only to the lead, through ORCH send {run_flag} --from {role_word} --to lead --kind <kind> "
+        f"10. Messages go only to the lead, through ORCH send{later_run} --from {role_word} --to lead --kind <kind> "
         f"--task {task_word} --text-file <file> (then make the call it returns). Kinds: order (lead to you: answer with one "
         "report or one question), question (you to lead: one answer comes back), report and answer (nothing comes back).",
         '11. Never send an acknowledgement ("got it"). A question for the user goes to the lead (--kind question), who records '
@@ -148,8 +162,9 @@ def _worktree_line(run_id: str, agent_reference: str, placement: WorkerPlacement
     is_own_session = runtime.is_separate_session if runtime else not placement.agent_id
     kind = OWN_SESSION_KIND if is_own_session else SUBAGENT_KIND
     run_flag = f"--run {quoted(run_id)}"
+    later_run = "" if _has_own_session(placement) else f" {run_flag}"
     parent = quoted(placement.lead_agent_id) if placement.lead_agent_id else f"<lead agent id from: ORCH whois {run_flag} --role lead>"
-    return (f"12. If you work in a worktree, record it right after claiming: ORCH agent register {run_flag} "
+    return (f"12. If you work in a worktree, record it right after claiming: ORCH agent register{later_run} "
             f"--parent {parent} --id {agent_reference} --kind {kind} --worktree <path>")
 
 
@@ -167,8 +182,7 @@ def _has_own_session(placement: WorkerPlacement) -> bool:
 def _ids_note(placement: WorkerPlacement) -> str:
     if placement.agent_id:
         return f"(your agent id {placement.agent_id} is assigned: use it as given)"
-    return (f"(agent id = the value of {_own_agent_id_env(placement)}, session id = the value of {session_id_env_text()}; "
-            "when one is empty, use the id your own runtime shows for it, or ask the lead before claiming)")
+    return "(an id variable is empty: use the id your runtime shows, or ask the lead before claiming)"
 
 
 def _own_agent_id_reference(placement: WorkerPlacement) -> str:
@@ -176,13 +190,6 @@ def _own_agent_id_reference(placement: WorkerPlacement) -> str:
     runtime = runtimes.get(placement.runtime) if placement.runtime else None
     name = runtime.caller_agent_id_env if runtime else None
     return f'"${name}"' if name else runtimes.session_id_reference()
-
-
-def _own_agent_id_env(placement: WorkerPlacement) -> str:
-    """$<variable> the worker's runtime puts its agent id in (the session id variables when it has none)"""
-    runtime = runtimes.get(placement.runtime) if placement.runtime else None
-    name = runtime.caller_agent_id_env if runtime else None
-    return f"${name}" if name else session_id_env_text()
 
 
 def _placement_flags(placement: WorkerPlacement) -> str:
