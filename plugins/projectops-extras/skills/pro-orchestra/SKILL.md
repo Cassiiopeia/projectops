@@ -120,6 +120,10 @@ While leading, write what only you know as it happens: `lead note --kind decided
 for each message you handled. Forcing out a lead that was active within its lease needs `--reason` and the user's word;
 make the `stop_call` of the answer.
 
+A lead outside a worker's app still reaches it: send, status, stop and start come back as `paseo` / `orca` shell
+commands to run as they are. `lead take` marks a worker that ended without a report. What one app cannot do for the
+other: `references/protocol.md`, "Across apps".
+
 ## Lead procedure
 
 1. **Setup (once per machine and project).** `setup` detects runtimes and usage-guard profiles and returns only the open

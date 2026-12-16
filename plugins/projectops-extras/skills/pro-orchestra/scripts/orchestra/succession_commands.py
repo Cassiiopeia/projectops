@@ -7,7 +7,7 @@ import argparse
 import os
 from typing import Optional
 
-from . import caller_identity, inbox, journal, lead_state, ledger, messages, notes, package, roster, runtimes, seat, succession, succession_policy, usage
+from . import caller_identity, inbox, journal, lead_state, ledger, messages, notes, package, presence, roster, runtimes, seat, succession, succession_policy, usage
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -146,7 +146,7 @@ def cmd_lead_take(args) -> dict:
         previous_id = taken.previous_lead.agent_id if taken.previous_lead else ""
         answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
                   "agent": lead.to_dict(), "previous_lead": taken.previous_lead.to_dict() if taken.previous_lead else None,
-                  "old_lead_message": notice, "term": taken.term, "package": package.render(context.run), "handoff_path": str(taken.handoff_path),
+                  "old_lead_message": notice, "term": taken.term, "package": package.render(context.run, presence.ended_workers(context.run)), "handoff_path": str(taken.handoff_path),
                   "summary": context.texts.text(summary_key, run_id=context.run_id, agent_id=lead.agent_id,
                                                 profile=lead.profile or "?", previous=previous_id),
                   "next": "read package (details: handoff_path), then "
