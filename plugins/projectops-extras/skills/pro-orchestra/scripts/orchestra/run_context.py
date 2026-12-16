@@ -9,7 +9,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Callable, Optional, Union
 
-from . import config, ledger, project, runtimes, seat, store, strings
+from . import caller_run, config, ledger, project, runtimes, seat, store, strings
 from .leases import MAX_LEASE_MINUTES
 from .refusal import Refusal
 
@@ -198,13 +198,13 @@ def locate_run(args) -> Union[RunContext, dict]:
     """
     texts = strings.Strings(strings.language(args.lang))
     project_info = project.detect(Path.cwd())
-    run_id = getattr(args, "run", None) or store.current_run_id(project_info.key)
+    run_id = getattr(args, "run", None) or caller_run.run_id_for_caller(project_info.key)
     if run_id is None:
         return {"ok": False, "code": "no_current_run", "project": project_info.key,
                 "summary": texts.text("status.no_run", project=project_info.key),
                 "next": 'orchestra_cli.py init --goal "<what this run should achieve>"'}
     run = _existing_run_folder(project_info.key, run_id)
-    if run is None and getattr(args, "run", None):
+    if run is None:
         project_info, run = _run_of_other_project(run_id, project_info)
     if run is None:
         return {"ok": False, "code": "unknown_run", "project": project_info.key, "run_id": run_id,
