@@ -55,6 +55,10 @@ profiles). An open tab keeps its own account and model, so usage-guard cannot ga
 when that terminal closes; the ledger keeps the outcome. A new runtime is one adapter in `scripts/orchestra/runtimes/` plus
 one registry line; the rule `no-runtime-name-outside-runtimes` fails CI when a runtime name leaks elsewhere.
 
+Run the CLI from the repo folder: a run belongs to the folder's project, so from another folder it is not found.
+Claude started for the first time in a folder (an Orca tab, a terminal) stops at the folder trust prompt: tell the user
+and wait. Never answer that prompt, or any permission prompt, for them.
+
 ## Worker permissions
 
 Workers start without permission prompts by default (`workers.permissions=bypass`): do not ask the user before making the
@@ -145,9 +149,9 @@ While leading, write what only you know as it happens: `lead note --kind decided
 for each message you handled. Forcing out a lead that was active within its lease needs `--reason` and the user's word;
 make the `stop_call` of the answer.
 
-A lead outside a worker's app still reaches it: send, status, stop and start come back as `paseo` / `orca` shell
-commands to run as they are. `lead take` marks a worker that ended without a report. What one app cannot do for the
-other: `references/protocol.md`, "Across apps".
+`lead take` marks a claimed worker that ended without a report. Where the user told you to take over and the old lead
+left no handover, that is `lead take --force --reason '<their words>'`. A worker's finish notice still goes to the
+session that started it: after a take-over, wait for reports with `wait`.
 
 ## Lead procedure
 
@@ -259,6 +263,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Expired leases: status calls to make, then act on the answers | `reap` / `reap --observed-file F` |
 | Run a long command without waiting for it | `wait --for "<command>" [--task tN] [--kill-after M] [--here]` / `wait --list` / `wait --status J` |
 | Is it time to pass the lead on, refresh, or save and wait | `lead check [--turns N] [--transcript F] [--profile P] [--model M]` |
+| A run file is damaged (`store_unreadable`) | `restore` shows what the copy lacks; `restore --yes` only on the user's word |
 | Become the lead (first command of a successor) | `lead take [--agent-id A] [--session S] [--profile P] [--force]` |
 | End a handover pause when `lead check` cannot | `lead resume` |
 | Every open run on this computer, and the way back | `find` |
