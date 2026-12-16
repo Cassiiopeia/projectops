@@ -364,5 +364,10 @@
     "row": "{name}: {run}, {agent}, until {until}",
     "stale_mark": "stale",
     "none": "No lock is held on this computer."
+  },
+  "stop": {
+    "done": "Stopped: {count}. Still running: {running}. Not verifiable: {unknown}.",
+    "resumed": "The stop flag is down.",
+    "bad_target": "No such task or agent to stop in this run."
   }
 }

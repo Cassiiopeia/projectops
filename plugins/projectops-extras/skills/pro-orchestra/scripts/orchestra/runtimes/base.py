@@ -134,6 +134,14 @@ class Runtime(Protocol):
     def start_session(self, title: str, prompt: str, cwd: str, agent_name: str, model: str, settings: dict) -> tuple:
         """(new agent id, None) or (None, why not), from a plain process; only when can_start_from_outside"""
 
+    def session_rows(self) -> Optional[dict]:
+        """{session ref: {folder, parent, is_working}} from the runtime's list; None when it has no such list"""
+        ...
+
+    def end_session(self, agent_id: str) -> bool:
+        """End a session and what runs under it, from outside; False when this runtime cannot"""
+        ...
+
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         """This tool call opens a separate agent session of this runtime (the lineage hook denies it to workers)"""
 

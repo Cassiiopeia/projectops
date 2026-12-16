@@ -269,6 +269,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Run a long command without waiting for it | `wait --for "<command>" [--task tN] [--kill-after M] [--here]` / `wait --list` / `wait --status J` |
 | Is it time to pass the lead on, refresh, or save and wait | `lead check [--turns N] [--transcript F] [--profile P] [--model M]` |
 | A run file is damaged (`store_unreadable`) | `restore` shows what the copy lacks; `restore --yes` only on the user's word |
+| Stop a worker and everything below it, or the run | `stop <task>` / `stop --agent <id>` / `stop --all`, then `stop --verify`; `resume` with the same target, then `send` the next order. Report `still_running` and `unknown` as they are |
 | Become the lead (first command of a successor) | `lead take [--agent-id A] [--session S] [--profile P] [--force]` |
 | End a handover pause when `lead check` cannot | `lead resume` |
 | Every open run on this computer, and the way back | `find` |

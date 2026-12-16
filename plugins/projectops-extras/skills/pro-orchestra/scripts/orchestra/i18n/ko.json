@@ -364,5 +364,10 @@
     "row": "{name}: {run}, {agent}, {until}까지",
     "stale_mark": "기한 지남",
     "none": "이 컴퓨터에 잡힌 lock이 없습니다."
+  },
+  "stop": {
+    "done": "정지 확인: {count}. 아직 실행 중: {running}. 확인 불가: {unknown}.",
+    "resumed": "정지 표시를 내렸습니다.",
+    "bad_target": "이 run에 정지할 그런 작업이나 에이전트가 없습니다."
   }
 }
