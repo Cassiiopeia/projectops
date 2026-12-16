@@ -12,14 +12,6 @@ from .defaults import LEAD_ROLE_NAME
 RESUME_BY_RUNTIME = {True: "open agent {agent} in that app", False: "resume session {session}"}
 
 
-def open_runs() -> list:
-    """(project key, run folder) of every run that was not closed, newest first"""
-    base = store.work_dir(store.SKILL_FOLDER_NAME, should_migrate=False)
-    runs = [(folder.parent.parent.name, folder) for folder in base.glob(f"*/{store.RUNS_FOLDER_NAME}/*")
-            if folder.is_dir() and store.closed_at_of(folder) is None]
-    return sorted(runs, key=lambda item: item[1].name, reverse=True)
-
-
 def describe(project_key: str, run: Path) -> dict:
     holder = seat.holder_entry(run)
     lead = roster.agent_by_id(run, holder["agent_id"]) if holder else None
@@ -44,7 +36,7 @@ def _why_still(state: dict, stopped: list):
 
 
 def cmd_find(args) -> dict:
-    rows = [describe(key, run) for key, run in open_runs()]
+    rows = [describe(key, run) for key, run in watcher.open_runs()]
     lines = [f"{row['run_id']} {row['project']}: {row['goal'] or '-'} | lead {row['lead'] or 'none'} | {row['last_change']}"
              + (f" | {row['stands_still']}" if row["stands_still"] else "") for row in rows]
     return {"ok": True, "code": "ok", "summary": "\n".join(lines) or "no open run on this computer", "runs": rows, "next": None}

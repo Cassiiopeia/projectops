@@ -28,6 +28,7 @@ CREATE_TOOL_NAME = f"{TOOL_NAME_PREFIX}create_agent"
 SEND_TOOL_NAME = f"{TOOL_NAME_PREFIX}send_agent_prompt"
 # Seconds paseo ls may take before lead take goes on without it
 START_TIMEOUT_SECONDS = 60
+HOME_OVERRIDE_ENV = "PROJECTOPS_HOME"
 LIST_TIMEOUT_SECONDS = 8
 ALIVE_STATUSES = ("running", "initializing")
 # The paseo executable at the start of a shell command: bare, a path, or a quoted path with spaces (.cmd on Windows)
@@ -186,6 +187,9 @@ class PaseoRuntime:
         mode = settings.get("mode") or _bypass_mode(settings, agent_name.split("-")[0])
         flags = ["run", "--no-wait", "--json", "--title", title[:TITLE_MAX_CHARACTERS], "--provider", f"{agent_name}/{model}",
                  "--workspace", workspace, *(["--mode", mode] if mode else [])]
+        # The new session must see the same runs
+        home = os.environ.get(HOME_OVERRIDE_ENV)
+        flags += ["--env", f"{HOME_OVERRIDE_ENV}={home}"] if home else []
         answer = _cli_answer([cli, *flags, prompt])
         agent_id = answer.get("agentId") or answer.get("id") if isinstance(answer, dict) else None
         if not agent_id:

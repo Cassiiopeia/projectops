@@ -286,6 +286,7 @@
     "plugin_not_active": "{folder}: 이 프로필 설정에서 projectops-extras가 켜져 있지 않아 orchestra 훅이 동작하지 않을 수 있습니다(저장소 자체 설정이 켜 둘 수도 있습니다).",
     "plugin_unknown": "projectops-extras가 켜져 있는지 확인하지 못한 폴더: {folders}.",
     "question": {
+      "on_limit": "세션이 사용량 한도에 걸려 멈추면 어떻게 할까요? tell: 알려 주기만 합니다(아무것도 쓰지 않음). wait: 한도가 풀린 뒤 같은 세션을 깨웁니다(그 계정을 다시 씀). successor: 다른 계정을 알아서 켜서 일을 이어받게 합니다(그 계정의 사용량·요금이 듭니다. 하루 최대 2번).",
       "runtime": "작업 배정은 어느 런타임을 우선할까요? 감지됨: {runtimes}. 별도 에이전트 세션이 필요한 작업은 세션을 열 수 있는 런타임으로 갑니다.",
       "tier": "{tier} 등급 모델 {model}을(를) 쓸 수 있는 프로필이 없습니다(확인된 제공자: {providers}). {tier} 등급은 어떤 제공자:모델을 쓸까요?",
       "succession": "사용 가능한 프로필이 {profile_count}개입니다. 리드의 한도가 부족할 때 누가 이어받을까요: same-model, same-provider, allow-list?",
