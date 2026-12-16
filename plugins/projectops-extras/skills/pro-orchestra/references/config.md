@@ -46,7 +46,7 @@ metadata:
 | `lead.allow` | `[]` | `provider:model` entries, most preferred first: the allow-list policy and the downgrade order |
 | `lead.wait_guard` | `on` | Refuse the seated lead foreground waiting and long commands (`orchestra wait` instead); `off` disables |
 | `lead.watch` | `on` | The usage-limit watcher of a run (`SKILL.md` "When the usage limit comes"); `off` never starts it |
-| `lead.on_limit` | `tell` | What the watcher does for a lead or worker at its limit: `tell` only says so; `wait` wakes it after the reset |
+| `lead.on_limit` | `tell` | What the watcher does for a lead or worker at its limit: `tell` only says so; `wait` wakes it after the reset; `successor` starts a new session on an allowed account |
 | `lead.foreground_seconds` | `20` | Longest `sleep` or tool timeout the lead may use in the foreground |
 | `lead.when_exhausted` | `wait` | No successor has room: `wait` for the earliest reset or `downgrade` to the next model in `allow` |
 | `reserve.lead` | `null` | Percent of the lead's profile and the next successor kept away from workers; off by default |
