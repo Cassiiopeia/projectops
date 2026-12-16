@@ -341,5 +341,11 @@
   "assign": {
     "result": "{kind} ({role}): {who}, 상한 {ceiling}, 건너뜀: {skipped}",
     "tiers_way": "tiers 설정대로"
+  },
+  "restore": {
+    "nothing_damaged": "이 run의 상태 파일은 모두 정상입니다.",
+    "restore_report": "손상: {files}. 아직 아무것도 바꾸지 않았습니다.",
+    "restored": "사본에서 복구: {files}. 손상된 파일은 옆에 남겨 두었습니다.",
+    "no_copy": "손상됐고 쓸 수 있는 사본이 없습니다: {files}."
   }
 }

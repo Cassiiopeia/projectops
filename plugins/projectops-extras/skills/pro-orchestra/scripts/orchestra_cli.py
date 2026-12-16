@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from orchestra import (assign_commands, close_commands, config, decision_commands, dispatch_commands, group_commands, groups, inbox,  # noqa: E402
                        init_commands, lead_state, ledger_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
-                       succession_commands, wait_commands, watch_commands, watcher, find_commands)
+                       succession_commands, wait_commands, watch_commands, watcher, find_commands, restore_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
                                       split_output_options)
@@ -25,7 +25,7 @@ BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warn
               "profile", "model", "gates", "rules", "repository_rules", "brief_bytes", "entry", "chosen", "skipped", "max_tier", "moved", "replaced_ids", "can_dispatch", "runtime", "agent_id", "call", "brief_path", "decision_id",
               "kind", "sender", "receiver", "receiver_agent_id", "messages_since_status_change", "reason", "trigger",
               "successor", "successor_agent_name", "message", "wait_command", "resume_command", "handoff_path", "handoff", "old_lead_message",
-              "is_downgrade", "term", "package", "stop_call", "note_id", "inbox_id", "is_held", "messages", "phase", "counts", "compare_run_id", "is_applied", "written", "answers",
+              "is_downgrade", "term", "package", "stop_call", "note_id", "inbox_id", "files", "is_held", "messages", "phase", "counts", "compare_run_id", "is_applied", "written", "answers",
               "project_layer_missing", "recommended_project", "transcript", "closed_at", "is_forced", "worktrees",
               "previous_run_id", "step", "is_done", "calls", "connect", "missing", "machine", "problem",
               "group", "commit", "state", "is_finished", "is_passed", "missing_platforms", "outcome", "table_markdown")
@@ -277,6 +277,7 @@ def build_parser() -> argparse.ArgumentParser:
     wait_commands.register(commands_parser, common)
     watch_commands.register(commands_parser, common)
     find_commands.register(commands_parser, common)
+    restore_commands.register(commands_parser, common)
     return parser
 
 
@@ -297,7 +298,7 @@ def main(argv: list) -> int:
         return emit({"ok": False, "code": error.code, "summary": str(error)[:300], "next": error.next_step})
     except store.StoreError as error:
         return emit({"ok": False, "code": "store_unreadable", "summary": str(error)[:300],
-                     "next": "fix or remove that file by hand; it is never overwritten while unreadable"})
+                     "next": "orchestra_cli.py restore shows the copy of a damaged run file; any other file: fix or remove it by hand"})
     except OSError as error:
         return emit({"ok": False, "code": "store_io_error", "summary": str(error)[:300],
                      "next": "check that the projectops work folder is writable, then run the command again"})
