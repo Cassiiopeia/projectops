@@ -64,8 +64,9 @@ that writes to `log/`; a new log writer calls the same function.
 
 The first skill run after the update moves the old folders. A folder is renamed in place (instant, permissions kept);
 across disks it is copied, checked by file count and size, then removed. `config.json` is never opened and `secrets/`
-keeps its permissions. A folder with an open pro-launch browser waits for a later run. Until a folder has moved,
-skills keep reading the old place.
+keeps its permissions. A folder with a running pro-launch browser waits for a later run; a lock left by a browser that
+is gone does not count. Until a folder has moved, skills keep reading the old place. To stop the move on a computer,
+create the file `.layout-migration.hold` in the projectops home; delete it to let the move run.
 
 The new layout ships in 4.128.0. **The old-place reads are removed in 4.129.0**, one minor version later: the fallback in
 `work_dir` / `log_dir` and the old `tmp/` lookup for release notes in `pro-changelog-deploy`. The move itself stays, so a
