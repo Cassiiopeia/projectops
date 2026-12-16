@@ -107,6 +107,9 @@ def loop() -> None:
     """Look at every watched run, then sleep; ends with the last one"""
     path = process_path()
     while True:
+        # The home was removed (a temporary one): end without creating it again
+        if not path.parent.is_dir():
+            return
         # Read and left under the lock: a starter has written our pid, and a run that starts now is seen or starts anew
         with store.locked(path):
             state = store.read_json(path, {})
