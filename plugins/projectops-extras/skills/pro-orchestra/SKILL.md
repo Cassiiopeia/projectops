@@ -119,12 +119,20 @@ run. `init` and `lead take` start it and say so once; `status` and `lead check` 
 |---|---|
 | The lead's account at 80%, or full within 30 minutes at this speed | tells the lead once: no new worker there, save points |
 | The lead's account at 90% | tells the lead once to run `lead check` and hand over |
-| The lead or a worker at its limit, proven | `lead.on_limit`: `tell` (default: inbox, system notification, the sentence to paste) or `wait` (wakes it after the reset, one per look) |
+| The lead or a worker at its limit, proven | `lead.on_limit`: `tell` (default: inbox, system notification, the sentence to paste), `wait` (wakes it after the reset, one per look) or `successor` (starts a new session in its place) |
 
 Proof, one of: (A) the transcript ends at the usage-limit error and the window is full; (B) the window is full, the
 transcript has been quiet for 10 minutes, the runtime says nothing is running and no job of that agent is alive. Silence
 alone never counts, and a usage that cannot be read (refused, stale, estimated) is unknown: nothing is concluded.
 All runs share one usage reading, renewed every 10 minutes, every 2 when an account is at 70% or nearly full.
+
+With `successor` (ask the user first: it starts a session on another account by itself), the account is one the
+succession policy and usage-guard allow and that is below the handoff point; the new session gets three lines and the
+path of a file with the rest. A worker's task is marked interrupted and keeps its branch and worktree. One start per
+limit, two a day, then `tell`; no account with room or no app that can start one means `wait`. Today only Paseo can.
+
+`find` lists every open run on this computer: goal, project, lead, app and account, why it stands still and the way
+back. A session that opens in such a project is told in one line.
 
 ## Take over
 
@@ -246,6 +254,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Is it time to pass the lead on, refresh, or save and wait | `lead check [--turns N] [--transcript F] [--profile P] [--model M]` |
 | Become the lead (first command of a successor) | `lead take [--agent-id A] [--session S] [--profile P] [--force]` |
 | End a handover pause when `lead check` cannot | `lead resume` |
+| Every open run on this computer, and the way back | `find` |
 | The usage-limit watcher of the run | `watch` / `watch --off` / `watch --on` / `watch --once` |
 | Keep what only the lead knows | `lead note --kind decided\|promised\|watch\|waiting --text-file F` |
 | Messages to the lead not handled yet | `lead inbox`, then `lead inbox ack <id>...` |
@@ -270,7 +279,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 - The watcher runs on this computer: asleep or off, nothing is noticed until it wakes. It is not started on Windows.
   Proof needs a transcript it can find (Claude Code; pi): a stopped Codex or other session gets the warnings only.
   Proof B needs Paseo to say nothing is running. It was checked with recorded transcripts and made-up usage, not with a
-  real limit. It starts no successor by itself.
+  real limit. A successor starts only through Paseo (Orca and other apps: `tell` or `wait`).
 - The no-waiting guard is a list of known calls, not a judgment: a slow script or command it does not list runs, and is
   reported only afterwards (from the hook input's `duration_ms`). It was exercised in Claude Code; in Codex and omp it was not.
 - `wait` on Windows records no process start time, and a harness sandbox that kills child processes would end its job (not tested).

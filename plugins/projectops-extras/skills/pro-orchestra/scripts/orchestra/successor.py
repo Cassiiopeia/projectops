@@ -1,0 +1,85 @@
+"""Start a new session for a lead or worker that stopped at its usage limit, on an account usage-guard allows
+
+The new session gets three lines and the path of a file with the rest (a command line is short and shows in `ps`).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Optional
+
+from . import handoff, ledger, roster, runtimes, store, succession_policy as policy, usage
+from .brief import cli_command
+from .dispatch_commands import BRIEF_FILE_NAME_TEMPLATE
+from .handover_message import successor_message
+from .projectops_paths import temp_dir
+from .shell_words import quoted
+
+PROMPT_FILE_NAME = "successor_{who}.md"
+LIMIT_REASON = "usage limit"
+
+
+def choose(effective, agent: roster.AgentRef) -> Optional[tuple]:
+    """(alias, provider, model, pick candidate) of the best account the succession policy and usage-guard allow, else None
+    An account at the handoff point is never chosen, so two nearly empty accounts cannot pass work back and forth
+    """
+    try:
+        profiles, picks = usage.read_status_and_picks(policy.model_names_to_check(effective, None))
+    except usage.UsageGuardError:
+        return None
+    profiles = usage.with_go_models(profiles, picks)
+    lead = policy.lead_of(effective, agent.profile, profiles, None)
+    handoff_at = effective.get("handoff_at")
+    ranked = policy.ranked_successors(policy.policy_targets(effective, lead), lead, profiles, handoff_at, True)
+    if not ranked and policy.when_exhausted_of(effective)[0] == policy.WHEN_EXHAUSTED_DOWNGRADE:
+        ranked = policy.ranked_successors(policy.downgrade_targets(effective, lead), lead, profiles, handoff_at, True)
+    best = next((option for option in ranked if not option.profile.is_estimated), None)
+    if best is None:
+        return None
+    model = best.target.model
+    candidate = usage.pick_candidate(picks.get(model), best.profile.profile_alias)
+    return best.profile.profile_alias, best.profile.provider, model, candidate
+
+
+def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Optional[dict]) -> tuple:
+    """(new agent id, account, None) or (None, None, why not); task None means the lead seat"""
+    runtime = runtimes.starting_from_outside()
+    if runtime is None:
+        return None, None, "no app here can open a session from outside"
+    chosen = choose(effective, agent)
+    if chosen is None:
+        return None, None, "no allowed account has room"
+    alias, provider, model, candidate = chosen
+    agent_name = runtime.agent_name_for(candidate, alias)
+    if agent_name is None or not runtime.can_run(provider):
+        return None, None, f"{runtime.name} cannot run {alias}"
+    settings = dict(effective.get(f"runtimes.{runtime.name}") or {})
+    settings["permissions"] = effective.get("workers.permissions")
+    folder = str((task and agent.worktree) or root or Path.cwd())
+    path = run / PROMPT_FILE_NAME.format(who=who)
+    store.write_text(path, _lead_text(run, alias, model, root) if task is None else _worker_text(run, task, agent, alias))
+    prompt = (f"A session of orchestra run {run.name} stopped at its usage limit and you take its place.\n"
+              f"Read {path} and do what it says, starting with its first command.\n"
+              "Do not repeat work that is already done.")
+    title = f"orchestra {run.name} {who}"
+    if task is not None:
+        ledger.mark_interrupted(run, task["id"], {"transcript": agent.transcript, "worktree": agent.worktree})
+    agent_id, problem = runtime.start_session(title, prompt, folder, agent_name, runtime.model_name_for(model, settings),
+                                              settings)
+    return (agent_id, alias, None) if agent_id else (None, None, problem)
+
+
+def _lead_text(run: Path, alias: str, model: str, root) -> str:
+    message = successor_message(run, "its account reached the usage limit", alias, model, handoff.write_handoff(run),
+                                False, [], root)
+    return (f"{message}\nThe old lead cannot act: run lead take with --force --reason {quoted(LIMIT_REASON)}.\n")
+
+
+def _worker_text(run: Path, task: dict, agent: roster.AgentRef, alias: str) -> str:
+    brief = temp_dir("orchestra") / BRIEF_FILE_NAME_TEMPLATE.format(run_id=run.name, task_id=task["id"])
+    original = brief.read_text(encoding="utf-8") if brief.is_file() else f"Task {task['id']}: {task.get('title')}"
+    where = f"Its worktree is {agent.worktree}: look at git status and git log there first." if agent.worktree else (
+        "Look at git status and git log first: part of the work may already be there.")
+    return (f"The worker of task {task['id']} stopped at its usage limit; you take the task over on profile {alias}. {where}\n"
+            f"First command: {cli_command()} claim {task['id']} --run {quoted(run.name)} --role {task.get('owner_role')} "
+            "with your own --agent-id and --session.\nThe task as it was given:\n\n"
+            f"{original}\n")

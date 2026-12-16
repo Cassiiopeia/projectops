@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import (config, detached, inbox, ledger, limit_signals, project, roster, runtimes, seat, stops, store)
+from . import (config, detached, inbox, ledger, limit_signals, project, roster, runtimes, seat, stops, store, successor)
 from .defaults import LEAD_ROLE_NAME
 
 STATE_FILE_NAME = "watcher.json"
@@ -24,6 +24,10 @@ WARN_MINUTES_LEFT = 30
 HANDOVER_PERCENT = 90
 ON_LIMIT_WAIT = "wait"
 ON_LIMIT_TELL = "tell"
+ON_LIMIT_SUCCESSOR = "successor"
+# Sessions the watcher may start by itself in a day; after that it only tells
+STARTS_PER_DAY = 2
+DAY_SECONDS = 24 * 3600
 NOTIFY_TIMEOUT_SECONDS = 10
 
 
@@ -91,11 +95,16 @@ def tick(run: Path) -> list:
     holder = seat.holder_entry(run)
     lead = roster.agent_by_id(run, holder["agent_id"]) if holder else None
     on_limit = effective.get("lead.on_limit")
+
+    def at_limit(agent, who, verdict, task=None):
+        return _at_limit(run, agent, who, verdict, on_limit, effective, root, task)
+
     if lead is not None:
         verdict = limit_signals.check(run, lead, root, read)
         if verdict.state == "limited":
-            done += _at_limit(run, lead, LEAD_ROLE_NAME, verdict, on_limit)
+            done += at_limit(lead, LEAD_ROLE_NAME, verdict)
         else:
+            _change_state(run, lambda state: state.update(stopped_why=None))
             done += _near_limit(run, lead, read)
     for task in ledger.list_tasks(run):
         if task.get("status") not in ledger.ACTIVE_STATUSES or not task.get("agent_id") or task.get("machine"):
@@ -107,7 +116,7 @@ def tick(run: Path) -> list:
             continue
         verdict = limit_signals.check(run, worker, root, read)
         if verdict.state == "limited":
-            done += _at_limit(run, worker, task["id"], verdict, on_limit)
+            done += at_limit(worker, task["id"], verdict, task)
     return done + _wake_after_reset(run, read)
 
 
@@ -128,18 +137,37 @@ def _near_limit(run: Path, lead, read: dict) -> list:
     return _say_once(run, f"{line}:{lead.profile}:{_event_of(window)}", text)
 
 
-def _at_limit(run: Path, agent, who: str, verdict, on_limit: str) -> list:
-    """Once per agent and window: tell, and with on_limit=wait remember to wake it after the reset"""
+def _start_successor(run: Path, root, effective, agent, who: str, task) -> tuple:
+    """(what was done, on_limit to fall back to) with the daily cap on sessions started without a person"""
+    now = time.time()
+    starts = [at for at in store.read_json(state_path(run), {}).get("starts", []) if now - at < DAY_SECONDS]
+    if len(starts) >= STARTS_PER_DAY:
+        return f"No successor: {STARTS_PER_DAY} were already started today.", ON_LIMIT_TELL
+    agent_id, alias, problem = successor.start(run, root, effective, agent, who, task)
+    if agent_id is None:
+        # Without room or an app, waiting for the reset is what is left
+        return f"No successor: {problem}.", ON_LIMIT_WAIT
+    _change_state(run, lambda state: state.update(starts=[*starts, now]))
+    return f"A successor was started on {alias} (agent {agent_id}).", None
+
+
+def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, root, task) -> list:
+    """Once per agent and window: tell, then start a successor or remember to wake it after the reset, as on_limit says"""
     key = f"limit:{who}:{_event_of(verdict.window)}"
     if key in store.read_json(state_path(run), {}).get("said", []):
         return []
     reset = verdict.window["resets_at"]
     when = "an unknown time" if reset is None else time.strftime("%m-%d %H:%M", time.localtime(reset))
     who_text = "the lead" if who == LEAD_ROLE_NAME else f"the worker of {who}"
-    plan = f"It is woken after the reset at {when}." if on_limit == ON_LIMIT_WAIT else (
+    started_text = ""
+    if on_limit == ON_LIMIT_SUCCESSOR:
+        started_text, on_limit = _start_successor(run, root, effective, agent, who, task)
+    plan = f"It is woken after the reset at {when}." if on_limit == ON_LIMIT_WAIT else "" if on_limit is None else (
         f"Reset at {when}. In any other session of this project say: take over as lead (orchestra_cli.py lead take --force)."
         if who == LEAD_ROLE_NAME else f"Reset at {when}. Its task stays with its save point, branch and worktree.")
+    plan = " ".join(part for part in (started_text, plan) if part)
     text = f"usage limit: {who_text} ({agent.profile}) stopped, proof {verdict.proof}. {plan}"
+    _change_state(run, lambda state: state.update(stopped_why=text if who == LEAD_ROLE_NAME and on_limit else None))
     if on_limit == ON_LIMIT_WAIT:
         _change_state(run, lambda state: state.setdefault("waiting", []).append(
             {"who": who, "agent_id": agent.agent_id, "profile": agent.profile, "window": verdict.window["name"]}))
