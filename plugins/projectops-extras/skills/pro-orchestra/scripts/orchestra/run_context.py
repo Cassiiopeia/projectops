@@ -9,12 +9,16 @@ from functools import cached_property
 from pathlib import Path
 from typing import Callable, Optional, Union
 
-from . import config, ledger, project, runtimes, store, strings
+from . import config, ledger, project, runtimes, seat, store, strings
 from .leases import MAX_LEASE_MINUTES
 from .refusal import Refusal
 
 # Next step to offer for each refusal code
 REFUSAL_NEXT_STEPS = {
+    "not_lead": "orchestra_cli.py lead take (only the lead gives this command; --force when the lead is gone and asked for no "
+                "successor). A lead whose session has no id of its own passes --term with the number lead take printed",
+    "not_lead_anymore": "stop acting as lead; only when the user asks you to lead again: orchestra_cli.py lead take --force",
+    "lead_changed": "another session became the lead first: orchestra_cli.py status shows who; stop, or ask the user",
     "unknown_task": "orchestra_cli.py status",
     "unknown_kind": "use one of the kinds in details.kinds",
     "bad_title": "pass --title with a short description",
@@ -163,13 +167,21 @@ def run_option_parser() -> argparse.ArgumentParser:
     """Parent parser for the commands that act on a run: --run (default: the current run)"""
     run_option = argparse.ArgumentParser(add_help=False)
     run_option.add_argument("--run", help="run id (default: the current run)")
+    run_option.add_argument("--term", type=int, help="the lead's term, the proof of a lead without an agent or session id")
     return run_option
 
 
 def in_run(args, execute: Callable[[RunContext], dict]) -> dict:
     """Find the run (--run, else current) > run the command, or answer that there is no such run"""
     located = locate_run(args)
-    return located if isinstance(located, dict) else execute(located)
+    if isinstance(located, dict):
+        return located
+    gate = getattr(args, "lead_only", None)
+    if gate is None:
+        return execute(located)
+    with seat.locked(located.run):
+        refused = seat.refusal(located.run, args.term) if gate(args, located.run) else None
+        return refusal_answer(located, refused) if refused else execute(located)
 
 
 def locate_run(args) -> Union[RunContext, dict]:

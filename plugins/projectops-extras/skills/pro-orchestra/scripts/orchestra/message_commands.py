@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import ledger, messages
+from . import ledger, messages, seat
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 from .text_input import add_text_source, text_or_file
@@ -69,4 +69,4 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     send.add_argument("--kind", help="order, report, question, answer or handoff (no kind: refused as an acknowledgement)")
     send.add_argument("--task", dest="task_id", help="task the message is about (only a handoff may go without one)")
     add_text_source(send, "text", "the message text", is_required=True)
-    send.set_defaults(handler=cmd_send)
+    send.set_defaults(handler=cmd_send, lead_only=seat.when_sent_by_lead)

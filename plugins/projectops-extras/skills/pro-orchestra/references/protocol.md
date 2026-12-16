@@ -126,6 +126,23 @@ model in the returned `call.input` before you make the call.
   continues instead of restarting. Live children of a gone parent are adopted by the lead or stopped (`reap.orphans`: `adopt` | `stop`).
 - Jobs with several items save each result under `checkpoints/<task-id>/` and resume from the last saved item.
 
+## Lead seat
+
+`roles.lead` holds the holder, the earlier holders and the term (+1 for every new holder). Lead commands and `lead take`
+run under one seat lock, so neither happens in the middle of the other.
+
+A lead command needs proof: the caller's agent id or session id (from its environment) is the holder's, or `--term` is the
+current term (for a session without any id). Otherwise the answer is `not_lead`, or `not_lead_anymore` for an earlier lead.
+A run without a seated lead is not checked.
+
+| Who | Commands |
+|---|---|
+| Lead only | `add`, `dispatch`, `verify`, `send --from lead`, `decide answer`, `lead check`, `close`, `reap --observed[-file]`, `machine stop` |
+| Lead or the worker concerned | `fail` (the task's own agent), `agent register` (a parent registers its own children) |
+| Anyone | `status`, `effective`, `whois`, `route`, `compare`, `metrics`, `decide list`, `decide add`, `claim`, `heartbeat`, `report`, `send` to the lead, `handoff`, `lead take`, `setup`, `machine add/list/check/remove` |
+
+The hook also denies a replaced lead a new agent session and a send to one of the run's agents (Paseo MCP and CLI, Orca CLI).
+
 ## Lead handoff
 
 Run `lead check` at each lead step. The CLI counts usable profiles and works in one of two modes.
