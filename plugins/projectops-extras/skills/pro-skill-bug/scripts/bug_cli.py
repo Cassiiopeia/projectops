@@ -45,10 +45,10 @@ def _transcript_or_failure(session_id: str | None) -> tuple[Path | None, dict | 
     path = transcript.find_transcript(session_id)
     if path:
         return path, None
-    searched = [str(base / "projects") for base in transcript.config_dirs()]
+    searched = transcript.searched_folders()
     return None, {"ok": False, "code": "transcript_not_found", "searched": searched,
                   "summary": "Could not find this session's transcript",
-                  "next": "locate --session-id <id>  # the id is the .jsonl file name under projects/"}
+                  "next": "locate --session-id <id>  # the id is in the .jsonl file name"}
 
 
 # Subcommands: find transcript > result + next
@@ -57,9 +57,9 @@ def cmd_locate(args) -> dict:
     path, failure = _transcript_or_failure(args.session_id)
     if failure:
         return failure
-    return {"path": str(path), "session_id": path.stem, "size_bytes": path.stat().st_size,
+    return {"path": str(path), "session_id": transcript.transcript_session_id(path), "size_bytes": path.stat().st_size,
             "summary": f"Transcript found ({path.stat().st_size} bytes)",
-            "next": f"excerpt --session-id {path.stem}"}
+            "next": f"excerpt --session-id {transcript.transcript_session_id(path)}"}
 
 
 def cmd_excerpt(args) -> dict:
@@ -82,7 +82,7 @@ def cmd_excerpt(args) -> dict:
     else:
         summary = (f"{len(result['steps'])} of {result['total_projectops_calls']} projectops calls, "
                    f"{len(result['user_messages'])} user messages, {len(result['images'])} images")
-    return {"path": str(path), "session_id": session_path.stem, **result, "summary": summary,
+    return {"path": str(path), "session_id": transcript.transcript_session_id(session_path), **result, "summary": summary,
             "next": "draft-path  # then write the issue body; raise --last if the start of the story is missing"}
 
 
@@ -94,7 +94,7 @@ def _is_excerpt_matched(args, result: dict) -> bool:
 
 
 def cmd_alarm(args) -> dict:
-    session_id = args.session_id or os.environ.get(transcript.SESSION_ID_ENV) or ""
+    session_id = args.session_id or transcript.current_session_id()
     alarms = alarm.load_alarms(session_id) if session_id else None
     if not alarms:
         return {"ok": False, "code": "alarm_not_found", "session_id": session_id or None,
@@ -136,7 +136,7 @@ def _anchor_command_and_cwd(session_id: str, tool_use_id: str | None) -> tuple[s
 
 
 def cmd_draft_path(args) -> dict:
-    session_prefix = (os.environ.get(transcript.SESSION_ID_ENV) or "nosession")[:8]
+    session_prefix = (transcript.current_session_id() or "nosession")[:8]
     folder = temp_dir(SKILL_FOLDER_NAME)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{session_prefix}_{time.strftime('%Y%m%d-%H%M%S')}.md"
