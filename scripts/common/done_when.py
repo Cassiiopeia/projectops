@@ -9,9 +9,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Iterable
 
-from common.evidence import (
-    fenced_blocks, has_image, has_run_link, has_test_table,
-)
+from common.done_when_proofs import has_output, has_proof, number_strength
+from common.evidence import has_image
 from common.report_comment import REPORT_COMMENT_MARKER
 
 SECTION_TITLES = ("done when", "완료 조건")
@@ -21,6 +20,8 @@ _ATX_HEADING_PATTERN = re.compile(r"^\s{0,3}#{1,6}\s+(.*)$")
 _BOLD_LINE_PATTERN = re.compile(r"^\s{0,3}(\*\*|__)(.+?)\1\s*:?\s*$")
 _SETEXT_RULE_PATTERN = re.compile(r"^\s{0,3}(-{3,}|={3,})\s*$")
 _LIST_ITEM_PATTERN = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]?\]\s*)?(.*)$")
+_CHECKBOX_PATTERN = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\[([ xX]?)\]\s*(.+)$")
+_ANY_PROOF_PATTERN = re.compile(r"[(（]\s*(?:proof|증거)\s*[:：][^)）]*[)）]", re.IGNORECASE)
 _PROOF_PATTERN = re.compile(r"[(（]\s*(?:proof|증거)\s*[:：]\s*([^()（）]*(?:[(（][^()（）]*[)）][^()（）]*)*)[)）]\s*\.?\s*$",
                             re.IGNORECASE)
 _WAIVER_PATTERN = re.compile(r"^(?:none|없음)\b\s*(?:[,;:—–-]\s*(.*))?$", re.IGNORECASE)
@@ -34,15 +35,6 @@ PROOF_WORDS = {
     "output": "output", "출력": "output", "test": "test", "테스트": "test", "run": "run", "실행": "run",
     "link": "link", "링크": "link", "number": "number", "수치": "number",
 }
-
-_MOTION_PATTERN = re.compile(r"https?://\S+\.(?:gif|mp4|mov|webm)\b|https://github\.com/user-attachments/assets/\S+", re.IGNORECASE)
-_LINK_PATTERN = re.compile(r"https?://\S+")
-_TEST_WORDS = re.compile(r"\b(?:tests?|pytest|passed|failed|assert\w*)\b|테스트|통과|실패", re.IGNORECASE)
-_BEFORE_PATTERN = re.compile(r"\bbefore\b|이전|변경 전|수정 전|적용 전|전\s*[|:→>]", re.IGNORECASE)
-_AFTER_PATTERN = re.compile(r"\bafter\b|이후|변경 후|수정 후|적용 후|후\s*[|:→>]", re.IGNORECASE)
-_MEASURE_PATTERN = re.compile(r"\d\s*(?:ms|sec|s|min|kb|mb|gb|%|fps|tokens?|lines?|초|분|개|건|토큰|줄)(?![a-z])", re.IGNORECASE)
-_DIGIT_PATTERN = re.compile(r"\d")
-
 
 @dataclass
 class DoneLine:
@@ -95,12 +87,11 @@ def _parse_line(text: str) -> DoneLine:
     return line
 
 
-def parse_done_when(body: str | None) -> list[DoneLine] | None:
-    """Issue body > lines of the "Done when" section. None when there is no section"""
+def _visible_lines(body: str | None) -> list[str]:
+    """Lines outside HTML comments and fenced blocks: a quoted example is not a statement"""
     text = _HTML_COMMENT_PATTERN.sub("", (body or "").replace("\r\n", "\n"))
-    lines, inside_fence, visible = text.split("\n"), None, []
-    # Drop fenced blocks: a quoted example is not the section
-    for line in lines:
+    inside_fence, visible = None, []
+    for line in text.split("\n"):
         marker = re.match(r"^\s{0,3}(`{3,}|~{3,})", line)
         if inside_fence:
             inside_fence = None if line.strip().startswith(inside_fence) else inside_fence
@@ -108,6 +99,12 @@ def parse_done_when(body: str | None) -> list[DoneLine] | None:
             inside_fence = marker.group(1)[:3]
         else:
             visible.append(line)
+    return visible
+
+
+def parse_done_when(body: str | None) -> list[DoneLine] | None:
+    """Issue body > lines of the "Done when" section. None when there is no section"""
+    visible = _visible_lines(body)
 
     items: list[DoneLine] | None = None
     in_section = False
@@ -139,73 +136,85 @@ def is_result_comment(body: str) -> bool:
     return any(_RESULT_WORDS.search(title) for title in titles)
 
 
-def _has_output(body: str) -> bool:
-    return any(block for _, _, block in fenced_blocks(body))
+def _match_key(text: str) -> str:
+    """Line text for matching: proof words and markup removed, lower case, single spaces"""
+    text = re.sub(r"[*_`~]", "", _ANY_PROOF_PATTERN.sub("", text))
+    return re.sub(r"\s+", " ", text).strip().rstrip(".:").lower()
 
 
-def _has_test_proof(body: str) -> bool:
-    return (has_test_table(body) or has_run_link(body)
-            or any(_TEST_WORDS.search(f"{context}\n{chr(10).join(block)}") for _, context, block in fenced_blocks(body)))
+def _ticks_of(lines: list[DoneLine], body: str) -> dict[int, bool]:
+    """Line number > ticked, for the checkbox items of one comment that repeat an issue line
+
+    A repeated item may go on after the line text (a note about the proof)
+    """
+    keys = {number: _match_key(line.text) for number, line in enumerate(lines, start=1)}
+    ticks: dict[int, bool] = {}
+    for item in _visible_lines(body):
+        match = _CHECKBOX_PATTERN.match(item)
+        if not match:
+            continue
+        repeated = _match_key(match.group(2))
+        # Longest first, so a short line never takes the item of a longer one that starts the same
+        for number in sorted(keys, key=lambda number: -len(keys[number])):
+            if number not in ticks and keys[number] and repeated.startswith(keys[number]):
+                ticks[number] = match.group(1).lower() == "x"
+                break
+    return ticks
 
 
-def _number_strength(body: str) -> int:
-    """0 no numbers in a table or block, 1 numbers only, 2 before and after or a named unit"""
-    rows = "\n".join(line for line in body.split("\n") if line.count("|") >= 2)
-    measured = rows + "\n" + "\n".join(line for _, _, block in fenced_blocks(body) for line in block)
-    if not _DIGIT_PATTERN.search(measured):
-        return 0
-    is_compared = _BEFORE_PATTERN.search(body) and _AFTER_PATTERN.search(body)
-    return 2 if is_compared or _MEASURE_PATTERN.search(measured) else 1
+def review_done_when(lines: list[DoneLine], comments: Iterable[dict], is_strict: bool = False) -> dict:
+    """Lines + comments [{url, body}], oldest first > per line links and status, missing proofs, unticked, hints
 
-
-def has_proof(name: str, body: str) -> bool:
-    """Whether one comment holds the named proof"""
-    return {
-        "screenshot": has_image,
-        "gif": lambda text: bool(_MOTION_PATTERN.search(text)),
-        "log": _has_output,
-        "output": _has_output,
-        "test": _has_test_proof,
-        "run": has_run_link,
-        "link": lambda text: bool(_LINK_PATTERN.search(text)),
-        "number": lambda text: _number_strength(text) > 0,
-    }[name](body)
-
-
-def review_done_when(lines: list[DoneLine], comments: Iterable[dict]) -> dict:
-    """Lines + comments [{url, body}] > per line links and status, missing proofs, hints
-
-    Named proof counts in result comments only; the same proof elsewhere is reported as seen, not counted
+    Named proof counts in result comments only; the same proof elsewhere is reported as seen, not counted.
+    The newest result comment that repeats lines as checkboxes decides what is done: unticked is missing,
+    a line it does not repeat is missing when strict and a hint otherwise
     """
     usable = [comment for comment in comments if comment.get("body") and not is_helper_comment(comment["body"])]
     results = [comment for comment in usable if is_result_comment(comment["body"])]
-    rows, missing, hints = [], [], []
+    deciding, ticks = None, {}
+    for comment in reversed(results):
+        ticks = _ticks_of(lines, comment["body"])
+        if ticks:
+            deciding = comment.get("url")
+            break
+
+    rows, missing, unticked, hints = [], [], [], []
     for number, line in enumerate(lines, start=1):
         row = {"line": number, "text": line.text, "proof": line.proofs, "links": [], "seen_not_counted": []}
+        lacking = []
         for name in line.proofs:
             links = [comment.get("url") for comment in results if has_proof(name, comment["body"])]
             row["links"] += [link for link in links if link not in row["links"]]
             if links:
-                if name == "number" and not any(_number_strength(comment["body"]) == 2 for comment in results):
+                if name == "number" and not any(number_strength(comment["body"]) == 2 for comment in results):
                     hints.append(f"line {number}: the numbers have no unit and no before/after pair")
                 continue
             elsewhere = [comment.get("url") for comment in usable
                          if comment not in results and has_proof(name, comment["body"])]
             row["seen_not_counted"] += [link for link in elsewhere if link not in row["seen_not_counted"]]
             why = " (seen, not counted: that comment has no result heading)" if elsewhere else ""
-            missing.append(f"line {number}: {name}{why}")
-        if line.waived_reason:
+            lacking.append(f"line {number}: {name}{why}")
+
+        if ticks.get(number) is False:
+            row["status"] = "missing"
+            unticked.append(f"line {number}: unticked in the newest result comment")
+        elif line.waived_reason:
             row["status"] = "waived"
             row["waived_reason"] = line.waived_reason
-        elif not line.proofs:
-            row["status"] = "unchecked"
+        elif deciding and number not in ticks:
+            row["status"] = "missing" if is_strict else "not_matched"
+            note = f"line {number}: not matched in the newest result comment"
+            (unticked if is_strict else hints).append(note)
+        elif lacking:
+            row["status"] = "missing"
         else:
-            row["status"] = "missing" if any(item.startswith(f"line {number}:") for item in missing) else "found"
+            row["status"] = "found" if line.proofs or number in ticks else "unchecked"
+        missing += lacking
         if line.unknown_words:
             hints.append(f"line {number}: unknown proof word {', '.join(line.unknown_words)} "
                          f"(known: {', '.join(sorted(set(PROOF_WORDS.values())))})")
         rows.append(row)
-    return {"lines": rows, "missing_proof": missing, "hints": hints}
+    return {"lines": rows, "missing_proof": missing, "not_done": unticked, "decided_by": deciding, "hints": hints}
 
 
 def infer_kind(title: str, labels: Iterable[str]) -> str | None:
@@ -222,7 +231,7 @@ def kind_hint(kind: str | None, comments: Iterable[dict]) -> str | None:
     """Hint (never a refusal) for a section whose lines name no proof"""
     bodies = [comment["body"] for comment in comments
               if comment.get("body") and not is_helper_comment(comment["body"])]
-    if kind == "bug" and not any(_has_output(body) or has_image(body) for body in bodies):
+    if kind == "bug" and not any(has_output(body) or has_image(body) for body in bodies):
         return "this looks like a bug and no comment has a log or a picture of the fixed behaviour"
     if kind == "design" and not any(has_image(body) for body in bodies):
         return "this looks like a design change and no comment has a picture"
@@ -242,6 +251,6 @@ def creation_hints(title: str, body: str, labels: Iterable[str]) -> list[str]:
         visible = _HTML_COMMENT_PATTERN.sub("", body)
         if not (_STEPS_PATTERN.search(visible) and re.search(r"^\s*\d+[.)]\s+\S", visible, re.MULTILINE)):
             hints.append("this is a bug: add numbered steps to reproduce it")
-        if not (has_image(visible) or _has_output(visible)):
+        if not (has_image(visible) or has_output(visible)):
             hints.append("this is a bug: add a log block or a picture of the failure")
     return hints

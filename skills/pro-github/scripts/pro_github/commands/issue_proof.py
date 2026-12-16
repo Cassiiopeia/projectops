@@ -5,7 +5,7 @@ from common.emit import emit
 from common.evidence import EVIDENCE_LEVELS, LEVEL_BLOCK, LEVEL_OFF, read_evidence_settings
 from common.gh_client import GitHubAPIError
 from pro_github.issue_evidence import (
-    EVIDENCE_HINT, RESULT_COMMENT_HINT, check_bodies, load_repo_evidence_settings, review_issue_lines,
+    EVIDENCE_HINT, RESULT_COMMENT_HINT, check_bodies, count_line_proofs, load_repo_evidence_settings, review_issue_lines,
 )
 from pro_github.registry import Command
 from pro_github.responses import api_error, missing_pat
@@ -20,11 +20,12 @@ def cmd_issue_proof(args, api) -> int:
     try:
         comments = api.get_issue_comments(args.owner, args.repo, args.number, pat)
         done_when = (None if settings["level"] == LEVEL_OFF
-                     else review_issue_lines(api, args.owner, args.repo, args.number, pat, comments))
+                     else review_issue_lines(api, args.owner, args.repo, args.number, pat, comments, settings["level"]))
     except GitHubAPIError as error:
         return api_error(error)
     evidence = check_bodies([comment.get("body", "") for comment in comments], settings)
-    missing = done_when["missing_proof"] if done_when else []
+    count_line_proofs(evidence, done_when)
+    missing = done_when["missing_proof"] + done_when["not_done"] if done_when else []
     is_proven = not (evidence["is_missing"] or missing)
     code = "proven" if is_proven else "proof_missing"
     return emit({
