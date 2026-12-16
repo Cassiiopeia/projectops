@@ -13,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from orchestra import (assign_commands, close_commands, config, decision_commands, dispatch_commands, group_commands, groups, inbox,  # noqa: E402
                        init_commands, lead_state, ledger_commands, machine_commands, message_commands, metrics_commands, project,
-                       reap_commands, style_commands, roster_commands, router_commands, run_context, run_lookup, setup_commands, store, strings,
-                       succession_commands, wait_commands, watch_commands, watcher)
+                       reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
+                       succession_commands, wait_commands, watch_commands, watcher, find_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
                                       split_output_options)
@@ -84,20 +84,9 @@ def _use_utf8_output() -> None:
 
 # status
 
-def _all_runs_answer(args) -> dict:
-    """Every run that is not closed: open ones, old ones nobody closed, and damaged ones"""
-    texts = strings.Strings(strings.language(args.lang))
-    states = {run_lookup.STATE_OLD: texts.text("lookup.old"), run_lookup.STATE_DAMAGED: texts.text("lookup.damaged")}
-    rows = [{"name": record.name, "run_id": record.run_id, "project": record.project, "state": record.state,
-             "goal": record.goal, "created_at": record.created_at} for record in run_lookup.all_runs()]
-    lines = [f"{row['name'] or row['run_id']}  {row['project']}  {states.get(row['state'], row['state'])}  {row['goal'] or '-'}"
-             for row in rows]
-    return {"ok": True, "code": "ok", "runs": rows, "summary": "\n".join(lines) or texts.text("lookup.none"), "next": None}
-
-
 def cmd_status(args) -> dict:
     """The run (--run, else current): lead first (any session can find it), then task counts, then a short table of roles and tasks"""
-    return _all_runs_answer(args) if args.is_all else run_context.in_run(args, _status_of_run)
+    return run_context.in_run(args, _status_of_run)
 
 
 def _status_of_run(context: run_context.RunContext) -> dict:
@@ -266,7 +255,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     run_option = run_context.run_option_parser()
     status = commands_parser.add_parser("status", parents=[common, run_option], help="current lead, task counts, roles and tasks")
-    status.add_argument("--all", dest="is_all", action="store_true", help="every run of this computer that is not closed")
     status.set_defaults(handler=cmd_status)
 
     effective = commands_parser.add_parser("effective", parents=[common, run_option],
@@ -289,6 +277,7 @@ def build_parser() -> argparse.ArgumentParser:
     assign_commands.register(commands_parser, common)
     wait_commands.register(commands_parser, common)
     watch_commands.register(commands_parser, common)
+    find_commands.register(commands_parser, common)
     return parser
 
 

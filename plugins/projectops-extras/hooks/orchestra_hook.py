@@ -1,5 +1,5 @@
 """PreToolUse hook (Agent, session-opening MCP tools, Bash): pro-orchestra lineage, the worker depth rule and the lead's
-no-waiting rule; after a Bash call: note a slow foreground call of the lead
+no-waiting rule; after a Bash call: note a slow foreground call of the lead; at session start: say when a run stands still
 Silent unless the project has a current run and the calling session is bound in its roster (any failure is silent too)
 A replaced lead may neither open a session nor send to the run's agents
 Then: a call that opens an agent session (any runtime's is_spawn_call) from a worker is denied; Agent from a worker and
@@ -55,6 +55,8 @@ def build_response(payload: dict) -> dict | None:
     tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     session_id = str(payload.get("session_id") or "").strip()
     event = payload.get("hook_event_name")
+    if event == "SessionStart":
+        return note_stopped_run(payload)
     if event in AFTER_CALL_EVENTS:
         return note_slow_call(event, payload, tool_name, tool_input, session_id)
     # Cheap exits first: this runs on every Bash call (a foreground command can still open a session in a CLI runtime)
@@ -130,6 +132,24 @@ def lead_wait_limit(project_info, run: Path, caller_ids: set) -> float | None:
     if effective.get("lead.wait_guard") == "off":
         return None
     return float(effective.get("lead.foreground_seconds", 20))
+
+
+def note_stopped_run(payload: dict) -> dict | None:
+    """One line for a session that opens in a project whose run stands still at a usage limit"""
+    if not has_any_current_run():
+        return None
+    scripts = find_skill_scripts()
+    if scripts is None:
+        return None
+    sys.path.insert(0, str(scripts))
+    from orchestra import project, store, watcher
+
+    run = current_run_of(project.detect(Path(str(payload.get("cwd") or os.getcwd()))).key)
+    why = store.read_json(watcher.state_path(run), {}).get("stopped_why") if run else None
+    if not why:
+        return None
+    return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": (
+        f"[pro-orchestra] A run of this project stands still: {why} (orchestra_cli.py find shows the way back)")}}
 
 
 def note_slow_call(event: str, payload: dict, tool_name, tool_input: dict, session_id: str) -> dict | None:

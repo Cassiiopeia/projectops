@@ -344,9 +344,6 @@
   },
   "lookup": {
     "ambiguous": "More than one run fits: {runs}. Nothing was done.",
-    "already_open": "{project} already has an open run: {runs}. Nothing was created.",
-    "old": "old, not closed",
-    "damaged": "damaged, open state unknown",
-    "none": "No runs."
+    "already_open": "{project} already has an open run: {runs}. Nothing was created."
   }
 }

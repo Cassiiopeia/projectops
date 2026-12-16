@@ -344,9 +344,6 @@
   },
   "lookup": {
     "ambiguous": "해당할 수 있는 run이 둘 이상입니다: {runs}. 아무것도 하지 않았습니다.",
-    "already_open": "{project}에 열린 run이 있습니다: {runs}. 새로 만들지 않았습니다.",
-    "old": "예전 run, 닫지 않음",
-    "damaged": "손상됨, 열림 여부를 알 수 없음",
-    "none": "run이 없습니다."
+    "already_open": "{project}에 열린 run이 있습니다: {runs}. 새로 만들지 않았습니다."
   }
 }

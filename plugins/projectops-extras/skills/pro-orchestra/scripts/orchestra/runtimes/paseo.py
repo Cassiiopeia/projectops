@@ -27,6 +27,7 @@ AGENT_ID_ENV = "PASEO_AGENT_ID"
 CREATE_TOOL_NAME = f"{TOOL_NAME_PREFIX}create_agent"
 SEND_TOOL_NAME = f"{TOOL_NAME_PREFIX}send_agent_prompt"
 # Seconds paseo ls may take before lead take goes on without it
+START_TIMEOUT_SECONDS = 60
 LIST_TIMEOUT_SECONDS = 8
 ALIVE_STATUSES = ("running", "initializing")
 # The paseo executable at the start of a shell command: bare, a path, or a quoted path with spaces (.cmd on Windows)
@@ -61,6 +62,7 @@ class PaseoRuntime:
     caller_agent_id_env = AGENT_ID_ENV
     can_hand_to_open_worker = False
     can_reach_machines = True
+    can_start_from_outside = True
     # models: short name > the id to use instead (empty: pass the short name); mode: session mode id (None: Paseo's default)
     default_settings = {"models": {}, "mode": None}
     setting_answers = {"mode": checked_identifier}
@@ -172,6 +174,27 @@ class PaseoRuntime:
             return None
         return row.get("status") == "running" or bool((row.get("backgroundWork") or {}).get("count"))
 
+    def start_session(self, title: str, prompt: str, cwd: str, agent_name: str, model: str, settings: dict) -> tuple:
+        """paseo run in the workspace of cwd (--cwd is ignored inside a Paseo agent), checked against the folder it names"""
+        cli = paseo_hosts.cli_path()
+        if not cli:
+            return None, "the Paseo CLI was not found"
+        folder = os.path.realpath(cwd)
+        workspace = _workspace_for(cli, folder)
+        if workspace is None:
+            return None, "no Paseo workspace for the folder"
+        mode = settings.get("mode") or _bypass_mode(settings, agent_name.split("-")[0])
+        flags = ["run", "--no-wait", "--json", "--title", title[:TITLE_MAX_CHARACTERS], "--provider", f"{agent_name}/{model}",
+                 "--workspace", workspace, *(["--mode", mode] if mode else [])]
+        answer = _cli_answer([cli, *flags, prompt])
+        agent_id = answer.get("agentId") or answer.get("id") if isinstance(answer, dict) else None
+        if not agent_id:
+            return None, "paseo run gave no agent id"
+        if answer.get("cwd") and os.path.realpath(answer["cwd"]) != folder:
+            _cli_answer([cli, "stop", agent_id, "--json"])
+            return None, "the session opened in another folder and was stopped"
+        return agent_id, None
+
     def send_target(self, tool_name: str, tool_input: dict) -> Optional[str]:
         if tool_name == SEND_TOOL_NAME:
             target = tool_input.get("agentId")
@@ -244,6 +267,26 @@ def _cli_spawn(tool_input: dict, brief_path: str, cwd: str) -> dict:
     prompt = f'"$(cat {quoted(brief_path)})"' if brief_path else quoted(tool_input["initialPrompt"])
     call["input"]["command"] += f" {prompt}"
     return call
+
+
+def _cli_answer(command: list):
+    """The JSON a paseo command prints, or None"""
+    try:
+        completed = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace",
+                                   timeout=START_TIMEOUT_SECONDS, check=False)
+        return json.loads(completed.stdout) if completed.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def _workspace_for(cli: str, folder: str) -> Optional[str]:
+    """The local workspace of the folder, created when there is none"""
+    rows = _cli_answer([cli, "workspace", "ls", "--json"])
+    found = next((row for row in rows or [] if isinstance(row, dict) and row.get("isolation") == "local"
+                  and os.path.realpath(row.get("cwd") or "") == folder), None)
+    if found is None:
+        found = _cli_answer([cli, "workspace", "create", "--isolation", "local", "--path", folder, "--json"])
+    return found.get("workspaceId") if isinstance(found, dict) else None
 
 
 def _on(tool_input: dict, machine_ref: Optional[str]) -> dict:

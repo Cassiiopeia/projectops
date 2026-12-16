@@ -212,7 +212,7 @@ def locate_run(args) -> Union[RunContext, dict]:
         if run_ref:
             return {"ok": False, "code": "unknown_run", "project": project_info.key, "run_id": run_ref,
                     "summary": texts.text("ledger.unknown_run", run_id=run_ref, project=project_info.key),
-                    "next": "orchestra_cli.py status --all (lists every run)"}
+                    "next": "orchestra_cli.py find (lists every run)"}
         return {"ok": False, "code": "no_current_run", "project": project_info.key,
                 "summary": texts.text("status.no_run", project=project_info.key),
                 "next": 'orchestra_cli.py init --goal "<what this run should achieve>"'}
