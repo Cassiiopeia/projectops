@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from . import decisions, groups, ledger, messages, roster, store
+from . import inbox, decisions, groups, ledger, messages, notes, roster, store
 from .brief import one_line
 from .leases import now_text
 from .projectops_paths import log_dir
@@ -39,6 +39,11 @@ def _render(run: Path) -> str:
         _section("Goal", [_goal_of(run)]),
         _section("Open tasks", _task_lines(tasks), _closed_task_line(tasks)),
         _section("Open decisions", _decision_lines(run)),
+        _section("Notes of the leads", [f"- [{note.get('kind')}] {one_line(note.get('text'))} ({note.get('time')})"
+                                        for note in notes.all_notes(run)]),
+        _section("Messages nobody handled", [f"- {entry['id']} {entry.get('from')} {entry.get('kind')}: "
+                                             f"{one_line(entry.get('text'), VALUE_MAX_CHARACTERS)}"
+                                             for entry in inbox.unhandled(run)]),
         _section("Roster", _roster_lines(run)),
         _section(f"Last {RECENT_MESSAGES_SHOWN} messages", _message_lines(run)),
     ]

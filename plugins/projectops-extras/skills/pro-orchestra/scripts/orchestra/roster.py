@@ -87,6 +87,25 @@ def set_role(run: Path, role: str, agent_id: str, runtime: Optional[str], profil
     return _change_roster(run, assign)
 
 
+def touch_role(run: Path, role: str) -> None:
+    """The holder of a role was seen now"""
+    def touch(roles: dict, agents: dict) -> None:
+        if isinstance(roles.get(role), dict):
+            roles[role]["seen_at"] = now_text()
+
+    _change_roster(run, touch)
+
+
+def note_replacement(run: Path, role: str, reason: str) -> None:
+    """Why the current holder displaced the one before it (kept on that history entry)"""
+    def note(roles: dict, agents: dict) -> None:
+        history = (roles.get(role) or {}).get("history")
+        if history:
+            history[-1]["replaced_because"] = reason
+
+    _change_roster(run, note)
+
+
 def who(run: Path, role: str) -> Optional[AgentRef]:
     """Current holder of a role, or None"""
     def look_up(roles: dict, agents: dict) -> Optional[AgentRef]:

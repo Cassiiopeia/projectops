@@ -137,11 +137,22 @@ A run without a seated lead is not checked.
 
 | Who | Commands |
 |---|---|
-| Lead only | `add`, `dispatch`, `verify`, `send --from lead`, `decide answer`, `lead check`, `close`, `reap --observed[-file]`, `machine stop` |
+| Lead only | `lead note`, `lead inbox ack`, `add`, `dispatch`, `verify`, `send --from lead`, `decide answer`, `lead check`, `close`, `reap --observed[-file]`, `machine stop` |
 | Lead or the worker concerned | `fail` (the task's own agent), `agent register` (a parent registers its own children) |
 | Anyone | `status`, `effective`, `whois`, `route`, `compare`, `metrics`, `decide list`, `decide add`, `claim`, `heartbeat`, `report`, `send` to the lead, `handoff`, `lead take`, `setup`, `machine add/list/check/remove` |
 
 The hook also denies a replaced lead a new agent session and a send to one of the run's agents (Paseo MCP and CLI, Orca CLI).
+
+Forcing out a holder seen within `lease_minutes` (every lead command renews it) needs `--reason`, else `lead_alive`; the
+reason is kept in the roster and the answer carries `stop_call` for the replaced lead.
+
+## Notes, inbox and take-over package
+
+`notes.json` (`lead note`) and `inbox.json` are readable by the user only; an entry is short and refused when it looks like
+it holds a secret, an address or a phone number. Every worker message to the lead is kept in the inbox, and while the lead
+changes (`awaiting_lead`) there is no call: the next lead reads it there. Reading does not close a message, only
+`lead inbox ack` does. `lead take` answers with `package`, at most 40 lines made from the files: what waits for the user,
+workers, promises and watch-outs, unhandled messages, the next three steps, each with its age.
 
 ## Paseo capabilities
 

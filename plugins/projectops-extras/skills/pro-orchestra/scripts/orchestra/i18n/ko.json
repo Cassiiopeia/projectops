@@ -68,6 +68,7 @@
     "brief_large": "브리프가 {bytes}바이트입니다(6KB 초과). applies_to로 규칙을 좁히세요"
   },
   "message": {
+    "held": "리드가 바뀌는 중이라 다음 리드의 받은 메시지함에 보관했습니다.",
     "ready": "{task_id}의 {kind} 메시지({sender} > {receiver})가 준비됐습니다. {runtime}로 보내려면 call을 실행하세요.",
     "ready_without_task": "{kind} 메시지({sender} > {receiver})가 준비됐습니다. {runtime}로 보내려면 call을 실행하세요.",
     "runtime_ref_hint": "{agent_id}의 런타임 ID가 기록돼 있지 않아 call에 orchestra ID를 썼습니다. 런타임이 이 에이전트를 다른 ID(자기 도구가 돌려준 ID)로 안다면 call에 그 ID를 넣으세요. agent register --runtime-ref 로 저장할 수 있습니다.",
@@ -82,6 +83,10 @@
     "none_all": "아직 결정이 없습니다."
   },
   "succession": {
+    "noted": "메모 {note_id}를 남겼습니다({kind}).",
+    "inbox": "처리하지 않은 메시지 {count}건.",
+    "inbox_handled": "{count}건을 처리됨으로 표시했습니다.",
+    "stop_message": "지금 멈추세요. 더 이상 오케스트라 run {run_id}의 리드가 아닙니다. 리드는 {agent_id}입니다. 지시를 내리지 마세요. 이유: {reason}",
     "continue": "리드가 계속합니다 ({mode} 모드): {reason}.",
     "handoff": "리드를 {successor}({model})로 넘기세요: {reason}.",
     "refresh": "리드를 {successor}의 새 세션으로 바꾸세요: {reason}.",
@@ -141,6 +146,10 @@
     }
   },
   "refusal": {
+    "lead_alive": "{lead}가 아직 리드입니다({since}부터, 마지막 활동 {seen_at}). 밀어내려면 --reason이 필요합니다.",
+    "sensitive_text": "{kind}로 보이는 내용이 있어 저장하지 않습니다.",
+    "text_too_long": "{max_characters}자를 넘습니다.",
+    "bad_note_kind": "알 수 없는 메모 종류 {kind}. {kinds} 중에서 쓰세요.",
     "unknown_task": "이 실행에 작업 {task_id}가 없습니다.",
     "unknown_kind": "알 수 없는 종류 '{kind}'입니다. 종류: {kinds}.",
     "bad_title": "작업에는 제목이 필요합니다.",

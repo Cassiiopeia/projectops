@@ -276,10 +276,12 @@ def session_runtime() -> Optional[runtimes.Runtime]:
 # Lead take
 
 def take(run: Path, agent_id: str, runtime: Optional[str], profile: Optional[str], session_id: Optional[str],
-         is_forced: bool = False) -> Union[Takeover, Refusal]:
+         is_forced: bool = False, reason: Optional[str] = None,
+         lease_minutes: float = DEFAULTS["lease_minutes"]) -> Union[Takeover, Refusal]:
     """The caller becomes the lead (the previous lead moves to the role's history) > the pause ends > handoff.md is rewritten and read
     Only the successor a handover names may take it (not_successor); is_forced skips that check. The rewrite makes the file current
     (the ledger may have moved since the old lead saved it); a runtime or profile left out keeps what the roster knows for that agent
+    Forcing out a lead seen within its lease needs a reason (lead_alive), which is kept in the roster
     Runs under the seat lock; lead_changed when another session became the lead while this one waited for it
     """
     run = Path(run)
@@ -287,7 +289,15 @@ def take(run: Path, agent_id: str, runtime: Optional[str], profile: Optional[str
     with seat.locked(run):
         if seat.term_of(seat.holder_entry(run)) != term_seen:
             return Refusal("lead_changed", {"lead": seat.holder_entry(run)["agent_id"]})
-        return _take_seat(run, agent_id, runtime, profile, session_id, is_forced)
+        holder = seat.holder_entry(run)
+        is_displacing = bool(holder) and agent_id not in (holder["agent_id"], holder.get("session_id"))
+        if is_forced and is_displacing and not reason and seat.is_alive(holder, lease_minutes):
+            return Refusal("lead_alive", {"lead": holder["agent_id"], "since": holder.get("since"),
+                                          "seen_at": holder.get("seen_at") or holder.get("since")})
+        taken = _take_seat(run, agent_id, runtime, profile, session_id, is_forced)
+        if reason and is_displacing and not isinstance(taken, Refusal):
+            roster.note_replacement(run, LEAD_ROLE_NAME, reason)
+        return taken
 
 
 def _take_seat(run: Path, agent_id: str, runtime: Optional[str], profile: Optional[str], session_id: Optional[str],
