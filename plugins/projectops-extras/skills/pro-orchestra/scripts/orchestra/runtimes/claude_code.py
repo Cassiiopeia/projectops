@@ -82,6 +82,9 @@ class ClaudeCodeRuntime:
     def send_target(self, tool_name: str, tool_input: dict) -> Optional[str]:
         return None
 
+    def live_states(self) -> Optional[dict]:
+        return None
+
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         """An in-process sub-agent is no separate session: the hook records it as a child instead"""
         return False

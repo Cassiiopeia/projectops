@@ -156,6 +156,21 @@ changes (`awaiting_lead`) there is no call: the next lead reads it there. Readin
 `lead inbox ack` does. `lead take` answers with `package`, at most 40 lines made from the files: what waits for the user,
 workers, promises and watch-outs, unhandled messages, the next three steps, each with its age.
 
+## Across apps
+
+A lead keeps its workers when it moves to another app: where it is not inside the worker's runtime, send, status, stop
+and start come as shell commands (`paseo ...`, `orca ...`).
+
+| From | To Paseo workers | To Orca workers |
+|---|---|---|
+| Paseo | MCP tools | Orca CLI: send, status, stop. Starting a new Orca worker needs a lead inside Orca |
+| Orca, plain terminal | Paseo CLI. A worker started this way sits at the top level of the phone app, not under the lead | Orca CLI |
+
+Not possible or not verified: a report of an Orca worker sent inside Orca's own Run does not reach a lead outside Orca;
+sending to an Orca worker from outside Orca has not been tried; Paseo's finish notice goes only to the session that
+created the worker, so a new lead reads the ledger and the inbox. `lead take` compares the active tasks with `paseo ls`
+and Orca's `worker-list` once and marks a worker that ended without a report.
+
 ## Paseo capabilities
 
 `scripts/orchestra/runtimes/paseo_capabilities.json` lists every Paseo tool and command with its class (`built_in`,

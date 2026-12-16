@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
 
-from . import decisions, inbox, ledger, notes, roster, store
+from . import decisions, inbox, ledger, notes, presence, roster, store
 from .brief import one_line
 from .leases import parse_timestamp
 
@@ -15,18 +16,19 @@ PACKAGE_MAX_LINES = 40
 SECTION_LIMITS = {"waits": 8, "workers": 8, "promised": 7, "messages": 4}
 NEXT_STEPS_SHOWN = 3
 VALUE_MAX_CHARACTERS = 120
+STATE_TEXTS = {presence.ENDED: " ENDED WITHOUT A REPORT", presence.UNKNOWN: " (state unknown)"}
 MINUTES_PER_HOUR = 60
 MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
 
 
-def render(run: Path) -> str:
+def render(run: Path, worker_states: Optional[dict] = None) -> str:
     run = Path(run)
     tasks = ledger.list_tasks(run)
     all_notes = notes.all_notes(run)
     goal = store.read_json(run / store.RUN_FILE_NAME, {}).get("goal")
     lines = [f"Run {run.name}: {one_line(goal, VALUE_MAX_CHARACTERS) if goal else 'no goal set'}"]
     lines += _section("Waits for the user", _waiting_lines(run, all_notes), SECTION_LIMITS["waits"], run / "decisions.md")
-    lines += _section("Workers", _worker_lines(run, tasks), SECTION_LIMITS["workers"], run / store.LEDGER_FILE_NAME)
+    lines += _section("Workers", _worker_lines(run, tasks, worker_states or {}), SECTION_LIMITS["workers"], run / store.LEDGER_FILE_NAME)
     lines += _section("Promised, decided, watch out", _note_lines(all_notes), SECTION_LIMITS["promised"], notes.path_of(run))
     lines += _section("Messages nobody handled", _message_lines(run), SECTION_LIMITS["messages"], inbox.path_of(run))
     lines += ["Next:"] + (_next_steps(run, tasks) or ["- nothing is pending in the ledger"])
@@ -68,7 +70,7 @@ def _note_rows(rows) -> list:
             for note in rows]
 
 
-def _worker_lines(run: Path, tasks: list) -> list:
+def _worker_lines(run: Path, tasks: list, worker_states: dict) -> list:
     lines = []
     for task in tasks:
         if task.get("status") not in ledger.ACTIVE_STATUSES:
@@ -78,7 +80,7 @@ def _worker_lines(run: Path, tasks: list) -> list:
         reach = (entry.runtime_ref if entry else None) or task.get("agent_id") or "?"
         started = (task.get("metrics") or {}).get("started") or task.get("dispatched_at")
         lines.append(f"- {task['id']} [{task.get('status')}] {one_line(task.get('title'), VALUE_MAX_CHARACTERS)}: "
-                     f"{runtime} {reach} (started {age_of(started)})")
+                     f"{runtime} {reach} (started {age_of(started)}){STATE_TEXTS.get(worker_states.get(task['id']), '')}")
     return lines
 
 
