@@ -166,6 +166,13 @@ other: `references/protocol.md`, "Across apps".
 7. **Finish.** `close` (refuses while tasks are claimed or running; `--force` leaves them as they are). Then write the
    knowledge note with `pro-brain` and clean finished worktrees with `pro-disk-cleanup` (closed issues only); `close` lists both.
 
+### Several runs on one computer
+
+One project has one lead as a rule; other projects and leads run side by side. `init` refuses a second open run for a
+project (`run_already_open`) unless `--new`. Every command takes `--run <name>` (the short name `init` prints, or the id).
+Without it: the run that knows your session, else this project's only open run. More than one fit: `ambiguous_run` with the
+list, and nothing is done. `status --all` lists every run that is not closed, including old and damaged ones.
+
 ### The user's way of working
 
 When the user corrects how work is done, store it with `style add` (`--text` in English, `--text-user` the user's own words) and say so in one line; read

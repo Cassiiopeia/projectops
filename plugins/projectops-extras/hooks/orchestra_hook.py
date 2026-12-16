@@ -170,34 +170,22 @@ def log_slow_call(run: Path, seconds: int) -> None:
 
 
 def find_bound_run(project_info, session_id: str):
-    """(project, run, caller) of the current run whose roster binds the session, or None
-    The working folder's project first (the usual case); a worker started outside the repo is found in another project's run
+    """(project, run, caller) of the open run whose roster binds the session, or None
+    Runs of the working folder's project are asked first; a worker started outside the repo is found in another project's run
     """
-    from orchestra import roster, store
+    from orchestra import roster, run_lookup, store
 
-    cwd_run = current_run_of(project_info.key)
-    caller = roster.resolve_session(cwd_run, session_id, LOCK_TIMEOUT_SECONDS) if cwd_run else None
-    if caller is not None:
-        return project_info, cwd_run, caller
-    for project_key in store.project_keys_with_current_run():
-        if project_key == project_info.key:
-            continue
-        # A busy or broken run of another project is skipped, not waited for
+    records = sorted(run_lookup.open_runs(), key=lambda record: record.project != project_info.key)
+    for record in records:
+        # A busy or broken run is skipped, not waited for
         try:
-            run = current_run_of(project_key)
-            caller = roster.resolve_session(run, session_id, LOCK_TIMEOUT_SECONDS) if run else None
+            caller = roster.resolve_session(record.path, session_id, LOCK_TIMEOUT_SECONDS)
         except (store.LockTimeoutError, store.StoreError, OSError, ValueError):
             continue
         if caller is not None:
-            return project_info_of(project_key, run, project_info), run, caller
+            info = project_info if record.project == project_info.key else project_info_of(record.project, record.path, project_info)
+            return info, record.path, caller
     return None
-
-
-def current_run_of(project_key: str) -> Path | None:
-    from orchestra import store
-
-    run_id = store.current_run_id(project_key)
-    return store.run_dir(project_key, run_id) if run_id else None
 
 
 def project_info_of(project_key: str, run: Path, fallback):

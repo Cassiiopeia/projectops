@@ -15,6 +15,8 @@ from .projectops_paths import bin_dir
 from .shell_words import quoted
 
 PREAMBLE_MAX_LINES = 15
+# runs/<run-id>/files/: what workers write for themselves
+FILES_FOLDER_NAME = "files"
 # The fixed entry point under the projectops home, and the folders that mark an installed plugin
 ENTRY_FILE_NAME = "projectops_cli.py"
 INSTALLED_PATH_PARTS = {"plugins", "cache"}
@@ -141,7 +143,7 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         "Inline --summary text must be in single quotes: backticks and $ inside double quotes run commands.",
         f"4. If you cannot finish, write the reason to a file and run: ORCH fail {task_word}{later_run}"
         f"{later_agent} --reason-file <file> (--reason follows the same quoting rule).",
-        f"5. Your reply is up to {effective.style.report_max_lines} lines plus file paths; anything larger goes into a file, never into the reply.",
+        f"5. Your reply is up to {effective.style.report_max_lines} lines plus file paths; anything larger goes into a file, never into the reply.{_files_note(placement)}",
         f"6. Touch only the task's scope: {', '.join(one_line(entry) for entry in task['scope'])}. "
         "Start no separate agent session; in-process sub-agents are fine.",
         "7. Devices (emulator, simulator, browser) only through pro-launch leases.",
@@ -157,6 +159,11 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         SAFETY_LINE,
         DIALOG_LINE,
     ]
+
+
+def _files_note(placement: WorkerPlacement) -> str:
+    """The run's folder for a worker's own files, so they are removed with the run"""
+    return f" Write your own files under {placement.checkpoint_dir.parent / FILES_FOLDER_NAME}/." if placement.checkpoint_dir else ""
 
 
 def _worktree_line(run_id: str, agent_reference: str, placement: WorkerPlacement) -> str:
