@@ -553,6 +553,7 @@ Do not click by coordinates.
 |---|---|
 | `nothing_found` · `selector_not_found` | Pick from `candidates` in the result and retry with `--ref` as `next` says. If there are no candidates, read the screen text with `web text` and then `find` |
 | `element_not_actionable` | The element exists but is hidden or covered, so it could not be pressed within 4 s. If `target` is the element you meant, use `--dom-click` as `next` says (`reason` / `covered_by` tell why). Otherwise pick again from `candidates` |
+| `element_disabled` | `--dom-click` did not press a `disabled`, `aria-disabled` or `inert` element. Do what enables it, then click again |
 | `frame_not_found` | Put a name or part of a URL from `frames` into `--frame` |
 | `wait_timeout` | The condition was not met. Decide from `url` · `title`. If you are waiting for approval, do not navigate; `wait` again |
 | `script_failed` · `script_timeout` | Read the snippet's first error line and fix it · raise `--timeout` or wait less |
