@@ -12,7 +12,7 @@ Design, planning and implementation are not here; use `superpowers` (brainstormi
 **Issue-driven work** (details: `../references/issue-driven-work.md`):
 - Every piece of work has an issue before it starts; chat is not a record.
 - The issue says why, what, the state, the evidence and what is left.
-- Done means the result evidence is on the issue; say what you did not check.
+- The issue names its proof ("Done when"); done means that proof is on the issue; say what you did not check.
 - Work that waits for a person carries `status: feedback` and one line `Decision needed: <question>`.
 - For the whole project (running, waiting, gaps, digest) use `pro-pm`.
 

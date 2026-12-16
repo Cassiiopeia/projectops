@@ -37,6 +37,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py <subco
 | Read an issue · several · list · search | `get-issue [--with-comments]` · `get-issues` · `list-issues` · `search-issues` | `references/issues.md` |
 | Edit an issue (title, labels, assignees, body) | `update-issue` | `references/issues.md` |
 | Finish an issue (swap label + close in one call) · close · reopen | `finish-issue` · `close-issue [--reason completed\|not_planned]` · `reopen-issue` | §Finish an issue below |
+| Check which "Done when" lines have their proof (read-only) | `issue-proof {owner} {repo} {number}` | `../references/issue-driven-work.md` |
 | List closed done issues with no result evidence (read-only, for backfilling) | `evidence-gaps {owner} {repo} [--since YYYY-MM-DD] [--limit N]` | §Finish an issue below |
 | Add · list · edit · delete comments | `add-comment` · `list-comments` · `edit-comment` · `delete-comment` | `references/issues.md` |
 | List labels · add · remove one · replace all (**also removes non-status labels**) | `list-labels` · `add-labels` · `remove-label` · `set-labels` | `references/issues.md` |
@@ -101,6 +102,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py finish-issue {owner} {re
 - With `--outcome done` it checks whether the issue has a report comment (the `<!-- projectops:report -->` marker, or the headings `## 개요` + `## 변경 사항`) and adds a `warnings` entry if not. It does not block closing. If you get the warning, check whether the report was missed.
 - With `--outcome done` it also looks for **result evidence** in the issue comments (the issue body describes the problem and does not count) and returns the kinds in `evidence_found` (`image`, `run_link`, `log_excerpt`, `test_table`, `no_evidence_reason`). What happens when none is found depends on the repo's `version.yml` `metadata.template.options.evidence.level`: `warn` (default) adds a `warnings` entry and closes; `block` changes nothing and returns `code: evidence_missing` with `next`; `off` skips the check. `--evidence-level warn|block|off` overrides it for one run. `cancelled` and `in-progress` never check. Acceptable evidence per change type: `../references/common-rules.md` §Issue state rules.
 - On `evidence_missing`: attach the result (capture via `upload-image`, run link, log excerpt or test table) as a comment, or add `Evidence: none — <reason>` to the report when there is truly nothing to show, then run `finish-issue` again.
+- A "Done when" section is checked line by line (`done_when.lines` with comment links, `missing_proof`); lines naming a proof need it in a result comment. Format: `../references/issue-driven-work.md`.
 - `evidence-gaps` lists closed done issues without evidence (same kinds as the repo setting) so they can be backfilled. It never changes anything.
 
 | Situation | Label (English standard / Korean) | Close |

@@ -33,6 +33,13 @@ assignees: [Cassiiopeia]
 - Example: API design, frontend screens, etc.
 -->
 
+✔️ Done when
+---
+<!-- 1 to 5 checkable lines, each naming its proof: screenshot, gif, log, output, test, run, link, number.
+Example: - [ ] The save button stores the form (proof: screenshot) -->
+
+- [ ] 
+
 🙋‍♂️ Assignees
 ---
 

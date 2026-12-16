@@ -47,7 +47,7 @@ Korean one next to it.
   `add-labels` only adds, so `status: todo` stays and the issue ends up with two states.
 - If `finish-issue` fails only some steps, redo only the steps listed in `failed_steps` (use `set-labels` only when you pass the full list read with `get-issue`, with just the status label swapped).
 - The completion recipe is in `pro-github/SKILL.md` §"Completing an issue". `pro-report` follows it after posting the report.
-- **Done means the result evidence is on the issue.** The principle, evidence kinds per change type and what happens without it: `issue-driven-work.md`.
+- **Done means the result evidence is on the issue.** The "Done when" format, proof per kind and what happens without it: `issue-driven-work.md`.
 - The release workflow (`close_on_release`) also closes issues with the done label, but it skips issues that are already closed, so closing first does not conflict.
 - **`close_on_release` does not close cancelled issues** (it only targets the done label). So the agent closes cancelled issues itself with `finish-issue --outcome cancelled`.
 
