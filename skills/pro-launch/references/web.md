@@ -305,6 +305,7 @@ Use `python` · `py -3` or the real installed `python.exe` path.
 
 - Before clicking, `click` checks what covers the element's center. If a sticky header or footer covers it, it scrolls the element to the middle, checks again, and clicks (result `recovery.covered_by`).
   If it is still covered: `element_not_actionable` + `covered_by` + `next: ... --dom-click`. `--dom-click` calls the element's `click()` without going through the cover. That can differ from a human click, so use it only explicitly.
+- A click that times out for another reason says why in `reason` (`outside_viewport`, `not_stable`, `not_visible`, `not_enabled`) and gives the same `--dom-click` command as `next`; with `--dom-click` the element's `click()` is called in that same run.
 - When an overlay in the parent document covers an element inside an iframe, it is not visible from inside the iframe, so `covered_by` may be empty.
 - `find` fills `text: "icon:delete"` from ligature text in icon fonts (Material Icons and similar), and fills `aria` from aria-label · aria-labelledby · title · img alt in that order. If several share the same `icon:delete`, pick by `aria`.
 - **When a modal is open, `find` lists the candidates inside it first** and marks them `in_modal: true`; the result carries `modal` (`kind`: `dialog` for `dialog[open]` · `role=dialog|alertdialog` · `aria-modal=true`, the topmost one; `overlay` for a fixed layer with a z-index covering the screen center).
@@ -549,7 +550,7 @@ Do not click by coordinates.
 | code | Next action |
 |---|---|
 | `nothing_found` · `selector_not_found` | Pick from `candidates` in the result and retry with `--ref` as `next` says. If there are no candidates, read the screen text with `web text` and then `find` |
-| `element_not_actionable` | The element exists but is hidden or covered, so it could not be pressed within 4 s. If `covered_by` is present, a fixed header or overlay covers it — use `--dom-click` as `next` says. Otherwise pick again from `candidates` |
+| `element_not_actionable` | The element exists but is hidden or covered, so it could not be pressed within 4 s. If `target` is the element you meant, use `--dom-click` as `next` says (`reason` / `covered_by` tell why). Otherwise pick again from `candidates` |
 | `frame_not_found` | Put a name or part of a URL from `frames` into `--frame` |
 | `wait_timeout` | The condition was not met. Decide from `url` · `title`. If you are waiting for approval, do not navigate; `wait` again |
 | `script_failed` · `script_timeout` | Read the snippet's first error line and fix it · raise `--timeout` or wait less |
