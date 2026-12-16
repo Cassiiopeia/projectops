@@ -60,6 +60,10 @@ REFUSAL_NEXT_STEPS = {
     "bad_transcript": "pass the transcript as a file path",
     "bad_lease_until": "pass lease_until as an ISO 8601 time with its zone, e.g. 2026-12-06T10:00:00+00:00",
     "bad_agent_field": "role, runtime and profile are text",
+    "unknown_profile": "use an alias usage-guard lists (usage_cli.py status), then orchestra_cli.py assign test",
+    "bad_assign": "fix orchestra.assign or model_tiers in your config, then orchestra_cli.py assign test --kind <kind>",
+    "assign_wait": "dispatch again after the reset; nothing is scheduled, so set your own reminder",
+    "assign_ask": "ask the user who should do it (decide add), or change the assign entry",
     "no_usable_profile": "wait for a window to reset (usage_cli.py status shows when), fix a profile whose login is stale, "
                          "or map the tiers to another provider (config key tiers)",
     "usage_guard_missing": "install the projectops-extras plugin so pro-usage-guard sits next to pro-orchestra, "

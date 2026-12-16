@@ -57,6 +57,8 @@ DEFAULTS = {
     "kinds": {
         "design": "top",
         "ui-design": "top",
+        "ui-review": "top",
+        "image": "mid",
         "review": "top",
         "implement": "mid",
         "investigate": "mid",

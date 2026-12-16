@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterator, Optional
 
-from . import config_backup, store, style, version_block
+from . import assign, config_backup, store, style, version_block
 from .defaults import DEFAULTS
 from .project import ProjectInfo
 from .runtimes.base import IDENTIFIER_PATTERN, PERMISSIONS_BYPASS, PERMISSIONS_SETTING
@@ -60,6 +60,7 @@ class Effective:
     sources: dict  # dotted leaf key > default | user | project | personal
     project_alias_keys: list = field(default_factory=list)  # keys of the project layer that hold a profile alias
     style: style.Style = field(default_factory=style.Style)  # merged apart: a later layer never loosens it
+    assignments: assign.Assignments = field(default_factory=assign.Assignments)  # merged apart, like style
 
     def get(self, dotted_key: str, default=None):
         """Value at a dotted key (lead.succession), a copy; default when any part is missing"""
@@ -103,12 +104,14 @@ def load(info: ProjectInfo) -> Effective:
     layers = (DEFAULTS, _user_layer_of(section), _tightening_only(project_layer), personal_layer if isinstance(personal_layer, dict) else {})
     work_style = style.merge([(LAYER_USER, layers[1].get(style.STYLE_KEY)), (LAYER_PERSONAL, layers[3].get(style.STYLE_KEY))],
                              project_layer.get(style.STYLE_KEY))
-    layers = tuple({key: value for key, value in layer.items() if key != style.STYLE_KEY} for layer in layers)
+    assignments = assign.merge([layers[1], layers[3]], project_layer)
+    apart = (style.STYLE_KEY, assign.ASSIGN_KEY, assign.MODEL_TIERS_KEY)
+    layers = tuple({key: value for key, value in layer.items() if key not in apart} for layer in layers)
     values: dict = {}
     sources: dict = {}
     for layer_name, layer in zip(LAYER_ORDER, layers):
         _merge_into(values, _with_usable_effort(layer), layer_name, sources)
-    return Effective(values, sources, _alias_keys_in(project_layer, _known_profile_aliases(whole)), work_style)
+    return Effective(values, sources, _alias_keys_in(project_layer, _known_profile_aliases(whole)), work_style, assignments)
 
 
 def _tightening_only(project_layer: dict) -> dict:

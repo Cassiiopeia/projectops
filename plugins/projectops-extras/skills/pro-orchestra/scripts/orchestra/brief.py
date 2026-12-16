@@ -63,6 +63,7 @@ class WorkerPlacement:
     repo_root: Optional[Path] = None
     agent_id: Optional[str] = None
     lead_agent_id: Optional[str] = None
+    hint: Optional[str] = None  # the assign entry's note for this tool or model
 
 
 def cli_command() -> str:
@@ -104,6 +105,8 @@ def build(task: dict, effective: Effective, run_id: str, role: str, placement: W
     skills = _skill_lines(task["kind"])
     if skills:
         sections.append("\n".join(skills))
+    if placement.hint:
+        sections.append(f"For this work: {one_line(placement.hint)}")
     work_style = style.brief_lines(effective.style, task["kind"], project_key)
     if work_style:
         sections.append("\n".join(work_style))
