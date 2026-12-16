@@ -57,6 +57,7 @@ metadata:
 | `lease_minutes` | `15` | A claim, and the agent's registered lease, hold this long without a `heartbeat` |
 | `reap.orphans` | `adopt` | Live agents under a gone parent: `adopt` (hang them under the lead) or `stop` |
 | `allow_worker_sessions` | `false` | Let workers open separate agent sessions (the hook denies it otherwise) |
+| `workers.accounts_allowed` | unset | Profile aliases workers may run on (user layers only) |
 | `forbid` | `[]` | Commands no worker may run, listed in every brief (for example `device release --all`) |
 | `runtimes.preferred` | unset | Runtime dispatch picks first when it fits (`claude-code`, `paseo`, `orca`); unset: the runtime the lead runs in, then registry order. A task that needs its own session still goes to one that can open it |
 | `workers.mode` | `auto` | How a worker that needs its own session starts: `auto` (idle open tab, else new session), `open-tabs`, `spawn`, `subagent` (in-process only). Setup asks once when two ways or more exist |
@@ -99,3 +100,29 @@ profile aliases stay in `pro-usage-guard`; orchestra reads them and never stores
 setting it sets; pass them back as `--answer id=value`: `runtimes.preferred`, `lead.succession`, `lead.allow`,
 `tiers.top`, `tiers.mid`, `tiers.low`, `workers.mode`, `workers.permissions`, `workers.effort`, and every runtime setting an adapter declares, such as
 `runtimes.paseo.mode` (accepted but not asked; `unset` leaves it alone).
+
+## Work style (`orchestra.style`)
+
+The owner's way of working as data: rules with examples, gates and lead settings. The fitting part is copied into every
+worker brief; without a style the brief is unchanged. Write it with commands, not by hand:
+
+| Command | Does |
+|---|---|
+| `style import --file F [--yes]` | JSON (`{"style": {...}}`) or a markdown list; previews, `--yes` writes |
+| `style add --id I --text T [--good G --bad B] [--kinds K] [--projects owner/repo] [--roles lead,worker]` | one rule; a same id needs `--replace`, a similar rule needs `--yes` |
+| `style list [--kind K] [--role R]` · `style remove --id I` · `style gate ACTION LEVEL` | what is in force, delete, set a gate |
+
+- **Gates**: `auto`, `tell` (message the lead first), `ask` (the user's yes), `never`. Among the user's own layers the
+  stricter value wins; an action nobody set is `ask`. `effective` shows each gate with the layer that set it.
+- **Gates are text in the brief. Nothing in code stops a worker from doing a gated action.**
+- **`version.yml` can only tighten**: it may raise a gate and add rules with new ids (a mapping keyed by id, because lists
+  of mappings cannot be stored there). Its rules stand under "From the repository", after the user's. An attempt to loosen
+  is ignored and named in `warnings`.
+- A rule's `text` is English (it goes into every brief, and other languages cost several times the tokens);
+  `text_user` keeps the user's own words for `style list` (`--text-user`). Briefs get the rules as a Markdown list.
+- A rule is at most 300 characters per field. Tokens, e-mail addresses and phone numbers are refused.
+- `style.workers` holds `report_max_lines` and `design_first`. Parallel workers, effort and models are the settings above
+  (`max_workers`, `workers.effort`, `tiers`); `style import` moves `max_parallel`, `effort` and `models.default` (into the
+  `mid` and `low` tiers) there.
+- `workers.accounts_allowed` (usage-guard aliases, user layers only): workers in their own session run on these profiles
+  only, and open tabs are not used while it is set.

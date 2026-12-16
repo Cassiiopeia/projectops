@@ -65,9 +65,11 @@ def cmd_dispatch(args) -> dict:
         gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"])
         if gate_reasons:
             return _gated_answer(context, decision_fields, gate_reasons)
+        # An open tab's account cannot be checked against workers.accounts_allowed, so a set list skips open tabs
         # An open tab runs on its own account, which usage-guard cannot see: work that needs another account's quota skips it
         if (decision.mode == router.MODE_SESSION and worker_mode in (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS)
-                and not args.needs_other_account and not reply_dispatch.is_reply_task(task)):
+                and not args.needs_other_account and not reply_dispatch.is_reply_task(task)
+                and not context.effective.get("workers.accounts_allowed")):
             open_worker = _choose_open_worker(args.runtime, str(context.project_info.root),
                                               ledger.busy_worker_refs(context.run, task["id"]))
             if open_worker is not None:
@@ -259,7 +261,8 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
         runtime=runtime.name, profile=choice.profile, model=choice.model, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME,
         repo_root=repo_root, agent_id=agent_id, lead_agent_id=lead.agent_id if lead else None)
     worker_brief = (reply_dispatch.reply_brief_for(context, task) if is_reply_task
-                    else brief.build(task, context.effective, context.run_id, role, placement_facts))
+                    else brief.build(task, context.effective, context.run_id, role, placement_facts,
+                                      context.project_info.key))
     if isinstance(worker_brief, Refusal):
         return refusal_answer(context, worker_brief)
     brief_path = _write_brief(context, task["id"], worker_brief)
@@ -285,8 +288,17 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
             "next": reply_dispatch.recording_steps(task["id"], role, runtime, choice.model, agent_id) if is_reply_task
             else _next_after_call(task["id"], agent_id, runtime)}
     _, forbid_problem = brief.forbidden_commands(context.effective)
-    if forbid_problem:
-        answer["warnings"] = [context.texts.text("dispatch.forbid_ignored", problem=forbid_problem)]
+    warnings = [context.texts.text("dispatch.forbid_ignored", problem=forbid_problem)] if forbid_problem else []
+    return _with_brief_size(context, answer, worker_brief, warnings)
+
+
+def _with_brief_size(context: RunContext, answer: dict, worker_brief: str, warnings: list) -> dict:
+    """The brief's size in bytes, and a warning when it is large enough to cost tokens on every start"""
+    answer["brief_bytes"] = len(worker_brief.encode("utf-8"))
+    if answer["brief_bytes"] > brief.BRIEF_WARNING_BYTES:
+        warnings = [*warnings, context.texts.text("dispatch.brief_large", bytes=answer["brief_bytes"])]
+    if warnings:
+        answer["warnings"] = warnings
     return answer
 
 
@@ -298,7 +310,7 @@ def _handed_answer(context: RunContext, task: dict, decision: router.Route, open
     lead = roster.who(context.run, LEAD_ROLE_NAME)
     worker_brief = brief.build(task, context.effective, context.run_id, role, brief.WorkerPlacement(
         runtime=runtime.name, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME, repo_root=repo_root, agent_id=agent_id,
-        lead_agent_id=lead.agent_id if lead else None))
+        lead_agent_id=lead.agent_id if lead else None), context.project_info.key)
     brief_path = _write_brief(context, task["id"], worker_brief)
     title = brief.one_line(f"{agent_id or role + ' ' + task['id']}: {task['title']}")
     call = runtime.handoff_call(str(brief_path), open_worker.ref, title)
@@ -308,13 +320,14 @@ def _handed_answer(context: RunContext, task: dict, decision: router.Route, open
                                           worker_ref=open_worker.ref)
     if isinstance(recorded, Refusal):
         return refusal_answer(context, recorded)
-    return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "task_id": task["id"],
+    answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "task_id": task["id"],
             "kind": task["kind"], "mode": decision.mode, "role": role, "runtime": runtime.name, "agent_id": agent_id,
             "open_worker": {"ref": open_worker.ref, "agent": open_worker.agent, "title": open_worker.title},
             "profile": None, "model": None, "route_reason": route_reason, "call": call, "brief_path": str(brief_path),
             "summary": context.texts.text("dispatch.handed_to_open_worker", task_id=task["id"], kind=task["kind"],
                                           runtime=runtime.name, worker=worker_label, brief_path=brief_path),
             "next": _next_after_call(task["id"], agent_id, runtime, runtime_ref=open_worker.ref)}
+    return _with_brief_size(context, answer, worker_brief, [])
 
 
 def _assigned_agent_id(runtime: Runtime, role: str, task_id: str) -> Optional[str]:

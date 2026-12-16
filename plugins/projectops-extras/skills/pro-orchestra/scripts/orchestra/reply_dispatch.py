@@ -18,7 +18,8 @@ def is_reply_task(task: dict) -> bool:
 
 def reply_brief_for(context: RunContext, task: dict) -> Union[str, Refusal]:
     repo_url = git_source.clone_url(context.project_info.root)
-    return repo_url if isinstance(repo_url, Refusal) else reply_brief.build(task, context.effective, context.run_id, repo_url)
+    return repo_url if isinstance(repo_url, Refusal) else reply_brief.build(task, context.effective, context.run_id, repo_url,
+                                                               context.project_info.key)
 
 
 def recording_steps(task_id: str, role: str, runtime: Runtime, model: str, agent_id: Optional[str] = None) -> str:

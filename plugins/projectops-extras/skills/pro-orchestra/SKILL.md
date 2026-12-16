@@ -107,6 +107,13 @@ Today Paseo reaches other machines; Orca's remote servers are not used.
 7. **Finish.** `close` (refuses while tasks are claimed or running; `--force` leaves them as they are). Then write the
    knowledge note with `pro-brain` and clean finished worktrees with `pro-disk-cleanup` (closed issues only); `close` lists both.
 
+### The user's way of working
+
+When the user corrects how work is done, store it with `style add` (`--text` in English, `--text-user` the user's own words) and say so in one line; read
+`style list` first so a new rule does not contradict an old one. Gates say what may be done without asking.
+**Gates are only text in the brief today: nothing stops a worker from doing a gated action**, so keep `ask` actions for
+yourself and check what a worker did. Details: `references/config.md` §Work style.
+
 ### Review
 
 The CLI does not measure diffs: you apply the rule. A small green task (diff under `review.light_max_lines`, default 150,
@@ -151,6 +158,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 
 | You want | Command |
 |---|---|
+| Store how the user wants work done; rules and gates go into briefs | `style add\|list\|remove\|gate\|import` |
 | Detect runtimes and profiles, ask only what is open, write settings | `setup [--answer id=value ...] [--apply --yes] [--project --yes]` |
 | Every setting with the layer it came from | `effective [--run R]` |
 | Start a run and become its lead | `init --goal G --session "${CODEX_SESSION_ID:-${PI_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}" [--agent-id A] [--runtime R] [--profile P] [--transcript F]` |

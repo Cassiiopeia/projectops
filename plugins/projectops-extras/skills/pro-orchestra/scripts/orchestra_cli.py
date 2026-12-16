@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from orchestra import (close_commands, config, decision_commands, dispatch_commands, group_commands, groups, init_commands,  # noqa: E402
                        lead_state, ledger_commands, machine_commands, message_commands, metrics_commands, project,
-                       reap_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
+                       reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
@@ -22,7 +22,7 @@ from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_
 # --brief keeps these keys, and these identifying keys inside list rows
 BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warnings", "project", "run_id", "lead_role", "lead",
               "task_counts", "task_id", "status", "action", "role", "agent", "mode", "route_reason",
-              "profile", "model", "gates", "can_dispatch", "runtime", "agent_id", "call", "brief_path", "decision_id",
+              "profile", "model", "gates", "rules", "repository_rules", "brief_bytes", "moved", "replaced_ids", "can_dispatch", "runtime", "agent_id", "call", "brief_path", "decision_id",
               "kind", "sender", "receiver", "receiver_agent_id", "messages_since_status_change", "reason", "trigger",
               "successor", "successor_agent_name", "message", "wait_command", "resume_command", "handoff_path", "handoff", "old_lead_message",
               "is_downgrade", "phase", "counts", "compare_run_id", "is_applied", "written", "answers",
@@ -213,11 +213,15 @@ def cmd_effective(args) -> dict:
         project_info = project.detect(Path.cwd())
     effective = config.load(project_info)
     key_rows = [{"key": key, "value": value, "source": source} for key, value, source in effective.leaf_rows()]
+    key_rows += [{"key": f"style.gates.{action}", "value": level, "source": effective.style.gate_sources[action]}
+                 for action, level in effective.style.gates.items()]
     payload = {"ok": True, "code": "ok", "project": project_info.key, "keys": key_rows,
                "table_markdown": _effective_table(key_rows),
                "summary": _effective_summary(texts, project_info.key, key_rows), "next": None}
     if effective.project_alias_keys:
         payload["warning"] = texts.text("effective.alias_in_project", keys=", ".join(effective.project_alias_keys))
+    if effective.style.warnings:
+        payload["warnings"] = [detail for _code, detail in effective.style.warnings]
     return payload
 
 
@@ -267,6 +271,7 @@ def build_parser() -> argparse.ArgumentParser:
     reap_commands.register(commands_parser, common)
     metrics_commands.register(commands_parser, common)
     close_commands.register(commands_parser, common)
+    style_commands.register(commands_parser, common)
     return parser
 
 
