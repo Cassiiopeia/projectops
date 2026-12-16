@@ -15,7 +15,7 @@ from orchestra import (assign_commands, close_commands, config, decision_command
                        init_commands, lead_state, ledger_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands, wait_commands, watch_commands, watcher, find_commands, restore_commands,
-                       stop_commands)
+                       lock_commands, stop_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
                                       split_output_options)
@@ -280,6 +280,7 @@ def build_parser() -> argparse.ArgumentParser:
     watch_commands.register(commands_parser, common)
     find_commands.register(commands_parser, common)
     restore_commands.register(commands_parser, common)
+    lock_commands.register(commands_parser, common)
     stop_commands.register(commands_parser, common)
     return parser
 

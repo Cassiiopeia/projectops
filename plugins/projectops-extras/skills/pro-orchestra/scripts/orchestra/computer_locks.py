@@ -1,0 +1,109 @@
+"""Things that exist once on this computer (a phone, a signed-in browser, a release): one holder, shared by every run
+work/orchestra/locks.json. A lock of a closed or removed run is free; one past its lease is stale and passes on only
+after the holder's agent was seen gone or idle. Every new grant has a higher number
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Optional
+
+from . import store
+from .leases import has_passed, lease_end_text, now_text
+from .projectops_paths import work_dir
+from .refusal import Refusal
+
+FILE_NAME = "locks.json"
+NAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9:._/-]{0,63}")
+# What the caller may report about the holder of a stale lock
+HOLDER_STATES = ("gone", "idle")
+
+
+@dataclass(frozen=True)
+class Holder:
+    run_id: str
+    project: str
+    run_name: Optional[str]
+    agent_id: str
+    runtime: Optional[str]
+
+
+def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[str] = None):
+    """Free, or already this agent's (renewed, same grant) > the record. Else lock_held, or lock_stale until the holder is checked
+    A refused caller is recorded as waiting
+    """
+    if not NAME_PATTERN.fullmatch(name):
+        return Refusal("bad_lock_name", {"name": name[:64]})
+    with store.locked(_path()):
+        data = _read()
+        record = data["locks"].get(name)
+        is_own = record is not None and (record["run_id"], record["agent_id"]) == (holder.run_id, holder.agent_id)
+        is_stale = record is not None and has_passed(record["lease_until"])
+        if record is not None and not is_own and not (is_stale and holder_observed in HOLDER_STATES):
+            _add_waiter(record, holder)
+            store.write_json(_path(), data)
+            return Refusal("lock_stale" if is_stale else "lock_held", {
+                "name": name, "holder_run": record["run_name"] or record["run_id"], "holder_agent": record["agent_id"],
+                "holder_runtime": record["runtime"], "since": record["since"], "lease_until": record["lease_until"]})
+        waiting = [entry for entry in (record or {}).get("waiting", [])
+                   if (entry["run_id"], entry["agent_id"]) != (holder.run_id, holder.agent_id)]
+        if not is_own:
+            data["last_grant"] += 1
+        granted = {"run_id": holder.run_id, "project": holder.project, "run_name": holder.run_name,
+                   "agent_id": holder.agent_id, "runtime": holder.runtime,
+                   "since": record["since"] if is_own else now_text(), "lease_until": lease_end_text(minutes),
+                   "grant": record["grant"] if is_own else data["last_grant"], "waiting": waiting}
+        data["locks"][name] = granted
+        store.write_json(_path(), data)
+    return granted
+
+
+def release(name: str, run_id: str, agent_id: str, is_lead: bool):
+    """The holder, or the lead of the holder's run > the freed record; anything else is refused. A free lock is not an error"""
+    with store.locked(_path()):
+        data = _read()
+        record = data["locks"].get(name)
+        if record is None:
+            return {}
+        if record["run_id"] != run_id or not (record["agent_id"] == agent_id or is_lead):
+            return Refusal("lock_not_yours", {"name": name, "holder_run": record["run_name"] or record["run_id"],
+                                              "holder_agent": record["agent_id"]})
+        del data["locks"][name]
+        store.write_json(_path(), data)
+    return record
+
+
+def held() -> list:
+    """Every lock that is held now, stale ones marked"""
+    with store.locked(_path()):
+        data = _read()
+    return [{"name": name, **record, "is_stale": has_passed(record["lease_until"])}
+            for name, record in sorted(data["locks"].items())]
+
+
+def _path():
+    return work_dir(store.SKILL_FOLDER_NAME) / FILE_NAME
+
+
+def _read() -> dict:
+    """Locks and waiters of closed or removed runs are dropped as they are read"""
+    data = store.read_json(_path(), {"last_grant": 0, "locks": {}})
+    live = {}
+    for name, record in data["locks"].items():
+        if _is_run_open(record["project"], record["run_id"]):
+            record["waiting"] = [entry for entry in record["waiting"] if _is_run_open(entry["project"], entry["run_id"])]
+            live[name] = record
+    data["locks"] = live
+    return data
+
+
+def _is_run_open(project: str, run_id: str) -> bool:
+    run = store.run_dir(project, run_id)
+    return run.is_dir() and store.closed_at_of(run) is None
+
+
+def _add_waiter(record: dict, holder: Holder) -> None:
+    if any((entry["run_id"], entry["agent_id"]) == (holder.run_id, holder.agent_id) for entry in record["waiting"]):
+        return
+    record["waiting"].append({"run_id": holder.run_id, "project": holder.project, "agent_id": holder.agent_id,
+                              "since": now_text()})

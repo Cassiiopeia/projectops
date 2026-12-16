@@ -185,6 +185,10 @@ project (`run_already_open`) unless `--new`. Every command takes `--run <name>` 
 Without it: the run that knows your session, else this project's only open run. More than one fit: `ambiguous_run` with the
 list, and nothing is done. `find` lists every run that is not closed, including old and damaged ones.
 
+Things that exist once on the computer (phone, signed-in browser or messenger, one repository's release, a heavy build):
+`lock take <name>` before using it, `lock release <name>` after. `lock_held` names who has it: wait. A closed run's locks
+are free; a lock past its lease passes on only after its holder was seen gone or idle. Tell a worker that needs one in its order.
+
 ### The user's way of working
 
 When the user corrects how work is done, store it with `style add` (`--text` in English, `--text-user` the user's own words) and say so in one line; read
@@ -247,6 +251,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Connect another computer, or continue its setup | `machine add <name> [--os O] [--ref R \| --new] [--link-from clipboard\|stdin --yes] [--agent A --model M --effort E --start S]` |
 | Which machines can take work now | `machine list` / `machine check <name>` / `machine remove <name>` |
 | Ask a worker on another machine to stop | `machine stop tN` |
+| Hold something that exists once on this computer | `lock take NAME [--minutes N] [--holder-observed gone\|idle]` / `lock release NAME` / `lock list` |
 | A task on another machine, or one check on several | `add ... --machine <name> [--branch B]` / `add ... --on mac,here\|all --check NAME=COMMAND ... [--commit REV] [--order-file F]` |
 | Results of one check side by side | `compare g1` |
 | Start a worker: brief, runtime call, route reason | `dispatch tN [--runtime R] [--role ROLE] [--long] [--needs-other-account]` |
