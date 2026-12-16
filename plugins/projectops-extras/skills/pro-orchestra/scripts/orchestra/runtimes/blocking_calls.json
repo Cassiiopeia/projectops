@@ -11,6 +11,9 @@
     {"pattern": "((python3?\\s|projectops\\b)[^\\n]*\\b|[A-Za-z_]\\w*\\s+)deploy-status\\b[^\\n]*--wait\\b", "why": "waits for a deploy"},
     {"pattern": "(python3?\\s)[^\\n]*\\bwait\\b[^\\n]*\\s--here\\b", "why": "runs a job until it ends"}
   ]},
+  "headless": {"commands": [
+    {"pattern": "(\\S*/)?(codex\\s+exec\\b|(claude|omp)\\s([^\\n]*\\s)?(-p|--print)\\b)", "why": "runs an agent until it finishes"}
+  ]},
   "claude-code": {"tools": [
     {"name": "Agent", "key": "run_in_background", "only_value": false, "why": "waits for a sub-agent", "instead": "start this agent with run_in_background: true"},
     {"name": "TaskOutput", "key": "block", "pass_value": false, "why": "waits for a background task", "instead": "pass block: false, or end your turn: you are woken when the task ends"}

@@ -21,7 +21,7 @@ SLEEP_PATTERN = re.compile(r"sleep\s+(\d+(?:\.\d+)?)([smh]?)")
 SLEEP_UNITS = {"": 1, "s": 1, "m": 60, "h": 3600}
 LOOP_PATTERN = re.compile(r"(while|until|for)\s")
 # Words before the real command of a segment
-PREFIX_PATTERN = re.compile(r"(?:(?:\w+=\S*|time|nohup|env|do|then|else|timeout\s+\S+)\s+)+")
+PREFIX_PATTERN = re.compile(r"(?:(?:\w+=\S*|time|nohup|env(?:\s+-u\s+\S+)*|do|then|else|timeout\s+\S+)\s+)+")
 HEREDOC_PATTERN = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.S | re.M)
 QUOTED_PATTERN = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", re.S)
 
