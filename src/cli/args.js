@@ -19,6 +19,12 @@ const BRANCH_RE = /^[\p{L}\p{N}][\p{L}\p{N}._/-]*$/u;
 export const MODE_VALUES = ["full", "version", "workflows", "issues", "skills", "doctor", "options", "interactive"];
 
 // argv (process.argv.slice(2)) → parse result. Throws on error (caller exits 1).
+// Without an explicit list yet, remember the removal instead of turning "not given" into "publish nothing"
+function removePublishTarget(result, target) {
+  if (result.publishTargets === null) result.publishRemovals.push(target);
+  else result.publishTargets = result.publishTargets.filter((t) => t !== target);
+}
+
 export function parseArgs(argv) {
   const result = {
     mode: "interactive",
@@ -27,6 +33,7 @@ export function parseArgs(argv) {
     primaryType: "",
     deployTarget: null,      // Deploy axis: docker-ssh|vercel|none, null = unset
     publishTargets: null,    // Publish axis: target array, null = unset
+    publishRemovals: [],     // --no-nexus, --no-npm-publish without --publish: taken out of the stored list
     deployBranch: "",        // Release PR head branch: --deploy-branch, empty = not given
     deployTriggerBranch: "", // Branch that triggers deploy workflows: --deploy-trigger-branch, empty = default branch
     issueCommentLanguage: null, // --issue-comment-language repo|auto|en|ko
@@ -123,6 +130,7 @@ export function parseArgs(argv) {
           if (!targets.includes(pt)) targets.push(pt);
         }
         result.publishTargets = targets;
+        result.publishRemovals = [];
         break;
       }
       case "--deploy-branch": {
@@ -185,10 +193,11 @@ export function parseArgs(argv) {
       case "--nexus":
         process.stderr.write(t("args.nexusDeprecated") + "\n");
         result.publishTargets = [...new Set([...(result.publishTargets ?? []), "nexus"])];
+        result.publishRemovals = result.publishRemovals.filter((t) => t !== "nexus");
         if (result.deployTarget === null) result.deployTarget = "none";
         break;
       case "--no-nexus":
-        result.publishTargets = (result.publishTargets ?? []).filter((t) => t !== "nexus");
+        removePublishTarget(result, "nexus");
         break;
       case "--secret-backup": result.includeSecretBackup = true; break;
       case "--no-secret-backup": result.includeSecretBackup = false; break;
@@ -209,9 +218,10 @@ export function parseArgs(argv) {
       case "--npm-publish":
         process.stderr.write(t("args.npmPublishDeprecated") + "\n");
         result.publishTargets = [...new Set([...(result.publishTargets ?? []), "npm"])];
+        result.publishRemovals = result.publishRemovals.filter((t) => t !== "npm");
         break;
       case "--no-npm-publish":
-        result.publishTargets = (result.publishTargets ?? []).filter((t) => t !== "npm");
+        removePublishTarget(result, "npm");
         break;
       case "--paths": result.pathsCsv = args.shift() ?? ""; break;
       case "-h": case "--help": result.help = true; break;

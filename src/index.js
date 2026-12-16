@@ -336,7 +336,7 @@ function resolveInstallOptions({ opts, existing, types, cwd, paths, trace }) {
   const { values: resolved, sources } = resolveOptions({
     flags: {
       intent: opts.intent, deployTarget: opts.deployTarget, publishTargets: opts.publishTargets,
-      includeSecretBackup: opts.includeSecretBackup, aiPrSummary: opts.aiPrSummary, projectsSync: opts.projectsSync, issueAssignment: opts.issueAssignment,
+      publishRemovals: opts.publishRemovals, includeSecretBackup: opts.includeSecretBackup, aiPrSummary: opts.aiPrSummary, projectsSync: opts.projectsSync, issueAssignment: opts.issueAssignment,
       deployBranch: opts.deployBranch, deployTriggerBranch: opts.deployTriggerBranch, ciMinutesSaver: opts.ciMinutesSaver, codeReviewCoderabbit: opts.codeReviewCoderabbit,
       language: opts.language, labelStyle: opts.labelStyle, issueCommentLanguage: opts.issueCommentLanguage,
     },

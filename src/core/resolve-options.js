@@ -39,7 +39,7 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
   // Deploy/publish axes: flag → saved value → default (docker-ssh only when applicable).
   let deploy = flags.deployTarget ?? stored.deploy
     ?? (applicable.deploy.includes("docker-ssh") ? "docker-ssh" : "none");
-  let publish = flags.publishTargets ?? stored.publish ?? [];
+  let publish = (flags.publishTargets ?? stored.publish ?? []).filter((t) => !flags.publishRemovals?.includes(t));
   // With --intent and no flag for that axis, intent derives the axis (non-interactive)
   if (flags.intent != null) {
     if ((intent === "library" || intent === "none") && flags.deployTarget == null) deploy = "none";
