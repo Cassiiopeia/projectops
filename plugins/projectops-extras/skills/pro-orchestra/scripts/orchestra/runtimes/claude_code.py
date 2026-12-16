@@ -3,6 +3,7 @@ The sub-agent shares the lead's account, so the profile and the folder are not p
 """
 from __future__ import annotations
 
+import json
 import os
 from typing import Optional
 
@@ -18,6 +19,26 @@ AGENT_TOOL_NAME = "Agent"
 AGENT_SUBAGENT_TYPE = "general-purpose"
 # The Agent tool's description is a short label
 DESCRIPTION_MAX_CHARACTERS = 60
+
+
+# Enough to hold the last records of a transcript
+TRANSCRIPT_TAIL_BYTES = 65536
+
+
+def limit_in_transcript(path) -> bool:
+    """The last user or assistant record is the API's usage-limit error: nothing was answered after it"""
+    with open(path, "rb") as transcript:
+        transcript.seek(0, os.SEEK_END)
+        transcript.seek(max(0, transcript.tell() - TRANSCRIPT_TAIL_BYTES))
+        lines = transcript.read().decode("utf-8", errors="replace").splitlines()
+    for line in reversed(lines):
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if record.get("type") in ("user", "assistant") and not record.get("isSidechain"):
+            return bool(record.get("isApiErrorMessage")) and record.get("error") == "rate_limit"
+    return False
 
 
 class ClaudeCodeRuntime:
@@ -83,6 +104,9 @@ class ClaudeCodeRuntime:
         return None
 
     def live_states(self) -> Optional[dict]:
+        return None
+
+    def is_running(self, agent_id: str) -> Optional[bool]:
         return None
 
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:

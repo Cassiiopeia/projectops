@@ -1,5 +1,6 @@
 {
   "init": {
+    "watcher_started": "A small watcher (no model) now looks for usage limits of this run; switch it off with orchestra_cli.py watch --off.",
     "started": "Run {run_id} started for {project}.",
     "goal": "Goal: {goal}",
     "lead_registered": "Lead: {agent_id} on {runtime} ({profile}), session {session_id}.",

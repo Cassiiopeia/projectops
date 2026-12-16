@@ -127,6 +127,9 @@ class Runtime(Protocol):
         """{worker ref: is it still working} from the runtime's own list; None when it cannot be asked from here"""
         ...
 
+    def is_running(self, agent_id: str) -> Optional[bool]:
+        """A turn or background work of the agent runs now; None when this runtime cannot say"""
+
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         """This tool call opens a separate agent session of this runtime (the lineage hook denies it to workers)"""
 

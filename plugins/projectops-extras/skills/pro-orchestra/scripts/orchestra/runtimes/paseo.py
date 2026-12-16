@@ -156,6 +156,22 @@ class PaseoRuntime:
         return {row.get("id"): row.get("status") in ALIVE_STATUSES or bool((row.get("backgroundWork") or {}).get("count"))
                 for row in rows if isinstance(row, dict)}
 
+    def is_running(self, agent_id: str) -> Optional[bool]:
+        """A turn or background work runs now (live_states counts an idle agent as alive); None when it cannot be asked"""
+        cli = paseo_hosts.cli_path()
+        if not cli:
+            return None
+        try:
+            completed = subprocess.run([cli, "ls", "--all", "--global", "--json"], capture_output=True, encoding="utf-8",
+                                       errors="replace", timeout=LIST_TIMEOUT_SECONDS, check=False)
+            rows = json.loads(completed.stdout) if completed.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return None
+        row = next((row for row in rows if isinstance(row, dict) and row.get("id") == agent_id), None) if isinstance(rows, list) else None
+        if row is None:
+            return None
+        return row.get("status") == "running" or bool((row.get("backgroundWork") or {}).get("count"))
+
     def send_target(self, tool_name: str, tool_input: dict) -> Optional[str]:
         if tool_name == SEND_TOOL_NAME:
             target = tool_input.get("agentId")

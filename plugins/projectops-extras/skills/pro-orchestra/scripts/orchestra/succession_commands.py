@@ -7,7 +7,7 @@ import argparse
 import os
 from typing import Optional
 
-from . import caller_identity, inbox, journal, lead_state, ledger, messages, notes, package, presence, roster, runtimes, seat, succession, succession_policy, usage
+from . import caller_identity, inbox, journal, lead_state, ledger, messages, notes, package, presence, roster, runtimes, seat, succession, succession_policy, usage, watcher
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -42,6 +42,7 @@ def cmd_lead_check(args) -> dict:
         check = succession.lead_check(context.run, context.effective, lead_profile, usage.with_go_models(profiles, pick_answers),
                                       args.turns, transcript_bytes, args.model, has_model_data=bool(pick_answers),
                                       repo_root=context.project_info.root)
+        watcher.ensure_started(context.run, context.effective)
         # A wake-up nothing could deliver waits there
         return {**_check_answer(context, check, pick_answers, warnings),
                 "unhandled_messages": len(inbox.unhandled(context.run))}
@@ -133,6 +134,7 @@ def cmd_lead_take(args) -> dict:
                                 context.effective.get("lease_minutes"))
         if isinstance(taken, Refusal):
             return refusal_answer(context, taken)
+        watcher.ensure_started(context.run, context.effective)
         lead = taken.lead
         notice = None
         warnings: list = []

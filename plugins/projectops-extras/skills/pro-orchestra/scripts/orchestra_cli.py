@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from orchestra import (close_commands, config, decision_commands, dispatch_commands, group_commands, groups, inbox,  # noqa: E402
                        init_commands, lead_state, ledger_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
-                       succession_commands, wait_commands)
+                       succession_commands, wait_commands, watch_commands, watcher)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
                                       split_output_options)
@@ -91,6 +91,7 @@ def cmd_status(args) -> dict:
 
 def _status_of_run(context: run_context.RunContext) -> dict:
     texts, run, run_id, project_info = context.texts, context.run, context.run_id, context.project_info
+    watcher.ensure_started(run, context.effective)
     # run.json, ledger and roster change under their locks (run.json only at close), so they are read under them too
     run_meta = store.read_json_locked(run / store.RUN_FILE_NAME, {})
     ledger = store.read_json_locked(run / store.LEDGER_FILE_NAME, store.new_ledger())
@@ -273,6 +274,7 @@ def build_parser() -> argparse.ArgumentParser:
     close_commands.register(commands_parser, common)
     style_commands.register(commands_parser, common)
     wait_commands.register(commands_parser, common)
+    watch_commands.register(commands_parser, common)
     return parser
 
 

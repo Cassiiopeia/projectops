@@ -184,6 +184,10 @@ class OrcaRuntime:
                 worker.get("liveness") not in ENDED_STATES and worker.get("state") not in ENDED_STATES
                 for worker in workers if isinstance(worker, dict)}
 
+    def is_running(self, agent_id: str) -> Optional[bool]:
+        """worker-list tells alive or ended, not whether a turn runs now"""
+        return None
+
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         command = tool_input.get("command") if isinstance(tool_input, dict) else None
         return tool_name == "Bash" and isinstance(command, str) and SPAWN_COMMAND_PATTERN.search(command) is not None

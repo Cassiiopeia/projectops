@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from . import caller_identity, project, roster, runtimes, seat, session_transcript, store, strings
+from . import caller_identity, config, project, roster, runtimes, seat, session_transcript, store, strings, watcher
 from .defaults import LEAD_ROLE_NAME
 from .refusal import Refusal
 from .run_context import REFUSAL_NEXT_STEPS, text_params
@@ -47,6 +47,8 @@ def cmd_init(args) -> dict:
         warnings.append(texts.text("init.identity_missing"))
     # The pointer moves last: a refused lead leaves the previous current run untouched
     store.set_current(project_info.key, run_id)
+    if watcher.ensure_started(store.run_dir(project_info.key, run_id), config.load(project_info)):
+        lines.append(texts.text("init.watcher_started"))
     if previous_run_id:
         answer["previous_run_id"] = previous_run_id
         warnings.append(texts.text("init.previous_run_open", run_id=previous_run_id))
