@@ -261,7 +261,12 @@
     "unknown_profile": "assign에 usage-guard가 모르는 프로필이 있습니다: {profiles}. 아는 이름: {known}.",
     "bad_assign": "assign 설정을 쓸 수 없습니다: {problems}.",
     "assign_wait": "assign '{entry}'에 여유 있는 항목이 없습니다: {skipped}. 가장 빠른 초기화까지 {resets_in_minutes}분. 예약된 작업은 없습니다.",
-    "assign_ask": "assign '{entry}'에 여유 있는 항목이 없습니다: {skipped}. 사용자에게 물어야 합니다."
+    "assign_ask": "assign '{entry}'에 여유 있는 항목이 없습니다: {skipped}. 사용자에게 물어야 합니다.",
+    "bad_lock_name": "{name}: 쓸 수 없는 lock 이름입니다.",
+    "lock_held": "{name}: {holder_run} ({holder_agent})이 {since}부터 사용 중입니다.",
+    "lock_stale": "{name}: 기한이 지났지만, {holder_run} ({holder_agent})이 끝났거나 쉬는 것이 확인돼야 넘어옵니다.",
+    "lock_needs_agent": "lock을 잡는 주체를 알 수 없습니다.",
+    "lock_not_yours": "{name}: {holder_run} ({holder_agent})의 lock입니다."
   },
   "close": {
     "closed": "실행 {run_id}를 {closed_at}에 닫았습니다.",
@@ -351,5 +356,13 @@
     "restore_report": "손상: {files}. 아직 아무것도 바꾸지 않았습니다.",
     "restored": "사본에서 복구: {files}. 손상된 파일은 옆에 남겨 두었습니다.",
     "no_copy": "손상됐고 쓸 수 있는 사본이 없습니다: {files}."
+  },
+  "lock": {
+    "taken": "{name}: {until}까지 내가 사용합니다.",
+    "released": "{name}: 반납했습니다.",
+    "was_free": "{name}: 잡고 있는 곳이 없었습니다.",
+    "row": "{name}: {run}, {agent}, {until}까지",
+    "stale_mark": "기한 지남",
+    "none": "이 컴퓨터에 잡힌 lock이 없습니다."
   }
 }
