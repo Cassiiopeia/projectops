@@ -82,6 +82,33 @@ A worker on another machine follows the same setting: `dispatch` puts the never-
 projectops: they answer with a JSON block that you record. **Read `references/machines.md` before the first of these commands.**
 Today Paseo reaches other machines; Orca's remote servers are not used.
 
+## The lead always answers
+
+**First rule of the lead: never wait in the foreground.** The user must be able to reach you at any moment, so CI, builds,
+test suites, deploys, sleeps and polling never run inside your turn. Start the job, then answer the user or end your turn.
+
+```bash
+{PYTHON} {SCRIPTS}/orchestra_cli.py wait --for "<command>" [--label L] [--task tN] [--timeout-min 30] [--kill-after M]
+```
+
+It returns at once. When the job ends, the lead seated *then* is woken once with the exit code, the time and the log
+path (no log text). At `--timeout-min` it says the job is still running and leaves it running; only `--kill-after` stops
+it. A wake-up that cannot be delivered stays in `lead inbox`; a stopped job or a closed run wakes nobody.
+`wait --list` and `wait --status <id>` show jobs.
+
+| Your session | How to wait |
+|---|---|
+| Claude Code | the harness background command (`run_in_background: true`) wakes you by itself; `wait` also works under Paseo and Orca. Outside them `wait` answers `no_wake_way`: run it with `--here` in the background |
+| Codex in Paseo | `wait`: a finished background command of its own does not wake it |
+| omp or another agent in Paseo | `wait` (not measured) |
+| Orca terminal | `wait`, delivered with `orca orchestration send` (read from its help, not measured) |
+
+While you hold the seat, the hook refuses the calls listed in `scripts/orchestra/runtimes/blocking_calls.json` and
+foreground sleeps over `lead.foreground_seconds` (20), and names the form that works. A matched call whose own tool
+timeout is that short passes. `ORCHESTRA_WAIT_OK=1` in front runs a command anyway; `lead.wait_guard=off` turns it off.
+An unknown slow command cannot be refused: you are told after it took longer, and `log/orchestra/slow_calls.jsonl`
+keeps the time (never the command).
+
 ## Take over
 
 Any session becomes the lead with one command: `lead take` (`--force` when the old lead is gone and asked for no successor).
@@ -193,6 +220,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Which agent holds a role, or owns a session | `whois --role lead` / `whois --session S` |
 | Record a sub-agent, session or job under its parent | `agent register --parent P --id I --kind subagent\|session\|job [--role ROLE] [--runtime-ref R] [--worktree W] [--session S]` |
 | Expired leases: status calls to make, then act on the answers | `reap` / `reap --observed-file F` |
+| Run a long command without waiting for it | `wait --for "<command>" [--task tN] [--kill-after M] [--here]` / `wait --list` / `wait --status J` |
 | Is it time to pass the lead on, refresh, or save and wait | `lead check [--turns N] [--transcript F] [--profile P] [--model M]` |
 | Become the lead (first command of a successor) | `lead take [--agent-id A] [--session S] [--profile P] [--force]` |
 | End a handover pause when `lead check` cannot | `lead resume` |
@@ -216,6 +244,9 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 
 ## Known limits (phase 2)
 
+- The no-waiting guard is a list of known calls, not a judgment: a slow script or command it does not list runs, and is
+  reported only afterwards (from the hook input's `duration_ms`). It was exercised in Claude Code; in Codex and omp it was not.
+- `wait` on Windows records no process start time, and a harness sandbox that kills child processes would end its job (not tested).
 - No `cancel` command: a task that is no longer wanted stays in the ledger (fail it, or leave it and `close --force`).
 - No reset after `stop_and_ask`: add a new task for the same work once the user has decided.
 - PowerShell workers need `PASEO_AGENT_ID` and the session id variable set by hand (the brief uses `"$NAME"` references).

@@ -7,8 +7,8 @@
     {"pattern": "(\\S*/)?(pytest\\b|python3?\\s+-m\\s+pytest\\b)", "why": "runs a test suite"}
   ]},
   "orchestra": {"commands": [
-    {"pattern": "(python3?\\s|projectops\\b)[^\\n]*\\bactions\\s+wait\\b", "why": "waits for a workflow run"},
-    {"pattern": "(python3?\\s|projectops\\b)[^\\n]*\\bdeploy-status\\b[^\\n]*--wait\\b", "why": "waits for a deploy"},
+    {"pattern": "((python3?\\s|projectops\\b)[^\\n]*\\b|[A-Za-z_]\\w*\\s+)actions\\s+wait\\b", "why": "waits for a workflow run"},
+    {"pattern": "((python3?\\s|projectops\\b)[^\\n]*\\b|[A-Za-z_]\\w*\\s+)deploy-status\\b[^\\n]*--wait\\b", "why": "waits for a deploy"},
     {"pattern": "(python3?\\s)[^\\n]*\\bwait\\b[^\\n]*\\s--here\\b", "why": "runs a job until it ends"}
   ]},
   "claude-code": {"tools": [

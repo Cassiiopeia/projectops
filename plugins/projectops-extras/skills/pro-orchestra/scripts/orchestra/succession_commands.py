@@ -42,7 +42,9 @@ def cmd_lead_check(args) -> dict:
         check = succession.lead_check(context.run, context.effective, lead_profile, usage.with_go_models(profiles, pick_answers),
                                       args.turns, transcript_bytes, args.model, has_model_data=bool(pick_answers),
                                       repo_root=context.project_info.root)
-        return _check_answer(context, check, pick_answers, warnings)
+        # A wake-up nothing could deliver waits there
+        return {**_check_answer(context, check, pick_answers, warnings),
+                "unhandled_messages": len(inbox.unhandled(context.run))}
 
     return in_run(args, execute)
 
