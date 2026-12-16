@@ -55,6 +55,7 @@ class Runtime(Protocol):
     caller_agent_id_env: Optional[str]
     can_hand_to_open_worker: bool
     can_reach_machines: bool
+    can_start_from_outside: bool
     default_settings: dict
     setting_answers: dict
 
@@ -129,6 +130,9 @@ class Runtime(Protocol):
 
     def is_running(self, agent_id: str) -> Optional[bool]:
         """A turn or background work of the agent runs now; None when this runtime cannot say"""
+
+    def start_session(self, title: str, prompt: str, cwd: str, agent_name: str, model: str, settings: dict) -> tuple:
+        """(new agent id, None) or (None, why not), from a plain process; only when can_start_from_outside"""
 
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         """This tool call opens a separate agent session of this runtime (the lineage hook denies it to workers)"""

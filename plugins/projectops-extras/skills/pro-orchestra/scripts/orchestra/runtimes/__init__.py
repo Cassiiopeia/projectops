@@ -41,6 +41,11 @@ def detected() -> list:
     return [runtime for runtime in _REGISTERED if runtime.detect()]
 
 
+def starting_from_outside() -> Optional[Runtime]:
+    """A runtime usable here that can open a session from a plain process"""
+    return next((runtime for runtime in _REGISTERED if runtime.can_start_from_outside and runtime.detect()), None)
+
+
 def reaching_machines() -> list:
     """Runtimes that can run a worker on another machine, set up here or not"""
     return [runtime for runtime in _REGISTERED if runtime.can_reach_machines]

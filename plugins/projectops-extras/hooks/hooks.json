@@ -37,6 +37,19 @@
         ]
       }
     ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run_python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/orchestra_hook.py\"",
+            "commandWindows": "powershell.exe -NoProfile -NonInteractive -Command \"& (Join-Path (Get-Content Env:PLUGIN_ROOT,Env:CLAUDE_PLUGIN_ROOT -ErrorAction Ignore | Select-Object -First 1) 'hooks/run_python.ps1') orchestra_hook.py; exit (Get-Variable LASTEXITCODE -ValueOnly -ErrorAction Stop)\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Bash",

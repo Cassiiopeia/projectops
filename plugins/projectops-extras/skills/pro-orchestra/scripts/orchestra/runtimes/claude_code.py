@@ -49,6 +49,7 @@ class ClaudeCodeRuntime:
     caller_agent_id_env = None
     can_hand_to_open_worker = False
     can_reach_machines = False
+    can_start_from_outside = False
     default_settings: dict = {}
     setting_answers: dict = {}
 
