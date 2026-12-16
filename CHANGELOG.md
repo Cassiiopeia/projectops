@@ -1,7 +1,32 @@
 # Changelog
 
-**Current version:** 4.141.3  
-**Last updated:** 2026-12-16T13:12:48Z  
+**Current version:** 4.142.0  
+**Last updated:** 2026-12-16T23:14:03Z  
+
+---
+
+## [4.142.0] - 2026-12-16
+
+**PR:** #1579  
+
+**New features**
+- Orchestra: one setting says which account and model do each kind of work
+- Orchestra: work style rules and gates go into every worker brief
+- Orchestra: run a lead per project side by side, with locks for shared things
+- Orchestra: any session can take over as lead, across Paseo, Orca and accounts
+- Orchestra: stop and resume a whole worker tree
+- Orchestra: the lead never waits in the foreground
+- Orchestra: runs are watched for usage limits and a successor can start
+- Issues say what proves them and close when that proof is there
+- Web commands can use Ego Lite
+
+**Bug fixes**
+- Updates keep issue templates and labels you changed
+- Running or dead browser profiles are judged correctly before a folder move
+- Bug reports keep masking address queries and page text
+
+**Improvements**
+- Skills load less text
 
 ---
 

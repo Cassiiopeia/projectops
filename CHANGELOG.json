@@ -1,14 +1,55 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-16T13:12:48Z",
-    "currentVersion": "4.141.3",
+    "lastUpdated": "2026-12-16T23:14:03Z",
+    "currentVersion": "4.142.0",
     "projectType": "basic",
-    "totalReleases": 487,
+    "totalReleases": 488,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.142.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-16",
+      "pr_number": 1579,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Orchestra: one setting says which account and model do each kind of work\n  * Orchestra: work style rules and gates go into every worker brief\n  * Orchestra: run a lead per project side by side, with locks for shared things\n  * Orchestra: any session can take over as lead, across Paseo, Orca and accounts\n  * Orchestra: stop and resume a whole worker tree\n  * Orchestra: the lead never waits in the foreground\n  * Orchestra: runs are watched for usage limits and a successor can start\n  * Issues say what proves them and close when that proof is there\n  * Web commands can use Ego Lite\n\n* **Bug fixes**\n  * Updates keep issue templates and labels you changed\n  * Running or dead browser profiles are judged correctly before a folder move\n  * Bug reports keep masking address queries and page text\n\n* **Improvements**\n  * Skills load less text",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Orchestra: one setting says which account and model do each kind of work",
+            "Orchestra: work style rules and gates go into every worker brief",
+            "Orchestra: run a lead per project side by side, with locks for shared things",
+            "Orchestra: any session can take over as lead, across Paseo, Orca and accounts",
+            "Orchestra: stop and resume a whole worker tree",
+            "Orchestra: the lead never waits in the foreground",
+            "Orchestra: runs are watched for usage limits and a successor can start",
+            "Issues say what proves them and close when that proof is there",
+            "Web commands can use Ego Lite"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Updates keep issue templates and labels you changed",
+            "Running or dead browser profiles are judged correctly before a folder move",
+            "Bug reports keep masking address queries and page text"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Skills load less text"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.141.3",
       "project_type": "basic",
