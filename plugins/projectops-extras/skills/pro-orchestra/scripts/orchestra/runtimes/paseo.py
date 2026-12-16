@@ -29,12 +29,12 @@ SEND_TOOL_NAME = f"{TOOL_NAME_PREFIX}send_agent_prompt"
 # Seconds paseo ls may take before lead take goes on without it
 LIST_TIMEOUT_SECONDS = 8
 ALIVE_STATUSES = ("running", "initializing")
-# A shell command that opens a new agent: `paseo run`, not its help
-SPAWN_COMMAND_PATTERN = re.compile(_COMMAND_START + r"\s+run\b(?![^;&|\n]*\s--help)")
 # The paseo executable at the start of a shell command: bare, a path, or a quoted path with spaces (.cmd on Windows)
 _COMMAND_START = (r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*"
                   r"(?:'(?:[^'\n]*[\\/])?paseo(?:\.cmd|\.exe)?'|\"(?:[^\"\n]*[\\/])?paseo(?:\.cmd|\.exe)?\""
                   r"|(?:\S*[\\/])?paseo(?:\.cmd|\.exe)?)")
+# A shell command that opens a new agent: `paseo run`, not its help
+SPAWN_COMMAND_PATTERN = re.compile(_COMMAND_START + r"\s+run\b(?![^;&|\n]*\s--help)")
 # paseo send <id> at the start of a command segment, options may come first
 SEND_COMMAND_PATTERN = re.compile(_COMMAND_START + r"\s+send\s+(?:--?[\w-]+(?:[= ](?!-)\S+)?\s+)*?['\"]?([a-zA-Z0-9][\w-]{5,})")
 # Paseo mode id that never asks, per provider of the worker's model
