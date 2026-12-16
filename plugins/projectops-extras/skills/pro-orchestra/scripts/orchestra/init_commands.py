@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from . import caller_identity, project, roster, runtimes, session_transcript, store, strings
+from . import caller_identity, project, roster, runtimes, seat, session_transcript, store, strings
 from .defaults import LEAD_ROLE_NAME
 from .refusal import Refusal
 from .run_context import REFUSAL_NEXT_STEPS, text_params
@@ -38,7 +38,8 @@ def cmd_init(args) -> dict:
         if isinstance(registered, Refusal):
             return _refusal_answer(texts, project_info.key, registered)
         lead, transcript, transcript_source, lead_warnings = registered
-        answer.update({"lead": lead.to_dict(), "transcript": transcript, "transcript_source": transcript_source})
+        answer.update({"lead": lead.to_dict(), "term": seat.term_of(seat.holder_entry(store.run_dir(project_info.key, run_id))), "transcript": transcript,
+                       "transcript_source": transcript_source})
         lines.append(texts.text("init.lead_registered", agent_id=lead.agent_id, runtime=lead.runtime or "?",
                                 profile=lead.profile or "?", session_id=lead.session_id or "-"))
         warnings += lead_warnings

@@ -25,6 +25,17 @@ def point_role_at_agent(roles: dict, agents: dict, role: str, agent_id: str, age
     roles[role] = {"agent_id": agent_id, "session_id": agent.get("session_id"), "runtime": agent.get("runtime"),
                    "profile": agent.get("profile"), "since": previous.get("since") if is_same_holder else now,
                    "history": history}
+    if role == LEAD_ROLE_NAME:
+        roles[role]["term"] = _next_term(previous, is_same_holder)
+
+
+def _next_term(previous: Optional[dict], is_same_holder: bool) -> int:
+    """1 for the first lead, one more for every new holder (a lead seated before terms existed counts as 1)"""
+    if not previous:
+        return 1
+    term = previous.get("term")
+    term = term if isinstance(term, int) else 1
+    return term if is_same_holder else term + 1
 
 
 def _history_of(holder: Optional[dict]) -> list:

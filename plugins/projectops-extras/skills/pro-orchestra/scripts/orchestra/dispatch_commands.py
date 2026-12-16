@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from . import brief, ledger, reply_dispatch, roster, router, runtimes, usage
+from . import brief, ledger, reply_dispatch, roster, router, runtimes, seat, usage
 from .checkpoints import CHECKPOINTS_FOLDER_NAME
 from .defaults import LEAD_ROLE_NAME, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT
 from .projectops_paths import temp_dir
@@ -372,4 +372,4 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
                           help="the current account has no room (then it needs its own session on another account)")
     dispatch.add_argument("--successor-profile",
                           help="profile alias of the next lead; kept away from workers while reserve.lead is on")
-    dispatch.set_defaults(handler=cmd_dispatch)
+    dispatch.set_defaults(handler=cmd_dispatch, lead_only=seat.always)

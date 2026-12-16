@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Optional, Union
 
-from . import clipboard, ledger, machines, project, runtimes, store, strings
+from . import clipboard, ledger, machines, project, runtimes, seat, store, strings
 from .refusal import Refusal
 from .run_context import REFUSAL_NEXT_STEPS, RunContext, in_run, refusal_answer, run_option_parser, text_params
 from .runtimes.base import IDENTIFIER_PATTERN, Runtime
@@ -313,7 +313,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
 
     stop = commands.add_parser("stop", parents=[common, run_option_parser()], help="ask the worker of a task on another machine to stop")
     stop.add_argument("task_id")
-    stop.set_defaults(handler=cmd_stop)
+    stop.set_defaults(handler=cmd_stop, lead_only=seat.always)
 
     remove = commands.add_parser("remove", parents=[common], help="forget a machine (returns the call that also disconnects it)")
     remove.add_argument("name")

@@ -7,7 +7,7 @@ import argparse
 import os
 from typing import Optional
 
-from . import caller_identity, lead_state, ledger, messages, roster, runtimes, succession, succession_policy, usage
+from . import caller_identity, lead_state, ledger, messages, roster, runtimes, seat, succession, succession_policy, usage
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -139,7 +139,7 @@ def cmd_lead_take(args) -> dict:
         previous_id = taken.previous_lead.agent_id if taken.previous_lead else ""
         answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
                   "agent": lead.to_dict(), "previous_lead": taken.previous_lead.to_dict() if taken.previous_lead else None,
-                  "old_lead_message": notice, "handoff": taken.handoff_text, "handoff_path": str(taken.handoff_path),
+                  "old_lead_message": notice, "term": taken.term, "handoff": taken.handoff_text, "handoff_path": str(taken.handoff_path),
                   "summary": context.texts.text(summary_key, run_id=context.run_id, agent_id=lead.agent_id,
                                                 profile=lead.profile or "?", previous=previous_id),
                   "next": "read the handoff, run orchestra_cli.py status, then "
@@ -198,7 +198,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     check.add_argument("--turns", type=float, help="how many steps the lead has taken in this session")
     check.add_argument("--transcript-bytes", type=float, help="size of the lead's transcript in bytes")
     check.add_argument("--transcript", help="the lead's transcript file; its size is used when --transcript-bytes is not given")
-    check.set_defaults(handler=cmd_lead_check)
+    check.set_defaults(handler=cmd_lead_check, lead_only=seat.always)
 
     take = lead_commands.add_parser("take", parents=[common, run_option],
                                     help="become the lead (first command of a successor): roster, handoff text, notice")

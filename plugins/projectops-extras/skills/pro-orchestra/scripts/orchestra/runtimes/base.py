@@ -116,6 +116,10 @@ class Runtime(Protocol):
     def discovery_calls(self, ref: str) -> dict:
         """Read-only tool calls on that machine: {agents: its recent agents, starts: places a session can open in}"""
 
+    def send_target(self, tool_name: str, tool_input: dict) -> Optional[str]:
+        """The worker id a tool call of the lead's session sends to, None when the call sends nothing"""
+        ...
+
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         """This tool call opens a separate agent session of this runtime (the lineage hook denies it to workers)"""
 

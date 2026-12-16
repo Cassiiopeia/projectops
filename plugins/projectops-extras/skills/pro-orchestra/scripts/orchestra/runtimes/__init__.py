@@ -46,6 +46,12 @@ def reaching_machines() -> list:
     return [runtime for runtime in _REGISTERED if runtime.can_reach_machines]
 
 
+def send_target(tool_name: str, tool_input: dict) -> Optional[str]:
+    """The worker a tool call sends to, in any registered runtime"""
+    targets = (runtime.send_target(tool_name, tool_input) for runtime in _REGISTERED)
+    return next((target for target in targets if target), None)
+
+
 # Calling process
 
 def caller_runtime() -> Optional[Runtime]:

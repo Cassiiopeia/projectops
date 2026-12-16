@@ -1,5 +1,6 @@
 """PreToolUse hook (Agent, session-opening MCP tools, Bash): pro-orchestra lineage and the worker depth rule
 Silent unless the project has a current run and the calling session is bound in its roster (any failure is silent too)
+A replaced lead may neither open a session nor send to the run's agents
 Then: a call that opens an agent session (any runtime's is_spawn_call) from a worker is denied; Agent from a worker and
 background Bash are recorded as its children
 The matcher in hooks.json lists the tools: a runtime that opens sessions through a new MCP tool adds it there
@@ -57,8 +58,9 @@ def build_response(payload: dict) -> dict | None:
     from orchestra import project, runtimes  # noqa: E402 - path set above
 
     is_session_spawn = runtimes.is_session_spawn(tool_name, tool_input)
+    send_target = runtimes.send_target(tool_name, tool_input)
     is_background_job = tool_name == BASH_TOOL and tool_input.get("run_in_background") is True
-    if not is_session_spawn and tool_name != AGENT_TOOL and not is_background_job:
+    if not is_session_spawn and not send_target and tool_name != AGENT_TOOL and not is_background_job:
         return None
 
     # Current run of this project binding the session, else another project's current run that binds it
@@ -72,6 +74,12 @@ def build_response(payload: dict) -> dict | None:
     # started with --agent may carry it)
     subagent_id = text_field(payload, "agent_id")
     is_worker = caller.role != LEAD_ROLE_NAME or bool(subagent_id)
+    if is_session_spawn or send_target:
+        replaced = deny_former_lead(run, {session_id, caller.agent_id}, send_target)
+        if replaced:
+            return replaced
+        if send_target and not is_background_job:
+            return None
     if is_session_spawn:
         return deny_worker_session(project_info) if is_worker else None
     # The lead's own Agent workers are recorded by dispatch and their claim; only a worker's sub-agents are new
@@ -121,6 +129,23 @@ def project_info_of(project_key: str, run: Path, fallback):
     detected = project.detect(recorded_root) if recorded_root else None
     return project.ProjectInfo(key=project_key, root=detected.root if detected else fallback.root,
                                version_yml=detected.version_yml if detected else None)
+
+
+def deny_former_lead(run: Path, caller_ids: set, target: str | None) -> dict | None:
+    """A replaced lead opens no session and gives the run's workers no order; its other work is left alone"""
+    from orchestra import roster, seat
+
+    holder = seat.holder_entry(run)
+    if not seat.is_former(holder, caller_ids):
+        return None
+    if target is not None:
+        workers = {agent_id: entry for agent_id, entry in roster.snapshot(run)["agents"].items()
+                   if agent_id != holder["agent_id"]}
+        names = [name for agent_id, entry in workers.items() for name in (agent_id, entry.get("runtime_ref")) if name]
+        # A runtime accepts a unique prefix of an id
+        if not any(name.startswith(target) or name == f"dispatch:{target}" for name in names):
+            return None
+    return deny(f"you are no longer the lead of this run, {holder['agent_id']} is: give no more orders")
 
 
 def deny_worker_session(project_info) -> dict | None:
