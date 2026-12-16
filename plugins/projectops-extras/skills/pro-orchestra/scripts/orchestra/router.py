@@ -61,6 +61,7 @@ class Choice:
     model: str
     tier: str
     reason: str
+    effort: Optional[str] = None  # set by an assign entry; else workers.effort
 
 
 # Inline or worker
@@ -105,15 +106,37 @@ def model_names_for_kind(effective: Effective, kind: str) -> list:
     return names
 
 
+def unusable_profile_reason(effective: Effective, profile: ProfileUsage, model: str, lead_profile: Optional[str],
+                            successor_profile: Optional[str]) -> Optional[str]:
+    """Why this profile must not take a worker on this model now (usage, reserve), or None"""
+    if not profile.is_usable:
+        return f"usage not readable ({profile.status})"
+    if not profile.is_go_for(model):
+        return "usage-guard says stop"
+    reserved_profiles = {name for name in (lead_profile, successor_profile) if name}
+    return _reserved_reason(profile, reserved_profiles, _reserve_line_percent(effective))
+
+
+def _capped_tier_models(effective: Effective, kind: str, max_tier: Optional[str]) -> list:
+    """The kind's tier models that stay within the ceiling; a kind above the ceiling gets the ceiling's tier"""
+    if not max_tier:
+        return _tier_models_for_kind(effective, kind)
+    start = min(_kinds_of(effective).get(kind, max_tier), max_tier, key=TIER_ORDER.index)
+    models_by_tier = effective.get("tiers") or {}
+    parsed = (_parse_tier_model(tier, models_by_tier.get(tier))
+              for tier in TIER_ORDER[TIER_ORDER.index(start):TIER_ORDER.index(max_tier) + 1])
+    return [model for model in parsed if model and effective.assignments.is_within(model.qualified_name, max_tier)]
+
+
 def choose_profile(effective: Effective, kind: str, candidates: Sequence[ProfileUsage], lead_profile: Optional[str],
-                   successor_profile: Optional[str]) -> Union[Choice, Refusal]:
+                   successor_profile: Optional[str], max_tier: Optional[str] = None) -> Union[Choice, Refusal]:
     """Best profile for a worker of this kind, or no_usable_profile with the reason each one was skipped
     lead_profile and successor_profile are kept away from workers while reserve.lead is on
     """
     refusal = kind_refusal(effective, kind)
     if refusal:
         return refusal
-    tier_models = _tier_models_for_kind(effective, kind)
+    tier_models = _capped_tier_models(effective, kind, max_tier)
     reserved_profiles = {profile for profile in (lead_profile, successor_profile) if profile}
     reserve_line = _reserve_line_percent(effective)
     expiring_minutes = effective.get("expiring_first_minutes")
@@ -155,7 +178,8 @@ def lead_account_only(profiles: Sequence[ProfileUsage], lead_profile: Optional[s
 
 
 def choose_subagent_model(effective: Effective, kind: str, candidates: Sequence[ProfileUsage],
-                          lead_profile: Optional[str], successor_profile: Optional[str]) -> Union[Choice, Refusal]:
+                          lead_profile: Optional[str], successor_profile: Optional[str],
+                          max_tier: Optional[str] = None) -> Union[Choice, Refusal]:
     """Model for a sub-agent: it runs on the lead's account, so the profile is the lead's (None when unknown), never another
     Lead's profile among the candidates: its usage decides, as in choose_profile; otherwise the cheapest tier's model, unchecked
     """
@@ -164,8 +188,8 @@ def choose_subagent_model(effective: Effective, kind: str, candidates: Sequence[
         return refusal
     if lead_profile and any(profile.profile_alias == lead_profile for profile in candidates):
         only_lead_profile, _ = lead_account_only(candidates, lead_profile)
-        return choose_profile(effective, kind, only_lead_profile, lead_profile, successor_profile)
-    tier_models = _tier_models_for_kind(effective, kind)
+        return choose_profile(effective, kind, only_lead_profile, lead_profile, successor_profile, max_tier)
+    tier_models = _capped_tier_models(effective, kind, max_tier)
     if not tier_models:
         return Refusal("no_usable_profile", {"kind": kind, "tier": _kinds_of(effective)[kind],
                                              "skipped": ["no model is configured for this tier and above"]})

@@ -153,15 +153,18 @@ def cmd_import(args) -> dict:
     try:
         if path.stat().st_size > MAX_TEXT_FILE_BYTES:
             return _refused(texts, "bad_import", problem=f"larger than {MAX_TEXT_FILE_BYTES // 1024} KB")
-        imported, skipped_keys = style_import.read(path.read_text(encoding="utf-8-sig"), path.suffix.lower() == ".md")
-        kind = style_guard.sensitive_kind(imported)
+        imported, others = style_import.read(path.read_text(encoding="utf-8-sig"), path.suffix.lower() == ".md")
+        kind = style_guard.sensitive_kind([imported, others])
         if kind:
             return _refused(texts, "sensitive_text", kind=kind)
         patch, notes = style_import.to_user_patch(imported)
         problems = [problem for problem in map(style.language_problem, patch[style.STYLE_KEY].get("rules") or []) if problem]
         if problems:
             return _refused(texts, "bad_import", problem="; ".join(problems))
-        notes += [f"{name} skipped: style import reads only style" for name in skipped_keys]
+        extra, unread = style_import.extra_settings(others)
+        patch.update(extra)
+        notes += [f"{name}: {len(value)} entries" for name, value in extra.items()]
+        notes += [f"{name} skipped: not a setting style import reads" for name in unread]
     except (OSError, UnicodeDecodeError, style_import.ImportProblem) as error:
         return _refused(texts, "bad_import", problem=getattr(error, "strerror", None) or str(error))
     new_style = patch[style.STYLE_KEY]

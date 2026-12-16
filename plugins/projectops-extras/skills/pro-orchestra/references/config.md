@@ -130,3 +130,21 @@ worker brief; without a style the brief is unchanged. Write it with commands, no
   `mid` and `low` tiers) there.
 - `workers.accounts_allowed` (usage-guard aliases, user layers only): workers in their own session run on these profiles
   only, and open tabs are not used while it is set.
+
+## Who does which work (`orchestra.assign`, `orchestra.model_tiers`)
+
+An ordered list: `match` (`kinds`, `roles`: `worker`, `subagent`, `lead`), `use` (best first: `profile` or `provider`, `model`,
+optional `effort`), `max_tier`, `when_none` (`next` default, `wait`, `ask`), `not_the_implementer`, `hint` (into that brief only),
+`persona` (kept, not used yet). Without it nothing changes.
+
+- `use`, `hint` and `when_none` come from the most specific matching entry (kind and role, then kind, then role).
+  `max_tier` is the lowest of **all** matching entries.
+- Profiles are usage-guard aliases; an unknown alias refuses the dispatch with the known ones. `workers.accounts_allowed`
+  stays the hard limit; `assign` orders inside it.
+- Claude models are ranked by family (`haiku` low, `sonnet` mid, `opus` top), whatever the version. Rank others in
+  `model_tiers`; under a ceiling a model of unknown tier is refused.
+- `version.yml` may only lower a ceiling (`assign` as a mapping keyed by id with `match` and `max_tier`).
+- `wait` only answers with the earliest reset: nothing is scheduled. While an entry matches, open tabs are not used
+  (their account cannot be seen).
+- `assign test --kind K [--role R]` shows who would get the work now and why each entry was skipped.
+- **The ceiling holds at `dispatch`. A sub-agent the lead opens by hand is not checked yet.**

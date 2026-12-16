@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import style
+from . import assign, style
 from .runtimes.base import IDENTIFIER_PATTERN
 
 # Tiers a single "default" worker model stands for (design and review kinds keep the top tier)
@@ -23,16 +23,16 @@ def read(text: str, is_markdown: bool) -> tuple:
     JSON {"style": {...}} or the style object itself, else one rule per markdown list item
     """
     if is_markdown:
-        return {"rules": _markdown_rules(text)}, []
+        return {"rules": _markdown_rules(text)}, {}
     try:
         parsed = json.loads(text)
     except ValueError as error:
         raise ImportProblem(f"not valid JSON: {error}") from error
-    others = [name for name in parsed if name != style.STYLE_KEY] if isinstance(parsed, dict) else []
+    others = {name: value for name, value in parsed.items() if name != style.STYLE_KEY} if isinstance(parsed, dict) else {}
     if isinstance(parsed, dict) and isinstance(parsed.get(style.STYLE_KEY), dict):
         parsed = parsed[style.STYLE_KEY]
     else:
-        others = []
+        others = {}
     if not isinstance(parsed, dict):
         raise ImportProblem("the file does not hold a style object")
     return parsed, others
@@ -53,6 +53,15 @@ def _markdown_rules(text: str) -> list:
         used.add(rule_id)
         rules.append({"id": rule_id, "text": item})
     return rules
+
+
+def extra_settings(others: dict) -> tuple:
+    """(patch, names that are not read) from the other top-level keys of an import file: assign and model_tiers"""
+    patch = {name: others[name] for name in (assign.ASSIGN_KEY, assign.MODEL_TIERS_KEY) if name in others}
+    problems = assign.merge([patch], {}).problems
+    if problems:
+        raise ImportProblem("; ".join(problems))
+    return patch, sorted(set(others) - set(patch))
 
 
 def to_user_patch(imported: dict) -> tuple:

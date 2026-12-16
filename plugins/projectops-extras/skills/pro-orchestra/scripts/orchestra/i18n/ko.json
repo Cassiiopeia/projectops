@@ -257,7 +257,11 @@
     "bad_reply": "{task_id}의 답을 쓸 수 없습니다: {problem}.",
     "reply_required": "{task_id} 작업자는 정해진 형식으로 답해야 하는데, 그 답이 없습니다.",
     "no_reply_task": "작업 {task_id}: 작업자가 직접 보고하는 작업이라 답 파일이 필요 없습니다.",
-    "blocked_reply": "{task_id} 작업자가 막혀서 끝내지 못했습니다. 받아들일 결과가 없습니다."
+    "blocked_reply": "{task_id} 작업자가 막혀서 끝내지 못했습니다. 받아들일 결과가 없습니다.",
+    "unknown_profile": "assign에 usage-guard가 모르는 프로필이 있습니다: {profiles}. 아는 이름: {known}.",
+    "bad_assign": "assign 설정을 쓸 수 없습니다: {problems}.",
+    "assign_wait": "assign '{entry}'에 여유 있는 항목이 없습니다: {skipped}. 가장 빠른 초기화까지 {resets_in_minutes}분. 예약된 작업은 없습니다.",
+    "assign_ask": "assign '{entry}'에 여유 있는 항목이 없습니다: {skipped}. 사용자에게 물어야 합니다."
   },
   "close": {
     "closed": "실행 {run_id}를 {closed_at}에 닫았습니다.",
@@ -333,5 +337,9 @@
     "related_rules": "비슷한 규칙이 있어 저장하지 않았습니다 ({ids})",
     "no_such_rule": "설정에 규칙 {id}이(가) 없습니다",
     "bad_import": "가져올 수 없습니다: {problem}"
+  },
+  "assign": {
+    "result": "{kind} ({role}): {who}, 상한 {ceiling}, 건너뜀: {skipped}",
+    "tiers_way": "tiers 설정대로"
   }
 }

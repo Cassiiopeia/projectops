@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from . import brief, ledger, reply_dispatch, roster, router, runtimes, seat, usage
+from . import assign, assign_choice, brief, ledger, reply_dispatch, roster, router, runtimes, seat, usage
 from .checkpoints import CHECKPOINTS_FOLDER_NAME
 from .defaults import LEAD_ROLE_NAME, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT
 from .projectops_paths import temp_dir
@@ -65,11 +65,12 @@ def cmd_dispatch(args) -> dict:
         gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"])
         if gate_reasons:
             return _gated_answer(context, decision_fields, gate_reasons)
-        # An open tab's account cannot be checked against workers.accounts_allowed, so a set list skips open tabs
+        # An open tab's account and model cannot be seen: an account list or a matching assign entry skips open tabs
         # An open tab runs on its own account, which usage-guard cannot see: work that needs another account's quota skips it
         if (decision.mode == router.MODE_SESSION and worker_mode in (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS)
                 and not args.needs_other_account and not reply_dispatch.is_reply_task(task)
-                and not context.effective.get("workers.accounts_allowed")):
+                and not context.effective.get("workers.accounts_allowed")
+                and not context.effective.assignments.resolve(task["kind"], "worker").is_set):
             open_worker = _choose_open_worker(args.runtime, str(context.project_info.root),
                                               ledger.busy_worker_refs(context.run, task["id"]))
             if open_worker is not None:
@@ -81,7 +82,7 @@ def cmd_dispatch(args) -> dict:
                                   is_in_process_only=worker_mode == WORKER_MODE_SUBAGENT)
         if isinstance(runtime, Refusal):
             return {**refusal_answer(context, runtime), **decision_fields}
-        placement = _choose_placement(context, task["kind"], runtime, args.successor_profile)
+        placement = _choose_placement(context, task, runtime, args.successor_profile)
         if isinstance(placement, Refusal):
             return {**refusal_answer(context, placement), **decision_fields}
         return _started_answer(context, task, decision, runtime, placement, args.role)
@@ -171,6 +172,7 @@ class _ProfilePlacement:
     """Where the worker will run: the choice (no profile for a sub-agent on an unknown lead account) and the runtime's name for it"""
     choice: router.Choice
     agent_name: str
+    hint: Optional[str] = None
 
     @property
     def model_name(self) -> str:
@@ -178,24 +180,50 @@ class _ProfilePlacement:
         return _model_name_of(self.choice)
 
 
-def _choose_placement(context: RunContext, kind: str, runtime: Runtime,
+def _implementers(context: RunContext, task: dict) -> list:
+    """provider:model of the workers whose tasks this one depends on"""
+    models = []
+    for task_id in task.get("depends_on") or []:
+        earlier = ledger.get_task(context.run, task_id)
+        if not isinstance(earlier, Refusal) and earlier.get("worker_model"):
+            models.append(earlier["worker_model"])
+    return models
+
+
+def _choose_placement(context: RunContext, task: dict, runtime: Runtime,
                       successor_profile: Optional[str]) -> Union[_ProfilePlacement, Refusal]:
     """usage-guard rows and per-model go answers > profiles this runtime can use > profile and model > the runtime's name for it
     An in-process sub-agent runs on the lead's account: only its model is chosen (router.choose_subagent_model)
     """
+    kind = task["kind"]
+    if context.effective.assignments.problems:
+        return Refusal("bad_assign", {"problems": context.effective.assignments.problems})
+    assignment = context.effective.assignments.resolve(kind, "worker" if runtime.is_separate_session else "subagent")
     lead_profile = _lead_profile(context.run)
     is_sub_agent = not runtime.is_separate_session
     try:
         # A sub-agent with no known lead profile has no account to ask usage-guard about
         profiles, pick_answers = ([], {}) if is_sub_agent and not lead_profile else usage.read_status_and_picks(
-            router.model_names_for_kind(context.effective, kind))
+            router.model_names_for_kind(context.effective, kind) + assign_choice.model_names(assignment)
+            + [assign.bare_model(text.partition(":")[2]) for text in (context.effective.get("tiers") or {}).values()
+               if assignment.max_tier and ":" in str(text)])
     except usage.UsageGuardError as error:
         return Refusal(error.code, {"detail": error.detail})
     candidates, skipped = _candidates_for_runtime(runtime, usage.with_go_models(profiles, pick_answers), lead_profile)
-    if is_sub_agent:
-        choice = router.choose_subagent_model(context.effective, kind, candidates, lead_profile, successor_profile)
+    assigned = None
+    if assignment.use:
+        allowed = context.effective.get("workers.accounts_allowed")
+        usable = [profile for profile in candidates if is_sub_agent or not allowed or profile.profile_alias in allowed]
+        assigned = assign_choice.choose(context.effective, assignment, usable, [row.profile_alias for row in profiles],
+                                        lead_profile, successor_profile, _implementers(context, task))
+    if assigned:
+        choice = assigned
+    elif is_sub_agent:
+        choice = router.choose_subagent_model(context.effective, kind, candidates, lead_profile, successor_profile,
+                                              assignment.max_tier)
     elif candidates:
-        choice = router.choose_profile(context.effective, kind, candidates, lead_profile, successor_profile)
+        choice = router.choose_profile(context.effective, kind, candidates, lead_profile, successor_profile,
+                                       assignment.max_tier)
     else:
         choice = Refusal("no_usable_profile", {"kind": kind, "tier": context.effective.get("kinds")[kind],
                                                "skipped": skipped or ["usage-guard lists no profile"]})
@@ -210,7 +238,7 @@ def _choose_placement(context: RunContext, kind: str, runtime: Runtime,
     agent_name = runtime.agent_name_for(pick_candidate, choice.profile)
     if agent_name is None:
         return Refusal("no_runtime_profile", {"runtime": runtime.name, "profile": choice.profile})
-    return _ProfilePlacement(choice, agent_name)
+    return _ProfilePlacement(choice, agent_name, assignment.hint)
 
 
 def _candidates_for_runtime(runtime: Runtime, profiles: list, lead_profile: Optional[str]) -> tuple:
@@ -259,7 +287,7 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     is_reply_task = reply_dispatch.is_reply_task(task)
     placement_facts = brief.WorkerPlacement(
         runtime=runtime.name, profile=choice.profile, model=choice.model, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME,
-        repo_root=repo_root, agent_id=agent_id, lead_agent_id=lead.agent_id if lead else None)
+        repo_root=repo_root, agent_id=agent_id, lead_agent_id=lead.agent_id if lead else None, hint=placement.hint)
     worker_brief = (reply_dispatch.reply_brief_for(context, task) if is_reply_task
                     else brief.build(task, context.effective, context.run_id, role, placement_facts,
                                       context.project_info.key))
@@ -272,10 +300,11 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     title = brief.one_line(f"{title_prefix}: {task['title']}")
     call = runtime.spawn_call(worker_brief, placement.agent_name, runtime.model_name_for(placement.model_name, runtime_settings),
                               str(repo_root), env, title, runtime_settings, brief_path=str(brief_path),
-                              provider=choice.model.partition(":")[0], effort=context.effective.get("workers.effort"))
+                              provider=choice.model.partition(":")[0], effort=choice.effort or context.effective.get("workers.effort"))
     place = f"on {choice.profile} with {choice.model}" if choice.profile else f"with {choice.model} on the lead's account"
     route_reason = f"{decision.reason}; {runtime.name} {place} ({choice.reason})"
-    recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy())
+    recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy(),
+                                          placed={"worker_profile": choice.profile, "worker_model": choice.model})
     if isinstance(recorded, Refusal):
         return refusal_answer(context, recorded)
     summary_key = "dispatch.started" if choice.profile else "dispatch.started_on_lead_account"

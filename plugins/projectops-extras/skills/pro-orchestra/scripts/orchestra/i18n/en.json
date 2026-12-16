@@ -257,7 +257,11 @@
     "bad_reply": "The reply for {task_id} cannot be used: {problem}.",
     "reply_required": "The worker of {task_id} answers with a reply block, which is missing.",
     "no_reply_task": "Task {task_id} has no reply block: its worker reports itself.",
-    "blocked_reply": "The worker of {task_id} was blocked, so there is no result to accept."
+    "blocked_reply": "The worker of {task_id} was blocked, so there is no result to accept.",
+    "unknown_profile": "assign names a profile usage-guard does not know: {profiles}. Known: {known}.",
+    "bad_assign": "The assign settings cannot be used: {problems}.",
+    "assign_wait": "No entry of assign '{entry}' has room: {skipped}. Earliest reset in {resets_in_minutes} minutes. Nothing is scheduled.",
+    "assign_ask": "No entry of assign '{entry}' has room: {skipped}. The user decides."
   },
   "close": {
     "closed": "Run {run_id} closed at {closed_at}.",
@@ -333,5 +337,9 @@
     "related_rules": "Similar rules exist ({ids}). Nothing was written",
     "no_such_rule": "No rule {id} in your settings",
     "bad_import": "Cannot import: {problem}"
+  },
+  "assign": {
+    "result": "{kind} ({role}): {who}; ceiling {ceiling}; skipped: {skipped}",
+    "tiers_way": "the tiers way"
   }
 }

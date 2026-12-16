@@ -217,6 +217,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 
 | You want | Command |
 |---|---|
+| Who would get a kind of work now (`orchestra.assign`: account, model, ceiling) | `assign test --kind K [--role R]` |
 | Store how the user wants work done; rules and gates go into briefs | `style add\|list\|remove\|gate\|import` |
 | Detect runtimes and profiles, ask only what is open, write settings | `setup [--answer id=value ...] [--apply --yes] [--project --yes]` |
 | Every setting with the layer it came from | `effective [--run R]` |
