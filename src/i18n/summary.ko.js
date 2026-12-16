@@ -20,6 +20,7 @@ export default {
   "done.noneInstalled": "새로 설치·갱신된 워크플로우 없음: 모두 최신 상태",
   "done.keptTitle": "수정한 워크플로 {count}개는 덮어쓰지 않고 그대로 두었습니다",
   "done.keptDiff": "새 템플릿 기준 추가 {added}줄, 삭제 {removed}줄",
+  "done.keptTemplatesTitle": "수정한 템플릿이나 라벨 파일 {count}개는 그대로 두었습니다. 새 버전은 .github/.projectops/incoming/ 에 있습니다",
   "done.keptHint1": "새 템플릿 사본은 저장소에 추적되지 않는 .github/.projectops/incoming/ 에 있습니다.",
   "done.keptHint2": "필요한 변경만 워크플로에 직접 옮겨 반영하세요.",
   "done.replacedTitle": "수정 여부를 확인할 수 없어 {count}개 워크플로를 새 템플릿으로 교체하고 원본을 .bak 으로 백업했습니다",

@@ -186,6 +186,14 @@ git diff --no-index .github/workflows/<file> .github/.projectops/incoming/<file>
 - Move only the changes you need into your workflow by hand. If saving the copy fails, the wizard only leaves a warning and finishes normally.
 - The skipped files and diff line counts are also recorded in the run records (the log and the `PROJECTOPS-MIGRATION-GUIDE.md` checklist).
 
+## Issue templates and the label list you changed are kept (#1557)
+
+The same rule covers `.github/ISSUE_TEMPLATE/`, `.github/DISCUSSION_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` and `.github/config/issue-labels.yml`, in `full` and `issues` modes.
+
+- A file that differs from what the wizard installed last time, or from every version the template ever shipped, is left as it is. The new template copy goes to `.github/.projectops/incoming/` (same path without `.github/`), and the final screen lists the file with a compare command.
+- A file you never changed updates as before.
+- Contributors: after changing one of these files and releasing, run `node scripts/build_shipped_templates.mjs` so repositories without a baseline still recognise the old copy.
+
 ### Contributor guideline: renaming or deleting a workflow
 
 When you rename or retire a workflow, a root file, or a file inside `.github/util/` in the template, **always add the old name to `src/core/migrations/registry.js` as one line**. This is the only path that automatically cleans up old files in repositories that are already integrated (all legacy migration is managed in this one registry).

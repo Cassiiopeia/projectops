@@ -20,6 +20,7 @@ export default {
   "done.noneInstalled": "No workflows installed or updated: everything is up to date",
   "done.keptTitle": "{count} workflows you modified were kept as they are",
   "done.keptDiff": "vs. the new template: {added} lines added, {removed} removed",
+  "done.keptTemplatesTitle": "{count} templates or label files you changed were kept; the new versions are in .github/.projectops/incoming/",
   "done.keptHint1": "Copies of the new templates are in .github/.projectops/incoming/ (not tracked by git).",
   "done.keptHint2": "Move only the changes you want into your workflows.",
   "done.replacedTitle": "Could not tell whether {count} workflows were modified, so they were replaced with the new template and the originals saved as .bak",

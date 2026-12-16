@@ -140,6 +140,17 @@ function printWorkflowNotices({ err, ctx, YELLOW, CYAN, NC }) {
     }
   }
 
+  // Templates and the label list the user changed stay; ours is next to them in incoming/
+  const keptTemplates = ctx?.keptTemplates ?? [];
+  if (keptTemplates.length > 0) {
+    err("");
+    err(`  ${YELLOW}✋ ${t("done.keptTemplatesTitle", { count: keptTemplates.length })}${NC}`);
+    for (const k of keptTemplates) {
+      err(`     📝 ${k.path}`);
+      err(`        git diff --no-index ${k.path} ${k.incoming}`);
+    }
+  }
+
   // No baseline to tell whether the file was edited: it was replaced and the original kept as .bak.
   const replaced = ctx?.replacedBak ?? [];
   if (replaced.length > 0) {

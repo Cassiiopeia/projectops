@@ -186,6 +186,13 @@ git diff --no-index .github/workflows/<파일> .github/.projectops/incoming/<파
 - 필요한 변경만 워크플로에 직접 옮겨 반영하세요. 사본 저장에 실패해도 마법사는 경고만 남기고 정상 종료합니다.
 - 건너뛴 파일과 diff 줄 수는 실행 기록(로그, `PROJECTOPS-MIGRATION-GUIDE.md` 체크리스트)에도 남습니다.
 
+## 고친 이슈 템플릿과 라벨 목록은 유지합니다 (#1557)
+
+`full`·`issues` 모드에서 `.github/ISSUE_TEMPLATE/`, `.github/DISCUSSION_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/config/issue-labels.yml` 에도 같은 규칙을 씁니다.
+
+- 지난번에 설치한 내용(또는 지금까지 배포한 모든 판)과 다른 파일은 그대로 두고, 새 판은 `.github/.projectops/incoming/` 에 저장한 뒤 완료 화면에 비교 명령과 함께 표시합니다.
+- 고치지 않은 파일은 전처럼 갱신됩니다.
+
 ### 기여자 가이드라인 — 워크플로우를 리네임/삭제할 때
 
 템플릿에서 워크플로우나 루트 파일, `.github/util/` 안의 파일을 리네임·폐기하면 **반드시 구 이름을 `src/core/migrations/registry.js`에 한 줄 추가**합니다. 이것이 기존 통합 레포의 구 파일을 자동 정리하는 유일한 경로입니다 (레거시 마이그레이션은 전부 이 레지스트리 한 곳에서 관리).
