@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-16T12:58:15Z",
-    "currentVersion": "4.141.2",
+    "lastUpdated": "2026-12-16T13:12:48Z",
+    "currentVersion": "4.141.3",
     "projectType": "basic",
-    "totalReleases": 486,
+    "totalReleases": 487,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.141.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-16",
+      "pr_number": 1535,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The DOM click refuses disabled buttons instead of reporting success\n  * A timed-out web page names active route rules or a service worker",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The DOM click refuses disabled buttons instead of reporting success",
+            "A timed-out web page names active route rules or a service worker"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.141.2",
       "project_type": "basic",

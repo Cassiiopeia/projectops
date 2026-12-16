@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.141.2  
-**Last updated:** 2026-12-16T12:58:15Z  
+**Current version:** 4.141.3  
+**Last updated:** 2026-12-16T13:12:48Z  
+
+---
+
+## [4.141.3] - 2026-12-16
+
+**PR:** #1535  
+
+**Bug fixes**
+- The DOM click refuses disabled buttons instead of reporting success
+- A timed-out web page names active route rules or a service worker
 
 ---
 
