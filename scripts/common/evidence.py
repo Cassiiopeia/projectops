@@ -79,11 +79,11 @@ def has_run_link(body: str) -> bool:
     return bool(_RUN_LINK_PATTERN.search(body))
 
 
-def has_log_excerpt(body: str) -> bool:
-    """Fenced block of 3+ non-empty lines under an evidence heading or right after a line that mentions a log or output"""
+def fenced_blocks(body: str) -> list[tuple[bool, str, list[str]]]:
+    """Fenced blocks > (is under an evidence heading or names a log just above, lines above, non-empty content lines)"""
     lines = body.splitlines()
     heading_is_evidence = False
-    index = 0
+    blocks, index = [], 0
     while index < len(lines):
         line = lines[index]
         if re.match(r"^\s{0,3}#{1,6}\s", line):
@@ -98,11 +98,16 @@ def has_log_excerpt(body: str) -> bool:
         content_lines = [text for text in lines[index + 1:closing] if text.strip()]
         context = " ".join(lines[max(0, index - _LOG_CONTEXT_LOOKBACK_LINES):index])
         is_log_context = heading_is_evidence or bool(_LOG_CONTEXT_PATTERN.search(context))
-        if (language not in _NON_LOG_FENCE_LANGUAGES and len(content_lines) >= LOG_EXCERPT_MINIMUM_LINES
-                and is_log_context):
-            return True
+        if language not in _NON_LOG_FENCE_LANGUAGES:
+            blocks.append((is_log_context, context, content_lines))
         index = closing + 1
-    return False
+    return blocks
+
+
+def has_log_excerpt(body: str) -> bool:
+    """Fenced block of 3+ non-empty lines under an evidence heading or right after a line that mentions a log or output"""
+    return any(is_log_context and len(content_lines) >= LOG_EXCERPT_MINIMUM_LINES
+               for is_log_context, _, content_lines in fenced_blocks(body))
 
 
 def has_test_table(body: str) -> bool:

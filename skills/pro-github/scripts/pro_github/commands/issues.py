@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from common.done_when import creation_hints
 from common.emit import emit
 from common.gh_client import GitHubAPIError
 from pro_github.issue_followup import build_work_start_hints, rename_body_file_to_issue_number
@@ -106,6 +107,10 @@ def cmd_create_issue(args, api) -> int:
             f"some assignees could not be set: {', '.join(missing)} (check repo collaborators and permissions). The issue was created."
         )
     _add_created_issue_followups(out, args, body_path)
+    hints = creation_hints(args.title, body, labels)
+    if hints:
+        out["hints"] = hints
+        out["next"] = f"{out['next']}; improve the issue body (update-issue): {'; '.join(hints)}"
     return emit(out)
 
 
