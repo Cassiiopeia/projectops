@@ -36,6 +36,8 @@ Korean, same order: heading `완료 조건`, `(증거: 화면, 영상, 로그, �
 
 A named proof counts only in a **result comment**: the `pro-report` comment, or one whose first line or a heading says result, evidence, proof or verification (or their Korean words). So a mockup or a "before" picture never closes an issue.
 
+Repeat the lines there as checkboxes: the newest result comment that does so decides. `- [ ]` is not done; `- [x]` is done when the named proof is found. A line it does not repeat is missing in `block`, a hint in `warn`.
+
 | Kind | At the start | Proof at the end |
 |---|---|---|
 | Bug | steps, expected and real result, log with time and version | the same steps before and after |

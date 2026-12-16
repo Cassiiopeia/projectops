@@ -8,7 +8,7 @@ from common.evidence import EVIDENCE_LEVELS, LEVEL_BLOCK, LEVEL_OFF, LEVEL_WARN,
 from common.gh_client import STATUS_LABEL_NAMES, GitHubAPIError
 from common.report_comment import REPORT_COMMENT_MARKER
 from pro_github.issue_evidence import (
-    EVIDENCE_HINT, LOOKUP_ERRORS, RESULT_COMMENT_HINT, check_bodies, load_repo_evidence_settings, review_issue_lines,
+    EVIDENCE_HINT, LOOKUP_ERRORS, RESULT_COMMENT_HINT, check_bodies, count_line_proofs, load_repo_evidence_settings, review_issue_lines,
 )
 from pro_github.registry import Command
 from pro_github.responses import missing_pat
@@ -77,7 +77,7 @@ def cmd_finish_issue(args, api) -> int:
         "done_when": review["done_when"] if review else None,
         "summary": (f"#{args.number} finish: " + " > ".join(f"{s['step']} {'ok' if s['ok'] else 'failed'}" for s in steps)),
         "next": (f"retry only the failed steps: {', '.join(failed)} (run finish-issue again or close-issue)" if failed
-                 else RESULT_COMMENT_HINT if review and review["done_when"] and review["done_when"]["missing_proof"]
+                 else RESULT_COMMENT_HINT if review and review["done_when"] and (review["done_when"]["missing_proof"] or review["done_when"]["not_done"])
                  else "add what the warnings name (report with pro-report, result evidence as a comment) on this issue"
                  if warnings else None),
     })
@@ -85,7 +85,8 @@ def cmd_finish_issue(args, api) -> int:
 
 def _refuse(number: int, review: dict, steps: list) -> int:
     """Level block refusal: nothing was changed; names the missing lines when there are any"""
-    missing = (review["done_when"] or {}).get("missing_proof")
+    done_when = review["done_when"] or {}
+    missing = done_when.get("missing_proof", []) + done_when.get("not_done", [])
     reason = f"missing proof for {'; '.join(missing)}" if missing else "no result evidence on the issue"
     return emit({
         "ok": False, "code": "evidence_missing", "steps": steps, "failed_steps": [],
@@ -126,15 +127,16 @@ def _review_completion(args, api, pat: str) -> dict:
                         f"'## 개요' + '## 변경 사항' headings). Check that a report was posted with pro-report")
     # Result evidence counts from comments only: the issue body describes the problem, not the result
     evidence = dict(check_bodies(comment_bodies, settings), origin=settings["origin"])
-    if evidence["is_missing"] and settings["level"] == LEVEL_WARN:
-        warnings.append(f"#{args.number} has no result evidence (checked: {', '.join(settings['kinds'])}): {EVIDENCE_HINT}")
     done_when = None
     if settings["level"] != LEVEL_OFF:
         try:
-            done_when = review_issue_lines(api, args.owner, args.repo, args.number, pat, comments)
+            done_when = review_issue_lines(api, args.owner, args.repo, args.number, pat, comments, settings["level"])
         except LOOKUP_ERRORS as error:
             warnings.append(f"could not read the issue body to check its \"Done when\" lines: {error}")
-    missing = done_when["missing_proof"] if done_when else []
+    count_line_proofs(evidence, done_when)
+    if evidence["is_missing"] and settings["level"] == LEVEL_WARN:
+        warnings.append(f"#{args.number} has no result evidence (checked: {', '.join(settings['kinds'])}): {EVIDENCE_HINT}")
+    missing = done_when["missing_proof"] + done_when["not_done"] if done_when else []
     if done_when:
         warnings += done_when["hints"]
         if missing and settings["level"] == LEVEL_WARN:
