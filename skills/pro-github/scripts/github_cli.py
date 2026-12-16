@@ -2,7 +2,7 @@
 """github_cli — CLI for the github skill.
 
 Calls the GitHub API directly.
-Subcommands: get-issue, get-issues, update-issue, finish-issue, evidence-gaps, create-pr, list-prs,
+Subcommands: get-issue, get-issues, update-issue, finish-issue, issue-proof, evidence-gaps, create-pr, list-prs,
            update-pr, search-issues, add-comment, explore, secrets
 
 Usage:
