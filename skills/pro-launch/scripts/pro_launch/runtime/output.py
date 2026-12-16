@@ -403,6 +403,9 @@ def _track_attempt(f: Path, area: str, payload: dict) -> str | None:
     It counts failures and, once resolved, writes the chain (area · count · last failure code) to resolved.json.
     """
     ok = payload.get("ok", True) is not False and payload.get("code") in (None, "ok")
+    # Closing the browser gets past nothing: the failed step was not retried
+    if ok and payload.get("action") == "close":
+        return None
     # Intended failures (wait timeout · arg error · missing target) are not being stuck — kept out of the chain
     if not ok and payload.get("code") in INTENDED_FAILURE_CODES:
         return None
