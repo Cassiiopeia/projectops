@@ -30,7 +30,8 @@ HOME_FOLDER_NAME = ".projectops"
 CONFIG_FILE_NAME = "config.json"
 MIGRATION_NOTE_NAME = "MIGRATED.md"
 MIGRATION_LOCK_NAME = ".layout-migration.lock"
-# While this file exists in the home, nothing is moved
+# Per-computer switch: while this file exists in the home, nothing is moved. For waiting until a release is
+# installed or until the owner picks the moment; never created or deleted by scripts
 MIGRATION_HOLD_NAME = ".layout-migration.hold"
 # A lock older than this belongs to a crashed run
 MIGRATION_LOCK_STALE_SECONDS = 600
