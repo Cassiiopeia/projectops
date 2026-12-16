@@ -175,8 +175,6 @@ class OrcaRuntime:
         found = SEND_COMMAND_PATTERN.search(command) if isinstance(command, str) else None
         return found.group(1) if found else None
 
-    is_absent_ended = False
-
     def live_states(self) -> Optional[dict]:
         """orchestration worker-list: read-only and answered outside Orca too; open tabs are not in it"""
         workers = _cli_json(["orchestration", "worker-list", "--json"], time.monotonic() + LIST_BUDGET_SECONDS).get("workers")

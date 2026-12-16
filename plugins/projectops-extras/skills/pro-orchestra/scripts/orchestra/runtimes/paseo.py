@@ -140,15 +140,13 @@ class PaseoRuntime:
             return _cli_call(["stop", agent_id], f"Stop Paseo agent {agent_id}")
         return tool_call(f"{TOOL_NAME_PREFIX}cancel_agent", {"agentId": agent_id})
 
-    is_absent_ended = True
-
     def live_states(self) -> Optional[dict]:
-        """paseo ls: an agent works while it runs or has background work; archived ones are not listed"""
+        """paseo ls, archived and background agents included: working while it runs or has background work"""
         cli = paseo_hosts.cli_path()
         if not cli:
             return None
         try:
-            completed = subprocess.run([cli, "ls", "--json"], capture_output=True, encoding="utf-8", errors="replace",
+            completed = subprocess.run([cli, "ls", "--all", "--global", "--json"], capture_output=True, encoding="utf-8", errors="replace",
                                        timeout=LIST_TIMEOUT_SECONDS, check=False)
             rows = json.loads(completed.stdout) if completed.returncode == 0 else None
         except (OSError, subprocess.SubprocessError, ValueError):

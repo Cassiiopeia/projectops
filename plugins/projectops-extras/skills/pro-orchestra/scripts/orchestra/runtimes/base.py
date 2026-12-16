@@ -123,9 +123,6 @@ class Runtime(Protocol):
         """The worker id a tool call of the lead's session sends to, None when the call sends nothing"""
         ...
 
-    # Its list holds every live worker, so one that is missing has ended
-    is_absent_ended: bool
-
     def live_states(self) -> Optional[dict]:
         """{worker ref: is it still working} from the runtime's own list; None when it cannot be asked from here"""
         ...

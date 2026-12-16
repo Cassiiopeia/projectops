@@ -82,8 +82,6 @@ class ClaudeCodeRuntime:
     def send_target(self, tool_name: str, tool_input: dict) -> Optional[str]:
         return None
 
-    is_absent_ended = False
-
     def live_states(self) -> Optional[dict]:
         return None
 

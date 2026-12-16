@@ -28,8 +28,9 @@ def ended_workers(run: Path) -> dict:
             states_by_runtime[runtime.name] = runtime.live_states()
         states = states_by_runtime[runtime.name]
         ref = (entry.runtime_ref if entry else None) or task.get("agent_id")
-        if states is None or (ref not in states and not runtime.is_absent_ended):
+        # Not in the list: another computer or another home of the app, so nothing is known
+        if states is None or ref not in states:
             found[task["id"]] = UNKNOWN
-        elif not states.get(ref):
+        elif not states[ref]:
             found[task["id"]] = ENDED
     return found
