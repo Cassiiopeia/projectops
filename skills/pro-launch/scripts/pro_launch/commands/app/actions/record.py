@@ -48,6 +48,10 @@ GIF_FRAMES_PER_SECOND = 12
 GIF_WIDTH_PIXELS = 480
 # ffmpeg 변환 시간 상한 (초)
 FFMPEG_TIMEOUT_SECONDS = 120
+# simctl message when another process already records the simulator display
+HOST_RECORDING_BUSY_MARKER = "Host recording is already in progress"
+# a `ps` line that IS a recorder (not a shell that only mentions one): `<pid> [xcrun] simctl io <id> recordVideo`
+SIMCTL_RECORDER_LINE = re.compile(r"^\s*\d+\s+(?:\S*/)?(?:xcrun\s+)?(?:\S*/)?simctl\s+io\s+(\S+)\s+recordVideo")
 
 
 def _state_file(root: Path, dev_id: str) -> Path:
@@ -87,6 +91,12 @@ def _status(args, root: Path) -> int:
             return no_device_response(dev, None)
     state = _read_state(_state_file(root, dev_id))
     if not state:
+        others = _other_recorders(dev_id)
+        if others:
+            return out({"ok": True, "code": "ok", "action": "record", "device": dev_id, "recording": False,
+                        "other_recorders": others,
+                        "summary": "not recording here, but another process is recording a simulator, so start can fail",
+                        "next": "Wait for that recording to end, or take stills with app shot"})
         return out({"ok": True, "code": "ok", "action": "record", "device": dev_id, "recording": False,
                     "summary": "not recording", "next": "app record start --device <device>"})
     if not pid_alive(state["pid"]):
@@ -100,6 +110,17 @@ def _status(args, root: Path) -> int:
                 "recording": True, "file": state["file"], "started_at": state["started_at"],
                 "elapsed_seconds": recording_seconds, "summary": f"recording for {recording_seconds}s",
                 "next": "app record stop --device <device>"})
+
+
+def _other_recorders(dev_id: str) -> list[str]:
+    """`<pid> <command>` of simctl recordVideo processes on this simulator or `booted` (none for Android ids)"""
+    try:
+        listed = subprocess.run(["ps", "axww", "-o", "pid=,command="], capture_output=True, text=True,
+                                errors="replace", timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []  # no ps (Windows): no simulator either
+    matches = ((line, SIMCTL_RECORDER_LINE.match(line)) for line in listed.splitlines())
+    return [line.strip()[:200] for line, match in matches if match and match.group(1) in (dev_id, "booted")]
 
 
 def _start(args, root: Path, platform: str, dev_id: str, state_file: Path) -> int:
@@ -125,6 +146,12 @@ def _start(args, root: Path, platform: str, dev_id: str, state_file: Path) -> in
     time.sleep(START_CHECK_SECONDS)
     if not pid_alive(pid):
         error = log_path.read_text(encoding="utf-8", errors="replace").strip()[-300:] if log_path.exists() else ""
+        if HOST_RECORDING_BUSY_MARKER in error:
+            return out({"ok": False, "code": "host_recording_busy", "device": dev_id, "error": error,
+                        "other_recorders": _other_recorders(dev_id),
+                        "next": "Another process (maybe another session) records this simulator display. "
+                                "Do not kill it unless you started it: wait for it to end, or take stills with app shot. "
+                                "An empty other_recorders list means the holder is not a simctl recordVideo process"})
         return out({"ok": False, "code": "record_start_failed", "device": dev_id, "error": error or "The recording process exited right away",
                     "next": "Read error. A recording already running or a locked screen are common causes: app record stop, unlock the device, then start again"})
     state_file.write_text(json.dumps({"pid": pid, "platform": platform, "file": str(target), "started_at": time.time(),
