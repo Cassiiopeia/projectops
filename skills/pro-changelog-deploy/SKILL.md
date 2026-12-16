@@ -7,8 +7,6 @@ description: "Release flow: push develop, open the deploy PR to main with releas
 
 ## When to use
 
-- 'deploy', 'deploy it', 'open the deploy PR', 'changelogfix', 'the deploy PR did not merge', 'reopen the PR'
-- Korean triggers: 'deploy해줘', '배포해줘', 'deploy PR 올려줘', 'changelogfix', 'deploy 머지 안 됐어', 'PR 다시 열어줘'
 - For a repo whose release goes straight into App Store / Play Store review (app review aware), show a review warning banner on the release notes and apply stricter cleanup.
 
 > **⚠️ Model recommendation**: the main job of this skill is writing release notes. **Run it on a lite (haiku) model.** It only analyzes commits and rewrites them in plain language, so a strong model is not needed.
@@ -71,7 +69,7 @@ git remote get-url origin   # → OWNER / REPO
 PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy detect-release-context --project-root "$PROJECT_ROOT"
 ```
 
-From the `detect-release-context` output, remember `branches` (branches and provider), `branches_source`, `conflict`, `signals` and `hint` (app review signals), `release_shape`, and `release_language` (notes language, headings, store languages — step 5). If `release_shape == deploy_branch` (origin has no development branch but has `deploy`), set `HEAD_BRANCH`/`BASE_BRANCH` from `release_branches` (usually `main` → `deploy`) instead of `branches`, and follow `release_steps`. Confirm this pair with the user once. This shape is also returned when the development branch equals the default branch and the deploy branch exists (main + deploy layout). `release_automerge` says whether the installed release workflow targets the deploy branch (true: automerge as usual), and `deploy_push_workflows` lists what the merge push runs: name them to the user before merging. If it is `three_tier` (development > default > deploy branch), the release PR uses `branches` as usual and does not deploy; after it merges, `promote_branches` (default → deploy branch) is a separate PR that you open and merge only when the user asks, per `release_steps`. If it is `standard`, nothing changes. The CLI reads owner/repo from the origin URL and the config from its fixed path on its own (read-only). Only when you look at another repo, pass them explicitly: `detect-release-context --project-root {PROJECT_ROOT} --owner {OWNER} --repo {REPO}`.
+From the `detect-release-context` output, remember `branches` (branches and provider), `branches_source`, `conflict`, `signals` and `hint` (app review signals), `release_shape`, and `release_language` (notes language, headings, store languages — step 5). **If `release_shape` is not `standard`, or `deploy_push_workflows` is not empty, open `references/release-shapes.md` before going on.** The CLI reads owner/repo from the origin URL and the config from its fixed path on its own (read-only). Only when you look at another repo, pass them explicitly: `detect-release-context --project-root {PROJECT_ROOT} --owner {OWNER} --repo {REPO}`.
 
 ### 2)~5) Resolve values from the config — details in `references/config.md`
 
@@ -189,24 +187,12 @@ Always pass `--project-root {PROJECT_ROOT}` to `create-pr`. Action per rejection
 | `merged` | automerge done | Report the result, then **wrap up**: for each issue in the release (issue URLs in the PR commit messages), post a report comment with `pro-report` → `pro-brain` when the repo's `version.yml` turns knowledge capture on → mark it done with `pro-github finish-issue`. Do not end without this step |
 | `waiting_for_workflow` | The RELEASE-CHANGELOG run is queued or in_progress, or it has not started yet (right after PR creation, or the repo queue is delayed) | **Do not close or reopen the PR** (reopening does not clear a queue delay; it only stacks another run). Wait as `next` says with `deploy-status --pr N --wait 540`. This verdict never turns into `stuck` |
 | `waiting_for_automerge` | The workflow finished and automerge is pending | **No sleep.** Wait inside the tool with `deploy-status --pr N --wait 540` (it returns as soon as it is done, `waited_seconds`). If the verdict is still this, call the same command again (in Claude Code, pace it with ScheduleWakeup). After 10 minutes the tool switches to `stuck` on its own |
-| `stuck` | No automerge for over 10 minutes (`stuck_reason`: `no_workflow_on_head` = no RELEASE run for this PR on the head branch and the queue is empty · `workflow_done_not_merged` = the workflow finished but nothing merged) | Stop waiting. Tell the user, and **after confirmation**, close and recreate the PR in fix mode |
-| `missing_coderabbit_summary` | The workflow finished but the body has no `Summary by CodeRabbit` | **Do not go to fix mode right away and do not run `update-pr` right away.** Check again with `deploy-status` after 60 seconds, and suggest fix mode **only when the same verdict comes twice in a row**. After one occurrence, assume a race first (#331 — a real, repeated incident where the body vanished when it overlapped the workflow's PATCH) |
-| `workflow_failed` | The latest RELEASE run for this PR failed (if `workflow.is_current_head == false`, it is a run for an old head SHA from before the push) | Share `workflow.run_url` + rerun through fix mode |
-| `manual_merge_needed` | No release workflow runs for this PR (for example `main` → `deploy`, or the run was skipped), so nothing will automerge | Do not wait or reopen. Confirm with the user, then merge with `pro-github` `merge-pr` as `next` says, and check that the deploy workflow started |
-| `conflict` | Merge conflict (dirty) | Explain the conflict and ask for a manual check |
-| `behind` | Behind base | Merge base into head with `sync-base` and push |
-| `blocked` | The merge is blocked (waiting on required checks, reviews or protection rules) | Check on the PR page what blocks it and tell the user |
-| `no_pr` | No open deploy PR | Check with `deploy_branch.head_sha` whether it already merged, then report |
 
-## fix mode — steps and decisions (commands and messages in `references/fix-steps.md`)
+**Any other verdict (`stuck` · `missing_coderabbit_summary` · `workflow_failed` · `manual_merge_needed` · `conflict` · `behind` · `blocked` · `no_pr`): open `references/verdicts.md` and act on its row before doing anything with the PR.**
 
-1. **Check state** — `deploy-status --base {BASE}` (without `--pr` it finds the open deploy PR on its own). `no_pr` → go to step 3 / `merged` → report and stop / otherwise → remember `pr.number` as `EXISTING_PR` and go to step 2.
-2. **Close the existing PR** — **only after the user confirms**, `update-pr ... "-" --state closed`.
-3. **Commit analysis** — same as deploy step 4. If you entered fix mode directly and `APP_RELEASE == unset`, run deploy step 1.5 once before this step.
-4. **Write the notes** — same location and structure as deploy step 5 (including per-language store translation drafts — `references/store-translations.md`). Do not jump straight to step 5.
-4.5. **Approval gate** — **exactly the same** branches as deploy step 5.5 (A/B/C; for app review, banner + manual approval).
-5. **Create the new PR** — `create-pr` with the notes in the body (title `🚀 Deploy {YYYYMMDD} (재시도)`, where `재시도` means "retry"). In fix mode too, **creating the PR is the last step**.
-6. **Report the result**, then verify with `deploy-status --pr`.
+## fix mode
+
+**Open `references/fix-steps.md` and follow it.** Close the existing PR only after the user confirms; creating the new PR, with the notes in the body, is the last step.
 
 ## Notes
 
@@ -235,10 +221,4 @@ Preferences change presentation only; approval gates, secret protection and `--d
 
 ## Knowledge capture events
 
-When `knowledge.capture_events` exists, use `/pro-gbrain` after each issue report (`event report --issue N`) and after
-confirmed deployment success (`event deploy --issue N --outcome success`). Follow `needs_note` by updating the same
-issue record and delivering it with `--note FILE --apply --yes`. An automerge is not evidence of deployment success.
-Disabled events are skipped; do not also run the legacy capture path for these events. Record delivery failures as
-follow-up work without changing the deployment outcome. Existing CI ingestion is inspected before adding any runner.
-`/pro-gbrain` is a projectops-extras skill, not a `projectops_cli.py` skill: load it and run its
-`{SCRIPTS}/gbrain_cli.py event ...` (its SKILL.md finds `{SCRIPTS}`).
+Only when the repository's `version.yml` has `knowledge.capture_events`: after the issue report and after a confirmed deployment, open `references/knowledge-events.md`.
