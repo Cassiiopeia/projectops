@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 
+from pro_launch.commands.web.navigation_failure import goto_failure
 from pro_launch.commands.web.session import done_payload, settle
 from pro_launch.registry import Action
 
@@ -9,7 +10,10 @@ from pro_launch.registry import Action
 def execute(page, args, state: dict) -> dict:
     if not args.url:
         return {"ok": False, "code": "url_required", "error": "--url is required"}
-    resp = page.goto(args.url, wait_until="domcontentloaded", timeout=max(args.timeout, 30) * 1000)
+    try:
+        resp = page.goto(args.url, wait_until="domcontentloaded", timeout=max(args.timeout, 30) * 1000)
+    except Exception as error:
+        return goto_failure(error, args.url, state, page)
     nav_status = resp.status if resp is not None else None
     settle(page, state, args.timeout)
     payload = done_payload(args.action, page)

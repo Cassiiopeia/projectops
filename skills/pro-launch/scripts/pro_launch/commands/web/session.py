@@ -111,6 +111,16 @@ def install_console_hook(page) -> bool:
         return False
 
 
+def bypass_service_workers(page) -> None:
+    """Requests of this tab skip service workers while this connection is attached."""
+    try:
+        session = page.context.new_cdp_session(page)
+        session.send("Network.enable")
+        session.send("Network.setBypassServiceWorker", {"bypass": True})
+    except Exception as error:
+        print(f"[pro-launch] service workers not bypassed: {str(error)[:120]}", file=sys.stderr)
+
+
 def apply_routes(page, rules: list[dict]) -> int:
     """Install response-override rules. They live only while this connection is attached."""
     n = 0
@@ -230,6 +240,8 @@ def web_connect(state: dict, allow_missing_tab: bool = False):
             page.unroute_all()  # rules of an earlier call must not stack on this call's rules
         except Exception:
             pass  # an old Playwright without unroute_all: the stale rules are replaced by the new ones below
+    if state.get("no_service_workers"):
+        bypass_service_workers(page)
     rules = state.get("routes") or []
     apply_routes(page, rules)
     if KEEP_ALIVE:
