@@ -13,7 +13,8 @@ import sys
 import time
 from pathlib import Path
 
-from . import (config, detached, handoff, inbox, ledger, limit_signals, project, roster, runtimes, seat, stops, store, successor)
+from . import (config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup,
+               runtimes, seat, stops, store, successor)
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import HOME_FOLDER_NAME, projectops_home
 
@@ -48,14 +49,6 @@ def is_alive(state: dict) -> bool:
     return bool(pid) and detached.process_start(pid) == state.get("pid_started_at")
 
 
-def open_runs() -> list:
-    """(project key, run folder) of every run that was not closed, newest first"""
-    base = store.work_dir(store.SKILL_FOLDER_NAME, should_migrate=False)
-    runs = [(folder.parent.parent.name, folder) for folder in base.glob(f"*/{store.RUNS_FOLDER_NAME}/*")
-            if folder.is_dir() and store.closed_at_of(folder) is None]
-    return sorted(runs, key=lambda item: item[1].name, reverse=True)
-
-
 def effective_of(run: Path):
     return config.load(project.detect(store.root_of(run) or run))
 
@@ -80,7 +73,7 @@ def _is_idle(run: Path) -> bool:
 
 def _watched_runs() -> list:
     found = []
-    for _, run in open_runs():
+    for run in (record.path for record in run_lookup.open_runs()):
         try:
             if is_watched(run) and not _is_idle(run):
                 found.append(run)
@@ -176,11 +169,12 @@ def tick(run: Path) -> list:
 def _near_limit(run: Path, lead, read: dict) -> list:
     """Say it once per window: at the warning line, and again at the handover line"""
     window = limit_signals.fullest(read["profiles"].get(lead.profile or "", []))
-    if window is None:
+    # Full: no room left to hand over, and a message would only start a turn that fails; the proof decides
+    if window is None or window["percent"] >= limit_signals.FULL_PERCENT:
         return []
     left = window["minutes_left"]
     if window["percent"] >= HANDOVER_PERCENT:
-        line, order = "handover", "Run `lead check` now and hand over while there is room."
+        line, order = "handover", f"Run `lead check --run {run.name}` now and hand over while there is room."
     elif window["percent"] >= WARN_PERCENT or (left is not None and left <= WARN_MINUTES_LEFT):
         line, order = "warning", "Start no new worker on this account and bring workers that can wait to a save point."
     else:
@@ -216,7 +210,7 @@ def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, roo
     if on_limit == ON_LIMIT_SUCCESSOR:
         started_text, on_limit = _start_successor(run, root, effective, agent, who, task)
     plan = f"It is woken after the reset at {when}." if on_limit == ON_LIMIT_WAIT else "" if on_limit is None else (
-        f"Reset at {when}. In any other session of this project say: take over as lead (orchestra_cli.py lead take --force)."
+        f"Reset at {when}. In any other session of this project say: take over as lead (orchestra_cli.py lead take --force --run {run.name})."
         if who == LEAD_ROLE_NAME else f"Reset at {when}. Its task stays with its save point, branch and worktree.")
     plan = " ".join(part for part in (started_text, plan) if part)
     text = f"usage limit: {who_text} ({agent.profile}) stopped, proof {verdict.proof}. {plan}"
@@ -250,7 +244,7 @@ def _wake_after_reset(run: Path, read: dict) -> list:
         if window is None or window["percent"] >= limit_signals.FULL_PERCENT:
             continue
         agent = roster.agent_by_id(run, entry["agent_id"])
-        text = ("The usage limit has reset. Continue where you stopped: run `lead check`, then `lead inbox`."
+        text = (f"The usage limit has reset. Continue where you stopped: run `lead check --run {run.name}`, then `lead inbox --run {run.name}`."
                 if entry["who"] == LEAD_ROLE_NAME else
                 "The usage limit has reset. Continue your task from your save point and report.")
         if agent is None or not _send(agent, text):

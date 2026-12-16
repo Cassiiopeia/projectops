@@ -260,14 +260,18 @@ def _cli_call(arguments: list, description: str, note: Optional[str] = None) -> 
 def _cli_spawn(tool_input: dict, brief_path: str, cwd: str) -> dict:
     """paseo run with what create_agent would get; the prompt is read from the brief file when there is one"""
     settings = tool_input.get("settings") or {}
-    flags = ["run", "--no-wait", "--json", "--title", tool_input["title"], "--provider", tool_input["provider"], "--cwd", cwd]
+    folder, cli = os.path.realpath(cwd), paseo_hosts.cli_path()
+    workspace = _workspace_for(cli, folder, should_create=False) if cli else None
+    flags = ["run", "--no-wait", "--json", "--title", tool_input["title"], "--provider", tool_input["provider"],
+             *(["--workspace", workspace] if workspace else ["--cwd", folder])]
     flags += ["--mode", settings["modeId"]] if settings.get("modeId") else []
     flags += ["--thinking", settings["thinkingOptionId"]] if settings.get("thinkingOptionId") else []
     for name, value in tool_input["labels"].items():
         flags += ["--label", f"{name}={value}"]
     call = _cli_call(flags, f"Start Paseo agent: {tool_input['title']}",
                      note="started from outside Paseo: the phone app shows it at the top level, not under you; "
-                          "record the id it prints with agent register --runtime-ref")
+                          f"check that the cwd it prints is {folder} (another folder: stop it and tell the user), then record "
+                          "the id with agent register --runtime-ref")
     prompt = f'"$(cat {quoted(brief_path)})"' if brief_path else quoted(tool_input["initialPrompt"])
     call["input"]["command"] += f" {prompt}"
     return call
@@ -283,12 +287,12 @@ def _cli_answer(command: list):
         return None
 
 
-def _workspace_for(cli: str, folder: str) -> Optional[str]:
-    """The local workspace of the folder, created when there is none"""
+def _workspace_for(cli: str, folder: str, should_create: bool = True) -> Optional[str]:
+    """The local workspace of the folder; created when there is none and should_create"""
     rows = _cli_answer([cli, "workspace", "ls", "--json"])
     found = next((row for row in rows or [] if isinstance(row, dict) and row.get("isolation") == "local"
                   and os.path.realpath(row.get("cwd") or "") == folder), None)
-    if found is None:
+    if found is None and should_create:
         found = _cli_answer([cli, "workspace", "create", "--isolation", "local", "--path", folder, "--json"])
     return found.get("workspaceId") if isinstance(found, dict) else None
 

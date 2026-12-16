@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Union
 
-from . import ledger, metrics, metrics_tables, roster, seat, store
+from . import run_lookup, ledger, metrics, metrics_tables, roster, seat, store
 from .leases import now_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
@@ -42,6 +42,10 @@ def cmd_close(args) -> dict:
                                      is_forced=bool(closing.open_tasks), tasks=len(closing.tasks))
         try:
             is_current_cleared = store.clear_current(context.project_info.key, context.run_id)
+            # Older code keeps finding a run: the pointer moves to another open run of the project
+            others = run_lookup.open_runs(run_lookup.runs_of(context.project_info.key)) if is_current_cleared else []
+            if others:
+                store.set_current(context.project_info.key, others[0].run_id)
         except OSError as error:
             return refusal_answer(context, Refusal("current_not_cleared", {
                 "run_id": context.run_id, "reason": error.strerror or type(error).__name__}))
