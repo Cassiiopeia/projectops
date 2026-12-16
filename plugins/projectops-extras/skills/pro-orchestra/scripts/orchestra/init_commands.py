@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from . import caller_identity, config, project, roster, runtimes, seat, session_transcript, store, strings, watcher
+from . import run_lookup, caller_identity, config, project, roster, runtimes, seat, session_transcript, store, strings, watcher
 from .defaults import LEAD_ROLE_NAME
 from .refusal import Refusal
 from .run_context import REFUSAL_NEXT_STEPS, text_params
@@ -25,11 +25,20 @@ def cmd_init(args) -> dict:
     refusal = _identity_refusal(args)
     if refusal:
         return _refusal_answer(texts, project_info.key, refusal)
-    previous_run_id = _previous_run_id(project_info.key)
-    run_id = store.create_run(project_info.key, args.goal, project_info.root)
-    answer = {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "lead_role": LEAD_ROLE_NAME,
+    with run_lookup.names_lock():
+        open_here = [record for record in run_lookup.open_runs(run_lookup.runs_of(project_info.key))]
+        if open_here and not args.is_new:
+            listed = ", ".join(f"{record.label} ({record.goal or '-'})" for record in open_here)
+            return {"ok": False, "code": "run_already_open", "project": project_info.key,
+                    "runs": [{"name": record.name, "run_id": record.run_id, "goal": record.goal} for record in open_here],
+                    "summary": texts.text("lookup.already_open", project=project_info.key, runs=listed),
+                    "next": "take it over (lead take --run <name>), close it, or start another with init --new"}
+        name = run_lookup.free_name(project_info.root.name)
+        previous_run_id = _previous_run_id(project_info.key)
+        run_id = store.create_run(project_info.key, args.goal, project_info.root, name)
+    answer = {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "name": name, "lead_role": LEAD_ROLE_NAME,
               "goal": args.goal, "next": "orchestra_cli.py status"}
-    lines = [texts.text("init.started", run_id=run_id, project=project_info.key)]
+    lines = [texts.text("init.started", run_id=f"{name} ({run_id})", project=project_info.key)]
     if args.goal:
         lines.append(texts.text("init.goal", goal=args.goal))
     warnings = []
@@ -46,7 +55,9 @@ def cmd_init(args) -> dict:
     elif args.runtime or args.profile or args.transcript:
         warnings.append(texts.text("init.identity_missing"))
     # The pointer moves last: a refused lead leaves the previous current run untouched
-    store.set_current(project_info.key, run_id)
+    # current.json is for older code: it keeps naming the first open run until that one closes
+    if not any(record.run_id == previous_run_id for record in open_here):
+        store.set_current(project_info.key, run_id)
     if watcher.ensure_started(store.run_dir(project_info.key, run_id), config.load(project_info)):
         lines.append(texts.text("init.watcher_started"))
     if previous_run_id:
@@ -119,6 +130,7 @@ def _refusal_answer(texts: strings.Strings, project_key: str, refusal: Refusal) 
 def register(commands_parser, common: argparse.ArgumentParser) -> None:
     """Add init to the CLI parser (common holds --lang and --brief)"""
     init = commands_parser.add_parser("init", parents=[common], help="start a run in this project (current run); name yourself to be its lead")
+    init.add_argument("--new", dest="is_new", action="store_true", help="start a second run although one is open for this project")
     init.add_argument("--goal", help="what this run should achieve (kept in run.json)")
     init.add_argument("--session", dest="session_id", help="your session id: you become the lead and the session is bound to you")
     init.add_argument("--agent-id", help=f"your agent id (default: {caller_identity.agent_id_env_text()})")

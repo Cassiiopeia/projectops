@@ -9,7 +9,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Callable, Optional, Union
 
-from . import caller_run, config, ledger, project, runtimes, seat, store, strings
+from . import caller_identity, config, ledger, project, run_lookup, runtimes, seat, store, strings
 from .leases import MAX_LEASE_MINUTES
 from .refusal import Refusal
 
@@ -157,6 +157,7 @@ class RunContext:
     project_info: project.ProjectInfo
     run: Path
     run_id: str
+    other_run: object = None  # a portfolio run that lists the same project (reading commands name it)
 
     @cached_property
     def effective(self) -> config.Effective:
@@ -197,47 +198,46 @@ def in_run(args, execute: Callable[[RunContext], dict]) -> dict:
 
 
 def locate_run(args) -> Union[RunContext, dict]:
-    """The run of --run (else the current run of this folder's project) as a RunContext, or the no_current_run / unknown_run answer
-    A --run that this folder's project does not hold is looked up under every project (run ids are unique)
-    """
+    """The run a command means (run_lookup.find) as a RunContext, or the answer that there is none or more than one"""
     texts = strings.Strings(strings.language(args.lang))
     project_info = project.detect(Path.cwd())
-    run_id = getattr(args, "run", None) or caller_run.run_id_for_caller(project_info.key)
-    if run_id is None:
+    run_ref = getattr(args, "run", None)
+    caller_ids = [value for value in (caller_identity.environment_session_id(),
+                                      caller_identity.environment_runtime_agent_id()) if value]
+    found = run_lookup.find(run_ref, project_info.key, caller_ids,
+                            getattr(args, "command", None) in run_lookup.READING_COMMANDS)
+    if found.candidates:
+        return ambiguous_answer(texts, project_info.key, found.candidates)
+    if found.record is None:
+        if run_ref:
+            return {"ok": False, "code": "unknown_run", "project": project_info.key, "run_id": run_ref,
+                    "summary": texts.text("ledger.unknown_run", run_id=run_ref, project=project_info.key),
+                    "next": "orchestra_cli.py find (lists every run)"}
         return {"ok": False, "code": "no_current_run", "project": project_info.key,
                 "summary": texts.text("status.no_run", project=project_info.key),
                 "next": 'orchestra_cli.py init --goal "<what this run should achieve>"'}
-    run = _existing_run_folder(project_info.key, run_id)
-    if run is None:
-        project_info, run = _run_of_other_project(run_id, project_info)
-    if run is None:
-        return {"ok": False, "code": "unknown_run", "project": project_info.key, "run_id": run_id,
-                "summary": texts.text("ledger.unknown_run", run_id=run_id, project=project_info.key),
-                "next": "orchestra_cli.py status (shows the current run)"}
-    return RunContext(texts, project_info, run, run_id)
+    record = found.record
+    if record.project != project_info.key:
+        project_info = _project_of(record, project_info)
+    return RunContext(texts, project_info, record.path, record.run_id, found.other)
 
 
-def _run_of_other_project(run_id: str, cwd_project: project.ProjectInfo) -> tuple:
-    """(project, run folder) when exactly one project holds the run, else (cwd_project, None)
-    The project's root and version.yml come from the root run.json records; without one, no version.yml is read
-    """
-    keys = store.project_keys_with_run(run_id)
-    if len(keys) != 1:
-        return cwd_project, None
-    run = store.run_dir(keys[0], run_id)
-    recorded_root = store.root_of(run)
+def ambiguous_answer(texts: strings.Strings, project_key: str, candidates) -> dict:
+    """Refusal that lists the runs; the caller says which one with --run <name>"""
+    rows = [{"name": record.name, "run_id": record.run_id, "project": record.project, "goal": record.goal,
+             "is_portfolio": record.is_portfolio, "created_at": record.created_at} for record in candidates]
+    listed = "; ".join(f"{record.label} ({record.project}: {record.goal or '-'})" for record in candidates)
+    return {"ok": False, "code": "ambiguous_run", "project": project_key, "runs": rows,
+            "summary": texts.text("lookup.ambiguous", runs=listed), "next": "run the command again with --run <name>"}
+
+
+def _project_of(record, cwd_project: project.ProjectInfo) -> project.ProjectInfo:
+    """The root and version.yml come from the root run.json records; without one, no version.yml is read"""
+    recorded_root = store.root_of(record.path)
     if recorded_root is None:
-        return project.ProjectInfo(key=keys[0], root=cwd_project.root, version_yml=None), run
+        return project.ProjectInfo(key=record.project, root=cwd_project.root, version_yml=None)
     detected = project.detect(recorded_root)
-    return project.ProjectInfo(key=keys[0], root=detected.root, version_yml=detected.version_yml), run
-
-
-def _existing_run_folder(project_key: str, run_id: str) -> Optional[Path]:
-    try:
-        run = store.run_dir(project_key, run_id)
-    except ValueError:
-        return None
-    return run if run.is_dir() else None
+    return project.ProjectInfo(key=record.project, root=detected.root, version_yml=detected.version_yml)
 
 
 def refusal_answer(context: RunContext, refusal: Refusal) -> dict:

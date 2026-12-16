@@ -108,7 +108,8 @@ def _status_of_run(context: run_context.RunContext) -> dict:
                      _task_counts_line(texts, task_counts)]
     return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
             "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows,
-            "table_markdown": _table_markdown(role_rows, task_rows), "unhandled_messages": len(inbox.unhandled(run)),
+            "table_markdown": _table_markdown(role_rows, task_rows),
+            "name": run_meta.get("name"), "other_run": context.other_run.label if context.other_run else None, "unhandled_messages": len(inbox.unhandled(run)),
             "summary": "\n".join(summary_lines), "next": None}
 
 

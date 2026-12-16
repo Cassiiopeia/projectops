@@ -342,6 +342,10 @@
     "result": "{kind} ({role}): {who}; ceiling {ceiling}; skipped: {skipped}",
     "tiers_way": "the tiers way"
   },
+  "lookup": {
+    "ambiguous": "More than one run fits: {runs}. Nothing was done.",
+    "already_open": "{project} already has an open run: {runs}. Nothing was created."
+  },
   "restore": {
     "nothing_damaged": "Every state file of this run reads fine.",
     "restore_report": "Damaged: {files}. Nothing was changed.",
