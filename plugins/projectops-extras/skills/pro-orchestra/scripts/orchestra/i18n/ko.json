@@ -64,7 +64,8 @@
     "forbid_ignored": "forbid 설정을 일부 무시했습니다: {problem}.",
     "handed_to_open_worker": "{task_id}({kind})를 열린 {runtime} 탭 {worker}에 넘깁니다. 그 탭의 계정과 모델을 그대로 씁니다. 지시서: {brief_path}",
     "started_on_machine": "작업 {task_id} ({kind}): {machine} 컴퓨터에서 {agent} 계정, {model} 모델로 작업자를 시작합니다. 지시서: {brief_path}.",
-    "other_machine_usage": "{machine} 컴퓨터의 {agent} 계정 사용량은 여기서 확인할 수 없습니다."
+    "other_machine_usage": "{machine} 컴퓨터의 {agent} 계정 사용량은 여기서 확인할 수 없습니다.",
+    "brief_large": "브리프가 {bytes}바이트입니다(6KB 초과). applies_to로 규칙을 좁히세요"
   },
   "message": {
     "ready": "{task_id}의 {kind} 메시지({sender} > {receiver})가 준비됐습니다. {runtime}로 보내려면 call을 실행하세요.",
@@ -305,5 +306,19 @@
     "missing_platforms": "맡을 컴퓨터가 없는 운영체제: {platforms}.",
     "silent": "아직 결과가 없는 컴퓨터: {machines}.",
     "not_cleaned": "임시 폴더가 남아 있을 수 있는 컴퓨터: {machines}."
+  },
+  "style": {
+    "added": "규칙 {id} 저장: {text}",
+    "removed": "규칙 {id} 삭제",
+    "gate_set": "게이트 {action} = {level}",
+    "listed": "적용 중인 규칙 {count}개, 게이트: {gates}",
+    "preview": "규칙 {count}개와 게이트 {gates}개를 가져올 예정이며 아직 저장하지 않았습니다",
+    "imported": "규칙 {count}개와 게이트 {gates}개를 가져왔습니다",
+    "bad_rule": "저장하지 않았습니다: {problem}",
+    "sensitive_text": "거부: {kind}(으)로 보이는 내용이 있습니다. 규칙은 모든 브리프에 복사됩니다",
+    "rule_exists": "규칙 {id}이(가) 이미 있습니다: {text}",
+    "related_rules": "비슷한 규칙이 있어 저장하지 않았습니다 ({ids})",
+    "no_such_rule": "설정에 규칙 {id}이(가) 없습니다",
+    "bad_import": "가져올 수 없습니다: {problem}"
   }
 }

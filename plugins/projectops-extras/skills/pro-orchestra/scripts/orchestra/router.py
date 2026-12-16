@@ -118,9 +118,13 @@ def choose_profile(effective: Effective, kind: str, candidates: Sequence[Profile
     reserve_line = _reserve_line_percent(effective)
     expiring_minutes = effective.get("expiring_first_minutes")
     expiring_min_room = effective.get("expiring_min_room_percent")
+    allowed = effective.get("workers.accounts_allowed")
     options: list = []
     skipped: list = []
     for profile in candidates:
+        if allowed and profile.profile_alias not in allowed:
+            skipped.append(f"{profile.profile_alias}: not in workers.accounts_allowed")
+            continue
         serving_tier_model = _cheapest_go_tier_model(profile, tier_models)
         skip_reason = (_unusable_reason(profile, tier_models, serving_tier_model)
                        or _reserved_reason(profile, reserved_profiles, reserve_line))

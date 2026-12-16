@@ -9,12 +9,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from . import runtimes
+from . import runtimes, style
 from .caller_identity import session_id_env_text
 from .config import Effective
 from .shell_words import quoted
 
 PREAMBLE_MAX_LINES = 15
+# A brief above this size is named in the dispatch answer
+BRIEF_WARNING_BYTES = 6 * 1024
 # orchestra_cli.py sits one folder above this package
 CLI_SCRIPT_PATH = Path(__file__).resolve().parents[1] / "orchestra_cli.py"
 # Task kind > skills the worker should use for it
@@ -87,12 +89,16 @@ def forbidden_commands(effective: Effective) -> tuple:
     return commands, f"{ignored_count} entries are not text" if ignored_count else None
 
 
-def build(task: dict, effective: Effective, run_id: str, role: str, placement: WorkerPlacement = WorkerPlacement()) -> str:
-    """Preamble > blank line > the order (title, kind, scope, dependencies, earlier attempts) > skill hints"""
+def build(task: dict, effective: Effective, run_id: str, role: str, placement: WorkerPlacement = WorkerPlacement(),
+          project_key: str = "") -> str:
+    """Preamble > blank line > the order (title, kind, scope, dependencies, earlier attempts) > skill hints > work style"""
     sections = ["\n".join(preamble_lines(task, effective, run_id, role, placement)), "\n".join(_order_lines(task))]
     skills = _skill_lines(task["kind"])
     if skills:
         sections.append("\n".join(skills))
+    work_style = style.brief_lines(effective.style, task["kind"], project_key)
+    if work_style:
+        sections.append("\n".join(work_style))
     return "\n\n".join(sections) + "\n"
 
 
@@ -113,12 +119,12 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         f"1. First command, before anything else: ORCH claim {task_word} {run_flag} --role {role_word} "
         f"--agent-id {agent_reference}{_session_flag(placement)}{_placement_flags(placement)} {_ids_note(placement)}",
         f"2. At every step: ORCH heartbeat {task_word} {run_flag} --agent-id {agent_reference} (renews your lease).",
-        f"3. When done, write the summary (up to 10 lines) to a file and run: ORCH report {task_word} {run_flag} "
+        f"3. When done, write the summary (up to {effective.style.report_max_lines} lines) to a file and run: ORCH report {task_word} {run_flag} "
         f"--agent-id {agent_reference} --summary-file <file> --path <result file> (one --path per file). "
         "Inline --summary text must be in single quotes: backticks and $ inside double quotes run commands.",
         f"4. If you cannot finish, write the reason to a file and run: ORCH fail {task_word} {run_flag} "
         f"--agent-id {agent_reference} --reason-file <file> (--reason follows the same quoting rule).",
-        "5. Your reply is up to 10 lines plus file paths; anything larger goes into a file, never into the reply.",
+        f"5. Your reply is up to {effective.style.report_max_lines} lines plus file paths; anything larger goes into a file, never into the reply.",
         f"6. Touch only the task's scope: {', '.join(one_line(entry) for entry in task['scope'])}. "
         "Start no separate agent session; in-process sub-agents are fine.",
         "7. Devices (emulator, simulator, browser) only through pro-launch leases.",
@@ -128,7 +134,8 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         f"10. Messages go only to the lead, through ORCH send {run_flag} --from {role_word} --to lead --kind <kind> "
         f"--task {task_word} --text-file <file> (then make the call it returns). Kinds: order (lead to you: answer with one "
         "report or one question), question (you to lead: one answer comes back), report and answer (nothing comes back).",
-        '11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.',
+        '11. Never send an acknowledgement ("got it"). A question for the user goes to the lead (--kind question), who records '
+        "it with decide add; never edit run files by hand.",
         _worktree_line(run_id, agent_reference, placement),
         SAFETY_LINE,
         DIALOG_LINE,

@@ -64,7 +64,8 @@
     "forbid_ignored": "Setting forbid is ignored in part: {problem}.",
     "handed_to_open_worker": "{task_id} ({kind}) goes to the open {runtime} tab {worker}; it keeps its own account and model. Brief: {brief_path}",
     "started_on_machine": "Task {task_id} ({kind}): start a worker on {machine} as {agent} with {model}; its brief is in {brief_path}.",
-    "other_machine_usage": "How much usage {agent} on {machine} has left cannot be read from here."
+    "other_machine_usage": "How much usage {agent} on {machine} has left cannot be read from here.",
+    "brief_large": "The brief is {bytes} bytes (over 6 KB): narrow rules with applies_to"
   },
   "message": {
     "ready": "{kind} for {task_id} ({sender} > {receiver}) is ready: make the call to send it on {runtime}.",
@@ -305,5 +306,19 @@
     "missing_platforms": "No machine covers: {platforms}.",
     "silent": "No result yet from: {machines}.",
     "not_cleaned": "The temporary folder may still be there on: {machines}."
+  },
+  "style": {
+    "added": "Rule {id} stored: {text}",
+    "removed": "Rule {id} removed",
+    "gate_set": "Gate {action} = {level}",
+    "listed": "{count} rules in force; gates: {gates}",
+    "preview": "Would import {count} rules and {gates} gates. Nothing was written",
+    "imported": "Imported {count} rules and {gates} gates",
+    "bad_rule": "Rule not stored: {problem}",
+    "sensitive_text": "Refused: the text looks like it holds sensitive data ({kind}). Rules are copied into every brief",
+    "rule_exists": "Rule {id} exists: {text}",
+    "related_rules": "Similar rules exist ({ids}). Nothing was written",
+    "no_such_rule": "No rule {id} in your settings",
+    "bad_import": "Cannot import: {problem}"
   }
 }

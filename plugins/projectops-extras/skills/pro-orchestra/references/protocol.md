@@ -63,7 +63,7 @@ Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root
 8. Never run these commands: <forbid setting, or "none set by the project">.
 9. A job with several items or over about 10 minutes: save each item's result under checkpoints/<task>/ as you go, and resume from the last saved item if you are restarted.
 10. Messages go only to the lead, through ORCH send ... (kinds and reply rules as above).
-11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.
+11. Never send an acknowledgement ("got it"). A question for the user goes to the lead (--kind question), who records it with decide add; never edit run files by hand.
 12. If you work in a worktree, record it right after claiming: ORCH agent register --run <run> --parent <lead agent id> --id "$PASEO_AGENT_ID" --kind session --worktree <path>
 13. No permission prompt may stop you, so hold these yourself: no force push, reset --hard, checkout . or git clean; delete only what your task created; never print or send secrets or personal data; publish, message, release or buy nothing the order does not ask for; never close a browser or process you did not start; when unsure, report and stop.
 14. An OS dialog, permission prompt or app setting in your way: try pro-desktop-control yourself first, say what failed, only then ask, and only for a password, biometrics or a missing Accessibility grant.

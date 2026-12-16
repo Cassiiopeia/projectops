@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterator, Optional
 
-from . import config_backup, store, version_block
+from . import config_backup, store, style, version_block
 from .defaults import DEFAULTS
 from .project import ProjectInfo
 from .runtimes.base import IDENTIFIER_PATTERN, PERMISSIONS_BYPASS, PERMISSIONS_SETTING
@@ -27,6 +27,8 @@ LAYER_ORDER = (LAYER_DEFAULT, LAYER_USER, LAYER_PROJECT, LAYER_PERSONAL)
 # config.json: this skill's section; "projects" inside it holds the personal layers, every other key is the user layer
 SECTION_KEY = "orchestra"
 PROJECTS_KEY = "projects"
+# workers.<this>: profile aliases workers may run on (user-owned layers only)
+ACCOUNTS_SETTING = "accounts_allowed"
 # Machines this computer may give work to: user layer only, so a cloned repo can never point work at one
 MACHINES_KEY = "machines"
 # Optional override for tests and trials (path to a config.json)
@@ -57,6 +59,7 @@ class Effective:
     values: dict
     sources: dict  # dotted leaf key > default | user | project | personal
     project_alias_keys: list = field(default_factory=list)  # keys of the project layer that hold a profile alias
+    style: style.Style = field(default_factory=style.Style)  # merged apart: a later layer never loosens it
 
     def get(self, dotted_key: str, default=None):
         """Value at a dotted key (lead.succession), a copy; default when any part is missing"""
@@ -98,19 +101,25 @@ def load(info: ProjectInfo) -> Effective:
     project_layer = _read_project_layer(info)
     project_layer.pop(MACHINES_KEY, None)
     layers = (DEFAULTS, _user_layer_of(section), _tightening_only(project_layer), personal_layer if isinstance(personal_layer, dict) else {})
+    work_style = style.merge([(LAYER_USER, layers[1].get(style.STYLE_KEY)), (LAYER_PERSONAL, layers[3].get(style.STYLE_KEY))],
+                             project_layer.get(style.STYLE_KEY))
+    layers = tuple({key: value for key, value in layer.items() if key != style.STYLE_KEY} for layer in layers)
     values: dict = {}
     sources: dict = {}
     for layer_name, layer in zip(LAYER_ORDER, layers):
         _merge_into(values, _with_usable_effort(layer), layer_name, sources)
-    return Effective(values, sources, _alias_keys_in(project_layer, _known_profile_aliases(whole)))
+    return Effective(values, sources, _alias_keys_in(project_layer, _known_profile_aliases(whole)), work_style)
 
 
 def _tightening_only(project_layer: dict) -> dict:
-    """The shared layer may make worker permissions stricter, never undo a user's stricter choice: bypass is dropped"""
+    """The shared layer may make worker settings stricter, never undo a user's choice: bypass and the account list are dropped"""
     workers = project_layer.get("workers")
-    if not isinstance(workers, dict) or workers.get(PERMISSIONS_SETTING) != PERMISSIONS_BYPASS:
+    if not isinstance(workers, dict):
         return project_layer
-    return {**project_layer, "workers": {key: value for key, value in workers.items() if key != PERMISSIONS_SETTING}}
+    dropped = {ACCOUNTS_SETTING}
+    if workers.get(PERMISSIONS_SETTING) == PERMISSIONS_BYPASS:
+        dropped.add(PERMISSIONS_SETTING)
+    return {**project_layer, "workers": {key: value for key, value in workers.items() if key not in dropped}}
 
 
 def _with_usable_effort(layer: dict) -> dict:
@@ -227,7 +236,7 @@ def save_user(patch: dict) -> dict:
     if PROJECTS_KEY in patch:
         raise ConfigError("reserved_key", f"'{PROJECTS_KEY}' holds the personal layers; use the personal layer to change them",
                           "save the setting without the 'projects' key")
-    return _user_layer_of(_update_orchestra_section(lambda section: deep_merge(section, patch)))
+    return _user_layer_of(update_section(lambda section: deep_merge(section, patch)))
 
 
 def remove_user_entry(key: str, name: str) -> bool:
@@ -242,7 +251,7 @@ def remove_user_entry(key: str, name: str) -> bool:
         is_removed = True
         return {**section, key: {other: entry for other, entry in entries.items() if other != name}}
 
-    _update_orchestra_section(without_entry)
+    update_section(without_entry)
     return is_removed
 
 
@@ -259,7 +268,7 @@ def save_personal(project_key: str, patch: dict) -> dict:
         projects[project_key] = deep_merge(existing if isinstance(existing, dict) else {}, patch)
         return {**section, PROJECTS_KEY: projects}
 
-    return _update_orchestra_section(add_to_project)[PROJECTS_KEY][project_key]
+    return update_section(add_to_project)[PROJECTS_KEY][project_key]
 
 
 def save_project(info: ProjectInfo, patch: dict) -> dict:
@@ -306,8 +315,8 @@ def _is_plain_value(value) -> bool:
     return value is None or isinstance(value, (str, int, float, bool))
 
 
-def _update_orchestra_section(change: Callable[[dict], dict]) -> dict:
-    """Under the config lock: read the whole file > new orchestra section from change(old) > backup > write (other keys kept)"""
+def update_section(change: Callable[[dict], dict]) -> dict:
+    """Parallel writers lose nothing. Under the config lock: read the whole file > new orchestra section from change(old) > backup > write (other keys kept)"""
     path = config_path()
     with _config_lock():
         whole = store.read_json(path, {})
