@@ -298,3 +298,29 @@ def test_skill_frontmatter_meets_account_skill_rules():
         if not _frontmatter_description(p) or len(_frontmatter_description(p)) > 1024:
             bad.append(f"{p.parent.name}: description")
     assert bad == []
+
+
+ORCHESTRA_SKILL = ROOT / "plugins" / "projectops-extras" / "skills" / "pro-orchestra"
+
+
+def test_orchestra_skill_names_every_command_and_setting():
+    """pro-orchestra: the CLI's commands and settings and the skill text name the same things (#1511)"""
+    scripts = str(ORCHESTRA_SKILL / "scripts")
+    sys.path.insert(0, scripts)
+    try:
+        import orchestra_cli
+        from orchestra.defaults import DEFAULTS
+        parser = orchestra_cli.build_parser()
+    finally:
+        sys.path.remove(scripts)
+    commands = set(next(action for action in parser._actions if isinstance(action.choices, dict)).choices)
+    skill = (ORCHESTRA_SKILL / "SKILL.md").read_text(encoding="utf-8")
+    documents = skill + "".join(path.read_text(encoding="utf-8") for path in (ORCHESTRA_SKILL / "references").glob("*.md"))
+    unnamed = sorted(command for command in commands if not re.search(r"`(?:orchestra_cli\.py )?%s\b" % command, documents))
+    assert not unnamed, f"commands the skill never names: {unnamed}"
+    table = skill[skill.index("| Detect runtimes") - 200:]
+    named = set(re.findall(r"^\|[^\n]*?\| `([a-z-]+)", table.split("\n## ")[0], re.MULTILINE))
+    assert not named - commands, f"the command table names commands that do not exist: {sorted(named - commands)}"
+    config_doc = (ORCHESTRA_SKILL / "references" / "config.md").read_text(encoding="utf-8")
+    missing = sorted(key for key in DEFAULTS if not re.search(r"`%s\b" % key, config_doc))
+    assert not missing, f"settings references/config.md does not document: {missing}"
