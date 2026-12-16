@@ -15,10 +15,9 @@ from pathlib import Path
 
 from . import (config, detached, handoff, inbox, ledger, limit_signals, project, roster, runtimes, seat, stops, store, successor)
 from .defaults import LEAD_ROLE_NAME
-from .projectops_paths import projectops_home
+from .projectops_paths import HOME_FOLDER_NAME, projectops_home
 
 STATE_FILE_NAME = "watcher.json"
-DEFAULT_HOME_NAME = ".projectops"
 TICK_SECONDS = 120
 # A run nothing changed in for this long has no watcher left, unless it waits for a reset
 IDLE_END_SECONDS = 24 * 3600
@@ -68,7 +67,7 @@ def is_watched(run: Path, effective=None) -> bool:
         return False
     if state.get("is_on"):
         return True
-    return projectops_home() == Path.home() / DEFAULT_HOME_NAME and (effective or effective_of(run)).get("lead.watch") != "off"
+    return projectops_home() == Path.home() / HOME_FOLDER_NAME and (effective or effective_of(run)).get("lead.watch") != "off"
 
 
 def _is_idle(run: Path) -> bool:
