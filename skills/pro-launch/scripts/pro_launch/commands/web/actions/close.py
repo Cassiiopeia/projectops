@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+from pro_launch.commands.web.ego_drive import close_session_spaces
 from pro_launch.commands.web.session import web_connect
 from pro_launch.registry import Action
 from pro_launch.runtime import browser_profiles
@@ -111,7 +112,8 @@ def _close_session_browsers() -> int:
             continue
         state_file.unlink(missing_ok=True)
         closed.append({"state_file": str(state_file), "pid": pid, "profile": state.get("profile_name") or "repo"})
-    return out({"action": "close", "session_end": True, "closed": closed, "kept": kept,
+    ego_spaces = close_session_spaces()
+    return out({"action": "close", "session_end": True, "closed": closed, "kept": kept, "ego_spaces_closed": ego_spaces,
                 "summary": f"Closed {len(closed)} browsers this session started" + (f" · kept {len(kept)}" if kept else ""),
                 "next": None})
 
@@ -137,5 +139,5 @@ def configure(p) -> None:
                    help="--stale: treat a browser with no parent unused for this many hours as abandoned (default 12)")
 
 
-ACTION = Action(name="close", needs="state_online", run=execute, configure=configure, options=(),
+ACTION = Action(name="close", needs="state_online", run=execute, configure=configure, options=("engine",),
                 help="Close the browser (--stale: clean up abandoned browsers)", example="web close --stale --dry-run")
