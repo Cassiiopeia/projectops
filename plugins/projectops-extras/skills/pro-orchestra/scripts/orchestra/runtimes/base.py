@@ -89,6 +89,9 @@ class Runtime(Protocol):
     def send_call(self, agent_id: str, text: str, machine_ref: Optional[str] = None) -> dict:
         """Tool call that sends text to a running worker"""
 
+    def wake_command(self, agent_id: str, text: str) -> Optional[list]:
+        """Command line a plain process runs to message that agent (no tool calls there). None when it cannot reach it"""
+
     def status_call(self, agent_id: str, machine_ref: Optional[str] = None) -> dict:
         """Tool call that tells whether the worker is alive"""
 

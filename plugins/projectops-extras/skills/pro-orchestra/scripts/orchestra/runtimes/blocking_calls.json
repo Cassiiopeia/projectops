@@ -1,0 +1,30 @@
+{
+  "_": "Calls that keep the seated lead busy, one list per runtime. commands: pattern matches the start of a shell segment (quoted text reads as Q), unless (optional) anywhere in it clears the match. tools: blocked unless the input key has pass_value, or (only_value) blocked only when it has that value",
+  "shell": {"commands": [
+    {"pattern": "(tail\\s+(\\S+\\s+)*-[a-zA-Z]*[fF]\\b|watch\\s|gh\\s+run\\s+watch\\b)", "why": "follows output until stopped"},
+    {"pattern": "(\\S*/)?(flutter\\s+(build|test)|gradlew?\\s|xcodebuild\\s|docker\\s+(compose\\s+)?build\\b)", "why": "builds or tests for minutes"},
+    {"pattern": "(npm|pnpm|yarn|bun)\\s+(run\\s+)?(test|build)\\b", "why": "runs a test suite or build"},
+    {"pattern": "(\\S*/)?(pytest\\b|python3?\\s+-m\\s+pytest\\b)", "why": "runs a test suite"}
+  ]},
+  "orchestra": {"commands": [
+    {"pattern": "(python3?\\s|projectops\\b)[^\\n]*\\bactions\\s+wait\\b", "why": "waits for a workflow run"},
+    {"pattern": "(python3?\\s|projectops\\b)[^\\n]*\\bdeploy-status\\b[^\\n]*--wait\\b", "why": "waits for a deploy"},
+    {"pattern": "(python3?\\s)[^\\n]*\\bwait\\b[^\\n]*\\s--here\\b", "why": "runs a job until it ends"}
+  ]},
+  "claude-code": {"tools": [
+    {"name": "Agent", "key": "run_in_background", "only_value": false, "why": "waits for a sub-agent", "instead": "start this agent with run_in_background: true"},
+    {"name": "TaskOutput", "key": "block", "pass_value": false, "why": "waits for a background task", "instead": "pass block: false, or end your turn: you are woken when the task ends"}
+  ]},
+  "paseo": {
+    "commands": [
+      {"pattern": "(\\S*/)?paseo\\s+wait\\b", "why": "waits for an agent"},
+      {"pattern": "(\\S*/)?paseo\\s+(run|send)\\b", "unless": "\\s(--no-wait|--detach|-d|--help|-h)\\b", "why": "waits for the agent to finish (add --no-wait)"}
+    ],
+    "tools": [
+      {"name": "mcp__paseo__wait_for_agent", "why": "waits for an agent", "instead": "end your turn: the agent reports to you when it finishes"}
+    ]
+  },
+  "orca": {"commands": [
+    {"pattern": "(\\S*/)?orca\\s[^\\n]*(\\s--wait(-submit)?\\b|\\s((agent|terminal|computer)\\s+)?wait\\b)", "unless": "\\s(--help|-h)\\b", "why": "waits inside Orca"}
+  ]}
+}

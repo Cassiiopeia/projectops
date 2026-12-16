@@ -20,6 +20,8 @@ from ..shell_words import quoted
 # Calls run in the agent's Bash tool, a POSIX shell on every OS (Git Bash on Windows): POSIX quoting, never list2cmdline
 
 CLI_NAME = "orca"
+# The CLI ships inside the app and is not on PATH on macOS
+MACOS_CLI_PATH = "/Applications/Orca.app/Contents/Resources/bin/orca"
 # Orca sets this in every terminal it starts: the terminal's own handle (term_...)
 TERMINAL_HANDLE_ENV = "ORCA_TERMINAL_HANDLE"
 # usage-guard pick lists a profile's Orca account names under agents.orca
@@ -143,6 +145,14 @@ class OrcaRuntime:
         command = " ".join([CLI_NAME, "orchestration", "send", "--to", shlex.quote(agent_id), "--subject", shlex.quote(subject),
                             "--body", shlex.quote(text), "--json"])
         return bash_call(command, f"Send to Orca worker {agent_id}")
+
+    def wake_command(self, agent_id: str, text: str) -> Optional[list]:
+        """`orchestration send`: the Orca help says never to type into an agent's input"""
+        cli = shutil.which(CLI_NAME) or (MACOS_CLI_PATH if os.path.isfile(MACOS_CLI_PATH) else None)
+        if cli is None:
+            return None
+        subject = (text.splitlines()[0] if text else "")[:SUBJECT_MAX_CHARACTERS] or "orchestra"
+        return [cli, "orchestration", "send", "--to", agent_id, "--subject", subject, "--body", text, "--json"]
 
     def status_call(self, agent_id: str) -> dict:
         if agent_id.startswith(DISPATCH_REF_PREFIX):
