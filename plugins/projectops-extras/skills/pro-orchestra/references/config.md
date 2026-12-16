@@ -44,6 +44,8 @@ metadata:
 | `handoff_at` | `90` | Pass the lead on at this percent of the lead's `five_hour` window, or on a usage-guard `stop` |
 | `lead.succession` | `same-model` | Who may become lead (multi mode): `same-model`, `same-provider`, `allow-list` |
 | `lead.allow` | `[]` | `provider:model` entries, most preferred first: the allow-list policy and the downgrade order |
+| `lead.wait_guard` | `on` | Refuse the seated lead foreground waiting and long commands (`orchestra wait` instead); `off` disables |
+| `lead.foreground_seconds` | `20` | Longest `sleep` or tool timeout the lead may use in the foreground |
 | `lead.when_exhausted` | `wait` | No successor has room: `wait` for the earliest reset or `downgrade` to the next model in `allow` |
 | `reserve.lead` | `null` | Percent of the lead's profile and the next successor kept away from workers; off by default |
 | `refresh_after.turns` · `.bytes` | `300` · `2000000` | Lead steps or transcript bytes after which the lead hands over to a fresh session on its own profile |

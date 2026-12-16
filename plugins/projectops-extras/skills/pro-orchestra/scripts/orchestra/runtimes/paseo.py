@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 from pathlib import Path
 from typing import Optional, Union
 
@@ -103,6 +104,10 @@ class PaseoRuntime:
 
     def send_call(self, agent_id: str, text: str, machine_ref: Optional[str] = None) -> dict:
         return tool_call(f"{TOOL_NAME_PREFIX}send_agent_prompt", _on({"agentId": agent_id, "prompt": text}, machine_ref))
+
+    def wake_command(self, agent_id: str, text: str) -> Optional[list]:
+        cli = shutil.which("paseo")
+        return [cli, "send", agent_id, "--no-wait", "--behavior", "steer", "--prompt", text] if cli else None
 
     def status_call(self, agent_id: str, machine_ref: Optional[str] = None) -> dict:
         note = "no answer from that machine means unreachable, not gone" if machine_ref else None

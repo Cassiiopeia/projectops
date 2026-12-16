@@ -1,4 +1,5 @@
-"""PreToolUse hook (Agent, session-opening MCP tools, Bash): pro-orchestra lineage and the worker depth rule
+"""PreToolUse hook (Agent, session-opening MCP tools, Bash): pro-orchestra lineage, the worker depth rule and the lead's
+no-waiting rule; after a Bash call: note a slow foreground call of the lead
 Silent unless the project has a current run and the calling session is bound in its roster (any failure is silent too)
 A replaced lead may neither open a session nor send to the run's agents
 Then: a call that opens an agent session (any runtime's is_spawn_call) from a worker is denied; Agent from a worker and
@@ -11,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -26,6 +28,10 @@ CURRENT_FILE_NAME = "current.json"
 LEAD_ROLE_NAME = "lead"
 # Seconds to wait for the roster lock: the hook budget is 5 seconds, and a busy roster is skipped, not waited for
 LOCK_TIMEOUT_SECONDS = 1
+AFTER_CALL_EVENTS = ("PostToolUse", "PostToolUseFailure")
+# A call shorter than this is never worth looking the run up for
+SHORTEST_SLOW_CALL_SECONDS = 1
+SLOW_CALLS_FILE_NAME = "slow_calls.jsonl"
 # Longest label of a registered child (the start of the Agent description or of the background command)
 LABEL_MAX_CHARACTERS = 120
 SKILL_SCRIPTS_FOLDER = ("skills", "pro-orchestra", "scripts")
@@ -48,6 +54,9 @@ def build_response(payload: dict) -> dict | None:
     tool_name = payload.get("tool_name")
     tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     session_id = str(payload.get("session_id") or "").strip()
+    event = payload.get("hook_event_name")
+    if event in AFTER_CALL_EVENTS:
+        return note_slow_call(event, payload, tool_name, tool_input, session_id)
     # Cheap exits first: this runs on every Bash call (a foreground command can still open a session in a CLI runtime)
     if not isinstance(tool_name, str) or not session_id or not has_any_current_run():
         return None
@@ -55,12 +64,14 @@ def build_response(payload: dict) -> dict | None:
     if scripts is None:
         return None
     sys.path.insert(0, str(scripts))
-    from orchestra import project, runtimes  # noqa: E402 - path set above
+    from orchestra import project, runtimes, wait_guard  # noqa: E402 - path set above
 
     is_session_spawn = runtimes.is_session_spawn(tool_name, tool_input)
     send_target = runtimes.send_target(tool_name, tool_input)
     is_background_job = tool_name == BASH_TOOL and tool_input.get("run_in_background") is True
-    if not is_session_spawn and not send_target and tool_name != AGENT_TOOL and not is_background_job:
+    # Cheap text check first: only a command that could keep a lead busy needs the run looked up
+    may_keep_busy = wait_guard.may_block(tool_name, tool_input)
+    if not (is_session_spawn or send_target or is_background_job or may_keep_busy or tool_name == AGENT_TOOL):
         return None
 
     # Current run of this project binding the session, else another project's current run that binds it
@@ -74,6 +85,13 @@ def build_response(payload: dict) -> dict | None:
     # started with --agent may carry it)
     subagent_id = text_field(payload, "agent_id")
     is_worker = caller.role != LEAD_ROLE_NAME or bool(subagent_id)
+    if may_keep_busy and not subagent_id:
+        busy = deny_busy_lead(project_info, run, {session_id, caller.agent_id}, tool_name, tool_input)
+        if busy:
+            return busy
+    # A foreground call only the guard looked at ends here
+    if not (is_session_spawn or send_target or is_background_job or tool_name == AGENT_TOOL):
+        return None
     if is_session_spawn or send_target:
         replaced = deny_former_lead(run, {session_id, caller.agent_id}, send_target)
         if replaced:
@@ -88,6 +106,67 @@ def build_response(payload: dict) -> dict | None:
     # Recorded before the call runs: a call denied later by another hook leaves a child that never started (accepted)
     record_child_in_roster(run, caller.agent_id, subagent_id, payload, tool_input)
     return None
+
+
+def deny_busy_lead(project_info, run: Path, caller_ids: set, tool_name: str, tool_input: dict) -> dict | None:
+    """The seated lead is refused foreground waiting and long commands, so the user can always reach it"""
+    from orchestra import wait_guard
+
+    seconds = lead_wait_limit(project_info, run, caller_ids)
+    if seconds is None:
+        return None
+    reason = wait_guard.refusal(tool_name, tool_input, seconds)
+    return deny(reason) if reason else None
+
+
+def lead_wait_limit(project_info, run: Path, caller_ids: set) -> float | None:
+    """lead.foreground_seconds when the caller holds the lead seat and the guard is on, else None"""
+    from orchestra import config, seat
+
+    holder = seat.holder_entry(run)
+    if holder is None or not caller_ids & {holder.get("agent_id"), holder.get("session_id")}:
+        return None
+    effective = config.load(project_info)
+    if effective.get("lead.wait_guard") == "off":
+        return None
+    return float(effective.get("lead.foreground_seconds", 20))
+
+
+def note_slow_call(event: str, payload: dict, tool_name, tool_input: dict, session_id: str) -> dict | None:
+    """A foreground call of the lead that no rule knew but took long: log it and tell the lead once, after the fact"""
+    duration = payload.get("duration_ms")
+    if (tool_name != BASH_TOOL or tool_input.get("run_in_background") is True or not session_id
+            or not isinstance(duration, (int, float)) or duration / 1000 < SHORTEST_SLOW_CALL_SECONDS
+            or text_field(payload, "agent_id") or not has_any_current_run()):
+        return None
+    scripts = find_skill_scripts()
+    if scripts is None:
+        return None
+    sys.path.insert(0, str(scripts))
+    from orchestra import project
+
+    bound = find_bound_run(project.detect(Path(str(payload.get("cwd") or os.getcwd()))), session_id)
+    if bound is None:
+        return None
+    project_info, run, caller = bound
+    limit = lead_wait_limit(project_info, run, {session_id, caller.agent_id})
+    seconds = round(duration / 1000)
+    if limit is None or seconds <= limit:
+        return None
+    log_slow_call(run, seconds)
+    return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": (
+        f"That call took {seconds} s and the user could not reach you meanwhile. Next time run it as a job that wakes "
+        "you: orchestra_cli.py wait --for \"<command>\"")}}
+
+
+def log_slow_call(run: Path, seconds: int) -> None:
+    """When and how long, never the command (it may hold secrets)"""
+    from projectops_paths import prepare_log_dir
+
+    path = prepare_log_dir(SKILL_FOLDER_NAME) / SLOW_CALLS_FILE_NAME
+    line = json.dumps({"at": int(time.time()), "seconds": seconds, "run": run.name})
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600), "a", encoding="utf-8") as log:
+        log.write(line + "\n")
 
 
 def find_bound_run(project_info, session_id: str):

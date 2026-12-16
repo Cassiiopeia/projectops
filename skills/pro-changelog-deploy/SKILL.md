@@ -181,6 +181,9 @@ Always pass `--project-root {PROJECT_ROOT}` to `create-pr`. Action per rejection
 
 ## deploy-status verdict → next action
 
+**Leading a pro-orchestra run? Do not wait here.** Run the waiting call as a job that wakes you:
+`orchestra_cli.py wait --for "<the deploy-status --wait command>"` (pro-orchestra "The lead always answers").
+
 | verdict | Meaning | Action |
 |---------|------|------|
 | `merged` | automerge done | Report the result, then **wrap up**: for each issue in the release (issue URLs in the PR commit messages), post a report comment with `pro-report` → `pro-brain` when the repo's `version.yml` turns knowledge capture on → mark it done with `pro-github finish-issue`. Do not end without this step |
