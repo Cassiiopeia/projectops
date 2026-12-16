@@ -44,7 +44,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py <subco
 | Change repo visibility (**`--confirm` only after the user asked in this conversation**) | `update-repo {owner} {repo} --visibility public\|private [--dry-run] [--confirm]` | `references/explore.md` |
 | Delete a repository (**destructive, irreversible; dry run first, `--confirm` only after the user asked**) | `delete-repo {owner} {repo} [--dry-run] [--confirm {owner}/{repo}]` | `references/explore.md` |
 | List · create/update Actions secrets | `secrets list\|set` | `references/secrets.md` |
-| Store and deploy readiness (read-only: workflows' secrets and files vs registered names, wizard per gap) | `secrets check {owner} {repo} [--project-root PATH]` | `references/secrets.md` |
+| Store and deploy readiness: is a store deploy ready, which secrets or files are missing, which wizard to run (read-only: workflows' secrets and files vs registered names, wizard per gap) | `secrets check {owner} {repo} [--project-root PATH]` | `references/secrets.md` |
 
 ## Calling the CLI
 
@@ -80,6 +80,8 @@ If that file is missing or answers `scripts_not_found`, find the scripts with th
 When the work is done, **swap** the status label and close the issue. `pro-report` follows this recipe after posting the report (#819).
 
 **The default is one `finish-issue` call.** It changes only the status label and keeps the others, such as `type:` and `area:`. The exception is `needs triage`, which it removes because the issue has been looked at.
+
+**Before closing, post a result comment that repeats each `Done when` line with its proof (picture, log, numbers)**: ticked checkboxes, format in `../references/issue-driven-work.md`.
 
 ```bash
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py finish-issue {owner} {repo} {issue_number}                       # done: status: done + close
