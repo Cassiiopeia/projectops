@@ -59,8 +59,8 @@ def cmd_split(args) -> dict:
         if not outcome["was_held"]:
             answer = _answer(context, task, "review.split", f"orchestra_cli.py {follow}", parts=names)
         else:
-            message = (f"{args.task_id} was split into: {names}. Commit what is finished and stop; do not go on with the rest "
-                       "and do not report this task.")
+            message = (f"{args.task_id} was split into: {names}. Keep what is finished (commit only if your order says so) and "
+                       "stop; do not go on with the rest and do not report this task.")
             answer = _told(context, task, message, "review.split", parts=names)
             answer["next"] = f"{answer['next']}; then orchestra_cli.py {follow}"
         answer["parts"] = [{"id": part["id"], "title": part["title"], "scope": part["scope"]} for part in parts]

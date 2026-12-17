@@ -43,6 +43,7 @@ def cmd_lead_check(args) -> dict:
                                       args.turns, transcript_bytes, args.model, has_model_data=bool(pick_answers),
                                       repo_root=context.project_info.root)
         watcher.ensure_started(context.run, context.effective)
+        watcher.say_all_over_limit(context.run)
         # A wake-up nothing could deliver waits there
         return {**_check_answer(context, check, pick_answers, warnings),
                 "unhandled_messages": len(inbox.unhandled(context.run))}
@@ -199,6 +200,7 @@ def cmd_lead_note(args) -> dict:
 def cmd_lead_inbox(args) -> dict:
     """The messages to the lead nobody said were handled"""
     def execute(context: RunContext) -> dict:
+        watcher.say_all_over_limit(context.run)
         waiting = inbox.unhandled(context.run)
         return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
                 "messages": waiting, "summary": context.texts.text("succession.inbox", count=len(waiting)),

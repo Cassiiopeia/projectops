@@ -166,9 +166,13 @@ def tick(run: Path) -> list:
             done += at_limit(worker, task["id"], verdict, task)
         elif verdict.state == "unproven":
             done += _say_unproven(run, worker, task["id"], verdict)
-    for task in ledger.list_tasks(run):
-        done += say_over_limit(run, task)
+    done += say_all_over_limit(run)
     return done + _wake_after_reset(run, read)
+
+
+def say_all_over_limit(run: Path) -> list:
+    """Also asked by lead check and lead inbox, so the lead sees it without waiting for the next tick"""
+    return [line for task in ledger.list_tasks(run) for line in say_over_limit(run, task)]
 
 
 def say_over_limit(run: Path, task: dict) -> list:

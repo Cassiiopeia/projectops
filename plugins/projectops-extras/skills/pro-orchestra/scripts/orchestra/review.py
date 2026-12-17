@@ -170,6 +170,8 @@ def _part_of(parent: dict, part_id: str, title: str, scope: list, tasks: list) -
     part = ledger.new_task(part_id, title, parent["kind"], scope, list(parent["depends_on"]))
     part.update({key: parent[key] for key in ledger.WORK_KEYS if parent.get(key)})
     part["split_from"] = parent["id"]
+    if part.get("order"):
+        part["order"] = f"Do only your part: {title}\nThe order of the whole task, for context:\n{parent['order']}"
     if (parent.get("design") or {}).get("approved_at"):
         part["design"] = copy.deepcopy(parent["design"])
     tasks.append(part)
