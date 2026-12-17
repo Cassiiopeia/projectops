@@ -125,7 +125,7 @@ gemini extensions install https://github.com/Cassiiopeia/projectops
 # Codex CLI
 codex plugin marketplace add Cassiiopeia/projectops
 codex plugin add projectops@projectops
-# Optional
+# Optional (then trust its hooks once with /hooks in Codex)
 # codex plugin add projectops-extras@projectops
 # omp (oh-my-pi)
 omp plugin marketplace add Cassiiopeia/projectops

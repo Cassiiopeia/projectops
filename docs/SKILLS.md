@@ -107,8 +107,10 @@ npx projectops --mode skills
 
 ```bash
 codex plugin marketplace upgrade projectops
-codex plugin add projectops@projectops
+codex plugin list
 ```
+
+업그레이드는 설치된 플러그인까지 갱신하며, Codex는 앱 서버가 시작될 때 스스로도 갱신합니다.
 
 **방법 2 (Fallback):** git clone + symlink로 즉시 활성화
 

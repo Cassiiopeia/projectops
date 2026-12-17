@@ -107,8 +107,10 @@ Update:
 
 ```bash
 codex plugin marketplace upgrade projectops
-codex plugin add projectops@projectops
+codex plugin list
 ```
+
+The upgrade also updates the installed plugins, and Codex does it by itself when its app server starts.
 
 **Method 2 (fallback):** Activate immediately with git clone + symlink
 
