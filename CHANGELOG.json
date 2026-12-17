@@ -1,14 +1,48 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T10:58:45Z",
-    "currentVersion": "4.147.0",
+    "lastUpdated": "2026-12-17T12:12:19Z",
+    "currentVersion": "4.148.0",
     "projectType": "basic",
-    "totalReleases": 497,
+    "totalReleases": 498,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.148.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1612,
+      "raw_summary": "## Summary by CodeRabbit\n\n* **New Features**\n  * pro-orchestra flows add release, test build, E2E and proof steps that nobody has to wait for\n  * pro-orchestra can hand a task to a session that already knows it\n\n* **Bug Fixes**\n  * Agents on another computer are no longer refused because of this computer's usage limit\n\n* **Improvements**\n  * Starting a worker no longer writes its order twice\n  * pro-orchestra and pro-brain load far less text\n  * pro-skill-creator also judges a skill by its token cost",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New Features",
+          "items": [
+            "pro-orchestra flows add release, test build, E2E and proof steps that nobody has to wait for",
+            "pro-orchestra can hand a task to a session that already knows it"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "Agents on another computer are no longer refused because of this computer's usage limit"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Starting a worker no longer writes its order twice",
+            "pro-orchestra and pro-brain load far less text",
+            "pro-skill-creator also judges a skill by its token cost"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.147.0",
       "project_type": "basic",

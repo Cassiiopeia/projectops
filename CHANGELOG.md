@@ -1,7 +1,25 @@
 # Changelog
 
-**Current version:** 4.147.0  
-**Last updated:** 2026-12-17T10:58:45Z  
+**Current version:** 4.148.0  
+**Last updated:** 2026-12-17T12:12:19Z  
+
+---
+
+## [4.148.0] - 2026-12-17
+
+**PR:** #1612  
+
+**New Features**
+- pro-orchestra flows add release, test build, E2E and proof steps that nobody has to wait for
+- pro-orchestra can hand a task to a session that already knows it
+
+**Bug Fixes**
+- Agents on another computer are no longer refused because of this computer's usage limit
+
+**Improvements**
+- Starting a worker no longer writes its order twice
+- pro-orchestra and pro-brain load far less text
+- pro-skill-creator also judges a skill by its token cost
 
 ---
 
