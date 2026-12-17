@@ -384,25 +384,6 @@ password; `secrets` lists GitHub Secret names, never values. Keep keys you do no
 | `infra.brains.<name>` | | One entry per brain: `engine` (`gbrain`), `kind` (`team` or `personal`), `mcp_url` (endpoint only, omitted when none; never a token), `mcp_server_name` (hint for pro-brain's team-brain answer, e.g. `gbrain-<project>`; the repo switch `team_brain` is the shared truth), `token_cred` (name of the credential store entry holding the brain token, §9), `server`, `database_instance`, `database`, `sync_script`, `notes`, and from `pro-gbrain` `service`, `port`, `provisioned_by`, `status`. `kind: provisioner` is a brain server `pro-gbrain` asks for team brains: its `provisioner` block holds `type`, `base_url`, `auth_header`, `credential` (a §9 name), `credential_field`, `supports_dry_run`, `server`, `sync` (contract: the pro-gbrain skill folder, provisioner-contract.md). References only |
 | `projects.<key>.knowledge` | | `brain` (an `infra.brains` name), `source_id` (default `<key>-knowledge`), `sync` (`repo-commit`), `enabled`/`path` (owner intent only). The on/off switch itself is the repo's `version.yml` `metadata.template.options.knowledge`; `pro-brain` never connects to a brain |
 
-### `linkedin` section
-
-Used by `pro-linkedin` (extras). Changed with `linkedin_cli.py config set|unset`; the user does not edit it.
-
-```json
-{
-  "linkedin": { "browser_profile": "linkedin", "headed": true, "min_gap_seconds": 120, "daily_limit": 10 }
-}
-```
-
-| Field | Required | Description |
-|------|------|------|
-| `browser_profile` | — | pro-launch browser profile that keeps the login |
-| `headed` | — | Show the browser window (default `true`) |
-| `min_gap_seconds` | — | Pause between two submits, clamped to 60-3600 |
-| `daily_limit` | — | Submits per 24 hours, clamped to 1-25 |
-
-No password, cookie or token is stored: the login lives in the browser profile. There is no setting that skips confirmation.
-
 ### `image` section
 
 Read by `pro-image` (`image_cli.py`). Every field is optional. Without `priority`, the skill asks the user once and saves it.

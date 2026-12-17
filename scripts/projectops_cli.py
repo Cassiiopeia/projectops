@@ -59,7 +59,6 @@ EXTRAS_SKILL_CLIS = {
     "gbrain": ("pro-gbrain", "gbrain_cli.py"),
     "skill-bug": ("pro-skill-bug", "bug_cli.py"),
     "orchestra": ("pro-orchestra", "orchestra_cli.py"),
-    "linkedin": ("pro-linkedin", "linkedin_cli.py"),
 }
 CORE_PLUGIN_NAME = "projectops"
 EXTRAS_PLUGIN_NAME = "projectops-extras"

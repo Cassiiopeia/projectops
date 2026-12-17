@@ -156,12 +156,6 @@
       { "match": "{owner/repo or absolute path}", "deck_root": "docs/talks" }
     ]
   },
-  "linkedin": {
-    "browser_profile": "linkedin",
-    "headed": true,
-    "min_gap_seconds": 120,
-    "daily_limit": 10
-  },
   "launch": {
     "_comment": "launch.credentials is the credential store for every skill's secrets (config-rules.md §9): other sections reference an entry by name.",
     "login_policy": {
