@@ -1,7 +1,8 @@
-"""One small process per run, no model: it notices that the lead or a worker is near or at its usage limit
+"""One small process for all open runs, no model: it notices that a lead or a worker is near or at its usage limit
 
 It never needs the stopped session's turn: it reads the usage and the transcript, then tells, wakes, or waits for the
-reset. One per run (watcher.json holds its pid and start time); any status or lead check starts it again when it died.
+reset. One per PROJECTOPS_HOME, started by the first run and ending with the last; any status or lead check starts it
+again when it died.
 """
 from __future__ import annotations
 
@@ -12,8 +13,10 @@ import sys
 import time
 from pathlib import Path
 
-from . import (config, detached, inbox, ledger, limit_signals, project, roster, runtimes, seat, stops, store, successor)
+from . import (config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup,
+               runtimes, seat, stops, store, successor)
 from .defaults import LEAD_ROLE_NAME
+from .projectops_paths import HOME_FOLDER_NAME, projectops_home
 
 STATE_FILE_NAME = "watcher.json"
 TICK_SECONDS = 120
@@ -32,7 +35,13 @@ NOTIFY_TIMEOUT_SECONDS = 10
 
 
 def state_path(run: Path) -> Path:
+    """What the watcher remembers about one run: what it said, who waits for a reset, whether it is switched"""
     return Path(run) / STATE_FILE_NAME
+
+
+def process_path() -> Path:
+    """The one watcher of this PROJECTOPS_HOME: its pid and start time, and the sessions it started"""
+    return store.work_dir(store.SKILL_FOLDER_NAME) / STATE_FILE_NAME
 
 
 def is_alive(state: dict) -> bool:
@@ -40,47 +49,82 @@ def is_alive(state: dict) -> bool:
     return bool(pid) and detached.process_start(pid) == state.get("pid_started_at")
 
 
-def ensure_started(run: Path, effective) -> bool:
-    """Start the run's watcher when none runs; True when one was started now"""
-    run = Path(run)
-    if effective.get("lead.watch") == "off" or store.closed_at_of(run) is not None or os.name == "nt":
+def effective_of(run: Path):
+    return config.load(project.detect(store.root_of(run) or run))
+
+
+def is_watched(run: Path, effective=None) -> bool:
+    """Open, not stopped and not switched off; a home other than the user's own is watched only when asked (--on)"""
+    state = store.read_json(state_path(run), {})
+    if state.get("is_off") or store.closed_at_of(run) is not None or stops.is_stopped(run):
         return False
-    with store.locked(state_path(run)):
-        state = store.read_json(state_path(run), {})
-        if state.get("is_off") or is_alive(state):
-            return False
-        pid = detached.start_cli(["watch", "--loop", str(run)])
-        store.write_json(state_path(run), {**state, "pid": pid, "pid_started_at": detached.process_start(pid)}, 0o600)
-    return True
-
-
-def _change_state(run: Path, change) -> None:
-    with store.locked(state_path(run)):
-        state = store.read_json(state_path(run), {})
-        change(state)
-        store.write_json(state_path(run), state, 0o600)
-
-
-def should_end(run: Path, state: dict) -> bool:
-    if not run.is_dir() or store.closed_at_of(run) is not None or stops.is_stopped(run) or state.get("is_off"):
+    if state.get("is_on"):
         return True
-    if state.get("waiting"):
+    return projectops_home() == Path.home() / HOME_FOLDER_NAME and (effective or effective_of(run)).get("lead.watch") != "off"
+
+
+def _is_idle(run: Path) -> bool:
+    """Nothing changed for a long time and nobody waits for a reset"""
+    if store.read_json(state_path(run), {}).get("waiting"):
         return False
     changed = max((path.stat().st_mtime for path in run.glob("*.json") if path.name != STATE_FILE_NAME), default=0)
     return time.time() - changed > IDLE_END_SECONDS
 
 
-def loop(run: Path) -> None:
-    run = Path(run)
-    while True:
-        state = store.read_json(state_path(run), {})
-        # Another watcher took the file over
-        if state.get("pid") not in (None, os.getpid()) or should_end(run, state):
-            return
+def _watched_runs() -> list:
+    found = []
+    for run in (record.path for record in run_lookup.open_runs()):
         try:
-            tick(run)
-        except (store.StoreError, store.LockTimeoutError, OSError, ValueError) as error:
-            _change_state(run, lambda saved: saved.update(last_error=type(error).__name__))
+            if is_watched(run) and not _is_idle(run):
+                found.append(run)
+        except (store.StoreError, OSError, ValueError):
+            continue
+    return found
+
+
+def ensure_started(run: Path, effective) -> bool:
+    """Make sure the watcher runs when this run is watched; True when it is watched"""
+    if os.name == "nt" or not is_watched(Path(run), effective):
+        return False
+    path = process_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with store.locked(path):
+        state = store.read_json(path, {})
+        if not is_alive(state):
+            pid = detached.start_cli(["watch", "--loop"])
+            store.write_json(path, {**state, "pid": pid, "pid_started_at": detached.process_start(pid)}, 0o600)
+    return True
+
+
+def _change_state(path: Path, change) -> None:
+    with store.locked(path):
+        state = store.read_json(path, {})
+        change(state)
+        store.write_json(path, state, 0o600)
+
+
+def loop() -> None:
+    """Look at every watched run, then sleep; ends with the last one"""
+    path = process_path()
+    while True:
+        # The home was removed (a temporary one): end without creating it again
+        if not path.parent.is_dir():
+            return
+        # Read and left under the lock: a starter has written our pid, and a run that starts now is seen or starts anew
+        with store.locked(path):
+            state = store.read_json(path, {})
+            # Another watcher took the file over
+            if state.get("pid") not in (None, os.getpid()):
+                return
+            runs = _watched_runs()
+            if not runs:
+                store.write_json(path, {**state, "pid": None}, 0o600)
+                return
+        for run in runs:
+            try:
+                tick(run)
+            except (store.StoreError, store.LockTimeoutError, OSError, ValueError) as error:
+                _change_state(state_path(run), lambda saved: saved.update(last_error=type(error).__name__))
         time.sleep(TICK_SECONDS)
 
 
@@ -89,7 +133,8 @@ def loop(run: Path) -> None:
 def tick(run: Path) -> list:
     """Check the lead and every busy worker once > act; returns what was done"""
     root = store.root_of(run)
-    effective = config.load(project.detect(root)) if root else config.load(project.detect(run))
+    effective = effective_of(run)
+    handoff.renew_if_changed(run)
     read = limit_signals.reading()
     done: list = []
     holder = seat.holder_entry(run)
@@ -103,8 +148,10 @@ def tick(run: Path) -> list:
         verdict = limit_signals.check(run, lead, root, read)
         if verdict.state == "limited":
             done += at_limit(lead, LEAD_ROLE_NAME, verdict)
+        elif verdict.state == "unproven":
+            done += _say_unproven(run, lead, LEAD_ROLE_NAME, verdict)
         else:
-            _change_state(run, lambda state: state.update(stopped_why=None))
+            _change_state(state_path(run), lambda state: state.update(stopped_why=None))
             done += _near_limit(run, lead, read)
     for task in ledger.list_tasks(run):
         if task.get("status") not in ledger.ACTIVE_STATUSES or not task.get("agent_id") or task.get("machine"):
@@ -117,17 +164,20 @@ def tick(run: Path) -> list:
         verdict = limit_signals.check(run, worker, root, read)
         if verdict.state == "limited":
             done += at_limit(worker, task["id"], verdict, task)
+        elif verdict.state == "unproven":
+            done += _say_unproven(run, worker, task["id"], verdict)
     return done + _wake_after_reset(run, read)
 
 
 def _near_limit(run: Path, lead, read: dict) -> list:
     """Say it once per window: at the warning line, and again at the handover line"""
     window = limit_signals.fullest(read["profiles"].get(lead.profile or "", []))
-    if window is None:
+    # Full: no room left to hand over, and a message would only start a turn that fails; the proof decides
+    if window is None or window["percent"] >= limit_signals.FULL_PERCENT:
         return []
     left = window["minutes_left"]
     if window["percent"] >= HANDOVER_PERCENT:
-        line, order = "handover", "Run `lead check` now and hand over while there is room."
+        line, order = "handover", f"Run `lead check --run {run.name}` now and hand over while there is room."
     elif window["percent"] >= WARN_PERCENT or (left is not None and left <= WARN_MINUTES_LEFT):
         line, order = "warning", "Start no new worker on this account and bring workers that can wait to a save point."
     else:
@@ -140,14 +190,14 @@ def _near_limit(run: Path, lead, read: dict) -> list:
 def _start_successor(run: Path, root, effective, agent, who: str, task) -> tuple:
     """(what was done, on_limit to fall back to) with the daily cap on sessions started without a person"""
     now = time.time()
-    starts = [at for at in store.read_json(state_path(run), {}).get("starts", []) if now - at < DAY_SECONDS]
+    starts = [at for at in store.read_json(process_path(), {}).get("starts", []) if now - at < DAY_SECONDS]
     if len(starts) >= STARTS_PER_DAY:
         return f"No successor: {STARTS_PER_DAY} were already started today.", ON_LIMIT_TELL
     agent_id, alias, problem = successor.start(run, root, effective, agent, who, task)
     if agent_id is None:
         # Without room or an app, waiting for the reset is what is left
         return f"No successor: {problem}.", ON_LIMIT_WAIT
-    _change_state(run, lambda state: state.update(starts=[*starts, now]))
+    _change_state(process_path(), lambda state: state.update(starts=[*starts, now]))
     return f"A successor was started on {alias} (agent {agent_id}).", None
 
 
@@ -163,17 +213,28 @@ def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, roo
     if on_limit == ON_LIMIT_SUCCESSOR:
         started_text, on_limit = _start_successor(run, root, effective, agent, who, task)
     plan = f"It is woken after the reset at {when}." if on_limit == ON_LIMIT_WAIT else "" if on_limit is None else (
-        f"Reset at {when}. In any other session of this project say: take over as lead (orchestra_cli.py lead take --force)."
+        f"Reset at {when}. In any other session of this project say: take over as lead (orchestra_cli.py lead take --force --run {run.name})."
         if who == LEAD_ROLE_NAME else f"Reset at {when}. Its task stays with its save point, branch and worktree.")
     plan = " ".join(part for part in (started_text, plan) if part)
     text = f"usage limit: {who_text} ({agent.profile}) stopped, proof {verdict.proof}. {plan}"
-    _change_state(run, lambda state: state.update(stopped_why=text if who == LEAD_ROLE_NAME and on_limit else None))
+    _change_state(state_path(run), lambda state: state.update(stopped_why=text if who == LEAD_ROLE_NAME and on_limit else None))
     if on_limit == ON_LIMIT_WAIT:
-        _change_state(run, lambda state: state.setdefault("waiting", []).append(
+        _change_state(state_path(run), lambda state: state.setdefault("waiting", []).append(
             {"who": who, "agent_id": agent.agent_id, "profile": agent.profile, "window": verdict.window["name"]}))
     done = _say_once(run, key, text, is_lead_stopped=who == LEAD_ROLE_NAME)
     if who == LEAD_ROLE_NAME:
         notify(f"projectops run {run.name}: the lead hit its usage limit. {plan}")
+    return done
+
+
+def _say_unproven(run: Path, agent, who: str, verdict) -> list:
+    """A full window and a silent session whose transcript cannot be read: tell only, nothing is started or woken"""
+    who_text = "the lead" if who == LEAD_ROLE_NAME else f"the worker of {who}"
+    text = (f"usage limit, not proven: {agent.profile} is full and {who_text} is not running, but its transcript cannot "
+            "be read. Look at that session; nothing was started.")
+    done = _say_once(run, f"unproven:{who}:{_event_of(verdict.window)}", text, is_lead_stopped=who == LEAD_ROLE_NAME)
+    if done and who == LEAD_ROLE_NAME:
+        notify(f"projectops run {run.name}: {text}")
     return done
 
 
@@ -186,12 +247,12 @@ def _wake_after_reset(run: Path, read: dict) -> list:
         if window is None or window["percent"] >= limit_signals.FULL_PERCENT:
             continue
         agent = roster.agent_by_id(run, entry["agent_id"])
-        text = ("The usage limit has reset. Continue where you stopped: run `lead check`, then `lead inbox`."
+        text = (f"The usage limit has reset. Continue where you stopped: run `lead check --run {run.name}`, then `lead inbox --run {run.name}`."
                 if entry["who"] == LEAD_ROLE_NAME else
                 "The usage limit has reset. Continue your task from your save point and report.")
         if agent is None or not _send(agent, text):
             notify(f"projectops run {run.name}: the limit has reset, but {entry['who']} could not be woken.")
-        _change_state(run, lambda state: state.update(waiting=[item for item in state.get("waiting", []) if item != entry]))
+        _change_state(state_path(run), lambda state: state.update(waiting=[item for item in state.get("waiting", []) if item != entry]))
         return [f"woke {entry['who']}"]
     return []
 
@@ -208,7 +269,7 @@ def _say_once(run: Path, key: str, text: str, is_lead_stopped: bool = False) -> 
     """Into the inbox (kept for whoever leads next) and, when the lead can read it, to the lead"""
     if key in store.read_json(state_path(run), {}).get("said", []):
         return []
-    _change_state(run, lambda state: state.setdefault("said", []).append(key))
+    _change_state(state_path(run), lambda state: state.setdefault("said", []).append(key))
     if not inbox.text_refusal(text):
         inbox.add(run, "watcher", "report", None, text)
     holder = seat.holder_entry(run)

@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from . import handoff, ledger, roster, runtimes, store, succession_policy as policy, usage
+from . import handoff, ledger, limit_signals, roster, runtimes, store, succession_policy as policy, usage
 from .brief import cli_command
 from .dispatch_commands import BRIEF_FILE_NAME_TEMPLATE
 from .handover_message import successor_message
@@ -56,7 +56,7 @@ def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Op
     settings["permissions"] = effective.get("workers.permissions")
     folder = str((task and agent.worktree) or root or Path.cwd())
     path = run / PROMPT_FILE_NAME.format(who=who)
-    store.write_text(path, _lead_text(run, alias, model, root) if task is None else _worker_text(run, task, agent, alias))
+    store.write_text(path, _lead_text(run, alias, model, root, effective, agent) if task is None else _worker_text(run, task, agent, alias))
     prompt = (f"A session of orchestra run {run.name} stopped at its usage limit and you take its place.\n"
               f"Read {path} and do what it says, starting with its first command.\n"
               "Do not repeat work that is already done.")
@@ -68,10 +68,22 @@ def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Op
     return (agent_id, alias, None) if agent_id else (None, None, problem)
 
 
-def _lead_text(run: Path, alias: str, model: str, root) -> str:
+def _lead_text(run: Path, alias: str, model: str, root, effective, old_lead: roster.AgentRef) -> str:
     message = successor_message(run, "its account reached the usage limit", alias, model, handoff.write_handoff(run),
                                 False, [], root)
-    return (f"{message}\nThe old lead cannot act: run lead take with --force --reason {quoted(LIMIT_REASON)}.\n")
+    text = f"{message}\nThe old lead cannot act: run lead take with --force --reason {quoted(LIMIT_REASON)}.\n"
+    return text + _transcript_step(effective, alias, limit_signals.transcript_of(old_lead, root))
+
+
+def _transcript_step(effective, alias: str, transcript: Optional[Path]) -> str:
+    """Reading the old conversation sends it to the new account's vendor, so only accounts the user listed get its path"""
+    if transcript is None or alias not in (effective.get("lead.transcript_for") or []):
+        return ""
+    return (f"\nThe old lead may not have written everything down. After taking over, read the end of its transcript: "
+            f"tail -c 200000 {quoted(str(transcript))}\n"
+            "For each decision, promise, watched thing or open question that the handoff does not have, record it with "
+            "lead note and start the text with: From the transcript, not confirmed: \n"
+            "Do nothing else on that ground alone, and copy no secrets or personal data.\n")
 
 
 def _worker_text(run: Path, task: dict, agent: roster.AgentRef, alias: str) -> str:

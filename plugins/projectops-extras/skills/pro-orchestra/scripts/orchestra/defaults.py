@@ -24,7 +24,7 @@ DEFAULTS = {
     # allow: provider:model entries, most preferred first (the allow-list policy and the downgrade order)
     "lead": {"succession": "same-model", "allow": [], "when_exhausted": "wait",
              # The seated lead is refused foreground waiting; a foreground command may sleep or ask for at most this long
-             "wait_guard": "on", "watch": "on", "on_limit": "tell", "foreground_seconds": 20},
+             "wait_guard": "on", "watch": "on", "on_limit": "tell", "transcript_for": [], "foreground_seconds": 20},
     # The lead hands over to a fresh session on its own profile once its context is this large: turns (lead steps) or transcript bytes
     "refresh_after": {"turns": 300, "bytes": 2000000},
     # Hard cap on parallel workers; None = limited only by overlap, usage, memory and review backlog

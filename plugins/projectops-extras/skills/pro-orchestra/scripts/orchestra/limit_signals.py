@@ -83,7 +83,7 @@ def fullest(windows: list) -> Optional[dict]:
 
 @dataclasses.dataclass(frozen=True)
 class Verdict:
-    """state: limited | working | unknown; proof: A | B; window: the full one"""
+    """state: limited | working | unknown | unproven (full and silent, no transcript to prove it); proof: A | B"""
     state: str
     proof: Optional[str] = None
     window: Optional[dict] = None
@@ -107,6 +107,8 @@ def check(run: Path, agent: roster.AgentRef, repo_root, read: dict) -> Verdict:
         return Verdict("working", window=window)
     if has_error:
         return Verdict("limited", "A", window)
+    if transcript is None and _is_stopped_running(agent) and not _has_live_job(run, agent):
+        return Verdict("unproven", window=window)
     if _is_quiet(run, agent, transcript) and _is_stopped_running(agent) and not _has_live_job(run, agent):
         return Verdict("limited", "B", window)
     return Verdict("working", window=window)

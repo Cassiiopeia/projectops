@@ -291,6 +291,7 @@
     "plugin_not_active": "{folder}: projectops-extras is not enabled in this profile's settings, so the orchestra hook may not run there (the repo's own settings may still enable it).",
     "plugin_unknown": "Could not tell whether projectops-extras is enabled in: {folders}.",
     "question": {
+      "on_limit": "When a session runs out of its usage limit and stops, what should happen? tell: you are only told (nothing is spent). wait: the same session is woken after the reset (that account is used again). successor: another account is started by itself and takes the work over (it uses, and may cost on, that account; at most 2 a day).",
       "runtime": "Which runtime should dispatch prefer? Detected: {runtimes}. A task that needs its own agent session still goes to a runtime that can open one.",
       "tier": "No profile serves the {tier} tier model {model} (providers seen: {providers}). Which provider:model should the {tier} tier use?",
       "succession": "{profile_count} usable profiles found. Who may take over the lead when its window runs low: same-model, same-provider or allow-list?",

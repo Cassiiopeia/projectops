@@ -115,9 +115,10 @@ keeps the time (never the command).
 
 ## When the usage limit comes
 
-A lead or worker at its limit cannot take another turn, so a small process without a model watches from outside, one per
-run. `init` and `lead take` start it and say so once; `status` and `lead check` start it again when it died.
-`watch` shows it, `watch --off` / `--on` switches it for the run, `lead.watch=off` for good.
+A lead or worker at its limit cannot take another turn, so one small process without a model watches all open runs from
+outside: the first run starts it, it ends with the last. `init` says so once; `lead take`, `status` and `lead check`
+start it again when it died. `watch` shows it, `watch --off` / `--on` switches one run, `lead.watch=off` for good.
+With a `PROJECTOPS_HOME` of its own (tests, trials) a run is watched only after `watch --on`.
 
 | It sees | It does |
 |---|---|
@@ -129,6 +130,8 @@ Proof, one of: (A) the transcript ends at the usage-limit error and the window i
 transcript has been quiet for 10 minutes, the runtime says nothing is running and no job of that agent is alive. Silence
 alone never counts, and a usage that cannot be read (refused, stale, estimated) is unknown: nothing is concluded.
 All runs share one usage reading, renewed every 10 minutes, every 2 when an account is at 70% or nearly full.
+A full window with a silent session whose transcript cannot be read (a Codex session) is not proof: you are told, nothing
+is started. `handoff.md` is written again by code after every change of the run.
 
 With `successor` (ask the user first: it starts a session on another account by itself), the account is one the
 succession policy and usage-guard allow and that is below the handoff point; the new session gets three lines and the
@@ -137,6 +140,10 @@ limit, two a day, then `tell`; no account with room or no app that can start one
 
 `find` lists every open run on this computer: goal, project, lead, app and account, why it stands still and the way
 back. A session that opens in such a project is told in one line.
+
+`setup` asks what should happen at a limit; unanswered it stays `tell`. A successor on an account listed in
+`lead.transcript_for` (your own config only) is also given the old transcript to read for missing notes, which it marks
+"not confirmed". This sends the conversation to that account's vendor.
 
 ## Take over
 

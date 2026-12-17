@@ -189,6 +189,12 @@ def in_run(args, execute: Callable[[RunContext], dict]) -> dict:
     located = locate_run(args)
     if isinstance(located, dict):
         return located
+    answer = _run_command(args, located, execute)
+    _renew_handoff(located)
+    return answer
+
+
+def _run_command(args, located: RunContext, execute: Callable[[RunContext], dict]) -> dict:
     gate = getattr(args, "lead_only", None)
     if gate is None:
         return execute(located)
@@ -198,6 +204,18 @@ def in_run(args, execute: Callable[[RunContext], dict]) -> dict:
             return refusal_answer(located, refused)
         seat.mark_seen(located.run, args.term)
         return execute(located)
+
+
+def _renew_handoff(context: RunContext) -> None:
+    """A take-over must not need the lead's last turn; a command that changed nothing costs a few file stats"""
+    from . import handoff
+
+    if store.closed_at_of(context.run) is not None:
+        return
+    try:
+        handoff.renew_if_changed(context.run)
+    except (store.StoreError, store.LockTimeoutError, OSError, ValueError):
+        pass  # the command itself worked; the watcher and the next command try again
 
 
 def locate_run(args) -> Union[RunContext, dict]:
