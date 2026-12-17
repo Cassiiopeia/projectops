@@ -14,6 +14,9 @@
 #   auto   (default) : released automatically on approval (automatic_release: true)
 #   manual           : after approval a person presses 'Release this version' in App Store Connect (automatic_release: false)
 #
+# Version in review (STORE_REPLACE_IN_REVIEW, default true, #1631): when an older version is waiting for or in review,
+#   store_submit cancels that review and submits the new, higher version. false = skip the App Store step as before.
+#
 # ⚠️ A new app needs one manual submission in App Store Connect first.
 #   From the following updates, store_submit submits fully automatically.
 #
@@ -76,6 +79,40 @@ rescue StandardError => e
   "unknown"
 end
 
+# Older version in review: true = cancel that review and submit the new version (#1631), false = skip the App Store step as before
+SHOULD_REPLACE_VERSION_IN_REVIEW = (ENV["STORE_REPLACE_IN_REVIEW"] || "true").strip == "true"
+# Wait for the unlock after cancel: every 10 seconds, 30 times (5 minutes max)
+REVIEW_UNLOCK_POLL_SECONDS = 10
+REVIEW_UNLOCK_POLL_COUNT = 30
+
+# True only when the new version is higher than the one in review (a late older run must not cancel a newer review)
+def is_newer_version(new_version, locked_version)
+  Gem::Version.new(new_version.to_s.strip) > Gem::Version.new(locked_version.to_s.strip)
+rescue ArgumentError
+  false
+end
+
+# Cancel the in-progress review submission > wait for the unlock. true when unlocked, else false (the caller skips as before)
+def cancel_review_in_progress(app_id, locked_version)
+  app = Spaceship::ConnectAPI::App.find(app_id)
+  submission = app&.get_in_progress_review_submission(platform: Spaceship::ConnectAPI::Platform::IOS)
+  if submission.nil?
+    UI.important("[store replace] no in-progress review submission found for #{locked_version}")
+    return false
+  end
+  submission.cancel_submission
+  UI.message("[store replace] canceled review of #{locked_version}, waiting for unlock")
+  REVIEW_UNLOCK_POLL_COUNT.times do
+    sleep(REVIEW_UNLOCK_POLL_SECONDS)
+    return true if find_version_locked_by_review(app_id).nil?
+  end
+  UI.important("[store replace] #{locked_version} still locked after cancel")
+  false
+rescue StandardError => e
+  UI.important("[store replace] cancel failed (#{e.class}: #{e.message})")
+  false
+end
+
 platform :ios do
   desc "TestFlight upload (+ automatic App Store review submission when DEPLOY_MODE=store_submit)"
   lane :deploy do
@@ -118,6 +155,12 @@ platform :ios do
     puts "✅ TESTFLIGHT upload done!"
 
     locked_version = prepare_appstore ? find_version_locked_by_review(app_id) : nil
+    # Older version in review > cancel and replace it with the new version (higher version only; an unknown state is left alone)
+    is_replaceable = locked_version && locked_version != "unknown" && is_newer_version(ENV["APP_VERSION"], locked_version)
+    if SHOULD_REPLACE_VERSION_IN_REVIEW && is_replaceable && cancel_review_in_progress(app_id, locked_version)
+      UI.message("[store replace] replaced: review #{locked_version} -> #{ENV['APP_VERSION']}")
+      locked_version = nil
+    end
 
     # 2) Prepare the App Store version (+ automatic review submission for store_submit)
     if locked_version
