@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T03:45:50Z",
-    "currentVersion": "4.143.0",
+    "lastUpdated": "2026-12-17T04:00:54Z",
+    "currentVersion": "4.144.0",
     "projectType": "basic",
-    "totalReleases": 489,
+    "totalReleases": 490,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.144.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1585,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * A task linked to an issue is accepted only when the issue holds its proof\n\n* **Bug fixes**\n  * An issue is no longer called proven while its done-when lines are unchecked",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "A task linked to an issue is accepted only when the issue holds its proof"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "An issue is no longer called proven while its done-when lines are unchecked"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.143.0",
       "project_type": "basic",

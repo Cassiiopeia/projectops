@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.143.0  
-**Last updated:** 2026-12-17T03:45:50Z  
+**Current version:** 4.144.0  
+**Last updated:** 2026-12-17T04:00:54Z  
+
+---
+
+## [4.144.0] - 2026-12-17
+
+**PR:** #1585  
+
+**New features**
+- A task linked to an issue is accepted only when the issue holds its proof
+
+**Bug fixes**
+- An issue is no longer called proven while its done-when lines are unchecked
 
 ---
 
