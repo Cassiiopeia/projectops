@@ -107,6 +107,8 @@ def prepare(run: Path, sender_role: str, receiver_role: str, kind: Optional[str]
     is_held = bool(state) and state["state"] == lead_state.STATE_AWAITING_LEAD or (
         stops.is_stopped(run, task_id=task_id, agent_id=receiver.agent_id) and not is_to_lead)
     call = None if is_held else runtime.send_call(target, _with_header(message), **call_arguments)
+    if call and is_to_lead:
+        call = runtime.without_finish_notice(call)
     return {"call": call, "inbox_id": inbox_id, "is_held": is_held, "kind": kind, "task_id": task_id,
             "receiver_agent_id": receiver.agent_id, "runtime": runtime.name,
             "is_runtime_ref_used": bool(receiver.runtime_ref),

@@ -125,6 +125,11 @@ class PaseoRuntime:
                              f"Send to Paseo agent {agent_id}")
         return tool_call(SEND_TOOL_NAME, _on({"agentId": agent_id, "prompt": text}, machine_ref))
 
+    def without_finish_notice(self, call: dict) -> dict:
+        if call.get("tool") == SEND_TOOL_NAME:
+            call["input"] = {**call["input"], "notifyOnFinish": False}
+        return call
+
     def wake_command(self, agent_id: str, text: str) -> Optional[list]:
         cli = paseo_hosts.cli_path()
         return [cli, "send", agent_id, "--no-wait", "--behavior", "steer", "--prompt", text] if cli else None

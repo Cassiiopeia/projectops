@@ -91,6 +91,10 @@ class Runtime(Protocol):
     def send_call(self, agent_id: str, text: str, machine_ref: Optional[str] = None) -> dict:
         """Tool call that sends text to a running worker"""
 
+    def without_finish_notice(self, call: dict) -> dict:
+        """The send call of a worker to the lead: the worker must not be woken when the lead's turn ends"""
+        return call
+
     def wake_command(self, agent_id: str, text: str) -> Optional[list]:
         """Command line a plain process runs to message that agent (no tool calls there). None when it cannot reach it"""
 
