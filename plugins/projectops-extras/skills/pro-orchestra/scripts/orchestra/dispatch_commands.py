@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from . import accounts, assign, assign_choice, brief, ledger, reply_dispatch, roster, router, runtimes, seat, session_dispatch, usage
+from . import accounts, assign, assign_choice, brief, caller_identity, flows, group_commands, ledger, reply_dispatch, roster, router, runtimes, seat, session_dispatch, usage
 from .checkpoints import CHECKPOINTS_FOLDER_NAME
 from .defaults import LEAD_ROLE_NAME, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT
 from .projectops_paths import temp_dir
@@ -32,6 +32,18 @@ AGENT_ID_RANDOM_BYTES = 2
 
 # Command
 
+def _command_step(context: RunContext, task: dict) -> dict:
+    """A step with a command takes no worker: run it (again) as a job"""
+    record = flows.start(context.run, task["id"], group_commands.repo_folder(context),
+                         caller_identity.known_agent_id(context.run))
+    if isinstance(record, Refusal):
+        return refusal_answer(context, record)
+    return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "task_id": task["id"],
+            "job": record["id"], "log": record["log"],
+            "summary": context.texts.text("flow.step_started", task_id=task["id"], step=task["step"], job=record["id"]),
+            "next": "no worker is needed: you are woken when it fails or when the next step needs one"}
+
+
 def cmd_dispatch(args) -> dict:
     """Task > route > worker mode > gates > open idle tab, or runtime, profile and model > brief > the call to make
     The ledger keeps the reason
@@ -51,6 +63,8 @@ def cmd_dispatch(args) -> dict:
         refusal = router.kind_refusal(context.effective, task["kind"])
         if refusal:
             return refusal_answer(context, refusal)
+        if task.get("command"):
+            return _command_step(context, task)
         if task.get("machine") and not accounts.is_machine_allowed(context.effective, task["machine"]):
             return refusal_answer(context, Refusal("account_unknown_on_machine", {
                 "accounts": accounts.allowed(context.effective), "machine": task["machine"]}))

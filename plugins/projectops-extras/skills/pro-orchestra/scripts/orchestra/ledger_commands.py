@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import (accounts, caller_run, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review,
+from . import (accounts, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review,
                roster, runtimes, seat, verify_proof, watcher)
 from .leases import lease_end_text
 from .refusal import Refusal
@@ -30,16 +30,51 @@ FAIL_NEXT_STEPS = {
 def cmd_add(args) -> dict:
     """New task from flags: title, kind, scope paths, dependencies"""
     def execute(context: RunContext) -> dict:
+        flow = _flow_of(context, args)
+        if isinstance(flow, Refusal):
+            return refusal_answer(context, flow)
         outcome = group_commands.add_tasks(context, args)
         if isinstance(outcome, list):
             return _with_uncommitted_warning(context, args, _group_answer(context, outcome), outcome[0]["commit"])
         if not isinstance(outcome, Refusal) and reply_dispatch.is_reply_task(outcome):
             answer = _task_answer(context, outcome, "ledger.added", "orchestra_cli.py dispatch {task_id}")
             return _with_uncommitted_warning(context, args, answer, outcome["commit"])
+        if flow and not isinstance(outcome, Refusal):
+            return _flow_answer(context, outcome, flow)
         return _task_answer(context, outcome, "ledger.added",
                             "orchestra_cli.py claim {task_id} --role <role> --agent-id <id> --runtime <runtime>")
 
     return in_run(args, execute)
+
+
+def _flow_of(context: RunContext, args) -> Union[dict, Refusal, None]:
+    """The flow this task starts, checked before the task is added. None: a plain task"""
+    name = flows.chosen(context.effective, context.project_info.root, args.flow, args.kind)
+    if not name:
+        return None
+    if args.on or args.machine:
+        return Refusal("flow_here_only", {"flow": name}) if args.flow else None
+    issue = issue_proof.reference_of(args.issue, group_commands.repo_folder(context)) if args.issue else None
+    if isinstance(issue, Refusal):
+        return issue
+    steps = flows.plan(context.effective, name, issue)
+    if isinstance(steps, Refusal):
+        return steps
+    # The proof belongs to the last step: the first task is verified on its own work
+    args.issue = None
+    return {"name": name, "steps": steps, "issue": issue}
+
+
+def _flow_answer(context: RunContext, first: ledger.Task, flow: dict) -> dict:
+    added = flows.add(context.run, first, flow["steps"], flow["issue"], context.effective.get("kinds", {}))
+    if isinstance(added, Refusal):
+        return refusal_answer(context, added)
+    answer = _task_answer(context, first, "ledger.added", "orchestra_cli.py dispatch {task_id}; verify it and the "
+                          "command steps start by themselves")
+    answer["flow"] = {"name": flow["name"], "steps": [{"task_id": task["id"], "step": task["step"],
+                                                       "runs": "command" if task.get("command") else "worker"}
+                                                      for task in added]}
+    return answer
 
 
 def _with_uncommitted_warning(context: RunContext, args, answer: dict, commit: str) -> dict:
@@ -212,6 +247,12 @@ def cmd_verify(args) -> dict:
         outcome = ledger.verify(context.run, args.task_id, proof)
         _end_idle_agent_lease(context, outcome)
         answer = _task_answer(context, outcome, "ledger.verified", "orchestra_cli.py status")
+        if not isinstance(outcome, Refusal):
+            started = flows.start_ready(context.run, group_commands.repo_folder(context),
+                                        caller_identity.known_agent_id(context.run))
+            if started:
+                answer["started"] = started
+                answer["next"] = "nothing to wait for: you are woken when a step fails or needs a worker"
         if warnings and not isinstance(outcome, Refusal):
             answer["warnings"] = warnings
         return answer
@@ -304,6 +345,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     add.add_argument("--depends-on", action="append", help="task id that must be verified first, g1 (the group passed) "
                                                              "or g1:finished (every machine answered); repeat for several")
     group_commands.add_work_options(add)
+    add.add_argument("--flow", help="add the follow-up steps of a flow (deploy-first, hackathon, your own; none: a plain task)")
     add.set_defaults(handler=cmd_add, lead_only=seat.always)
 
     claim = commands_parser.add_parser("claim", parents=[common, run_option], help="take a task as a worker")

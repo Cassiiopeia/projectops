@@ -15,6 +15,9 @@ from .refusal import Refusal
 
 # Next step to offer for each refusal code
 REFUSAL_NEXT_STEPS = {
+    "unknown_flow": "use a flow from the list, or add yours to orchestra.flows in config.json",
+    "flow_needs_issue": "give --issue <number>, or --flow none for a plain task",
+    "flow_here_only": "drop --flow, or drop --machine / --on: flow steps run on this computer",
     "bad_issue": "orchestra_cli.py add ... --issue <URL or owner/repo#number>",
     "proof_missing": "post the result with its proof on the issue (a Result comment repeating the Done when lines), then verify again",
     "proof_unreadable": "check that the pro-github skill works (projectops_cli.py github issue-proof), then verify again",
