@@ -5,8 +5,10 @@ from pro_launch.runtime.device_backends.android_emulator import AndroidEmulatorB
 from pro_launch.runtime.device_backends.base import Capabilities, DeviceBackend, DeviceFacts
 from pro_launch.runtime.device_backends.ios_simulator import IosSimulatorBackend
 from pro_launch.runtime.device_backends.physical import PhysicalAndroidBackend
+from pro_launch.runtime.device_backends.physical_ios import PhysicalIosBackend
 
-BACKENDS: tuple[DeviceBackend, ...] = (IosSimulatorBackend(), AndroidEmulatorBackend(), PhysicalAndroidBackend())
+BACKENDS: tuple[DeviceBackend, ...] = (IosSimulatorBackend(), AndroidEmulatorBackend(), PhysicalAndroidBackend(),
+                                      PhysicalIosBackend())
 
 __all__ = ["BACKENDS", "Capabilities", "DeviceBackend", "DeviceFacts", "backend_named", "backends_for",
            "all_device_facts", "find_device", "raw_command_patterns"]

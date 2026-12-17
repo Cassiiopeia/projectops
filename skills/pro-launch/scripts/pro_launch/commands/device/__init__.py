@@ -11,6 +11,7 @@ from pro_launch.registry import Command
 from pro_launch.runtime.context import project_root
 from pro_launch.runtime.device_boot import WINDOW_MODES
 from pro_launch.runtime.device_gate import gate_device_use
+from pro_launch.runtime.iphone import devicectl
 from pro_launch.runtime.output import out
 
 # device <action> → handler
@@ -39,10 +40,18 @@ DEVICE_USE_BY_ACTION = {"list": "none", "bind": "none", "unbind": "none", "show"
 DEVICE_OPTION_DEFAULTS: dict = {}
 
 
+# Device actions that accept a physical iPhone
+PHONE_ACTIONS = ("acquire", "release", "records", "list", "show")
+
+
 def cmd_device(args) -> int:
     unused = unused_options(args.action, vars(args), DEVICE_OPTION_DEFAULTS)
     if unused:
         return out(unused_options_failure(args.action, unused))
+    if args.action not in PHONE_ACTIONS and devicectl.is_iphone(args.device):
+        return out({"ok": False, "code": "ios_physical_unsupported", "action": args.action, "device": args.device,
+                    "error": "a physical iPhone is only borrowed and returned",
+                    "next": "device acquire · device release · device records"})
     refusal = gate_device_use(DEVICE_USE_BY_ACTION[args.action], args.device, str(project_root(args)), args.yes)
     if refusal is not None:
         return refusal

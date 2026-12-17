@@ -96,7 +96,8 @@ def _memory_block(request: AcquireRequest, context: PoolContext) -> str | None:
 
 def _owner_phrase(lease: dict) -> str:
     purpose = f", {lease['purpose']}" if lease.get("purpose") else ""
-    return f"session {str(lease.get('session'))[:8]}{purpose}"
+    expired = " (past its end time, owner process still running)" if lease.get("is_expired") else ""
+    return f"session {str(lease.get('session'))[:8]}{purpose}{expired}"
 
 
 def _filter_matching(request: AcquireRequest, candidates: list[Candidate], working: _Working) -> Decision | None:
@@ -104,6 +105,8 @@ def _filter_matching(request: AcquireRequest, candidates: list[Candidate], worki
     for candidate in candidates:
         facts = candidate.facts
         if facts.platform != request.platform:
+            continue
+        if candidate.capabilities.is_explicit_only and request.device not in (facts.key, facts.instance):
             continue
         if request.device:
             if request.device in (facts.key, facts.instance):

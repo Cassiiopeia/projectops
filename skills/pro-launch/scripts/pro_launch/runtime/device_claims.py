@@ -19,6 +19,8 @@ from pro_launch.runtime.session_identity import ANONYMOUS_SESSION, session_ident
 CLAIM_IDLE_EXPIRY_SECONDS = 30 * 60
 # Name-only device selectors — cannot tell who holds them, so not recorded
 UNNAMED_DEVICE_IDS = ("booted",)
+# Leases of this backend outlive the idle limit while their owner process lives
+PHONE_LOCK_BACKEND = "physical_ios"
 
 # In-process cache: running id > ledger key · this process's agent host
 _KEY_BY_INSTANCE: dict[str, str] = {}
@@ -74,10 +76,18 @@ class _HostProbe:
 
 def is_lease_live(lease: dict, now: float | None = None, probe: _HostProbe | None = None) -> bool:
     """False if the host is dead, otherwise True only when the last use is within the idle limit."""
-    if (probe or _HostProbe()).is_alive(lease.get("host")) is False:
+    is_alive = (probe or _HostProbe()).is_alive(lease.get("host"))
+    if is_alive is False:
         return False
+    # A borrowed iPhone is never taken from a living owner, even past its end time (the refusal reports it)
+    if is_alive and lease.get("backend") == PHONE_LOCK_BACKEND:
+        return True
+    return not is_lease_expired(lease, now)
+
+
+def is_lease_expired(lease: dict, now: float | None = None) -> bool:
     last_used = lease.get("last_used") or lease.get("acquired_at") or 0
-    return ((now or time.time()) - float(last_used)) < lease_idle_seconds()
+    return ((now or time.time()) - float(last_used)) >= lease_idle_seconds()
 
 
 def is_own_lease(lease: dict) -> bool:
@@ -97,9 +107,12 @@ def _is_recordable(dev_id: str | None) -> bool:
 def lease_view(key: str, lease: dict, entry: dict, now: float, probe: _HostProbe) -> dict:
     """Ownership summary for responses (settings record only lists that session's keys)."""
     return {"device": lease.get("instance") or key, "key": key, "lease_id": lease.get("lease_id"),
-            "session": lease.get("session"), "project_root": lease.get("project_root"),
+            "session": lease.get("session"), "backend": lease.get("backend"),
+            "project_root": lease.get("project_root"),
             "purpose": lease.get("purpose"), "claimed_at": lease.get("acquired_at"),
             "last_used": lease.get("last_used"),
+            "ends_at": float(lease.get("last_used") or now) + lease_idle_seconds(),
+            "is_expired": is_lease_expired(lease, now),
             "idle_seconds": round(now - float(lease.get("last_used") or now)),
             "is_live": is_lease_live(lease, now, probe), "host_alive": probe.is_alive(lease.get("host")),
             "is_booted_by_lease": bool(lease.get("is_booted_by_lease")),
@@ -150,9 +163,10 @@ def check_device_owner(dev_id: str | None) -> dict | None:
             continue
         view = lease_view(key, lease, entry, now, probe)
         purpose = f", {view['purpose']}" if view["purpose"] else ""
+        expired = ", past its end time but its owner process is still running" if view["is_expired"] else ""
         return {"code": "device_owned_by_other", **view,
                 "message": (f"device is used by another session ({view['session']}, {view['project_root']}{purpose}) "
-                            f"(last used {view['idle_seconds']}s ago)"),
+                            f"(last used {view['idle_seconds']}s ago{expired})"),
                 "next": "this may overwrite that session's work — ask the user or use another device (device list shows the owner)"}
     return None
 

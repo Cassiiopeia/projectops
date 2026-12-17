@@ -37,6 +37,8 @@ class Capabilities:
     can_clone_keep_marks: bool = False
     can_readonly_instance: bool = False
     is_physical: bool = False
+    # Borrowed only when named with --device, never picked by conditions
+    is_explicit_only: bool = False
 
 
 @dataclass(frozen=True)

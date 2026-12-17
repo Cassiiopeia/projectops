@@ -65,7 +65,7 @@ def build_candidates(platform: str) -> list[Candidate]:
                 if device_claims.is_own_lease(lease):
                     own.append(lease)
                 elif device_claims.is_lease_live(lease, now, probe):
-                    live_other.append(lease)
+                    live_other.append({**lease, "is_expired": device_claims.is_lease_expired(lease, now)})
                 else:
                     dead_other.append(lease)
             last_used = max((lease.get("last_used") or 0 for lease in entry["leases"]), default=None)

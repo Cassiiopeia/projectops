@@ -16,6 +16,7 @@ from pro_launch.runtime.device_backends.base import default_device_name
 from pro_launch.runtime.device_boot import resolve_window
 from pro_launch.runtime.device_pool import AcquireRequest, Candidate, decide
 from pro_launch.runtime.host_resources import MEMORY_RISK_NEXT
+from pro_launch.runtime.iphone import devicectl, guards, watched
 from pro_launch.runtime.output import out
 from pro_launch.runtime.session_identity import session_identity
 
@@ -81,7 +82,8 @@ def _take(decision, candidate: Candidate, request: AcquireRequest, args) -> tupl
         instance, is_booted_now = booted["instance"], not booted.get("already_booted")
     claimed = device_claims.claim_device(instance or candidate.facts.key, str(project_root(args)),
                                          purpose=request.purpose, is_booted_by_lease=is_booted_now,
-                                         backend=backend.name, is_free_required=request.device is None)
+                                         backend=backend.name,
+                                         is_free_required=request.device is None or backend.capabilities.is_explicit_only)
     if claimed is None:
         return None, None
     if is_booted_now:
@@ -162,6 +164,10 @@ def _acquire_attempts(request: AcquireRequest, args, wait_seconds: float) -> dic
             facts = taken["candidate"].facts
             dev_id = taken["instance"] or facts.key
             storage_fields = _android_storage_fields(facts.platform, dev_id)
+            if facts.backend == guards.BACKEND_NAME:
+                # Builds a crashed or interrupted borrow left behind
+                storage_fields["leftover_apps"] = guards.remove_apps(dev_id, is_mine=False)
+                watched.screen_reader()   # built now, so the first dialog check is not slowed
             return {**base, **storage_fields, "action": "acquire", "platform": facts.platform, "device": dev_id, "key": facts.key,
                     "name": facts.name, "lease_id": taken["lease"]["lease_id"], "booted": taken["booted"],
                     "created": decision.verdict == "create", "unrestored_settings": taken["unrestored_settings"],
@@ -215,6 +221,8 @@ def run_acquire(args) -> int:
                              needs=tuple(getattr(args, "need", None) or ()),
                              is_fresh_required=bool(getattr(args, "fresh", False)),
                              is_memory_risk_user_approved=bool(getattr(args, "user_approved", False)))
+    if request.device and devicectl.is_iphone(request.device) and (locked := guards.external_lock(request.device)):
+        return out(locked)
     count = max(1, min(int(getattr(args, "count", 1) or 1), ACQUIRE_COUNT_MAXIMUM))
     if count == 1:
         return out(acquire_once(request, args))
