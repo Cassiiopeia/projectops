@@ -1,6 +1,6 @@
 {
   "_about": "Hangul non-comment lines per file (#769). Numbers may only go down. Regenerate lowered numbers: python3 scripts/tests/test_korean_line_budget.py --update",
-  "total": 1057,
+  "total": 984,
   "files": {
     ".github/config/breaking-changes.json": 1,
     ".github/config/issue-labels.yml": 9,
@@ -111,8 +111,8 @@
     "skills/pro-launch/references/web.md": 2,
     "skills/pro-launch/scripts/desktop_backends/macos_nodes.py": 3,
     "skills/pro-launch/scripts/harness_store.py": 1,
-    "skills/pro-launch/scripts/pro_launch/runtime/iphone/watched.py": 1,
     "skills/pro-launch/scripts/pro_launch/commands/desktop/actions/doctor.py": 1,
+    "skills/pro-launch/scripts/pro_launch/runtime/iphone/watched.py": 1,
     "skills/pro-launch/scripts/pro_launch/runtime/mutating.py": 2,
     "skills/pro-oss-consult/SKILL.md": 3,
     "skills/pro-oss-consult/references/remediation.md": 1,
@@ -140,7 +140,7 @@
     "skills/references/output-schemas.md": 1,
     "skills/references/personas.md": 1,
     "skills/references/sensitive-info.md": 2,
-    "src/cli/help.js": 80,
+    "src/cli/help.js": 1,
     "src/core/copy/readme.js": 2,
     "src/core/label-style.js": 9,
     "src/core/migrations/rules/settings-extractors.js": 2,
