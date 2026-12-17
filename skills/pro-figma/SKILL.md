@@ -87,44 +87,9 @@ There is no guarantee that a link's node-id (`238-1846` → `238:1846`) is a scr
 
 **The design comes first and is the reference.** The developer builds what the designer drew; this skill never edits Figma.
 
-**When a Figma token is saved, start every link with `screens`** (link `node-id=238-1846` → `--node 238:1846`; omit for the whole file).
-People link at different levels, so read `link_kind` and follow `next`:
-`file` · `page` · `section` → show the groups and screen names and let the user pick · `screen` → fetch it now, do not ask · `element` (a part inside a screen) → fetch that part; ask for the screen link only if the user meant the whole screen.
 
-```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py screens --file-key {fileKey} --node {node id}
-```
+**Start every link with `screens`** when a Figma token is saved (link `node-id=238-1846` → `--node 238:1846`) and follow `link_kind` and `next`; then `fetch` the chosen screen (REST, no MCP needed), or `ingest` the MCP result file without retyping it; `check-fresh` before building and again before comparing (`design_changed` → fetch again and recount). **Never paste, read or print a token yourself, and never ask for one in the chat**; on `figma_token_missing` or `figma_token_rejected` ask the user which `options` to take. **Read `references/design-access.md` before the first of these calls.**
 
-**Then fetch the chosen screen with `fetch`.** It calls the Figma REST API directly, so the Figma MCP is not needed:
-
-```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py fetch --file-key {fileKey} --node {node id} --dump-dir {dump path} --design-dir {design path} --scale {device scale}
-```
-
-It saves the dump and its meta like `ingest`, and with `--design-dir` also the design export PNG for `diff`. Use the returned `path` for `coverage`.
-`figma_token_missing` → ask the user as below.
-
-**Without a token, save the MCP result with `ingest`, not by retyping it.** When the harness saved the `get_figma_data` result to a file, pass that file:
-
-```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py ingest --source {saved result file} --file-key {fileKey} --node {node id} --dump-dir {dump path from get-output-path}
-```
-
-It writes the dump and `<dump>.meta.json` (file key, node id, `lastModified`, `version`). Use the returned `path` for `coverage` and `next` as is.
-It knows JSON, text-block wrappers and YAML. Anything else comes back as `unknown_wrapper`; do not retype the dump, tell the user.
-
-**Check that the design has not changed** before you start building and again before comparing (Phase 4):
-
-```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py check-fresh --dump {dump file}
-```
-
-`verdict: design_changed` → `fetch` (or fetch and `ingest`) again, then recount. A dump saved by `fetch` is checked per screen:
-when only other screens changed, the verdict is `fresh` with `file_changed: true`.
-To see what an earlier design looked like, `fetch --version {id}` (ids from the file's version history) saves it in its own folder. `unknown` → say so in the report; do not call the design current.
-If it returns `figma_token_missing` (or `figma_token_rejected`), **ask the user** which of the returned `options` to take:
-register a token (`token --prompt` in their own terminal, or put it in an environment variable and use `--from-env NAME`), skip the check, or have them confirm the design is unchanged.
-Never paste, read or print a token yourself, and never ask for one in the chat. The token is stored once in the same place `pro-launch cred` uses (`provider: figma`).
 
 **Phase 1: classify everything.**
 
@@ -174,17 +139,8 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py diff --render {app render
   --mask-top {status bar height} --mask-bottom {home indicator height}
 ```
 
-**Screens that show data** (lists, names, photos): the design holds sample values.
-First put **the design's own texts and images into the mock data**, so everything can be compared exactly.
-Only what mock data cannot reproduce (photos from the API, real text lengths) is left out with
-`--mask-data text,image --dump {dump} --node {screen node id}`. A designer's gray photo placeholder is a plain fill, so name it: `--mask-node {id}` (repeatable, `diff` and `conform`). Everything else (layout, colors, shapes, spacing) must still match.
-The response lists every box left out (`data_excluded`). Check text styles by value with `coverage`, and check long data separately (wrapping, ellipsis).
-Static screens (terms, onboarding) get no mask.
-A low percentage is not a pass: open every blob, and add `--solids` (flat color areas on one side only) and `--rows` (text rows paired by height).
-Also check the other direction (on screen but not in the design) and layers the dump lists but the export does not show (`references/comparing.md`).
 
-If there are several blobs, **start with `shift_probe`**. If `looks_shifted: true`, one container has shifted. Blobs where text sits are usually harmless;
-blobs on shapes, spacing or backgrounds are real mistakes. If the design's corners are transparent, pass `--bg RRGGBB`.
+**Screens that show data:** put the design's own texts and images into the mock data first; leave out only what mock data cannot reproduce (`--mask-data text,image --dump {dump} --node {screen node id}`, `--mask-node {id}` for a gray placeholder). A low percentage is not a pass: open every blob. Details, `--solids`, `--rows`, `shift_probe`, `--bg`: `references/pixel-compare.md`.
 
 **Phase 6: check components separately at 3x.** Shadows, glows and 1px borders vanish on a full screen at 1x. The pro-launch browser
 is fixed at 1x, so for 3x run temporary render code with `render run` (`references/rendering.md`).
@@ -192,38 +148,18 @@ is fixed at 1x, so for 3x run temporary render code with `render run` (`referenc
 **Phase 7: report.** **Omissions and approximations go at the top**, then property comparison, and pixel comparison last. Write values so they can be recounted (coordinates · size · mean difference),
 and record the node id you compared against. Format and pitfall table: `references/comparing.md`.
 
-## Failure code → next action
 
-| code | Next action |
-|---|---|
-| `dump_not_found` · `dump_unreadable` | Save the dump to a file again (JSON or YAML). Do not paste the MCP response in directly |
-| `source_not_found` · `source_unreadable` | Check the path of the file the harness saved the `get_figma_data` result to |
-| `unknown_wrapper` | `ingest` does not recognise the file shape and will not guess. Tell the user; do not retype the dump |
-| `meta_not_found` | The dump was not saved with `ingest`. Run `ingest` on the result file first |
-| `figma_token_missing` · `figma_token_rejected` | Ask the user which `options` to take (see Phase 0). Do not read or print the token |
-| `figma_file_not_found` | The file key is wrong, or the token's account cannot open the file |
-| `export_failed` | `fetch` saved the dump but not the design PNG. Retry, or export the node another way |
-| `no_tty` · `env_empty` | `token --prompt` needs the user's own terminal; or the named environment variable is empty |
-| `node_not_found` | `--node` is not in the dump. Pick the screen node again from the `depth: 2` list, or fetch that node |
-| `no_style_found` | Zero style items. Check that the node id is right and that the dump includes styles (fetched without `depth`). Passing with zero items means no comparison was done |
-| `render_not_found` · `image_not_found` · `image_unreadable` | Check the render and design PNG paths. If they were shrunk to WebP, capture again with `--keep-format` |
-| `imaging_missing` | The image library (Pillow) is missing. Suggest installing it to the user |
-| `unknown_check` | `--check` accepts only `corners` · `fills` · `shadows` |
-| `dir_not_found` (svg-check) | Pass the folder the assets were downloaded to |
-| `bad_mask_data` · `dump_required` | `--mask-data` takes `text`, `image` or both, and needs `--dump` and `--node` |
-| `bad_bg` · `bad_mask` | `--bg` must be `auto` or `RRGGBB` · `--mask-top`+`--mask-bottom` must be 0 or more and less than the design height |
-| `conformance_failed` | There are items at or above `--fail-on`. Fix the listed items, or record a reason for approximating or omitting them |
-| `dir_not_found` | `store-check --dir` does not exist. Export the images into `{store}/{locale}/{slot}/` first (`references/store-assets.md`) |
-| `run_dir_invalid` · `scenes_not_found` · `scenes_unreadable` · `scenes_invalid` | `store-compose`: `--run-dir` must be the `run_dir` from `get-output-path`; write `scenes.json` at `<run_dir>/store/` (`references/store-assets.md` §Composer) |
-| `not_ready` · `dir_outside_output_root` · `checklist_unreadable` · `item_not_found` | `store-upload-*`: pass `store-check` first; keep images inside the output root; use the checklist path and keys from `store-upload-plan` |
-| `pages_not_found` · `pages_unreadable` · `pages_invalid` | `store-pages`: write `pages.json` at `<run_dir>/store/` (`references/store-assets.md` §Landing pages) |
-| `mkdir_failed` | Could not create the output location. Check permissions and `--root` |
-| `bad_args` | Check the subcommand and required arguments (`--dump` · `--render` · `--design` · `--title`) |
+## Failures
+
+On a `code` you do not know, or `ok: false`: `references/failure-codes.md` has the next action per code (token, dump, ingest, render, store-* codes).
 
 ## Shared references
 
 | Document | Read when |
 |---|---|
+| `references/design-access.md` | Phase 0: link kinds, `fetch`, `ingest`, `check-fresh`, saving a token |
+| `references/pixel-compare.md` | Phase 5: `diff` masks, data screens, blobs |
+| `references/failure-codes.md` | Any `ok: false` or unknown `code` |
 | `../references/common-rules.md` | Always, at start: absolute rules, confirmation gates, issue state, push |
 | `../references/agent-conduct.md` | When a tool is missing or you are about to say it cannot be done |
 | `../references/sensitive-info.md` | Right before saving an artifact or posting to GitHub: masking table, self-review |
