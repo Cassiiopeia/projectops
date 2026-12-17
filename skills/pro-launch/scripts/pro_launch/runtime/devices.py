@@ -12,6 +12,7 @@ from common.state import launch_file
 
 from pro_launch.runtime.context import state_home
 from pro_launch.runtime.host_resources import critical_pressure_failure
+from pro_launch.runtime.iphone import devicectl
 from pro_launch.runtime.output import out, set_area
 
 
@@ -177,7 +178,8 @@ def pick_device(want: str | None) -> tuple[str | None, str | None, dict]:
     if cand in dev["android"]:
         set_area("android")
         return "android", cand, dev
-    if cand in udids or cand == "booted":
+    # A physical iPhone is used only when named, so plugging one in never changes the default device
+    if cand in udids or cand == "booted" or devicectl.is_iphone(cand):
         set_area("ios")
         return "ios", cand, dev
     return None, cand, dev

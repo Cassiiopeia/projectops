@@ -428,3 +428,24 @@ Biometrics can be substituted from the simulator menu: `Features → Face ID →
 
 > **The build passes even when only one layer is right.** Even if the log says "applied", the feature may actually be off
 > — install it and check that the feature really appears on screen.
+
+## Physical iPhone
+
+Borrow first (rules in [`devices.md`](devices.md#a-physical-iphone)). Only these actions exist; there is no tap, type,
+swipe or screen tree, so a person does the touching.
+
+```bash
+{PYTHON} {SCRIPTS}/launch_cli.py app install  --device "$DEV" --path build/ios/ipa/App.ipa     # or a device .app
+{PYTHON} {SCRIPTS}/launch_cli.py app launch   --device "$DEV" --pkg "$PKG" [--console-seconds 60]   # console output to a file
+{PYTHON} {SCRIPTS}/launch_cli.py app shot     --device "$DEV"
+{PYTHON} {SCRIPTS}/launch_cli.py app pull     --device "$DEV" --pkg "$PKG" --source Documents/app.log
+{PYTHON} {SCRIPTS}/launch_cli.py app pull     --device "$DEV" --pkg "$PKG" --domain crashlogs  # this app's reports only
+{PYTHON} {SCRIPTS}/launch_cli.py app terminate|relaunch --device "$DEV" --pkg "$PKG"
+```
+
+- **A real phone shows private content** (notifications, names). Captures, logs and pulled files stay on this computer.
+  Before one goes to an issue, a PR or chat: open it, then crop or cover what is private (`launch_cli.py redact`, or
+  `mask` for a region). Never upload a phone capture as it is.
+- Install, launch and copy are watched: the lock state and system dialogs are checked while they run, and a step with no
+  answer is stopped within two minutes (`phone_needs_person` · `phone_locked` · `phone_step_stuck`). Dialogs are found by
+  reading a screenshot on this Mac, so only dialogs with common button words are named.
