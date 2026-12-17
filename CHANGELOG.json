@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T04:00:54Z",
-    "currentVersion": "4.144.0",
+    "lastUpdated": "2026-12-17T04:17:33Z",
+    "currentVersion": "4.144.1",
     "projectType": "basic",
-    "totalReleases": 490,
+    "totalReleases": 491,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.144.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1587,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A worker can record the folder it works in",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A worker can record the folder it works in"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.144.0",
       "project_type": "basic",

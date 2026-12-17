@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.144.0  
-**Last updated:** 2026-12-17T04:00:54Z  
+**Current version:** 4.144.1  
+**Last updated:** 2026-12-17T04:17:33Z  
+
+---
+
+## [4.144.1] - 2026-12-17
+
+**PR:** #1587  
+
+**Bug fixes**
+- A worker can record the folder it works in
 
 ---
 
