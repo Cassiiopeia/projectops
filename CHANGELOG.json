@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T12:45:32Z",
-    "currentVersion": "4.149.1",
+    "lastUpdated": "2026-12-17T13:27:44Z",
+    "currentVersion": "4.149.2",
     "projectType": "basic",
-    "totalReleases": 501,
+    "totalReleases": 502,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.149.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1627,
+      "raw_summary": "## Summary by CodeRabbit\n\n* **Bug Fixes**\n  * pro-orchestra --brief output keeps the names in lists",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "pro-orchestra --brief output keeps the names in lists"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.149.1",
       "project_type": "basic",

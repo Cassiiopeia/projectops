@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.149.1  
-**Last updated:** 2026-12-17T12:45:32Z  
+**Current version:** 4.149.2  
+**Last updated:** 2026-12-17T13:27:44Z  
+
+---
+
+## [4.149.2] - 2026-12-17
+
+**PR:** #1627  
+
+**Bug Fixes**
+- pro-orchestra --brief output keeps the names in lists
 
 ---
 
