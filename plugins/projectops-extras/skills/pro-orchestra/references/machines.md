@@ -108,7 +108,10 @@ is and reap again when it is back. A worker that waits for a permission is waiti
   way). On a computer that several people are signed in to, connect from the app instead and use the `pick` step.
 - Workers there follow `workers.permissions` like local ones: with the default `bypass` they start in the agent's never-asking mode, with
   `runtime-default` in the reviewed automatic mode `auto`. A mode named for the machine (`--mode`) wins. The brief carries the same safety rules.
-- usage-guard reads only this computer's accounts. Say that the quota on the other machine is not known.
+- usage-guard reads only this computer's accounts. Say that the quota on the other machine is not known. Its hook does
+  not judge a call for another computer by the limits here; it says so once per session and machine.
+- A run limited with `--accounts` gives work to a machine only when the list names it: `accounts --set <aliases>,<machine>`
+  (only the user decides).
 
 ## Codes
 

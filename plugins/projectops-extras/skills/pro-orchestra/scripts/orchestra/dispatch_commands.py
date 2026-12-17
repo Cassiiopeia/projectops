@@ -49,8 +49,9 @@ def cmd_dispatch(args) -> dict:
         refusal = router.kind_refusal(context.effective, task["kind"])
         if refusal:
             return refusal_answer(context, refusal)
-        if task.get("machine") and accounts.allowed(context.effective):
-            return refusal_answer(context, Refusal("account_unknown_on_machine", {"accounts": accounts.allowed(context.effective)}))
+        if task.get("machine") and not accounts.is_machine_allowed(context.effective, task["machine"]):
+            return refusal_answer(context, Refusal("account_unknown_on_machine", {
+                "accounts": accounts.allowed(context.effective), "machine": task["machine"]}))
         if task.get("machine"):
             gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"], is_on_other_machine=True)
             if gate_reasons:

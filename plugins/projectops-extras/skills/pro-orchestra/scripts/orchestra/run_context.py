@@ -47,8 +47,8 @@ REFUSAL_NEXT_STEPS = {
                            "that (orchestra_cli.py accounts --set)",
     "accounts_exhausted": "stop and ask the user (decide add): no account this run may use can take the work now; wait for a "
                           "reset, or they change the list (orchestra_cli.py accounts --set)",
-    "account_unknown_on_machine": "this run is limited to accounts and the account on another machine cannot be read: do the "
-                                  "task here, or ask the user",
+    "account_unknown_on_machine": "do the task here, or ask the user to allow that machine by name: orchestra_cli.py accounts "
+                                  "--set <the current list>,<details.machine>",
     "bad_points": "one point per line, each with its own number: '1: what to change'",
     "not_returnable": "return takes a reported task or a design; orchestra_cli.py status",
     "return_unsupported": "a worker on another machine cannot be sent back: fail the task and dispatch it again with the points in the reason",
