@@ -17,7 +17,7 @@ from .refusal import Refusal
 GITHUB_CLI_PATH_ENV = "PRO_ORCHESTRA_GITHUB_CLI"
 # Seconds one issue-proof call may take (issue, comments and version.yml over the network)
 GITHUB_CLI_TIMEOUT_SECONDS = 60
-# issue URL, owner/repo#12, or 12 / #12 of the origin repository
+# Accepted forms: issue URL, owner/repo and number, or a bare number of the origin repository
 _URL_PATTERN = re.compile(r"^https://github\.com/([\w.-]+)/([\w.-]+)/issues/(\d+)/?$")
 _FULL_PATTERN = re.compile(r"^([\w.-]+)/([\w.-]+)#(\d+)$")
 _NUMBER_PATTERN = re.compile(r"^#?(\d+)$")
