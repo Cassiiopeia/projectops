@@ -41,6 +41,7 @@ class MachineTarget:
 class Runtime(Protocol):
     """name: id used by --runtime
     is_separate_session: the worker outlives the lead's turn (own agent session)
+    ends_children_with_session = False
     is_agent_id_assigned_by_dispatch: dispatch gives the worker its orchestra id (it cannot read one of its own before the call returns)
     is_agent_id_runtime_ref: the orchestra id is also the id the runtime's send, status and stop calls take
     caller_agent_id_env: environment variable holding a session's own agent id in this runtime (None: it has none)

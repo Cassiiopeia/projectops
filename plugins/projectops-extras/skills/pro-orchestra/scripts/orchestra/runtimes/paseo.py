@@ -58,6 +58,8 @@ REMOTE_STOP_TEXT = ("Stop the current task now. Delete the temporary folder you 
 class PaseoRuntime:
     name = "paseo"
     is_separate_session = True
+    # Ending a session (stop + archive) also ends its sub-agents and background commands
+    ends_children_with_session = True
     is_agent_id_assigned_by_dispatch = False
     is_agent_id_runtime_ref = True
     caller_agent_id_env = AGENT_ID_ENV

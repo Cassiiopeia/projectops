@@ -170,9 +170,13 @@ def _stop_call(context: RunContext, taken: succession.Takeover, reason: Optional
     runtime = runtimes.get(previous.runtime) if previous.runtime else None
     if runtime is None or not runtime.is_separate_session:
         return None
+    ref = previous.runtime_ref or previous.agent_id
+    # A send brings a closed session back; one that is not running needs no stop (its orders are refused anyway)
+    if (runtime.live_states() or {}).get(ref) is False:
+        return None
     text = context.texts.text("succession.stop_message", run_id=context.run_id,
                               agent_id=taken.lead.agent_id, reason=reason or "-")
-    return runtime.send_call(previous.runtime_ref or previous.agent_id, text)
+    return runtime.send_call(ref, text)
 
 
 # lead note and inbox
