@@ -13,10 +13,6 @@ from .catalog import Location
 from .processes import ProcessSnapshot
 
 # Cache folder names inside a browser profile that can be deleted while keeping logins
-BROWSER_CACHE_NAMES = frozenset({
-    "Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache",
-    "GraphiteDawnCache", "ShaderCache", "component_crx_cache", "CacheStorage", "ScriptCache",
-})
 BROWSER_PROFILE_MARKERS = ("browser-profiles", ".browser-profile")
 
 
@@ -51,33 +47,6 @@ def aged_candidates(location: Location, older_than_days: float, snapshot: Proces
         candidates.append({"path": str(child), "age_days": age, "size_gb": sizes.to_gigabytes(byte_count),
                            "size_bytes": byte_count or 0, "is_partial_size": is_partial, "skip_reason": skip_reason})
     return sorted(candidates, key=lambda item: -item["size_bytes"])
-
-
-def browser_candidates(location: Location, snapshot: ProcessSnapshot) -> list[dict]:
-    candidates = []
-    for folder, child_folders, _ in os.walk(location.path):
-        cache_names = [name for name in child_folders if name in BROWSER_CACHE_NAMES]
-        child_folders[:] = [name for name in child_folders if name not in BROWSER_CACHE_NAMES]
-        for name in cache_names:
-            cache = Path(folder) / name
-            profile = _profile_root(cache)
-            users = snapshot.users_of(profile) if profile else None
-            byte_count, is_partial = sizes.folder_bytes(cache)
-            candidates.append({"path": str(cache), "profile": str(profile) if profile else None,
-                               "size_gb": sizes.to_gigabytes(byte_count), "size_bytes": byte_count or 0,
-                               "is_partial_size": is_partial,
-                               "skip_reason": "browser_running" if users else ("unknown_profile" if profile is None else None)})
-    return sorted(candidates, key=lambda item: -item["size_bytes"])
-
-
-def _profile_root(cache: Path) -> Path | None:
-    # browser-profiles/<profile>/... or .../.browser-profile/...
-    for ancestor in cache.parents:
-        if ancestor.name == ".browser-profile":
-            return ancestor
-        if ancestor.parent.name == "browser-profiles":
-            return ancestor
-    return None
 
 
 def _numeric_version(name: str) -> tuple[int, ...] | None:
