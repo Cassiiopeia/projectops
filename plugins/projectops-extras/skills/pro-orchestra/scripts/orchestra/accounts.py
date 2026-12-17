@@ -3,23 +3,15 @@ Set by init --accounts or the accounts command; it narrows workers.accounts_allo
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Optional, Union
 
-from . import store, usage
+from . import runtimes, store, usage
 from .refusal import Refusal
 
 RUN_KEY = "accounts"
 # Stands in the list when the run and the config share no account: nothing matches it
 NONE_LEFT = "(none)"
-# provider > (environment variables that show this process runs in it, variable naming its folder, default folder)
-SESSION_SIGNS = {
-    "claude": (("CLAUDECODE", "CLAUDE_CODE_SESSION_ID"), "CLAUDE_CONFIG_DIR", ".claude"),
-    "codex": (("CODEX_SESSION_ID", "CODEX_THREAD_ID"), "CODEX_HOME", ".codex"),
-}
-
-
 def of_run(run: Path) -> list:
     names = store.read_json(Path(run) / store.RUN_FILE_NAME, {}).get(RUN_KEY)
     return [name for name in names if isinstance(name, str)] if isinstance(names, list) else []
@@ -73,12 +65,10 @@ def resolve_names(names: list) -> Union[list, Refusal]:
 
 def own() -> Optional[str]:
     """The account this process really runs on, from its environment; None when that cannot be told"""
-    for provider, (signs, folder_variable, default_folder) in SESSION_SIGNS.items():
-        if not any(os.environ.get(name) for name in signs):
-            continue
-        folder = os.environ.get(folder_variable) or str(Path.home() / default_folder)
-        try:
-            return usage.run_usage_cli(["profiles", "current", "--provider", provider, "--folder", folder]).get("alias")
-        except usage.UsageGuardError:
-            return None
-    return None
+    session = runtimes.session_account()
+    if session is None:
+        return None
+    try:
+        return usage.run_usage_cli(["profiles", "current", "--provider", session[0], "--folder", session[1]]).get("alias")
+    except usage.UsageGuardError:
+        return None

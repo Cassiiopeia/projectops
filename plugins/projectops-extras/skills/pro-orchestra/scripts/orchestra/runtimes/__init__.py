@@ -1,6 +1,7 @@
 """Runtime registry: runtime name > adapter (one module per runtime, same Runtime contract)
 A new runtime is one adapter module plus one entry in _REGISTERED; nothing outside this folder names a runtime
 """
+from .account_signs import session_account
 from __future__ import annotations
 
 import copy
