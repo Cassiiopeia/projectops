@@ -112,9 +112,9 @@ def when_reaper_acts(args, run: Path) -> bool:
 
 
 def unless_own_child(args, run: Path) -> bool:
-    """A worker registers its own sub-agents and jobs"""
+    """A worker registers its own sub-agents and jobs, and records itself (its worktree) without taking a role"""
     caller_ids = _caller_ids()
-    if args.parent in caller_ids:
+    if args.parent in caller_ids or (args.id in caller_ids and not args.role):
         return False
     parent = roster.agent_by_id(run, args.parent)
     return parent is None or parent.session_id not in caller_ids
