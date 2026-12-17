@@ -25,7 +25,7 @@ On top of the 8 principles, REVIEW mode also checks the 4 items below.
 |---|------|-----------|-------------|
 | a | Lean prompt | Are there decorative sentences or duplicate MUSTs that could go without changing results? | Delete |
 | b | Explain the why | Do "do not" rules come with a reason? | Attach one line `(reason: ~)` |
-| c | Progressive disclosure | SKILL.md ≤ 500 lines? If over, is it split into references/? | Split |
+| c | Size | `SKILL.md` ≤ 5,000 tokens (target 2,500) and ≤ 500 lines, safety rules first, one "read X if Y" line per reference? Limits and proof: `size_rule.md` | Move rare branches to references/ |
 | d | Bundle repeated work | Is repeated logic moved into scripts/? | Extract into a script |
 
 ## If even one item FAILs
