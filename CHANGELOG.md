@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.146.0  
-**Last updated:** 2026-12-17T10:35:36Z  
+**Current version:** 4.147.0  
+**Last updated:** 2026-12-17T10:58:45Z  
+
+---
+
+## [4.147.0] - 2026-12-17
+
+**PR:** #1598  
+
+**New Features**
+- pro-launch drives a physical iPhone: install, launch, logs, screenshots and files for your own QA builds (macOS)
+- A borrowed iPhone serves one session at a time, and apps already on it are never overwritten
+
+**Improvements**
+- pro-changelog-deploy loads less text; rare cases moved to references
 
 ---
 

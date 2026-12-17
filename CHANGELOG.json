@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T10:35:36Z",
-    "currentVersion": "4.146.0",
+    "lastUpdated": "2026-12-17T10:58:45Z",
+    "currentVersion": "4.147.0",
     "projectType": "basic",
-    "totalReleases": 496,
+    "totalReleases": 497,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.147.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1598,
+      "raw_summary": "## Summary by CodeRabbit\n\n## What's New\n\n* **New Features**\n  * pro-launch drives a physical iPhone: install, launch, logs, screenshots and files for your own QA builds (macOS)\n  * A borrowed iPhone serves one session at a time, and apps already on it are never overwritten\n\n* **Improvements**\n  * pro-changelog-deploy loads less text; rare cases moved to references",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New Features",
+          "items": [
+            "pro-launch drives a physical iPhone: install, launch, logs, screenshots and files for your own QA builds (macOS)",
+            "A borrowed iPhone serves one session at a time, and apps already on it are never overwritten"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "pro-changelog-deploy loads less text; rare cases moved to references"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.146.0",
       "project_type": "basic",
