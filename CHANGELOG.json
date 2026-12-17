@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T10:18:06Z",
-    "currentVersion": "4.145.2",
+    "lastUpdated": "2026-12-17T10:35:36Z",
+    "currentVersion": "4.146.0",
     "projectType": "basic",
-    "totalReleases": 495,
+    "totalReleases": 496,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.146.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1597,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Features**\n  * Clean up the launch folder: browser caches and old captures are listed, sign-ins are never touched\n  * Clean up old orchestration runs from a list you approve\n  * Disk cleanup now uses the same launch folder rules",
+      "parsed_changes": {
+        "features": {
+          "title": "Features",
+          "items": [
+            "Clean up the launch folder: browser caches and old captures are listed, sign-ins are never touched",
+            "Clean up old orchestration runs from a list you approve",
+            "Disk cleanup now uses the same launch folder rules"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.145.2",
       "project_type": "basic",

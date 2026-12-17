@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 4.145.2  
-**Last updated:** 2026-12-17T10:18:06Z  
+**Current version:** 4.146.0  
+**Last updated:** 2026-12-17T10:35:36Z  
+
+---
+
+## [4.146.0] - 2026-12-17
+
+**PR:** #1597  
+
+**Features**
+- Clean up the launch folder: browser caches and old captures are listed, sign-ins are never touched
+- Clean up old orchestration runs from a list you approve
+- Disk cleanup now uses the same launch folder rules
 
 ---
 
