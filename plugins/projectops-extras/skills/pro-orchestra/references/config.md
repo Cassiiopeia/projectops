@@ -76,6 +76,8 @@ metadata:
 | `runtimes.orca.models` | `{}` | Short name > Orca model id (`orca agent models`); unmapped: no `--model`, the agent's own default |
 | `machine.min_free_mb.<kind>` | `implement` 800, `verify` 1500, others 0 | Free memory this machine needs before a worker of that kind starts |
 
+Flows (`flows`, `flow`, `flow_commands`): `flows.md`.
+
 ## Kinds and tiers
 
 The kind you give a task, not the agent, chooses the model tier. Both maps can be overridden.

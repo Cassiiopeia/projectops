@@ -32,7 +32,7 @@ ACTION_STOP_AND_ASK = "stop_and_ask"
 RESUME_KEYS = ("transcript", "worktree", "diff_ref", "checkpoint")
 # Optional task keys that say where and on what a worker runs: machine (absent: this computer), commit (a worker on a fresh clone
 # of it), branch (it may push there), checks ({name, command}), order (text beyond the title)
-WORK_KEYS = ("machine", "commit", "branch", "checks", "order", "issue", "minutes")
+WORK_KEYS = ("machine", "commit", "branch", "checks", "order", "issue", "minutes", "step", "command")
 # Keys of one attempt, gone when a worker takes the task: bad replies so far, when its machine stopped answering
 ATTEMPT_KEYS = ("bad_replies", "unreachable_since")
 # claim returns this extra key (not stored) when the checkpoint folder could not be created; the claim itself still stands
@@ -236,6 +236,34 @@ def mark_unreachable(run: Path, task_id: str) -> Union[Task, Refusal]:
         return None
 
     return _change_one_task(run, task_id, mark)
+
+
+def start_command(run: Path, task_id: str) -> Union[Task, Refusal]:
+    """A step the CLI runs itself: todo > running, held by no agent and by no lease (its job ends it)"""
+    def begin(task: Task, tasks: list) -> Optional[Refusal]:
+        if task["status"] != STATUS_TODO:
+            return _wrong_status_refusal("not_dispatchable", task)
+        task.update({"status": STATUS_RUNNING, "lease_until": None})
+        task["metrics"]["started"] = now_text()
+        return None
+
+    return _change_one_task(run, task_id, begin)
+
+
+def end_command(run: Path, task_id: str, is_passed: bool, log: str, exit_code: int) -> Union[Task, Refusal]:
+    """Exit 0 verifies the step; anything else puts it back to todo with the failure kept"""
+    def end(task: Task, tasks: list) -> Optional[Refusal]:
+        if task["status"] != STATUS_RUNNING:
+            return _wrong_status_refusal("not_active", task)
+        result = {"summary": f"command ended with exit code {exit_code}", "paths": [log], "failures": _failures_of(task)}
+        if not is_passed:
+            result["failures"] = [*result["failures"], {"time": now_text(), "reason": f"exit code {exit_code}, log {log}"}]
+            task["attempts"] += 1
+        task.update({"status": STATUS_VERIFIED if is_passed else STATUS_TODO, "result": result})
+        task["metrics"]["ended"] = now_text()
+        return None
+
+    return _change_one_task(run, task_id, end)
 
 
 def verify(run: Path, task_id: str, proof: Optional[dict] = None) -> Union[Task, Refusal]:

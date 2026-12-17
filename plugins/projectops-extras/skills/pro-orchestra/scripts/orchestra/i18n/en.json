@@ -7,7 +7,8 @@
     "identity_missing": "--runtime, --profile and --transcript were ignored: name yourself with --session or --agent-id to be registered as the lead.",
     "transcript_not_found": "No transcript was found for session {session_id}; pass --transcript <file> so metrics can count the lead's turns.",
     "previous_run_open": "Run {run_id} was still current and is left open; orchestra_cli.py close --run {run_id} ends it.",
-    "hook_blind": "{agent_id} is registered as the lead without a session, so the lineage hook cannot tell which session is the lead; pass it too: orchestra_cli.py init --agent-id {agent_id} --session \"${{CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}\"."
+    "hook_blind": "{agent_id} is registered as the lead without a session, so the lineage hook cannot tell which session is the lead; pass it too: orchestra_cli.py init --agent-id {agent_id} --session \"${{CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}\".",
+    "no_style_rules": "No rules on how you want work done yet: orchestra_cli.py style add --text \"<rule in English>\" --text-user \"<your words>\" puts one into every worker's order."
   },
   "status": {
     "no_run": "No run for {project} yet.",
@@ -289,7 +290,10 @@
     "lock_held": "{name} is held by {holder_run} ({holder_agent}) since {since}.",
     "lock_stale": "The lease of {name} ran out; {holder_run} ({holder_agent}) still has it until seen gone or idle.",
     "lock_needs_agent": "Who takes the lock is unknown.",
-    "lock_not_yours": "{name} belongs to {holder_run} ({holder_agent})."
+    "lock_not_yours": "{name} belongs to {holder_run} ({holder_agent}).",
+    "unknown_flow": "No flow named '{flow}'. Known: {flows}.",
+    "flow_needs_issue": "The command of step '{step}' in flow '{flow}' needs an issue number.",
+    "flow_here_only": "Flow '{flow}' cannot be combined with --machine or --on."
   },
   "close": {
     "closed": "Run {run_id} closed at {closed_at}.",
@@ -319,7 +323,8 @@
       "tier": "No profile serves the {tier} tier model {model} (providers seen: {providers}). Which provider:model should the {tier} tier use?",
       "succession": "{profile_count} usable profiles found. Who may take over the lead when its window runs low: same-model, same-provider or allow-list?",
       "allow": "Which provider:model entries may take over the lead, most preferred first (comma separated)?",
-      "worker_mode": "How should workers that need their own session start? auto (an idle open tab first, else a new session, else a sub-agent), or only one way: {modes}. Asked once, then remembered."
+      "worker_mode": "How should workers that need their own session start? auto (an idle open tab first, else a new session, else a sub-agent), or only one way: {modes}. Asked once, then remembered.",
+      "app_flow": "This is an app project and a store build takes long. Which steps should follow an implement task? deploy-first: merge, release, test build, E2E, proof. hackathon: merge, release. none: add follow-ups yourself."
     },
     "project_write_failed": "Your settings were saved to {config_path}, but version.yml ({version_yml_path}) could not be written: {reason}",
     "backup_made": "The previous config.json was copied to {backup_path} first."
@@ -405,5 +410,8 @@
   "accounts": {
     "set": "This run may only use: {accounts}.",
     "none": "This run has no account limit of its own."
+  },
+  "flow": {
+    "step_started": "{task_id} ({step}) runs as job {job}."
   }
 }

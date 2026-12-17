@@ -68,6 +68,9 @@ def cmd_init(args) -> dict:
         store.set_current(project_info.key, run_id)
     if watcher.ensure_started(store.run_dir(project_info.key, run_id), config.load(project_info)):
         lines.append(texts.text("init.watcher_started"))
+    work_style = config.load(project_info).style
+    if not work_style.rules and not work_style.shared_rules:
+        lines.append(texts.text("init.no_style_rules"))
     if previous_run_id:
         answer["previous_run_id"] = previous_run_id
         warnings.append(texts.text("init.previous_run_open", run_id=previous_run_id))

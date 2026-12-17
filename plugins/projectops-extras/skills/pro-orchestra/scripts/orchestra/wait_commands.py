@@ -14,7 +14,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import caller_identity, detached, inbox, roster, run_context, runtimes, seat, stops, store
+from . import caller_identity, detached, flows, inbox, roster, run_context, runtimes, seat, stops, store
 from .projectops_paths import prepare_log_dir
 
 DEFAULT_TIMEOUT_MINUTES = 30
@@ -44,12 +44,13 @@ def _save(record: dict) -> None:
     store.write_json(path, record, 0o600)
 
 
-def _new_record(args, run: Path | None) -> dict:
+def new_record(args, run: Path | None, cwd: Path | None = None, owner_agent_id: str | None = None,
+               is_flow_step: bool = False) -> dict:
     job_id = f"j{time.strftime('%m%d-%H%M%S')}-{uuid.uuid4().hex[:4]}"
     run_text = str(run) if run else None
     return {"id": job_id, "label": args.label or " ".join(args.command.split()[:LABEL_WORDS]), "command": args.command,
-            "cwd": str(Path.cwd()), "pid": None, "pgid": None, "pid_started_at": None,
-            "owner_agent_id": caller_identity.known_agent_id(run) if run else caller_identity.environment_agent_id(),
+            "cwd": str(cwd or Path.cwd()), "is_flow_step": is_flow_step, "pid": None, "pgid": None, "pid_started_at": None,
+            "owner_agent_id": owner_agent_id or (caller_identity.known_agent_id(run) if run else caller_identity.environment_agent_id()),
             "run": run_text, "task_id": args.task, "status": "running", "exit_code": None,
             "timeout_minutes": args.timeout_min, "kill_after_minutes": args.kill_after,
             "log": str(jobs_folder(run_text) / f"{job_id}.log"), "started_at": time.time(), "ended_at": None, "woke": None}
@@ -144,14 +145,14 @@ def _send(command: list | None) -> bool:
         return False
 
 
-def wake_lead(record: dict) -> bool:
+def wake_lead(record: dict, note: str | None = None) -> bool:
     """Tell the lead seated now (not the one that started the job); an undelivered message waits in the inbox
     Carries the outcome, the time and the log path, never log text
     """
     if not record.get("run") or _is_silenced(record):
         return False
     run = Path(record["run"])
-    text = (f"{_summary(record)}. Log: {record['log']}. "
+    text = (f"{_summary(record)}. {note + ' ' if note else ''}Log: {record['log']}. "
             f"Details: orchestra_cli.py wait --status {record['id']} --run {run.name}")
     if _send(_lead_wake(run, text)):
         return True
@@ -167,21 +168,31 @@ def _answer(record: dict, **extra) -> dict:
             "exit_code": record["exit_code"], "log": record["log"], **extra}
 
 
+def start_detached(record: dict) -> None:
+    """Save the record and run it in its own process"""
+    _save(record)
+    detached.start_cli(["wait", "--run-job", str(_record_path(record))])
+
+
 def _start_detached(record: dict) -> dict:
     if not record["run"] or _lead_wake(Path(record["run"]), "probe") is None:
         return {"ok": False, "code": "no_wake_way",
                 "summary": "nothing can wake this session from outside (no current run with a reachable lead)",
                 "next": "run the same command with --here as a background command of your harness "
                         "(Claude Code: run_in_background true); it ends when the job ends"}
-    _save(record)
-    detached.start_cli(["wait", "--run-job", str(_record_path(record))])
+    start_detached(record)
     return _answer(record, next="end your turn or answer the user; you are woken when the job ends")
 
 
 def _supervise(record_path: Path) -> dict:
     """The detached process of one job"""
     record = run_job(store.read_json(record_path, {}), on_time_limit=wake_lead)
-    record["woke"] = wake_lead(record)
+    if record.get("is_flow_step") and record["status"] != "stopped":
+        # No message when the next step started by itself
+        note = flows.finish(record)
+        record["woke"] = wake_lead(record, note) if note else False
+    else:
+        record["woke"] = wake_lead(record)
     _save(record)
     return _answer(record, woke=record["woke"])
 
@@ -206,7 +217,7 @@ def cmd_wait(args) -> dict:
     if not args.command:
         return {"ok": False, "code": "bad_args", "summary": "--for needs the command to run",
                 "next": 'orchestra_cli.py wait --for "<command>"'}
-    record = _new_record(args, run)
+    record = new_record(args, run)
     return _answer(run_job(record)) if args.here else _start_detached(record)
 
 
