@@ -161,7 +161,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     """Add init to the CLI parser (common holds --lang and --brief)"""
     init = commands_parser.add_parser("init", parents=[common], help="start a run in this project (current run); name yourself to be its lead")
     init.add_argument("--new", dest="is_new", action="store_true", help="start a second run although one is open for this project")
-    init.add_argument("--accounts", help="comma separated usage-guard aliases: the only accounts this run may use")
+    init.add_argument("--accounts", help="comma separated usage-guard aliases (and machine names): the only accounts this run may use")
     init.add_argument("--goal", help="what this run should achieve (kept in run.json)")
     init.add_argument("--session", dest="session_id", help="your session id: you become the lead and the session is bound to you")
     init.add_argument("--agent-id", help=f"your agent id (default: {caller_identity.agent_id_env_text()})")

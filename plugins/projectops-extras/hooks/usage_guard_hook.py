@@ -34,6 +34,9 @@ SEND_LIMIT_PER_WINDOW = 6
 SEND_WINDOW_SECONDS = 600
 SKILL_NAME = "usage-guard"
 SEND_LOG_FOLDER_NAME = "paseo-sends"
+REMOTE_NOTICE_FOLDER_NAME = "remote-notices"
+# Paseo keeps this computer's server id in this file of its home folder
+PASEO_SERVER_ID_FILE_NAME = "server-id"
 # Skill scripts: plugin layout (hooks/../skills/...), then the local tool copy
 SCRIPTS_CANDIDATES = (Path(__file__).resolve().parent.parent / "skills" / "pro-usage-guard" / "scripts",
                       Path(__file__).resolve().parent.parent / "scripts",
@@ -52,7 +55,9 @@ def main(stdin_text: str) -> int:
             tool_name = payload.get("tool_name")
             if not tool_name or not is_enforced():
                 return 0
-            if tool_name in NEW_WORK_TOOLS:
+            if tool_name in NEW_WORK_TOOLS and is_for_other_computer(payload):
+                response = unknown_limit_notice(payload)
+            elif tool_name in NEW_WORK_TOOLS:
                 response = build_response(payload)
             elif tool_name == PASEO_SEND_TOOL:
                 response = check_send_loop(payload)
@@ -98,6 +103,34 @@ def target_agent_name(payload: dict) -> str | None:
     tool_input = payload.get("tool_input") or {}
     provider = str(tool_input.get("provider") or "").split("/", 1)[0].strip()
     return provider or None
+
+
+def is_for_other_computer(payload: dict) -> bool:
+    """A Paseo call for another server: its sign-ins are its own. Without this computer's id the call counts as local"""
+    server_id = str((payload.get("tool_input") or {}).get("serverId") or "").strip()
+    if not server_id:
+        return False
+    home = Path(os.environ.get("PASEO_HOME") or Path.home() / ".paseo").expanduser()
+    try:
+        own_id = (home / PASEO_SERVER_ID_FILE_NAME).read_text(encoding="utf-8").strip()
+    except OSError:
+        return False
+    return bool(own_id) and server_id != own_id
+
+
+def unknown_limit_notice(payload: dict) -> dict | None:
+    """Say once per session and server that the limit there is not known. No permission decision"""
+    server_id = str(payload["tool_input"]["serverId"]).strip()
+    digest = hashlib.sha256(f"{payload.get('session_id') or ''}\n{server_id}".encode("utf-8")).hexdigest()[:32]
+    marker = temp_dir(SKILL_NAME) / REMOTE_NOTICE_FOLDER_NAME / digest
+    if marker.exists():
+        return None
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.touch()
+    return {"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "additionalContext": "[pro-usage-guard] This agent starts on another computer: the usage limit there is not "
+                             "known and was not checked."}}
 
 
 def check_send_loop(payload: dict, now: float | None = None) -> dict | None:

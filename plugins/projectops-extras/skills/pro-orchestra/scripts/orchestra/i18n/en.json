@@ -150,7 +150,7 @@
   "refusal": {
     "account_not_allowed": "Account {account} is not allowed in this run (only {accounts}).",
     "accounts_exhausted": "No account this run may use ({accounts}) can take the work now.",
-    "account_unknown_on_machine": "This run is limited to {accounts}; the account on another machine cannot be read.",
+    "account_unknown_on_machine": "This run is limited to {accounts}; {machine} is not in the list and its account cannot be read from here.",
     "bad_points": "The points file has no usable numbered lines.",
     "not_returnable": "Task {task_id} is {status}: nothing to send back.",
     "return_unsupported": "Task {task_id} runs on another machine and cannot be sent back.",

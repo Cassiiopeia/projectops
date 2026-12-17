@@ -6,12 +6,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional, Union
 
-from . import runtimes, store, usage
+from . import machines, runtimes, store, usage
 from .refusal import Refusal
 
 RUN_KEY = "accounts"
 # Stands in the list when the run and the config share no account: nothing matches it
 NONE_LEFT = "(none)"
+# Entry that allows work on a saved machine, whose accounts cannot be read from here
+MACHINE_PREFIX = "machine:"
 def of_run(run: Path) -> list:
     names = store.read_json(Path(run) / store.RUN_FILE_NAME, {}).get(RUN_KEY)
     return [name for name in names if isinstance(name, str)] if isinstance(names, list) else []
@@ -33,13 +35,19 @@ def apply(effective, run: Path):
     names = of_run(run)
     if names:
         configured = effective.get("workers.accounts_allowed")
-        kept = [name for name in names if not configured or name in configured]
+        kept = [name for name in names if name.startswith(MACHINE_PREFIX) or not configured or name in configured]
         effective.values.setdefault("workers", {})["accounts_allowed"] = kept or [NONE_LEFT]
     return effective
 
 
 def allowed(effective) -> list:
     return effective.get("workers.accounts_allowed") or []
+
+
+def is_machine_allowed(effective, machine: str) -> bool:
+    """True when no limit is in force or the machine was allowed by name"""
+    limit = allowed(effective)
+    return not limit or MACHINE_PREFIX + machine in limit
 
 
 def refusal(effective, alias: Optional[str]) -> Optional[Refusal]:
@@ -51,12 +59,15 @@ def refusal(effective, alias: Optional[str]) -> Optional[Refusal]:
 
 
 def resolve_names(names: list) -> Union[list, Refusal]:
-    """Aliases or default aliases as usage-guard knows them > the aliases"""
+    """Aliases or default aliases as usage-guard knows them > the aliases; a saved machine's name > machine:<name>"""
     try:
         rows = usage.run_usage_cli(["profiles", "list"]).get("profiles") or []
     except usage.UsageGuardError as error:
         return Refusal(error.code, {"detail": error.detail})
     by_name = {row[key]: row["alias"] for row in rows for key in ("alias", "default_alias") if row.get(key)}
+    for machine in machines.saved():
+        by_name.setdefault(machine, MACHINE_PREFIX + machine)
+        by_name[MACHINE_PREFIX + machine] = MACHINE_PREFIX + machine
     unknown = [name for name in names if name not in by_name]
     if unknown or not names:
         return Refusal("unknown_profile", {"profile": ", ".join(unknown), "known": sorted({row["alias"] for row in rows})})

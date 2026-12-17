@@ -150,7 +150,7 @@
   "refusal": {
     "account_not_allowed": "{account} 계정은 이 run에서 쓸 수 없습니다(허용: {accounts}).",
     "accounts_exhausted": "이 run에서 허용한 계정({accounts}) 중 지금 일을 받을 수 있는 것이 없습니다.",
-    "account_unknown_on_machine": "이 run은 {accounts} 계정으로 제한되어 있고, 다른 컴퓨터의 계정은 확인할 수 없습니다.",
+    "account_unknown_on_machine": "이 run은 {accounts} 로 제한되어 있습니다. {machine} 은 목록에 없고 그 컴퓨터의 계정은 여기서 확인할 수 없습니다.",
     "bad_points": "지적 파일에 번호 줄이 없거나 형식이 틀렸습니다.",
     "not_returnable": "{task_id} 작업은 {status} 상태라 돌려보낼 수 없습니다.",
     "return_unsupported": "{task_id} 작업은 다른 컴퓨터에서 돌아 돌려보낼 수 없습니다.",
