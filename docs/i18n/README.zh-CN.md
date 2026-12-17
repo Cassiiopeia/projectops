@@ -126,7 +126,7 @@ gemini extensions install https://github.com/Cassiiopeia/projectops
 # Codex CLI
 codex plugin marketplace add Cassiiopeia/projectops
 codex plugin add projectops@projectops
-# 可选
+# 可选 (安装后在 Codex 中用 /hooks 批准一次 hook)
 # codex plugin add projectops-extras@projectops
 # Cursor、GitHub Copilot 和完整菜单
 npx projectops --mode skills
