@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from .leases import parse_timestamp
+
 # Digits kept after the point in a mean per turn
 MEAN_DECIMALS = 1
 # Tool name of a shell call in a tool_use block
@@ -56,8 +58,9 @@ class _Message:
         return self.output_tokens > 0 or self.cache_read_tokens > 0
 
 
-def read_usage(path) -> TranscriptUsage:
+def read_usage(path, since: Optional[float] = None, until: Optional[float] = None) -> TranscriptUsage:
     """Assistant turns of the main conversation (sub-agent lines are left out) with their summed tokens and Bash calls
+    since / until (epoch seconds): only lines written in that time
     A message streamed over several lines counts once, with the largest value each field reached in any of them
     Raises OSError when the file cannot be opened or read
     """
@@ -66,7 +69,7 @@ def read_usage(path) -> TranscriptUsage:
     with open(Path(path).expanduser(), "r", encoding="utf-8", errors="replace") as transcript_file:
         for text_line in transcript_file:
             line = _assistant_line_of(text_line)
-            if line is None:
+            if line is None or not _is_written_between(text_line, since, until):
                 continue
             message_id, figures = line
             if message_id is None:
@@ -80,6 +83,16 @@ def read_usage(path) -> TranscriptUsage:
     return TranscriptUsage(turns=len(turns), output_tokens=sum(message.output_tokens for message in turns),
                            cache_read_tokens=sum(message.cache_read_tokens for message in turns),
                            bash_calls=sum(message.bash_calls for message in messages))
+
+
+def _is_written_between(text_line: str, since: Optional[float], until: Optional[float]) -> bool:
+    """A line with no readable time is outside any asked span"""
+    if since is None and until is None:
+        return True
+    moment = parse_timestamp(json.loads(text_line).get("timestamp"))
+    if moment is None:
+        return False
+    return (since is None or moment.timestamp() >= since) and (until is None or moment.timestamp() <= until)
 
 
 def _assistant_line_of(text_line: str) -> Optional[tuple]:

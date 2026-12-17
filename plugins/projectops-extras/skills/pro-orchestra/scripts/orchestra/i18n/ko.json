@@ -147,7 +147,8 @@
       "lead_bash_calls": "리드 Bash 호출",
       "output_tokens": "출력 토큰",
       "cache_read_tokens": "캐시 읽기 토큰"
-    }
+    },
+    "flow_step": "{task} {step}: {minutes}분, 도는 동안 리드 턴: {lead_turns}"
   },
   "refusal": {
     "account_not_allowed": "{account} 계정은 이 run에서 쓸 수 없습니다(허용: {accounts}).",

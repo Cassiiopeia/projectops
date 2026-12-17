@@ -147,7 +147,8 @@
       "lead_bash_calls": "Lead Bash calls",
       "output_tokens": "Output tokens",
       "cache_read_tokens": "Cache-read tokens"
-    }
+    },
+    "flow_step": "{task} {step}: {minutes} min, lead turns while it ran: {lead_turns}"
   },
   "refusal": {
     "account_not_allowed": "Account {account} is not allowed in this run (only {accounts}).",
