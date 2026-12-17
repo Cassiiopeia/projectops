@@ -4,6 +4,8 @@
 # ★ The wizard (testflight-wizard.py setup) installs this file as ios/fastlane/Fastfile,
 #   and the GitHub Actions workflow (PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml) runs it as is.
 #   (Same "installed file = running file" structure as Android's Fastfile.playstore)
+#   React Native Expo (PROJECT-REACT-NATIVE-EXPO-IOS-TESTFLIGHT.yaml) has no committed ios/: expo_app.py ios-signing writes this same file
+#   to ios/fastlane/Fastfile on the runner every run (#1631). Edit it here only.
 #
 # Deploy mode (DEPLOY_MODE) — recognizes both the shared names and iOS backward-compatible aliases:
 #   store_only    (= testflight_only, default) : up to the TestFlight upload only

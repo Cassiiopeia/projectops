@@ -15,7 +15,7 @@ Five workflows are installed:
 |---|---|---|
 | `PROJECT-REACT-NATIVE-EXPO-CI` | PR and push to `develop` | Install, `tsc --noEmit`, ESLint, Jest (each only when the project has it) |
 | `PROJECT-REACT-NATIVE-EXPO-ANDROID-TEST-APK` | Manual, or `@projectops app build` / `apk build` comment | `expo prebuild` > signed APK as a run artifact |
-| `PROJECT-REACT-NATIVE-EXPO-IOS-TESTFLIGHT` | Push to `main` (release), manual, or `@projectops app build` / `ios build` comment (test) | `expo prebuild` > signed IPA > TestFlight |
+| `PROJECT-REACT-NATIVE-EXPO-IOS-TESTFLIGHT` | Push to `main` (release), manual, or `@projectops app build` / `ios build` comment (test) | `expo prebuild` > signed IPA > TestFlight (release builds can go on to App Store review, see below) |
 | `PROJECT-REACT-NATIVE-EXPO-ANDROID-PLAYSTORE-CICD` | Push to `main`, manual | Signed AAB > Play Store internal testing > closed testing |
 | `PROJECT-REACT-NATIVE-EXPO-PROJECTOPS-APP-BUILD-TRIGGER` | Issue or PR comment | Starts the test APK and TestFlight builds for the comment's branch |
 
@@ -31,9 +31,15 @@ When `version.yml` sets `deploy_trigger_branch`, the two store workflows run on 
 - **Android signing** is injected with Gradle `-Pandroid.injected.signing.*` properties, so nothing is written into the generated project.
   The test APK falls back to the debug key when no keystore is set.
 - **iOS signing.** The team ID is read from the provisioning profile and written to `ios.appleTeamId` before prebuild.
-  `ExportOptions.plist` and the fastlane upload lane are generated on the runner (`expo_app.py ios-signing`),
-  then the same archive, number check, upload and retry logic as the Flutter workflows runs (`ios_release.py`).
-  Builds go to TestFlight only. Submit for App Store review in App Store Connect.
+  `ExportOptions.plist` and the Fastfile are generated on the runner (`expo_app.py ios-signing`; the Fastfile is the Flutter TestFlight wizard template,
+  one source for both stacks), then the same archive, number check, upload and retry logic as the Flutter workflows runs (`ios_release.py`).
+- **App Store deploy mode (#1631).** Same names as the Flutter iOS workflow, for **release builds only** (push to `main`, or a manual run with `mode: release`):
+  `store_only` (default, up to TestFlight) / `store_prepare` (App Store Connect version ready, a person presses submit) / `store_submit` (submits for review).
+  Set it with the manual run input `deploy_mode`, `.github/config/store-deploy.json` (`"ios": {"deploy_mode": ...}`) or the repository variable `IOS_DEPLOY_MODE`.
+  A push is lowered to `store_only` unless the config file sets `ios.auto_submit_on_push` (#816). Test builds (comment, `mode: test`) always stop at TestFlight.
+  `STORE_RELEASE_MODE` (`auto`/`manual`, who releases after approval) and `STORE_REPLACE_IN_REVIEW` (default `true`) work as in the
+  [Flutter guide](./flutter-cicd-overview.md#release-mode-store_release_mode): with `true`, a lower version already in review is canceled and the new one is submitted.
+  The store "What's New" text is the version's changelog (the manual run input `whats_new_override` replaces it for that run).
 - **Package and bundle ID** come from the resolved app config (`npx expo config`, so `app.config.js` works too).
 
 ## GitHub Secrets
@@ -54,6 +60,7 @@ Names are the same as the Flutter workflows, so switching stacks keeps the setup
 | `FIREBASE_SERVICE_ACCOUNT_JSON_BASE64` | Test APK | No (Firebase App Distribution upload, with the repo variable `FIREBASE_APP_ID`) |
 
 Optional repository variables: `NODE_VERSION`, `JAVA_VERSION`, `XCODE_VERSION`, `IOS_RUNNER` (default `xcode-27` = iOS 27 SDK, `macos-26` for Xcode 26),
+`IOS_DEPLOY_MODE` (`store_only` default), `STORE_RELEASE_MODE` (`auto` default), `STORE_REPLACE_IN_REVIEW` (`true` default),
 `ANDROID_PROMOTE_TO_CLOSED_TESTING` (default `true`), `ANDROID_CLOSED_TESTING_TRACK` (default `alpha`),
 `ANDROID_RELEASE_STATUS` (`completed` or `draft`), `ANDROID_PACKAGE_NAME`, `FIREBASE_APP_ID` and `FIREBASE_TESTER_GROUP` (default `testers`) for the test APK upload. Tester notes follow the same layout as the Flutter test builds ([tester notes](./flutter-test-build-trigger.md#tester-notes-firebase-testflight)).
 

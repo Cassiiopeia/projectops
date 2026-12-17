@@ -179,6 +179,16 @@ The default keeps today's behaviour (`auto`). Use it for the occasional manual r
 > `manual` therefore leaves a draft, and review starts when you press "Start rollout" in the console. To get review done first and go live at a chosen moment,
 > turn on **Managed publishing** in Play Console and use `auto`; approved changes then wait until you press "Publish".
 
+### Older version in review (`STORE_REPLACE_IN_REVIEW`)
+
+iOS only, `store_submit` and `store_prepare` (#1631). When a **lower** version is waiting for or in review, the new version used to stop at TestFlight until that review ended.
+Now the Fastfile cancels that review, waits (up to 5 minutes) for the version to unlock, and submits the new one. The same applies to React Native Expo.
+
+- **Higher versions only.** An equal or lower version never cancels a review, so a late run of an older build cannot knock out a newer review.
+- **Set it with** the repository variable `STORE_REPLACE_IN_REVIEW` (default `true`). `false` skips the App Store step as before (the TestFlight upload is still done).
+- If the review state cannot be read, or the cancel fails or does not unlock in time, the App Store step is skipped as before and the run log says why (`[store replace]`).
+- Needs the Fastfile from the wizard version that has this rule: regenerate it with the TestFlight wizard.
+
 ### Store "What's New" text (`STORE_WHATS_NEW_OVERRIDE`)
 
 This is the text that goes into the store "What's New" field (iOS "What's New in This Version",

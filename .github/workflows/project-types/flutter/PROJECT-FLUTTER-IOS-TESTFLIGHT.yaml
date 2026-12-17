@@ -141,6 +141,14 @@ env:
   STORE_RELEASE_MODE: ${{ (github.event.inputs.store_release_mode != 'default' && github.event.inputs.store_release_mode) || vars.STORE_RELEASE_MODE || 'auto' }}
 
   # ============================================
+  # 📝 Older version in review (#1631) — what store_submit does when a lower version is waiting for or in review
+  # ============================================
+  #   true  : cancels that review and submits the new higher version (default)
+  #   false : leaves it alone and skips the App Store step (TestFlight upload is still done)
+  # Repo variable STORE_REPLACE_IN_REVIEW. The Fastfile (wizard template) reads this env, so a Fastfile from before #1631 ignores it.
+  STORE_REPLACE_IN_REVIEW: ${{ vars.STORE_REPLACE_IN_REVIEW || 'true' }}
+
+  # ============================================
   # 📝 Override for the store 'What's New' text
   # ============================================
   # The text that goes into the App Store 'What's New in This Version' field for store_prepare / store_submit.

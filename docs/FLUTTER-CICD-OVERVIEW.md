@@ -179,6 +179,16 @@ projectops의 Flutter CI/CD 시스템은 **마법사 도구**와 **GitHub Action
 > 그래서 `manual` 은 draft 로 두고, 콘솔에서 "출시 시작"을 누를 때 심사가 시작된다. 심사를 미리 받아 두고 정한 순간에 열려면
 > Play Console 의 **관리형 게시(Managed publishing)** 를 켜고 `auto` 를 쓴다 — 통과한 변경이 "게시" 버튼을 누를 때까지 대기한다.
 
+### 심사 중인 이전 버전 (`STORE_REPLACE_IN_REVIEW`)
+
+iOS 전용, `store_submit`·`store_prepare` (#1631). **낮은** 버전이 심사 대기·심사 중이면 새 버전은 그 심사가 끝날 때까지 TestFlight에서 멈췄다.
+이제 Fastfile이 그 심사를 취소하고, 버전 잠금이 풀릴 때까지(최대 5분) 기다린 뒤 새 버전을 제출한다. React Native Expo도 같다.
+
+- **높은 버전만.** 같거나 낮은 버전은 심사를 취소하지 않는다. 늦게 끝난 옛 빌드가 새 심사를 날리지 못한다.
+- **정하는 곳:** 레포 변수 `STORE_REPLACE_IN_REVIEW`(기본 `true`). `false`면 예전처럼 App Store 단계를 건너뛴다(TestFlight 업로드는 그대로).
+- 심사 상태를 못 읽거나, 취소가 실패하거나, 제때 잠금이 풀리지 않으면 예전처럼 App Store 단계를 건너뛰고 실행 로그에 이유(`[store replace]`)를 남긴다.
+- 이 규칙이 들어간 마법사 버전의 Fastfile이 필요하다. TestFlight 마법사로 다시 만든다.
+
 ### 스토어 '새로운 기능' 문구 (`STORE_WHATS_NEW_OVERRIDE`)
 
 `store_prepare`/`store_submit` 때 스토어 '새로운 기능(What's New)' 칸(iOS '이 버전의 새로운 기능',
