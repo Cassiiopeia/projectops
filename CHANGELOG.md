@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.149.0  
-**Last updated:** 2026-12-17T12:27:58Z  
+**Current version:** 4.149.1  
+**Last updated:** 2026-12-17T12:45:32Z  
+
+---
+
+## [4.149.1] - 2026-12-17
+
+**PR:** #1624  
+
+**Bug Fixes**
+- Korean --help is fully Korean, thanks @iannini25
+
+**Improvements**
+- pro-linkedin moved out of projectops-extras to its own package: https://github.com/Cassiiopeia/pro-linkedin
 
 ---
 

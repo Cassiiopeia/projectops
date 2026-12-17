@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T12:27:58Z",
-    "currentVersion": "4.149.0",
+    "lastUpdated": "2026-12-17T12:45:32Z",
+    "currentVersion": "4.149.1",
     "projectType": "basic",
-    "totalReleases": 500,
+    "totalReleases": 501,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.149.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1624,
+      "raw_summary": "## Summary by CodeRabbit\n\n* **Bug Fixes**\n  * Korean --help is fully Korean, thanks @iannini25\n\n* **Improvements**\n  * pro-linkedin moved out of projectops-extras to its own package: https://github.com/Cassiiopeia/pro-linkedin",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "Korean --help is fully Korean, thanks @iannini25"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "pro-linkedin moved out of projectops-extras to its own package: https://github.com/Cassiiopeia/pro-linkedin"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.149.0",
       "project_type": "basic",
