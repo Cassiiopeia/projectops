@@ -33,6 +33,7 @@ Heavy or long work that would bloat one agent's context: split it across a lead 
 2. **Start the run.** Follow `pro-usage-guard` "Orchestrator procedure" step 0 once. Then `init --goal "<goal>" --session "${CODEX_SESSION_ID:-${PI_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}" --profile <alias>` (`--transcript <file>` when known; the agent id defaults to `$PASEO_AGENT_ID` or `$ORCA_TERMINAL_HANDLE`). You become the first lead; without `--session` the lineage hook cannot see you.
 3. **Design and plan** with `superpowers:brainstorming` and `superpowers:writing-plans`; get the user's approval first. When the user names the accounts, pass `--accounts <alias,...>` (or `accounts --set`, which also takes a saved machine name): a hard limit for dispatch, take-over, successors and claim. With none left they stop with `accounts_exhausted`: ask the user, never work around it.
 4. **Put the plan in the ledger.** One `add --title ... --kind <kind> --scope <path> [--depends-on tN]` per step. Kinds and tiers: `references/config.md`.
+   `add ... --flow deploy-first|hackathon --issue N` adds the follow-up steps (merge, release, test build, E2E, proof); steps with a command in `flow_commands` run by themselves and wake you only on failure or when a worker is needed: `references/flows.md`.
 5. **At each step** (not on a timer), in this order:
    - `lead check --turns <steps taken> [--transcript <file>]`: act on `action` (`continue`, `handoff`, `refresh`, `manual_handoff`, `save_and_wait`) as `references/protocol.md` §Lead handoff says.
    - `reap`: make each status call it lists, then `reap --observed-file <file>` with the answers (`alive`, `gone`, or `unreachable` for a machine that does not answer).
@@ -63,6 +64,7 @@ Any session becomes the lead with `lead take` (`--force` when the old lead is go
 | `references/runtimes.md` | Dispatching, worker modes (`auto`, `open-tabs`, `spawn`, `subagent`), Paseo or Orca model names, worker permissions |
 | `references/workers.md` | A worker reports or fails, a take-over without a handover, recording sub-agents and sessions, the user's way of working (`style`), several runs, locks |
 | `references/machines.md` | Before the first `machine add <name>`, `add --machine <name>` (a task on another computer) or `add --on mac,here --check NAME=COMMAND` (one check on every platform, `compare g1`); only Paseo reaches other machines |
+| `references/flows.md` | `--flow deploy-first` or `hackathon`, `flow_commands`, steps that run by themselves |
 | `references/commands.md` | A command or flag not named above |
 | `references/protocol.md` | Messages, the worker preamble, merging, retries, the lead handoff, leases and reaping |
 | `references/config.md` | Settings, layers, kinds and tiers, what to put in `version.yml` |
