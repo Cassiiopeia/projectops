@@ -308,6 +308,8 @@ def _check_summary(alias, verdict, view, blocking, ignored, free_local, strings)
                                   used=f"{first['used_percent']:g}")]
         if free_local:
             parts.append(strings.text("check.free_at", when=free_local))
+    elif verdict["reason"] == "renews_on_start":
+        parts = [strings.text("check.renews_on_start", profile=alias)]
     elif verdict["reason"] == "window_missing":
         parts = [strings.text("check.unknown_window", profile=alias, window=verdict["missing"][0]["window"],
                               action=verdict["action"])]

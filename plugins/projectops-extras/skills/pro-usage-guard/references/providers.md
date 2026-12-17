@@ -34,7 +34,7 @@ Copilot: `copilot_plan`. Z.ai: `productName`. Others report no plan; `status` sh
 
 Claude (Orca): 401 > `stale_token`; 403 whose message names `user:profile` > `missing_scope`, other 403 > `stale_token`;
 429 > `rate_limited` (with `Retry-After`); 5xx and other answers > `server`; no answer > `network`; an expired stored
-token > `stale_token` without calling. Bearer-token providers: 401/403 > `stale_token`, 429 > `rate_limited`, else
+token > `renews_on_start` while the refresh token holds, else `stale_token`, without calling. Bearer-token providers: 401/403 > `stale_token`, 429 > `rate_limited`, else
 `server`. Antigravity (Orca): `AGY_ERROR` `UNAUTHENTICATED` > `no_credential`, `PERMISSION_DENIED` > `unsupported`,
 `RESOURCE_EXHAUSTED` > `rate_limited`, 5xx > `server`, signed-out wording or a browser sign-in prompt > `no_credential`,
 a billed model turn > `unsupported` (update agy).

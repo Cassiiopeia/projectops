@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .pace import window_length
 from .projectops_paths import work_dir
-from .snapshot import (STATUS_NETWORK, STATUS_OK, STATUS_RATE_LIMITED, STATUS_SERVER, WINDOW_FIVE_HOUR, ProfileRef,
+from .snapshot import (STATUS_NETWORK, STATUS_OK, STATUS_RATE_LIMITED, STATUS_RENEWS_ON_START, STATUS_SERVER, WINDOW_FIVE_HOUR, ProfileRef,
                        UsageSnapshot, Window, failed, parse_time, to_percent, to_utc_iso)
 
 # Folder name under work/ (shared readings must survive across sessions)
@@ -105,6 +105,9 @@ def record(ref: ProfileRef, snapshot: UsageSnapshot, now: datetime, rates: dict[
                          "windows": [window.to_dict() for window in snapshot.windows], "history": history,
                          "extra_usage": snapshot.extra_usage, "last_error": None, "retry_at": None})
             return snapshot
+        # A profile nothing ran on since its last reading: the same figures, restarted at a passed reset
+        if snapshot.status == STATUS_RENEWS_ON_START:
+            return estimate(snapshot, last, now, rates, is_idle=True)
         if snapshot.status not in TRANSIENT_STATUSES:
             return snapshot
         if snapshot.failure_detail != HELD_BACK_DETAIL:
@@ -116,7 +119,8 @@ def record(ref: ProfileRef, snapshot: UsageSnapshot, now: datetime, rates: dict[
     return estimate(snapshot, last, now, rates)
 
 
-def estimate(snapshot: UsageSnapshot, last: dict, now: datetime, rates: dict[str, float]) -> UsageSnapshot:
+def estimate(snapshot: UsageSnapshot, last: dict, now: datetime, rates: dict[str, float],
+             is_idle: bool = False) -> UsageSnapshot:
     """Last reading + elapsed hours x burn rate; a window past its reset restarts at 0 from the reset. No reading > as is"""
     fetched_at = parse_time(last.get("fetched_at"))
     saved = _saved_windows(last)
@@ -124,7 +128,7 @@ def estimate(snapshot: UsageSnapshot, last: dict, now: datetime, rates: dict[str
         return snapshot
     windows = []
     for window in saved:
-        rate = burn_rate(last.get("history", []), window, rates)
+        rate = 0.0 if is_idle else burn_rate(last.get("history", []), window, rates)
         if window.resets_at and window.resets_at <= now:
             used = (now - window.resets_at).total_seconds() / SECONDS_PER_HOUR * rate
             length = window_length(window.name)

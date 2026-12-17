@@ -145,7 +145,8 @@ Off by default: `rules options --enforce-hook on` (and optionally `--enforce-pro
 | `status` | Meaning | Do |
 |---|---|---|
 | `ok` | Usage read | — |
-| `stale_token` | Login expired or rejected (401, most 403) | Show `error_hint` (open the tool once on that profile) |
+| `stale_token` | Sign-in ran out or refused (401, most 403) | Show `error_hint` |
+| `renews_on_start` | Signed in, only the short token ran out | Use it; the next start renews |
 | `missing_scope` | Login lacks the scope the endpoint needs | Sign in again (`/login`) on that profile |
 | `rate_limited` | The **usage endpoint** answered 429. This is a short limit on reading usage, not the work limit being full | Nothing; the answer is estimated (below). No call is made before `retry_after_local` |
 | `server` · `network` | 5xx, other HTTP answer, or no answer | Same as `rate_limited` |
