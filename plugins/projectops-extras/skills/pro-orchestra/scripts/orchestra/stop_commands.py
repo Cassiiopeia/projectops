@@ -15,6 +15,8 @@ LEAD_ROLE_NAME = "lead"
 MAX_LISTED_FILES = 10
 GIT_TIMEOUT_SECONDS = 20
 STOPPED, STILL_RUNNING, UNKNOWN = "stopped", "still_running", "unknown"
+# Roster kinds that live inside their parent's session
+CHILD_WITHOUT_SESSION = (roster.KIND_SUBAGENT, roster.KIND_JOB)
 
 
 def cmd_stop(args) -> dict:
@@ -94,7 +96,8 @@ def _scope(run: Path, args) -> tuple:
     targets = []
     for agent_id in ordered:
         entry = agents.get(agent_id) or {}
-        targets.append({"agent_id": agent_id, "ref": entry.get("runtime_ref") or agent_id, "runtime": entry.get("runtime")})
+        targets.append({"agent_id": agent_id, "ref": entry.get("runtime_ref") or agent_id, "runtime": entry.get("runtime"),
+                        "kind": entry.get("kind"), "parent": entry.get("parent")})
     return task_ids, targets
 
 
@@ -154,9 +157,25 @@ def _report(targets: list, left_pids: list) -> list:
         is_working = (states[name] or {}).get(target["ref"])
         state = UNKNOWN if is_working is None else STILL_RUNNING if is_working else STOPPED
         report.append({"agent_id": target["agent_id"], "state": state, **({"git": target["git"]} if "git" in target else {})})
+    if not left_pids:
+        _settle_children(targets, report)
     if left_pids:
         report.append({"agent_id": "processes", "state": STILL_RUNNING, "pids": left_pids})
     return report
+
+
+def _settle_children(targets: list, report: list) -> None:
+    """A sub-agent or job has no session to ask: it is stopped when its parent session is, where ending one ends both"""
+    rows = {row["agent_id"]: row for row in report}
+    runtime_of = {target["agent_id"]: target["runtime"] for target in targets}
+    # Parents come before children, so a job of a settled sub-agent follows
+    ending_sessions = {agent_id for agent_id, row in rows.items() if row["state"] == STOPPED
+                       and getattr(runtimes.get(runtime_of[agent_id] or ""), "ends_children_with_session", False)}
+    for target in targets:
+        row = rows[target["agent_id"]]
+        if row["state"] == UNKNOWN and target.get("kind") in CHILD_WITHOUT_SESSION and target.get("parent") in ending_sessions:
+            row.update(state=STOPPED, proof="ended with its parent session")
+            ending_sessions.add(target["agent_id"])
 
 
 def register(commands_parser: argparse._SubParsersAction, common: argparse.ArgumentParser) -> None:
