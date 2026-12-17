@@ -179,6 +179,9 @@ Regression guard: `.github/scripts/test/test_workflow_permissions.py` checks **e
 - **No EAS and no committed native files.** `expo prebuild` regenerates `android/` and `ios/` on every run, so nothing the
   workflows need may live there: Android signing goes through `-Pandroid.injected.signing.*`, and the iOS ExportOptions,
   Fastfile (`deploy` lane) and Gemfile are written on the runner by `.github/scripts/expo_app.py ios-signing`.
+  **The RN Fastfile is not a copy: it is the Flutter wizard template (`testflight-wizard/templates/Fastfile.ios.template`), single source (#1631).**
+  RN-only repos have no `.github/util/flutter`, so `copyScripts` writes a generated copy to `.github/scripts/ios_fastlane/`; edit the template only.
+  Deploy mode (`DEPLOY_MODE`, `STORE_RELEASE_MODE`, `IOS_DEPLOY_MODE`, `STORE_REPLACE_IN_REVIEW`) uses the Flutter iOS workflow's names; `mode: test` builds stay at TestFlight.
   Committed native folders (no prebuild) are built as they are.
 - **Shared logic lives in `expo_app.py`** (package manager, resolved app config, version into app.json, iOS workspace and
   Info.plist build variables). Do not re-implement these steps in YAML. The iOS archive, number and upload rules stay in
