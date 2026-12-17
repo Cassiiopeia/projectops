@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Optional, Union
 
-from . import ledger, metrics, stops, store
+from . import ledger, metrics, roster, stops, store, transcript_usage
 from .refusal import Refusal
 
 NO_FLOW = "none"
@@ -117,6 +117,17 @@ def start_ready(run: Path, cwd: Path, owner_agent_id: Optional[str]) -> list:
     return started
 
 
+def _lead_turns(run: Path, record: dict) -> Optional[int]:
+    """Turns the lead took while the step ran, from its transcript; None when that cannot be read"""
+    agent = roster.agent_by_id(run, record["owner_agent_id"]) if record["owner_agent_id"] else None
+    if agent is None or not agent.transcript:
+        return None
+    try:
+        return transcript_usage.read_usage(agent.transcript, record["started_at"], record["ended_at"]).turns
+    except OSError:
+        return None
+
+
 def finish(record: dict) -> Optional[str]:
     """The job of a command step ended: record it and start what follows
     The message for the lead, or None when the next step is already running and nobody has to act
@@ -126,8 +137,9 @@ def finish(record: dict) -> Optional[str]:
     task = ledger.end_command(run, task_id, is_passed, record["log"], record["exit_code"])
     if isinstance(task, Refusal):
         return f"{task_id} could not be closed ({task.code}); check the ledger"
-    metrics.record_run_event(run, "flow_step", task, attempts=task["attempts"],
-                             minutes=round((record["ended_at"] - record["started_at"]) / 60, 1))
+    metrics.record_run_event(run, "flow_step", task, attempts=task["attempts"], step=task["step"],
+                             minutes=round((record["ended_at"] - record["started_at"]) / 60, 1),
+                             lead_turns=_lead_turns(run, record))
     if not is_passed:
         return f"{task_id} ({task['step']}) failed. Read the log, fix, then: orchestra_cli.py dispatch {task_id}"
     if start_ready(run, Path(record["cwd"]), record["owner_agent_id"]):
