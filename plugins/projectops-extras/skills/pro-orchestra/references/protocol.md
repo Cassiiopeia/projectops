@@ -82,6 +82,15 @@ and `--kind session` for a worker in its own session; the parent is
 the lead's agent id (dispatch fills it, or tells the worker to look it up with `whois --role lead`). A takeover after a loss
 starts in the recorded worktree.
 
+## Handing a task over
+
+- A worker on this computer gets a one-line prompt that names its brief file; make the call as returned and do not paste
+  the brief into it. A worker on another machine gets the text itself.
+- `dispatch tN --session <agent id>`: an existing session that knows the subject takes the task. The task is claimed for it
+  and the returned send call names a file with only what is new to it.
+- A message sent straight to an agent that holds no task of the open run draws one hint from the hook: put the order on
+  the ledger with `add` and `dispatch --session`.
+
 ## Routing
 
 `route` and `dispatch` decide in code and write the reason to the ledger (`route_reason`):
