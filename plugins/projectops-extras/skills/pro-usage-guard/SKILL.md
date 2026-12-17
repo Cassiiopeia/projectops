@@ -41,6 +41,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/usage_cli.py <comman
 | Pick best allowed profile for a model (returns Paseo/Orca agent names too) | `pick --model sonnet5.5 [--profiles a,b] [--provider claude]` |
 | Same answer at another moment (rules only; usage stays current) | `check --profile A --at 2026-12-04T10:00` |
 | Profiles found on this machine, their aliases, where the login is (keychain, file, env, none) | `profiles list` |
+| Which profile a config folder is | `profiles current --provider claude --folder ~/.claude` |
 | Name a profile | `profiles alias --profile claude:.claude-b --alias b` |
 | A folder the scan misses (another `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_CODE_HOME`) | `profiles add --provider claude --path ~/work/.claude-team [--alias work]` |
 | Forget a saved alias | `profiles remove --alias A` |

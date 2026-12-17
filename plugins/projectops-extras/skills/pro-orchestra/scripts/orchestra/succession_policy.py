@@ -187,8 +187,9 @@ def serves(profile: ProfileUsage, target: Target, has_model_data: bool) -> bool:
 def allowed_profiles(effective: Effective, profiles: Sequence[ProfileUsage], lead: Lead) -> list:
     """Usable profiles of a provider the policy allows, plus the lead's own profile when usable (it is the lead's whatever the policy)"""
     providers = {target.provider for target in policy_targets(effective, lead)}
+    limit = effective.get("workers.accounts_allowed")
     return [profile for profile in profiles
-            if profile.is_usable and (profile.profile_alias == lead.alias or None in providers or profile.provider in providers)]
+            if profile.is_usable and (not limit or profile.profile_alias in limit or profile.profile_alias == lead.alias) and (profile.profile_alias == lead.alias or None in providers or profile.provider in providers)]
 
 
 def five_hour_used_percent(profile: ProfileUsage) -> Optional[float]:
@@ -197,13 +198,13 @@ def five_hour_used_percent(profile: ProfileUsage) -> Optional[float]:
 
 
 def ranked_successors(targets: Sequence[Target], lead: Lead, profiles: Sequence[ProfileUsage], handoff_at: float,
-                      has_model_data: bool) -> list:
+                      has_model_data: bool, limit: Optional[list] = None) -> list:
     """Profiles other than the lead's that serve a target and are still below the handoff point (it would hand over again at once)
     Order: the more preferred target first, then known use before unknown, then the most room, then alias
     """
     options = []
     for profile in profiles:
-        if profile.profile_alias == lead.alias or not profile.is_usable:
+        if profile.profile_alias == lead.alias or not profile.is_usable or (limit and profile.profile_alias not in limit):
             continue
         target_position = next((position for position, target in enumerate(targets)
                                 if serves(profile, target, has_model_data)), None)

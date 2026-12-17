@@ -169,6 +169,8 @@ session that started it: after a take-over, wait for reports with `wait`.
    `init --goal "<goal>" --session "${CODEX_SESSION_ID:-${PI_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}" --profile <alias>` (`--transcript <file>` when known; the agent
    id defaults to the one your runtime sets, `$PASEO_AGENT_ID` or `$ORCA_TERMINAL_HANDLE`, so its messages reach you). You become the first lead. Without `--session` the lineage hook cannot see the lead.
 3. **Design and plan** with `superpowers:brainstorming` and `superpowers:writing-plans`; get the user's approval first.
+   When the user names the accounts to use, pass `--accounts <alias,...>` (or `accounts --set`): a hard limit for dispatch,
+   take-over, successors and claim. With none left they stop with `accounts_exhausted`: ask the user, never work around it.
 4. **Put the plan in the ledger.** One `add --title ... --kind <kind> --scope <path> [--depends-on tN]` per plan step.
    Kinds and tiers: `references/config.md`.
 5. **At each step** (not on a timer), in this order:
@@ -258,6 +260,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Every setting with the layer it came from | `effective [--run R]` |
 | Start a run and become its lead | `init --goal G --session "${CODEX_SESSION_ID:-${PI_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}" [--agent-id A] [--runtime R] [--profile P] [--transcript F]` |
 | Current lead, task counts, roles, tasks (works from any session) | `status [--run R]` |
+| Accounts this run may use (the user decides) | `accounts [--set a,b \| --clear]` |
 | Add a task | `add --title T --kind K [--scope PATH ...] [--depends-on tN ...]` |
 | Inline or worker, which profile and model, may dispatch start | `route --kind K --estimate small\|large [--long] [--needs-other-account]` |
 | Connect another computer, or continue its setup | `machine add <name> [--os O] [--ref R \| --new] [--link-from clipboard\|stdin --yes] [--agent A --model M --effort E --start S]` |

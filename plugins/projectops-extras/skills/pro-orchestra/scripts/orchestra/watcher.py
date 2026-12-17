@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import (task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup,
+from . import (accounts, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup,
                runtimes, seat, stops, store, successor)
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import HOME_FOLDER_NAME, projectops_home
@@ -50,7 +50,7 @@ def is_alive(state: dict) -> bool:
 
 
 def effective_of(run: Path):
-    return config.load(project.detect(store.root_of(run) or run))
+    return accounts.apply(config.load(project.detect(store.root_of(run) or run)), run)
 
 
 def is_watched(run: Path, effective=None) -> bool:

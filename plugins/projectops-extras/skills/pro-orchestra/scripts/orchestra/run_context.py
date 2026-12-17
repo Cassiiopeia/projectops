@@ -9,7 +9,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Callable, Optional, Union
 
-from . import caller_identity, config, ledger, project, run_lookup, runtimes, seat, store, strings
+from . import accounts, caller_identity, config, ledger, project, run_lookup, runtimes, seat, store, strings
 from .leases import MAX_LEASE_MINUTES
 from .refusal import Refusal
 
@@ -43,6 +43,12 @@ REFUSAL_NEXT_STEPS = {
     "not_owner": "only the agent that claimed the task can do this; check --agent-id against orchestra_cli.py status",
     "not_active": "orchestra_cli.py status",
     "not_reported": "orchestra_cli.py status",
+    "account_not_allowed": "this run may only use details.accounts: start the worker on one of them; only the user can change "
+                           "that (orchestra_cli.py accounts --set)",
+    "accounts_exhausted": "stop and ask the user (decide add): no account this run may use can take the work now; wait for a "
+                          "reset, or they change the list (orchestra_cli.py accounts --set)",
+    "account_unknown_on_machine": "this run is limited to accounts and the account on another machine cannot be read: do the "
+                                  "task here, or ask the user",
     "bad_points": "one point per line, each with its own number: '1: what to change'",
     "not_returnable": "return takes a reported task or a design; orchestra_cli.py status",
     "return_unsupported": "a worker on another machine cannot be sent back: fail the task and dispatch it again with the points in the reason",
@@ -183,7 +189,7 @@ class RunContext:
 
     @cached_property
     def effective(self) -> config.Effective:
-        return config.load(self.project_info)
+        return accounts.apply(config.load(self.project_info), self.run)
 
     def retry_policy(self) -> ledger.RetryPolicy:
         return ledger.RetryPolicy(

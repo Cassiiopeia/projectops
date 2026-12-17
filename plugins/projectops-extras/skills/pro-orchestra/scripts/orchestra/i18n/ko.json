@@ -27,6 +27,7 @@
     "alias_in_project": "version.yml에 프로필 별칭이 있습니다 ({keys}). git으로 공유되는 파일이므로 사용자나 개인 계층으로 옮기세요."
   },
   "ledger": {
+    "account_corrected": "계정을 {real}(으)로 기록했습니다: {said}이(가) 아니라 이 세션이 실제로 쓰는 계정입니다.",
     "added": "작업 {task_id}를 추가했습니다: {title}.",
     "claimed": "작업 {task_id}를 {owner_role}({agent_id})가 맡았습니다. 임대 만료 {lease_until}.",
     "uncommitted": "아직 커밋하지 않은 변경이 있습니다. 작업자는 그 변경이 빠진 커밋 {commit}을 확인합니다.",
@@ -147,6 +148,9 @@
     }
   },
   "refusal": {
+    "account_not_allowed": "{account} 계정은 이 run에서 쓸 수 없습니다(허용: {accounts}).",
+    "accounts_exhausted": "이 run에서 허용한 계정({accounts}) 중 지금 일을 받을 수 있는 것이 없습니다.",
+    "account_unknown_on_machine": "이 run은 {accounts} 계정으로 제한되어 있고, 다른 컴퓨터의 계정은 확인할 수 없습니다.",
     "bad_points": "지적 파일에 번호 줄이 없거나 형식이 틀렸습니다.",
     "not_returnable": "{task_id} 작업은 {status} 상태라 돌려보낼 수 없습니다.",
     "return_unsupported": "{task_id} 작업은 다른 컴퓨터에서 돌아 돌려보낼 수 없습니다.",
@@ -396,5 +400,9 @@
     "extended": "{task_id} 작업의 시간 한도를 {minutes}분으로 늘렸습니다.",
     "split": "{task_id} 작업을 나눴습니다: {parts}.",
     "stale": "이 작업을 처음 맡기 전에 만들어진 파일입니다(이번 결과가 아닐 수 있음): {files}"
+  },
+  "accounts": {
+    "set": "이 run은 다음 계정만 씁니다: {accounts}.",
+    "none": "이 run에는 별도의 계정 제한이 없습니다."
   }
 }

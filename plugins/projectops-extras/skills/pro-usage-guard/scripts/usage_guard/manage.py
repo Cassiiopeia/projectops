@@ -38,6 +38,16 @@ def cmd_profiles_list(args) -> dict:
             "next": "status for usage; profiles alias --profile <default_alias> --alias <short name> to name one"}
 
 
+def cmd_profiles_current(args) -> dict:
+    """The profile a session with this config folder runs on (a folder signed in to a listed account is that profile)"""
+    context = Context(args.lang)
+    folder = profiles.normalize_path(args.folder)
+    found = (profiles.find_session_profile(context.profiles, folder) if args.provider == "claude"
+             else profiles.find(context.profiles, folder))
+    alias = found.alias if found and found.provider == args.provider else None
+    return {"alias": alias, "summary": alias or "no listed profile", "next": None}
+
+
 def cmd_profiles_add(args) -> dict:
     provider = providers.get(args.provider)
     if provider is None:

@@ -27,6 +27,7 @@
     "alias_in_project": "version.yml holds profile aliases ({keys}); it is shared in git, so move them to the user or personal layer."
   },
   "ledger": {
+    "account_corrected": "Recorded account {real}: that is what this session runs on, not {said}.",
     "added": "Task {task_id} added: {title}.",
     "claimed": "Task {task_id} claimed by {owner_role} ({agent_id}), lease until {lease_until}.",
     "uncommitted": "There are uncommitted changes here: the workers test commit {commit}, without them.",
@@ -147,6 +148,9 @@
     }
   },
   "refusal": {
+    "account_not_allowed": "Account {account} is not allowed in this run (only {accounts}).",
+    "accounts_exhausted": "No account this run may use ({accounts}) can take the work now.",
+    "account_unknown_on_machine": "This run is limited to {accounts}; the account on another machine cannot be read.",
     "bad_points": "The points file has no usable numbered lines.",
     "not_returnable": "Task {task_id} is {status}: nothing to send back.",
     "return_unsupported": "Task {task_id} runs on another machine and cannot be sent back.",
@@ -396,5 +400,9 @@
     "extended": "Task {task_id} may now run {minutes} minutes.",
     "split": "Task {task_id} split into: {parts}.",
     "stale": "Older than the first claim of this task, so maybe not from it: {files}"
+  },
+  "accounts": {
+    "set": "This run may only use: {accounts}.",
+    "none": "This run has no account limit of its own."
   }
 }

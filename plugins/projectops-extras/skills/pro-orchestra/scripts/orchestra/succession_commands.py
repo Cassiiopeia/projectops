@@ -7,7 +7,7 @@ import argparse
 import os
 from typing import Optional
 
-from . import caller_identity, inbox, journal, lead_state, ledger, messages, notes, package, presence, roster, runtimes, seat, succession, succession_policy, usage, watcher
+from . import accounts, caller_identity, inbox, journal, lead_state, ledger, messages, notes, package, presence, roster, runtimes, seat, succession, succession_policy, usage, watcher
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -129,8 +129,14 @@ def cmd_lead_take(args) -> dict:
         reason_refusal = journal.text_refusal(args.reason, notes.NOTE_MAX_CHARACTERS) if args.reason else None
         if reason_refusal:
             return refusal_answer(context, reason_refusal)
-        taken = succession.take(context.run, args.agent_id or caller_identity.known_agent_id(context.run),
-                                args.runtime or caller_identity.environment_runtime(), args.profile,
+        agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
+        entry = roster.agent_by_id(context.run, agent_id) if agent_id else None
+        profile = accounts.own() or args.profile
+        refusal = accounts.refusal(context.effective, profile or (entry.profile if entry else None))
+        if refusal:
+            return refusal_answer(context, refusal)
+        taken = succession.take(context.run, agent_id,
+                                args.runtime or caller_identity.environment_runtime(), profile,
                                 args.session_id or caller_identity.environment_session_id(), args.is_forced, args.reason,
                                 context.effective.get("lease_minutes"))
         if isinstance(taken, Refusal):

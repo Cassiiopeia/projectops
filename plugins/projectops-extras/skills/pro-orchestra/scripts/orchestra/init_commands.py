@@ -8,10 +8,10 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from . import run_lookup, caller_identity, config, project, roster, runtimes, seat, session_transcript, store, strings, watcher
+from . import accounts, run_lookup, caller_identity, config, project, roster, runtimes, seat, session_transcript, store, strings, watcher
 from .defaults import LEAD_ROLE_NAME
 from .refusal import Refusal
-from .run_context import REFUSAL_NEXT_STEPS, text_params
+from .run_context import RunContext, in_run, refusal_answer, run_option_parser, REFUSAL_NEXT_STEPS, text_params
 
 # Where the lead's transcript path came from
 TRANSCRIPT_GIVEN = "given"
@@ -25,6 +25,9 @@ def cmd_init(args) -> dict:
     refusal = _identity_refusal(args)
     if refusal:
         return _refusal_answer(texts, project_info.key, refusal)
+    limit = accounts.resolve_names(_names_of(args.accounts)) if args.accounts is not None else []
+    if isinstance(limit, Refusal):
+        return _refusal_answer(texts, project_info.key, limit)
     with run_lookup.names_lock():
         open_here = [record for record in run_lookup.open_runs(run_lookup.runs_of(project_info.key))]
         if open_here and not args.is_new:
@@ -36,11 +39,16 @@ def cmd_init(args) -> dict:
         name = run_lookup.free_name(project_info.root.name)
         previous_run_id = _previous_run_id(project_info.key)
         run_id = store.create_run(project_info.key, args.goal, project_info.root, name)
+        if limit:
+            accounts.save(store.run_dir(project_info.key, run_id), limit)
     answer = {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "name": name, "lead_role": LEAD_ROLE_NAME,
               "goal": args.goal, "next": "orchestra_cli.py status"}
     lines = [texts.text("init.started", run_id=f"{name} ({run_id})", project=project_info.key)]
     if args.goal:
         lines.append(texts.text("init.goal", goal=args.goal))
+    if limit:
+        answer["accounts"] = limit
+        lines.append(texts.text("accounts.set", accounts=", ".join(limit)))
     warnings = []
     if _is_lead_named(args):
         registered = _register_lead(texts, store.run_dir(project_info.key, run_id), args)
@@ -67,6 +75,28 @@ def cmd_init(args) -> dict:
         answer["warnings"] = warnings
     answer["summary"] = "\n".join(lines)
     return answer
+
+
+def cmd_accounts(args) -> dict:
+    """Show, set or remove the accounts this run may use"""
+    def execute(context: RunContext) -> dict:
+        if args.set is not None:
+            names = accounts.resolve_names(_names_of(args.set))
+            if isinstance(names, Refusal):
+                return refusal_answer(context, names)
+            accounts.save(context.run, names)
+        elif args.is_cleared:
+            accounts.save(context.run, [])
+        names = accounts.of_run(context.run)
+        return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "accounts": names,
+                "summary": context.texts.text("accounts.set" if names else "accounts.none", accounts=", ".join(names)),
+                "next": None}
+
+    return in_run(args, execute)
+
+
+def _names_of(text: str) -> list:
+    return [name.strip() for name in text.split(",") if name.strip()]
 
 
 def _previous_run_id(project_key: str) -> Optional[str]:
@@ -131,6 +161,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     """Add init to the CLI parser (common holds --lang and --brief)"""
     init = commands_parser.add_parser("init", parents=[common], help="start a run in this project (current run); name yourself to be its lead")
     init.add_argument("--new", dest="is_new", action="store_true", help="start a second run although one is open for this project")
+    init.add_argument("--accounts", help="comma separated usage-guard aliases: the only accounts this run may use")
     init.add_argument("--goal", help="what this run should achieve (kept in run.json)")
     init.add_argument("--session", dest="session_id", help="your session id: you become the lead and the session is bound to you")
     init.add_argument("--agent-id", help=f"your agent id (default: {caller_identity.agent_id_env_text()})")
@@ -138,3 +169,10 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     init.add_argument("--profile", help="account profile alias you run on")
     init.add_argument("--transcript", help="your transcript file (default: the Claude Code transcript of --session, when found)")
     init.set_defaults(handler=cmd_init)
+
+    limit = commands_parser.add_parser("accounts", parents=[common, run_option_parser()],
+                                       help="the accounts this run may use (only the user decides them)")
+    change = limit.add_mutually_exclusive_group()
+    change.add_argument("--set", help="comma separated usage-guard aliases")
+    change.add_argument("--clear", dest="is_cleared", action="store_true", help="remove the run's own limit")
+    limit.set_defaults(handler=cmd_accounts, lead_only=seat.always)

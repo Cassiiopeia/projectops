@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import (caller_run, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review,
+from . import (accounts, caller_run, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review,
                roster, runtimes, seat, verify_proof, watcher)
 from .leases import lease_end_text
 from .refusal import Refusal
@@ -52,8 +52,12 @@ def _with_uncommitted_warning(context: RunContext, args, answer: dict, commit: s
 def cmd_claim(args) -> dict:
     """Worker takes a task (one winner when several claim at once); files and dependencies are checked"""
     def execute(context: RunContext) -> dict:
-        outcome = ledger.claim(context.run, args.task_id, args.role, args.agent_id, args.runtime, args.profile,
-                               args.model, context.lease_minutes(args.lease_minutes), args.allow_overlap,
+        profile, model, correction = _real_account(context, args)
+        refusal = accounts.refusal(context.effective, profile)
+        if refusal:
+            return refusal_answer(context, refusal)
+        outcome = ledger.claim(context.run, args.task_id, args.role, args.agent_id, args.runtime, profile,
+                               model, context.lease_minutes(args.lease_minutes), args.allow_overlap,
                                context.retry_policy(), args.session_id)
         if not isinstance(outcome, Refusal) and reply_dispatch.is_reply_task(outcome):
             outcome.pop(ledger.CHECKPOINT_PROBLEM_KEY, None)
@@ -65,11 +69,25 @@ def cmd_claim(args) -> dict:
         answer = _task_answer(context, outcome, "ledger.claimed",
                               "work on it; orchestra_cli.py heartbeat {task_id} --agent-id <id> at each step, "
                               "then report {task_id} --summary-file <file> --agent-id <id>")
+        warnings = [correction] if correction and not isinstance(outcome, Refusal) else []
         if problem:
-            answer["warnings"] = [context.texts.text("ledger.checkpoint_failed", task_id=args.task_id, problem=problem)]
+            warnings.append(context.texts.text("ledger.checkpoint_failed", task_id=args.task_id, problem=problem))
+        if warnings:
+            answer["warnings"] = warnings
         return answer
 
     return in_run(args, execute)
+
+
+def _real_account(context: RunContext, args) -> tuple:
+    """(account, model, note): what the claiming process runs on wins over what its brief said"""
+    real = accounts.own()
+    if not real or real == args.profile:
+        return args.profile, args.model, None
+    provider = real.partition(":")[0]
+    model = args.model if not args.model or ":" not in args.model or args.model.startswith(f"{provider}:") else None
+    note = context.texts.text("ledger.account_corrected", real=real, said=args.profile or "-") if args.profile else None
+    return real, model, note
 
 
 def _caller_agent_id(args, context: RunContext):
