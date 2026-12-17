@@ -13,6 +13,8 @@ description: "Find and clear reclaimable disk space safely on any macOS, Windows
   (Korean: "워크트리 정리", "끝난 워크트리 지워", "build 폴더 지워줘")
 - Not this skill: creating a worktree is `pro-init-worktree`; temporary emulators and simulators are `pro-launch device gc`;
   leftover headless browsers are `pro-launch web close --stale`. Call those for their part instead of deleting by hand.
+- Old orchestration runs are `pro-orchestra` `gc`; the launch folder is `browser` (it calls `launch clean`). Both list
+  first; add `--yes` only after the user read that list in this conversation, never on your own.
 
 **The CLI collects facts and refuses unsafe deletes. You make the judgment.** Every deleting command returns a plan
 unless you pass `--yes`. Reply in the user's language.
@@ -36,7 +38,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/disk_cli.py <command
 | Remove one worktree (backup first, branch kept) | `remove-worktree PATH --closed-issue N` or `--approved-stale`, then add `--yes` |
 | Sub-folders of a cache older than N days (DerivedData, Gradle, DeviceSupport...) | `aged KEY --older-than-days N [--yes]` |
 | A tool's own clean-up (npm, uv, pip, yarn, CocoaPods, Homebrew, unavailable simulators) | `tool KEY [--yes]` |
-| pro-launch browser caches, logins kept, running browsers skipped | `browser [--yes]` |
+| pro-launch folder (rules of `launch clean`): browser caches and components, old captures; logins kept | `browser` (list) · `browser --yes --list F` |
 | Old Claude Code plugin versions, keeping the newest two per plugin | `plugin-versions claude-plugin-cache [--max-seconds N] [--yes]` (`--max-seconds`: one sizing budget for all versions) |
 | Docker facts · ordered clean-up | `docker` · `docker --volumes --images [--containers NAME ...] [--yes]` |
 
@@ -53,7 +55,7 @@ Anything touched within `--idle-hours` (default 2, `disk-cleanup.idle_hours`) is
    emulator disk, a project, personal files). Unclassified folders are decide tier: never clear one without the user
    naming it, and never anything under `is_cloud_sync` (deleting a synced file deletes it on every device).
 2. **Safe tier: one confirmation.** List what `safe` would clear and ask once ("clear these N GB?").
-   On yes run, in this order: `clear-generated --yes` → `browser --yes` → `tool <key> --yes` for each safe tool.
+   On yes run, in this order: `clear-generated --yes` → `tool <key> --yes` for each safe tool.
    A general "clean everything" counts as yes for the safe tier only.
 3. **Closed-issue worktrees.** Run `worktrees`. For every entry in `issues_to_check`, get the real state with
    `pro-github` (`get-issue`). Never decide from the branch name, folder date or a done label.

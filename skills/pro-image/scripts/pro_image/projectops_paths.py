@@ -318,20 +318,29 @@ def _remove_path(path: Path) -> None:
         path.unlink(missing_ok=True)
 
 
-def _has_open_browser_profile(folder: Path) -> bool:
-    """A browser running on a profile inside the folder, or a lock that cannot be judged.
+def browser_profile_folders(folder: Path) -> list[Path]:
+    """Profile roots inside a launch / agent-test folder (not a full tree walk: launch holds gigabytes)"""
+    found = {profile for pattern in BROWSER_PROFILE_PATTERNS for profile in folder.glob(pattern) if profile.is_dir()}
+    # A named profile folder that only wraps .browser-profile is not a profile itself
+    return sorted(found - {profile.parent for profile in found})
 
-    Profile roots only, not a full tree walk (launch holds gigabytes).
-    """
+
+def is_browser_profile_in_use(profile: Path, commands: dict | None) -> bool:
+    """A browser running on this profile, or a lock that cannot be judged. commands: process_commands()"""
+    argument = re.compile(re.escape(f"--user-data-dir={profile}") + r"(?=\s|$|/)")
+    if commands is not None and any(argument.search(command) for command in commands.values()):
+        return True
+    return _has_live_lock(profile, commands)
+
+
+def _has_open_browser_profile(folder: Path) -> bool:
     if folder.name not in ("launch", "agent-test"):
         return False
-    profiles = [profile for pattern in BROWSER_PROFILE_PATTERNS for profile in folder.glob(pattern)]
+    profiles = browser_profile_folders(folder)
     if not profiles:
         return False
-    commands = _process_commands()
-    if commands is not None and any(f"--user-data-dir={folder}{os.sep}" in command for command in commands.values()):
-        return True
-    return any(_has_live_lock(profile, commands) for profile in profiles)
+    commands = process_commands()
+    return any(is_browser_profile_in_use(profile, commands) for profile in profiles)
 
 
 def _has_live_lock(profile: Path, commands: dict | None) -> bool:
@@ -354,7 +363,7 @@ def _has_live_lock(profile: Path, commands: dict | None) -> bool:
     return False
 
 
-def _process_commands() -> dict | None:
+def process_commands() -> dict | None:
     """pid > command line of every process; None when it cannot be read (Windows, no ps)"""
     if os.name == "nt":
         return None

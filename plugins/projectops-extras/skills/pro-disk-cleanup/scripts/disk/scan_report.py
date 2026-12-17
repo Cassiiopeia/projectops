@@ -12,7 +12,7 @@ from .processes import ProcessSnapshot
 NEXT_BY_KIND = {
     "tool": "tool {key} --yes",
     "aged": "aged {key} --older-than-days N  # N from the user for decide-tier items",
-    "browser": "browser --yes",
+    "browser": "browser",
     "info": None,
     "plugin-versions": "plugin-versions {key}",
 }
