@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.144.1  
-**Last updated:** 2026-12-17T04:17:33Z  
+**Current version:** 4.144.2  
+**Last updated:** 2026-12-17T04:27:07Z  
+
+---
+
+## [4.144.2] - 2026-12-17
+
+**PR:** #1590  
+
+**Bug fixes**
+- Taking over no longer wakes a lead that is not running
+- A stop check shows the ended helpers of a stopped worker as stopped
 
 ---
 
