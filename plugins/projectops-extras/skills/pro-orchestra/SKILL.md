@@ -291,6 +291,9 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Become the lead (first command of a successor) | `lead take [--agent-id A] [--session S] [--profile P] [--force]` |
 | End a handover pause when `lead check` cannot | `lead resume` |
 | Every open run on this computer, and the way back | `find` |
+| List what closed runs no longer need (nothing is removed) | `gc [--closed-issue N ...]` |
+| Remove that list, only after the user read it and said yes; never add `--yes` on your own | `gc --apply --yes --list F` |
+| Keep a run for good | `keep <run> [--remove]` |
 | The usage-limit watcher of the run | `watch` / `watch --off` / `watch --on` / `watch --once` |
 | Keep what only the lead knows | `lead note --kind decided\|promised\|watch\|waiting --text-file F` |
 | Messages to the lead not handled yet | `lead inbox`, then `lead inbox ack <id>...` |
