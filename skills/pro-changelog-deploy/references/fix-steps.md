@@ -92,3 +92,13 @@ If it is there, verify with `deploy-status --pr {number}` as in deploy step 7.
 The workflow uses the release notes in the body as is and proceeds with automerge.
 Progress: https://github.com/{owner}/{repo}/actions
 ```
+
+## Order of fix mode
+
+1. **Check state** — `deploy-status --base {BASE}` (without `--pr` it finds the open deploy PR on its own). `no_pr` → go to step 3 / `merged` → report and stop / otherwise → remember `pr.number` as `EXISTING_PR` and go to step 2.
+2. **Close the existing PR** — **only after the user confirms**, `update-pr ... "-" --state closed`.
+3. **Commit analysis** — same as deploy step 4. If you entered fix mode directly and `APP_RELEASE == unset`, run deploy step 1.5 once before this step.
+4. **Write the notes** — same location and structure as deploy step 5 (including per-language store translation drafts — `references/store-translations.md`). Do not jump straight to step 5.
+4.5. **Approval gate** — **exactly the same** branches as deploy step 5.5 (A/B/C; for app review, banner + manual approval).
+5. **Create the new PR** — `create-pr` with the notes in the body (title as in fix step 5). In fix mode too, **creating the PR is the last step**.
+6. **Report the result**, then verify with `deploy-status --pr`.

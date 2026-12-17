@@ -1,6 +1,6 @@
 {
   "_about": "Hangul non-comment lines per file (#769). Numbers may only go down. Regenerate lowered numbers: python3 scripts/tests/test_korean_line_budget.py --update",
-  "total": 1094,
+  "total": 1093,
   "files": {
     ".github/config/breaking-changes.json": 1,
     ".github/config/issue-labels.yml": 9,
@@ -79,7 +79,7 @@
     "skills/pro-agent-test/references/reporting.md": 1,
     "skills/pro-agent-test/scripts/pro_agent_test/notes/recall.py": 4,
     "skills/pro-agent-test/scripts/pro_agent_test/notes/tidy.py": 1,
-    "skills/pro-changelog-deploy/SKILL.md": 5,
+    "skills/pro-changelog-deploy/SKILL.md": 3,
     "skills/pro-changelog-deploy/references/config.md": 3,
     "skills/pro-changelog-deploy/references/fix-steps.md": 3,
     "skills/pro-changelog-deploy/references/release-notes.md": 8,
