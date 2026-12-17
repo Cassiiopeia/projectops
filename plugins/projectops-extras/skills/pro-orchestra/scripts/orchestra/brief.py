@@ -66,6 +66,7 @@ class WorkerPlacement:
     agent_id: Optional[str] = None
     lead_agent_id: Optional[str] = None
     hint: Optional[str] = None  # the assign entry's note for this tool or model
+    allow_overlap: bool = False  # the lead allowed sharing files with a running task: the worker's claim says so
 
 
 def cli_command() -> str:
@@ -208,6 +209,8 @@ def _own_agent_id_reference(placement: WorkerPlacement) -> str:
 def _placement_flags(placement: WorkerPlacement) -> str:
     flags = [f"--{name} {quoted(value)}" for name, value in (("runtime", placement.runtime), ("profile", placement.profile),
                                                      ("model", placement.model)) if value]
+    if placement.allow_overlap:
+        flags.append("--allow-overlap")
     return "".join(f" {flag}" for flag in flags)
 
 

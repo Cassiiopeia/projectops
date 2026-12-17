@@ -57,7 +57,8 @@ def cmd_dispatch(args) -> dict:
         refusal = ledger.run_closed_refusal(context.run) or roster.role_name_refusal(args.role)
         if refusal:
             return refusal_answer(context, refusal)
-        task = ledger.dispatchable_task(context.run, task_id, context.retry_policy())
+        session_agent_id = session_dispatch.resolve_agent(context, args.session)[0] if args.session else None
+        task = ledger.dispatchable_task(context.run, task_id, context.retry_policy(), args.allow_overlap, session_agent_id)
         if isinstance(task, Refusal):
             return refusal_answer(context, task)
         refusal = router.kind_refusal(context.effective, task["kind"])
@@ -72,9 +73,9 @@ def cmd_dispatch(args) -> dict:
             gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"], is_on_other_machine=True)
             if gate_reasons:
                 return _gated_answer(context, {"task_id": task["id"], "kind": task["kind"], "machine": task["machine"]}, gate_reasons)
-            return reply_dispatch.machine_answer(context, task, args.role, _write_brief)
+            return reply_dispatch.machine_answer(context, task, args.role, _write_brief, args.allow_overlap)
         if args.session:
-            return session_dispatch.assign(context, task, args.session, args.role, args.runtime, _write_brief)
+            return session_dispatch.assign(context, task, args.session, args.role, args.runtime, _write_brief, args.allow_overlap)
         # Dispatch always asks for a worker, so the work counts as large
         decision = router.route(context.effective, task["kind"], router.ESTIMATE_LARGE, args.is_long,
                                 args.needs_other_account)
@@ -95,7 +96,7 @@ def cmd_dispatch(args) -> dict:
             open_worker = _choose_open_worker(args.runtime, str(context.project_info.root),
                                               ledger.busy_worker_refs(context.run, task["id"]))
             if open_worker is not None:
-                return _handed_answer(context, task, decision, open_worker, args.role)
+                return _handed_answer(context, task, decision, open_worker, args.role, args.allow_overlap)
             if worker_mode == WORKER_MODE_OPEN_TABS:
                 return {**refusal_answer(context, Refusal("no_open_worker", {
                     "reason": "no detected runtime shows an idle tab of this repo"})), **decision_fields}
@@ -106,7 +107,7 @@ def cmd_dispatch(args) -> dict:
         placement = _choose_placement(context, task, runtime, args.successor_profile)
         if isinstance(placement, Refusal):
             return {**refusal_answer(context, placement), **decision_fields}
-        return _started_answer(context, task, decision, runtime, placement, args.role)
+        return _started_answer(context, task, decision, runtime, placement, args.role, args.allow_overlap)
 
     return in_run(args, execute)
 
@@ -303,7 +304,7 @@ def _gated_answer(context: RunContext, decision_fields: dict, gate_reasons: list
 
 
 def _started_answer(context: RunContext, task: dict, decision: router.Route, runtime: Runtime,
-                    placement: _ProfilePlacement, role: str) -> dict:
+                    placement: _ProfilePlacement, role: str, allow_overlap: bool = False) -> dict:
     """Write the brief > build the call > keep the route reason on the task > answer with the call"""
     choice = placement.choice
     runtime_settings = _runtime_settings(context.effective, runtime)
@@ -314,7 +315,8 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     is_reply_task = reply_dispatch.is_reply_task(task)
     placement_facts = brief.WorkerPlacement(
         runtime=runtime.name, profile=choice.profile, model=choice.model, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME,
-        repo_root=repo_root, agent_id=agent_id, lead_agent_id=lead.agent_id if lead else None, hint=placement.hint)
+        repo_root=repo_root, agent_id=agent_id, lead_agent_id=lead.agent_id if lead else None, hint=placement.hint,
+        allow_overlap=allow_overlap)
     worker_brief = (reply_dispatch.reply_brief_for(context, task) if is_reply_task
                     else brief.build(task, context.effective, context.run_id, role, placement_facts,
                                       context.project_info.key))
@@ -331,7 +333,8 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     place = f"on {choice.profile} with {choice.model}" if choice.profile else f"with {choice.model} on the lead's account"
     route_reason = f"{decision.reason}; {runtime.name} {place} ({choice.reason})"
     recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy(),
-                                          placed={"worker_profile": choice.profile, "worker_model": choice.model})
+                                          placed={"worker_profile": choice.profile, "worker_model": choice.model},
+                                          allow_overlap=allow_overlap)
     if isinstance(recorded, Refusal):
         return refusal_answer(context, recorded)
     summary_key = "dispatch.started" if choice.profile else "dispatch.started_on_lead_account"
@@ -341,7 +344,7 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
             "route_reason": route_reason, "call": call, "brief_path": str(brief_path),
             "summary": context.texts.text(summary_key, task_id=task["id"], kind=task["kind"], runtime=runtime.name,
                                           profile=choice.profile, model=choice.model, brief_path=brief_path),
-            "next": reply_dispatch.recording_steps(task["id"], role, runtime, choice.model, agent_id) if is_reply_task
+            "next": reply_dispatch.recording_steps(task["id"], role, runtime, choice.model, agent_id, allow_overlap) if is_reply_task
             else _next_after_call(task["id"], agent_id, runtime)}
     _, forbid_problem = brief.forbidden_commands(context.effective)
     warnings = [context.texts.text("dispatch.forbid_ignored", problem=forbid_problem)] if forbid_problem else []
@@ -358,7 +361,8 @@ def _with_brief_size(context: RunContext, answer: dict, worker_brief: str, warni
     return answer
 
 
-def _handed_answer(context: RunContext, task: dict, decision: router.Route, open_worker: _OpenWorker, role: str) -> dict:
+def _handed_answer(context: RunContext, task: dict, decision: router.Route, open_worker: _OpenWorker, role: str,
+                   allow_overlap: bool = False) -> dict:
     """An idle open tab takes the task on its own account and model: brief > handoff call > route reason"""
     runtime = open_worker.runtime
     agent_id = _assigned_agent_id(runtime, role, task["id"])
@@ -366,14 +370,14 @@ def _handed_answer(context: RunContext, task: dict, decision: router.Route, open
     lead = roster.who(context.run, LEAD_ROLE_NAME)
     worker_brief = brief.build(task, context.effective, context.run_id, role, brief.WorkerPlacement(
         runtime=runtime.name, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME, repo_root=repo_root, agent_id=agent_id,
-        lead_agent_id=lead.agent_id if lead else None), context.project_info.key)
+        lead_agent_id=lead.agent_id if lead else None, allow_overlap=allow_overlap), context.project_info.key)
     brief_path = _write_brief(context, task["id"], worker_brief)
     title = brief.one_line(f"{agent_id or role + ' ' + task['id']}: {task['title']}")
     call = runtime.handoff_call(str(brief_path), open_worker.ref, title)
     worker_label = brief.one_line(f"{open_worker.title or open_worker.ref} ({open_worker.agent or 'agent'})")
     route_reason = f"{decision.reason}; {runtime.name} open tab {worker_label} on its own account"
     recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy(),
-                                          worker_ref=open_worker.ref)
+                                          worker_ref=open_worker.ref, allow_overlap=allow_overlap)
     if isinstance(recorded, Refusal):
         return refusal_answer(context, recorded)
     answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "task_id": task["id"],
@@ -423,6 +427,8 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     dispatch.add_argument("--runtime", help=f"runtime to use ({', '.join(runtimes.names())}); default: the first detected one that fits")
     dispatch.add_argument("--role", default=DEFAULT_WORKER_ROLE, help="role name of the worker (default: worker)")
     dispatch.add_argument("--session", help="give the task to this existing agent (its agent id), sending only what is new to it")
+    dispatch.add_argument("--allow-overlap", action="store_true",
+                          help="start even when files overlap a running task (the same as claim --allow-overlap; also with --session)")
     dispatch.add_argument("--long", dest="is_long", action="store_true",
                           help="the work runs long or must outlive a lead handoff (then it needs its own session)")
     dispatch.add_argument("--needs-other-account", action="store_true",
