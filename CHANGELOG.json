@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-16T23:14:03Z",
-    "currentVersion": "4.142.0",
+    "lastUpdated": "2026-12-17T03:45:50Z",
+    "currentVersion": "4.143.0",
     "projectType": "basic",
-    "totalReleases": 488,
+    "totalReleases": 489,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.143.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1583,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * One usage watcher per computer profile; it ends on its own\n  * No message is sent to a lead whose usage window is full\n  * Run summaries count tasks nobody has started yet",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "One usage watcher per computer profile; it ends on its own",
+            "No message is sent to a lead whose usage window is full",
+            "Run summaries count tasks nobody has started yet"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.142.0",
       "project_type": "basic",

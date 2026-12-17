@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 4.142.0  
-**Last updated:** 2026-12-16T23:14:03Z  
+**Current version:** 4.143.0  
+**Last updated:** 2026-12-17T03:45:50Z  
+
+---
+
+## [4.143.0] - 2026-12-17
+
+**PR:** #1583  
+
+**Bug fixes**
+- One usage watcher per computer profile; it ends on its own
+- No message is sent to a lead whose usage window is full
+- Run summaries count tasks nobody has started yet
 
 ---
 
