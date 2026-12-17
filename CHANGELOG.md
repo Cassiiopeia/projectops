@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.149.2  
-**Last updated:** 2026-12-17T13:27:44Z  
+**Current version:** 4.149.3  
+**Last updated:** 2026-12-17T13:40:14Z  
+
+---
+
+## [4.149.3] - 2026-12-17
+
+**PR:** #1629  
+
+**Documentation**
+- Codex: how plugins update, and the one hook approval for the advanced features
 
 ---
 

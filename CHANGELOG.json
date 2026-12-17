@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T13:27:44Z",
-    "currentVersion": "4.149.2",
+    "lastUpdated": "2026-12-17T13:40:14Z",
+    "currentVersion": "4.149.3",
     "projectType": "basic",
-    "totalReleases": 502,
+    "totalReleases": 503,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.149.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1629,
+      "raw_summary": "## Summary by CodeRabbit\n\n* **Documentation**\n  * Codex: how plugins update, and the one hook approval for the advanced features",
+      "parsed_changes": {
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Codex: how plugins update, and the one hook approval for the advanced features"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.149.2",
       "project_type": "basic",
