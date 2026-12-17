@@ -47,6 +47,7 @@ metadata:
 | `lead.wait_guard` | `on` | Refuse the seated lead foreground waiting and long commands (`orchestra wait` instead); `off` disables |
 | `lead.watch` | `on` | The usage-limit watcher of a run (`SKILL.md` "When the usage limit comes"); `off` never starts it |
 | `lead.on_limit` | `tell` | What the watcher does for a lead or worker at its limit: `tell` only says so; `wait` wakes it after the reset; `successor` starts a new session on an allowed account |
+| `lead.transcript_for` | `[]` | Profile aliases a successor on which may read the old lead's transcript for missing notes (the conversation goes to that account) |
 | `lead.foreground_seconds` | `20` | Longest `sleep` or tool timeout the lead may use in the foreground |
 | `lead.when_exhausted` | `wait` | No successor has room: `wait` for the earliest reset or `downgrade` to the next model in `allow` |
 | `reserve.lead` | `null` | Percent of the lead's profile and the next successor kept away from workers; off by default |
@@ -125,6 +126,9 @@ worker brief; without a style the brief is unchanged. Write it with commands, no
 - A rule's `text` is English (it goes into every brief, and other languages cost several times the tokens);
   `text_user` keeps the user's own words for `style list` (`--text-user`). Briefs get the rules as a Markdown list.
 - A rule is at most 300 characters per field. Tokens, e-mail addresses and phone numbers are refused.
+- `review.max_rounds` (3): how often a task comes back with points. `minutes.<kind>`: running minutes before the lead is
+  asked, none by default; `add --minutes` wins. Only time between heartbeats counts, so a pause or usage limit does not.
+- A `design_first` entry that is a task kind is enforced: a plain `report` is refused until `approve`.
 - `style.workers` holds `report_max_lines` and `design_first`. Parallel workers, effort and models are the settings above
   (`max_workers`, `workers.effort`, `tiers`); `style import` moves `max_parallel`, `effort` and `models.default` (into the
   `mid` and `low` tiers) there.

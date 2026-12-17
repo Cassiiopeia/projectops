@@ -9,12 +9,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from . import runtimes, style
+from . import points, runtimes, style
 from .config import Effective
 from .projectops_paths import bin_dir
 from .shell_words import quoted
 
 PREAMBLE_MAX_LINES = 15
+# runs/<run-id>/files/: what workers write for themselves
+FILES_FOLDER_NAME = "files"
 # The fixed entry point under the projectops home, and the folders that mark an installed plugin
 ENTRY_FILE_NAME = "projectops_cli.py"
 INSTALLED_PATH_PARTS = {"plugins", "cache"}
@@ -102,6 +104,9 @@ def build(task: dict, effective: Effective, run_id: str, role: str, placement: W
           project_key: str = "") -> str:
     """Preamble > blank line > the order (title, kind, scope, dependencies, earlier attempts) > skill hints > work style"""
     sections = ["\n".join(preamble_lines(task, effective, run_id, role, placement)), "\n".join(_order_lines(task))]
+    rules = _review_lines(task, effective.style)
+    if rules:
+        sections.append("\n".join(rules))
     skills = _skill_lines(task["kind"])
     if skills:
         sections.append("\n".join(skills))
@@ -141,7 +146,7 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         "Inline --summary text must be in single quotes: backticks and $ inside double quotes run commands.",
         f"4. If you cannot finish, write the reason to a file and run: ORCH fail {task_word}{later_run}"
         f"{later_agent} --reason-file <file> (--reason follows the same quoting rule).",
-        f"5. Your reply is up to {effective.style.report_max_lines} lines plus file paths; anything larger goes into a file, never into the reply.",
+        f"5. Your reply is up to {effective.style.report_max_lines} lines plus file paths; anything larger goes into a file, never into the reply.{_files_note(placement)}",
         f"6. Touch only the task's scope: {', '.join(one_line(entry) for entry in task['scope'])}. "
         "Start no separate agent session; in-process sub-agents are fine.",
         "7. Devices (emulator, simulator, browser) only through pro-launch leases.",
@@ -157,6 +162,11 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         SAFETY_LINE,
         DIALOG_LINE,
     ]
+
+
+def _files_note(placement: WorkerPlacement) -> str:
+    """The run's folder for a worker's own files, so they are removed with the run"""
+    return f" Write your own files under {placement.checkpoint_dir.parent / FILES_FOLDER_NAME}/." if placement.checkpoint_dir else ""
 
 
 def _worktree_line(run_id: str, agent_reference: str, placement: WorkerPlacement) -> str:
@@ -226,6 +236,24 @@ def _resume_lines(resume) -> list:
         return []
     return ["Continue from the earlier worker, do not start over: "
             + ", ".join(f"{key} {one_line(value)}" for key, value in kept.items()) + "."]
+
+
+def _review_lines(task: dict, work_style) -> list:
+    """What the lead's decisions on this task mean for the worker"""
+    lines = []
+    if task.get("design", {}).get("approved_at"):
+        lines += ["Approved design:", *[f"- {one_line(line)}" for line in task["design"]["lines"]]]
+    elif task["kind"] in [*work_style.design_first, *work_style.shared_design_first]:
+        lines.append("Design first: before changing anything run ORCH report with --design-file <file> (at most 20 lines), "
+                     "then wait until the lead approves it or sends points.")
+    waiting = points.open_points(task)
+    if waiting:
+        lines.append("Points the lead has not accepted yet (answer the unanswered ones with --answers-file, "
+                     "'1: done' or '1: not done - why'):")
+        lines += [f"- {point['n']}: {one_line(point['text'])} ({one_line(point.get('answer') or 'unanswered')})" for point in waiting]
+    if task.get("minutes"):
+        lines.append(f"Time limit: {task['minutes']:g} minutes. Past it the lead decides whether you go on.")
+    return lines
 
 
 def _skill_lines(kind: str) -> list:

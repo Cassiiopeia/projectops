@@ -156,20 +156,10 @@ changes (`awaiting_lead`) there is no call: the next lead reads it there. Readin
 `lead inbox ack` does. `lead take` answers with `package`, at most 40 lines made from the files: what waits for the user,
 workers, promises and watch-outs, unhandled messages, the next three steps, each with its age.
 
-## Across apps
+## When a worker of another app has to be reached
 
-A lead keeps its workers when it moves to another app: where it is not inside the worker's runtime, send, status, stop
-and start come as shell commands (`paseo ...`, `orca ...`).
-
-| From | To Paseo workers | To Orca workers |
-|---|---|---|
-| Paseo | MCP tools | Orca CLI: send, status, stop. Starting a new Orca worker needs a lead inside Orca |
-| Orca, plain terminal | Paseo CLI. A worker started this way sits at the top level of the phone app, not under the lead | Orca CLI |
-
-Not possible or not verified: a report of an Orca worker sent inside Orca's own Run does not reach a lead outside Orca;
-sending to an Orca worker from outside Orca has not been tried; Paseo's finish notice goes only to the session that
-created the worker, so a new lead reads the ledger and the inbox. `lead take` compares the active tasks with `paseo ls`
-and Orca's `worker-list` once and marks a worker that ended without a report.
+Send, status, stop and (Paseo) start come back as `paseo` / `orca` shell commands to run as they are; a Paseo worker
+started this way sits at the top level of the app, and a new Orca worker needs a lead inside Orca.
 
 ## Paseo capabilities
 
@@ -212,3 +202,16 @@ The precheck is one command line run by Orca's shell: a Python path with spaces 
 
 `lead resume` ends the pause (the lead any time, anyone after the recorded wait time). `lead take --force` takes over when
 the lead is gone.
+
+## Stop
+
+`stop <task>` / `stop --agent <id>` / `stop --all` reaches the worker, the agents the roster or Paseo shows under it,
+and their jobs. Order: flag (the hook lets a stopped agent only save and report) > sessions ended deepest first (Paseo:
+`stop` then `archive`; Orca: `worker-stop` for a supervised worker, a terminal tab is never closed) > `git status` and
+unpushed commits written down, nothing committed > recorded job groups and processes whose environment names a stopped
+agent > check. `still_running` and `unknown` are never reported as stopped. `resume` lowers the flag; a `send` brings an
+archived Paseo worker back in the same conversation.
+
+Limits: an in-process sub-agent cannot be ended alone, only its session; without the hook the flag is cooperative;
+a `nohup` process of an OS binary (`sh`, `sleep`) hides its environment on macOS and is not found; Orca sessions are not
+listed, so their git state is not read and they stay `unknown`.

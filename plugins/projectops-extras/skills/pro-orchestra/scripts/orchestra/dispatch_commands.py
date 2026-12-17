@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from . import assign, assign_choice, brief, ledger, reply_dispatch, roster, router, runtimes, seat, usage
+from . import accounts, assign, assign_choice, brief, ledger, reply_dispatch, roster, router, runtimes, seat, usage
 from .checkpoints import CHECKPOINTS_FOLDER_NAME
 from .defaults import LEAD_ROLE_NAME, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT
 from .projectops_paths import temp_dir
@@ -49,6 +49,8 @@ def cmd_dispatch(args) -> dict:
         refusal = router.kind_refusal(context.effective, task["kind"])
         if refusal:
             return refusal_answer(context, refusal)
+        if task.get("machine") and accounts.allowed(context.effective):
+            return refusal_answer(context, Refusal("account_unknown_on_machine", {"accounts": accounts.allowed(context.effective)}))
         if task.get("machine"):
             gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"], is_on_other_machine=True)
             if gate_reasons:
@@ -228,9 +230,15 @@ def _choose_placement(context: RunContext, task: dict, runtime: Runtime,
         choice = Refusal("no_usable_profile", {"kind": kind, "tier": context.effective.get("kinds")[kind],
                                                "skipped": skipped or ["usage-guard lists no profile"]})
     if isinstance(choice, Refusal):
+        if choice.code == "no_usable_profile" and accounts.allowed(context.effective):
+            return Refusal("accounts_exhausted", {"accounts": accounts.allowed(context.effective),
+                                                  "skipped": [*skipped, *choice.details.get("skipped", [])]})
         if skipped and choice.code == "no_usable_profile":
             return Refusal(choice.code, {**choice.details, "skipped": [*skipped, *choice.details.get("skipped", [])]})
         return choice
+    refusal = accounts.refusal(context.effective, choice.profile)
+    if refusal:
+        return refusal
     provider = choice.model.partition(":")[0]
     if not runtime.can_run(provider):
         return Refusal("runtime_mismatch", {"reason": f"{runtime.name} cannot run {choice.model} (provider {provider})"})

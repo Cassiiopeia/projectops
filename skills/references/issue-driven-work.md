@@ -50,7 +50,7 @@ Repeat the lines there as checkboxes: the newest result comment that does so dec
 
 ## The check
 
-`pro-github finish-issue --outcome done` (and `issue-proof`, read-only) reads the comments, never the body. It prints each line with the comments that hold its proof. `version.yml` `metadata.template.options.evidence.level`: `warn` (default) warns and closes, `block` refuses with `evidence_missing`, `off` skips. Proof is matched by kind, not by meaning: a person still judges whether the picture shows that line. Without the section any evidence counts, as before. When nothing can be shown, say so in one line: `Evidence: none — <reason>`.
+`pro-github finish-issue --outcome done` (and `issue-proof`, read-only) reads the comments, never the body. It prints each line with the comments that hold its proof. `version.yml` `metadata.template.options.evidence.level`: `warn` (default) warns and closes, `block` refuses with `evidence_missing`, `off` skips. A line that names no proof counts only when a result comment ticks it. Proof is matched by kind, not by meaning: a person still judges whether the picture shows that line. Without the section any evidence counts, as before. When nothing can be shown, say so in one line: `Evidence: none — <reason>`.
 
 ## How skills split the work
 

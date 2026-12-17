@@ -28,6 +28,7 @@ CREATE_TOOL_NAME = f"{TOOL_NAME_PREFIX}create_agent"
 SEND_TOOL_NAME = f"{TOOL_NAME_PREFIX}send_agent_prompt"
 # Seconds paseo ls may take before lead take goes on without it
 START_TIMEOUT_SECONDS = 60
+HOME_OVERRIDE_ENV = "PROJECTOPS_HOME"
 LIST_TIMEOUT_SECONDS = 8
 ALIVE_STATUSES = ("running", "initializing")
 # The paseo executable at the start of a shell command: bare, a path, or a quoted path with spaces (.cmd on Windows)
@@ -57,6 +58,8 @@ REMOTE_STOP_TEXT = ("Stop the current task now. Delete the temporary folder you 
 class PaseoRuntime:
     name = "paseo"
     is_separate_session = True
+    # Ending a session (stop + archive) also ends its sub-agents and background commands
+    ends_children_with_session = True
     is_agent_id_assigned_by_dispatch = False
     is_agent_id_runtime_ref = True
     caller_agent_id_env = AGENT_ID_ENV
@@ -122,6 +125,11 @@ class PaseoRuntime:
                              f"Send to Paseo agent {agent_id}")
         return tool_call(SEND_TOOL_NAME, _on({"agentId": agent_id, "prompt": text}, machine_ref))
 
+    def without_finish_notice(self, call: dict) -> dict:
+        if call.get("tool") == SEND_TOOL_NAME:
+            call["input"] = {**call["input"], "notifyOnFinish": False}
+        return call
+
     def wake_command(self, agent_id: str, text: str) -> Optional[list]:
         cli = paseo_hosts.cli_path()
         return [cli, "send", agent_id, "--no-wait", "--behavior", "steer", "--prompt", text] if cli else None
@@ -158,6 +166,28 @@ class PaseoRuntime:
         return {row.get("id"): row.get("status") in ALIVE_STATUSES or bool((row.get("backgroundWork") or {}).get("count"))
                 for row in rows if isinstance(row, dict)}
 
+    def session_rows(self) -> Optional[dict]:
+        cli = paseo_hosts.cli_path()
+        rows = _cli_answer([cli, "ls", "--all", "--global", "--json"]) if cli else None
+        if not isinstance(rows, list):
+            return None
+        return {row.get("id"): {"folder": os.path.expanduser(row.get("cwd") or ""),
+                                "parent": (row.get("labels") or {}).get("paseo.parent-agent-id"),
+                                "is_working": row.get("status") in ALIVE_STATUSES}
+                for row in rows if isinstance(row, dict)}
+
+    def end_session(self, agent_id: str) -> bool:
+        """stop, then archive: stop alone leaves background and sub-agent commands running; a send brings it back"""
+        cli = paseo_hosts.cli_path()
+        if not cli:
+            return False
+        for words in (["stop", agent_id], ["archive", agent_id, "--force"]):
+            try:
+                completed = subprocess.run([cli, *words], capture_output=True, timeout=START_TIMEOUT_SECONDS, check=False)
+            except (OSError, subprocess.SubprocessError):
+                return False
+        return completed.returncode == 0
+
     def is_running(self, agent_id: str) -> Optional[bool]:
         """A turn or background work runs now (live_states counts an idle agent as alive); None when it cannot be asked"""
         cli = paseo_hosts.cli_path()
@@ -186,6 +216,9 @@ class PaseoRuntime:
         mode = settings.get("mode") or _bypass_mode(settings, agent_name.split("-")[0])
         flags = ["run", "--no-wait", "--json", "--title", title[:TITLE_MAX_CHARACTERS], "--provider", f"{agent_name}/{model}",
                  "--workspace", workspace, *(["--mode", mode] if mode else [])]
+        # The new session must see the same runs
+        home = os.environ.get(HOME_OVERRIDE_ENV)
+        flags += ["--env", f"{HOME_OVERRIDE_ENV}={home}"] if home else []
         answer = _cli_answer([cli, *flags, prompt])
         agent_id = answer.get("agentId") or answer.get("id") if isinstance(answer, dict) else None
         if not agent_id:
@@ -256,14 +289,18 @@ def _cli_call(arguments: list, description: str, note: Optional[str] = None) -> 
 def _cli_spawn(tool_input: dict, brief_path: str, cwd: str) -> dict:
     """paseo run with what create_agent would get; the prompt is read from the brief file when there is one"""
     settings = tool_input.get("settings") or {}
-    flags = ["run", "--no-wait", "--json", "--title", tool_input["title"], "--provider", tool_input["provider"], "--cwd", cwd]
+    folder, cli = os.path.realpath(cwd), paseo_hosts.cli_path()
+    workspace = _workspace_for(cli, folder, should_create=False) if cli else None
+    flags = ["run", "--no-wait", "--json", "--title", tool_input["title"], "--provider", tool_input["provider"],
+             *(["--workspace", workspace] if workspace else ["--cwd", folder])]
     flags += ["--mode", settings["modeId"]] if settings.get("modeId") else []
     flags += ["--thinking", settings["thinkingOptionId"]] if settings.get("thinkingOptionId") else []
     for name, value in tool_input["labels"].items():
         flags += ["--label", f"{name}={value}"]
     call = _cli_call(flags, f"Start Paseo agent: {tool_input['title']}",
                      note="started from outside Paseo: the phone app shows it at the top level, not under you; "
-                          "record the id it prints with agent register --runtime-ref")
+                          f"check that the cwd it prints is {folder} (another folder: stop it and tell the user), then record "
+                          "the id with agent register --runtime-ref")
     prompt = f'"$(cat {quoted(brief_path)})"' if brief_path else quoted(tool_input["initialPrompt"])
     call["input"]["command"] += f" {prompt}"
     return call
@@ -279,12 +316,12 @@ def _cli_answer(command: list):
         return None
 
 
-def _workspace_for(cli: str, folder: str) -> Optional[str]:
-    """The local workspace of the folder, created when there is none"""
+def _workspace_for(cli: str, folder: str, should_create: bool = True) -> Optional[str]:
+    """The local workspace of the folder; created when there is none and should_create"""
     rows = _cli_answer([cli, "workspace", "ls", "--json"])
     found = next((row for row in rows or [] if isinstance(row, dict) and row.get("isolation") == "local"
                   and os.path.realpath(row.get("cwd") or "") == folder), None)
-    if found is None:
+    if found is None and should_create:
         found = _cli_answer([cli, "workspace", "create", "--isolation", "local", "--path", folder, "--json"])
     return found.get("workspaceId") if isinstance(found, dict) else None
 

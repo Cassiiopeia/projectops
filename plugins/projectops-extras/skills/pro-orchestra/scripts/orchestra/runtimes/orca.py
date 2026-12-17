@@ -24,6 +24,8 @@ CLI_NAME = "orca"
 MACOS_CLI = "/Applications/Orca.app/Contents/Resources/bin/orca"
 # worker-list liveness or state of a worker that no longer works
 ENDED_STATES = ("exited", "stopped")
+# Seconds worker-stop may take
+END_TIMEOUT_SECONDS = 30
 # Orca sets this in every terminal it starts: the terminal's own handle (term_...)
 TERMINAL_HANDLE_ENV = "ORCA_TERMINAL_HANDLE"
 # usage-guard pick lists a profile's Orca account names under agents.orca
@@ -189,6 +191,17 @@ class OrcaRuntime:
         """worker-list tells alive or ended, not whether a turn runs now"""
         return None
 
+    def session_rows(self) -> Optional[dict]:
+        return None
+
+    def end_session(self, agent_id: str) -> bool:
+        """Only a supervised worker: a terminal tab may be the user's own, so it is never closed from here"""
+        executable = _installed_cli()
+        if not executable or not agent_id.startswith(DISPATCH_REF_PREFIX):
+            return False
+        return _is_success([executable, "orchestration", "worker-stop", "--dispatch",
+                            agent_id[len(DISPATCH_REF_PREFIX):], "--json"])
+
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         command = tool_input.get("command") if isinstance(tool_input, dict) else None
         return tool_name == "Bash" and isinstance(command, str) and SPAWN_COMMAND_PATTERN.search(command) is not None
@@ -210,6 +223,13 @@ class OrcaRuntime:
         return " ".join(["orca automations create", f"--name {quoted(name)}", f'--trigger "*/{RESUME_POLL_MINUTES} * * * *"',
                          f"--provider {quoted(_agent_for(provider or '', {}))}", "--reuse-session",
                          f"--precheck {quoted(usage_check)}", f"--prompt {quoted(prompt)}"])
+
+
+def _is_success(command: list) -> bool:
+    try:
+        return subprocess.run(command, capture_output=True, timeout=END_TIMEOUT_SECONDS, check=False).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def _installed_cli() -> Optional[str]:

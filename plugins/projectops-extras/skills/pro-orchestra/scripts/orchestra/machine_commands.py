@@ -235,7 +235,7 @@ def cmd_stop(args) -> dict:
         if arguments is None:
             return refusal_answer(context, machines.unknown_refusal(task["machine"]))
         runtime = runtimes.get(task["runtime"]) if task.get("runtime") else None
-        if not arguments or runtime is None or task["status"] not in ledger.ACTIVE_STATUSES:
+        if not arguments or runtime is None or task["status"] not in ledger.HELD_STATUSES:
             return refusal_answer(context, Refusal("no_machine_worker", {"task_id": task["id"], "status": task["status"]}))
         return {"ok": True, "code": "ok", "task_id": task["id"], "call": runtime.stop_call(task["agent_id"], **arguments),
                 "summary": context.texts.text("machine.stop", task_id=task["id"], name=task["machine"]),
@@ -251,7 +251,7 @@ def _held_task_ids_on(name: str) -> list:
     if run_id is None:
         return []
     return [task["id"] for task in ledger.list_tasks(store.run_dir(key, run_id))
-            if task.get("machine") == name and task["status"] in ledger.ACTIVE_STATUSES]
+            if task.get("machine") == name and task["status"] in ledger.HELD_STATUSES]
 
 
 # Answers

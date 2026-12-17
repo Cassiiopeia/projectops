@@ -110,6 +110,12 @@ class ClaudeCodeRuntime:
     def is_running(self, agent_id: str) -> Optional[bool]:
         return None
 
+    def session_rows(self) -> Optional[dict]:
+        return None
+
+    def end_session(self, agent_id: str) -> bool:
+        return False
+
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         """An in-process sub-agent is no separate session: the hook records it as a child instead"""
         return False

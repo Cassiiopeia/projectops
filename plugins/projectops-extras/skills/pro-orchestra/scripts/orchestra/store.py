@@ -37,6 +37,10 @@ ROOT_KEY = "root"
 LEDGER_FILE_NAME = "ledger.json"
 ROSTER_FILE_NAME = "roster.json"
 LOCK_FILE_SUFFIX = ".lock"
+# State files of a run that keep a copy beside them (<name>.bak): restore puts it back when the file is damaged
+MIRRORED_FILE_NAMES = (RUN_FILE_NAME, LEDGER_FILE_NAME, ROSTER_FILE_NAME, "notes.json", "inbox.json", "decisions.json",
+                       "messages.json")
+COPY_FILE_SUFFIX = ".bak"
 # Seconds to wait for a lock another session holds, polled the same way on every OS, then give up
 LOCK_TIMEOUT_SECONDS = 30
 LOCK_POLL_SECONDS = 0.02
@@ -166,7 +170,7 @@ def new_roster() -> dict:
     return {"roles": {}, "agents": {}}
 
 
-def create_run(key: str, goal: Optional[str], root: Optional[Path] = None) -> str:
+def create_run(key: str, goal: Optional[str], root: Optional[Path] = None, name: Optional[str] = None) -> str:
     """New run folder with run.json (with the repo root when given), ledger.json and roster.json; returns the run id
     current is not moved here
     """
@@ -175,7 +179,7 @@ def create_run(key: str, goal: Optional[str], root: Optional[Path] = None) -> st
     run_id = _claim_new_run_folder(runs_folder)
     run = runs_folder / run_id
     write_json(run / RUN_FILE_NAME, {"run_id": run_id, "project": key, "goal": goal,
-                                     ROOT_KEY: str(root) if root is not None else None,
+                                     ROOT_KEY: str(root) if root is not None else None, "name": name, "open": True, "proof_seen": True,
                                      "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
     write_json(run / LEDGER_FILE_NAME, new_ledger())
     write_json(run / ROSTER_FILE_NAME, new_roster())
@@ -217,7 +221,17 @@ def read_json(path: Path, default: dict) -> dict:
 
 def write_json(path: Path, data: dict, file_mode: Optional[int] = None) -> None:
     """The object as indented UTF-8 JSON, written the way write_text writes"""
-    write_text(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n", file_mode)
+    path = Path(path)
+    text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    write_text(path, text, file_mode)
+    if path.name in MIRRORED_FILE_NAMES and path.parent.parent.name == RUNS_FOLDER_NAME:
+        # Best effort: the state itself is saved already
+        with contextlib.suppress(OSError):
+            write_text(copy_path_of(path), text, file_mode)
+
+
+def copy_path_of(path: Path) -> Path:
+    return path.with_name(path.name + COPY_FILE_SUFFIX)
 
 
 def write_text(path: Path, text: str, file_mode: Optional[int] = None) -> None:

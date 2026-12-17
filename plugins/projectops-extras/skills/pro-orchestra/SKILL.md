@@ -55,6 +55,10 @@ profiles). An open tab keeps its own account and model, so usage-guard cannot ga
 when that terminal closes; the ledger keeps the outcome. A new runtime is one adapter in `scripts/orchestra/runtimes/` plus
 one registry line; the rule `no-runtime-name-outside-runtimes` fails CI when a runtime name leaks elsewhere.
 
+Run the CLI from the repo folder: a run belongs to the folder's project, so from another folder it is not found.
+Claude started for the first time in a folder (an Orca tab, a terminal) stops at the folder trust prompt: tell the user
+and wait. Never answer that prompt, or any permission prompt, for them.
+
 ## Worker permissions
 
 Workers start without permission prompts by default (`workers.permissions=bypass`): do not ask the user before making the
@@ -111,9 +115,10 @@ keeps the time (never the command).
 
 ## When the usage limit comes
 
-A lead or worker at its limit cannot take another turn, so a small process without a model watches from outside, one per
-run. `init` and `lead take` start it and say so once; `status` and `lead check` start it again when it died.
-`watch` shows it, `watch --off` / `--on` switches it for the run, `lead.watch=off` for good.
+A lead or worker at its limit cannot take another turn, so one small process without a model watches all open runs from
+outside: the first run starts it, it ends with the last. `init` says so once; `lead take`, `status` and `lead check`
+start it again when it died. `watch` shows it, `watch --off` / `--on` switches one run, `lead.watch=off` for good.
+With a `PROJECTOPS_HOME` of its own (tests, trials) a run is watched only after `watch --on`.
 
 | It sees | It does |
 |---|---|
@@ -125,6 +130,8 @@ Proof, one of: (A) the transcript ends at the usage-limit error and the window i
 transcript has been quiet for 10 minutes, the runtime says nothing is running and no job of that agent is alive. Silence
 alone never counts, and a usage that cannot be read (refused, stale, estimated) is unknown: nothing is concluded.
 All runs share one usage reading, renewed every 10 minutes, every 2 when an account is at 70% or nearly full.
+A full window with a silent session whose transcript cannot be read (a Codex session) is not proof: you are told, nothing
+is started. `handoff.md` is written again by code after every change of the run.
 
 With `successor` (ask the user first: it starts a session on another account by itself), the account is one the
 succession policy and usage-guard allow and that is below the handoff point; the new session gets three lines and the
@@ -133,6 +140,10 @@ limit, two a day, then `tell`; no account with room or no app that can start one
 
 `find` lists every open run on this computer: goal, project, lead, app and account, why it stands still and the way
 back. A session that opens in such a project is told in one line.
+
+`setup` asks what should happen at a limit; unanswered it stays `tell`. A successor on an account listed in
+`lead.transcript_for` (your own config only) is also given the old transcript to read for missing notes, which it marks
+"not confirmed". This sends the conversation to that account's vendor.
 
 ## Take over
 
@@ -145,9 +156,9 @@ While leading, write what only you know as it happens: `lead note --kind decided
 for each message you handled. Forcing out a lead that was active within its lease needs `--reason` and the user's word;
 make the `stop_call` of the answer.
 
-A lead outside a worker's app still reaches it: send, status, stop and start come back as `paseo` / `orca` shell
-commands to run as they are. `lead take` marks a worker that ended without a report. What one app cannot do for the
-other: `references/protocol.md`, "Across apps".
+`lead take` marks a claimed worker that ended without a report. Where the user told you to take over and the old lead
+left no handover, that is `lead take --force --reason '<their words>'`. A worker's finish notice still goes to the
+session that started it: after a take-over, wait for reports with `wait`.
 
 ## Lead procedure
 
@@ -158,6 +169,8 @@ other: `references/protocol.md`, "Across apps".
    `init --goal "<goal>" --session "${CODEX_SESSION_ID:-${PI_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}" --profile <alias>` (`--transcript <file>` when known; the agent
    id defaults to the one your runtime sets, `$PASEO_AGENT_ID` or `$ORCA_TERMINAL_HANDLE`, so its messages reach you). You become the first lead. Without `--session` the lineage hook cannot see the lead.
 3. **Design and plan** with `superpowers:brainstorming` and `superpowers:writing-plans`; get the user's approval first.
+   When the user names the accounts to use, pass `--accounts <alias,...>` (or `accounts --set`): a hard limit for dispatch,
+   take-over, successors and claim. With none left they stop with `accounts_exhausted`: ask the user, never work around it.
 4. **Put the plan in the ledger.** One `add --title ... --kind <kind> --scope <path> [--depends-on tN]` per plan step.
    Kinds and tiers: `references/config.md`.
 5. **At each step** (not on a timer), in this order:
@@ -174,6 +187,17 @@ other: `references/protocol.md`, "Across apps".
 7. **Finish.** `close` (refuses while tasks are claimed or running; `--force` leaves them as they are). Then write the
    knowledge note with `pro-brain` and clean finished worktrees with `pro-disk-cleanup` (closed issues only); `close` lists both.
 
+### Several runs on one computer
+
+One project has one lead as a rule; other projects and leads run side by side. `init` refuses a second open run for a
+project (`run_already_open`) unless `--new`. Every command takes `--run <name>` (the short name `init` prints, or the id).
+Without it: the run that knows your session, else this project's only open run. More than one fit: `ambiguous_run` with the
+list, and nothing is done. `find` lists every run that is not closed, including old and damaged ones.
+
+Things that exist once on the computer (phone, signed-in browser or messenger, one repository's release, a heavy build):
+`lock take <name>` before using it, `lock release <name>` after. `lock_held` names who has it: wait. A closed run's locks
+are free; a lock past its lease passes on only after its holder was seen gone or idle. Tell a worker that needs one in its order.
+
 ### The user's way of working
 
 When the user corrects how work is done, store it with `style add` (`--text` in English, `--text-user` the user's own words) and say so in one line; read
@@ -186,6 +210,11 @@ yourself and check what a worker did. Details: `references/config.md` §Work sty
 The CLI does not measure diffs: you apply the rule. A small green task (diff under `review.light_max_lines`, default 150,
 tests passing, no config, security, data-migration or workflow files) you check yourself and `verify`. Anything bigger or
 riskier: `add --kind review` and dispatch it, on another model or provider than the implementer when one is allowed.
+
+A weak result goes back instead of being failed: `return tN --points-file F` (lines `1: what to change`; the next report
+answers each), at most `review.max_rounds` times. Reported files: open them, then `verify tN --seen '<what you saw>'`.
+Kinds in `style.workers.design_first` hand in a design first: `approve tN` or `return`. A task over `--minutes` puts one line
+in your inbox: `extend`, `return`, `split tN --tasks-file F` (lines `title | scope`) or `stop`.
 
 ### Failures
 
@@ -231,11 +260,13 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Every setting with the layer it came from | `effective [--run R]` |
 | Start a run and become its lead | `init --goal G --session "${CODEX_SESSION_ID:-${PI_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}" [--agent-id A] [--runtime R] [--profile P] [--transcript F]` |
 | Current lead, task counts, roles, tasks (works from any session) | `status [--run R]` |
+| Accounts this run may use (the user decides) | `accounts [--set a,b \| --clear]` |
 | Add a task | `add --title T --kind K [--scope PATH ...] [--depends-on tN ...]` |
 | Inline or worker, which profile and model, may dispatch start | `route --kind K --estimate small\|large [--long] [--needs-other-account]` |
 | Connect another computer, or continue its setup | `machine add <name> [--os O] [--ref R \| --new] [--link-from clipboard\|stdin --yes] [--agent A --model M --effort E --start S]` |
 | Which machines can take work now | `machine list` / `machine check <name>` / `machine remove <name>` |
 | Ask a worker on another machine to stop | `machine stop tN` |
+| Hold something that exists once on this computer | `lock take NAME [--minutes N] [--holder-observed gone\|idle]` / `lock release NAME` / `lock list` |
 | A task on another machine, or one check on several | `add ... --machine <name> [--branch B]` / `add ... --on mac,here\|all --check NAME=COMMAND ... [--commit REV] [--order-file F]` |
 | Results of one check side by side | `compare g1` |
 | Start a worker: brief, runtime call, route reason | `dispatch tN [--runtime R] [--role ROLE] [--long] [--needs-other-account]` |
@@ -243,7 +274,10 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Renew a lease | `heartbeat tN --agent-id A` |
 | Hand in a result | `report tN --agent-id A --summary-file F [--path P ...]` |
 | Record the final reply of a worker on another machine or in a group | `report tN --reply-file F` |
-| Accept a reported task (lead) | `verify tN` |
+| Accept a reported task (lead) | `verify tN --seen "one line" [--allow-identical "why"]`; a task added with `add --issue <URL\|number>` needs its proof on that issue first |
+| Send a report or design back, approve a design (lead) | `return tN --points-file F` / `approve tN` |
+| Hand in a design, or a report after `return` (worker) | `report tN --design-file F` / `report tN --summary-file F --answers-file F` |
+| Time limit of a task; more time, or cut it (lead) | `add ... --minutes M` / `extend tN --minutes M` / `split tN --tasks-file F` |
 | Record a failed attempt and get the retry advice | `fail tN --agent-id A --reason-file F` |
 | Message to another session (returns the call that sends it) | `send --from ROLE --to ROLE --kind order\|report\|question\|answer\|handoff --task tN --text-file F` |
 | Question for the user, their answer, open ones | `decide add --question-file F [--task tN]` / `decide answer dN --text-file F` / `decide list [--all]` |
@@ -252,6 +286,8 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Expired leases: status calls to make, then act on the answers | `reap` / `reap --observed-file F` |
 | Run a long command without waiting for it | `wait --for "<command>" [--task tN] [--kill-after M] [--here]` / `wait --list` / `wait --status J` |
 | Is it time to pass the lead on, refresh, or save and wait | `lead check [--turns N] [--transcript F] [--profile P] [--model M]` |
+| A run file is damaged (`store_unreadable`) | `restore` shows what the copy lacks; `restore --yes` only on the user's word |
+| Stop a worker and everything below it, or the run | `stop <task>` / `stop --agent <id>` / `stop --all`, then `stop --verify`; `resume` with the same target, then `send` the next order. Report `still_running` and `unknown` as they are |
 | Become the lead (first command of a successor) | `lead take [--agent-id A] [--session S] [--profile P] [--force]` |
 | End a handover pause when `lead check` cannot | `lead resume` |
 | Every open run on this computer, and the way back | `find` |

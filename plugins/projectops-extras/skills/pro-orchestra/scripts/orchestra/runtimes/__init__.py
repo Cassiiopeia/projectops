@@ -8,6 +8,7 @@ import os
 from typing import Optional
 
 from . import claude_code, orca, paseo
+from .account_signs import session_account
 from .base import Runtime
 from .claude_code import SESSION_ID_ENV
 
@@ -19,6 +20,8 @@ SETTINGS_KEY_PREFIX = "runtimes"
 # Codex and omp set these in their shells: the same id their hooks receive as the session id
 CODEX_SESSION_ID_ENV = "CODEX_SESSION_ID"
 PI_SESSION_ID_ENV = "PI_SESSION_ID"
+# 다른 셸에서 상속된 세션 ID로 무관한 프로세스를 종료하지 않도록 기존 두 변수만 허용한다.
+PROCESS_ID_ENVS = (paseo.AGENT_ID_ENV, CODEX_SESSION_ID_ENV)
 # Session id variables of the agent tools a worker can be, first set wins (a tool's shell may inherit another's variable)
 SESSION_ID_ENVS = (CODEX_SESSION_ID_ENV, PI_SESSION_ID_ENV, SESSION_ID_ENV)
 

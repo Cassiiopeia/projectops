@@ -13,10 +13,12 @@ from .leases import now_text
 from .projectops_paths import log_dir
 
 HANDOFF_FILE_NAME = "handoff.md"
+# Its changes are the watcher's own bookkeeping, nothing a successor reads
+WATCHER_FILE_NAME = "watcher.json"
 # Messages listed from the log (newest last)
 RECENT_MESSAGES_SHOWN = 10
 # Tasks in these statuses need nothing more from the lead
-CLOSED_STATUSES = (ledger.STATUS_VERIFIED, ledger.STATUS_CANCELLED)
+CLOSED_STATUSES = (ledger.STATUS_VERIFIED, ledger.STATUS_CANCELLED, ledger.STATUS_SPLIT)
 NONE_TEXT = "None."
 # Longest text of one value (title, question, summary) in the file
 VALUE_MAX_CHARACTERS = 200
@@ -28,6 +30,17 @@ def write_handoff(run: Path) -> Path:
     path = run / HANDOFF_FILE_NAME
     store.write_text(path, _render(run))
     return path
+
+
+def renew_if_changed(run: Path) -> bool:
+    """Write handoff.md again when something of the run changed after it, so it is never older than the last event"""
+    run = Path(run)
+    path = run / HANDOFF_FILE_NAME
+    changed = max((item.stat().st_mtime_ns for item in run.glob("*.json") if item.name != WATCHER_FILE_NAME), default=0)
+    if path.is_file() and path.stat().st_mtime_ns >= changed:
+        return False
+    write_handoff(run)
+    return True
 
 
 # Rendering

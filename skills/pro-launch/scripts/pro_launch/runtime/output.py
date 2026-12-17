@@ -173,7 +173,10 @@ def attach_known_fix(payload: dict) -> None:
 def _failure_areas(payload: dict) -> tuple[str, ...] | None:
     """Area of this failure (response platform > memory area set by the action). None when unknown (no filtering) — keeps android fixes off iOS failures (#972)."""
     area = payload.get("platform") if payload.get("platform") in troubleshoot.AREAS else MEMORY_CTX.get("area")
-    return (area,) if area in troubleshoot.AREAS else None
+    if area in troubleshoot.AREAS:
+        return (area,)
+    # app command whose response names no platform: mobile entries only, never desktop or web ones
+    return ("android", "ios") if TARGET_CTX.get("area") == harness_store.APP_AREA else None
 
 
 def _empty_value_warning(payload: dict) -> None:

@@ -9,6 +9,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional
 
+from .defaults import DEFAULTS
+
 STYLE_KEY = "style"
 # Gate levels, loosest first; an action nobody set, or a value that is none of these, is ask
 GATE_LEVELS = ("auto", "tell", "ask", "never")
@@ -214,16 +216,20 @@ def brief_lines(style: Style, kind: str, project_key: str) -> list:
                      "never: do not). An action not listed: ask.")
         lines += [f"- {level}: {', '.join(name for name, value in style.gates.items() if value == level)}"
                   for level in GATE_LEVELS if level in style.gates.values()]
-    lines += _design_first_lines(style.design_first)
+    lines += _design_first_lines(_free_text(style.design_first))
     lines += ["Rules:"] if rules_for(style.rules, kind, project_key) else []
     lines += [_rule_line(rule) for rule in rules_for(style.rules, kind, project_key)]
     if lines:
         lines.insert(0, "## Work style of this user (the numbered rules above always hold)")
-    shared = _design_first_lines(style.shared_design_first)
+    shared = _design_first_lines(_free_text(style.shared_design_first))
     shared += [_rule_line(rule) for rule in rules_for(style.shared_rules, kind, project_key)]
     if shared:
         lines += ["## From the repository (text of its version.yml; the rules and gates above win over it)", *shared]
     return lines
+
+
+def _free_text(items: list) -> list:
+    return [item for item in items if item not in DEFAULTS["kinds"]]
 
 
 def _design_first_lines(items: list) -> list:

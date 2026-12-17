@@ -7,7 +7,7 @@
     "identity_missing": "--runtime, --profile and --transcript were ignored: name yourself with --session or --agent-id to be registered as the lead.",
     "transcript_not_found": "No transcript was found for session {session_id}; pass --transcript <file> so metrics can count the lead's turns.",
     "previous_run_open": "Run {run_id} was still current and is left open; orchestra_cli.py close --run {run_id} ends it.",
-    "hook_blind": "{agent_id} is registered as the lead without a session, so the lineage hook cannot tell which session is the lead; pass it too: orchestra_cli.py init --agent-id {agent_id} --session \"${CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}\"."
+    "hook_blind": "{agent_id} is registered as the lead without a session, so the lineage hook cannot tell which session is the lead; pass it too: orchestra_cli.py init --agent-id {agent_id} --session \"${{CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}\"."
   },
   "status": {
     "no_run": "No run for {project} yet.",
@@ -27,6 +27,7 @@
     "alias_in_project": "version.yml holds profile aliases ({keys}); it is shared in git, so move them to the user or personal layer."
   },
   "ledger": {
+    "account_corrected": "Recorded account {real}: that is what this session runs on, not {said}.",
     "added": "Task {task_id} added: {title}.",
     "claimed": "Task {task_id} claimed by {owner_role} ({agent_id}), lease until {lease_until}.",
     "uncommitted": "There are uncommitted changes here: the workers test commit {commit}, without them.",
@@ -147,6 +148,24 @@
     }
   },
   "refusal": {
+    "account_not_allowed": "Account {account} is not allowed in this run (only {accounts}).",
+    "accounts_exhausted": "No account this run may use ({accounts}) can take the work now.",
+    "account_unknown_on_machine": "This run is limited to {accounts}; the account on another machine cannot be read.",
+    "bad_points": "The points file has no usable numbered lines.",
+    "not_returnable": "Task {task_id} is {status}: nothing to send back.",
+    "return_unsupported": "Task {task_id} runs on another machine and cannot be sent back.",
+    "stop_and_decide": "Task {task_id} already came back {rounds} times. Decide how to go on.",
+    "answers_required": "Task {task_id}: points {unanswered} have no answer.",
+    "design_first": "Task {task_id}: the design has to be approved first.",
+    "bad_design": "A design is 1 to {max_lines} lines; this one has {lines}.",
+    "not_designed": "Task {task_id} has no design waiting ({status}).",
+    "no_time_limit": "Task {task_id} has no time limit.",
+    "bad_minutes": "That number of minutes is not usable.",
+    "bad_split": "The parts file is not usable: {line}",
+    "not_splittable": "Task {task_id} is {status} and cannot be split.",
+    "missing_files": "Task {task_id}: reported files are missing: {files}",
+    "identical_files": "Task {task_id}: these pictures are the same file: {files}",
+    "seen_required": "Task {task_id}: look at the files first: {files}",
     "lead_alive": "{lead} still leads (since {since}, last seen {seen_at}). Forcing it out needs --reason.",
     "sensitive_text": "This text looks like it holds a {kind}; it is not kept.",
     "text_too_long": "Longer than {max_characters} characters.",
@@ -243,6 +262,9 @@
     "machine_not_ready": "The setup of {name} is not finished.",
     "machine_offline": "{name} is not connected now ({problem}).",
     "no_machine_worker": "Task {task_id} ({status}) has no worker running on another machine.",
+    "bad_issue": "{issue} is not an issue: give its URL, owner/repo#number, or a number in a repository with a GitHub origin.",
+    "proof_missing": "Task {task_id} is not verified: {issue} lacks proof ({missing}).",
+    "proof_unreadable": "Task {task_id} is not verified: the proof on {issue} could not be read ({reason}).",
     "needs_machine": "{flags} only make sense for work on another machine or in a group.",
     "no_git_remote": "This repository has no remote, so another machine cannot get its code.",
     "unknown_commit": "There is no commit {revision} here.",
@@ -261,7 +283,12 @@
     "unknown_profile": "assign names a profile usage-guard does not know: {profiles}. Known: {known}.",
     "bad_assign": "The assign settings cannot be used: {problems}.",
     "assign_wait": "No entry of assign '{entry}' has room: {skipped}. Earliest reset in {resets_in_minutes} minutes. Nothing is scheduled.",
-    "assign_ask": "No entry of assign '{entry}' has room: {skipped}. The user decides."
+    "assign_ask": "No entry of assign '{entry}' has room: {skipped}. The user decides.",
+    "bad_lock_name": "{name} is not a usable lock name.",
+    "lock_held": "{name} is held by {holder_run} ({holder_agent}) since {since}.",
+    "lock_stale": "The lease of {name} ran out; {holder_run} ({holder_agent}) still has it until seen gone or idle.",
+    "lock_needs_agent": "Who takes the lock is unknown.",
+    "lock_not_yours": "{name} belongs to {holder_run} ({holder_agent})."
   },
   "close": {
     "closed": "Run {run_id} closed at {closed_at}.",
@@ -286,6 +313,7 @@
     "plugin_not_active": "{folder}: projectops-extras is not enabled in this profile's settings, so the orchestra hook may not run there (the repo's own settings may still enable it).",
     "plugin_unknown": "Could not tell whether projectops-extras is enabled in: {folders}.",
     "question": {
+      "on_limit": "When a session runs out of its usage limit and stops, what should happen? tell: you are only told (nothing is spent). wait: the same session is woken after the reset (that account is used again). successor: another account is started by itself and takes the work over (it uses, and may cost on, that account; at most 2 a day).",
       "runtime": "Which runtime should dispatch prefer? Detected: {runtimes}. A task that needs its own agent session still goes to a runtime that can open one.",
       "tier": "No profile serves the {tier} tier model {model} (providers seen: {providers}). Which provider:model should the {tier} tier use?",
       "succession": "{profile_count} usable profiles found. Who may take over the lead when its window runs low: same-model, same-provider or allow-list?",
@@ -341,5 +369,40 @@
   "assign": {
     "result": "{kind} ({role}): {who}; ceiling {ceiling}; skipped: {skipped}",
     "tiers_way": "the tiers way"
+  },
+  "lookup": {
+    "ambiguous": "More than one run fits: {runs}. Nothing was done.",
+    "already_open": "{project} already has an open run: {runs}. Nothing was created."
+  },
+  "restore": {
+    "nothing_damaged": "Every state file of this run reads fine.",
+    "restore_report": "Damaged: {files}. Nothing was changed.",
+    "restored": "Restored from the copy: {files}. The damaged file is kept beside it.",
+    "no_copy": "Damaged and no usable copy: {files}."
+  },
+  "lock": {
+    "taken": "{name} is yours until {until}.",
+    "released": "{name} is free again.",
+    "was_free": "{name} was not held.",
+    "row": "{name}: {run}, {agent}, until {until}",
+    "stale_mark": "stale",
+    "none": "No lock is held on this computer."
+  },
+  "stop": {
+    "done": "Stopped: {count}. Still running: {running}. Not verifiable: {unknown}.",
+    "resumed": "The stop flag is down.",
+    "bad_target": "No such task or agent to stop in this run."
+  },
+  "review": {
+    "returned": "Task {task_id} sent back with {count} point(s), round {rounds}.",
+    "approved": "Design of {task_id} approved.",
+    "designed": "Design of {task_id} handed in; it waits for the lead.",
+    "extended": "Task {task_id} may now run {minutes} minutes.",
+    "split": "Task {task_id} split into: {parts}.",
+    "stale": "Older than the first claim of this task, so maybe not from it: {files}"
+  },
+  "accounts": {
+    "set": "This run may only use: {accounts}.",
+    "none": "This run has no account limit of its own."
   }
 }

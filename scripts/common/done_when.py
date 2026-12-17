@@ -166,7 +166,7 @@ def review_done_when(lines: list[DoneLine], comments: Iterable[dict], is_strict:
     """Lines + comments [{url, body}], oldest first > per line links and status, missing proofs, unticked, hints
 
     Named proof counts in result comments only; the same proof elsewhere is reported as seen, not counted.
-    The newest result comment that repeats lines as checkboxes decides what is done: unticked is missing,
+    A line that names no proof needs a tick. The newest result comment that repeats lines as checkboxes decides what is done: unticked is missing,
     a line it does not repeat is missing when strict and a hint otherwise
     """
     usable = [comment for comment in comments if comment.get("body") and not is_helper_comment(comment["body"])]
@@ -209,6 +209,9 @@ def review_done_when(lines: list[DoneLine], comments: Iterable[dict], is_strict:
             row["status"] = "missing"
         else:
             row["status"] = "found" if line.proofs or number in ticks else "unchecked"
+            # No named proof and no tick: evidence elsewhere on the issue says nothing about this line
+            if row["status"] == "unchecked":
+                unticked.append(f"line {number}: no proof named and not ticked in a result comment")
         missing += lacking
         if line.unknown_words:
             hints.append(f"line {number}: unknown proof word {', '.join(line.unknown_words)} "

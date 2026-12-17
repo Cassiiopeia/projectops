@@ -1,14 +1,206 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-16T13:12:48Z",
-    "currentVersion": "4.141.3",
+    "lastUpdated": "2026-12-17T10:18:06Z",
+    "currentVersion": "4.145.2",
     "projectType": "basic",
-    "totalReleases": 487,
+    "totalReleases": 495,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.145.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1596,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The orchestra lead warning shows the real agent id and command\n  * The worker route reason no longer names a sub-agent when a separate session starts\n  * A failed app recording no longer suggests a desktop permission fix\n  * Setup no longer fails on a checkout that holds a tool socket file",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The orchestra lead warning shows the real agent id and command",
+            "The worker route reason no longer names a sub-agent when a separate session starts",
+            "A failed app recording no longer suggests a desktop permission fix",
+            "Setup no longer fails on a checkout that holds a tool socket file"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.145.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1594,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A run can be limited to chosen accounts, and no step moves to another one\n  * The ledger records the account a worker really runs on\n  * A worker message to the lead no longer wakes the worker again and again\n  * Split parts, design-first notes and time limit notices behave as expected",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A run can be limited to chosen accounts, and no step moves to another one",
+            "The ledger records the account a worker really runs on",
+            "A worker message to the lead no longer wakes the worker again and again",
+            "Split parts, design-first notes and time limit notices behave as expected"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.145.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1592,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * A lead can send work back with numbered points that the worker answers one by one\n  * Design-first tasks wait for approval before code changes\n  * Time limits per task, with a choice to extend or split it\n  * Accepting work checks that reported files exist and pictures differ",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "A lead can send work back with numbered points that the worker answers one by one",
+            "Design-first tasks wait for approval before code changes",
+            "Time limits per task, with a choice to extend or split it",
+            "Accepting work checks that reported files exist and pictures differ"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.144.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1590,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Taking over no longer wakes a lead that is not running\n  * A stop check shows the ended helpers of a stopped worker as stopped",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Taking over no longer wakes a lead that is not running",
+            "A stop check shows the ended helpers of a stopped worker as stopped"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.144.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1587,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A worker can record the folder it works in",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A worker can record the folder it works in"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.144.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1585,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * A task linked to an issue is accepted only when the issue holds its proof\n\n* **Bug fixes**\n  * An issue is no longer called proven while its done-when lines are unchecked",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "A task linked to an issue is accepted only when the issue holds its proof"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "An issue is no longer called proven while its done-when lines are unchecked"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.143.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1583,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * One usage watcher per computer profile; it ends on its own\n  * No message is sent to a lead whose usage window is full\n  * Run summaries count tasks nobody has started yet",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "One usage watcher per computer profile; it ends on its own",
+            "No message is sent to a lead whose usage window is full",
+            "Run summaries count tasks nobody has started yet"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.142.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-16",
+      "pr_number": 1579,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Orchestra: one setting says which account and model do each kind of work\n  * Orchestra: work style rules and gates go into every worker brief\n  * Orchestra: run a lead per project side by side, with locks for shared things\n  * Orchestra: any session can take over as lead, across Paseo, Orca and accounts\n  * Orchestra: stop and resume a whole worker tree\n  * Orchestra: the lead never waits in the foreground\n  * Orchestra: runs are watched for usage limits and a successor can start\n  * Issues say what proves them and close when that proof is there\n  * Web commands can use Ego Lite\n\n* **Bug fixes**\n  * Updates keep issue templates and labels you changed\n  * Running or dead browser profiles are judged correctly before a folder move\n  * Bug reports keep masking address queries and page text\n\n* **Improvements**\n  * Skills load less text",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Orchestra: one setting says which account and model do each kind of work",
+            "Orchestra: work style rules and gates go into every worker brief",
+            "Orchestra: run a lead per project side by side, with locks for shared things",
+            "Orchestra: any session can take over as lead, across Paseo, Orca and accounts",
+            "Orchestra: stop and resume a whole worker tree",
+            "Orchestra: the lead never waits in the foreground",
+            "Orchestra: runs are watched for usage limits and a successor can start",
+            "Issues say what proves them and close when that proof is there",
+            "Web commands can use Ego Lite"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Updates keep issue templates and labels you changed",
+            "Running or dead browser profiles are judged correctly before a folder move",
+            "Bug reports keep masking address queries and page text"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Skills load less text"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.141.3",
       "project_type": "basic",

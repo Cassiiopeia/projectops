@@ -1,7 +1,110 @@
 # Changelog
 
-**Current version:** 4.141.3  
-**Last updated:** 2026-12-16T13:12:48Z  
+**Current version:** 4.145.2  
+**Last updated:** 2026-12-17T10:18:06Z  
+
+---
+
+## [4.145.2] - 2026-12-17
+
+**PR:** #1596  
+
+**Bug fixes**
+- The orchestra lead warning shows the real agent id and command
+- The worker route reason no longer names a sub-agent when a separate session starts
+- A failed app recording no longer suggests a desktop permission fix
+- Setup no longer fails on a checkout that holds a tool socket file
+
+---
+
+## [4.145.1] - 2026-12-17
+
+**PR:** #1594  
+
+**Bug fixes**
+- A run can be limited to chosen accounts, and no step moves to another one
+- The ledger records the account a worker really runs on
+- A worker message to the lead no longer wakes the worker again and again
+- Split parts, design-first notes and time limit notices behave as expected
+
+---
+
+## [4.145.0] - 2026-12-17
+
+**PR:** #1592  
+
+**New features**
+- A lead can send work back with numbered points that the worker answers one by one
+- Design-first tasks wait for approval before code changes
+- Time limits per task, with a choice to extend or split it
+- Accepting work checks that reported files exist and pictures differ
+
+---
+
+## [4.144.2] - 2026-12-17
+
+**PR:** #1590  
+
+**Bug fixes**
+- Taking over no longer wakes a lead that is not running
+- A stop check shows the ended helpers of a stopped worker as stopped
+
+---
+
+## [4.144.1] - 2026-12-17
+
+**PR:** #1587  
+
+**Bug fixes**
+- A worker can record the folder it works in
+
+---
+
+## [4.144.0] - 2026-12-17
+
+**PR:** #1585  
+
+**New features**
+- A task linked to an issue is accepted only when the issue holds its proof
+
+**Bug fixes**
+- An issue is no longer called proven while its done-when lines are unchecked
+
+---
+
+## [4.143.0] - 2026-12-17
+
+**PR:** #1583  
+
+**Bug fixes**
+- One usage watcher per computer profile; it ends on its own
+- No message is sent to a lead whose usage window is full
+- Run summaries count tasks nobody has started yet
+
+---
+
+## [4.142.0] - 2026-12-16
+
+**PR:** #1579  
+
+**New features**
+- Orchestra: one setting says which account and model do each kind of work
+- Orchestra: work style rules and gates go into every worker brief
+- Orchestra: run a lead per project side by side, with locks for shared things
+- Orchestra: any session can take over as lead, across Paseo, Orca and accounts
+- Orchestra: stop and resume a whole worker tree
+- Orchestra: the lead never waits in the foreground
+- Orchestra: runs are watched for usage limits and a successor can start
+- Issues say what proves them and close when that proof is there
+- Web commands can use Ego Lite
+
+**Bug fixes**
+- Updates keep issue templates and labels you changed
+- Running or dead browser profiles are judged correctly before a folder move
+- Bug reports keep masking address queries and page text
+
+**Improvements**
+- Skills load less text
 
 ---
 

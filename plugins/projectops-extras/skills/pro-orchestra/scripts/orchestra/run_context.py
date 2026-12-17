@@ -9,12 +9,15 @@ from functools import cached_property
 from pathlib import Path
 from typing import Callable, Optional, Union
 
-from . import caller_run, config, ledger, project, runtimes, seat, store, strings
+from . import accounts, caller_identity, config, ledger, project, run_lookup, runtimes, seat, store, strings
 from .leases import MAX_LEASE_MINUTES
 from .refusal import Refusal
 
 # Next step to offer for each refusal code
 REFUSAL_NEXT_STEPS = {
+    "bad_issue": "orchestra_cli.py add ... --issue <URL or owner/repo#number>",
+    "proof_missing": "post the result with its proof on the issue (a Result comment repeating the Done when lines), then verify again",
+    "proof_unreadable": "check that the pro-github skill works (projectops_cli.py github issue-proof), then verify again",
     "not_lead": "orchestra_cli.py lead take (only the lead gives this command; --force when the lead is gone and asked for no "
                 "successor). A lead whose session has no id of its own passes --term with the number lead take printed",
     "not_lead_anymore": "stop acting as lead; only when the user asks you to lead again: orchestra_cli.py lead take --force",
@@ -40,6 +43,28 @@ REFUSAL_NEXT_STEPS = {
     "not_owner": "only the agent that claimed the task can do this; check --agent-id against orchestra_cli.py status",
     "not_active": "orchestra_cli.py status",
     "not_reported": "orchestra_cli.py status",
+    "account_not_allowed": "this run may only use details.accounts: start the worker on one of them; only the user can change "
+                           "that (orchestra_cli.py accounts --set)",
+    "accounts_exhausted": "stop and ask the user (decide add): no account this run may use can take the work now; wait for a "
+                          "reset, or they change the list (orchestra_cli.py accounts --set)",
+    "account_unknown_on_machine": "this run is limited to accounts and the account on another machine cannot be read: do the "
+                                  "task here, or ask the user",
+    "bad_points": "one point per line, each with its own number: '1: what to change'",
+    "not_returnable": "return takes a reported task or a design; orchestra_cli.py status",
+    "return_unsupported": "a worker on another machine cannot be sent back: fail the task and dispatch it again with the points in the reason",
+    "stop_and_decide": "go on one of three ways: verify <task> (accept it as it is), split <task> --tasks-file F (smaller parts), "
+                       "or fail <task> --reason-file F and dispatch another worker",
+    "answers_required": "report again with --answers-file: one line for each of details.unanswered, '1: done' or '1: not done - why'",
+    "design_first": "this kind is design first: report <task> --design-file F (at most 20 lines) and wait for approve",
+    "bad_design": "write 1 to details.max_lines lines",
+    "not_designed": "only a task with a design that waits is approved; orchestra_cli.py status",
+    "no_time_limit": "that task has no time limit; add --minutes sets one",
+    "bad_minutes": "pass a number of minutes above 0",
+    "bad_split": "two or more lines of 'title | scope, scope' (a path or folder inside the repo each)",
+    "not_splittable": "a verified, cancelled or already split task is not cut; orchestra_cli.py status",
+    "missing_files": "the worker reported files that are not there (details.files): return the task with that point",
+    "identical_files": "the pictures in details.files are the same file: return the task, or verify with --allow-identical '<why>'",
+    "seen_required": "open the files in details.files, then verify <task> --seen '<one line: what you looked at>'",
     "not_failable": "orchestra_cli.py status",
     "not_interruptible": "orchestra_cli.py status",
     "bad_resume": "use only transcript, worktree, diff_ref and checkpoint",
@@ -145,6 +170,9 @@ REFUSAL_NEXT_STEPS = {
     "blocked_reply": "solve what blocked it (result.reply: checks, not_done), then orchestra_cli.py fail <task> and dispatch it again",
     "reply_required": "save the worker's final reply to a file and run orchestra_cli.py report <task> --reply-file <file>",
     "no_reply_task": "that worker reports itself (--summary-file); --reply-file is for workers on another machine or in a group",
+    "bad_lock_name": "use lowercase letters, digits and : . _ / - (at most 64), e.g. phone or release:my-repo",
+    "lock_needs_agent": "pass --agent-id (your id in this run)",
+    "lock_not_yours": "only the holder or the lead of its run releases it; orchestra_cli.py lock list",
     "resume_not_allowed": "run orchestra_cli.py lead resume as the current lead (--agent-id), or after details.resume_after "
                           "when the save point recorded one; orchestra_cli.py lead check ends the pause too when it continues",
 }
@@ -157,10 +185,11 @@ class RunContext:
     project_info: project.ProjectInfo
     run: Path
     run_id: str
+    other_run: object = None  # a portfolio run that lists the same project (reading commands name it)
 
     @cached_property
     def effective(self) -> config.Effective:
-        return config.load(self.project_info)
+        return accounts.apply(config.load(self.project_info), self.run)
 
     def retry_policy(self) -> ledger.RetryPolicy:
         return ledger.RetryPolicy(
@@ -185,6 +214,12 @@ def in_run(args, execute: Callable[[RunContext], dict]) -> dict:
     located = locate_run(args)
     if isinstance(located, dict):
         return located
+    answer = _run_command(args, located, execute)
+    _renew_handoff(located)
+    return answer
+
+
+def _run_command(args, located: RunContext, execute: Callable[[RunContext], dict]) -> dict:
     gate = getattr(args, "lead_only", None)
     if gate is None:
         return execute(located)
@@ -196,48 +231,59 @@ def in_run(args, execute: Callable[[RunContext], dict]) -> dict:
         return execute(located)
 
 
+def _renew_handoff(context: RunContext) -> None:
+    """A take-over must not need the lead's last turn; a command that changed nothing costs a few file stats"""
+    from . import handoff
+
+    if store.closed_at_of(context.run) is not None:
+        return
+    try:
+        handoff.renew_if_changed(context.run)
+    except (store.StoreError, store.LockTimeoutError, OSError, ValueError):
+        pass  # the command itself worked; the watcher and the next command try again
+
+
 def locate_run(args) -> Union[RunContext, dict]:
-    """The run of --run (else the current run of this folder's project) as a RunContext, or the no_current_run / unknown_run answer
-    A --run that this folder's project does not hold is looked up under every project (run ids are unique)
-    """
+    """The run a command means (run_lookup.find) as a RunContext, or the answer that there is none or more than one"""
     texts = strings.Strings(strings.language(args.lang))
     project_info = project.detect(Path.cwd())
-    run_id = getattr(args, "run", None) or caller_run.run_id_for_caller(project_info.key)
-    if run_id is None:
+    run_ref = getattr(args, "run", None)
+    caller_ids = [value for value in (caller_identity.environment_session_id(),
+                                      caller_identity.environment_runtime_agent_id()) if value]
+    found = run_lookup.find(run_ref, project_info.key, caller_ids,
+                            getattr(args, "command", None) in run_lookup.READING_COMMANDS)
+    if found.candidates:
+        return ambiguous_answer(texts, project_info.key, found.candidates)
+    if found.record is None:
+        if run_ref:
+            return {"ok": False, "code": "unknown_run", "project": project_info.key, "run_id": run_ref,
+                    "summary": texts.text("ledger.unknown_run", run_id=run_ref, project=project_info.key),
+                    "next": "orchestra_cli.py find (lists every run)"}
         return {"ok": False, "code": "no_current_run", "project": project_info.key,
                 "summary": texts.text("status.no_run", project=project_info.key),
                 "next": 'orchestra_cli.py init --goal "<what this run should achieve>"'}
-    run = _existing_run_folder(project_info.key, run_id)
-    if run is None:
-        project_info, run = _run_of_other_project(run_id, project_info)
-    if run is None:
-        return {"ok": False, "code": "unknown_run", "project": project_info.key, "run_id": run_id,
-                "summary": texts.text("ledger.unknown_run", run_id=run_id, project=project_info.key),
-                "next": "orchestra_cli.py status (shows the current run)"}
-    return RunContext(texts, project_info, run, run_id)
+    record = found.record
+    if record.project != project_info.key:
+        project_info = _project_of(record, project_info)
+    return RunContext(texts, project_info, record.path, record.run_id, found.other)
 
 
-def _run_of_other_project(run_id: str, cwd_project: project.ProjectInfo) -> tuple:
-    """(project, run folder) when exactly one project holds the run, else (cwd_project, None)
-    The project's root and version.yml come from the root run.json records; without one, no version.yml is read
-    """
-    keys = store.project_keys_with_run(run_id)
-    if len(keys) != 1:
-        return cwd_project, None
-    run = store.run_dir(keys[0], run_id)
-    recorded_root = store.root_of(run)
+def ambiguous_answer(texts: strings.Strings, project_key: str, candidates) -> dict:
+    """Refusal that lists the runs; the caller says which one with --run <name>"""
+    rows = [{"name": record.name, "run_id": record.run_id, "project": record.project, "goal": record.goal,
+             "is_portfolio": record.is_portfolio, "created_at": record.created_at} for record in candidates]
+    listed = "; ".join(f"{record.label} ({record.project}: {record.goal or '-'})" for record in candidates)
+    return {"ok": False, "code": "ambiguous_run", "project": project_key, "runs": rows,
+            "summary": texts.text("lookup.ambiguous", runs=listed), "next": "run the command again with --run <name>"}
+
+
+def _project_of(record, cwd_project: project.ProjectInfo) -> project.ProjectInfo:
+    """The root and version.yml come from the root run.json records; without one, no version.yml is read"""
+    recorded_root = store.root_of(record.path)
     if recorded_root is None:
-        return project.ProjectInfo(key=keys[0], root=cwd_project.root, version_yml=None), run
+        return project.ProjectInfo(key=record.project, root=cwd_project.root, version_yml=None)
     detected = project.detect(recorded_root)
-    return project.ProjectInfo(key=keys[0], root=detected.root, version_yml=detected.version_yml), run
-
-
-def _existing_run_folder(project_key: str, run_id: str) -> Optional[Path]:
-    try:
-        run = store.run_dir(project_key, run_id)
-    except ValueError:
-        return None
-    return run if run.is_dir() else None
+    return project.ProjectInfo(key=record.project, root=detected.root, version_yml=detected.version_yml)
 
 
 def refusal_answer(context: RunContext, refusal: Refusal) -> dict:

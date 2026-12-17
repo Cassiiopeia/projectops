@@ -7,7 +7,7 @@ import argparse
 import os
 from typing import Optional
 
-from . import caller_identity, inbox, journal, lead_state, ledger, messages, notes, package, presence, roster, runtimes, seat, succession, succession_policy, usage, watcher
+from . import accounts, caller_identity, inbox, journal, lead_state, ledger, messages, notes, package, presence, roster, runtimes, seat, succession, succession_policy, usage, watcher
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -43,6 +43,7 @@ def cmd_lead_check(args) -> dict:
                                       args.turns, transcript_bytes, args.model, has_model_data=bool(pick_answers),
                                       repo_root=context.project_info.root)
         watcher.ensure_started(context.run, context.effective)
+        watcher.say_all_over_limit(context.run)
         # A wake-up nothing could deliver waits there
         return {**_check_answer(context, check, pick_answers, warnings),
                 "unhandled_messages": len(inbox.unhandled(context.run))}
@@ -128,8 +129,14 @@ def cmd_lead_take(args) -> dict:
         reason_refusal = journal.text_refusal(args.reason, notes.NOTE_MAX_CHARACTERS) if args.reason else None
         if reason_refusal:
             return refusal_answer(context, reason_refusal)
-        taken = succession.take(context.run, args.agent_id or caller_identity.known_agent_id(context.run),
-                                args.runtime or caller_identity.environment_runtime(), args.profile,
+        agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
+        entry = roster.agent_by_id(context.run, agent_id) if agent_id else None
+        profile = accounts.own() or args.profile
+        refusal = accounts.refusal(context.effective, profile or (entry.profile if entry else None))
+        if refusal:
+            return refusal_answer(context, refusal)
+        taken = succession.take(context.run, agent_id,
+                                args.runtime or caller_identity.environment_runtime(), profile,
                                 args.session_id or caller_identity.environment_session_id(), args.is_forced, args.reason,
                                 context.effective.get("lease_minutes"))
         if isinstance(taken, Refusal):
@@ -170,9 +177,13 @@ def _stop_call(context: RunContext, taken: succession.Takeover, reason: Optional
     runtime = runtimes.get(previous.runtime) if previous.runtime else None
     if runtime is None or not runtime.is_separate_session:
         return None
+    ref = previous.runtime_ref or previous.agent_id
+    # A send brings a closed session back; one that is not running needs no stop (its orders are refused anyway)
+    if (runtime.live_states() or {}).get(ref) is False:
+        return None
     text = context.texts.text("succession.stop_message", run_id=context.run_id,
                               agent_id=taken.lead.agent_id, reason=reason or "-")
-    return runtime.send_call(previous.runtime_ref or previous.agent_id, text)
+    return runtime.send_call(ref, text)
 
 
 # lead note and inbox
@@ -195,6 +206,7 @@ def cmd_lead_note(args) -> dict:
 def cmd_lead_inbox(args) -> dict:
     """The messages to the lead nobody said were handled"""
     def execute(context: RunContext) -> dict:
+        watcher.say_all_over_limit(context.run)
         waiting = inbox.unhandled(context.run)
         return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
                 "messages": waiting, "summary": context.texts.text("succession.inbox", count=len(waiting)),
