@@ -98,6 +98,10 @@ def summary(project_key: str, run_id: str, transcript_path: Optional[str] = None
     events = read_events(project_key, run_id)
     run = _existing_run_folder(project_key, run_id)
     figures = {"run_id": run_id, **metrics_summary.summarize(events), "task_usage": metrics_workers.task_usage(run, events) if run else []}
+    # tasks: every task in the run's ledger, claimed or not (events alone miss unclaimed ones)
+    ledger_file = run / store.LEDGER_FILE_NAME if run else None
+    if ledger_file and ledger_file.is_file():
+        figures["tasks"] = len(store.read_json(ledger_file, {}).get("tasks", []))
     return {**figures, **_lead_figures(transcript_path or _lead_transcript_path(run))}
 
 

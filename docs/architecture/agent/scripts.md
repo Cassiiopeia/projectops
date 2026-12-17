@@ -122,7 +122,7 @@ The same step writes `.github/scripts/.gitignore` (`__pycache__/`, `*.pyc`), and
 `PROJECT-COMMON-SUH-ISSUE-HELPER.yaml` runs it when an issue is created or its title is edited. No external action dependency (stdlib only).
 Settings: `version.yml` `metadata.template.options.issue_helper` (branch_prefix/commit_template/commit_type_map/timezone/show_guide, etc. — defaults when missing).
 The branch core (`YYYYMMDD_#number_title`) and the `### 브랜치` code block in the comment are an immutable contract — the consumer list is in `docs/BRANCH-CONVENTION.md`.
-The signature text is the `guide_signature` setting (default `Guide by ProjectOps`), and the old text `Guide by SUH-LAB` that older consumers look for is always kept as a hidden comment (#749).
+`Guide by ProjectOps` and `Guide by SUH-LAB`, which installed consumers search for, are always kept as hidden comments; people see the small last-line credit (`show_credit`, text replaced by `guide_signature`).
 Custom settings from the old MODULE workflow are migrated automatically (`rules/settings-extractors.js`).
 
 ### template_integrator.sh / .ps1 — removed (EOF #458 → deleted #800)

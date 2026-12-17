@@ -41,6 +41,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/usage_cli.py <comman
 | Pick best allowed profile for a model (returns Paseo/Orca agent names too) | `pick --model sonnet5.5 [--profiles a,b] [--provider claude]` |
 | Same answer at another moment (rules only; usage stays current) | `check --profile A --at 2026-12-04T10:00` |
 | Profiles found on this machine, their aliases, where the login is (keychain, file, env, none) | `profiles list` |
+| Which profile a config folder is | `profiles current --provider claude --folder ~/.claude` |
 | Name a profile | `profiles alias --profile claude:.claude-b --alias b` |
 | A folder the scan misses (another `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_CODE_HOME`) | `profiles add --provider claude --path ~/work/.claude-team [--alias work]` |
 | Forget a saved alias | `profiles remove --alias A` |
@@ -144,7 +145,8 @@ Off by default: `rules options --enforce-hook on` (and optionally `--enforce-pro
 | `status` | Meaning | Do |
 |---|---|---|
 | `ok` | Usage read | — |
-| `stale_token` | Login expired or rejected (401, most 403) | Show `error_hint` (open the tool once on that profile) |
+| `stale_token` | Sign-in ran out or refused (401, most 403) | Show `error_hint` |
+| `renews_on_start` | Signed in, only the short token ran out | Use it; the next start renews |
 | `missing_scope` | Login lacks the scope the endpoint needs | Sign in again (`/login`) on that profile |
 | `rate_limited` | The **usage endpoint** answered 429. This is a short limit on reading usage, not the work limit being full | Nothing; the answer is estimated (below). No call is made before `retry_after_local` |
 | `server` · `network` | 5xx, other HTTP answer, or no answer | Same as `rate_limited` |

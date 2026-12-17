@@ -15,9 +15,11 @@ import browser_pick
 import stealth
 
 from pro_launch.commands.web import tabs
+from pro_launch.commands.web.navigation_failure import ego_lite_note, goto_failure
 from pro_launch.commands.web.recovery import (
     BROWSER_STDERR_FILE, cdp_responds, has_profile_lock, recover_recorded_browser, stderr_tail)
-from pro_launch.commands.web.session import close_blank_tabs, read_url_title, settle, web_connect
+from pro_launch.commands.web.session import (
+    bypass_service_workers, close_blank_tabs, read_url_title, settle, web_connect)
 from pro_launch.commands.web.watchdog import HUNG_MARK_KEY, set_watched_browser
 from pro_launch.registry import Action
 from pro_launch.runtime import browser_profiles
@@ -30,19 +32,6 @@ from pro_launch.runtime.session_identity import session_identity
 # Attempts and interval for waiting on a new browser's CDP port (about 15 seconds)
 _PORT_WAIT_TRIES = 60
 _PORT_WAIT_INTERVAL_SECONDS = 0.25
-
-
-def _cert_hint(msg: str) -> str | None:
-    """For self-signed or private certificates, explain the fix. Most internal servers hit this."""
-    if "ERR_CERT" in msg or "ERR_SSL" in msg:
-        return ("Blocked by a private/self-signed certificate — run web close, then reopen with "
-                "`web open --ignore-cert-errors --url ...` (test servers only; applies to a fresh launch)")
-    return None
-
-
-def _goto_failed(error: Exception) -> dict:
-    return {"ok": False, "code": "goto_failed", "error": str(error)[:300],
-            "hint": _cert_hint(str(error)) or "Check that the URL is right and the server is up"}
 
 
 def _pick_tab(ctx, page, state: dict, args):
@@ -100,6 +89,9 @@ def _reuse(args, prev: dict, state_f: Path, recovered: list[str], stale_closed: 
     pw, _browser, page = conn
     try:
         page, tab_name, is_isolated = _pick_tab(page.context, page, prev, args)
+        prev["no_service_workers"] = bool(args.no_service_workers)
+        if args.no_service_workers:
+            bypass_service_workers(page)
         if args.url:
             page.goto(args.url, wait_until="domcontentloaded", timeout=args.timeout * 1000)
             settle(page, prev, args.timeout)
@@ -108,8 +100,9 @@ def _reuse(args, prev: dict, state_f: Path, recovered: list[str], stale_closed: 
         prev.setdefault("tab_marks", {})[tabs.mark_key(tab_name)] = tabs.tab_mark(page)
         other_sessions = tabs.active_other_sessions(prev)
     except Exception as e:
+        failure = goto_failure(e, args.url, prev, page)
         pw.stop()
-        return out(_goto_failed(e))
+        return out(failure)
     pw.stop()
     prev["readonly"] = bool(args.readonly)
     prev["last_used"] = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -139,7 +132,8 @@ def _merge_reuse_state(state_f: Path, prev: dict) -> None:
         # Adopted browser or first write: the file has nothing newer for this browser
         write_state(state_f, prev)
         return
-    fresh.update(readonly=prev["readonly"], last_used=prev["last_used"])
+    fresh.update(readonly=prev["readonly"], last_used=prev["last_used"],
+                 no_service_workers=prev["no_service_workers"])
     for key in ("tabs", "tab_marks", tabs.SESSION_TABS_KEY):
         fresh[key] = {**(fresh.get(key) or {}), **(prev.get(key) or {})}
     write_state(state_f, fresh)
@@ -233,7 +227,7 @@ def _launch_command(exe: str, port: int, profile: Path, args, use_stealth: bool)
 def _web_open(args, root: Path, state_f: Path) -> int:
     sync_playwright, err = require_playwright()
     if err:
-        return out(err)
+        return out({**err, **ego_lite_note()})
     prev = read_state(state_f)
     # Repo profile or the chosen shared profile
     profile = browser_profiles.profile_home(root) / browser_profiles.PROFILE_FOLDER_NAME
@@ -294,7 +288,8 @@ def _web_open(args, root: Path, state_f: Path) -> int:
              "last_used": now, "readonly": bool(args.readonly),
              # At session end, close only browsers this session launched
              "opened_by_session": session_identity(), "profile_name": browser_profiles.chosen_profile(root),
-             "viewport": prev.get("viewport"), "routes": prev.get("routes") or []}
+             "viewport": prev.get("viewport"), "routes": prev.get("routes") or [],
+             "no_service_workers": bool(args.no_service_workers)}
     write_state(state_f, state)
     set_watched_browser(proc.pid)
 
@@ -322,13 +317,14 @@ def _web_open(args, root: Path, state_f: Path) -> int:
             tab_summary = tabs.tabs_summary(page.context, page, state, name)
             state.setdefault("tab_marks", {})[tabs.mark_key(name)] = tabs.tab_mark(page)
         except Exception as e:
+            failure = goto_failure(e, args.url, state, page)
             _pw.stop()
-            return out(_goto_failed(e))
+            return out(failure)
         _pw.stop()
         write_state(state_f, state)
     tab_summary_note, tab_next_note = _session_tab_note(name)
     return out({"action": "open", "url": loaded_url, "title": loaded_title, "cdp": cdp, "pid": proc.pid,
-                "state_file": str(state_f), "console_hook": hooked,
+                "state_file": str(state_f), "console_hook": hooked, **ego_lite_note(),
                 "routes": len(state["routes"]), "viewport": state["viewport"],
                 "stealth": use_stealth, "readonly": bool(args.readonly), "reused": False,
                 "recovered": recovered, "stale_closed": stale_closed, "tabs": tab_summary,
@@ -353,6 +349,8 @@ def configure(p) -> None:
     p.add_argument("--height", type=int, default=800)
     p.add_argument("--readonly", action="store_true",
                    help="open: read-only session — buttons like delete, release or submit are not pressed without --confirm-mutating")
+    p.add_argument("--no-service-workers", dest="no_service_workers", action="store_true",
+                   help="open: load pages past service workers — for a site whose service worker never answers")
     p.add_argument("--new-tab", dest="new_tab", action="store_true",
                    help="open: open in a new tab of the running browser — to keep tabs apart from other sessions")
     p.add_argument("--front", action="store_true",
@@ -365,6 +363,6 @@ def configure(p) -> None:
                    help="open: pick the profile marked with this state (kind:name, e.g. login:google) (web profile mark)")
 
 
-ACTION = Action(name="open", needs="launch", run=_web_open, configure=configure, options=("url", "timeout"), positional="url",
+ACTION = Action(name="open", needs="launch", run=_web_open, configure=configure, options=("url", "timeout", "engine"), positional="url",
                 help="Launch the browser as a separate process (reattaches if running; cleans up by itself if hung or locked)",
                 example="web open --url http://localhost:3000 --headed")

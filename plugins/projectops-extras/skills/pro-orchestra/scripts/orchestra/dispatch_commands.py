@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from . import brief, ledger, reply_dispatch, roster, router, runtimes, usage
+from . import accounts, assign, assign_choice, brief, caller_identity, flows, group_commands, ledger, reply_dispatch, roster, router, runtimes, seat, session_dispatch, usage
 from .checkpoints import CHECKPOINTS_FOLDER_NAME
 from .defaults import LEAD_ROLE_NAME, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT
 from .projectops_paths import temp_dir
@@ -24,11 +24,25 @@ from .store import SKILL_FOLDER_NAME
 DEFAULT_WORKER_ROLE = "worker"
 # Briefs and their calls are drafts: OS temp folder, one file per run and task
 BRIEF_FILE_NAME_TEMPLATE = "brief-{run_id}-{task_id}.md"
+# The prompt of a worker on this computer: the brief stays in its file, so the lead does not write it a second time
+BRIEF_POINTER_TEMPLATE = "You are an orchestra worker. Read {path} now and follow it: it is your order."
 # An in-process sub-agent gets the id <role>-<task>-<random hex> (it cannot read an id of its own); bytes of randomness in it
 AGENT_ID_RANDOM_BYTES = 2
 
 
 # Command
+
+def _command_step(context: RunContext, task: dict) -> dict:
+    """A step with a command takes no worker: run it (again) as a job"""
+    record = flows.start(context.run, task["id"], group_commands.repo_folder(context),
+                         caller_identity.known_agent_id(context.run))
+    if isinstance(record, Refusal):
+        return refusal_answer(context, record)
+    return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "task_id": task["id"],
+            "job": record["id"], "log": record["log"],
+            "summary": context.texts.text("flow.step_started", task_id=task["id"], step=task["step"], job=record["id"]),
+            "next": "no worker is needed: you are woken when it fails or when the next step needs one"}
+
 
 def cmd_dispatch(args) -> dict:
     """Task > route > worker mode > gates > open idle tab, or runtime, profile and model > brief > the call to make
@@ -49,11 +63,18 @@ def cmd_dispatch(args) -> dict:
         refusal = router.kind_refusal(context.effective, task["kind"])
         if refusal:
             return refusal_answer(context, refusal)
+        if task.get("command"):
+            return _command_step(context, task)
+        if task.get("machine") and not accounts.is_machine_allowed(context.effective, task["machine"]):
+            return refusal_answer(context, Refusal("account_unknown_on_machine", {
+                "accounts": accounts.allowed(context.effective), "machine": task["machine"]}))
         if task.get("machine"):
             gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"], is_on_other_machine=True)
             if gate_reasons:
                 return _gated_answer(context, {"task_id": task["id"], "kind": task["kind"], "machine": task["machine"]}, gate_reasons)
             return reply_dispatch.machine_answer(context, task, args.role, _write_brief)
+        if args.session:
+            return session_dispatch.assign(context, task, args.session, args.role, args.runtime, _write_brief)
         # Dispatch always asks for a worker, so the work counts as large
         decision = router.route(context.effective, task["kind"], router.ESTIMATE_LARGE, args.is_long,
                                 args.needs_other_account)
@@ -65,9 +86,12 @@ def cmd_dispatch(args) -> dict:
         gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"])
         if gate_reasons:
             return _gated_answer(context, decision_fields, gate_reasons)
+        # An open tab's account and model cannot be seen: an account list or a matching assign entry skips open tabs
         # An open tab runs on its own account, which usage-guard cannot see: work that needs another account's quota skips it
         if (decision.mode == router.MODE_SESSION and worker_mode in (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS)
-                and not args.needs_other_account and not reply_dispatch.is_reply_task(task)):
+                and not args.needs_other_account and not reply_dispatch.is_reply_task(task)
+                and not context.effective.get("workers.accounts_allowed")
+                and not context.effective.assignments.resolve(task["kind"], "worker").is_set):
             open_worker = _choose_open_worker(args.runtime, str(context.project_info.root),
                                               ledger.busy_worker_refs(context.run, task["id"]))
             if open_worker is not None:
@@ -79,7 +103,7 @@ def cmd_dispatch(args) -> dict:
                                   is_in_process_only=worker_mode == WORKER_MODE_SUBAGENT)
         if isinstance(runtime, Refusal):
             return {**refusal_answer(context, runtime), **decision_fields}
-        placement = _choose_placement(context, task["kind"], runtime, args.successor_profile)
+        placement = _choose_placement(context, task, runtime, args.successor_profile)
         if isinstance(placement, Refusal):
             return {**refusal_answer(context, placement), **decision_fields}
         return _started_answer(context, task, decision, runtime, placement, args.role)
@@ -169,6 +193,7 @@ class _ProfilePlacement:
     """Where the worker will run: the choice (no profile for a sub-agent on an unknown lead account) and the runtime's name for it"""
     choice: router.Choice
     agent_name: str
+    hint: Optional[str] = None
 
     @property
     def model_name(self) -> str:
@@ -176,31 +201,63 @@ class _ProfilePlacement:
         return _model_name_of(self.choice)
 
 
-def _choose_placement(context: RunContext, kind: str, runtime: Runtime,
+def _implementers(context: RunContext, task: dict) -> list:
+    """provider:model of the workers whose tasks this one depends on"""
+    models = []
+    for task_id in task.get("depends_on") or []:
+        earlier = ledger.get_task(context.run, task_id)
+        if not isinstance(earlier, Refusal) and earlier.get("worker_model"):
+            models.append(earlier["worker_model"])
+    return models
+
+
+def _choose_placement(context: RunContext, task: dict, runtime: Runtime,
                       successor_profile: Optional[str]) -> Union[_ProfilePlacement, Refusal]:
     """usage-guard rows and per-model go answers > profiles this runtime can use > profile and model > the runtime's name for it
     An in-process sub-agent runs on the lead's account: only its model is chosen (router.choose_subagent_model)
     """
+    kind = task["kind"]
+    if context.effective.assignments.problems:
+        return Refusal("bad_assign", {"problems": context.effective.assignments.problems})
+    assignment = context.effective.assignments.resolve(kind, "worker" if runtime.is_separate_session else "subagent")
     lead_profile = _lead_profile(context.run)
     is_sub_agent = not runtime.is_separate_session
     try:
         # A sub-agent with no known lead profile has no account to ask usage-guard about
         profiles, pick_answers = ([], {}) if is_sub_agent and not lead_profile else usage.read_status_and_picks(
-            router.model_names_for_kind(context.effective, kind))
+            router.model_names_for_kind(context.effective, kind) + assign_choice.model_names(assignment)
+            + [assign.bare_model(text.partition(":")[2]) for text in (context.effective.get("tiers") or {}).values()
+               if assignment.max_tier and ":" in str(text)])
     except usage.UsageGuardError as error:
         return Refusal(error.code, {"detail": error.detail})
     candidates, skipped = _candidates_for_runtime(runtime, usage.with_go_models(profiles, pick_answers), lead_profile)
-    if is_sub_agent:
-        choice = router.choose_subagent_model(context.effective, kind, candidates, lead_profile, successor_profile)
+    assigned = None
+    if assignment.use:
+        allowed = context.effective.get("workers.accounts_allowed")
+        usable = [profile for profile in candidates if is_sub_agent or not allowed or profile.profile_alias in allowed]
+        assigned = assign_choice.choose(context.effective, assignment, usable, [row.profile_alias for row in profiles],
+                                        lead_profile, successor_profile, _implementers(context, task))
+    if assigned:
+        choice = assigned
+    elif is_sub_agent:
+        choice = router.choose_subagent_model(context.effective, kind, candidates, lead_profile, successor_profile,
+                                              assignment.max_tier)
     elif candidates:
-        choice = router.choose_profile(context.effective, kind, candidates, lead_profile, successor_profile)
+        choice = router.choose_profile(context.effective, kind, candidates, lead_profile, successor_profile,
+                                       assignment.max_tier)
     else:
         choice = Refusal("no_usable_profile", {"kind": kind, "tier": context.effective.get("kinds")[kind],
                                                "skipped": skipped or ["usage-guard lists no profile"]})
     if isinstance(choice, Refusal):
+        if choice.code == "no_usable_profile" and accounts.allowed(context.effective):
+            return Refusal("accounts_exhausted", {"accounts": accounts.allowed(context.effective),
+                                                  "skipped": [*skipped, *choice.details.get("skipped", [])]})
         if skipped and choice.code == "no_usable_profile":
             return Refusal(choice.code, {**choice.details, "skipped": [*skipped, *choice.details.get("skipped", [])]})
         return choice
+    refusal = accounts.refusal(context.effective, choice.profile)
+    if refusal:
+        return refusal
     provider = choice.model.partition(":")[0]
     if not runtime.can_run(provider):
         return Refusal("runtime_mismatch", {"reason": f"{runtime.name} cannot run {choice.model} (provider {provider})"})
@@ -208,7 +265,7 @@ def _choose_placement(context: RunContext, kind: str, runtime: Runtime,
     agent_name = runtime.agent_name_for(pick_candidate, choice.profile)
     if agent_name is None:
         return Refusal("no_runtime_profile", {"runtime": runtime.name, "profile": choice.profile})
-    return _ProfilePlacement(choice, agent_name)
+    return _ProfilePlacement(choice, agent_name, assignment.hint)
 
 
 def _candidates_for_runtime(runtime: Runtime, profiles: list, lead_profile: Optional[str]) -> tuple:
@@ -257,9 +314,10 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     is_reply_task = reply_dispatch.is_reply_task(task)
     placement_facts = brief.WorkerPlacement(
         runtime=runtime.name, profile=choice.profile, model=choice.model, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME,
-        repo_root=repo_root, agent_id=agent_id, lead_agent_id=lead.agent_id if lead else None)
+        repo_root=repo_root, agent_id=agent_id, lead_agent_id=lead.agent_id if lead else None, hint=placement.hint)
     worker_brief = (reply_dispatch.reply_brief_for(context, task) if is_reply_task
-                    else brief.build(task, context.effective, context.run_id, role, placement_facts))
+                    else brief.build(task, context.effective, context.run_id, role, placement_facts,
+                                      context.project_info.key))
     if isinstance(worker_brief, Refusal):
         return refusal_answer(context, worker_brief)
     brief_path = _write_brief(context, task["id"], worker_brief)
@@ -267,12 +325,13 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     # Title starts with the assigned agent id, or role and task id when the worker reads its own
     title_prefix = agent_id or f"{role} {task['id']}"
     title = brief.one_line(f"{title_prefix}: {task['title']}")
-    call = runtime.spawn_call(worker_brief, placement.agent_name, runtime.model_name_for(placement.model_name, runtime_settings),
+    call = runtime.spawn_call(BRIEF_POINTER_TEMPLATE.format(path=brief_path), placement.agent_name, runtime.model_name_for(placement.model_name, runtime_settings),
                               str(repo_root), env, title, runtime_settings, brief_path=str(brief_path),
-                              provider=choice.model.partition(":")[0], effort=context.effective.get("workers.effort"))
+                              provider=choice.model.partition(":")[0], effort=choice.effort or context.effective.get("workers.effort"))
     place = f"on {choice.profile} with {choice.model}" if choice.profile else f"with {choice.model} on the lead's account"
     route_reason = f"{decision.reason}; {runtime.name} {place} ({choice.reason})"
-    recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy())
+    recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy(),
+                                          placed={"worker_profile": choice.profile, "worker_model": choice.model})
     if isinstance(recorded, Refusal):
         return refusal_answer(context, recorded)
     summary_key = "dispatch.started" if choice.profile else "dispatch.started_on_lead_account"
@@ -285,8 +344,17 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
             "next": reply_dispatch.recording_steps(task["id"], role, runtime, choice.model, agent_id) if is_reply_task
             else _next_after_call(task["id"], agent_id, runtime)}
     _, forbid_problem = brief.forbidden_commands(context.effective)
-    if forbid_problem:
-        answer["warnings"] = [context.texts.text("dispatch.forbid_ignored", problem=forbid_problem)]
+    warnings = [context.texts.text("dispatch.forbid_ignored", problem=forbid_problem)] if forbid_problem else []
+    return _with_brief_size(context, answer, worker_brief, warnings)
+
+
+def _with_brief_size(context: RunContext, answer: dict, worker_brief: str, warnings: list) -> dict:
+    """The brief's size in bytes, and a warning when it is large enough to cost tokens on every start"""
+    answer["brief_bytes"] = len(worker_brief.encode("utf-8"))
+    if answer["brief_bytes"] > brief.BRIEF_WARNING_BYTES:
+        warnings = [*warnings, context.texts.text("dispatch.brief_large", bytes=answer["brief_bytes"])]
+    if warnings:
+        answer["warnings"] = warnings
     return answer
 
 
@@ -298,7 +366,7 @@ def _handed_answer(context: RunContext, task: dict, decision: router.Route, open
     lead = roster.who(context.run, LEAD_ROLE_NAME)
     worker_brief = brief.build(task, context.effective, context.run_id, role, brief.WorkerPlacement(
         runtime=runtime.name, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME, repo_root=repo_root, agent_id=agent_id,
-        lead_agent_id=lead.agent_id if lead else None))
+        lead_agent_id=lead.agent_id if lead else None), context.project_info.key)
     brief_path = _write_brief(context, task["id"], worker_brief)
     title = brief.one_line(f"{agent_id or role + ' ' + task['id']}: {task['title']}")
     call = runtime.handoff_call(str(brief_path), open_worker.ref, title)
@@ -308,13 +376,14 @@ def _handed_answer(context: RunContext, task: dict, decision: router.Route, open
                                           worker_ref=open_worker.ref)
     if isinstance(recorded, Refusal):
         return refusal_answer(context, recorded)
-    return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "task_id": task["id"],
+    answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "task_id": task["id"],
             "kind": task["kind"], "mode": decision.mode, "role": role, "runtime": runtime.name, "agent_id": agent_id,
             "open_worker": {"ref": open_worker.ref, "agent": open_worker.agent, "title": open_worker.title},
             "profile": None, "model": None, "route_reason": route_reason, "call": call, "brief_path": str(brief_path),
             "summary": context.texts.text("dispatch.handed_to_open_worker", task_id=task["id"], kind=task["kind"],
                                           runtime=runtime.name, worker=worker_label, brief_path=brief_path),
             "next": _next_after_call(task["id"], agent_id, runtime, runtime_ref=open_worker.ref)}
+    return _with_brief_size(context, answer, worker_brief, [])
 
 
 def _assigned_agent_id(runtime: Runtime, role: str, task_id: str) -> Optional[str]:
@@ -353,10 +422,11 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     dispatch.add_argument("--task", dest="task_option", help="same as the task id argument (kept for older calls)")
     dispatch.add_argument("--runtime", help=f"runtime to use ({', '.join(runtimes.names())}); default: the first detected one that fits")
     dispatch.add_argument("--role", default=DEFAULT_WORKER_ROLE, help="role name of the worker (default: worker)")
+    dispatch.add_argument("--session", help="give the task to this existing agent (its agent id), sending only what is new to it")
     dispatch.add_argument("--long", dest="is_long", action="store_true",
                           help="the work runs long or must outlive a lead handoff (then it needs its own session)")
     dispatch.add_argument("--needs-other-account", action="store_true",
                           help="the current account has no room (then it needs its own session on another account)")
     dispatch.add_argument("--successor-profile",
                           help="profile alias of the next lead; kept away from workers while reserve.lead is on")
-    dispatch.set_defaults(handler=cmd_dispatch)
+    dispatch.set_defaults(handler=cmd_dispatch, lead_only=seat.always)

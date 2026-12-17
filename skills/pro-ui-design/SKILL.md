@@ -48,6 +48,8 @@ If that entry point is missing, or returns `scripts_not_found` or `bad_args` lis
 
 ## The flow
 
+Issue work: the mockups go on the issue before code, and do not count as proof (`../references/issue-driven-work.md`).
+
 ### 1. Start
 
 `start` returns `url`, `screens_dir`, `project_profile` and the configured `defaults`. The same title resumes the same mockups, even on a later day. Read the notes if they exist. If they do not, or `changed_files` is not empty, follow `next`. Ask only what changes the mockup; a request with enough detail needs no questions.

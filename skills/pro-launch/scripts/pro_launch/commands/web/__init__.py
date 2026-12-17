@@ -19,6 +19,7 @@ import os
 import time
 
 from pro_launch.commands.web import actions as _actions
+from pro_launch.commands.web import ego_drive
 from pro_launch.commands.web.element import attach_match_warning
 from pro_launch.commands.web.options import ALWAYS_OPTIONS, SHARED_OPTIONS, timeout_failure
 from pro_launch.commands.web.request_capture import RequestCapture
@@ -97,6 +98,8 @@ def cmd_web(args) -> int:
     too_large = timeout_failure(args)
     if too_large:
         return out(too_large)
+    if getattr(args, "engine", None) == "ego" and args.action != "signin":
+        return ego_drive.run(args)
     # A password in --text is stored in plain text in the session log — take it via --text-env
     secret_value, err = _resolve_secret_text(args)
     if err:

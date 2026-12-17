@@ -50,12 +50,18 @@ function addPlugin(io, id) {
 
 function apply(io) {
   if (!io.which("codex")) { io.log(manualHint()); return false; }
-  const plugins = installedPlugins(io);
+  // A stale legacy marketplace snapshot can make `plugin list` fail: remove it and list again
+  const plugins = installedPlugins(io) ?? (removeLegacyMarketplaces(io) ? installedPlugins(io) : undefined);
   if (!plugins) { io.log(t("ide.codex.listError")); return false; }
   const current = findPlugin(plugins, CORE_PLUGIN);
   const legacy = findPlugin(plugins, OLD_PLUGIN);
   // Re-adding a plugin enables it, including during unattended updates.
-  if ((current || legacy)?.enabled === false) { io.log(t("ide.codex.disabled")); return true; }
+  if ((current || legacy)?.enabled === false) {
+    io.log(t("ide.codex.disabled"));
+    // Stale registrations break `marketplace upgrade`; skip while the legacy plugin still depends on one
+    if (!legacy) removeLegacyMarketplaces(io);
+    return true;
+  }
 
   const markets = list(io, ["marketplace"], "marketplaces");
   if (!markets) { io.log(t("ide.codex.listError")); return false; }
@@ -103,12 +109,20 @@ function installExtras(io) {
 
 function manualHint() { return `codex plugin marketplace add ${MARKETPLACE}; codex plugin add ${CORE_PLUGIN}`; }
 
+function removeMarketplace(io, name) {
+  return io.run("codex", ["plugin", "marketplace", "remove", name]).code === 0;
+}
+
+// Removal needs no plugin list and fails harmlessly for names that are not registered
+function removeLegacyMarketplaces(io) {
+  return LEGACY_MARKETPLACES.filter((name) => removeMarketplace(io, name)).length > 0;
+}
+
 // Retire legacy installations only once their replacement is verified.
 function migrateLegacy(io, legacy, markets) {
   if (legacy && io.run("codex", ["plugin", "remove", OLD_PLUGIN]).code !== 0) return false;
   for (const name of LEGACY_MARKETPLACES) {
-    if (markets.some((m) => m.name === name) &&
-        io.run("codex", ["plugin", "marketplace", "remove", name]).code !== 0) return false;
+    if (markets.some((m) => m.name === name) && !removeMarketplace(io, name)) return false;
   }
   for (const name of LEGACY_NATIVES) {
     const old = join(io.home(), ".agents/skills", name);

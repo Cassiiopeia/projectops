@@ -1,7 +1,7 @@
 # Agent Skills 가이드
 
 > **이 레포는 Claude Code, Cursor, Gemini CLI, Codex CLI, GitHub Copilot, PI, omp(oh-my-pi)에서 사용할 수 있는 Agent Skill 패키지입니다.**
-> GitHub Actions 자동화 템플릿과 더불어, 개발/DevOps Skill 18종을 제공합니다.
+> GitHub Actions 자동화 템플릿과 더불어, 개발/DevOps Skill 19종을 제공합니다.
 
 ---
 
@@ -41,7 +41,7 @@ Claude 계정에 플러그인으로 추가하면 채팅(웹·데스크톱·모�
 |---|---|
 | 그대로 동작 (스크립트 없음) | `using-projectops`, `pro-skill-creator`, `pro-synology-expose`, `pro-project-blueprint` (설정 파일 대신 대화로 알려 줌) |
 | 작성·판단 부분만 동작 (파일 저장·CLI 단계는 Claude Code) | `pro-review`, `pro-testcase`, `pro-report`, `pro-code-consult`, `pro-oss-consult`, `pro-presentation` |
-| 내 컴퓨터의 Claude Code 필요 | `pro-github`, `pro-commit`, `pro-changelog-deploy`, `pro-init-worktree`, `pro-launch`, `pro-agent-test`, `pro-desktop-control`, `pro-figma`, `pro-image`, `pro-ui-design`, `pro-ssh`, extras의 `pro-brain`, `pro-gbrain`, `pro-disk-cleanup`, `pro-usage-guard`, `pro-orchestra`, `pro-remote-link`, `pro-skill-bug`, `pro-linkedin` |
+| 내 컴퓨터의 Claude Code 필요 | `pro-github`, `pro-commit`, `pro-changelog-deploy`, `pro-init-worktree`, `pro-launch`, `pro-agent-test`, `pro-desktop-control`, `pro-figma`, `pro-image`, `pro-ui-design`, `pro-ssh`, extras의 `pro-brain`, `pro-gbrain`, `pro-disk-cleanup`, `pro-usage-guard`, `pro-orchestra`, `pro-remote-link`, `pro-skill-bug` |
 
 ### Cursor
 
@@ -174,7 +174,7 @@ omp config set marketplace.autoUpdate auto
 
 ---
 
-## Skill 전체 목록 (18종)
+## Skill 전체 목록 (19종)
 
 용도에 따라 네 그룹으로 나뉩니다:
 
@@ -252,6 +252,23 @@ GitHub 레포를 **오픈소스 프로젝트로서 진단**합니다. 레포 성
 | 커밋 형식 | `pro-commit`에 고정 | 선호 설정과 `version.yml`로 조정 가능 |
 
 바뀐 것: description을 짧은 영어 트리거로 줄이고, 가드 테스트로 코어 스킬 문서를 검사하며, `pro-commit`이 팀의 `version.yml` 커밋 템플릿을 따릅니다.
+
+---
+
+### `/pro-pm`
+
+**무엇을 하나요?**
+여러 레포를 한눈에 봅니다. 진행 중인 일, 사람의 답을 기다리는 일(피드백·확인 대기 라벨, 또는 이슈 댓글의 `Decision needed: 질문` 한 줄), 오늘 끝난 일, 증거가 빠진 일, 상태 라벨 문제를 읽기 전용으로 모아 줍니다. 모아서 세는 일은 스크립트가, 이슈로 쪼개기·우선순위·질문 문구·증거 충분 여부는 에이전트가 판단합니다. 이 사람과 레포에 대해 배운 규칙(우선순위 기준, 받아들인 증거, 묻지 않고 해도 되는 일)은 기억에 쌓이고, 확인했거나 두 번 본 규칙만 답에 실립니다.
+
+**수정되는 것**: 없음 (GitHub 변경은 `/pro-github`가 합니다). 배운 규칙만 이 컴퓨터에 저장하며 목록·수정·삭제할 수 있습니다.
+**돌려주는 것**: 상태·대기·빈틈·하루 요약 데이터, 증거 장부(markdown 표)
+
+**언제 쓰나요?**
+- "지금 어디까지 됐어", "내가 결정할 거 뭐 있어", "증거 빠진 거 찾아줘"
+- 두서없는 이야기를 중복 검색 후 이슈 여러 개로 나눌 때
+- 하루를 마치며 요약을 쓸 때
+
+> 이슈·PR 한 건에 대한 작업은 `/pro-github`, 작업자 에이전트를 돌리는 일은 `/pro-orchestra`입니다. 원칙은 `skills/references/issue-driven-work.md`에 있습니다.
 
 ---
 
@@ -539,7 +556,7 @@ Skill이 내 스타일로 씁니다. 선호는 `~/.projectops/config/config.json
 
 ## 고급 기능 (선택 플러그인)
 
-`/pro-synology-expose`(시놀로지 NAS 서비스를 외부 도메인으로 노출하는 가이드), `/pro-skill-bug`(스킬 버그 보고), `/pro-disk-cleanup`(디스크 용량 정리), `/pro-remote-link`(Orca·Paseo를 밖에서 여는 링크), `/pro-project-blueprint`(평소 방식으로 새 프로젝트 시작), `/pro-brain`(이슈마다 지식 노트, 레포나 브레인에 저장), `/pro-gbrain`(명령 하나로 레포를 GBrain에 연결), `/pro-usage-guard`(프로필별 사용 한도와 규칙에 따른 go/stop), `/pro-orchestra`(리드 하나와 워커 여럿으로 계정·도구를 넘나들며 일을 나눔), `/pro-linkedin`(대화로 내 LinkedIn 관리)는 코어 플러그인에 없고 선택 플러그인 `projectops-extras`에 있습니다. (`/pro-code-consult`는 코어로 옮겨졌습니다.)
+`/pro-synology-expose`(시놀로지 NAS 서비스를 외부 도메인으로 노출하는 가이드), `/pro-skill-bug`(스킬 버그 보고), `/pro-disk-cleanup`(디스크 용량 정리), `/pro-remote-link`(Orca·Paseo를 밖에서 여는 링크), `/pro-project-blueprint`(평소 방식으로 새 프로젝트 시작), `/pro-brain`(이슈마다 지식 노트, 레포나 브레인에 저장), `/pro-gbrain`(명령 하나로 레포를 GBrain에 연결), `/pro-usage-guard`(프로필별 사용 한도와 규칙에 따른 go/stop), `/pro-orchestra`(리드 하나와 워커 여럿으로 계정·도구를 넘나들며 일을 나눔)는 코어 플러그인에 없고 선택 플러그인 `projectops-extras`에 있습니다. (`/pro-code-consult`는 코어로 옮겨졌습니다.)
 
 `npx projectops`는 스킬을 설치한 뒤 고급 기능도 설치할지 한 번 묻습니다(기본: 아니요). 이 컴퓨터의 다른 도구에 이미 설치돼 있으면, 고른 다른 도구에도 설치할지 묻습니다(기본: 예). 직접 설치하려면:
 
@@ -595,28 +612,7 @@ macOS·Windows·Linux에서 스택과 상관없이 **되찾을 수 있는 디스
 
 ---
 
-### `/pro-linkedin`
-
-**무엇을 하나요?**
-대화로 **내 LinkedIn을 관리**합니다. 글 게시, 댓글과 대댓글, 수상 경력과 자격증 추가·수정, 프로필 사진 변경, 내 항목·댓글 읽기를 합니다. 로그인은 pro-launch 브라우저 창에서 **사용자가 직접** 하고, 세션은 그 브라우저 프로필에 남습니다. 비밀번호·쿠키·토큰은 읽거나 저장하지 않습니다.
-
-> **주의:** LinkedIn 사용자 약관(8.2)은 자동화 접속과 게시를 금지합니다. 계정이 제한될 수 있고, 쓰는 책임은 본인에게 있습니다. 이 스킬은 한 번에 한 건, 낮은 빈도로, 사람이 확인한 것만 보냅니다.
-
-**안전 장치**
-- 보낼 내용을 그대로 보여 주고(`preview`) "예"를 받아야 마지막 버튼을 누릅니다. 내용이 바뀌면 승인 코드가 달라져 다시 확인합니다.
-- `fill`은 화면을 채우기만 하고 저장·전송하지 않습니다. `submit`은 채운 값을 다시 읽어 승인한 것과 다르면 누르지 않습니다.
-- 결과를 확인하지 못하면 다시 보내지 않고, 사이트를 직접 확인해 달라고 합니다.
-- 전송 간격 최소 120초, 하루 10건이 기본값이며 끌 수 없습니다(바꾸기는 대화로).
-
-**실제 사이트 검증 상태**
-로직은 LinkedIn 모양의 로컬 시험 페이지에서 끝까지 확인했습니다. 실제 사이트에서 이 스킬로 실행해 본 적은 아직 없습니다(수상 추가·수정은 다른 방식으로 한 번 성공한 주소·순서를 따릅니다). 처음 쓰는 동작은 `fill` 결과 화면을 함께 확인한 뒤 보내고, 라벨이 다르면 `override`로 이 컴퓨터에 맞춰 둡니다.
-
-**수정되는 것**: 사용자가 승인한 LinkedIn 항목 하나, `~/.projectops/config/config.json`의 `linkedin` 섹션
-**돌려주는 것**: 미리보기, 채운 화면 캡처, 결과
-
-**언제 쓰나요?**
-- "링크드인에 이 글 올려줘", "그 댓글에 답글 달아줘"
-- "수상 경력 추가해줘", "자격증 수정해줘", "프로필 사진 바꿔줘"
+LinkedIn 관리는 별도 패키지 [pro-linkedin](https://github.com/Cassiiopeia/pro-linkedin)으로 옮겼습니다.
 
 ---
 

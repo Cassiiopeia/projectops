@@ -127,7 +127,7 @@ Output JSON `{"count":N,"items":[{number,title,url,state,labels}]}`. Exclude `cl
 
 1. Read the matching template in `.github/ISSUE_TEMPLATE/` to learn its format
 2. Explore the related code and include the relevant file paths
-3. Write the body in the template's format (if the preferences have a `template`, append it as extra sections; use `examples` only as a style reference)
+3. Write the body in the template's format (if the preferences have a `template`, append it as extra sections; use `examples` only as a style reference). Always add **Done when** with a proof per line (`issue-driven-work.md` §Done when), also when the template lacks it; a bug gets numbered steps plus a log or picture. `create-issue` answers with `hints` when something is missing: fix it with `update-issue`
 4. **Attach images without being asked (mandatory)** — every image, mockup or screenshot in the conversation that relates to this issue goes in, after the sensitive-content check in `evidence-attach.md`. The user should not have to say "include the image".
    Upload with `upload-image` and put the output's `markdown` into the matching section of the body as is (commands and cautions: `../pro-github/references/images.md`).
    ```bash

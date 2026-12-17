@@ -173,7 +173,10 @@ def attach_known_fix(payload: dict) -> None:
 def _failure_areas(payload: dict) -> tuple[str, ...] | None:
     """Area of this failure (response platform > memory area set by the action). None when unknown (no filtering) — keeps android fixes off iOS failures (#972)."""
     area = payload.get("platform") if payload.get("platform") in troubleshoot.AREAS else MEMORY_CTX.get("area")
-    return (area,) if area in troubleshoot.AREAS else None
+    if area in troubleshoot.AREAS:
+        return (area,)
+    # app command whose response names no platform: mobile entries only, never desktop or web ones
+    return ("android", "ios") if TARGET_CTX.get("area") == harness_store.APP_AREA else None
 
 
 def _empty_value_warning(payload: dict) -> None:
@@ -403,6 +406,9 @@ def _track_attempt(f: Path, area: str, payload: dict) -> str | None:
     It counts failures and, once resolved, writes the chain (area · count · last failure code) to resolved.json.
     """
     ok = payload.get("ok", True) is not False and payload.get("code") in (None, "ok")
+    # Closing the browser gets past nothing: the failed step was not retried
+    if ok and payload.get("action") == "close":
+        return None
     # Intended failures (wait timeout · arg error · missing target) are not being stuck — kept out of the chain
     if not ok and payload.get("code") in INTENDED_FAILURE_CODES:
         return None
@@ -421,7 +427,7 @@ def _track_attempt(f: Path, area: str, payload: dict) -> str | None:
     try:
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(last), encoding="utf-8")
-    except OSError:
+    except OSError:  # cannot record the failure for repeat detection; the result itself is still printed
         pass
     if not (ok and prev and now - prev.get("at", 0) < _FIX_WINDOW_SEC):
         return None
@@ -442,5 +448,5 @@ def _append_resolved(f: Path, row: dict) -> None:
     rows = [*(rows if isinstance(rows, list) else []), row][-RESOLVED_KEEP:]
     try:
         f.write_text(json.dumps(rows), encoding="utf-8")
-    except OSError:
+    except OSError:  # cannot record the resolved failure; the result itself is still printed
         pass

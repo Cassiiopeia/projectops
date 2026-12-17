@@ -22,7 +22,9 @@ DEFAULTS = {
     "reserve": {"lead": None},
     # succession: same-model | same-provider | allow-list; when_exhausted: wait | downgrade
     # allow: provider:model entries, most preferred first (the allow-list policy and the downgrade order)
-    "lead": {"succession": "same-model", "allow": [], "when_exhausted": "wait"},
+    "lead": {"succession": "same-model", "allow": [], "when_exhausted": "wait",
+             # The seated lead is refused foreground waiting; a foreground command may sleep or ask for at most this long
+             "wait_guard": "on", "watch": "on", "on_limit": "tell", "transcript_for": [], "foreground_seconds": 20},
     # The lead hands over to a fresh session on its own profile once its context is this large: turns (lead steps) or transcript bytes
     "refresh_after": {"turns": 300, "bytes": 2000000},
     # Hard cap on parallel workers; None = limited only by overlap, usage, memory and review backlog
@@ -30,7 +32,10 @@ DEFAULTS = {
     # Reported but unreviewed tasks that pause new dispatch
     "review_backlog": 3,
     # The lead reviews a green diff itself up to this many changed lines
-    "review": {"light_max_lines": 150},
+    # ... and a task may come back with points this often before the lead has to decide another way
+    "review": {"light_max_lines": 150, "max_rounds": 3},
+    # Minutes of running time a task of a kind may take before the lead is asked; a kind not listed has no limit
+    "minutes": {},
     # Messages per task and pair without a status change before sends stop
     "loop_guard": {"max_messages_without_status_change": 4},
     # Failures before retrying on another model / before stopping the task
@@ -53,10 +58,18 @@ DEFAULTS = {
     # permissions: bypass (workers never stop at a permission prompt) | runtime-default
     # effort: thinking effort id every new worker starts with (low, medium, ...); None leaves it to the runtime
     "workers": {"mode": "auto", "permissions": "bypass", "effort": None},
+    # Flow name > follow-up steps of a task, in order; a step listed in flow_commands is run by the CLI, any other by a worker
+    "flows": {"deploy-first": ["merge", "release", "test-build", "e2e", "proof"], "hackathon": ["merge", "release"]},
+    # Step name > command line ({issue}: the issue number). From your own settings only
+    "flow_commands": {},
+    # Project type (app: a pubspec.yaml; other) > the flow `add --kind implement` starts; None or "none": no flow
+    "flow": {"app": None, "other": None},
     # Task kind > model tier
     "kinds": {
         "design": "top",
         "ui-design": "top",
+        "ui-review": "top",
+        "image": "mid",
         "review": "top",
         "implement": "mid",
         "investigate": "mid",

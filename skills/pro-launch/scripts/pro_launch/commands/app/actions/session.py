@@ -68,7 +68,7 @@ def _relay_state(dev_id: str) -> tuple[dict | None, bool]:
         procs.kill_process_group(int(pid), grace=2.0)
     try:
         maestro_session.session_file(dev_id).unlink()
-    except OSError:
+    except OSError:  # state file already gone
         pass
     return session, False
 
@@ -159,7 +159,7 @@ def _stop(args, be, dev_id: str) -> int:
     if maestro_session.is_ready(session):
         try:
             maestro_session.request(session, {"op": "stop"}, STOP_WAIT_SECONDS)
-        except (OSError, ValueError):
+        except (OSError, ValueError):  # relay not answering: the stop wait below ends it by deadline
             pass
     deadline = time.monotonic() + STOP_WAIT_SECONDS
     while procs.pid_alive(relay_pid) and time.monotonic() < deadline:

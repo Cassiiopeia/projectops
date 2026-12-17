@@ -34,14 +34,14 @@ OS cache folder below means `~/Library/Caches` (macOS), `%LOCALAPPDATA%` (Window
 | macOS | `cocoapods`, `homebrew` (safe, tool); `trash` (decide); `core-device-fs`, `docker-desktop-disk` (keep) | | |
 | Windows | `temp`, `crash-dumps` (safe, aged); `docker-desktop-disk`, `store-app-data` (keep) | | |
 | Linux | `thumbnails` (safe, aged); `trash` (decide) | | |
-| projectops | `projectops-log`, `projectops-temp` (safe, aged); `projectops-browser` (safe, browser); `projectops-work` (decide); `projectops-backups`, `projectops-config` (keep) | | |
+| projectops | `projectops-log`, `projectops-temp` (safe, aged); `projectops-browser` (decide, browser); `projectops-work` (decide); `projectops-backups`, `projectops-config` (keep) | | |
 
 Anything else large under home shows in `largest` with `relation: unclassified` and is decide tier. Cloud-sync folders
 (`is_cloud_sync`: iCloud, OneDrive, Dropbox, Google Drive) are keep tier: deleting there deletes on every device.
 To add a tool for everyone, add a `Location` to `scripts/disk/catalog.py` with paths for all three OSes.
 
 Kinds: `tool` runs the tool's own clean-up command, `aged` removes sub-folders whose newest change or access is older
-than `--older-than-days`, `browser` removes only cache folders inside profiles whose browser is not running, `info` is
+than `--older-than-days`, `browser` lists what `launch clean` offers and removes only an accepted list, `info` is
 reported only (clear `info` items by the tool named in `note`, after the user names them).
 
 `plugin-versions` lists cached Claude Code plugin versions per marketplace and plugin, keeping the newest two numeric

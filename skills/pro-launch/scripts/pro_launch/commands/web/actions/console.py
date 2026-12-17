@@ -7,13 +7,14 @@ from pro_launch.registry import Action
 
 def execute(page, args, state: dict) -> dict:
     # **Read what was collected**, not listen
+    read_error = None
     try:
         logs = page.evaluate("window.__projectops_console || null")
-    except Exception:
-        logs = None
+    except Exception as error:
+        logs, read_error = None, str(error)[:200]
     if logs is None:
         return {"ok": False, "code": "console_hook_missing",
-                "error": "This page has no console records",
+                "error": "This page has no console records" + (f" (reading it failed: {read_error})" if read_error else ""),
                 "hint": "The hook is installed now. Reopen with `web goto` and "
                         "records, load errors included, are collected from then on", "url": page.url}
     errs = [l for l in logs if l.get("type") == "error"]

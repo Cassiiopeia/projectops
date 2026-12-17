@@ -78,5 +78,5 @@ def _start_removal_timer(secret_file: Path, valid_seconds: int) -> None:
         subprocess.Popen([sys.executable, "-c", _REMOVAL_TIMER_CODE, str(secret_file), str(valid_seconds)],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          **detach_options())
-    except OSError:
+    except OSError:  # the next sweep removes expired secret files even if this timer never starts
         pass

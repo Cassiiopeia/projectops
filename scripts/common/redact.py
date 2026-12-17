@@ -1,4 +1,4 @@
-"""Mechanical redaction for issue bodies: secrets, personal ID formats, home paths (URLs untouched; the agent judges those)"""
+"""Mechanical redaction for issue bodies: secrets, personal ID formats, home paths, URL queries, page text read by `web text`"""
 from __future__ import annotations
 
 import re
@@ -28,6 +28,13 @@ TYPED_TEXT_RE = re.compile(r"(\btype\b[^\n;|&]*?--text\s+\\?[\"'])([^\"'\\\n]+)"
 TYPED_CALL_RE = re.compile(r"(\.(?:fill|type)\(\s*\\?[\"'])([^\"'\\\n]+)")
 
 
+# Query string (and a fragment holding key=value) of an address: it often identifies a person or a session
+URL_QUERY_RE = re.compile(r"(https?://[^\s\"'<>?#\\]+)(\?|#(?=[^\s\"'<>)\]\\]*=))[^\s\"'<>)\]\\]+")
+# A `web text` reply: its "text" value is whatever the page showed, so it never leaves the machine
+PAGE_TEXT_REPLY_RE = re.compile(r'"action"\s*:\s*"text"')
+PAGE_TEXT_VALUE_RE = re.compile(r'("text"\s*:\s*")(?!<redacted)(?:\\.|[^"\\])+')
+
+
 def _home_forms() -> list[tuple[str, str]]:
     """Two forms of home path > ~ (/Users/<name>, -Users-<name> inside transcript folder names)"""
     home = str(Path.home()).rstrip("/")
@@ -55,6 +62,9 @@ def redact_text(text: str) -> tuple[str, dict[str, int]]:
     apply("phone", PHONE_RE, MASK.format(kind="phone"))
     apply("typed", TYPED_TEXT_RE, lambda m: m.group(1) + MASK.format(kind="typed"))
     apply("typed", TYPED_CALL_RE, lambda m: m.group(1) + MASK.format(kind="typed"))
+    apply("query", URL_QUERY_RE, lambda m: m.group(1) + m.group(2)[0] + MASK.format(kind="query"))
+    if PAGE_TEXT_REPLY_RE.search(text):
+        apply("page-text", PAGE_TEXT_VALUE_RE, lambda m: m.group(1) + MASK.format(kind="page-text"))
     for original, replacement in _home_forms():
         hits = text.count(original)
         if hits:

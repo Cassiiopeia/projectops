@@ -67,7 +67,22 @@ export async function run(argv, options = {}) {
   }
 }
 
+function peekLangAndForce(argv) {
+  let flag = null;
+  let force = false;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--lang" && i + 1 < argv.length) flag = argv[++i];
+    else if (a.startsWith("--lang=")) flag = a.slice("--lang=".length);
+    else if (a === "--force" || a === "-y" || a === "--yes") force = true;
+  }
+  return { flag, force };
+}
+
 async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, clock } = {}) {
+  const pre = peekLangAndForce(argv);
+  const preLang = resolveLang({ flag: pre.flag, pinEnglish: pre.force || !process.stdout.isTTY });
+  setLang(preLang.lang, preLang.source);
   let opts;
   try {
     opts = parseArgs(argv);
@@ -79,9 +94,31 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
   // so logs do not depend on the runner's locale.
   const langInfo = resolveLang({ flag: opts.lang, pinEnglish: opts.force || !process.stdout.isTTY });
   setLang(langInfo.lang, langInfo.source);
+  const readOnlyExitCode = await runReadOnlyMode(opts, cwd);
+  if (readOnlyExitCode !== null) return readOnlyExitCode;
+
+  if (opts.mode === "skills") return await runSkillsMode({ cwd, source, opts });
+  // Interactive mode — run with no args or --mode interactive
+  if (opts.mode === "interactive") {
+    if (!process.stdout.isTTY) {
+      console.error(t("cli.nonTty"));
+      return 1;
+    }
+    return await runInteractive({}, { cwd, source, clock });
+  }
+  // Explicit mode without --force (the non-interactive CLI needs --force)
+  if (!opts.force && !process.stdout.isTTY) {
+    console.error(t("cli.needForce"));
+    return 1;
+  }
+
+  return await runNonInteractive(opts, { cwd, source, clock });
+}
+
+// Read-only modes (version, help, options, doctor): print and return the exit code, null for any other mode
+async function runReadOnlyMode(opts, cwd) {
   if (opts.showVersion) { console.log(readPkgVersion()); return 0; }
   if (opts.help) { console.log(helpText()); return 0; }
-
   // options mode — prints the option source of truth. AI agents read it in one go without digging through docs. Read-only, no network.
   if (opts.mode === "options") {
     const { buildSchema, renderText } = await import("./core/options-schema.js");
@@ -97,38 +134,32 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
     return 0;   // A diagnosis is not a failure — ends with 0 even when there are items to look at
   }
 
+  return null;
+}
+
+// skills mode: install/update/remove IDE skills (no template integration)
+async function runSkillsMode({ cwd, source, opts }) {
   // skills mode — install/update/remove IDE skills (no template integration).
   // Needs the skills/ source for the Cursor copy, so it runs after fetching the template.
-  if (opts.mode === "skills") {
-    const tempDir = join(cwd, PATHS.tempDir);
-    const interactive = !opts.force && process.stdout.isTTY;
-    // Ctrl+C at a prompt exits the process directly (no trace armed in this mode): still drop the template copy
-    const removeTempDirOnExit = () => remove(tempDir);
-    process.once("exit", removeTempDirOnExit);
-    try {
-      // skills mode: skill CLIs import scripts/common > keep it out of the exclusions
-      acquireTemplate({ tempDir, source, keep: [SHARED_SCRIPTS_DIR_NAME] });
-      const templateVersion = readTemplateVersion(tempDir);
-      return await runSkills({ templateVersion, tempDir, interactive });
-    } finally {
-      process.removeListener("exit", removeTempDirOnExit);
-      remove(tempDir);
-    }
+  const tempDir = join(cwd, PATHS.tempDir);
+  const interactive = !opts.force && process.stdout.isTTY;
+  // Ctrl+C at a prompt exits the process directly (no trace armed in this mode): still drop the template copy
+  const removeTempDirOnExit = () => remove(tempDir);
+  process.once("exit", removeTempDirOnExit);
+  try {
+    // skills mode: skill CLIs import scripts/common > keep it out of the exclusions
+    acquireTemplate({ tempDir, source, keep: [SHARED_SCRIPTS_DIR_NAME] });
+    const templateVersion = readTemplateVersion(tempDir);
+    return await runSkills({ templateVersion, tempDir, interactive });
+  } finally {
+    process.removeListener("exit", removeTempDirOnExit);
+    remove(tempDir);
   }
-  // Interactive mode — run with no args or --mode interactive
-  if (opts.mode === "interactive") {
-    if (!process.stdout.isTTY) {
-      console.error(t("cli.nonTty"));
-      return 1;
-    }
-    return await runInteractive({}, { cwd, source, clock });
-  }
-  // Explicit mode without --force (the non-interactive CLI needs --force)
-  if (!opts.force && !process.stdout.isTTY) {
-    console.error(t("cli.needForce"));
-    return 1;
-  }
+}
 
+
+// Non-interactive install (--force): detect > resolve options > fetch template > checks > install by mode > record > summary
+async function runNonInteractive(opts, { cwd, source, clock }) {
   // Run trace — recording must start at the detect/decide steps so "why it was decided this way" is kept.
   const trace = createRunTrace();
   const recordArtifacts = opts.mode === "full" || opts.mode === "workflows";
@@ -140,94 +171,20 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
     disarmSignals = trace.armSignals({ targetRoot: cwd, now: "", onCancel: () => printCancelNotice(trace.events) });
   }
 
-  // Load the existing version.yml — single source of truth for keeping version/version_code/project_paths
-  const vyPath = join(cwd, "version.yml");
-  const existing = existsSync(vyPath) ? parseExisting(readFileSync(vyPath, "utf8")) : null;
-  trace.event("detect", "existing-install", existing ? "found" : "none", {
-    templateVersion: existing?.templateVersion || null,
-    version: existing?.version || null,
-    types: existing?.types || null,
-  });
-
-  // Detection (CLI args first, else auto-detect — the version.yml-first rule lives inside detectTypes/detectVersion)
-  const types = opts.types.length ? opts.types : detectTypes(cwd);
-  trace.event("detect", "types", types.join(",") || "(none)", {
-    source: opts.types.length ? "cli-flag(--type)" : "auto-detect(marker file scan)",
-  });
-  // version: existing version.yml first (SSoT — prevents overwriting on re-run) → CLI value → file detection
-  const version = (existing?.version) || opts.version || detectVersion(cwd);
-  trace.event("detect", "version", version, {
-    source: existing?.version ? "version.yml(existing value kept)"
-      : (opts.version ? "cli-flag(--project-version)" : "project file detection"),
-  });
-  const versionCode = existing?.versionCode ?? 1; // Keep the existing build number
-  const branch = detectDefaultBranch(cwd);
-  const repoName = detectRepoName(cwd);
-  trace.event("detect", "repo", repoName || "(unknown)", { defaultBranch: branch, versionCode });
-  // Settle paths (non-interactive — --paths first → saved value → single candidate automatically → root fallback)
-  let cliPaths;
-  try {
-    cliPaths = parsePathsCsv(opts.pathsCsv);
-    validatePathsMap(cliPaths, { root: cwd, types });   // Filter before writing any file
-  } catch (e) {
-    if (e instanceof CliError) {
-      console.error(e.message);
-      trace.mirrorStop();
-      disarmSignals();
-      return 1;
-    }
-    throw e;
+  const facts = await detectInstallFacts({ opts, cwd, trace });
+  if (facts.invalidPathsMessage) {
+    console.error(facts.invalidPathsMessage);
+    trace.mirrorStop();
+    disarmSignals();
+    return 1;
   }
-  const paths = await resolveProjectPaths({
-    root: cwd, types, paths: cliPaths,
-    existingPaths: existing?.paths ?? new Map(), force: true, tty: false, io: {},
-  });
-
-  for (const [ty, pth] of paths) {
-    // Record the basis too: "what was seen to choose that path" — the starting point for tracing a wrong path.
-    const marker = markerForType(ty);
-    const at = pth === "." ? marker : `${pth}/${marker}`;
-    trace.event("detect", "project-path", ty, {
-      path: pth,
-      marker: existsSync(join(cwd, at)) ? at : `${at} (missing)`,
-      source: parsePathsCsv(opts.pathsCsv).has(ty) ? "cli-flag(--paths)"
-        : (existing?.paths?.has(ty) ? "version.yml(stored value)" : "marker file search"),
-    });
-  }
+  const { existing, types, version, versionCode, branch, repoName, paths } = facts;
 
   const { now, today } = clock || utcNow();
   const tempDir = join(cwd, PATHS.tempDir);
 
-  // Option values are decided in one place, resolve-options.js — same rules as interactive.
-  const { values: resolved, sources } = resolveOptions({
-    flags: {
-      intent: opts.intent, deployTarget: opts.deployTarget, publishTargets: opts.publishTargets,
-      includeSecretBackup: opts.includeSecretBackup, aiPrSummary: opts.aiPrSummary, projectsSync: opts.projectsSync, issueAssignment: opts.issueAssignment,
-      deployBranch: opts.deployBranch, deployTriggerBranch: opts.deployTriggerBranch, ciMinutesSaver: opts.ciMinutesSaver, codeReviewCoderabbit: opts.codeReviewCoderabbit,
-      language: opts.language, labelStyle: opts.labelStyle, issueCommentLanguage: opts.issueCommentLanguage,
-    },
-    existing, types, cwd,
-  });
+  const { resolved, sources, storeLocalesHint } = resolveInstallOptions({ opts, existing, types, cwd, paths, trace });
   const { intent, deployTarget, publishTargets } = resolved;
-  const { before: beforeCleanup, applicable } = sources;
-  // Multi-language store with store_locales unset: notice only — judged on the state before copying
-  const storeLocalesHint = detectStoreLocalesHint({ root: cwd, existing, paths, trace });
-
-  // Basis for settling the axes — "why this value" is the most confusing spot.
-  // Records which won: CLI flag / saved value / intent derivation / type applicability cleanup.
-  trace.event("resolve", "intent", String(intent ?? "(unset)"), { source: sources.intent });
-  trace.event("resolve", "deploy", deployTarget, {
-    source: sources.deploy,
-    applicableForTypes: applicable.deploy,
-    adjusted: beforeCleanup.deploy !== deployTarget
-      ? `${beforeCleanup.deploy} → ${deployTarget} (not applicable to the selected types)` : null,
-  });
-  trace.event("resolve", "publish", publishTargets.join(",") || "(none)", {
-    source: sources.publish,
-    applicableForTypes: applicable.publish,
-    adjusted: beforeCleanup.publish.join(",") !== publishTargets.join(",")
-      ? `${beforeCleanup.publish.join(",") || "(none)"} → ${publishTargets.join(",") || "(none)"} (cleaned up, not applicable)` : null,
-  });
 
   const context = createContext({
     mode: opts.mode, force: true, types, version, versionCode, branch, paths,
@@ -238,31 +195,9 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
     now, today,
   });
 
-  // Snapshot of the final values — this one line pins down "what will be installed and how".
-  trace.event("resolve", "context", opts.mode || "", {
-    types, version, versionCode, branch,
-    deploy: deployTarget, publish: publishTargets, intent,
-    secretBackup: context.includeSecretBackup,
-    changelogProvider: context.changelogProvider,
-    coderabbit: context.codeReviewCoderabbit,
-    deployBranch: context.deployBranch || "(not given, falls back to develop)",
-    deployTriggerBranch: context.deployTriggerBranch || "(not given, the default branch)",
-    recordMode: context.recordMode,
-  });
-  trace.event("resolve", "semver-auto", String(context.semverAuto), {
-    reason: existing?.options?.semverAuto != null ? "stored value in version.yml kept"
-      : (existing ? "existing integrated repo without the key, turned on by default (announced in the summary)"
-                  : "new integration, true"),
-  });
-  trace.event("resolve", "app-release", String(context.appRelease), {
-    reason: existing?.options?.appRelease != null ? "stored value in version.yml kept" : "unset (key not written)",
-  });
+  traceResolvedContext({ trace, opts, context, existing, types, version, versionCode, branch, intent, deployTarget, publishTargets });
 
   let result = null;
-  // trace/recordArtifacts were already created above to record the detection steps
-  let breakingReport = null;
-  let migrationsResult = null;
-  let orphanPending = [];
   // Run boundary — the log alone must show "what ran with which arguments".
   trace.event("run", "start", opts.mode || "", {
     cli: "non-interactive", types, version, branch,
@@ -276,37 +211,9 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
     // Short non-interactive banner (1 line, minimal log noise)
     printBannerCompact({ version: context.templateVersion, mode: opts.mode });
 
-    // Breaking changes gate (non-interactive warns and proceeds)
-    const proceed = await trace.stepAsync("breaking-check", () => runBreakingCheck({
-      cwd, tempDir, templateVersion: context.templateVersion,
-      onItems: (items) => { breakingReport = items; },
-    }));
-    trace.event("breaking", "result", proceed ? "proceed" : "halt", { items: (breakingReport ?? []).length });
-    if (!proceed) {
-      trace.event("run", "cancelled", "breaking-gate", { reason: "stopped by breaking-change warning" });
-      return 0;
-    }
-
-    // Legacy migration — only in modes that touch workflows. Non-interactive applies the safe tier automatically.
-    if (recordArtifacts) {
-      migrationsResult = await trace.stepAsync("legacy-migrations", () => runMigrations({ targetRoot: cwd, removeLegacy: opts.removeLegacy === true }));
-      for (const a of migrationsResult.applied ?? []) trace.event("legacy", a.action === "error" ? "error" : "neutralized", a.from ?? a.id ?? "", { to: a.to ?? "", id: a.id ?? "" });
-      for (const e of migrationsResult.confirmPending ?? []) trace.event("legacy", "leftover-old-gen", e.file, { replacement: e.replacedBy ?? "", reason: e.reason ?? "" });
-    }
-
-    // Orphan type workflow notice — non-interactive never neutralizes automatically (may be a deploy pipeline), notice only
-    if (recordArtifacts) {
-      const orphans = trace.step("orphan-scan",
-        () => detectOrphanWorkflows({ tempDir, targetRoot: cwd, selectedTypes: types,
-          // Also catch workflows that were turned off but remain and keep running
-          options: { includeSecretBackup: context.includeSecretBackup, aiPrSummary: context.aiPrSummary, projectsSync: context.projectsSync, issueAssignment: context.issueAssignment, deployTarget } }),
-        { selectedTypes: types });
-      orphanPending = orphans.map((o) => o.filename);
-      for (const o of orphans) trace.event("orphan", "detected", o.filename, { type: o.type, action: "notice only (non-interactive)" });
-      for (const o of orphans) {
-        console.error(t("run.orphanNotice", { type: o.type, file: o.filename }));
-      }
-    }
+    const gateResult = await runInstallGates({ opts, cwd, tempDir, context, types, deployTarget, recordArtifacts, trace });
+    if (gateResult.isHalted) return 0;
+    const { breakingReport, migrationsResult, orphanPending } = gateResult;
 
     switch (opts.mode) {
       case "full": result = trace.step("install-full", () => runFull(context, tempDir, cwd, { trace })); break;
@@ -330,48 +237,16 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
       workflowsResult: result?.workflows, isBranchRecorded: result?.isBranchRecorded !== false, isNonInteractive: true, trace,
     }) : [];
 
-    // Migration record — Layer 2/3 trace files + Layer 1 guide entry
-    let migrationGuidePath = null;
-    // Compute the record file paths first (the guide references them) and delay the actual write until after the finish screen —
-    // so the terminal mirror captures the finish screen too.
-    const files = recordArtifacts
-      ? trace.paths({ fromVersion: existing?.templateVersion || "", toVersion: context.templateVersion, now })
-      : null;
-    if (recordArtifacts) {
-      migrationGuidePath = appendGuideEntry(cwd, {
-        now, mode: opts.mode, types, repoName,
-        templateFrom: existing?.templateVersion || "", templateTo: context.templateVersion,
-        options: { deploy: deployTarget, publish: publishTargets, secretBackup: context.includeSecretBackup, coderabbit: context.codeReviewCoderabbit, changelogProvider: context.changelogProvider, intent, semverAuto: context.semverAuto , appRelease: context.appRelease, language: context.language, labelStyle: context.labelStyle, closeOnRelease: context.closeOnRelease, projectsSync: context.projectsSync, excludedWorkflows: context.excludedWorkflows, storeLocales: context.storeLocales, storeLocalesIos: context.storeLocalesIos, storeLocalesPlay: context.storeLocalesPlay },
-        storeLocalesHint,                                              // One checklist item
-        branches: { defaultBranch: branch, deployBranch: context.deployBranch || "develop", ready: isDevelopmentBranchReady,
-          created: developmentBranchResult ? developmentBranchResult.status === "created" : null, result: developmentBranchResult },
-        breaking: breakingReport, migrations: migrationsResult, orphans: { cleaned: [], pending: orphanPending },
-        events: trace.events, counters: { skipped: result?.workflows?.skipped ?? 0 },
-        traceFile: files?.traceFile ?? "", logFile: files?.logFile ?? "",
-      }).guidePath;
-    }
 
-    // Finish summary (printed in CLI mode too)
-    printSummary({
-      mode: opts.mode, types, version, deployBranch: context.deployBranch, migrationGuidePath,
-      developmentBranchResult,                                        // Creation result (null without the flag)
-      shouldSuggestCreateBranchFlag: !developmentBranchResult,        // Ran without the flag, so suggest it next time
-      counters: { workflows: result?.workflows?.copied ?? 0, workflowFiles: result?.workflows?.copiedFiles ?? [], utilModules: 0 },
-      skippedConflicts: result?.workflows?.skippedConflicts ?? [],   // Merge notice
-      replacedBak: result?.workflows?.replacedBak ?? [],             // Notice for files replaced without a reference point
-      legacyLeftover: migrationsResult?.confirmPending ?? [],         // Notice for old and new generations running together
-      notInstalled: result?.workflows?.notInstalled ?? [],            // Notice for workflows not installed
-      branchSynced: result?.workflows?.branchSynced ?? [],            // Kept files applied (branch-only diff)
-      unappliedBranches, defaultBranch: branch,                       // Typed branch values not applied
-      semverAutoNewlyOn: sources.semverAutoNewlyOn && context.semverAuto === true, // Notice that the update turned it on
-      storeLocalesHint,                                               // Multi-language store notice
-      verification: result?.verification,   // Post-install verification result (only in full/workflows modes)
-      // The chosen values are needed to mention only what was picked
-      aiPrSummary: context.aiPrSummary, codeReviewCoderabbit: context.codeReviewCoderabbit,
-      logDir: files ? MIGRATION_DIR : null,   // Record location notice
-      logFile: files?.logFile ?? null,
-      traceFile: files?.traceFile ?? null,
-    }, cwd);
+    const { files, migrationGuidePath } = recordMigrationGuide({
+      opts, cwd, now, trace, context, types, repoName, existing, branch, deployTarget, publishTargets, intent,
+      storeLocalesHint, developmentBranchResult, isDevelopmentBranchReady, breakingReport, migrationsResult,
+      orphanPending, result, recordArtifacts,
+    });
+    printFinishSummary({
+      opts, cwd, context, types, version, branch, sources, storeLocalesHint, developmentBranchResult,
+      unappliedBranches, migrationGuidePath, migrationsResult, result, files,
+    });
 
     trace.event("run", "end", opts.mode || "", {
       workflowsCopied: result?.workflows?.copied ?? 0,
@@ -399,4 +274,208 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
   }
 
   return 0;
+}
+
+// Detect what is already installed and the project facts (existing version.yml, types, version, branch, repo name, project paths)
+// An invalid --paths value is returned as invalidPathsMessage so the caller can close the trace before exiting
+async function detectInstallFacts({ opts, cwd, trace }) {
+  // Load the existing version.yml — single source of truth for keeping version/version_code/project_paths
+  const vyPath = join(cwd, "version.yml");
+  const existing = existsSync(vyPath) ? parseExisting(readFileSync(vyPath, "utf8")) : null;
+  trace.event("detect", "existing-install", existing ? "found" : "none", {
+    templateVersion: existing?.templateVersion || null,
+    version: existing?.version || null,
+    types: existing?.types || null,
+  });
+
+  // Detection (CLI args first, else auto-detect — the version.yml-first rule lives inside detectTypes/detectVersion)
+  const types = opts.types.length ? opts.types : detectTypes(cwd);
+  trace.event("detect", "types", types.join(",") || "(none)", {
+    source: opts.types.length ? "cli-flag(--type)" : "auto-detect(marker file scan)",
+  });
+  // version: existing version.yml first (SSoT — prevents overwriting on re-run) → CLI value → file detection
+  const version = (existing?.version) || opts.version || detectVersion(cwd);
+  trace.event("detect", "version", version, {
+    source: existing?.version ? "version.yml(existing value kept)"
+      : (opts.version ? "cli-flag(--project-version)" : "project file detection"),
+  });
+  const versionCode = existing?.versionCode ?? 1; // Keep the existing build number
+  const branch = detectDefaultBranch(cwd);
+  const repoName = detectRepoName(cwd);
+  trace.event("detect", "repo", repoName || "(unknown)", { defaultBranch: branch, versionCode });
+  let cliPaths;
+  try {
+    cliPaths = parsePathsCsv(opts.pathsCsv);
+    validatePathsMap(cliPaths, { root: cwd, types });   // Filter before writing any file
+  } catch (e) {
+    if (e instanceof CliError) return { invalidPathsMessage: e.message };
+    throw e;
+  }
+  const paths = await resolveProjectPaths({
+    root: cwd, types, paths: cliPaths,
+    existingPaths: existing?.paths ?? new Map(), force: true, tty: false, io: {},
+  });
+
+  for (const [ty, pth] of paths) {
+    // Record the basis too: "what was seen to choose that path" — the starting point for tracing a wrong path.
+    const marker = markerForType(ty);
+    const at = pth === "." ? marker : `${pth}/${marker}`;
+    trace.event("detect", "project-path", ty, {
+      path: pth,
+      marker: existsSync(join(cwd, at)) ? at : `${at} (missing)`,
+      source: parsePathsCsv(opts.pathsCsv).has(ty) ? "cli-flag(--paths)"
+        : (existing?.paths?.has(ty) ? "version.yml(stored value)" : "marker file search"),
+    });
+  }
+  return { existing, types, version, versionCode, branch, repoName, paths };
+}
+
+// Option values (intent, deploy, publish, ...) decided in resolve-options.js, with the basis of each recorded in the trace
+function resolveInstallOptions({ opts, existing, types, cwd, paths, trace }) {
+  // Option values are decided in one place, resolve-options.js — same rules as interactive.
+  const { values: resolved, sources } = resolveOptions({
+    flags: {
+      intent: opts.intent, deployTarget: opts.deployTarget, publishTargets: opts.publishTargets,
+      publishRemovals: opts.publishRemovals, includeSecretBackup: opts.includeSecretBackup, aiPrSummary: opts.aiPrSummary, projectsSync: opts.projectsSync, issueAssignment: opts.issueAssignment,
+      deployBranch: opts.deployBranch, deployTriggerBranch: opts.deployTriggerBranch, ciMinutesSaver: opts.ciMinutesSaver, codeReviewCoderabbit: opts.codeReviewCoderabbit,
+      language: opts.language, labelStyle: opts.labelStyle, issueCommentLanguage: opts.issueCommentLanguage,
+    },
+    existing, types, cwd,
+  });
+  const { intent, deployTarget, publishTargets } = resolved;
+  const { before: beforeCleanup, applicable } = sources;
+  // Multi-language store with store_locales unset: notice only — judged on the state before copying
+  const storeLocalesHint = detectStoreLocalesHint({ root: cwd, existing, paths, trace });
+
+  // Basis for settling the axes — "why this value" is the most confusing spot.
+  // Records which won: CLI flag / saved value / intent derivation / type applicability cleanup.
+  trace.event("resolve", "intent", String(intent ?? "(unset)"), { source: sources.intent });
+  trace.event("resolve", "deploy", deployTarget, {
+    source: sources.deploy,
+    applicableForTypes: applicable.deploy,
+    adjusted: beforeCleanup.deploy !== deployTarget
+      ? `${beforeCleanup.deploy} → ${deployTarget} (not applicable to the selected types)` : null,
+  });
+  trace.event("resolve", "publish", publishTargets.join(",") || "(none)", {
+    source: sources.publish,
+    applicableForTypes: applicable.publish,
+    adjusted: beforeCleanup.publish.join(",") !== publishTargets.join(",")
+      ? `${beforeCleanup.publish.join(",") || "(none)"} → ${publishTargets.join(",") || "(none)"} (cleaned up, not applicable)` : null,
+  });
+
+  return { resolved, sources, storeLocalesHint };
+}
+
+// Snapshot of the final values: one trace line pins down what will be installed and how
+function traceResolvedContext({ trace, opts, context, existing, types, version, versionCode, branch, intent, deployTarget, publishTargets }) {
+  // Snapshot of the final values — this one line pins down "what will be installed and how".
+  trace.event("resolve", "context", opts.mode || "", {
+    types, version, versionCode, branch,
+    deploy: deployTarget, publish: publishTargets, intent,
+    secretBackup: context.includeSecretBackup,
+    changelogProvider: context.changelogProvider,
+    coderabbit: context.codeReviewCoderabbit,
+    deployBranch: context.deployBranch || "(not given, falls back to develop)",
+    deployTriggerBranch: context.deployTriggerBranch || "(not given, the default branch)",
+    recordMode: context.recordMode,
+  });
+  trace.event("resolve", "semver-auto", String(context.semverAuto), {
+    reason: existing?.options?.semverAuto != null ? "stored value in version.yml kept"
+      : (existing ? "existing integrated repo without the key, turned on by default (announced in the summary)"
+                  : "new integration, true"),
+  });
+  trace.event("resolve", "app-release", String(context.appRelease), {
+    reason: existing?.options?.appRelease != null ? "stored value in version.yml kept" : "unset (key not written)",
+  });
+}
+
+// Pre-install gates: breaking-change warning > legacy migration > orphan workflow notice (isHalted stops the run)
+async function runInstallGates({ opts, cwd, tempDir, context, types, deployTarget, recordArtifacts, trace }) {
+  let breakingReport = null;
+  let migrationsResult = null;
+  let orphanPending = [];
+  // Breaking changes gate (non-interactive warns and proceeds)
+  const proceed = await trace.stepAsync("breaking-check", () => runBreakingCheck({
+    cwd, tempDir, templateVersion: context.templateVersion,
+    onItems: (items) => { breakingReport = items; },
+  }));
+  trace.event("breaking", "result", proceed ? "proceed" : "halt", { items: (breakingReport ?? []).length });
+  if (!proceed) {
+    trace.event("run", "cancelled", "breaking-gate", { reason: "stopped by breaking-change warning" });
+    return { isHalted: true };
+  }
+
+  // Legacy migration — only in modes that touch workflows. Non-interactive applies the safe tier automatically.
+  if (recordArtifacts) {
+    migrationsResult = await trace.stepAsync("legacy-migrations", () => runMigrations({ targetRoot: cwd, removeLegacy: opts.removeLegacy === true }));
+    for (const a of migrationsResult.applied ?? []) trace.event("legacy", a.action === "error" ? "error" : "neutralized", a.from ?? a.id ?? "", { to: a.to ?? "", id: a.id ?? "" });
+    for (const e of migrationsResult.confirmPending ?? []) trace.event("legacy", "leftover-old-gen", e.file, { replacement: e.replacedBy ?? "", reason: e.reason ?? "" });
+  }
+
+  // Orphan type workflow notice — non-interactive never neutralizes automatically (may be a deploy pipeline), notice only
+  if (recordArtifacts) {
+    const orphans = trace.step("orphan-scan",
+      () => detectOrphanWorkflows({ tempDir, targetRoot: cwd, selectedTypes: types,
+        // Also catch workflows that were turned off but remain and keep running
+        options: { includeSecretBackup: context.includeSecretBackup, aiPrSummary: context.aiPrSummary, projectsSync: context.projectsSync, issueAssignment: context.issueAssignment, deployTarget } }),
+      { selectedTypes: types });
+    orphanPending = orphans.map((o) => o.filename);
+    for (const o of orphans) trace.event("orphan", "detected", o.filename, { type: o.type, action: "notice only (non-interactive)" });
+    for (const o of orphans) {
+      console.error(t("run.orphanNotice", { type: o.type, file: o.filename }));
+    }
+  }
+
+  return { isHalted: false, breakingReport, migrationsResult, orphanPending };
+}
+
+// Migration record: trace file paths first (the guide references them), the guide entry written only for full/workflows modes
+function recordMigrationGuide({ opts, cwd, now, trace, context, types, repoName, existing, branch, deployTarget, publishTargets, intent,
+  storeLocalesHint, developmentBranchResult, isDevelopmentBranchReady, breakingReport, migrationsResult, orphanPending, result, recordArtifacts }) {
+  let migrationGuidePath = null;
+  // Compute the record file paths first (the guide references them) and delay the actual write until after the finish screen —
+  // so the terminal mirror captures the finish screen too.
+  const files = recordArtifacts
+    ? trace.paths({ fromVersion: existing?.templateVersion || "", toVersion: context.templateVersion, now })
+    : null;
+  if (recordArtifacts) {
+    migrationGuidePath = appendGuideEntry(cwd, {
+      now, mode: opts.mode, types, repoName,
+      templateFrom: existing?.templateVersion || "", templateTo: context.templateVersion,
+      options: { deploy: deployTarget, publish: publishTargets, secretBackup: context.includeSecretBackup, coderabbit: context.codeReviewCoderabbit, changelogProvider: context.changelogProvider, intent, semverAuto: context.semverAuto , appRelease: context.appRelease, language: context.language, labelStyle: context.labelStyle, closeOnRelease: context.closeOnRelease, projectsSync: context.projectsSync, excludedWorkflows: context.excludedWorkflows, storeLocales: context.storeLocales, storeLocalesIos: context.storeLocalesIos, storeLocalesPlay: context.storeLocalesPlay },
+      storeLocalesHint,                                              // One checklist item
+      branches: { defaultBranch: branch, deployBranch: context.deployBranch || "develop", ready: isDevelopmentBranchReady,
+        created: developmentBranchResult ? developmentBranchResult.status === "created" : null, result: developmentBranchResult },
+      breaking: breakingReport, migrations: migrationsResult, orphans: { cleaned: [], pending: orphanPending },
+      events: trace.events, counters: { skipped: result?.workflows?.skipped ?? 0 },
+      traceFile: files?.traceFile ?? "", logFile: files?.logFile ?? "",
+    }).guidePath;
+  }
+  return { files, migrationGuidePath };
+}
+
+// Finish summary (printed in CLI mode too)
+function printFinishSummary({ opts, cwd, context, types, version, branch, sources, storeLocalesHint, developmentBranchResult,
+  unappliedBranches, migrationGuidePath, migrationsResult, result, files }) {
+  printSummary({
+    mode: opts.mode, types, version, deployBranch: context.deployBranch, migrationGuidePath,
+    developmentBranchResult,                                        // Creation result (null without the flag)
+    shouldSuggestCreateBranchFlag: !developmentBranchResult,        // Ran without the flag, so suggest it next time
+    counters: { workflows: result?.workflows?.copied ?? 0, workflowFiles: result?.workflows?.copiedFiles ?? [], utilModules: 0 },
+    skippedConflicts: result?.workflows?.skippedConflicts ?? [],   // Merge notice
+    keptTemplates: result?.keptTemplates ?? [],                     // Changed templates left as they were
+    replacedBak: result?.workflows?.replacedBak ?? [],             // Notice for files replaced without a reference point
+    legacyLeftover: migrationsResult?.confirmPending ?? [],         // Notice for old and new generations running together
+    notInstalled: result?.workflows?.notInstalled ?? [],            // Notice for workflows not installed
+    branchSynced: result?.workflows?.branchSynced ?? [],            // Kept files applied (branch-only diff)
+    unappliedBranches, defaultBranch: branch,                       // Typed branch values not applied
+    semverAutoNewlyOn: sources.semverAutoNewlyOn && context.semverAuto === true, // Notice that the update turned it on
+    storeLocalesHint,                                               // Multi-language store notice
+    verification: result?.verification,   // Post-install verification result (only in full/workflows modes)
+    // The chosen values are needed to mention only what was picked
+    aiPrSummary: context.aiPrSummary, codeReviewCoderabbit: context.codeReviewCoderabbit,
+    logDir: files ? MIGRATION_DIR : null,   // Record location notice
+    logFile: files?.logFile ?? null,
+    traceFile: files?.traceFile ?? null,
+  }, cwd);
 }

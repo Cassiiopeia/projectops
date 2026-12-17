@@ -79,6 +79,9 @@
     "tiers": { "top": "claude:opus", "mid": "claude:sonnet", "low": "claude:sonnet" },
     "lead": { "succession": "same-model", "allow": [], "when_exhausted": "wait" },
     "workers": { "mode": "auto", "effort": "medium" },
+    "assign": [{ "id": "image", "match": { "kinds": ["image"] }, "use": [{ "provider": "codex", "model": "{model id}" }], "when_none": "ask", "hint": "{what this tool needs}" }, { "id": "workers", "match": { "roles": ["worker"] }, "use": [{ "profile": "b", "model": "sonnet", "effort": "medium" }], "max_tier": "mid" }],
+    "model_tiers": { "codex:{model id}": "mid" },
+    "style": { "gates": { "commit": "auto", "server_deploy": "tell", "store_release": "ask" }, "workers": { "report_max_lines": 10, "design_first": ["stored data", "permissions"] }, "rules": [{ "id": "proof-before-done", "text": "Say done only with the raw proof", "applies_to": { "kinds": ["implement", "verify"] }, "good": "Failed before, passes after: {log path}", "bad": "Should work now" }] },
     "machines": { "mac": { "os": "macos", "runtime": "paseo", "ref": "{server id}", "start": "{workspace id}", "worker": { "agent": "claude", "model": "{model id}", "effort": "medium" } } },
     "projects": { "{owner}-{repo}": { "max_workers": 4 } }
   },
@@ -152,12 +155,6 @@
     "projects": [
       { "match": "{owner/repo or absolute path}", "deck_root": "docs/talks" }
     ]
-  },
-  "linkedin": {
-    "browser_profile": "linkedin",
-    "headed": true,
-    "min_gap_seconds": 120,
-    "daily_limit": 10
   },
   "launch": {
     "_comment": "launch.credentials is the credential store for every skill's secrets (config-rules.md §9): other sections reference an entry by name.",

@@ -1,0 +1,33 @@
+# When the usage limit comes
+
+Read when `init` or `status` mentions the watcher, an account is near its limit, or a lead or worker stopped.
+
+A lead or worker at its limit cannot take another turn, so one small process without a model watches all open runs from
+outside: the first run starts it, it ends with the last. `init` says so once; `lead take`, `status` and `lead check`
+start it again when it died. `watch` shows it, `watch --off` / `--on` switches one run, `lead.watch=off` for good.
+With a `PROJECTOPS_HOME` of its own (tests, trials) a run is watched only after `watch --on`.
+
+| It sees | It does |
+|---|---|
+| The lead's account at 80%, or full within 30 minutes at this speed | tells the lead once: no new worker there, save points |
+| The lead's account at 90% | tells the lead once to run `lead check` and hand over |
+| The lead or a worker at its limit, proven | `lead.on_limit`: `tell` (default: inbox, system notification, the sentence to paste), `wait` (wakes it after the reset, one per look) or `successor` (starts a new session in its place) |
+
+Proof, one of: (A) the transcript ends at the usage-limit error and the window is full; (B) the window is full, the
+transcript has been quiet for 10 minutes, the runtime says nothing is running and no job of that agent is alive. Silence
+alone never counts, and a usage that cannot be read (refused, stale, estimated) is unknown: nothing is concluded.
+All runs share one usage reading, renewed every 10 minutes, every 2 when an account is at 70% or nearly full.
+A full window with a silent session whose transcript cannot be read (a Codex session) is not proof: you are told, nothing
+is started. `handoff.md` is written again by code after every change of the run.
+
+With `successor` (ask the user first: it starts a session on another account by itself), the account is one the
+succession policy and usage-guard allow and that is below the handoff point; the new session gets three lines and the
+path of a file with the rest. A worker's task is marked interrupted and keeps its branch and worktree. One start per
+limit, two a day, then `tell`; no account with room or no app that can start one means `wait`. Today only Paseo can.
+
+`find` lists every open run on this computer: goal, project, lead, app and account, why it stands still and the way
+back. A session that opens in such a project is told in one line.
+
+`setup` asks what should happen at a limit; unanswered it stays `tell`. A successor on an account listed in
+`lead.transcript_for` (your own config only) is also given the old transcript to read for missing notes, which it marks
+"not confirmed". This sends the conversation to that account's vendor.

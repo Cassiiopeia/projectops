@@ -6,7 +6,7 @@ The response is always one line of JSON, with **`ok` · `code` · `summary` · `
 
 | Option | Effect |
 |---|---|
-| `--field a.b.0` | Returns only that value of a success response, as text (`--field issue.title`, `--field runs.0.run_id`). For a path that does not exist, returns `field_not_found` with `did_you_mean` (nested path candidates, for example `issue.labels`) and `available_keys`. Not applied to error responses |
+| `--field a.b.0` | Returns only that value of a success response, as text (`--field issue.comments_count`, `--field runs.0.run_id`). For a path that does not exist, returns `field_not_found` with `did_you_mean` (nested path candidates, for example `issue.updated_at`) and `available_keys`. Not applied to error responses |
 | `--fields a,b` | Returns one JSON object `{path: value}`, even for a single path (`--fields verdict` → `{"verdict": "changed"}`). Use `--field` for the bare value |
 | `--brief` | Keeps `ok · code · summary · next · error · hint · usage · example · count · warning(s)`, and for list values keeps only each row's identifying keys (`number · id · run_id · job_id · title · name · state · status · conclusion`). Saves calling a list response again |
 
@@ -16,7 +16,7 @@ A `bad_args` response contains `usage` (how to use that subcommand) and `did_you
 
 | Command | Keys to read |
 |---|---|
-| `github_cli get-issue` | Top-level `number` · `title` · `url` · `state` · `labels[]` · `assignees[]` · `body`, raw `issue.{…,created_at,updated_at,comments_count}`, alias `html_url` |
+| `github_cli get-issue` | Top-level `number` · `title` · `url` · `state` · `labels[]` · `assignees[]` · `body`, `issue.{created_at,updated_at,comments_count}`, alias `html_url` |
 | `github_cli create-issue` | `number`, `url`, `title`, `branch`, `commit_template`, `next` (+ `body_file_renamed_to` · `rename_warning` · `label_warning` · `assignee_warning`) |
 | `github_cli list-comments` | `comments[].{id,url,author,body,created_at}` — pass `id` to `edit-comment` / `delete-comment` |
 | `github_cli list-labels` | `labels[]` (list of name strings) |

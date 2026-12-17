@@ -1,20 +1,22 @@
 """Setup: what this machine has, the few questions detection cannot settle, and the settings an answer set writes
 Questions: runtime (only with several detected), worker mode (only when the machine offers two ways or more), tier models
 (only when usage-guard shows no profile serves the configured model), succession (only with two or more usable profiles),
-allow list (only for the allow-list policy)
+allow list (only for the allow-list policy), what to do at a usage limit
 A model id is never guessed: a tier question has no options and no recommended answer. Runtime settings are not asked:
 `--answer runtimes.<runtime>.<key>=<value>` sets one when the user wants to
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Optional
 
-from . import plugin_coverage, runtimes, usage
+from . import flows, plugin_coverage, project, runtimes, usage
 from .config import LAYER_DEFAULT, LAYER_PROJECT, Effective
 from .defaults import (DEFAULTS, TIER_ORDER, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN,
                        WORKER_MODE_SUBAGENT)
-from .setup_answers import ANSWER_ALLOW, ANSWER_RUNTIME, ANSWER_SUCCESSION, ANSWER_WORKER_MODE, tier_answer_id
+from .setup_answers import (ANSWER_APP_FLOW, APP_FLOW_CHOICES, ANSWER_ALLOW, ANSWER_ON_LIMIT, ANSWER_RUNTIME, ANSWER_SUCCESSION, ANSWER_WORKER_MODE, ON_LIMIT_CHOICES,
+                            tier_answer_id)
 from .strings import Strings
 from .succession_policy import POLICIES, POLICY_ALLOW_LIST, parse_target
 
@@ -35,6 +37,7 @@ class Detection:
     usage_problem: Optional[str]
     plugin_rows: list = field(default_factory=list)
     worker_modes: list = field(default_factory=list)
+    is_app_project: bool = False
 
     @property
     def usable_profile_count(self) -> int:
@@ -52,7 +55,8 @@ def detect(effective: Effective) -> Detection:
         profiles, pick_answers, problem = [], {}, error.code
     detected = runtimes.detected()
     return Detection([runtime.name for runtime in detected], profiles, pick_answers, problem,
-                     plugin_coverage.coverage(), available_worker_modes(detected))
+                     plugin_coverage.coverage(), available_worker_modes(detected),
+                     flows.project_type(project.detect(Path.cwd()).root) == flows.APP_PROJECT)
 
 
 def available_worker_modes(detected: list) -> list:
@@ -87,6 +91,14 @@ def open_questions(texts: Strings, detection: Detection, effective: Effective, a
                                    list(POLICIES), effective.get(ANSWER_SUCCESSION)))
     if answers.get(ANSWER_SUCCESSION) == POLICY_ALLOW_LIST and ANSWER_ALLOW not in answers and not effective.get(ANSWER_ALLOW):
         questions.append(_question(ANSWER_ALLOW, texts.text("setup.question.allow"), [], effective.get(f"tiers.{TIER_ORDER[-1]}")))
+    # Starting another account by itself costs money, so it is asked and never assumed
+    if ANSWER_ON_LIMIT not in answers and effective.sources.get(ANSWER_ON_LIMIT, LAYER_DEFAULT) == LAYER_DEFAULT:
+        questions.append(_question(ANSWER_ON_LIMIT, texts.text("setup.question.on_limit"), list(ON_LIMIT_CHOICES),
+                                   effective.get(ANSWER_ON_LIMIT)))
+    # Asked once, in an app project: a store build takes long, so what follows a task decides how long anyone waits
+    if detection.is_app_project and ANSWER_APP_FLOW not in answers and effective.sources.get(ANSWER_APP_FLOW, LAYER_DEFAULT) == LAYER_DEFAULT:
+        questions.append(_question(ANSWER_APP_FLOW, texts.text("setup.question.app_flow"), list(APP_FLOW_CHOICES),
+                                   APP_FLOW_CHOICES[0]))
     return questions
 
 

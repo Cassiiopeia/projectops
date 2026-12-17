@@ -6,7 +6,8 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import git_source, group_commands, groups, ledger, replies, reply_dispatch, roster, runtimes
+from . import (accounts, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review,
+               roster, runtimes, seat, verify_proof, watcher)
 from .leases import lease_end_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
@@ -29,16 +30,51 @@ FAIL_NEXT_STEPS = {
 def cmd_add(args) -> dict:
     """New task from flags: title, kind, scope paths, dependencies"""
     def execute(context: RunContext) -> dict:
+        flow = _flow_of(context, args)
+        if isinstance(flow, Refusal):
+            return refusal_answer(context, flow)
         outcome = group_commands.add_tasks(context, args)
         if isinstance(outcome, list):
             return _with_uncommitted_warning(context, args, _group_answer(context, outcome), outcome[0]["commit"])
         if not isinstance(outcome, Refusal) and reply_dispatch.is_reply_task(outcome):
             answer = _task_answer(context, outcome, "ledger.added", "orchestra_cli.py dispatch {task_id}")
             return _with_uncommitted_warning(context, args, answer, outcome["commit"])
+        if flow and not isinstance(outcome, Refusal):
+            return _flow_answer(context, outcome, flow)
         return _task_answer(context, outcome, "ledger.added",
                             "orchestra_cli.py claim {task_id} --role <role> --agent-id <id> --runtime <runtime>")
 
     return in_run(args, execute)
+
+
+def _flow_of(context: RunContext, args) -> Union[dict, Refusal, None]:
+    """The flow this task starts, checked before the task is added. None: a plain task"""
+    name = flows.chosen(context.effective, context.project_info.root, args.flow, args.kind)
+    if not name:
+        return None
+    if args.on or args.machine:
+        return Refusal("flow_here_only", {"flow": name}) if args.flow else None
+    issue = issue_proof.reference_of(args.issue, group_commands.repo_folder(context)) if args.issue else None
+    if isinstance(issue, Refusal):
+        return issue
+    steps = flows.plan(context.effective, name, issue)
+    if isinstance(steps, Refusal):
+        return steps
+    # The proof belongs to the last step: the first task is verified on its own work
+    args.issue = None
+    return {"name": name, "steps": steps, "issue": issue}
+
+
+def _flow_answer(context: RunContext, first: ledger.Task, flow: dict) -> dict:
+    added = flows.add(context.run, first, flow["steps"], flow["issue"], context.effective.get("kinds", {}))
+    if isinstance(added, Refusal):
+        return refusal_answer(context, added)
+    answer = _task_answer(context, first, "ledger.added", "orchestra_cli.py dispatch {task_id}; verify it and the "
+                          "command steps start by themselves")
+    answer["flow"] = {"name": flow["name"], "steps": [{"task_id": task["id"], "step": task["step"],
+                                                       "runs": "command" if task.get("command") else "worker"}
+                                                      for task in added]}
+    return answer
 
 
 def _with_uncommitted_warning(context: RunContext, args, answer: dict, commit: str) -> dict:
@@ -51,8 +87,12 @@ def _with_uncommitted_warning(context: RunContext, args, answer: dict, commit: s
 def cmd_claim(args) -> dict:
     """Worker takes a task (one winner when several claim at once); files and dependencies are checked"""
     def execute(context: RunContext) -> dict:
-        outcome = ledger.claim(context.run, args.task_id, args.role, args.agent_id, args.runtime, args.profile,
-                               args.model, context.lease_minutes(args.lease_minutes), args.allow_overlap,
+        profile, model, correction = _real_account(context, args)
+        refusal = accounts.refusal(context.effective, profile)
+        if refusal:
+            return refusal_answer(context, refusal)
+        outcome = ledger.claim(context.run, args.task_id, args.role, args.agent_id, args.runtime, profile,
+                               model, context.lease_minutes(args.lease_minutes), args.allow_overlap,
                                context.retry_policy(), args.session_id)
         if not isinstance(outcome, Refusal) and reply_dispatch.is_reply_task(outcome):
             outcome.pop(ledger.CHECKPOINT_PROBLEM_KEY, None)
@@ -64,20 +104,40 @@ def cmd_claim(args) -> dict:
         answer = _task_answer(context, outcome, "ledger.claimed",
                               "work on it; orchestra_cli.py heartbeat {task_id} --agent-id <id> at each step, "
                               "then report {task_id} --summary-file <file> --agent-id <id>")
+        warnings = [correction] if correction and not isinstance(outcome, Refusal) else []
         if problem:
-            answer["warnings"] = [context.texts.text("ledger.checkpoint_failed", task_id=args.task_id, problem=problem)]
+            warnings.append(context.texts.text("ledger.checkpoint_failed", task_id=args.task_id, problem=problem))
+        if warnings:
+            answer["warnings"] = warnings
         return answer
 
     return in_run(args, execute)
 
 
+def _real_account(context: RunContext, args) -> tuple:
+    """(account, model, note): what the claiming process runs on wins over what its brief said"""
+    real = accounts.own()
+    if not real or real == args.profile:
+        return args.profile, args.model, None
+    provider = real.partition(":")[0]
+    model = args.model if not args.model or ":" not in args.model or args.model.startswith(f"{provider}:") else None
+    note = context.texts.text("ledger.account_corrected", real=real, said=args.profile or "-") if args.profile else None
+    return real, model, note
+
+
+def _caller_agent_id(args, context: RunContext):
+    """--agent-id, else the calling worker's own id (None for the lead: no owner check, as before)"""
+    return args.agent_id or caller_run.worker_agent_id(context.run)
+
+
 def cmd_heartbeat(args) -> dict:
     def execute(context: RunContext) -> dict:
         lease_minutes = context.lease_minutes(args.lease_minutes)
-        outcome = ledger.heartbeat(context.run, args.task_id, lease_minutes, args.agent_id)
+        outcome = ledger.heartbeat(context.run, args.task_id, lease_minutes, _caller_agent_id(args, context))
         if not isinstance(outcome, ledger.Refusal) and outcome.get("agent_id"):
             # The agent's own roster lease (agent register) lives as long as its task lease
             roster.refresh_agent_lease(context.run, outcome["agent_id"], lease_end_text(lease_minutes))
+        _say_over_limit(context, outcome)
         return _task_answer(context, outcome, "ledger.heartbeat",
                             "orchestra_cli.py report {task_id} --summary-file <file> --agent-id <id> when done")
 
@@ -88,15 +148,40 @@ def cmd_report(args) -> dict:
     def execute(context: RunContext) -> dict:
         if args.reply_file:
             return _report_reply(context, args)
-        summary = text_or_file(args.summary, args.summary_file)
+        summary = None if args.design_file else text_or_file(args.summary, args.summary_file)
         if isinstance(summary, Refusal):
             return refusal_answer(context, summary)
-        outcome = ledger.report(context.run, args.task_id, summary, args.path or [], args.agent_id)
+        answers = text_or_file(None, args.answers_file)
+        if isinstance(answers, Refusal):
+            return refusal_answer(context, answers)
+        if args.design_file:
+            return _report_design(context, args, summary, answers)
+        style = context.effective.style
+        task = ledger.get_task(context.run, args.task_id)
+        is_design_required = not isinstance(task, Refusal) and task["kind"] in [*style.design_first, *style.shared_design_first]
+        paths = args.path or []
+        _say_over_limit(context, task)
+        outcome = ledger.report(context.run, args.task_id, summary, paths, _caller_agent_id(args, context), answers=answers,
+                                files=proof_files.resolve(paths), is_design_required=is_design_required)
         _end_idle_agent_lease(context, outcome)
         return _task_answer(context, outcome, "ledger.reported",
                             "lead: review it, then orchestra_cli.py verify {task_id} (or fail {task_id} --reason <text>)")
 
     return in_run(args, execute)
+
+
+def _report_design(context: RunContext, args, summary, answers) -> dict:
+    text = text_or_file(None, args.design_file)
+    outcome = text if isinstance(text, Refusal) else review.hand_in_design(
+        context.run, args.task_id, text, _caller_agent_id(args, context), answers)
+    _end_idle_agent_lease(context, outcome)
+    return _task_answer(context, outcome, "review.designed",
+                        "wait: the lead runs orchestra_cli.py approve {task_id} (or return {task_id} --points-file <file>)")
+
+
+def _say_over_limit(context: RunContext, outcome) -> None:
+    if not isinstance(outcome, Refusal):
+        watcher.say_over_limit(context.run, outcome)
 
 
 def _report_reply(context: RunContext, args) -> dict:
@@ -147,9 +232,30 @@ def _next_after_reply(task: dict, reply: dict) -> str:
 
 def cmd_verify(args) -> dict:
     def execute(context: RunContext) -> dict:
-        outcome = ledger.verify(context.run, args.task_id)
+        # Asked outside the ledger lock: the check reads GitHub
+        task = ledger.get_task(context.run, args.task_id)
+        if not isinstance(task, Refusal) and task.get("issue") and task["status"] == ledger.STATUS_REPORTED:
+            refusal = issue_proof.refusal_of(args.task_id, task["issue"])
+            if refusal:
+                return refusal_answer(context, refusal)
+        proof, warnings = None, []
+        if not isinstance(task, Refusal) and task["status"] == ledger.STATUS_REPORTED:
+            checked = verify_proof.check(context, task, args.seen, args.allow_identical)
+            if isinstance(checked, Refusal):
+                return refusal_answer(context, checked)
+            proof, warnings = checked
+        outcome = ledger.verify(context.run, args.task_id, proof)
         _end_idle_agent_lease(context, outcome)
-        return _task_answer(context, outcome, "ledger.verified", "orchestra_cli.py status")
+        answer = _task_answer(context, outcome, "ledger.verified", "orchestra_cli.py status")
+        if not isinstance(outcome, Refusal):
+            started = flows.start_ready(context.run, group_commands.repo_folder(context),
+                                        caller_identity.known_agent_id(context.run))
+            if started:
+                answer["started"] = started
+                answer["next"] = "nothing to wait for: you are woken when a step fails or needs a worker"
+        if warnings and not isinstance(outcome, Refusal):
+            answer["warnings"] = warnings
+        return answer
 
     return in_run(args, execute)
 
@@ -160,7 +266,7 @@ def cmd_fail(args) -> dict:
         reason = text_or_file(args.reason, args.reason_file)
         if isinstance(reason, Refusal):
             return refusal_answer(context, reason)
-        advice = ledger.fail(context.run, args.task_id, reason, context.retry_policy(), args.agent_id)
+        advice = ledger.fail(context.run, args.task_id, reason, context.retry_policy(), _caller_agent_id(args, context))
         if isinstance(advice, ledger.Refusal):
             return refusal_answer(context, advice)
         _end_idle_agent_lease(context, ledger.get_task(context.run, args.task_id))
@@ -239,7 +345,8 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     add.add_argument("--depends-on", action="append", help="task id that must be verified first, g1 (the group passed) "
                                                              "or g1:finished (every machine answered); repeat for several")
     group_commands.add_work_options(add)
-    add.set_defaults(handler=cmd_add)
+    add.add_argument("--flow", help="add the follow-up steps of a flow (deploy-first, hackathon, your own; none: a plain task)")
+    add.set_defaults(handler=cmd_add, lead_only=seat.always)
 
     claim = commands_parser.add_parser("claim", parents=[common, run_option], help="take a task as a worker")
     claim.add_argument("task_id")
@@ -266,13 +373,17 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     summary_source = report.add_mutually_exclusive_group(required=True)
     summary_source.add_argument("--summary", help="up to 10 lines on what was done (shell characters in it run: prefer --summary-file)")
     summary_source.add_argument("--summary-file", help="file holding the summary text (up to 10 lines)")
+    summary_source.add_argument("--design-file", help="design of at most 20 lines: the task waits for approve")
     summary_source.add_argument("--reply-file", help="file holding the final reply of a worker on another machine or in a group, unchanged")
+    report.add_argument("--answers-file", help="after return: one line per point, '1: done' or '1: not done - why'")
     report.add_argument("--path", action="append", help="file the result is in (repeat for several)")
     report.set_defaults(handler=cmd_report)
 
     verify = commands_parser.add_parser("verify", parents=[common, run_option], help="accept a reported task (lead)")
     verify.add_argument("task_id")
-    verify.set_defaults(handler=cmd_verify)
+    verify.add_argument("--seen", help="one line: what you looked at in the reported files")
+    verify.add_argument("--allow-identical", help="why two reported pictures may be the same")
+    verify.set_defaults(handler=cmd_verify, lead_only=seat.always)
 
     fail = commands_parser.add_parser("fail", parents=[common, run_option, agent_option],
                                       help="record a failed attempt and get the retry advice")
@@ -280,4 +391,4 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     reason_source = fail.add_mutually_exclusive_group(required=True)
     reason_source.add_argument("--reason", help="why the attempt failed (shell characters in it run: prefer --reason-file)")
     reason_source.add_argument("--reason-file", help="file holding the reason text")
-    fail.set_defaults(handler=cmd_fail)
+    fail.set_defaults(handler=cmd_fail, lead_only=seat.unless_task_worker)

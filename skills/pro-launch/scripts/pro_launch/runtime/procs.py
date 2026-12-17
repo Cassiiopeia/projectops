@@ -20,7 +20,7 @@ def _kill_browser_windows(pid: int, grace: float) -> bool:
         cmd = ["taskkill", "/PID", str(pid), "/T"] + (["/F"] if force else [])
         try:
             subprocess.run(cmd, capture_output=True, timeout=10)
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, subprocess.SubprocessError):  # taskkill missing or timed out: the wait below checks whether the process ended
             pass
         end = time.time() + wait
         while time.time() < end:
@@ -62,7 +62,7 @@ def _send_signal(pid: int, sig, is_group: bool) -> None:
         if is_group:
             try:
                 os.kill(pid, sig)
-            except (ProcessLookupError, PermissionError, OSError):
+            except (ProcessLookupError, PermissionError, OSError):  # group already gone or not ours to signal
                 pass
 
 
@@ -399,12 +399,12 @@ def force_kill(pid: int) -> bool:
     if sys.platform == "win32":
         try:
             subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, timeout=10)
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, subprocess.SubprocessError):  # taskkill missing or timed out: the wait below checks whether the process ended
             pass
     else:
         try:
             os.kill(pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError, OSError):
+        except (ProcessLookupError, PermissionError, OSError):  # process already gone or not ours to signal
             pass
     end = time.time() + 3.0
     while time.time() < end:

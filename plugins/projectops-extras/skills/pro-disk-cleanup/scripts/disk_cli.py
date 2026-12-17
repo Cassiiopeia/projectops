@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from disk import (catalog, cleaners, discovery, docker_cleanup, generated, guard, removal,  # noqa: E402
+from disk import (catalog, cleaners, discovery, docker_cleanup, generated, guard, launch_clean, removal,  # noqa: E402
                   scan_report, settings, sizes, worktrees)
 from disk.processes import ProcessSnapshot  # noqa: E402
 from disk.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response,  # noqa: E402
@@ -164,9 +164,7 @@ def cmd_tool(args) -> dict:
 
 
 def cmd_browser(args) -> dict:
-    location, _ = _location_or_failure("projectops-browser", ("browser",))
-    candidates = cleaners.browser_candidates(location, ProcessSnapshot())
-    return {**cleaners.delete_candidates(candidates, location.path, args.yes), "location": location.key}
+    return launch_clean.run(args.yes, args.list_path)
 
 
 def cmd_docker(args) -> dict:
@@ -228,7 +226,8 @@ def build_parser() -> JsonArgumentParser:
     tool.add_argument("--yes", action="store_true")
     tool.set_defaults(handler=cmd_tool)
     browser = commands.add_parser("browser")
-    browser.add_argument("--yes", action="store_true")
+    browser.add_argument("--yes", action="store_true", help="the user read the dry-run list and said yes; never set it on your own")
+    browser.add_argument("--list", dest="list_path", help="full_list of the dry run")
     browser.set_defaults(handler=cmd_browser)
     docker = commands.add_parser("docker")
     docker.add_argument("--volumes", action="store_true", help="unused volumes, listed before anything else is removed")

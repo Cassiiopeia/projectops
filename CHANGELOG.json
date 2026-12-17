@@ -1,14 +1,470 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-15T02:20:38Z",
-    "currentVersion": "4.140.0",
+    "lastUpdated": "2026-12-17T12:27:58Z",
+    "currentVersion": "4.149.0",
     "projectType": "basic",
-    "totalReleases": 482,
+    "totalReleases": 500,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.149.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1619,
+      "raw_summary": "## Summary by CodeRabbit\n\n* **New Features**\n  * pro-orchestra metrics shows how many turns the lead took while each flow step ran",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New Features",
+          "items": [
+            "pro-orchestra metrics shows how many turns the lead took while each flow step ran"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.148.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1617,
+      "raw_summary": "## Summary by CodeRabbit\n\n* **Bug Fixes**\n  * pro-usage-guard no longer stops a signed-in Claude profile that was not used for a few hours\n  * pro-usage-guard says an Antigravity account needs verifying instead of a parse error",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "pro-usage-guard no longer stops a signed-in Claude profile that was not used for a few hours",
+            "pro-usage-guard says an Antigravity account needs verifying instead of a parse error"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.148.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1612,
+      "raw_summary": "## Summary by CodeRabbit\n\n* **New Features**\n  * pro-orchestra flows add release, test build, E2E and proof steps that nobody has to wait for\n  * pro-orchestra can hand a task to a session that already knows it\n\n* **Bug Fixes**\n  * Agents on another computer are no longer refused because of this computer's usage limit\n\n* **Improvements**\n  * Starting a worker no longer writes its order twice\n  * pro-orchestra and pro-brain load far less text\n  * pro-skill-creator also judges a skill by its token cost",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New Features",
+          "items": [
+            "pro-orchestra flows add release, test build, E2E and proof steps that nobody has to wait for",
+            "pro-orchestra can hand a task to a session that already knows it"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "Agents on another computer are no longer refused because of this computer's usage limit"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Starting a worker no longer writes its order twice",
+            "pro-orchestra and pro-brain load far less text",
+            "pro-skill-creator also judges a skill by its token cost"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.147.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1598,
+      "raw_summary": "## Summary by CodeRabbit\n\n## What's New\n\n* **New Features**\n  * pro-launch drives a physical iPhone: install, launch, logs, screenshots and files for your own QA builds (macOS)\n  * A borrowed iPhone serves one session at a time, and apps already on it are never overwritten\n\n* **Improvements**\n  * pro-changelog-deploy loads less text; rare cases moved to references",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New Features",
+          "items": [
+            "pro-launch drives a physical iPhone: install, launch, logs, screenshots and files for your own QA builds (macOS)",
+            "A borrowed iPhone serves one session at a time, and apps already on it are never overwritten"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "pro-changelog-deploy loads less text; rare cases moved to references"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.146.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1597,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Features**\n  * Clean up the launch folder: browser caches and old captures are listed, sign-ins are never touched\n  * Clean up old orchestration runs from a list you approve\n  * Disk cleanup now uses the same launch folder rules",
+      "parsed_changes": {
+        "features": {
+          "title": "Features",
+          "items": [
+            "Clean up the launch folder: browser caches and old captures are listed, sign-ins are never touched",
+            "Clean up old orchestration runs from a list you approve",
+            "Disk cleanup now uses the same launch folder rules"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.145.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1596,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The orchestra lead warning shows the real agent id and command\n  * The worker route reason no longer names a sub-agent when a separate session starts\n  * A failed app recording no longer suggests a desktop permission fix\n  * Setup no longer fails on a checkout that holds a tool socket file",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The orchestra lead warning shows the real agent id and command",
+            "The worker route reason no longer names a sub-agent when a separate session starts",
+            "A failed app recording no longer suggests a desktop permission fix",
+            "Setup no longer fails on a checkout that holds a tool socket file"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.145.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1594,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A run can be limited to chosen accounts, and no step moves to another one\n  * The ledger records the account a worker really runs on\n  * A worker message to the lead no longer wakes the worker again and again\n  * Split parts, design-first notes and time limit notices behave as expected",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A run can be limited to chosen accounts, and no step moves to another one",
+            "The ledger records the account a worker really runs on",
+            "A worker message to the lead no longer wakes the worker again and again",
+            "Split parts, design-first notes and time limit notices behave as expected"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.145.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1592,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * A lead can send work back with numbered points that the worker answers one by one\n  * Design-first tasks wait for approval before code changes\n  * Time limits per task, with a choice to extend or split it\n  * Accepting work checks that reported files exist and pictures differ",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "A lead can send work back with numbered points that the worker answers one by one",
+            "Design-first tasks wait for approval before code changes",
+            "Time limits per task, with a choice to extend or split it",
+            "Accepting work checks that reported files exist and pictures differ"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.144.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1590,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Taking over no longer wakes a lead that is not running\n  * A stop check shows the ended helpers of a stopped worker as stopped",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Taking over no longer wakes a lead that is not running",
+            "A stop check shows the ended helpers of a stopped worker as stopped"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.144.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1587,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A worker can record the folder it works in",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A worker can record the folder it works in"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.144.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1585,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * A task linked to an issue is accepted only when the issue holds its proof\n\n* **Bug fixes**\n  * An issue is no longer called proven while its done-when lines are unchecked",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "A task linked to an issue is accepted only when the issue holds its proof"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "An issue is no longer called proven while its done-when lines are unchecked"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.143.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1583,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * One usage watcher per computer profile; it ends on its own\n  * No message is sent to a lead whose usage window is full\n  * Run summaries count tasks nobody has started yet",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "One usage watcher per computer profile; it ends on its own",
+            "No message is sent to a lead whose usage window is full",
+            "Run summaries count tasks nobody has started yet"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.142.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-16",
+      "pr_number": 1579,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Orchestra: one setting says which account and model do each kind of work\n  * Orchestra: work style rules and gates go into every worker brief\n  * Orchestra: run a lead per project side by side, with locks for shared things\n  * Orchestra: any session can take over as lead, across Paseo, Orca and accounts\n  * Orchestra: stop and resume a whole worker tree\n  * Orchestra: the lead never waits in the foreground\n  * Orchestra: runs are watched for usage limits and a successor can start\n  * Issues say what proves them and close when that proof is there\n  * Web commands can use Ego Lite\n\n* **Bug fixes**\n  * Updates keep issue templates and labels you changed\n  * Running or dead browser profiles are judged correctly before a folder move\n  * Bug reports keep masking address queries and page text\n\n* **Improvements**\n  * Skills load less text",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Orchestra: one setting says which account and model do each kind of work",
+            "Orchestra: work style rules and gates go into every worker brief",
+            "Orchestra: run a lead per project side by side, with locks for shared things",
+            "Orchestra: any session can take over as lead, across Paseo, Orca and accounts",
+            "Orchestra: stop and resume a whole worker tree",
+            "Orchestra: the lead never waits in the foreground",
+            "Orchestra: runs are watched for usage limits and a successor can start",
+            "Issues say what proves them and close when that proof is there",
+            "Web commands can use Ego Lite"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Updates keep issue templates and labels you changed",
+            "Running or dead browser profiles are judged correctly before a folder move",
+            "Bug reports keep masking address queries and page text"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Skills load less text"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.141.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-16",
+      "pr_number": 1535,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The DOM click refuses disabled buttons instead of reporting success\n  * A timed-out web page names active route rules or a service worker",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The DOM click refuses disabled buttons instead of reporting success",
+            "A timed-out web page names active route rules or a service worker"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.141.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-16",
+      "pr_number": 1526,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Disk cleanup no longer treats its own command as a process using a worktree\n  * Removing one publish target keeps the other stored targets\n  * Codex installs made before the rename repair themselves\n  * App recording says when another process already holds the simulator\n  * Web click failures say why and offer the DOM click\n  * Web open failures tell a stuck browser from an unreachable site\n  * Bug reports and orchestration find omp and pi sessions",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Disk cleanup no longer treats its own command as a process using a worktree",
+            "Removing one publish target keeps the other stored targets",
+            "Codex installs made before the rename repair themselves",
+            "App recording says when another process already holds the simulator",
+            "Web click failures say why and offer the DOM click",
+            "Web open failures tell a stuck browser from an unreachable site",
+            "Bug reports and orchestration find omp and pi sessions"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.141.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-15",
+      "pr_number": 1508,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * `pro-pm` answers \"what is open and what next\" in the repo you are in, lists open issues that have not started, and says how to choose the next step\n\n* **Bug fixes**\n  * `pro-launch`: closing the browser no longer deletes the state file when its process id is unreadable\n  * `pro-launch`: failed route overrides, the stealth script, ffmpeg poster/gif and console reads now report why\n\n* **Improvements**\n  * The interactive installer is split into smaller steps with the same behavior\n  * Every silent error handler in `pro-launch` states why it is safe",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "`pro-pm` answers \"what is open and what next\" in the repo you are in, lists open issues that have not started, and says how to choose the next step"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "`pro-launch`: closing the browser no longer deletes the state file when its process id is unreadable",
+            "`pro-launch`: failed route overrides, the stealth script, ffmpeg poster/gif and console reads now report why"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "The interactive installer is split into smaller steps with the same behavior",
+            "Every silent error handler in `pro-launch` states why it is safe"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.141.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-15",
+      "pr_number": 1500,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * New `pro-pm` skill: see running work, what waits for a person, what is done and what lacks evidence across several repos\n  * Principle document for issue-driven work: every task has an issue and the evidence lives there\n  * Option to bump a version on a direct push without creating a tag that has no release\n\n* **Bug fixes**\n  * Code consulting counts files copied by sync scripts once instead of several times\n\n* **Improvements**\n  * The installer's interactive and finish screens are split into smaller steps with the same behavior",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "New `pro-pm` skill: see running work, what waits for a person, what is done and what lacks evidence across several repos",
+            "Principle document for issue-driven work: every task has an issue and the evidence lives there",
+            "Option to bump a version on a direct push without creating a tag that has no release"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Code consulting counts files copied by sync scripts once instead of several times"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "The installer's interactive and finish screens are split into smaller steps with the same behavior"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.140.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-15",
+      "pr_number": 1485,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Argument errors now respect `--lang` and `PROJECTOPS_LANG`\n  * The `--deploy-trigger-branch` error names the right flag, and three more argument errors use the message catalog\n  * `--help` no longer splits the `--language` entry and now lists `--no-nexus` and `--no-npm-publish`\n\n* **Documentation**\n  * The docs indexes link Getting started, CLI, Harness patterns and React Native Expo CI/CD\n\n* **Other**\n  * This repository's issue helper comment now follows the language of the issue\n\nThanks to Bernardo Araújo Iannini for the four fixes and docs changes in this release.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Argument errors now respect `--lang` and `PROJECTOPS_LANG`",
+            "The `--deploy-trigger-branch` error names the right flag, and three more argument errors use the message catalog",
+            "`--help` no longer splits the `--language` entry and now lists `--no-nexus` and `--no-npm-publish`"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "The docs indexes link Getting started, CLI, Harness patterns and React Native Expo CI/CD"
+          ]
+        },
+        "other": {
+          "title": "Other",
+          "items": [
+            "This repository's issue helper comment now follows the language of the issue"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.140.0",
       "project_type": "basic",

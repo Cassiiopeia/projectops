@@ -1,4 +1,5 @@
 """Claude Code transcript of a session: <config folder>/projects/<working folder slug>/<session id>.jsonl, found by the session id
+omp and pi keep <agent folder>/sessions/<folder>/<time>_<session id>.jsonl (the running one is in $PI_SESSION_FILE)
 Only a file that exists is returned; nothing is read or created
 """
 from __future__ import annotations
@@ -16,6 +17,9 @@ SESSION_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,100}")
 SLUG_UNSAFE_CHARACTERS = re.compile(r"[^A-Za-z0-9]")
 CLAUDE_CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR"
 CLAUDE_PROFILE_PREFIX = "claude:"
+PI_SESSION_FILE_ENV = "PI_SESSION_FILE"
+# agent folder globs under home (.omp, .ompb, ... are separate omp profiles)
+PI_HOME_PATTERNS = (".omp*/agent", ".pi/agent")
 
 
 def find_transcript(session_id, profile: Optional[str] = None, working_folder: Optional[str] = None) -> Optional[str]:
@@ -41,6 +45,20 @@ def find_transcript(session_id, profile: Optional[str] = None, working_folder: O
             continue
         if found is not None:
             return str(found)
+    return _find_pi_transcript(session_id)
+
+
+def _find_pi_transcript(session_id: str) -> Optional[str]:
+    env_file = os.environ.get(PI_SESSION_FILE_ENV)
+    if env_file and session_id in Path(env_file).name and Path(env_file).is_file():
+        return env_file
+    try:
+        for pattern in PI_HOME_PATTERNS:
+            found = next(iter(sorted(Path.home().glob(f"{pattern}/sessions/*/*_{session_id}.jsonl"))), None)
+            if found is not None:
+                return str(found)
+    except (RuntimeError, OSError):
+        return None
     return None
 
 

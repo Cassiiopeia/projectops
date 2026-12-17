@@ -29,7 +29,7 @@ Apply the 8 below plus the 4 best practices of the official skill-creator togeth
 |---|------|----------|
 | a | Lean prompt | Are there sentences, MUSTs or ALWAYSes that could go without changing results? |
 | b | Explain the why | Do "do not" rules come with a reason? Without one, the agent misjudges edge cases. |
-| c | Progressive disclosure | SKILL.md ≤ 500 lines? If over, is it split into references/? |
+| c | Size | Characters and tokens of `SKILL.md` against `size_rule.md` (5,000 hard, 2,500 target, 500 lines); for each line, would the agent get it wrong without it? Report tokens before and after on 3 fixed requests; quality must not drop. |
 | d | Bundle repeated work | Is logic repeated across calls moved into scripts/? Otherwise the agent rewrites it every time. |
 
 ### Phase 3 — Issue report by priority

@@ -152,7 +152,11 @@ def fetch(ref: shape.ProfileRef, alias: str) -> shape.UsageSnapshot:
         return shape.failed(ref, alias, shape.STATUS_NO_CREDENTIAL, "sign_in", tool=LABEL, command=_open_command(ref))
     expires_at = shape.parse_time(oauth.get("expiresAt"))
     if expires_at and expires_at <= datetime.now(timezone.utc):
-        return shape.failed(ref, alias, shape.STATUS_STALE_TOKEN, "open_tool", detail="token expired",
+        # The access token lasts hours; with a refresh token the next start of Claude Code signs in by itself
+        if _can_renew(oauth):
+            return shape.failed(ref, alias, shape.STATUS_RENEWS_ON_START, "renews_on_start", tool=LABEL,
+                                command=_open_command(ref))
+        return shape.failed(ref, alias, shape.STATUS_STALE_TOKEN, "sign_in_again", detail="sign-in expired",
                             tool=LABEL, command=_open_command(ref))
     token = oauth["accessToken"]
     answer = base.http_request(USAGE_URL, _headers(token))
@@ -160,6 +164,12 @@ def fetch(ref: shape.ProfileRef, alias: str) -> shape.UsageSnapshot:
         return classify_failure(ref, alias, answer)
     plan = plan_label(oauth.get("subscriptionType"), oauth.get("rateLimitTier")) or _plan_from_profile(token)
     return parse_usage(ref, alias, answer.json(), plan)
+
+
+def _can_renew(oauth: dict) -> bool:
+    """A refresh token that has not run out. Never used here: two programs renewing one sign-in can sign the user out"""
+    ends_at = shape.parse_time(oauth.get("refreshTokenExpiresAt"))
+    return bool(oauth.get("refreshToken")) and (ends_at is None or ends_at > datetime.now(timezone.utc))
 
 
 def classify_failure(ref: shape.ProfileRef, alias: str, answer: base.HttpAnswer) -> shape.UsageSnapshot:
@@ -172,7 +182,7 @@ def classify_failure(ref: shape.ProfileRef, alias: str, answer: base.HttpAnswer)
                             retry_at=base.retry_at_from(answer.retry_after))
     message = base.error_message_of(answer)
     if answer.status == 401:
-        return shape.failed(ref, alias, shape.STATUS_STALE_TOKEN, "open_tool", detail=message, tool=LABEL, command=command)
+        return shape.failed(ref, alias, shape.STATUS_STALE_TOKEN, "sign_in_again", detail=message, tool=LABEL, command=command)
     if answer.status == 403:
         if "user:profile" in message:
             return shape.failed(ref, alias, shape.STATUS_MISSING_SCOPE, "sign_in_again", detail=message,

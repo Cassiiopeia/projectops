@@ -30,6 +30,7 @@ This document is **a decision procedure, not an essay**. Run it top to bottom, a
 | CREATE Phase 3 · IMPROVE Phase 2 — meta principles for writing the body, the Python CLI 3-layer standard for new skills | `references/meta_principles.md` |
 | Attaching official troubleshooting knowledge to a skill (`troubleshooting/`, `known_fix` in failure responses) | `references/meta_principles.md` §3 |
 | CREATE Phase 4 · REVIEW Phase 2 — 8-principle checklist | `references/phase4_checklist.md` |
+| Any size or token question (create, review, improve) — limits, what stays, before/after proof | `references/size_rule.md` |
 | CREATE Phase 5 advanced — quantitative optimization with the official `run_loop.py` | `references/trigger_optimization.md` |
 | CREATE Phase 6 · IMPROVE Phase 4 — standard report format | `references/phase6_report_format.md` |
 | Full REVIEW · IMPROVE procedure | `references/review_improve.md` |
@@ -126,9 +127,9 @@ One message = one slot (`references/phase2_question_format.md`). If the user ans
 - If you need scripts or a config, copy `templates/config.json.example` (the standard for separating accounts and URLs into settings) and `templates/python_cli_script.py` (stdlib CLI skeleton — UTF-8 console, SSL opt-out, structured errors). Python calls follow the **3-layer standard** and the router form "find the scripts once + reuse `{PYTHON} {SCRIPTS}/x_cli.py`" → `references/meta_principles.md` §2.
 - How to write (give reasons, prefer multiple choice, length matched to complexity, confirm section by section, go back when needed): `references/meta_principles.md` §1.
 
-### Phase 4 — 8-principle self-review
+### Phase 4 — 8-principle self-review + size
 
-**Always re-read the file you just wrote with `Read`** and fill in the 8 checks one line each ("I just wrote it, so I know" is not allowed). Checklist and fixes: `references/phase4_checklist.md`. If anything FAILs, fix it and check again until there are 0 violations.
+**Always re-read the file you just wrote with `Read`** and fill in the 8 checks one line each ("I just wrote it, so I know" is not allowed). Checklist and fixes: `references/phase4_checklist.md`. Also count `SKILL.md` against `references/size_rule.md` (5,000 tokens hard, 2,500 target). If anything FAILs, fix it and check again until there are 0 violations.
 
 ### Phase 5 — Trigger utterance check
 

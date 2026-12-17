@@ -114,7 +114,7 @@ def readable_cwd(environment: dict | None = None) -> Path | None:
     """Current folder path. If getcwd fails (macOS protected folder EPERM · deleted folder) re-enter via $PWD and retry; None if it still fails (#1131)"""
     try:
         return Path.cwd()
-    except OSError:
+    except OSError:  # no readable current folder: fall through to the $PWD retry below
         pass
     shell_folder = (os.environ if environment is None else environment).get("PWD", "")
     if not os.path.isabs(shell_folder):
@@ -202,7 +202,7 @@ def _ensure_executable(entrypoint: Path) -> None:
     try:
         if not entrypoint.stat().st_mode & 0o100:
             os.chmod(entrypoint, STABLE_ENTRYPOINT_MODE)
-    except OSError:
+    except OSError:  # cannot set the executable bit: the launcher still runs through the interpreter
         pass
 
 

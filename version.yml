@@ -35,11 +35,11 @@
 # - basic: version.yml만 사용
 # ===================================================================
 
-version: "4.140.0"
-version_code: 691 # app build number
+version: "4.149.0"
+version_code: 709 # app build number
 project_types: ["basic"] # 멀티타입 배열 — 첫 항목이 primary, 직접 편집 가능
 metadata:
-  last_updated: "2026-12-15 02:20:37"
+  last_updated: "2026-12-17 12:27:57"
   last_updated_by: "Cassiiopeia"
   template:
     options:
@@ -48,6 +48,7 @@ metadata:
       semver_auto: true
       close_on_release: true   # 릴리스 머지 때 완료 라벨 이슈를 닫는다 (#771)
       language: en   # 이 저장소의 이슈/PR 템플릿과 봇 문구 언어 (#769, #787)
+      issue_comment_language: auto   # issue helper comment follows the language of the issue (repo | auto | en | ko)
       knowledge:                     # pro-brain knowledge capture (kept on updates)
         enabled: true
         path: "knowledge/"

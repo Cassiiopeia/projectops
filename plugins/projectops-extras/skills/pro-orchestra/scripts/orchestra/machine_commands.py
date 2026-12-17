@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Optional, Union
 
-from . import clipboard, ledger, machines, project, runtimes, store, strings
+from . import clipboard, ledger, machines, project, runtimes, seat, store, strings
 from .refusal import Refusal
 from .run_context import REFUSAL_NEXT_STEPS, RunContext, in_run, refusal_answer, run_option_parser, text_params
 from .runtimes.base import IDENTIFIER_PATTERN, Runtime
@@ -235,7 +235,7 @@ def cmd_stop(args) -> dict:
         if arguments is None:
             return refusal_answer(context, machines.unknown_refusal(task["machine"]))
         runtime = runtimes.get(task["runtime"]) if task.get("runtime") else None
-        if not arguments or runtime is None or task["status"] not in ledger.ACTIVE_STATUSES:
+        if not arguments or runtime is None or task["status"] not in ledger.HELD_STATUSES:
             return refusal_answer(context, Refusal("no_machine_worker", {"task_id": task["id"], "status": task["status"]}))
         return {"ok": True, "code": "ok", "task_id": task["id"], "call": runtime.stop_call(task["agent_id"], **arguments),
                 "summary": context.texts.text("machine.stop", task_id=task["id"], name=task["machine"]),
@@ -251,7 +251,7 @@ def _held_task_ids_on(name: str) -> list:
     if run_id is None:
         return []
     return [task["id"] for task in ledger.list_tasks(store.run_dir(key, run_id))
-            if task.get("machine") == name and task["status"] in ledger.ACTIVE_STATUSES]
+            if task.get("machine") == name and task["status"] in ledger.HELD_STATUSES]
 
 
 # Answers
@@ -313,7 +313,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
 
     stop = commands.add_parser("stop", parents=[common, run_option_parser()], help="ask the worker of a task on another machine to stop")
     stop.add_argument("task_id")
-    stop.set_defaults(handler=cmd_stop)
+    stop.set_defaults(handler=cmd_stop, lead_only=seat.always)
 
     remove = commands.add_parser("remove", parents=[common], help="forget a machine (returns the call that also disconnects it)")
     remove.add_argument("name")

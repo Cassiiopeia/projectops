@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Union
 
-from . import ledger, metrics, metrics_tables, roster, store
+from . import run_lookup, ledger, metrics, metrics_tables, roster, seat, store
 from .leases import now_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
@@ -42,6 +42,10 @@ def cmd_close(args) -> dict:
                                      is_forced=bool(closing.open_tasks), tasks=len(closing.tasks))
         try:
             is_current_cleared = store.clear_current(context.project_info.key, context.run_id)
+            # Older code keeps finding a run: the pointer moves to another open run of the project
+            others = run_lookup.open_runs(run_lookup.runs_of(context.project_info.key)) if is_current_cleared else []
+            if others:
+                store.set_current(context.project_info.key, others[0].run_id)
         except OSError as error:
             return refusal_answer(context, Refusal("current_not_cleared", {
                 "run_id": context.run_id, "reason": error.strerror or type(error).__name__}))
@@ -57,7 +61,7 @@ def _close_under_ledger_lock(run: Path, tasks: list, is_forced: bool) -> Union[_
     closed_at = store.closed_at_of(run)
     if closed_at:
         return _Closing(closed_at, tasks, is_already_closed=True)
-    open_tasks = [task for task in tasks if task["status"] in ledger.ACTIVE_STATUSES]
+    open_tasks = [task for task in tasks if task["status"] in ledger.HELD_STATUSES]
     if open_tasks and not is_forced:
         return Refusal("open_tasks", {"run_id": run.name, "task_ids": [task["id"] for task in open_tasks]})
     run_file = run / store.RUN_FILE_NAME
@@ -126,4 +130,4 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     close.add_argument("--force", dest="is_forced", action="store_true",
                        help="close although tasks are still claimed or running (they stay as they are)")
     close.add_argument("--transcript", help="the lead's transcript for the figures (default: the one recorded for the lead)")
-    close.set_defaults(handler=cmd_close)
+    close.set_defaults(handler=cmd_close, lead_only=seat.always)

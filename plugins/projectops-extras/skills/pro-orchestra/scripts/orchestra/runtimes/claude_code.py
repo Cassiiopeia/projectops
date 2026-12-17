@@ -3,6 +3,7 @@ The sub-agent shares the lead's account, so the profile and the folder are not p
 """
 from __future__ import annotations
 
+import json
 import os
 from typing import Optional
 
@@ -20,6 +21,26 @@ AGENT_SUBAGENT_TYPE = "general-purpose"
 DESCRIPTION_MAX_CHARACTERS = 60
 
 
+# Enough to hold the last records of a transcript
+TRANSCRIPT_TAIL_BYTES = 65536
+
+
+def limit_in_transcript(path) -> bool:
+    """The last user or assistant record is the API's usage-limit error: nothing was answered after it"""
+    with open(path, "rb") as transcript:
+        transcript.seek(0, os.SEEK_END)
+        transcript.seek(max(0, transcript.tell() - TRANSCRIPT_TAIL_BYTES))
+        lines = transcript.read().decode("utf-8", errors="replace").splitlines()
+    for line in reversed(lines):
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if record.get("type") in ("user", "assistant") and not record.get("isSidechain"):
+            return bool(record.get("isApiErrorMessage")) and record.get("error") == "rate_limit"
+    return False
+
+
 class ClaudeCodeRuntime:
     name = "claude-code"
     is_separate_session = False
@@ -28,6 +49,7 @@ class ClaudeCodeRuntime:
     caller_agent_id_env = None
     can_hand_to_open_worker = False
     can_reach_machines = False
+    can_start_from_outside = False
     default_settings: dict = {}
     setting_answers: dict = {}
 
@@ -69,11 +91,30 @@ class ClaudeCodeRuntime:
     def send_call(self, agent_id: str, text: str) -> dict:
         return tool_call("SendMessage", {"to": agent_id, "message": text, "summary": text.splitlines()[0][:80] if text else ""})
 
+    def wake_command(self, agent_id: str, text: str) -> Optional[list]:
+        """Only its own harness wakes it: nothing outside can message a session"""
+        return None
+
     def status_call(self, agent_id: str) -> dict:
         return tool_call("ListAgents", {}, note=f"alive while {agent_id} is listed; a finished sub-agent reports on its own")
 
     def stop_call(self, agent_id: str) -> dict:
         return tool_call("TaskStop", {"task_id": agent_id})
+
+    def send_target(self, tool_name: str, tool_input: dict) -> Optional[str]:
+        return None
+
+    def live_states(self) -> Optional[dict]:
+        return None
+
+    def is_running(self, agent_id: str) -> Optional[bool]:
+        return None
+
+    def session_rows(self) -> Optional[dict]:
+        return None
+
+    def end_session(self, agent_id: str) -> bool:
+        return False
 
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         """An in-process sub-agent is no separate session: the hook records it as a child instead"""

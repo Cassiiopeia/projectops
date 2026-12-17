@@ -6,7 +6,7 @@
 - tooling: installed CI/agent tooling (.github/, .claude/, etc. — fixed in the upstream repo)
   Exception: a .github/ with its own tests is owned by this repo (evidence in owned_tooling)
   Whole copies of other repos (wizard temp downloads, subfolders with their own .git) are always tooling
-- generated: generated output (header markers, gen-l10n output)
+- generated: generated output (header markers, gen-l10n output, identical copies made by a sync script)
 - vendored: copies of external libraries (vendor/, large static JS with a version header, shadcn ui)
 """
 from __future__ import annotations
@@ -35,6 +35,8 @@ LARGE_SINGLE_SCRIPT_LINES = 5000
 # @generated is case-sensitive with a word boundary (avoids matching JPA @GeneratedValue)
 GENERATED_HEADER_PATTERN = re.compile(
     r"generated (?:code|file|by)|do not (?:edit|modify)|(?-i:@generated\b)|auto-?generated|code generated", re.IGNORECASE)
+# A copy needs at least this many lines to count as a made copy (tiny identical files such as empty __init__.py are common)
+MINIMUM_SYNCED_COPY_LINES = 5
 # shadcn component folder names (checked with the alias path in modules that have components.json)
 SHADCN_DIRECTORY_NAMES = {"shadcn"}
 
@@ -145,6 +147,28 @@ class SourceInventory:
                 if not self.is_including_all:
                     continue
             self.files.append((relative, language, text, origin))
+        self._exclude_synced_copies()
+
+    def _has_sync_script(self) -> bool:
+        return any(Path(relative).stem.lower().startswith("sync") or Path(relative).stem.lower().endswith("_sync")
+                   for relative, _language, _text, _origin in self.files)
+
+    def _exclude_synced_copies(self):
+        """Identical copies of one file are made by a sync script: keep the shortest path, skip the other copies"""
+        if not self._has_sync_script():
+            return
+        paths_by_text = {}
+        for relative, _language, text, origin in self.files:
+            if origin in OWNED_ORIGINS and text.count("\n") + 1 >= MINIMUM_SYNCED_COPY_LINES:
+                paths_by_text.setdefault(text, []).append(relative)
+        synced_copies = set()
+        for paths in paths_by_text.values():
+            original, *copies = sorted(paths, key=lambda path: (path.count("/"), path))
+            for copy in copies:
+                synced_copies.add(copy)
+                self._exclude("generated", copy, f"identical copy of {original} (the repo has a sync script)")
+        if not self.is_including_all:
+            self.files = [entry for entry in self.files if entry[0] not in synced_copies]
 
     def _count_not_analyzed(self, relative: str):
         name = NOT_ANALYZED_LANGUAGE_BY_EXTENSION.get(Path(relative).suffix.lower())

@@ -27,4 +27,9 @@ def _app_launch(args) -> int:
                           "Check that it is installed (installed in device list)", package=package, **foreground_fields)
 
 
-ACTION = Action(name="launch", device_use="mutate", run=_app_launch)
+def _configure(p) -> None:
+    p.add_argument("--console-seconds", type=int, default=None,
+                   help="launch (physical iPhone): record the app's console output to a file for this long (max 600)")
+
+
+ACTION = Action(name="launch", device_use="mutate", run=_app_launch, configure=_configure)

@@ -8,6 +8,8 @@
 
 **설치 한 번으로 이슈 → 브랜치 → 릴리스 PR → 배포까지, 단계마다 에이전트 스킬이 함께 움직입니다.**
 
+**모든 일은 이슈로 처리하고, 증거는 이슈에 남깁니다.**
+
 GitHub에서 앱이나 서비스를 내는 1인 개발자와 작은 팀을 위한 도구입니다. 버전 관리, 릴리스 노트, CI/CD를 손으로 엮지 않아도 됩니다.
 
 **한국어** | [English](../../README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
@@ -73,7 +75,7 @@ Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필�
 | 버전 올리기·태그·체인지로그를 손으로 | 릴리스 PR이 커밋 제목으로 버전을 정하고 노트를 쓰고 태그까지 |
 | CI/CD를 처음부터 구성 | Spring·Flutter·React·Python·Node 워크플로가 설치 즉시 준비 |
 | 이슈와 커밋 메시지를 매번 형식에 맞춰 작성 | `/pro-github`·`/pro-commit`이 팀 형식으로 작성 |
-| 코드 리뷰·분석 매번 프롬프트 입력 | 18종 Skills로 일관된 결과, 매번 재입력 불필요 |
+| 코드 리뷰·분석 매번 프롬프트 입력 | 19종 Skills로 일관된 결과, 매번 재입력 불필요 |
 
 **눌러 보는 시안.** `/pro-ui-design`은 레포의 토큰과 글꼴로 만든 시안을 로컬 주소에 띄웁니다. 아래는 두 화면이 상태 하나를 공유하는 예시로, 왼쪽에서 주문하면 오른쪽 주방 화면에 바로 뜹니다. 같은 실행에서 이 GIF를 이슈에 올릴 수도 있습니다.
 
@@ -110,9 +112,10 @@ Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필�
 | 디자인·관리 | `/pro-presentation` | HTML 발표 덱 제작, 말로 연습 코칭, PDF·PPT 내보내기 |
 | 디자인·관리 | `/pro-code-consult` | AI가 짠 코드를 내 코딩 규칙으로 관리 |
 | 디자인·관리 | `/pro-oss-consult` | 오픈소스 관점으로 레포 채점, 승인한 것만 수정 |
+| 디자인·관리 | `/pro-pm` | 여러 레포의 진행, 내 결정 대기, 빠진 증거를 한눈에 |
 | 디자인·관리 | `/pro-skill-creator` | 스킬 생성·리뷰·개선 |
 
-**고급 기능** (선택 플러그인 `projectops-extras`, `npx projectops`가 스킬 설치 때 한 번 물어봅니다): `/pro-synology-expose`, `/pro-skill-bug` (어느 세션에서든 스킬 버그 의심 보고), `/pro-disk-cleanup` (디스크 용량 안전 정리), `/pro-remote-link` (밖에서 Orca·Paseo를 여는 링크), `/pro-project-blueprint` (평소 구조·브랜치·공개 레포 시크릿·배포 방식으로 새 프로젝트 시작), `/pro-brain` (이슈, 변경 묶음, 머지마다 팀 브레인용 지식 노트, 질문 두 개로 설정), `/pro-gbrain` (질문 하나로 레포를 GBrain에 연결: 레포, 서버 브레인, 동기화, 등록부, 끝까지 검증), `/pro-usage-guard` (도구·프로필별 사용 한도를 읽고 내 규칙으로 일을 맡겨도 되는지 답함), `/pro-linkedin`(대화로 내 LinkedIn 관리: 글·댓글·대댓글·수상·자격증·프로필 사진, 보내기 전마다 확인. LinkedIn 약관이 자동화를 금지하므로 사용 책임은 본인에게 있음), `/pro-orchestra` (리드 하나와 워커 여럿으로 계정·도구를 넘나들며 일을 나눔: 작업 장부, 작업 종류별 배정, 임대, 한도 전 리드 인계). 설치: `claude plugin install projectops-extras@projectops-marketplace --scope user`
+**고급 기능** (선택 플러그인 `projectops-extras`, `npx projectops`가 스킬 설치 때 한 번 물어봅니다): `/pro-synology-expose`, `/pro-skill-bug` (어느 세션에서든 스킬 버그 의심 보고), `/pro-disk-cleanup` (디스크 용량 안전 정리), `/pro-remote-link` (밖에서 Orca·Paseo를 여는 링크), `/pro-project-blueprint` (평소 구조·브랜치·공개 레포 시크릿·배포 방식으로 새 프로젝트 시작), `/pro-brain` (이슈, 변경 묶음, 머지마다 팀 브레인용 지식 노트, 질문 두 개로 설정), `/pro-gbrain` (질문 하나로 레포를 GBrain에 연결: 레포, 서버 브레인, 동기화, 등록부, 끝까지 검증), `/pro-usage-guard` (도구·프로필별 사용 한도를 읽고 내 규칙으로 일을 맡겨도 되는지 답함), `/pro-orchestra` (리드 하나와 워커 여럿으로 계정·도구를 넘나들며 일을 나눔: 작업 장부, 작업 종류별 배정, 임대, 한도 전 리드 인계). 설치: `claude plugin install projectops-extras@projectops-marketplace --scope user`
 
 ```bash
 # Claude Code

@@ -63,8 +63,8 @@ ${typeListLines("supported: ")}
                            기본 브랜치가 아닐 때 푸시로 배포 워크플로우를 실행할 브랜치. 생략: 기본 브랜치
       --label-style STYLE  en = 'status: todo' labels, ko = legacy Korean names. New installs en, existing installs keep ko
       --language LANG      en | ko. Language of issue/PR templates, bot comments and version.yml comments written into the repo
-      --issue-comment-language LANG  repo | auto | en | ko. Language of the issue helper comment (auto = the issue's own, default repo)
                            (not the CLI screen — that is --lang). New installs en, existing installs keep the stored value
+      --issue-comment-language LANG  repo | auto | en | ko. Language of the issue helper comment (auto = the issue's own, default repo)
       --deploy TARGET      where the app is deployed, pick one: docker-ssh (SSH + Docker server workflows) | vercel | none
                            omitted: docker-ssh for server stacks; mobile types ignore it
       --publish CSV        library registries: nexus,npm,github-packages. omitted: none
@@ -86,7 +86,7 @@ ${typeListLines("supported: ")}
                                              iOS CI 빌드와 시크릿 백업은 수동 실행만 허용. 생략: 끔
       --remove-legacy      rename retired old-generation workflows to .bak so they stop running next to their replacements.
                            omitted: they stay and are only listed (an old deploy workflow may be your only live deployment)
-      --nexus / --npm-publish  (deprecated: use --publish nexus / --publish npm)
+      --nexus / --no-nexus, --npm-publish / --no-npm-publish  (deprecated: use --publish nexus / --publish npm)
       --force, -y, --yes   skip every confirmation, use defaults for anything not given
       --json               with --mode options: JSON instead of text
       --lang en|ko         language of the CLI screen (default: system language, en in CI and with --force)
@@ -151,8 +151,8 @@ ${typeListLines("지원: ")}
                            기본 브랜치가 아닐 때 푸시로 배포 워크플로우를 실행할 브랜치. 생략: 기본 브랜치
       --label-style STYLE  en = 'status: todo' 라벨, ko = 기존 한글 이름. 신규 en, 기존 설치는 ko 유지
       --language LANG      en | ko. 레포에 쓰이는 이슈/PR 템플릿·봇 댓글·version.yml 주석의 언어
-      --issue-comment-language LANG  repo | auto | en | ko. 이슈 도우미 댓글 언어 (auto = 이슈에 쓴 언어, 기본 repo)
                            (CLI 화면 언어는 --lang 이다). 신규 en, 기존 설치는 저장값 유지
+      --issue-comment-language LANG  repo | auto | en | ko. 이슈 도우미 댓글 언어 (auto = 이슈에 쓴 언어, 기본 repo)
       --deploy TARGET      앱을 어디에 배포하나, 택1: docker-ssh(SSH + Docker 서버 워크플로우) | vercel | none
                            생략: 서버 스택은 docker-ssh, 모바일 타입은 무시
       --publish CSV        라이브러리 레지스트리: nexus,npm,github-packages. 생략: 없음
@@ -174,7 +174,7 @@ ${typeListLines("지원: ")}
                                              iOS CI 빌드와 시크릿 백업은 수동 실행만 허용. 생략: 끔
       --remove-legacy      은퇴한 구세대 워크플로우를 .bak 으로 바꿔 신형과 함께 돌지 않게 한다.
                            생략: 그대로 두고 목록만 안내한다 (옛 배포 워크플로우가 유일한 현역 배포일 수 있다)
-      --nexus / --npm-publish  (deprecated — --publish nexus / --publish npm 사용)
+      --nexus / --no-nexus, --npm-publish / --no-npm-publish  (deprecated — --publish nexus / --publish npm 사용)
       --force, -y, --yes   모든 확인을 건너뛰고 주지 않은 값은 기본값 사용
       --json               --mode options 와 함께: JSON 출력
       --lang en|ko         CLI 화면 언어 (기본: 시스템 언어, CI/--force 는 en)

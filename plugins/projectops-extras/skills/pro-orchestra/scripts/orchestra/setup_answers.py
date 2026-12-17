@@ -7,7 +7,7 @@ import re
 from typing import Optional, Union
 
 from . import runtimes
-from .defaults import TIER_ORDER, WORKER_MODES
+from .defaults import DEFAULTS, TIER_ORDER, WORKER_MODES
 from .refusal import Refusal
 from .runtimes.base import PERMISSION_CHOICES, checked_identifier
 from .succession_policy import POLICIES
@@ -18,11 +18,16 @@ ANSWER_PERMISSIONS = "workers.permissions"
 ANSWER_WORKER_EFFORT = "workers.effort"
 ANSWER_SUCCESSION = "lead.succession"
 ANSWER_ALLOW = "lead.allow"
+ANSWER_ON_LIMIT = "lead.on_limit"
+ON_LIMIT_CHOICES = ("tell", "wait", "successor")
+# Flow of an app project; the choices are the shipped flows and none (a flow of your own is set in config.json)
+ANSWER_APP_FLOW = "flow.app"
+APP_FLOW_CHOICES = (*DEFAULTS["flows"], "none")
 TIER_ANSWER_PREFIX = "tiers."
 # Runtime settings (runtimes.<name>.<key>) are answered too; each adapter checks its own values
 RUNTIME_SETTING_CHECKERS = runtimes.setting_answer_ids()
 KNOWN_ANSWER_IDS = (ANSWER_RUNTIME, ANSWER_WORKER_MODE, ANSWER_PERMISSIONS, ANSWER_WORKER_EFFORT, *RUNTIME_SETTING_CHECKERS,
-                    ANSWER_SUCCESSION, ANSWER_ALLOW,
+                    ANSWER_SUCCESSION, ANSWER_ALLOW, ANSWER_ON_LIMIT, ANSWER_APP_FLOW,
                     *(f"{TIER_ANSWER_PREFIX}{tier}" for tier in reversed(TIER_ORDER)))
 # provider:model, no spaces or commas (the model part may hold colons)
 TARGET_PATTERN = re.compile(r"[^\s,:]+:[^\s,]+")
@@ -85,8 +90,12 @@ def _checked_value(answer_id: str, text: str) -> tuple:
         return RUNTIME_SETTING_CHECKERS[answer_id](text)
     if answer_id == ANSWER_SUCCESSION:
         return (text, None) if text in POLICIES else (None, f"use one of {', '.join(POLICIES)}")
+    if answer_id == ANSWER_APP_FLOW:
+        return (text, None) if text in APP_FLOW_CHOICES else (None, f"use one of {', '.join(APP_FLOW_CHOICES)}")
     if answer_id == ANSWER_ALLOW:
         return _checked_allow(text)
+    if answer_id == ANSWER_ON_LIMIT:
+        return (text, None) if text in ON_LIMIT_CHOICES else (None, f"use one of {', '.join(ON_LIMIT_CHOICES)}")
     return _checked_target(text)
 
 

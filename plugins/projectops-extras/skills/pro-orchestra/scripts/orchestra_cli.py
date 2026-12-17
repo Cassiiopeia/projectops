@@ -11,21 +11,22 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (close_commands, config, decision_commands, dispatch_commands, group_commands, groups, init_commands,  # noqa: E402
-                       lead_state, ledger_commands, machine_commands, message_commands, metrics_commands, project,
-                       reap_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
-                       succession_commands)
+from orchestra import (assign_commands, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox,  # noqa: E402
+                       init_commands, lead_state, ledger_commands, review_commands, machine_commands, message_commands, metrics_commands, project,
+                       reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
+                       succession_commands, wait_commands, watch_commands, watcher, find_commands, restore_commands,
+                       lock_commands, stop_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
                                       split_output_options)
 
 # --brief keeps these keys, and these identifying keys inside list rows
 BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warnings", "project", "run_id", "lead_role", "lead",
-              "task_counts", "task_id", "status", "action", "role", "agent", "mode", "route_reason",
-              "profile", "model", "gates", "can_dispatch", "runtime", "agent_id", "call", "brief_path", "decision_id",
+              "task_counts", "unhandled_messages", "task_id", "status", "action", "role", "agent", "mode", "route_reason",
+              "profile", "model", "gates", "rules", "repository_rules", "brief_bytes", "entry", "chosen", "skipped", "max_tier", "moved", "replaced_ids", "can_dispatch", "runtime", "agent_id", "call", "brief_path", "decision_id",
               "kind", "sender", "receiver", "receiver_agent_id", "messages_since_status_change", "reason", "trigger",
               "successor", "successor_agent_name", "message", "wait_command", "resume_command", "handoff_path", "handoff", "old_lead_message",
-              "is_downgrade", "phase", "counts", "compare_run_id", "is_applied", "written", "answers",
+              "is_downgrade", "term", "package", "stop_call", "note_id", "inbox_id", "files", "stopped", "is_held", "messages", "phase", "counts", "compare_run_id", "is_applied", "written", "answers",
               "project_layer_missing", "recommended_project", "transcript", "closed_at", "is_forced", "worktrees",
               "previous_run_id", "step", "is_done", "calls", "connect", "missing", "machine", "problem",
               "group", "commit", "state", "is_finished", "is_passed", "missing_platforms", "outcome", "table_markdown")
@@ -91,6 +92,7 @@ def cmd_status(args) -> dict:
 
 def _status_of_run(context: run_context.RunContext) -> dict:
     texts, run, run_id, project_info = context.texts, context.run, context.run_id, context.project_info
+    watcher.ensure_started(run, context.effective)
     # run.json, ledger and roster change under their locks (run.json only at close), so they are read under them too
     run_meta = store.read_json_locked(run / store.RUN_FILE_NAME, {})
     ledger = store.read_json_locked(run / store.LEDGER_FILE_NAME, store.new_ledger())
@@ -108,6 +110,7 @@ def _status_of_run(context: run_context.RunContext) -> dict:
     return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
             "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows,
             "table_markdown": _table_markdown(role_rows, task_rows),
+            "name": run_meta.get("name"), "other_run": context.other_run.label if context.other_run else None, "unhandled_messages": len(inbox.unhandled(run)),
             "summary": "\n".join(summary_lines), "next": None}
 
 
@@ -213,11 +216,15 @@ def cmd_effective(args) -> dict:
         project_info = project.detect(Path.cwd())
     effective = config.load(project_info)
     key_rows = [{"key": key, "value": value, "source": source} for key, value, source in effective.leaf_rows()]
+    key_rows += [{"key": f"style.gates.{action}", "value": level, "source": effective.style.gate_sources[action]}
+                 for action, level in effective.style.gates.items()]
     payload = {"ok": True, "code": "ok", "project": project_info.key, "keys": key_rows,
                "table_markdown": _effective_table(key_rows),
                "summary": _effective_summary(texts, project_info.key, key_rows), "next": None}
     if effective.project_alias_keys:
         payload["warning"] = texts.text("effective.alias_in_project", keys=", ".join(effective.project_alias_keys))
+    if effective.style.warnings:
+        payload["warnings"] = [detail for _code, detail in effective.style.warnings]
     return payload
 
 
@@ -256,6 +263,7 @@ def build_parser() -> argparse.ArgumentParser:
     effective.set_defaults(handler=cmd_effective)
 
     ledger_commands.register(commands_parser, common)
+    review_commands.register(commands_parser, common)
     machine_commands.register(commands_parser, common)
     group_commands.register(commands_parser, common)
     roster_commands.register(commands_parser, common)
@@ -267,6 +275,15 @@ def build_parser() -> argparse.ArgumentParser:
     reap_commands.register(commands_parser, common)
     metrics_commands.register(commands_parser, common)
     close_commands.register(commands_parser, common)
+    style_commands.register(commands_parser, common)
+    assign_commands.register(commands_parser, common)
+    wait_commands.register(commands_parser, common)
+    watch_commands.register(commands_parser, common)
+    find_commands.register(commands_parser, common)
+    restore_commands.register(commands_parser, common)
+    lock_commands.register(commands_parser, common)
+    stop_commands.register(commands_parser, common)
+    gc_commands.register(commands_parser, common)
     return parser
 
 
@@ -287,7 +304,7 @@ def main(argv: list) -> int:
         return emit({"ok": False, "code": error.code, "summary": str(error)[:300], "next": error.next_step})
     except store.StoreError as error:
         return emit({"ok": False, "code": "store_unreadable", "summary": str(error)[:300],
-                     "next": "fix or remove that file by hand; it is never overwritten while unreadable"})
+                     "next": "orchestra_cli.py restore shows the copy of a damaged run file; any other file: fix or remove it by hand"})
     except OSError as error:
         return emit({"ok": False, "code": "store_io_error", "summary": str(error)[:300],
                      "next": "check that the projectops work folder is writable, then run the command again"})

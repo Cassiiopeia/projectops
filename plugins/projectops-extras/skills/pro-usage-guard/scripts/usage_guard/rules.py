@@ -8,7 +8,7 @@ import re
 from datetime import date, datetime, time, timedelta, tzinfo
 
 from .pace import WEEKLY_LENGTH, pace_check, window_length
-from .snapshot import STATUS_NETWORK, STATUS_OK, STATUS_RATE_LIMITED, STATUS_SERVER, UsageSnapshot, Window
+from .snapshot import STATUS_NETWORK, STATUS_OK, STATUS_RATE_LIMITED, STATUS_RENEWS_ON_START, STATUS_SERVER, UsageSnapshot, Window
 
 # Endpoint trouble, not the account: answered by on_lookup_error instead of on_unknown
 LOOKUP_ERROR_STATUSES = (STATUS_RATE_LIMITED, STATUS_SERVER, STATUS_NETWORK)
@@ -254,6 +254,10 @@ def evaluate(snapshot: UsageSnapshot, rules: list[dict], default_alias: str, now
     if snapshot.status in LOOKUP_ERROR_STATUSES:
         return {**common, "verdict": "unknown", "action": on_lookup_error, "reason": "lookup_error", "blocking": [],
                 "ignored": [], "missing": [], "warnings": [], "applied_rules": [], "free_at": snapshot.retry_at}
+    # Signed in but never read: starting work there is what renews the sign-in, so on_unknown does not apply
+    if snapshot.status == STATUS_RENEWS_ON_START:
+        return {**common, "verdict": "unknown", "action": "go", "reason": STATUS_RENEWS_ON_START, "blocking": [],
+                "ignored": [], "missing": [], "warnings": [], "applied_rules": [], "free_at": None}
     if snapshot.status != STATUS_OK:
         return {**common, "verdict": "unknown", "action": on_unknown, "reason": "usage_unreadable", "blocking": [],
                 "ignored": [], "missing": [], "warnings": [], "applied_rules": [], "free_at": snapshot.retry_at}

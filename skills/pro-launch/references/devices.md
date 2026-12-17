@@ -8,6 +8,7 @@
 
 - [Commands and rules](#commands-and-rules)
 - [With several devices](#with-several-devices)
+- [A physical iPhone](#a-physical-iphone)
 - [Failure code → next action](#failure-code--next-action)
 
 ## Commands and rules
@@ -79,6 +80,30 @@ Issues: #923 · #924 · #925 · #929 · #953.
 - **Language limits.** The iOS system language needs `defaults write -g AppleLanguages/AppleLocale` and then a reboot (that simulator's app state is lost). `--app` changes only the app domain and needs only an app restart.
   Android is API 33+ only: per app with `cmd locale set-app-locales` (when labels such as Google Maps follow the app language); system-wide only on images that have `cmd locale set-device-locale`.
 
+## A physical iPhone
+
+macOS only, through `xcrun devicectl`. The phone must be paired, unlocked, with Developer Mode on.
+
+```bash
+{PYTHON} {SCRIPTS}/launch_cli.py devices                                          # phones are under ios_physical
+{PYTHON} {SCRIPTS}/launch_cli.py device acquire --platform ios --device "{UDID}" --purpose "#123 login"
+{PYTHON} {SCRIPTS}/launch_cli.py device release --device "{UDID}"                 # removes the builds this borrow installed
+```
+
+- **Only when named.** A phone is never picked by conditions or as the default device; always pass `--device` (or `$DEV`).
+- **Borrow and return only.** Never powered, erased, rebooted or configured. Settings, clipboard, location simulation and
+  diagnostics of the phone are out of reach.
+- **One user per phone.** Every action needs this session's borrow, and `--yes` does not get past someone else's.
+  A borrow past its idle limit stays with its owner while that process lives (`past its end time`): tell the user, do not
+  take it. It is freed when the owner process ends.
+- **Hand-made locks.** A folder `<name>.lock` with an `owner` file in `launch.devices.external_lock_dir`
+  (default `~/.projectops/work/lead/phones`) also counts: `<name>` is the UDID, or an alias that the folder's `README.md`
+  writes as `` `name` = model UDID ``.
+- **Own builds only.** `app install` refuses a bundle id that is already on the phone and was not installed by this session,
+  so a QA build needs its own bundle id (for example `.qa`), never the store one. Launch, stop, logs and files work only
+  for those builds. Release uninstalls them; what a crashed session left is removed at the next borrow.
+- App actions are in [`app.md`](app.md#physical-iphone).
+
 ## With several devices
 
 ```bash
@@ -104,6 +129,11 @@ When a mismatch is reported, stop there and align both sides.
 | `device_owned_by_other` | Another session borrowed this device. Mutating actions (tap · type · install, etc.) are refused; reads (shot · tree · wait) only get a warning field. Get another device with `device acquire`, or, if it must be that device, ask the user and pass `--yes` |
 | `device_unresponsive` | The device does not respond (`resources` includes host memory). Ask the user, then run `device reboot --cold` |
 | `insufficient_storage` (`app install`) | The Android device's `/data` is full (`data_storage`). Uninstall old builds (`adb -s <id> uninstall <package>`) or borrow another device (`device acquire --platform android --fresh`). Do not touch other apps' data without asking |
+| `device_not_borrowed` | Borrow the iPhone first: `device acquire --platform ios --device <UDID>` |
+| `phone_locked` · `phone_lock_state_unknown` | Ask the user to unlock it and keep the screen on; check cable, pairing and Developer Mode |
+| `phone_needs_person` · `phone_step_stuck` | A dialog is (or may be) waiting. Look at `screenshot`, tell the user which button to press, then run the step again |
+| `app_already_on_phone` · `app_not_yours` | Build the QA app with its own bundle id and install it in this borrow. Never remove the app that is there |
+| `ios_physical_unsupported` | Not possible on a real iPhone: use a simulator, or ask a person to do that step |
 | `device_budget_exceeded` · `host_memory_pressure` | Booting another device would exceed this computer's device memory budget / host memory is at a risky level (`reasons` · `non_device_consumers`). Return or shut down unused devices, or show this to the user and pass `--user-approved` after they answer. If the budget was never measured, run `device benchmark` |
 | `devices_in_use` · `benchmark_no_room` | Not started because measuring could stall other sessions / no room to boot even one test device (config unchanged) |
 | `ledger_busy` | Could not get the device ledger lock within 10 s. Call again shortly |

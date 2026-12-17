@@ -1,7 +1,247 @@
 # Changelog
 
-**Current version:** 4.140.0  
-**Last updated:** 2026-12-15T02:20:38Z  
+**Current version:** 4.149.0  
+**Last updated:** 2026-12-17T12:27:58Z  
+
+---
+
+## [4.149.0] - 2026-12-17
+
+**PR:** #1619  
+
+**New Features**
+- pro-orchestra metrics shows how many turns the lead took while each flow step ran
+
+---
+
+## [4.148.1] - 2026-12-17
+
+**PR:** #1617  
+
+**Bug Fixes**
+- pro-usage-guard no longer stops a signed-in Claude profile that was not used for a few hours
+- pro-usage-guard says an Antigravity account needs verifying instead of a parse error
+
+---
+
+## [4.148.0] - 2026-12-17
+
+**PR:** #1612  
+
+**New Features**
+- pro-orchestra flows add release, test build, E2E and proof steps that nobody has to wait for
+- pro-orchestra can hand a task to a session that already knows it
+
+**Bug Fixes**
+- Agents on another computer are no longer refused because of this computer's usage limit
+
+**Improvements**
+- Starting a worker no longer writes its order twice
+- pro-orchestra and pro-brain load far less text
+- pro-skill-creator also judges a skill by its token cost
+
+---
+
+## [4.147.0] - 2026-12-17
+
+**PR:** #1598  
+
+**New Features**
+- pro-launch drives a physical iPhone: install, launch, logs, screenshots and files for your own QA builds (macOS)
+- A borrowed iPhone serves one session at a time, and apps already on it are never overwritten
+
+**Improvements**
+- pro-changelog-deploy loads less text; rare cases moved to references
+
+---
+
+## [4.146.0] - 2026-12-17
+
+**PR:** #1597  
+
+**Features**
+- Clean up the launch folder: browser caches and old captures are listed, sign-ins are never touched
+- Clean up old orchestration runs from a list you approve
+- Disk cleanup now uses the same launch folder rules
+
+---
+
+## [4.145.2] - 2026-12-17
+
+**PR:** #1596  
+
+**Bug fixes**
+- The orchestra lead warning shows the real agent id and command
+- The worker route reason no longer names a sub-agent when a separate session starts
+- A failed app recording no longer suggests a desktop permission fix
+- Setup no longer fails on a checkout that holds a tool socket file
+
+---
+
+## [4.145.1] - 2026-12-17
+
+**PR:** #1594  
+
+**Bug fixes**
+- A run can be limited to chosen accounts, and no step moves to another one
+- The ledger records the account a worker really runs on
+- A worker message to the lead no longer wakes the worker again and again
+- Split parts, design-first notes and time limit notices behave as expected
+
+---
+
+## [4.145.0] - 2026-12-17
+
+**PR:** #1592  
+
+**New features**
+- A lead can send work back with numbered points that the worker answers one by one
+- Design-first tasks wait for approval before code changes
+- Time limits per task, with a choice to extend or split it
+- Accepting work checks that reported files exist and pictures differ
+
+---
+
+## [4.144.2] - 2026-12-17
+
+**PR:** #1590  
+
+**Bug fixes**
+- Taking over no longer wakes a lead that is not running
+- A stop check shows the ended helpers of a stopped worker as stopped
+
+---
+
+## [4.144.1] - 2026-12-17
+
+**PR:** #1587  
+
+**Bug fixes**
+- A worker can record the folder it works in
+
+---
+
+## [4.144.0] - 2026-12-17
+
+**PR:** #1585  
+
+**New features**
+- A task linked to an issue is accepted only when the issue holds its proof
+
+**Bug fixes**
+- An issue is no longer called proven while its done-when lines are unchecked
+
+---
+
+## [4.143.0] - 2026-12-17
+
+**PR:** #1583  
+
+**Bug fixes**
+- One usage watcher per computer profile; it ends on its own
+- No message is sent to a lead whose usage window is full
+- Run summaries count tasks nobody has started yet
+
+---
+
+## [4.142.0] - 2026-12-16
+
+**PR:** #1579  
+
+**New features**
+- Orchestra: one setting says which account and model do each kind of work
+- Orchestra: work style rules and gates go into every worker brief
+- Orchestra: run a lead per project side by side, with locks for shared things
+- Orchestra: any session can take over as lead, across Paseo, Orca and accounts
+- Orchestra: stop and resume a whole worker tree
+- Orchestra: the lead never waits in the foreground
+- Orchestra: runs are watched for usage limits and a successor can start
+- Issues say what proves them and close when that proof is there
+- Web commands can use Ego Lite
+
+**Bug fixes**
+- Updates keep issue templates and labels you changed
+- Running or dead browser profiles are judged correctly before a folder move
+- Bug reports keep masking address queries and page text
+
+**Improvements**
+- Skills load less text
+
+---
+
+## [4.141.3] - 2026-12-16
+
+**PR:** #1535  
+
+**Bug fixes**
+- The DOM click refuses disabled buttons instead of reporting success
+- A timed-out web page names active route rules or a service worker
+
+---
+
+## [4.141.2] - 2026-12-16
+
+**PR:** #1526  
+
+**Bug fixes**
+- Disk cleanup no longer treats its own command as a process using a worktree
+- Removing one publish target keeps the other stored targets
+- Codex installs made before the rename repair themselves
+- App recording says when another process already holds the simulator
+- Web click failures say why and offer the DOM click
+- Web open failures tell a stuck browser from an unreachable site
+- Bug reports and orchestration find omp and pi sessions
+
+---
+
+## [4.141.1] - 2026-12-15
+
+**PR:** #1508  
+
+**New features**
+- `pro-pm` answers "what is open and what next" in the repo you are in, lists open issues that have not started, and says how to choose the next step
+
+**Bug fixes**
+- `pro-launch`: closing the browser no longer deletes the state file when its process id is unreadable
+- `pro-launch`: failed route overrides, the stealth script, ffmpeg poster/gif and console reads now report why
+
+**Improvements**
+- The interactive installer is split into smaller steps with the same behavior
+- Every silent error handler in `pro-launch` states why it is safe
+
+---
+
+## [4.141.0] - 2026-12-15
+
+**PR:** #1500  
+
+**New features**
+- New `pro-pm` skill: see running work, what waits for a person, what is done and what lacks evidence across several repos
+- Principle document for issue-driven work: every task has an issue and the evidence lives there
+- Option to bump a version on a direct push without creating a tag that has no release
+
+**Bug fixes**
+- Code consulting counts files copied by sync scripts once instead of several times
+
+**Improvements**
+- The installer's interactive and finish screens are split into smaller steps with the same behavior
+
+---
+
+## [4.140.1] - 2026-12-15
+
+**PR:** #1485  
+
+**Bug fixes**
+- Argument errors now respect `--lang` and `PROJECTOPS_LANG`
+- The `--deploy-trigger-branch` error names the right flag, and three more argument errors use the message catalog
+- `--help` no longer splits the `--language` entry and now lists `--no-nexus` and `--no-npm-publish`
+
+**Documentation**
+- The docs indexes link Getting started, CLI, Harness patterns and React Native Expo CI/CD
+
+**Other**
+- This repository's issue helper comment now follows the language of the issue
 
 ---
 

@@ -37,6 +37,13 @@ assignees: [Cassiiopeia]
 - Example: clicking the button should open the new page
 - Example: the entered data should be saved and shown on the screen
 
+✔️ Done when
+---
+<!-- 1 to 5 checkable lines, each naming its proof: screenshot, gif, log, output, test, run, link, number.
+Example: - [ ] The save button stores the form (proof: screenshot) -->
+
+- [ ] 
+
 ⚙️ Environment
 ---
 <!-- Windows 10, macOS 12 -->

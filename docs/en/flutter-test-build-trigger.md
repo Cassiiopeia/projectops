@@ -52,9 +52,9 @@ Word order does not matter: `@projectops build app`, `build apk` and `build ios`
 
 ### Trigger a build from an issue
 
-To build from an issue, the issue must already have a **"Guide by ProjectOps"** comment.
+To build from an issue, the issue must already have the **automatic branch comment** of the Issue Helper.
 
-1. The issue has a comment in the "Guide by ProjectOps" format
+1. The issue has the automatic branch comment
 2. That comment contains the branch information
 
 ```markdown
@@ -375,28 +375,28 @@ permissions:
 
 ## Troubleshooting
 
-### Cannot find the "Guide by ProjectOps" comment
+### Cannot find the branch comment
 
 ```
-❌ 이슈에서 "Guide by ProjectOps" 댓글을 찾을 수 없습니다.
+❌ 이슈에서 자동 브랜치 댓글을 찾을 수 없습니다.
 ```
 
-(The issue has no "Guide by ProjectOps" comment.)
+(The issue has no automatic branch comment.)
 
 **Fix:**
-- The issue needs a comment in the "Guide by ProjectOps" format
+- The issue needs the automatic branch comment
 - Or trigger the build from a PR
 
 ### Cannot parse the branch information
 
 ```
-❌ "Guide by ProjectOps" 댓글에서 브랜치 정보를 파싱할 수 없습니다.
+❌ 자동 브랜치 댓글에서 브랜치 정보를 파싱할 수 없습니다.
 ```
 
-(The branch information in the "Guide by ProjectOps" comment cannot be parsed.)
+(The branch information in the branch comment cannot be parsed.)
 
 **Fix:**
-- The "Guide by ProjectOps" comment needs a `### 브랜치` section
+- The branch comment needs a `### 브랜치` section
 - The branch name must be wrapped in a code block (```)
 
 ### Build workflow does not run

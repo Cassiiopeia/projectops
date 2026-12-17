@@ -7,12 +7,13 @@ import argparse
 import os
 from typing import Optional
 
-from . import caller_identity, lead_state, ledger, messages, roster, runtimes, succession, succession_policy, usage
+from . import accounts, caller_identity, inbox, journal, lead_state, ledger, messages, notes, package, presence, roster, runtimes, seat, succession, succession_policy, usage, watcher
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
+from .text_input import add_text_source, text_or_file
 
 # Role of the user in the message log
 USER_ROLE_NAME = "user"
@@ -41,7 +42,11 @@ def cmd_lead_check(args) -> dict:
         check = succession.lead_check(context.run, context.effective, lead_profile, usage.with_go_models(profiles, pick_answers),
                                       args.turns, transcript_bytes, args.model, has_model_data=bool(pick_answers),
                                       repo_root=context.project_info.root)
-        return _check_answer(context, check, pick_answers, warnings)
+        watcher.ensure_started(context.run, context.effective)
+        watcher.say_all_over_limit(context.run)
+        # A wake-up nothing could deliver waits there
+        return {**_check_answer(context, check, pick_answers, warnings),
+                "unhandled_messages": len(inbox.unhandled(context.run))}
 
     return in_run(args, execute)
 
@@ -121,11 +126,22 @@ def cmd_lead_take(args) -> dict:
         closed_refusal = ledger.run_closed_refusal(context.run)
         if closed_refusal:
             return refusal_answer(context, closed_refusal)
-        taken = succession.take(context.run, args.agent_id or caller_identity.known_agent_id(context.run),
-                                args.runtime or caller_identity.environment_runtime(), args.profile,
-                                args.session_id or caller_identity.environment_session_id(), args.is_forced)
+        reason_refusal = journal.text_refusal(args.reason, notes.NOTE_MAX_CHARACTERS) if args.reason else None
+        if reason_refusal:
+            return refusal_answer(context, reason_refusal)
+        agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
+        entry = roster.agent_by_id(context.run, agent_id) if agent_id else None
+        profile = accounts.own() or args.profile
+        refusal = accounts.refusal(context.effective, profile or (entry.profile if entry else None))
+        if refusal:
+            return refusal_answer(context, refusal)
+        taken = succession.take(context.run, agent_id,
+                                args.runtime or caller_identity.environment_runtime(), profile,
+                                args.session_id or caller_identity.environment_session_id(), args.is_forced, args.reason,
+                                context.effective.get("lease_minutes"))
         if isinstance(taken, Refusal):
             return refusal_answer(context, taken)
+        watcher.ensure_started(context.run, context.effective)
         lead = taken.lead
         notice = None
         warnings: list = []
@@ -139,14 +155,72 @@ def cmd_lead_take(args) -> dict:
         previous_id = taken.previous_lead.agent_id if taken.previous_lead else ""
         answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
                   "agent": lead.to_dict(), "previous_lead": taken.previous_lead.to_dict() if taken.previous_lead else None,
-                  "old_lead_message": notice, "handoff": taken.handoff_text, "handoff_path": str(taken.handoff_path),
+                  "old_lead_message": notice, "term": taken.term, "package": package.render(context.run, presence.ended_workers(context.run)), "handoff_path": str(taken.handoff_path),
                   "summary": context.texts.text(summary_key, run_id=context.run_id, agent_id=lead.agent_id,
                                                 profile=lead.profile or "?", previous=previous_id),
-                  "next": "read the handoff, run orchestra_cli.py status, then "
+                  "next": "read package (details: handoff_path), then "
                           + (f"tell the user first: {notice}" if notice else "start work")}
+        if args.is_forced and taken.previous_lead is not None:
+            answer["stop_call"] = _stop_call(context, taken, args.reason)
+            if answer["stop_call"]:
+                answer["next"] += "; then make stop_call so the replaced lead stops now"
         if warnings:
             answer["warnings"] = warnings
         return answer
+
+    return in_run(args, execute)
+
+
+def _stop_call(context: RunContext, taken: succession.Takeover, reason: Optional[str]) -> Optional[dict]:
+    """The call that tells the replaced lead to stop; None when its runtime has no session to send to"""
+    previous = taken.previous_lead
+    runtime = runtimes.get(previous.runtime) if previous.runtime else None
+    if runtime is None or not runtime.is_separate_session:
+        return None
+    ref = previous.runtime_ref or previous.agent_id
+    # A send brings a closed session back; one that is not running needs no stop (its orders are refused anyway)
+    if (runtime.live_states() or {}).get(ref) is False:
+        return None
+    text = context.texts.text("succession.stop_message", run_id=context.run_id,
+                              agent_id=taken.lead.agent_id, reason=reason or "-")
+    return runtime.send_call(ref, text)
+
+
+# lead note and inbox
+
+def cmd_lead_note(args) -> dict:
+    """Keep what only the lead knows for the next lead"""
+    def execute(context: RunContext) -> dict:
+        text = text_or_file(args.text, args.text_file)
+        if isinstance(text, Refusal):
+            return refusal_answer(context, text)
+        note_id = notes.add(context.run, args.kind, text)
+        if isinstance(note_id, Refusal):
+            return refusal_answer(context, note_id)
+        return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
+                "note_id": note_id, "summary": context.texts.text("succession.noted", note_id=note_id, kind=args.kind)}
+
+    return in_run(args, execute)
+
+
+def cmd_lead_inbox(args) -> dict:
+    """The messages to the lead nobody said were handled"""
+    def execute(context: RunContext) -> dict:
+        watcher.say_all_over_limit(context.run)
+        waiting = inbox.unhandled(context.run)
+        return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
+                "messages": waiting, "summary": context.texts.text("succession.inbox", count=len(waiting)),
+                "next": "handle each, then orchestra_cli.py lead inbox ack <id>..." if waiting else None}
+
+    return in_run(args, execute)
+
+
+def cmd_lead_inbox_ack(args) -> dict:
+    """Mark messages as handled (only this closes them)"""
+    def execute(context: RunContext) -> dict:
+        marked = inbox.acknowledge(context.run, args.entry_ids)
+        return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
+                "handled": marked, "summary": context.texts.text("succession.inbox_handled", count=len(marked))}
 
     return in_run(args, execute)
 
@@ -198,7 +272,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     check.add_argument("--turns", type=float, help="how many steps the lead has taken in this session")
     check.add_argument("--transcript-bytes", type=float, help="size of the lead's transcript in bytes")
     check.add_argument("--transcript", help="the lead's transcript file; its size is used when --transcript-bytes is not given")
-    check.set_defaults(handler=cmd_lead_check)
+    check.set_defaults(handler=cmd_lead_check, lead_only=seat.always)
 
     take = lead_commands.add_parser("take", parents=[common, run_option],
                                     help="become the lead (first command of a successor): roster, handoff text, notice")
@@ -208,7 +282,22 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     take.add_argument("--profile", help="account profile alias you run on")
     take.add_argument("--force", dest="is_forced", action="store_true",
                       help="take the lead although no handover names this session as the successor (the lead is gone)")
+    take.add_argument("--reason", help="why a lead that is still active is forced out (needed then, and kept)")
     take.set_defaults(handler=cmd_lead_take)
+
+    note = lead_commands.add_parser("note", parents=[common, run_option],
+                                    help="keep what only the lead knows for the next lead")
+    note.add_argument("--kind", required=True, help=f"one of {', '.join(notes.NOTE_KINDS)}")
+    add_text_source(note, "text", "the note, one or two sentences", is_required=True)
+    note.set_defaults(handler=cmd_lead_note, lead_only=seat.always)
+
+    inbox_parser = lead_commands.add_parser("inbox", parents=[common, run_option],
+                                            help="messages to the lead that are not handled yet")
+    inbox_parser.set_defaults(handler=cmd_lead_inbox)
+    inbox_commands = inbox_parser.add_subparsers(dest="inbox_command", parser_class=type(lead))
+    ack = inbox_commands.add_parser("ack", parents=[common, run_option], help="mark messages as handled")
+    ack.add_argument("entry_ids", nargs="+", help="ids from lead inbox, e.g. m1")
+    ack.set_defaults(handler=cmd_lead_inbox_ack, lead_only=seat.always)
 
     resume = lead_commands.add_parser("resume", parents=[common, run_option],
                                       help="end the dispatch pause of a handover when lead check cannot (usage-guard down)")

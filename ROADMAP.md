@@ -9,7 +9,7 @@ there are no dates and no fixed order, and the [open issues](https://github.com/
 - Issue helper comment in the language of the issue ([#1450](https://github.com/Cassiiopeia/projectops/issues/1450))
 - Make deploy the default release branch, with release PRs from any head branch ([#1341](https://github.com/Cassiiopeia/projectops/issues/1341))
 - pro-orchestra: resume a session automatically when its usage limit resets ([#1369](https://github.com/Cassiiopeia/projectops/issues/1369))
-- pro-linkedin: LinkedIn work and writing in the user's own voice ([#1434](https://github.com/Cassiiopeia/projectops/issues/1434))
+- pro-linkedin: moved to its own package, [pro-linkedin](https://github.com/Cassiiopeia/pro-linkedin)
 - pro-launch: faster web calls and clearer next steps ([#1400](https://github.com/Cassiiopeia/projectops/issues/1400))
 - pro-launch: web open speed on Windows ([#1440](https://github.com/Cassiiopeia/projectops/issues/1440))
 

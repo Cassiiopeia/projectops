@@ -89,6 +89,8 @@ in the target repo (#611). This location is under the `docs/projectops/` umbrell
 
 ## Order — decision rules per phase
 
+Issue work: walk its "Done when" lines and post them with their proof under a "Result" heading (`../references/issue-driven-work.md`).
+
 **Phase 0 — Decide the target first ⚠️** If `detect` returns one `targets` entry, use it; if several, **ask**; if none, get `--target app|web|server|other`.
 If it is not an app, web or server, it is `other`. If `target_source` is `version.yml` and has **`confirm`**, it is only a declaration —
 look at the code to judge whether the server renders screens itself (template folder, controllers returning views) and record it with `note target --targets server,web --why "…"`.

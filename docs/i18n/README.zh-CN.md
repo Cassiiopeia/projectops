@@ -8,6 +8,8 @@
 
 **一次安装，从 Issue → 分支 → 发布 PR → 部署，每一步都有 Agent Skills 配合驱动。**
 
+**所有工作都通过 issue 处理，证据留在 issue 上。**
+
 面向在 GitHub 上发布应用或服务的个人开发者和小团队，无需手动搭建版本管理、发布说明和 CI/CD。
 
 [한국어](README.ko.md) | [English](../../README.md) | **简体中文** | [日本語](README.ja.md)
@@ -73,7 +75,7 @@ npx projectops
 | 手动升级版本、打标签、写变更日志 | 发布 PR 根据提交标题决定版本，写说明并打标签 |
 | 从零搭建 CI/CD | Spring、Flutter、React、Python、Node 工作流安装即用 |
 | 每次手动整理 Issue 和提交信息格式 | `/pro-github` 和 `/pro-commit` 按团队格式撰写 |
-| 每次代码审查和分析都要重新输入提示词 | 18 个 Skills 提供一致的结果，无需重复输入 |
+| 每次代码审查和分析都要重新输入提示词 | 19 个 Skills 提供一致的结果，无需重复输入 |
 
 **可以点击的设计稿。** `/pro-ui-design` 用仓库的设计令牌和字体制作设计稿，并在本地地址上展示。下面的例子中两个画面共享同一状态：左侧下单后，订单立即出现在右侧的厨房画面。同一次运行还可以把这个 GIF 发布到 Issue。
 
@@ -110,9 +112,10 @@ npx projectops
 | 设计与维护 | `/pro-presentation` | 制作 HTML 演示稿，出声排练与指导，导出 PDF 和 PPT |
 | 设计与维护 | `/pro-code-consult` | 按你的编码规范让 AI 写的代码保持可维护 |
 | 设计与维护 | `/pro-oss-consult` | 以开源项目标准为仓库打分，只修改你批准的内容 |
+| 设计与维护 | `/pro-pm` | 一眼看清多个仓库的进展、等待你决定的事项和缺失的证据 |
 | 设计与维护 | `/pro-skill-creator` | 创建、审查、改进技能 |
 
-**高级功能**（可选插件 `projectops-extras`，`npx projectops` 安装技能时会询问一次）：`/pro-synology-expose`、`/pro-skill-bug`（在任意会话中报告疑似技能缺陷）、`/pro-disk-cleanup`（安全清理磁盘空间）、`/pro-remote-link`（按需提供从外部打开 Orca・Paseo 的链接）、`/pro-project-blueprint`（按惯用的结构、分支、公开仓库密钥和部署方式启动新项目）、`/pro-brain`（按 Issue、变更集或合并为团队知识库写知识笔记，两个问题即可设置）、`/pro-gbrain`（一个问题即可把仓库接入 GBrain：仓库、服务器知识库、同步、注册表和端到端验证）、`/pro-usage-guard`（读取每个工具和配置的用量上限，按你的规则回答能否继续派发任务）、`/pro-orchestra`（一个负责人加多个工作者，跨账号和工具分工：任务台账、按任务类型分配、租约、额度用尽前交接负责人）、`/pro-linkedin`（通过对话管理自己的 LinkedIn：帖子、评论与回复、奖项、证书、头像，每次发送前确认；LinkedIn 条款禁止自动化，风险自负）。安装：`claude plugin install projectops-extras@projectops-marketplace --scope user`
+**高级功能**（可选插件 `projectops-extras`，`npx projectops` 安装技能时会询问一次）：`/pro-synology-expose`、`/pro-skill-bug`（在任意会话中报告疑似技能缺陷）、`/pro-disk-cleanup`（安全清理磁盘空间）、`/pro-remote-link`（按需提供从外部打开 Orca・Paseo 的链接）、`/pro-project-blueprint`（按惯用的结构、分支、公开仓库密钥和部署方式启动新项目）、`/pro-brain`（按 Issue、变更集或合并为团队知识库写知识笔记，两个问题即可设置）、`/pro-gbrain`（一个问题即可把仓库接入 GBrain：仓库、服务器知识库、同步、注册表和端到端验证）、`/pro-usage-guard`（读取每个工具和配置的用量上限，按你的规则回答能否继续派发任务）、`/pro-orchestra`（一个负责人加多个工作者，跨账号和工具分工：任务台账、按任务类型分配、租约、额度用尽前交接负责人）。安装：`claude plugin install projectops-extras@projectops-marketplace --scope user`
 
 ```bash
 # Claude Code

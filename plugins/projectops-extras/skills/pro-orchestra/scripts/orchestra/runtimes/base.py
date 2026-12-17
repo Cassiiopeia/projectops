@@ -41,6 +41,7 @@ class MachineTarget:
 class Runtime(Protocol):
     """name: id used by --runtime
     is_separate_session: the worker outlives the lead's turn (own agent session)
+    ends_children_with_session = False
     is_agent_id_assigned_by_dispatch: dispatch gives the worker its orchestra id (it cannot read one of its own before the call returns)
     is_agent_id_runtime_ref: the orchestra id is also the id the runtime's send, status and stop calls take
     caller_agent_id_env: environment variable holding a session's own agent id in this runtime (None: it has none)
@@ -55,6 +56,7 @@ class Runtime(Protocol):
     caller_agent_id_env: Optional[str]
     can_hand_to_open_worker: bool
     can_reach_machines: bool
+    can_start_from_outside: bool
     default_settings: dict
     setting_answers: dict
 
@@ -89,6 +91,13 @@ class Runtime(Protocol):
     def send_call(self, agent_id: str, text: str, machine_ref: Optional[str] = None) -> dict:
         """Tool call that sends text to a running worker"""
 
+    def without_finish_notice(self, call: dict) -> dict:
+        """The send call of a worker to the lead: the worker must not be woken when the lead's turn ends"""
+        return call
+
+    def wake_command(self, agent_id: str, text: str) -> Optional[list]:
+        """Command line a plain process runs to message that agent (no tool calls there). None when it cannot reach it"""
+
     def status_call(self, agent_id: str, machine_ref: Optional[str] = None) -> dict:
         """Tool call that tells whether the worker is alive"""
 
@@ -115,6 +124,28 @@ class Runtime(Protocol):
 
     def discovery_calls(self, ref: str) -> dict:
         """Read-only tool calls on that machine: {agents: its recent agents, starts: places a session can open in}"""
+
+    def send_target(self, tool_name: str, tool_input: dict) -> Optional[str]:
+        """The worker id a tool call of the lead's session sends to, None when the call sends nothing"""
+        ...
+
+    def live_states(self) -> Optional[dict]:
+        """{worker ref: is it still working} from the runtime's own list; None when it cannot be asked from here"""
+        ...
+
+    def is_running(self, agent_id: str) -> Optional[bool]:
+        """A turn or background work of the agent runs now; None when this runtime cannot say"""
+
+    def start_session(self, title: str, prompt: str, cwd: str, agent_name: str, model: str, settings: dict) -> tuple:
+        """(new agent id, None) or (None, why not), from a plain process; only when can_start_from_outside"""
+
+    def session_rows(self) -> Optional[dict]:
+        """{session ref: {folder, parent, is_working}} from the runtime's list; None when it has no such list"""
+        ...
+
+    def end_session(self, agent_id: str) -> bool:
+        """End a session and what runs under it, from outside; False when this runtime cannot"""
+        ...
 
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         """This tool call opens a separate agent session of this runtime (the lineage hook denies it to workers)"""

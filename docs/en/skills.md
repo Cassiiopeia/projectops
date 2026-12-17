@@ -1,7 +1,7 @@
 # Agent Skills guide
 
 > **This repository is an Agent Skill package you can use with Claude Code, Cursor, Gemini CLI, Codex CLI, GitHub Copilot, PI and omp (oh-my-pi).**
-> Along with the GitHub Actions automation template, it provides 18 development/DevOps Skills.
+> Along with the GitHub Actions automation template, it provides 19 development/DevOps Skills.
 
 ---
 
@@ -41,7 +41,7 @@ In chat a Skill runs in the code execution sandbox with only its own folder. Ste
 |---|---|
 | Work as is (no scripts) | `using-projectops`, `pro-skill-creator`, `pro-synology-expose`, `pro-project-blueprint` (you give the details in the conversation instead of the config file) |
 | Writing and judgment only (saving files and CLI steps need Claude Code) | `pro-review`, `pro-testcase`, `pro-report`, `pro-code-consult`, `pro-oss-consult`, `pro-presentation` |
-| Need Claude Code on your computer | `pro-github`, `pro-commit`, `pro-changelog-deploy`, `pro-init-worktree`, `pro-launch`, `pro-agent-test`, `pro-desktop-control`, `pro-figma`, `pro-image`, `pro-ui-design`, `pro-ssh`, and from extras `pro-brain`, `pro-gbrain`, `pro-disk-cleanup`, `pro-usage-guard`, `pro-orchestra`, `pro-remote-link`, `pro-skill-bug`, `pro-linkedin` |
+| Need Claude Code on your computer | `pro-github`, `pro-commit`, `pro-changelog-deploy`, `pro-init-worktree`, `pro-launch`, `pro-agent-test`, `pro-desktop-control`, `pro-figma`, `pro-image`, `pro-ui-design`, `pro-ssh`, and from extras `pro-brain`, `pro-gbrain`, `pro-disk-cleanup`, `pro-usage-guard`, `pro-orchestra`, `pro-remote-link`, `pro-skill-bug` |
 
 ### Cursor
 
@@ -174,7 +174,7 @@ When you are not sure which Skill to use, point the agent at `using-projectops`.
 
 ---
 
-## Full Skill list (18)
+## Full Skill list (19)
 
 By purpose, they fall into four groups:
 
@@ -252,6 +252,23 @@ It **diagnoses a GitHub repo as an open source project**. It first determines th
 | Commit format | hardcoded in `pro-commit` | configurable via preferences and `version.yml` |
 
 What it changed: descriptions were cut to short English triggers, a guard test now checks every core skill's docs, and `pro-commit` follows your team's `version.yml` commit template.
+
+---
+
+### `/pro-pm`
+
+**What does it do?**
+Shows several repos at once, read-only: what is running, what waits for a person (a feedback or needs-review label, or one comment line `Decision needed: <question>`), what was done today, what has no evidence, and status label problems. Scripts collect and count; the agent judges how to split talk into issues, priorities, how to word a decision and what evidence is enough. What it learns about this owner and repo (priority rules, evidence they accepted, work that may run without asking) goes to memory, and only rules that were confirmed or seen twice appear in answers.
+
+**What it changes**: nothing on GitHub (that is `/pro-github`). Learned rules are stored on this computer and can be listed, corrected and deleted.
+**What it returns**: status, waiting, gaps and day-digest data, and an evidence ledger (markdown table)
+
+**When to use it**
+- "Where do we stand", "what do I have to decide", "find what is missing evidence"
+- Turning loose talk into separate issues after a duplicate search
+- Writing the end-of-day digest
+
+> Work on one issue or PR is `/pro-github`; running worker agents is `/pro-orchestra`. The principle is in `skills/references/issue-driven-work.md`.
 
 ---
 
@@ -536,7 +553,7 @@ Skills write in your style. Put your preferences in `~/.projectops/config/config
 
 ## Advanced features (optional plugin)
 
-`/pro-synology-expose` (a guide for exposing a Synology NAS service on an external domain), `/pro-skill-bug` (report a projectops skill bug) `/pro-disk-cleanup` (free disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a project the owner's way) `/pro-brain` (a knowledge note per issue, written to the repo or your brains), `/pro-gbrain` (attach a repo to GBrain in one command), `/pro-usage-guard` (usage limits per profile and a go/stop answer from your rules) `/pro-orchestra` (one lead and many workers across accounts and tools) and `/pro-linkedin` (your own LinkedIn by conversation) are not in the core plugin. They live in the optional `projectops-extras` plugin. (`/pro-code-consult` moved to the core plugin.)
+`/pro-synology-expose` (a guide for exposing a Synology NAS service on an external domain), `/pro-skill-bug` (report a projectops skill bug) `/pro-disk-cleanup` (free disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a project the owner's way) `/pro-brain` (a knowledge note per issue, written to the repo or your brains), `/pro-gbrain` (attach a repo to GBrain in one command), `/pro-usage-guard` (usage limits per profile and a go/stop answer from your rules) `/pro-orchestra` (one lead and many workers across accounts and tools) are not in the core plugin. They live in the optional `projectops-extras` plugin. (`/pro-code-consult` moved to the core plugin.)
 
 `npx projectops` asks once, after it installs the skills, whether to add the advanced features (default no). When they are already installed in one tool on the machine, it offers to install them in the other tools you chose (default yes). To install them by hand:
 
@@ -592,28 +609,7 @@ Every deleting command only prints a plan unless it gets `--yes`. A worktree is 
 
 ---
 
-### `/pro-linkedin`
-
-**What does it do?**
-**Manages your own LinkedIn by conversation**: posts, comments and replies to replies, adding and editing awards and certifications, changing the profile photo, and reading your own entries and comments. **You sign in yourself** in a pro-launch browser window and the session stays in that browser profile. No password, cookie or token is read or stored.
-
-> **Warning:** LinkedIn's User Agreement (8.2) forbids automated access and posting. The account can be restricted and the risk is yours. The skill sends one confirmed action at a time, at low frequency.
-
-**Safeguards**
-- The exact content is shown (`preview`) and the final button is pressed only after your yes. A changed value changes the confirmation code.
-- `fill` only fills the form. `submit` reads the fields back and presses nothing if they differ from what you approved.
-- If the result cannot be confirmed it is never sent again; you check the site.
-- At least 120 seconds between submits and 10 a day by default; this cannot be turned off.
-
-**Verification status**
-The logic was run end to end against local test pages shaped like LinkedIn. It has not been run on the real site with this skill yet (award add and edit follow addresses and steps that worked once by another method). On the first real use of an action, check the filled screen before sending; if a label differs, keep the working one with `override`.
-
-**What changes**: the one LinkedIn item you approved, and the `linkedin` section of `~/.projectops/config/config.json`
-**Returns**: preview, a capture of the filled form, the outcome
-
-**When to use it**
-- "Post this on LinkedIn", "reply to that reply"
-- "Add this award", "fix my certification", "change my profile photo"
+LinkedIn work moved to the separate [pro-linkedin](https://github.com/Cassiiopeia/pro-linkedin) package.
 
 ---
 

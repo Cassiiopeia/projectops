@@ -105,7 +105,7 @@ def call(device: str, tool: str, arguments: dict, timeout_seconds: float) -> tup
         # No relay (killed · rebooted) — clear the leftover state file
         try:
             session_file(device).unlink()
-        except OSError:
+        except OSError:  # state file already gone
             pass
         return None, "session_gone"
     except socket.timeout:

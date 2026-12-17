@@ -1,0 +1,1419 @@
+{
+ "runtime": "paseo",
+ "checked_with": "0.20.3",
+ "classes": {
+  "built_in": "orchestra makes the call and records the result",
+  "handed_on": "the brief tells the worker when to use it",
+  "left_out": "not used by a run"
+ },
+ "entries": [
+  {
+   "surface": "tool",
+   "name": "create_agent",
+   "class": "built_in",
+   "orchestra": "dispatch",
+   "wired": true,
+   "note": ""
+  },
+  {
+   "surface": "tool",
+   "name": "send_agent_prompt",
+   "class": "built_in",
+   "orchestra": "send",
+   "wired": true,
+   "note": ""
+  },
+  {
+   "surface": "tool",
+   "name": "get_agent_status",
+   "class": "built_in",
+   "orchestra": "reap, machine",
+   "wired": true,
+   "note": ""
+  },
+  {
+   "surface": "tool",
+   "name": "cancel_agent",
+   "class": "built_in",
+   "orchestra": "machine stop, reap",
+   "wired": true,
+   "note": ""
+  },
+  {
+   "surface": "tool",
+   "name": "list_agents",
+   "class": "built_in",
+   "orchestra": "lead take",
+   "wired": false,
+   "note": "ended workers without a report; also machine discovery"
+  },
+  {
+   "surface": "tool",
+   "name": "list_hosts",
+   "class": "built_in",
+   "orchestra": "machine add",
+   "wired": true,
+   "note": ""
+  },
+  {
+   "surface": "tool",
+   "name": "list_workspaces",
+   "class": "built_in",
+   "orchestra": "machine add, dispatch",
+   "wired": true,
+   "note": ""
+  },
+  {
+   "surface": "tool",
+   "name": "create_workspace",
+   "class": "built_in",
+   "orchestra": "machine add, dispatch",
+   "wired": true,
+   "note": ""
+  },
+  {
+   "surface": "tool",
+   "name": "list_models",
+   "class": "built_in",
+   "orchestra": "setup, dispatch",
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "tool",
+   "name": "list_providers",
+   "class": "built_in",
+   "orchestra": "setup, dispatch",
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "tool",
+   "name": "inspect_provider",
+   "class": "built_in",
+   "orchestra": "setup, dispatch",
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "tool",
+   "name": "list_profiles",
+   "class": "built_in",
+   "orchestra": "assign",
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "tool",
+   "name": "update_agent",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "title and labels that follow the task"
+  },
+  {
+   "surface": "tool",
+   "name": "set_agent_mode",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "title and labels that follow the task"
+  },
+  {
+   "surface": "tool",
+   "name": "archive_agent",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "after verify"
+  },
+  {
+   "surface": "tool",
+   "name": "kill_agent",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "stop that must end the process"
+  },
+  {
+   "surface": "tool",
+   "name": "get_agent_activity",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "what a silent worker is doing"
+  },
+  {
+   "surface": "tool",
+   "name": "list_pending_permissions",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "answered within the user's gates"
+  },
+  {
+   "surface": "tool",
+   "name": "respond_to_permission",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "answered within the user's gates"
+  },
+  {
+   "surface": "tool",
+   "name": "archive_workspace",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "one workspace per task, names the issue"
+  },
+  {
+   "surface": "tool",
+   "name": "rename_workspace",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "one workspace per task, names the issue"
+  },
+  {
+   "surface": "tool",
+   "name": "update_workspace",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "one workspace per task, names the issue"
+  },
+  {
+   "surface": "tool",
+   "name": "inspect_workspace",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "one workspace per task, names the issue"
+  },
+  {
+   "surface": "tool",
+   "name": "create_heartbeat",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "lead wake-up, removed at close"
+  },
+  {
+   "surface": "tool",
+   "name": "delete_heartbeat",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "lead wake-up, removed at close"
+  },
+  {
+   "surface": "tool",
+   "name": "create_schedule",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "fresh agent at a time, removed at close"
+  },
+  {
+   "surface": "tool",
+   "name": "delete_schedule",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "fresh agent at a time, removed at close"
+  },
+  {
+   "surface": "tool",
+   "name": "inspect_schedule",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "fresh agent at a time, removed at close"
+  },
+  {
+   "surface": "tool",
+   "name": "list_schedules",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "fresh agent at a time, removed at close"
+  },
+  {
+   "surface": "tool",
+   "name": "pause_schedule",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "fresh agent at a time, removed at close"
+  },
+  {
+   "surface": "tool",
+   "name": "resume_schedule",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "fresh agent at a time, removed at close"
+  },
+  {
+   "surface": "tool",
+   "name": "update_schedule",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "fresh agent at a time, removed at close"
+  },
+  {
+   "surface": "tool",
+   "name": "run_schedule_once",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "fresh agent at a time, removed at close"
+  },
+  {
+   "surface": "tool",
+   "name": "schedule_logs",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "fresh agent at a time, removed at close"
+  },
+  {
+   "surface": "tool",
+   "name": "subscribe_change_request",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "pull request events instead of polling"
+  },
+  {
+   "surface": "tool",
+   "name": "unsubscribe_change_request",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "pull request events instead of polling"
+  },
+  {
+   "surface": "tool",
+   "name": "create_terminal",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "the worker's own terminals"
+  },
+  {
+   "surface": "tool",
+   "name": "kill_terminal",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "the worker's own terminals"
+  },
+  {
+   "surface": "tool",
+   "name": "list_terminals",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "the worker's own terminals"
+  },
+  {
+   "surface": "tool",
+   "name": "capture_terminal",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "the worker's own terminals"
+  },
+  {
+   "surface": "tool",
+   "name": "send_terminal_keys",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "the worker's own terminals"
+  },
+  {
+   "surface": "tool",
+   "name": "list_workspace_scripts",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "the project's own scripts"
+  },
+  {
+   "surface": "tool",
+   "name": "start_workspace_script",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "the project's own scripts"
+  },
+  {
+   "surface": "tool",
+   "name": "stop_workspace_script",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "the project's own scripts"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_back",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_click",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_close_tab",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_drag",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_evaluate",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_fill",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_forward",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_hover",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_keypress",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_list_hosts",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_list_tabs",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_logs",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_navigate",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_new_tab",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_reload",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_resize",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_screenshot",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_scroll",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_select",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_snapshot",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_type",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_upload",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "tool",
+   "name": "browser_wait",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "browser work inside a task"
+  },
+  {
+   "surface": "cli",
+   "name": "ls",
+   "class": "built_in",
+   "orchestra": "lead take",
+   "wired": false,
+   "note": "command line way of list_agents and get_agent_status"
+  },
+  {
+   "surface": "cli",
+   "name": "inspect",
+   "class": "built_in",
+   "orchestra": "lead take",
+   "wired": false,
+   "note": "command line way of list_agents and get_agent_status"
+  },
+  {
+   "surface": "cli",
+   "name": "agent ls",
+   "class": "built_in",
+   "orchestra": "lead take",
+   "wired": false,
+   "note": "command line way of list_agents and get_agent_status"
+  },
+  {
+   "surface": "cli",
+   "name": "agent inspect",
+   "class": "built_in",
+   "orchestra": "lead take",
+   "wired": false,
+   "note": "command line way of list_agents and get_agent_status"
+  },
+  {
+   "surface": "cli",
+   "name": "send",
+   "class": "built_in",
+   "orchestra": "send",
+   "wired": false,
+   "note": "from an agent the default is steer, from a person interrupt: always pass --behavior"
+  },
+  {
+   "surface": "cli",
+   "name": "agent send",
+   "class": "built_in",
+   "orchestra": "send",
+   "wired": false,
+   "note": "from an agent the default is steer, from a person interrupt: always pass --behavior"
+  },
+  {
+   "surface": "cli",
+   "name": "run",
+   "class": "built_in",
+   "orchestra": "dispatch",
+   "wired": false,
+   "note": "sends PASEO_AGENT_ID as the caller, so the new agent is its subagent (read from the app's code, not run)"
+  },
+  {
+   "surface": "cli",
+   "name": "agent run",
+   "class": "built_in",
+   "orchestra": "dispatch",
+   "wired": false,
+   "note": "sends PASEO_AGENT_ID as the caller, so the new agent is its subagent (read from the app's code, not run)"
+  },
+  {
+   "surface": "cli",
+   "name": "stop",
+   "class": "built_in",
+   "orchestra": "machine stop, reap",
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "agent stop",
+   "class": "built_in",
+   "orchestra": "machine stop, reap",
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "logs",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "command line way of the matching tools"
+  },
+  {
+   "surface": "cli",
+   "name": "wait",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "command line way of the matching tools"
+  },
+  {
+   "surface": "cli",
+   "name": "agent logs",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "command line way of the matching tools"
+  },
+  {
+   "surface": "cli",
+   "name": "agent wait",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "command line way of the matching tools"
+  },
+  {
+   "surface": "cli",
+   "name": "agent mode",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "command line way of the matching tools"
+  },
+  {
+   "surface": "cli",
+   "name": "agent update",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "command line way of the matching tools"
+  },
+  {
+   "surface": "cli",
+   "name": "agent archive",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "command line way of the matching tools"
+  },
+  {
+   "surface": "cli",
+   "name": "archive",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "command line way of the matching tools"
+  },
+  {
+   "surface": "cli",
+   "name": "permit ls",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "permit allow",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "permit deny",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "heartbeat create",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "heartbeat update",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "heartbeat delete",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "schedule create",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "schedule ls",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "schedule inspect",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "schedule logs",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "schedule pause",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "schedule resume",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "schedule delete",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "schedule run-once",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "schedule update",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": ""
+  },
+  {
+   "surface": "cli",
+   "name": "provider ls",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "limits come from pro-usage-guard"
+  },
+  {
+   "surface": "cli",
+   "name": "provider models",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "limits come from pro-usage-guard"
+  },
+  {
+   "surface": "cli",
+   "name": "usage ls",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "limits come from pro-usage-guard"
+  },
+  {
+   "surface": "cli",
+   "name": "usage inspect",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "limits come from pro-usage-guard"
+  },
+  {
+   "surface": "cli",
+   "name": "workspace create",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "workspace ls",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "workspace rename",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "workspace archive",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "workspace setup",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "host ls",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "host add",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "host rm",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "host inspect",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "host update",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "host enable",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "host disable",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "status",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "pair",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "daemon status",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "daemon pair",
+   "class": "built_in",
+   "orchestra": null,
+   "wired": false,
+   "note": "machines and places of work"
+  },
+  {
+   "surface": "cli",
+   "name": "terminal ls",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "for the worker or the user"
+  },
+  {
+   "surface": "cli",
+   "name": "terminal create",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "for the worker or the user"
+  },
+  {
+   "surface": "cli",
+   "name": "terminal kill",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "for the worker or the user"
+  },
+  {
+   "surface": "cli",
+   "name": "terminal capture",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "for the worker or the user"
+  },
+  {
+   "surface": "cli",
+   "name": "terminal send-keys",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "for the worker or the user"
+  },
+  {
+   "surface": "cli",
+   "name": "script ls",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "for the worker or the user"
+  },
+  {
+   "surface": "cli",
+   "name": "script start",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "for the worker or the user"
+  },
+  {
+   "surface": "cli",
+   "name": "script stop",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "for the worker or the user"
+  },
+  {
+   "surface": "cli",
+   "name": "attach",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "for the worker or the user"
+  },
+  {
+   "surface": "cli",
+   "name": "agent attach",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "for the worker or the user"
+  },
+  {
+   "surface": "cli",
+   "name": "agent open",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "for the worker or the user"
+  },
+  {
+   "surface": "cli",
+   "name": "delete",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "removes an agent for good; archive is enough"
+  },
+  {
+   "surface": "cli",
+   "name": "agent delete",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "removes an agent for good; archive is enough"
+  },
+  {
+   "surface": "cli",
+   "name": "restart",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "runs or changes the user's Paseo service"
+  },
+  {
+   "surface": "cli",
+   "name": "reload",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "runs or changes the user's Paseo service"
+  },
+  {
+   "surface": "cli",
+   "name": "start",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "runs or changes the user's Paseo service"
+  },
+  {
+   "surface": "cli",
+   "name": "daemon start",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "runs or changes the user's Paseo service"
+  },
+  {
+   "surface": "cli",
+   "name": "daemon stop",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "runs or changes the user's Paseo service"
+  },
+  {
+   "surface": "cli",
+   "name": "daemon restart",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "runs or changes the user's Paseo service"
+  },
+  {
+   "surface": "cli",
+   "name": "daemon reload",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "runs or changes the user's Paseo service"
+  },
+  {
+   "surface": "cli",
+   "name": "daemon run",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "runs or changes the user's Paseo service"
+  },
+  {
+   "surface": "cli",
+   "name": "daemon config",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "runs or changes the user's Paseo service"
+  },
+  {
+   "surface": "cli",
+   "name": "daemon set-password",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "runs or changes the user's Paseo service"
+  },
+  {
+   "surface": "cli",
+   "name": "onboard",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "runs or changes the user's Paseo service"
+  },
+  {
+   "surface": "cli",
+   "name": "hooks",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "runs or changes the user's Paseo service"
+  },
+  {
+   "surface": "cli",
+   "name": "hub login",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "Paseo Hub account, outside a run"
+  },
+  {
+   "surface": "cli",
+   "name": "hub init",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "Paseo Hub account, outside a run"
+  },
+  {
+   "surface": "cli",
+   "name": "hub connect",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "Paseo Hub account, outside a run"
+  },
+  {
+   "surface": "cli",
+   "name": "hub status",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "Paseo Hub account, outside a run"
+  },
+  {
+   "surface": "cli",
+   "name": "hub disconnect",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "Paseo Hub account, outside a run"
+  },
+  {
+   "surface": "cli",
+   "name": "hub permissions",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "Paseo Hub account, outside a run"
+  },
+  {
+   "surface": "cli",
+   "name": "hub projects",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "Paseo Hub account, outside a run"
+  },
+  {
+   "surface": "cli",
+   "name": "hub export",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "Paseo Hub account, outside a run"
+  },
+  {
+   "surface": "cli",
+   "name": "hub deploy",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "Paseo Hub account, outside a run"
+  },
+  {
+   "surface": "cli",
+   "name": "hub run",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "Paseo Hub account, outside a run"
+  },
+  {
+   "surface": "cli",
+   "name": "hub logout",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "Paseo Hub account, outside a run"
+  },
+  {
+   "surface": "cli",
+   "name": "plugin init",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "installs unsandboxed code: the user's own decision"
+  },
+  {
+   "surface": "cli",
+   "name": "plugin ls",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "installs unsandboxed code: the user's own decision"
+  },
+  {
+   "surface": "cli",
+   "name": "plugin logs",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "installs unsandboxed code: the user's own decision"
+  },
+  {
+   "surface": "cli",
+   "name": "plugin install",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "installs unsandboxed code: the user's own decision"
+  },
+  {
+   "surface": "cli",
+   "name": "plugin add",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "installs unsandboxed code: the user's own decision"
+  },
+  {
+   "surface": "cli",
+   "name": "plugin update",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "installs unsandboxed code: the user's own decision"
+  },
+  {
+   "surface": "cli",
+   "name": "plugin reload",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "installs unsandboxed code: the user's own decision"
+  },
+  {
+   "surface": "cli",
+   "name": "plugin enable",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "installs unsandboxed code: the user's own decision"
+  },
+  {
+   "surface": "cli",
+   "name": "plugin disable",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "installs unsandboxed code: the user's own decision"
+  },
+  {
+   "surface": "cli",
+   "name": "plugin remove",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "installs unsandboxed code: the user's own decision"
+  },
+  {
+   "surface": "cli",
+   "name": "project create",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "the user's project and session setup"
+  },
+  {
+   "surface": "cli",
+   "name": "project ls",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "the user's project and session setup"
+  },
+  {
+   "surface": "cli",
+   "name": "project rename",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "the user's project and session setup"
+  },
+  {
+   "surface": "cli",
+   "name": "project delete",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "the user's project and session setup"
+  },
+  {
+   "surface": "cli",
+   "name": "clone",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "the user's project and session setup"
+  },
+  {
+   "surface": "cli",
+   "name": "import",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "the user's project and session setup"
+  },
+  {
+   "surface": "cli",
+   "name": "agent import",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "the user's project and session setup"
+  },
+  {
+   "surface": "cli",
+   "name": "agent reload",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "the user's project and session setup"
+  },
+  {
+   "surface": "cli",
+   "name": "agent detach",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "the user's project and session setup"
+  },
+  {
+   "surface": "cli",
+   "name": "speech",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "the user's project and session setup"
+  }
+ ]
+}

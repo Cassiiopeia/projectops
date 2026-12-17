@@ -61,7 +61,7 @@
 0. If `--model` is given, evaluate active `model_rules` (`deny`, then `only`). When blocked, stop immediately with `kind` `model_deny` or `model_only` and zero usage API calls.
 1. Read the profile's usage now.
    "When usage cannot be read right now") and the steps below run on it; with none, `verdict: unknown`,
-   `action` = `on_lookup_error` (default go). Any other non-`ok` status (login expired, missing, no source) >
+   `action` = `on_lookup_error` (default go). `renews_on_start` with no earlier reading > `unknown` with `action` = go. Any other non-`ok` status (login expired, missing, no source) >
    `verdict: unknown`, `action` = `on_unknown`, with the status and `error_hint`.
 3. A profile-wide window (`scope: account`: `five_hour`, `seven_day`, Codex primary/secondary, Cursor plan total, ...)
    at 100% or more > `stop`, free when it resets (no reset-soon exception: it is the real limit). Claude extra usage

@@ -1,12 +1,14 @@
 {
   "init": {
+    "watcher_started": "모델 없이 도는 작은 watcher가 이 run의 사용량 한도를 살핍니다. 끄려면 orchestra_cli.py watch --off.",
     "started": "{project} 실행 {run_id}를 시작했습니다.",
     "goal": "목표: {goal}",
     "lead_registered": "리드: {agent_id} ({runtime}, {profile}), 세션 {session_id}.",
     "identity_missing": "--runtime, --profile, --transcript는 무시했습니다. 리드로 등록하려면 --session 또는 --agent-id로 자신을 지정하세요.",
     "transcript_not_found": "세션 {session_id}의 대화 기록을 찾지 못했습니다. 지표에 리드의 턴 수를 넣으려면 --transcript <파일>을 지정하세요.",
     "previous_run_open": "실행 {run_id}가 현재 실행이었고 열린 채로 남았습니다. orchestra_cli.py close --run {run_id}로 끝낼 수 있습니다.",
-    "hook_blind": "{agent_id}를 세션 없이 리드로 등록했습니다. 이러면 계보 훅이 어느 세션이 리드인지 알 수 없으니 세션도 함께 넘기세요: orchestra_cli.py init --agent-id {agent_id} --session \"${CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}\"."
+    "hook_blind": "{agent_id}를 세션 없이 리드로 등록했습니다. 이러면 계보 훅이 어느 세션이 리드인지 알 수 없으니 세션도 함께 넘기세요: orchestra_cli.py init --agent-id {agent_id} --session \"${{CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}\".",
+    "no_style_rules": "아직 일하는 방식 규칙이 없습니다: orchestra_cli.py style add --text \"<영어 규칙>\" --text-user \"<하신 말>\" 로 추가하면 모든 작업 지시서에 들어갑니다."
   },
   "status": {
     "no_run": "{project}에는 아직 실행이 없습니다.",
@@ -26,6 +28,7 @@
     "alias_in_project": "version.yml에 프로필 별칭이 있습니다 ({keys}). git으로 공유되는 파일이므로 사용자나 개인 계층으로 옮기세요."
   },
   "ledger": {
+    "account_corrected": "계정을 {real}(으)로 기록했습니다: {said}이(가) 아니라 이 세션이 실제로 쓰는 계정입니다.",
     "added": "작업 {task_id}를 추가했습니다: {title}.",
     "claimed": "작업 {task_id}를 {owner_role}({agent_id})가 맡았습니다. 임대 만료 {lease_until}.",
     "uncommitted": "아직 커밋하지 않은 변경이 있습니다. 작업자는 그 변경이 빠진 커밋 {commit}을 확인합니다.",
@@ -62,11 +65,14 @@
     "started": "작업 {task_id} ({kind}): {profile}에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
     "started_on_lead_account": "작업 {task_id} ({kind}): 리드 계정에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
     "forbid_ignored": "forbid 설정을 일부 무시했습니다: {problem}.",
+    "handed_to_session": "{task_id} 를 기존 session {session} 에 맡겼습니다. 그 session 소유로 기록했습니다.",
     "handed_to_open_worker": "{task_id}({kind})를 열린 {runtime} 탭 {worker}에 넘깁니다. 그 탭의 계정과 모델을 그대로 씁니다. 지시서: {brief_path}",
     "started_on_machine": "작업 {task_id} ({kind}): {machine} 컴퓨터에서 {agent} 계정, {model} 모델로 작업자를 시작합니다. 지시서: {brief_path}.",
-    "other_machine_usage": "{machine} 컴퓨터의 {agent} 계정 사용량은 여기서 확인할 수 없습니다."
+    "other_machine_usage": "{machine} 컴퓨터의 {agent} 계정 사용량은 여기서 확인할 수 없습니다.",
+    "brief_large": "브리프가 {bytes}바이트입니다(6KB 초과). applies_to로 규칙을 좁히세요"
   },
   "message": {
+    "held": "리드가 바뀌는 중이라 다음 리드의 받은 메시지함에 보관했습니다.",
     "ready": "{task_id}의 {kind} 메시지({sender} > {receiver})가 준비됐습니다. {runtime}로 보내려면 call을 실행하세요.",
     "ready_without_task": "{kind} 메시지({sender} > {receiver})가 준비됐습니다. {runtime}로 보내려면 call을 실행하세요.",
     "runtime_ref_hint": "{agent_id}의 런타임 ID가 기록돼 있지 않아 call에 orchestra ID를 썼습니다. 런타임이 이 에이전트를 다른 ID(자기 도구가 돌려준 ID)로 안다면 call에 그 ID를 넣으세요. agent register --runtime-ref 로 저장할 수 있습니다.",
@@ -81,6 +87,10 @@
     "none_all": "아직 결정이 없습니다."
   },
   "succession": {
+    "noted": "메모 {note_id}를 남겼습니다({kind}).",
+    "inbox": "처리하지 않은 메시지 {count}건.",
+    "inbox_handled": "{count}건을 처리됨으로 표시했습니다.",
+    "stop_message": "지금 멈추세요. 더 이상 오케스트라 run {run_id}의 리드가 아닙니다. 리드는 {agent_id}입니다. 지시를 내리지 마세요. 이유: {reason}",
     "continue": "리드가 계속합니다 ({mode} 모드): {reason}.",
     "handoff": "리드를 {successor}({model})로 넘기세요: {reason}.",
     "refresh": "리드를 {successor}의 새 세션으로 바꾸세요: {reason}.",
@@ -137,9 +147,32 @@
       "lead_bash_calls": "리드 Bash 호출",
       "output_tokens": "출력 토큰",
       "cache_read_tokens": "캐시 읽기 토큰"
-    }
+    },
+    "flow_step": "{task} {step}: {minutes}분, 도는 동안 리드 턴: {lead_turns}"
   },
   "refusal": {
+    "account_not_allowed": "{account} 계정은 이 run에서 쓸 수 없습니다(허용: {accounts}).",
+    "accounts_exhausted": "이 run에서 허용한 계정({accounts}) 중 지금 일을 받을 수 있는 것이 없습니다.",
+    "account_unknown_on_machine": "이 run은 {accounts} 로 제한되어 있습니다. {machine} 은 목록에 없고 그 컴퓨터의 계정은 여기서 확인할 수 없습니다.",
+    "bad_points": "지적 파일에 번호 줄이 없거나 형식이 틀렸습니다.",
+    "not_returnable": "{task_id} 작업은 {status} 상태라 돌려보낼 수 없습니다.",
+    "return_unsupported": "{task_id} 작업은 다른 컴퓨터에서 돌아 돌려보낼 수 없습니다.",
+    "stop_and_decide": "{task_id} 작업은 이미 {rounds}번 돌려보냈습니다. 어떻게 할지 정하세요.",
+    "answers_required": "{task_id} 작업의 지적 {unanswered}번에 답이 없습니다.",
+    "design_first": "{task_id} 작업은 설계 승인이 먼저입니다.",
+    "bad_design": "설계는 1~{max_lines}줄이어야 합니다(지금 {lines}줄).",
+    "not_designed": "{task_id} 작업에는 승인할 설계가 없습니다({status}).",
+    "no_time_limit": "{task_id} 작업에는 시간 한도가 없습니다.",
+    "bad_minutes": "쓸 수 없는 분 값입니다.",
+    "bad_split": "나눌 작업 파일을 읽을 수 없습니다: {line}",
+    "not_splittable": "{task_id} 작업은 {status} 상태라 나눌 수 없습니다.",
+    "missing_files": "{task_id} 작업이 보고한 파일이 없습니다: {files}",
+    "identical_files": "{task_id} 작업의 사진이 서로 같은 파일입니다: {files}",
+    "seen_required": "{task_id} 작업의 파일을 먼저 확인하세요: {files}",
+    "lead_alive": "{lead}가 아직 리드입니다({since}부터, 마지막 활동 {seen_at}). 밀어내려면 --reason이 필요합니다.",
+    "sensitive_text": "{kind}로 보이는 내용이 있어 저장하지 않습니다.",
+    "text_too_long": "{max_characters}자를 넘습니다.",
+    "bad_note_kind": "알 수 없는 메모 종류 {kind}. {kinds} 중에서 쓰세요.",
     "unknown_task": "이 실행에 작업 {task_id}가 없습니다.",
     "unknown_kind": "알 수 없는 종류 '{kind}'입니다. 종류: {kinds}.",
     "bad_title": "작업에는 제목이 필요합니다.",
@@ -163,6 +196,9 @@
     "unknown_agent": "이 실행에 {target}라는 에이전트나 역할이 없습니다.",
     "unknown_parent": "등록할 부모 {parent}(에이전트나 세션)가 이 실행에 없습니다.",
     "session_already_bound": "세션 {session_id}는 이미 {agent_id}의 것입니다.",
+    "not_lead": "이 run의 리드가 아닙니다. 리드는 {lead}입니다({since}부터).",
+    "not_lead_anymore": "더 이상 리드가 아닙니다. 지금 리드는 {lead}입니다({since}부터). 지시를 내리지 마세요.",
+    "lead_changed": "다른 세션이 먼저 리드가 됐습니다: {lead}.",
     "role_held": "역할 {role}은 {agent_id}가 맡고 있습니다. lead take로만 넘길 수 있습니다.",
     "child_already_registered": "{agent_id}는 이미 {parent} 아래에 등록되어 있습니다.",
     "parent_cycle": "{agent_id}를 {parent} 아래에 둘 수 없습니다. 자기 자신의 조상이 됩니다.",
@@ -229,6 +265,9 @@
     "machine_not_ready": "{name} 컴퓨터 설정이 덜 끝났습니다.",
     "machine_offline": "{name} 컴퓨터가 지금 연결돼 있지 않습니다 ({problem}).",
     "no_machine_worker": "작업 {task_id} ({status}): 다른 컴퓨터에서 일하는 작업자가 없습니다.",
+    "bad_issue": "{issue}: 이슈를 알 수 없습니다. 이슈 URL, owner/repo#번호, 또는 GitHub origin 이 있는 레포의 번호를 주세요.",
+    "proof_missing": "작업 {task_id}를 검증하지 않았습니다: {issue}에 증거가 없습니다 ({missing}).",
+    "proof_unreadable": "작업 {task_id}를 검증하지 않았습니다: {issue}의 증거를 읽지 못했습니다 ({reason}).",
     "needs_machine": "{flags}: 다른 컴퓨터나 묶음 작업에만 쓸 수 있습니다.",
     "no_git_remote": "이 저장소에는 원격 저장소가 없어서 다른 컴퓨터가 코드를 받을 수 없습니다.",
     "unknown_commit": "커밋 {revision}: 여기에 없습니다.",
@@ -243,7 +282,19 @@
     "bad_reply": "{task_id}의 답을 쓸 수 없습니다: {problem}.",
     "reply_required": "{task_id} 작업자는 정해진 형식으로 답해야 하는데, 그 답이 없습니다.",
     "no_reply_task": "작업 {task_id}: 작업자가 직접 보고하는 작업이라 답 파일이 필요 없습니다.",
-    "blocked_reply": "{task_id} 작업자가 막혀서 끝내지 못했습니다. 받아들일 결과가 없습니다."
+    "blocked_reply": "{task_id} 작업자가 막혀서 끝내지 못했습니다. 받아들일 결과가 없습니다.",
+    "unknown_profile": "assign에 usage-guard가 모르는 프로필이 있습니다: {profiles}. 아는 이름: {known}.",
+    "bad_assign": "assign 설정을 쓸 수 없습니다: {problems}.",
+    "assign_wait": "assign '{entry}'에 여유 있는 항목이 없습니다: {skipped}. 가장 빠른 초기화까지 {resets_in_minutes}분. 예약된 작업은 없습니다.",
+    "assign_ask": "assign '{entry}'에 여유 있는 항목이 없습니다: {skipped}. 사용자에게 물어야 합니다.",
+    "bad_lock_name": "{name}: 쓸 수 없는 lock 이름입니다.",
+    "lock_held": "{name}: {holder_run} ({holder_agent})이 {since}부터 사용 중입니다.",
+    "lock_stale": "{name}: 기한이 지났지만, {holder_run} ({holder_agent})이 끝났거나 쉬는 것이 확인돼야 넘어옵니다.",
+    "lock_needs_agent": "lock을 잡는 주체를 알 수 없습니다.",
+    "lock_not_yours": "{name}: {holder_run} ({holder_agent})의 lock입니다.",
+    "unknown_flow": "'{flow}' 흐름이 없습니다. 있는 흐름: {flows}.",
+    "flow_needs_issue": "흐름 '{flow}'의 '{step}' 단계 명령에는 이슈 번호가 필요합니다.",
+    "flow_here_only": "흐름 '{flow}'은(는) --machine, --on과 함께 쓸 수 없습니다."
   },
   "close": {
     "closed": "실행 {run_id}를 {closed_at}에 닫았습니다.",
@@ -268,11 +319,13 @@
     "plugin_not_active": "{folder}: 이 프로필 설정에서 projectops-extras가 켜져 있지 않아 orchestra 훅이 동작하지 않을 수 있습니다(저장소 자체 설정이 켜 둘 수도 있습니다).",
     "plugin_unknown": "projectops-extras가 켜져 있는지 확인하지 못한 폴더: {folders}.",
     "question": {
+      "on_limit": "세션이 사용량 한도에 걸려 멈추면 어떻게 할까요? tell: 알려 주기만 합니다(아무것도 쓰지 않음). wait: 한도가 풀린 뒤 같은 세션을 깨웁니다(그 계정을 다시 씀). successor: 다른 계정을 알아서 켜서 일을 이어받게 합니다(그 계정의 사용량·요금이 듭니다. 하루 최대 2번).",
       "runtime": "작업 배정은 어느 런타임을 우선할까요? 감지됨: {runtimes}. 별도 에이전트 세션이 필요한 작업은 세션을 열 수 있는 런타임으로 갑니다.",
       "tier": "{tier} 등급 모델 {model}을(를) 쓸 수 있는 프로필이 없습니다(확인된 제공자: {providers}). {tier} 등급은 어떤 제공자:모델을 쓸까요?",
       "succession": "사용 가능한 프로필이 {profile_count}개입니다. 리드의 한도가 부족할 때 누가 이어받을까요: same-model, same-provider, allow-list?",
       "allow": "리드를 이어받을 수 있는 제공자:모델을 우선순위 순으로 쉼표로 구분해 알려 주세요.",
-      "worker_mode": "별도 세션이 필요한 작업자는 어떻게 시작할까요? auto(놀고 있는 열린 탭 우선, 없으면 새 세션, 그다음 서브에이전트) 또는 한 가지 방식만: {modes}. 한 번 묻고 기억합니다."
+      "worker_mode": "별도 세션이 필요한 작업자는 어떻게 시작할까요? auto(놀고 있는 열린 탭 우선, 없으면 새 세션, 그다음 서브에이전트) 또는 한 가지 방식만: {modes}. 한 번 묻고 기억합니다.",
+      "app_flow": "앱 프로젝트라 스토어 빌드가 오래 걸립니다. 구현 작업 뒤에 어떤 단계를 이어 붙일까요? deploy-first: 머지, 릴리스, 테스트 빌드, E2E, 증명. hackathon: 머지, 릴리스. none: 직접 추가."
     },
     "project_write_failed": "내 설정은 {config_path}에 저장했지만 version.yml({version_yml_path})은 기록하지 못했습니다: {reason}",
     "backup_made": "기존 config.json을 {backup_path}에 먼저 복사해 두었습니다."
@@ -305,5 +358,61 @@
     "missing_platforms": "맡을 컴퓨터가 없는 운영체제: {platforms}.",
     "silent": "아직 결과가 없는 컴퓨터: {machines}.",
     "not_cleaned": "임시 폴더가 남아 있을 수 있는 컴퓨터: {machines}."
+  },
+  "style": {
+    "added": "규칙 {id} 저장: {text}",
+    "removed": "규칙 {id} 삭제",
+    "gate_set": "게이트 {action} = {level}",
+    "listed": "적용 중인 규칙 {count}개, 게이트: {gates}",
+    "preview": "규칙 {count}개와 게이트 {gates}개를 가져올 예정이며 아직 저장하지 않았습니다",
+    "imported": "규칙 {count}개와 게이트 {gates}개를 가져왔습니다",
+    "bad_rule": "저장하지 않았습니다: {problem}",
+    "sensitive_text": "거부: {kind}(으)로 보이는 내용이 있습니다. 규칙은 모든 브리프에 복사됩니다",
+    "rule_exists": "규칙 {id}이(가) 이미 있습니다: {text}",
+    "related_rules": "비슷한 규칙이 있어 저장하지 않았습니다 ({ids})",
+    "no_such_rule": "설정에 규칙 {id}이(가) 없습니다",
+    "bad_import": "가져올 수 없습니다: {problem}"
+  },
+  "assign": {
+    "result": "{kind} ({role}): {who}, 상한 {ceiling}, 건너뜀: {skipped}",
+    "tiers_way": "tiers 설정대로"
+  },
+  "lookup": {
+    "ambiguous": "해당할 수 있는 run이 둘 이상입니다: {runs}. 아무것도 하지 않았습니다.",
+    "already_open": "{project}에 열린 run이 있습니다: {runs}. 새로 만들지 않았습니다."
+  },
+  "restore": {
+    "nothing_damaged": "이 run의 상태 파일은 모두 정상입니다.",
+    "restore_report": "손상: {files}. 아직 아무것도 바꾸지 않았습니다.",
+    "restored": "사본에서 복구: {files}. 손상된 파일은 옆에 남겨 두었습니다.",
+    "no_copy": "손상됐고 쓸 수 있는 사본이 없습니다: {files}."
+  },
+  "lock": {
+    "taken": "{name}: {until}까지 내가 사용합니다.",
+    "released": "{name}: 반납했습니다.",
+    "was_free": "{name}: 잡고 있는 곳이 없었습니다.",
+    "row": "{name}: {run}, {agent}, {until}까지",
+    "stale_mark": "기한 지남",
+    "none": "이 컴퓨터에 잡힌 lock이 없습니다."
+  },
+  "stop": {
+    "done": "정지 확인: {count}. 아직 실행 중: {running}. 확인 불가: {unknown}.",
+    "resumed": "정지 표시를 내렸습니다.",
+    "bad_target": "이 run에 정지할 그런 작업이나 에이전트가 없습니다."
+  },
+  "review": {
+    "returned": "{task_id} 작업을 지적 {count}건과 함께 돌려보냈습니다 ({rounds}회차).",
+    "approved": "{task_id} 설계를 승인했습니다.",
+    "designed": "{task_id} 설계를 냈고, 리드의 승인을 기다립니다.",
+    "extended": "{task_id} 작업의 시간 한도를 {minutes}분으로 늘렸습니다.",
+    "split": "{task_id} 작업을 나눴습니다: {parts}.",
+    "stale": "이 작업을 처음 맡기 전에 만들어진 파일입니다(이번 결과가 아닐 수 있음): {files}"
+  },
+  "accounts": {
+    "set": "이 run은 다음 계정만 씁니다: {accounts}.",
+    "none": "이 run에는 별도의 계정 제한이 없습니다."
+  },
+  "flow": {
+    "step_started": "{task_id}({step})를 작업 {job}(으)로 실행합니다."
   }
 }

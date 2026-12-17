@@ -155,6 +155,8 @@ VERSION-CONTROL 워크플로우
 
 > VERSION-CONTROL은 PR을 생성하지 않습니다. 릴리스 머지로 인한 push(version.yml 변경 포함)는 감지해 건너뛰고, 그 외 main 직접 푸시에만 patch +1로 동작하는 안전망입니다.
 
+**안전망 태그 끄기(`safety_net_tag`).** `GITHUB_TOKEN`으로 push한 태그는 다른 워크플로를 시작하지 못하므로, 릴리스 PR 뒤에 릴리스 파일을 만드는 레포에서는 안전망 태그가 파일 없는 버전이 됩니다. `version.yml`에 `metadata.template.options.safety_net_tag: false`를 두면 버전만 올리고 커밋하며 태그는 만들지 않습니다. 키가 없거나 `true`면 지금처럼 태그를 만듭니다(기본값). 이미 있는 태그는 지우지 않습니다.
+
 ---
 
 ## 브랜치의 세 가지 뜻

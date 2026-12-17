@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import platform
 import re
 import subprocess
@@ -26,7 +27,8 @@ def collect_context(command: str | None, cwd: Path | None = None) -> dict:
     cwd = cwd or Path.cwd()
     is_folder_present = cwd.is_dir()
     cli_path = find_cli_path(command or "")
-    installed_versions = {name: newest_installed_version(name) for name in PLUGIN_NAMES}
+    harness = running_harness()
+    installed_versions = {name: newest_installed_version(name, harness) for name in PLUGIN_NAMES}
     facts = {
         "os": f"{platform.system()} {platform.release()} ({platform.machine()})",
         "os_version": platform.mac_ver()[0] or platform.version(),
@@ -38,9 +40,18 @@ def collect_context(command: str | None, cwd: Path | None = None) -> dict:
         "cli_path": str(cli_path) if cli_path else None,
         "cli_plugin_version": cli_version(cli_path, installed_versions) if cli_path else None,
         "installed_versions": installed_versions,
-        "claude_code_version": _run(["claude", "--version"]),
+        "harness": harness,
+        "harness_version": _run([harness, "--version"]),
     }
     return json.loads(redact_text(json.dumps(facts, ensure_ascii=False))[0])
+
+
+def running_harness() -> str:
+    """omp and pi both set PI_SESSION_FILE; its folder tells them apart. Otherwise codex by env, else claude"""
+    session_file = os.environ.get(transcript.PI_SESSION_FILE_ENV) or os.environ.get("PI_CODING_AGENT_DIR") or ""
+    if session_file:
+        return "omp" if ".omp" in session_file else "pi"
+    return "codex" if os.environ.get("CODEX_THREAD_ID") else "claude"
 
 
 def find_cli_path(command: str) -> Path | None:
@@ -73,13 +84,17 @@ def plugin_version_near(path: Path) -> str | None:
     return None
 
 
-def newest_installed_version(plugin_name: str) -> str | None:
-    """Highest version among <config dir>/plugins/cache/*/<name>/<version>/"""
-    versions = []
-    for base in transcript.config_dirs():
-        for folder in (base / "plugins" / "cache").glob(f"*/{plugin_name}/*"):
-            if folder.is_dir() and re.fullmatch(r"\d+(\.\d+)*", folder.name):
-                versions.append(folder.name)
+def newest_installed_version(plugin_name: str, harness: str = "claude") -> str | None:
+    """Highest version in the running harness's plugin cache.
+    claude: <config dir>/plugins/cache/*/<name>/<version>/ · omp: ~/.omp/plugins/cache/plugins/<market>___<name>___<version>/"""
+    if harness == "omp":
+        folders = [(folder, folder.name.rsplit("___", 1)[-1])
+                   for folder in (Path.home() / ".omp/plugins/cache/plugins").glob(f"*___{plugin_name}___*")]
+    else:
+        folders = [(folder, folder.name) for base in transcript.config_dirs()
+                   for folder in (base / "plugins" / "cache").glob(f"*/{plugin_name}/*")]
+    versions = [version for folder, version in folders
+                if folder.is_dir() and re.fullmatch(r"\d+(\.\d+)*", version)]
     return max(versions, key=lambda version: tuple(int(part) for part in version.split("."))) if versions else None
 
 

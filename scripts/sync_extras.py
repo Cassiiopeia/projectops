@@ -19,6 +19,7 @@ COPIES = [
     ("scripts/common/credentials.py", "skills/pro-brain/scripts/brain/credentials.py"),  # credential store accessor (team brain token)
     ("scripts/common/credentials.py", "skills/pro-gbrain/scripts/gbrain_ops/credentials.py"),  # provisioner admin key by credential name
     # projectops home layout (config / work / log / OS temp): every extras package that touches the home
+    ("scripts/common/reclaim.py", "skills/pro-orchestra/scripts/orchestra/reclaim.py"),
     ("scripts/common/projectops_paths.py", "hooks/projectops_paths.py"),
     ("scripts/common/projectops_paths.py", "skills/pro-skill-bug/scripts/bug/projectops_paths.py"),
     ("scripts/common/projectops_paths.py", "skills/pro-remote-link/scripts/tunnel/projectops_paths.py"),
@@ -35,8 +36,6 @@ COPIES = [
     ("scripts/common/json_arguments.py", "skills/pro-orchestra/scripts/orchestra/json_arguments.py"),
     ("scripts/common/json_arguments.py", "skills/pro-disk-cleanup/scripts/disk/json_arguments.py"),
     ("scripts/common/json_arguments.py", "skills/pro-remote-link/scripts/tunnel/json_arguments.py"),
-    ("scripts/common/json_arguments.py", "skills/pro-linkedin/scripts/linkedin_ops/json_arguments.py"),
-    ("scripts/common/projectops_paths.py", "skills/pro-linkedin/scripts/linkedin_ops/projectops_paths.py"),
     # Claude Code profile discovery: original lives in pro-brain, pro-gbrain wires the same profiles
     ("plugins/projectops-extras/skills/pro-brain/scripts/brain/claude_profiles.py",
      "skills/pro-gbrain/scripts/gbrain_ops/claude_profiles.py"),
