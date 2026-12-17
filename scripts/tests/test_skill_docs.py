@@ -318,8 +318,8 @@ def test_orchestra_skill_names_every_command_and_setting():
     documents = skill + "".join(path.read_text(encoding="utf-8") for path in (ORCHESTRA_SKILL / "references").glob("*.md"))
     unnamed = sorted(command for command in commands if not re.search(r"`(?:orchestra_cli\.py )?%s\b" % command, documents))
     assert not unnamed, f"commands the skill never names: {unnamed}"
-    table = skill[skill.index("| Detect runtimes") - 200:]
-    named = set(re.findall(r"^\|[^\n]*?\| `([a-z-]+)", table.split("\n## ")[0], re.MULTILINE))
+    table = (ORCHESTRA_SKILL / "references" / "commands.md").read_text(encoding="utf-8")
+    named = set(re.findall(r"^\|[^\n]*?\| `([a-z-]+)", table, re.MULTILINE))
     assert not named - commands, f"the command table names commands that do not exist: {sorted(named - commands)}"
     config_doc = (ORCHESTRA_SKILL / "references" / "config.md").read_text(encoding="utf-8")
     missing = sorted(key for key in DEFAULTS if not re.search(r"`%s\b" % key, config_doc))
