@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.148.1  
-**Last updated:** 2026-12-17T12:19:34Z  
+**Current version:** 4.149.0  
+**Last updated:** 2026-12-17T12:27:58Z  
+
+---
+
+## [4.149.0] - 2026-12-17
+
+**PR:** #1619  
+
+**New Features**
+- pro-orchestra metrics shows how many turns the lead took while each flow step ran
 
 ---
 
