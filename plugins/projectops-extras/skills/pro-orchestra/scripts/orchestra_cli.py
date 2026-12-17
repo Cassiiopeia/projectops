@@ -29,8 +29,10 @@ BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warn
               "is_downgrade", "term", "package", "stop_call", "note_id", "inbox_id", "files", "stopped", "is_held", "messages", "phase", "counts", "compare_run_id", "is_applied", "written", "answers",
               "project_layer_missing", "recommended_project", "transcript", "closed_at", "is_forced", "worktrees",
               "previous_run_id", "step", "is_done", "calls", "connect", "missing", "machine", "problem",
-              "group", "commit", "state", "is_finished", "is_passed", "missing_platforms", "outcome", "table_markdown")
-BRIEF_ROW_KEYS = ("id", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
+              "group", "commit", "state", "is_finished", "is_passed", "missing_platforms", "outcome", "table_markdown", "jobs", "name")
+# What names a row comes first: a row without its id or name cannot be used
+BRIEF_ROW_KEYS = ("id", "name", "run_id", "project", "alias", "profile_alias", "grant", "os", "is_online", "is_ready", "stands_still",
+                  "run_name", "is_stale", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
                   "key", "value", "source", "time", "reason", "task_id", "question", "action", "task_ids", "status_call", "call",
                   "parent", "to_parent", "resume", "retry_action", "count", "text", "options", "recommended",
                   "machine", "group", "outcome", "check", "results", "state", "where", "code")
