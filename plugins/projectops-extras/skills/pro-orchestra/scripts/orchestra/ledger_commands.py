@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import caller_run, git_source, group_commands, groups, ledger, replies, reply_dispatch, roster, runtimes, seat
+from . import caller_run, git_source, group_commands, groups, issue_proof, ledger, replies, reply_dispatch, roster, runtimes, seat
 from .leases import lease_end_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
@@ -152,6 +152,12 @@ def _next_after_reply(task: dict, reply: dict) -> str:
 
 def cmd_verify(args) -> dict:
     def execute(context: RunContext) -> dict:
+        # Asked outside the ledger lock: the check reads GitHub
+        task = ledger.get_task(context.run, args.task_id)
+        if not isinstance(task, Refusal) and task.get("issue") and task["status"] == ledger.STATUS_REPORTED:
+            refusal = issue_proof.refusal_of(args.task_id, task["issue"])
+            if refusal:
+                return refusal_answer(context, refusal)
         outcome = ledger.verify(context.run, args.task_id)
         _end_idle_agent_lease(context, outcome)
         return _task_answer(context, outcome, "ledger.verified", "orchestra_cli.py status")

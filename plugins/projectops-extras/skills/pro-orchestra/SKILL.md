@@ -266,7 +266,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Renew a lease | `heartbeat tN --agent-id A` |
 | Hand in a result | `report tN --agent-id A --summary-file F [--path P ...]` |
 | Record the final reply of a worker on another machine or in a group | `report tN --reply-file F` |
-| Accept a reported task (lead) | `verify tN` |
+| Accept a reported task (lead) | `verify tN`; a task added with `add --issue <URL\|number>` needs its proof on that issue first |
 | Record a failed attempt and get the retry advice | `fail tN --agent-id A --reason-file F` |
 | Message to another session (returns the call that sends it) | `send --from ROLE --to ROLE --kind order\|report\|question\|answer\|handoff --task tN --text-file F` |
 | Question for the user, their answer, open ones | `decide add --question-file F [--task tN]` / `decide answer dN --text-file F` / `decide list [--all]` |

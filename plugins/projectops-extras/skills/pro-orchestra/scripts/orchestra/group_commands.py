@@ -5,7 +5,7 @@ import argparse
 from pathlib import Path
 from typing import Union
 
-from . import git_source, groups, ledger, machines, project
+from . import git_source, groups, issue_proof, ledger, machines, project
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 from .text_input import text_or_file
@@ -34,6 +34,7 @@ def add_work_options(add: argparse.ArgumentParser) -> None:
                      help="check every machine runs and answers under this name (repeat for several; the command may be empty)")
     add.add_argument("--branch", help="with --machine: the worker may change code and push it to this branch")
     add.add_argument("--order-file", help="file with the full order, when the title is not enough")
+    add.add_argument("--issue", help="GitHub issue of the task (URL, owner/repo#12 or 12): verify then needs the proof on it")
 
 
 def add_tasks(context: RunContext, args) -> Union[ledger.Task, list, Refusal]:
@@ -42,16 +43,21 @@ def add_tasks(context: RunContext, args) -> Union[ledger.Task, list, Refusal]:
     if isinstance(order, Refusal):
         return order
     kinds = context.effective.get("kinds", {})
+    issue = issue_proof.reference_of(args.issue, repo_folder(context)) if args.issue else None
+    if isinstance(issue, Refusal):
+        return issue
     machine_name = None if args.machine == machines.HERE else args.machine
     if not machine_name and not args.on:
         stray = [flag for flag, value in (("--commit", args.commit), ("--check", args.check), ("--branch", args.branch)) if value]
         if stray:
             return Refusal("needs_machine", {"flags": stray})
         return ledger.add(context.run, args.title, args.kind, args.scope or [], args.depends_on or [], valid_kinds=kinds,
-                          work={"order": order} if order else None)
+                          work={key: value for key, value in (("order", order), ("issue", issue)) if value})
     work = _work_of(context, args, order)
     if isinstance(work, Refusal):
         return work
+    if issue:
+        work["issue"] = issue
     if args.on:
         return _add_group(context, args, work, kinds)
     if machines.find(machine_name) is None:

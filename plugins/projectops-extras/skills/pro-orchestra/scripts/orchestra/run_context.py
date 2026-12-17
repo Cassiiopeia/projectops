@@ -15,6 +15,9 @@ from .refusal import Refusal
 
 # Next step to offer for each refusal code
 REFUSAL_NEXT_STEPS = {
+    "bad_issue": "orchestra_cli.py add ... --issue <URL or owner/repo#number>",
+    "proof_missing": "post the result with its proof on the issue (a Result comment repeating the Done when lines), then verify again",
+    "proof_unreadable": "check that the pro-github skill works (projectops_cli.py github issue-proof), then verify again",
     "not_lead": "orchestra_cli.py lead take (only the lead gives this command; --force when the lead is gone and asked for no "
                 "successor). A lead whose session has no id of its own passes --term with the number lead take printed",
     "not_lead_anymore": "stop acting as lead; only when the user asks you to lead again: orchestra_cli.py lead take --force",
