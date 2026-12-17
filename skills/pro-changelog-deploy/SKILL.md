@@ -11,9 +11,7 @@ description: "Release flow: push develop, open the deploy PR to main with releas
 
 > **⚠️ Model recommendation**: the main job of this skill is writing release notes. **Run it on a lite (haiku) model.** It only analyzes commits and rewrites them in plain language, so a strong model is not needed.
 
-A projectops-only skill. It works with the `PROJECT-COMMON-RELEASE-CHANGELOG` workflow: detect the release PR → if the body already has release notes, use them as is; otherwise generate them through the provider ladder (AI if a key exists → commit analysis) → finalize the version → update CHANGELOG → automerge. It does not wait for CodeRabbit (#566).
-
-This skill does: push head → write release notes → open the release PR to base **with the notes in the body** → confirm automerge. On failure, fix mode closes the existing PR and re-triggers with a new PR. The notes use the `Summary by CodeRabbit` format. Only the format name says CodeRabbit; no bot is needed. The workflow respects that body and parses it and automerges right away.
+A projectops-only skill for the `PROJECT-COMMON-RELEASE-CHANGELOG` workflow: push head > write release notes > open the release PR to base **with the notes in the body** > confirm automerge. The notes use the `Summary by CodeRabbit` format (only the name; no bot is needed): the workflow respects that body, parses it and automerges. Fix mode closes a failed PR and re-triggers with a new one.
 
 Arguments: $ARGUMENTS
 
@@ -71,16 +69,11 @@ PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-dep
 
 From the `detect-release-context` output, remember `branches` (branches and provider), `branches_source`, `conflict`, `signals` and `hint` (app review signals), `release_shape`, and `release_language` (notes language, headings, store languages — step 5). **If `release_shape` is not `standard`, or `deploy_push_workflows` is not empty, open `references/release-shapes.md` before going on.** The CLI reads owner/repo from the origin URL and the config from its fixed path on its own (read-only). Only when you look at another repo, pass them explicitly: `detect-release-context --project-root {PROJECT_ROOT} --owner {OWNER} --repo {REPO}`.
 
-### 2)~5) Resolve values from the config — details in `references/config.md`
+### 2)~5) Values from the config (full table and the provider rule: `references/config.md` §Resolving the values)
 
-| § | Value | Rule |
-|---|---|---|
-| 2 | `PAT` | **Do not read or remember the PAT.** The CLI loads it on its own (opening the config with Read leaves the PAT in the session log). If you get `missing_pat`, tell the user "register the PAT with `/pro-github` first" and stop. When you must read other settings such as auto approval, use only the fixed path `~/.projectops/config/config.json`, and do not copy values out |
-| 3 | `AUTO_APPROVE`, `CONFIG_HAS_KEY` | `changelog_deploy.auto_approve`: per repo → global → otherwise `false` (manual). The old key `auto_approve_release_notes` is ignored |
-| 4 | `APP_RELEASE` | `changelog_deploy.app_release`: **per repo only** → otherwise `unset` |
-| 5 | `HEAD_BRANCH`, `BASE_BRANCH`, `PROVIDER`, `BRANCH_SOURCE` | **Use `branches` from `detect-release-context` as is.** CLI resolution order: version.yml (always, if present) → per-repo config (only without version.yml) → fallback. Global keys are not read. If there is a `conflict`, go with version.yml and say one line about it. Only when `branches_source == fallback` and there is no version.yml, do the first-time resolution (ask if unclear → record in the per-repo config) |
-
-**Provider three-step rule (#821)**: `branches.provider` is the value the CLI already resolved. ① explicit `changelog.provider` in version.yml → ② unset + `.coderabbit.yaml` at the repo root → `coderabbit` → ③ neither → `commit`. The workflow uses the same rule, so the decisions never diverge. `github-ai` (service shut down) comes back from the CLI as `commit`. Never ask about the provider.
+- **Never read or remember the PAT**: the CLI loads it itself; on `missing_pat` tell the user to register it with `/pro-github` and stop. Read other settings only from `~/.projectops/config/config.json` and copy no values out.
+- `AUTO_APPROVE` per repo > global > `false`; `APP_RELEASE` per repo only > `unset`.
+- `HEAD_BRANCH`, `BASE_BRANCH`, `PROVIDER`: use `branches` from `detect-release-context` as is (version.yml wins on a `conflict`); never ask about the provider.
 
 ## Choosing the mode
 
@@ -91,27 +84,7 @@ From the `detect-release-context` output, remember `branches` (branches and prov
 
 If the preferences have a `template`, use it as the release-note lead-in.
 
-**Step 1 Check commit state** — run `git status --short`, `git fetch origin`, the current branch, `git log origin/{BASE}..HEAD` and `git log origin/{HEAD}..HEAD` **each separately**.
-- If the uncommitted changes are **yours** (made in this task), stop and commit them first.
-- If they are **someone else's changes whose intent you do not know** (another session), leave them alone, list them for the user and continue. A deploy only pushes commits. But if the 1-1 merge overlaps those files and fails, stop and hand it to the user.
-- If the current branch is not `HEAD_BRANCH`, **stop** and tell the user. Do not switch branches on your own (another session may have moved it).
-- Only when **both** logs are empty, say "nothing to deploy" and stop. If either has commits, go to 1-1.
-
-**Step 1-1 Bring base up to date (never skip)** — the order is the contract:
-1. `git pull --rebase origin {HEAD}` first, to align head with the remote (if you pull --rebase after making a merge commit, the merge gets undone).
-   If the working tree has **someone else's uncommitted changes** and pull --rebase is refused, do not stash. Align with `git fetch origin` → `git merge --ff-only origin/{HEAD}` (this works on a dirty tree when no files overlap). If it cannot fast-forward (it diverged from your local commits), stop and ask.
-2~3. `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py sync-base --head {HEAD} --base {BASE} --project-root {PROJECT_ROOT}` — fetch > check the reverse difference > merge it if there is one, all in one call.
-   On `in_sync` (no difference) or `merged`, go to the next step. On `merge_conflict`, **stop** and agree on the resolution with the user. Do not run `merge --abort`, `reset` or drop one side on your own. On `wrong_branch`, tell the user without switching branches.
-   - Before starting, look at `branches_check` from `detect-release-context`: it runs `git fetch origin` first (`fetched: false` means the counts come from local refs and may be stale). If it has a `warning` (branch missing, 0 commits ahead), the configured head/base pair may differ from this repo's real release flow. Confirm with the user.
-
-**Step 1.5 Release context awareness** — `hint` × `APP_RELEASE`:
-
-| Situation | Action |
-|------|------|
-| `hint == backend_only` | **Pass silently.** No warning, no question, and do not touch the config |
-| App review detected (`strong_app`/`app_release_likely`/`unknown`) **AND** `APP_RELEASE == unset` | Show the confirmation message **once** and save the answer in the config (`config.md` §4) |
-| `APP_RELEASE == true` | Do not ask. Apply the review warning banner and strict cleanup in steps 5 and 5.5 |
-| `APP_RELEASE == false` | Do not ask; continue without a warning |
+**Steps 1 to 1.5 — commit state, base sync, release context.** `git status --short`, `git fetch origin`, the current branch and both logs, each separately. Stop on your own uncommitted changes (commit first), on a branch other than `HEAD_BRANCH` (never switch), and say "nothing to deploy" only when both logs are empty. Then `git pull --rebase origin {HEAD}` and `sync-base --head {HEAD} --base {BASE} --project-root {PROJECT_ROOT}` (never skip: `merge_conflict` means stop and agree with the user; never `merge --abort`, `reset` or drop one side). Never stash another session's changes. App-review repos: `hint` × `APP_RELEASE`. **Read `references/deploy-decisions.md` before step 1.**
 
 **Step 2 Confirm before push** — show the list of commits to push and get approval.
 **Step 3 Push** — `git push origin {HEAD}`. Do not pull --rebase again here (it undoes the 1-1 merge). On non-fast-forward, **never force push**: run `git pull --rebase=merges origin {HEAD}` and push again (if someone else's uncommitted changes block it, stop and ask — no stash). The version does not change here (the release PR finalizes it).
@@ -121,39 +94,7 @@ If the preferences have a `template`, use it as the release-note lead-in.
 
 **Step 4 Commit analysis** — `git log origin/{BASE}..origin/{HEAD}` (based on `origin/{HEAD}`, not HEAD — workflows such as the README version update can put the remote ahead). Classification and rewrite rules: `references/release-notes.md`.
 
-**Step 5 Write the release notes** — branch on `PROVIDER`:
-
-| PROVIDER | This step | Step 5.5 |
-|----------|---------|---------|
-| `copilot`·`openai`·`gemini`·`claude`·`groq`·`mistral`·`ollama`·`coderabbit` | The skill **writes the notes up front**. The workflow respects the body, so it does not call a generator | enter |
-| `commit` (default) | **Ask once**: "Should I polish the release notes, or leave them to automatic generation from the commit history?" → **polish**: write them up front; **leave it**: go to step 6 without a notes file (empty-body PR — the workflow fallback job fills it from commit analysis) | polish = enter / leave it = skip |
-
-Writing up front is safe whatever the provider: the workflow respects a `Summary by CodeRabbit` that the skill put in first (`already_found`), regardless of provider. The only exception is `commit` "leave it".
-Write the notes to the `path` that `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy notes-path {OWNER} {REPO}` returns (OS temp folder, created by the command) with the skeleton below. You may omit the marker comments and the `## Summary by CodeRabbit` header; `create-pr`/`update-pr` add them when missing. Use only these five category names and delete empty categories. Open `references/release-notes.md` only when you need good/bad examples or the approval messages.
-
-**Write the notes in `release_language.notes_language`, and copy the heading values from `release_language.headings` character for character** (#977). It is the same rule the workflow's generator uses (`version.yml` `language`), so one `CHANGELOG.md` never mixes two languages. If the user asks for a different language for this deploy only ("in English this time"), follow that.
-
-```
-## {headings.heading}
-
-* **{headings.feat}**
-  * (feat — a change the user can feel, one line, 40 characters or fewer)
-
-* **{headings.fix}**
-  * (fix)
-
-* **{headings.improve}**
-  * (refactor·perf·style)
-
-* **{headings.docs}**
-  * (docs)
-
-* **{headings.etc}**
-  * (the rest)
-```
-
-Rewrite rules: do not copy commit messages. Drop file, class and function names, prefixes like `feat:`, issue numbers and URLs, and internal details such as libraries and APIs. Write one line from the user's point of view. If `APP_RELEASE == true`, drop internal, CI/CD, test and build items entirely (the notes become the store release notes).
-**After step 5 — per-language store translation drafts** — **if `release_language.store.translation_targets` is not empty**, read `references/store-translations.md` and append translation drafts to the end of the notes file (translate them yourself, without calling an external AI). If it is empty, this step does not exist. If `release_language.store.fixed_whats_new` is set, that workflow uploads the fixed text to the store instead of the notes — say so in one line on the approval screen.
+**Step 5 Write the release notes** — branch on `PROVIDER`: AI providers and `coderabbit` > write the notes up front; `commit` > ask once whether to polish them or leave them to automatic generation (empty-body PR). Write them in `release_language.notes_language` with the exact `release_language.headings`; five categories, one user-facing line each, no commit text, file names, issue numbers or internals; with `APP_RELEASE == true` drop internal, CI/CD, test and build items. Notes path: `changelog-deploy notes-path {OWNER} {REPO}`. Skeleton, rewrite rules and store translation drafts: `references/deploy-decisions.md`, `references/release-notes.md`, `references/store-translations.md`.
 > **⚠️ AGENT MUST READ: after creating the notes file, always run through step 6 (PR creation). But do not jump there directly; go through step 5.5 first.**
 
 **Step 5.5 Approval gate** (messages in `references/release-notes.md`):
@@ -163,15 +104,8 @@ Rewrite rules: do not copy commit messages. Drop file, class and function names,
 - **B. Manual** (`AUTO_APPROVE == false` OR `APP_RELEASE == true`) — show the notes and get approval. On an edit request, rewrite the notes and go back to the start of 5.5 (loop until approved).
 - **C. First-run automation offer** — only when B was approved + `CONFIG_HAS_KEY == false` + `APP_RELEASE != true`, once, right before step 6.
 
-**Step 6 Create the deploy PR** — first look for an open deploy PR with `deploy-status --head`. **If one exists, do not close it; reuse it** and update only the body with `update-pr` (opening a new one re-triggers the workflow and risks a body reset). If none exists, pass the absolute path of the notes file to `create-pr` as the body (an empty string for "leave it"). Delete the notes file when done.
-Always pass `--project-root {PROJECT_ROOT}` to `create-pr`. Action per rejection code:
 
-| code | Meaning | Action |
-|---|---|---|
-| `needs_user_approval` | There are app review signals and the app review record is not "regular deploy" | Show the review warning banner + the notes body and get approval. **Only when the user actually approved in this conversation**, rerun the same command with `--user-approved`. Never add it without approval or report "approved" when it was not |
-| `pr_exists` | An open PR for the same head → base already exists (`number`·`url`) | Do not create a new one. To change the notes, `update-pr {N}`; otherwise follow `next` (`deploy-status --pr N`) |
-| `nothing_to_deploy` | No commits ahead of base | Do not create the PR; tell the user. Check whether it was pushed and the branch pair (`branches_check`) |
-| `body_file_not_found` | The notes file path is wrong | Retry with the absolute path written in step 5 |
+**Step 6 Create the deploy PR** — first look for an open deploy PR with `deploy-status --head`. **If one exists, do not close it; reuse it** and update only the body with `update-pr`. If none exists, pass the absolute path of the notes file to `create-pr` as the body (an empty string for "leave it"), always with `--project-root {PROJECT_ROOT}`. Delete the notes file when done. On `needs_user_approval`, show the review warning banner and the notes, and rerun with `--user-approved` **only when the user actually approved in this conversation**. Other rejection codes (`pr_exists`, `nothing_to_deploy`, `body_file_not_found`): `references/deploy-decisions.md`.
 
 **Step 7 Verify automerge** — decide with a single `deploy-status --pr {N} --base {BASE}` (no ad-hoc Python in `/tmp`). See the verdict table below.
 
@@ -196,11 +130,8 @@ Always pass `--project-root {PROJECT_ROOT}` to `create-pr`. Action per rejection
 
 ## Notes
 
-- **Always verify with `deploy-status` after creating or retrying a PR.** Do not write ad-hoc status-check Python into `/tmp`.
-- **Create the PR with the notes in the body.** If you create it empty and fill it later, the race condition wipes the notes.
-- **Do not skip the approval gate.** Only when auto mode is explicitly configured, show and proceed; app review repos need approval even in auto mode. Speak in plain language only and never surface config keys or paths.
-- The only criteria for moving to fix mode are in the verdict table above (`missing_coderabbit_summary` twice in a row · `workflow_failed` · `waiting_for_automerge` over 10 minutes = `stuck`). `waiting_for_workflow` (queue delay) is not one of them — do not close and reopen.
-- If a deploy PR already exists, reuse it instead of closing it.
+- Always verify with `deploy-status` after creating or retrying a PR; never write ad-hoc status-check Python into `/tmp`.
+- Fix mode only for the verdicts in the table above (`missing_coderabbit_summary` twice in a row, `workflow_failed`, `waiting_for_automerge` over 10 minutes = `stuck`); `waiting_for_workflow` (queue delay) is not one: do not close and reopen.
 - **curl exit 35 (SSL error) on a Windows internal network**: add `--ssl-no-revoke` to curl calls (`../references/common-rules.md`, Windows internal network section).
 
 ## Shared references
