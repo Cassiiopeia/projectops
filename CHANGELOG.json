@@ -1,14 +1,36 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T09:51:50Z",
-    "currentVersion": "4.145.1",
+    "lastUpdated": "2026-12-17T10:18:06Z",
+    "currentVersion": "4.145.2",
     "projectType": "basic",
-    "totalReleases": 494,
+    "totalReleases": 495,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.145.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1596,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The orchestra lead warning shows the real agent id and command\n  * The worker route reason no longer names a sub-agent when a separate session starts\n  * A failed app recording no longer suggests a desktop permission fix\n  * Setup no longer fails on a checkout that holds a tool socket file",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The orchestra lead warning shows the real agent id and command",
+            "The worker route reason no longer names a sub-agent when a separate session starts",
+            "A failed app recording no longer suggests a desktop permission fix",
+            "Setup no longer fails on a checkout that holds a tool socket file"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.145.1",
       "project_type": "basic",

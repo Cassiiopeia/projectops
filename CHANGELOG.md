@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.145.1  
-**Last updated:** 2026-12-17T09:51:50Z  
+**Current version:** 4.145.2  
+**Last updated:** 2026-12-17T10:18:06Z  
+
+---
+
+## [4.145.2] - 2026-12-17
+
+**PR:** #1596  
+
+**Bug fixes**
+- The orchestra lead warning shows the real agent id and command
+- The worker route reason no longer names a sub-agent when a separate session starts
+- A failed app recording no longer suggests a desktop permission fix
+- Setup no longer fails on a checkout that holds a tool socket file
 
 ---
 
