@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.145.0  
-**Last updated:** 2026-12-17T09:30:53Z  
+**Current version:** 4.145.1  
+**Last updated:** 2026-12-17T09:51:50Z  
+
+---
+
+## [4.145.1] - 2026-12-17
+
+**PR:** #1594  
+
+**Bug fixes**
+- A run can be limited to chosen accounts, and no step moves to another one
+- The ledger records the account a worker really runs on
+- A worker message to the lead no longer wakes the worker again and again
+- Split parts, design-first notes and time limit notices behave as expected
 
 ---
 

@@ -1,14 +1,36 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T09:30:53Z",
-    "currentVersion": "4.145.0",
+    "lastUpdated": "2026-12-17T09:51:50Z",
+    "currentVersion": "4.145.1",
     "projectType": "basic",
-    "totalReleases": 493,
+    "totalReleases": 494,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.145.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1594,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A run can be limited to chosen accounts, and no step moves to another one\n  * The ledger records the account a worker really runs on\n  * A worker message to the lead no longer wakes the worker again and again\n  * Split parts, design-first notes and time limit notices behave as expected",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A run can be limited to chosen accounts, and no step moves to another one",
+            "The ledger records the account a worker really runs on",
+            "A worker message to the lead no longer wakes the worker again and again",
+            "Split parts, design-first notes and time limit notices behave as expected"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.145.0",
       "project_type": "basic",
