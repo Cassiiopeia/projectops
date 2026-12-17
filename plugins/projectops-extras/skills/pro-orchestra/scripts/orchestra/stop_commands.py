@@ -78,7 +78,7 @@ def _scope(run: Path, args) -> tuple:
     lead_ids = {entry.get("agent_id") for role, entry in listing["roles"].items() if role == LEAD_ROLE_NAME}
     agents = listing["agents"]
     if args.is_whole_run:
-        task_ids = [task["id"] for task in tasks if task.get("status") in ledger.ACTIVE_STATUSES]
+        task_ids = [task["id"] for task in tasks if task.get("status") in ledger.HELD_STATUSES]
         first = [agent_id for agent_id in agents if agent_id not in lead_ids]
     elif args.task_id:
         task = next((task for task in tasks if task["id"] == args.task_id), None)

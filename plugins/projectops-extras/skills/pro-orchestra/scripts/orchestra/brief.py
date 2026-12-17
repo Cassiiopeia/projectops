@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from . import runtimes, style
+from . import points, runtimes, style
 from .config import Effective
 from .projectops_paths import bin_dir
 from .shell_words import quoted
@@ -104,6 +104,9 @@ def build(task: dict, effective: Effective, run_id: str, role: str, placement: W
           project_key: str = "") -> str:
     """Preamble > blank line > the order (title, kind, scope, dependencies, earlier attempts) > skill hints > work style"""
     sections = ["\n".join(preamble_lines(task, effective, run_id, role, placement)), "\n".join(_order_lines(task))]
+    rules = _review_lines(task, effective.style)
+    if rules:
+        sections.append("\n".join(rules))
     skills = _skill_lines(task["kind"])
     if skills:
         sections.append("\n".join(skills))
@@ -233,6 +236,24 @@ def _resume_lines(resume) -> list:
         return []
     return ["Continue from the earlier worker, do not start over: "
             + ", ".join(f"{key} {one_line(value)}" for key, value in kept.items()) + "."]
+
+
+def _review_lines(task: dict, work_style) -> list:
+    """What the lead's decisions on this task mean for the worker"""
+    lines = []
+    if task.get("design", {}).get("approved_at"):
+        lines += ["Approved design:", *[f"- {one_line(line)}" for line in task["design"]["lines"]]]
+    elif task["kind"] in [*work_style.design_first, *work_style.shared_design_first]:
+        lines.append("Design first: before changing anything run ORCH report with --design-file <file> (at most 20 lines), "
+                     "then wait until the lead approves it or sends points.")
+    waiting = points.open_points(task)
+    if waiting:
+        lines.append("Points the lead has not accepted yet (answer the unanswered ones with --answers-file, "
+                     "'1: done' or '1: not done - why'):")
+        lines += [f"- {point['n']}: {one_line(point['text'])} ({one_line(point.get('answer') or 'unanswered')})" for point in waiting]
+    if task.get("minutes"):
+        lines.append(f"Time limit: {task['minutes']:g} minutes. Past it the lead decides whether you go on.")
+    return lines
 
 
 def _skill_lines(kind: str) -> list:

@@ -73,7 +73,7 @@ def _note_rows(rows) -> list:
 def _worker_lines(run: Path, tasks: list, worker_states: dict) -> list:
     lines = []
     for task in tasks:
-        if task.get("status") not in ledger.ACTIVE_STATUSES:
+        if task.get("status") not in ledger.HELD_STATUSES:
             continue
         entry = roster.agent_by_id(run, task.get("agent_id")) if task.get("agent_id") else None
         runtime = (entry.runtime if entry else None) or task.get("runtime") or "?"
@@ -93,6 +93,7 @@ def _message_lines(run: Path) -> list:
 def _next_steps(run: Path, tasks: list) -> list:
     """Judge what was reported, decide on what failed or stopped, then start what is ready"""
     steps = [f"- verify or fail {task['id']} (reported)" for task in tasks if task.get("status") == ledger.STATUS_REPORTED]
+    steps += [f"- approve or return {task['id']} (design waits)" for task in tasks if task.get("status") == ledger.STATUS_DESIGNED]
     steps += [f"- retry or drop {task['id']} ({task.get('status')})" for task in tasks
               if task.get("status") in (ledger.STATUS_FAILED, ledger.STATUS_INTERRUPTED)]
     steps += [f"- dispatch {task['id']} (ready)" for task in ledger.ready_tasks(run)]

@@ -147,6 +147,21 @@
     }
   },
   "refusal": {
+    "bad_points": "The points file has no usable numbered lines.",
+    "not_returnable": "Task {task_id} is {status}: nothing to send back.",
+    "return_unsupported": "Task {task_id} runs on another machine and cannot be sent back.",
+    "stop_and_decide": "Task {task_id} already came back {rounds} times. Decide how to go on.",
+    "answers_required": "Task {task_id}: points {unanswered} have no answer.",
+    "design_first": "Task {task_id}: the design has to be approved first.",
+    "bad_design": "A design is 1 to {max_lines} lines; this one has {lines}.",
+    "not_designed": "Task {task_id} has no design waiting ({status}).",
+    "no_time_limit": "Task {task_id} has no time limit.",
+    "bad_minutes": "That number of minutes is not usable.",
+    "bad_split": "The parts file is not usable: {line}",
+    "not_splittable": "Task {task_id} is {status} and cannot be split.",
+    "missing_files": "Task {task_id}: reported files are missing: {files}",
+    "identical_files": "Task {task_id}: these pictures are the same file: {files}",
+    "seen_required": "Task {task_id}: look at the files first: {files}",
     "lead_alive": "{lead} still leads (since {since}, last seen {seen_at}). Forcing it out needs --reason.",
     "sensitive_text": "This text looks like it holds a {kind}; it is not kept.",
     "text_too_long": "Longer than {max_characters} characters.",
@@ -373,5 +388,13 @@
     "done": "Stopped: {count}. Still running: {running}. Not verifiable: {unknown}.",
     "resumed": "The stop flag is down.",
     "bad_target": "No such task or agent to stop in this run."
+  },
+  "review": {
+    "returned": "Task {task_id} sent back with {count} point(s), round {rounds}.",
+    "approved": "Design of {task_id} approved.",
+    "designed": "Design of {task_id} handed in; it waits for the lead.",
+    "extended": "Task {task_id} may now run {minutes} minutes.",
+    "split": "Task {task_id} split into: {parts}.",
+    "stale": "Older than the first claim of this task, so maybe not from it: {files}"
   }
 }

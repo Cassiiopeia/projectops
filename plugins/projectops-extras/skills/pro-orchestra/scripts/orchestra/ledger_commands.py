@@ -6,7 +6,8 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import caller_run, git_source, group_commands, groups, issue_proof, ledger, replies, reply_dispatch, roster, runtimes, seat
+from . import (caller_run, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review,
+               roster, runtimes, seat, verify_proof, watcher)
 from .leases import lease_end_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
@@ -83,6 +84,7 @@ def cmd_heartbeat(args) -> dict:
         if not isinstance(outcome, ledger.Refusal) and outcome.get("agent_id"):
             # The agent's own roster lease (agent register) lives as long as its task lease
             roster.refresh_agent_lease(context.run, outcome["agent_id"], lease_end_text(lease_minutes))
+        _say_over_limit(context, outcome)
         return _task_answer(context, outcome, "ledger.heartbeat",
                             "orchestra_cli.py report {task_id} --summary-file <file> --agent-id <id> when done")
 
@@ -93,15 +95,40 @@ def cmd_report(args) -> dict:
     def execute(context: RunContext) -> dict:
         if args.reply_file:
             return _report_reply(context, args)
-        summary = text_or_file(args.summary, args.summary_file)
+        summary = None if args.design_file else text_or_file(args.summary, args.summary_file)
         if isinstance(summary, Refusal):
             return refusal_answer(context, summary)
-        outcome = ledger.report(context.run, args.task_id, summary, args.path or [], _caller_agent_id(args, context))
+        answers = text_or_file(None, args.answers_file)
+        if isinstance(answers, Refusal):
+            return refusal_answer(context, answers)
+        if args.design_file:
+            return _report_design(context, args, summary, answers)
+        style = context.effective.style
+        task = ledger.get_task(context.run, args.task_id)
+        is_design_required = not isinstance(task, Refusal) and task["kind"] in [*style.design_first, *style.shared_design_first]
+        paths = args.path or []
+        _say_over_limit(context, task)
+        outcome = ledger.report(context.run, args.task_id, summary, paths, _caller_agent_id(args, context), answers=answers,
+                                files=proof_files.resolve(paths), is_design_required=is_design_required)
         _end_idle_agent_lease(context, outcome)
         return _task_answer(context, outcome, "ledger.reported",
                             "lead: review it, then orchestra_cli.py verify {task_id} (or fail {task_id} --reason <text>)")
 
     return in_run(args, execute)
+
+
+def _report_design(context: RunContext, args, summary, answers) -> dict:
+    text = text_or_file(None, args.design_file)
+    outcome = text if isinstance(text, Refusal) else review.hand_in_design(
+        context.run, args.task_id, text, _caller_agent_id(args, context), answers)
+    _end_idle_agent_lease(context, outcome)
+    return _task_answer(context, outcome, "review.designed",
+                        "wait: the lead runs orchestra_cli.py approve {task_id} (or return {task_id} --points-file <file>)")
+
+
+def _say_over_limit(context: RunContext, outcome) -> None:
+    if not isinstance(outcome, Refusal):
+        watcher.say_over_limit(context.run, outcome)
 
 
 def _report_reply(context: RunContext, args) -> dict:
@@ -158,9 +185,18 @@ def cmd_verify(args) -> dict:
             refusal = issue_proof.refusal_of(args.task_id, task["issue"])
             if refusal:
                 return refusal_answer(context, refusal)
-        outcome = ledger.verify(context.run, args.task_id)
+        proof, warnings = None, []
+        if not isinstance(task, Refusal) and task["status"] == ledger.STATUS_REPORTED:
+            checked = verify_proof.check(context, task, args.seen, args.allow_identical)
+            if isinstance(checked, Refusal):
+                return refusal_answer(context, checked)
+            proof, warnings = checked
+        outcome = ledger.verify(context.run, args.task_id, proof)
         _end_idle_agent_lease(context, outcome)
-        return _task_answer(context, outcome, "ledger.verified", "orchestra_cli.py status")
+        answer = _task_answer(context, outcome, "ledger.verified", "orchestra_cli.py status")
+        if warnings and not isinstance(outcome, Refusal):
+            answer["warnings"] = warnings
+        return answer
 
     return in_run(args, execute)
 
@@ -277,12 +313,16 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     summary_source = report.add_mutually_exclusive_group(required=True)
     summary_source.add_argument("--summary", help="up to 10 lines on what was done (shell characters in it run: prefer --summary-file)")
     summary_source.add_argument("--summary-file", help="file holding the summary text (up to 10 lines)")
+    summary_source.add_argument("--design-file", help="design of at most 20 lines: the task waits for approve")
     summary_source.add_argument("--reply-file", help="file holding the final reply of a worker on another machine or in a group, unchanged")
+    report.add_argument("--answers-file", help="after return: one line per point, '1: done' or '1: not done - why'")
     report.add_argument("--path", action="append", help="file the result is in (repeat for several)")
     report.set_defaults(handler=cmd_report)
 
     verify = commands_parser.add_parser("verify", parents=[common, run_option], help="accept a reported task (lead)")
     verify.add_argument("task_id")
+    verify.add_argument("--seen", help="one line: what you looked at in the reported files")
+    verify.add_argument("--allow-identical", help="why two reported pictures may be the same")
     verify.set_defaults(handler=cmd_verify, lead_only=seat.always)
 
     fail = commands_parser.add_parser("fail", parents=[common, run_option, agent_option],

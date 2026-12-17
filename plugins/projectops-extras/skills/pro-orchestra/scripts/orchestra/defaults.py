@@ -32,7 +32,10 @@ DEFAULTS = {
     # Reported but unreviewed tasks that pause new dispatch
     "review_backlog": 3,
     # The lead reviews a green diff itself up to this many changed lines
-    "review": {"light_max_lines": 150},
+    # ... and a task may come back with points this often before the lead has to decide another way
+    "review": {"light_max_lines": 150, "max_rounds": 3},
+    # Minutes of running time a task of a kind may take before the lead is asked; a kind not listed has no limit
+    "minutes": {},
     # Messages per task and pair without a status change before sends stop
     "loop_guard": {"max_messages_without_status_change": 4},
     # Failures before retrying on another model / before stopping the task

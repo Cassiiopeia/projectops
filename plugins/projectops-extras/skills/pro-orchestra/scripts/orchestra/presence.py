@@ -16,7 +16,7 @@ def ended_workers(run: Path) -> dict:
     states_by_runtime: dict = {}
     found = {}
     for task in ledger.list_tasks(Path(run)):
-        if task.get("status") not in ledger.ACTIVE_STATUSES:
+        if task.get("status") not in ledger.HELD_STATUSES:
             continue
         entry = roster.agent_by_id(run, task["agent_id"]) if task.get("agent_id") else None
         runtime = runtimes.get((entry.runtime if entry else None) or task.get("runtime") or "")

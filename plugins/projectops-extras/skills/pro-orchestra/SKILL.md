@@ -209,6 +209,11 @@ The CLI does not measure diffs: you apply the rule. A small green task (diff und
 tests passing, no config, security, data-migration or workflow files) you check yourself and `verify`. Anything bigger or
 riskier: `add --kind review` and dispatch it, on another model or provider than the implementer when one is allowed.
 
+A weak result goes back instead of being failed: `return tN --points-file F` (lines `1: what to change`; the next report
+answers each), at most `review.max_rounds` times. Reported files: open them, then `verify tN --seen '<what you saw>'`.
+Kinds in `style.workers.design_first` hand in a design first: `approve tN` or `return`. A task over `--minutes` puts one line
+in your inbox: `extend`, `return`, `split tN --tasks-file F` (lines `title | scope`) or `stop`.
+
 ### Failures
 
 `fail` returns `retry_same` (1st failure), `retry_other_model` (2nd) or `stop_and_ask` (3rd). For `retry_other_model`,
@@ -266,7 +271,10 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Renew a lease | `heartbeat tN --agent-id A` |
 | Hand in a result | `report tN --agent-id A --summary-file F [--path P ...]` |
 | Record the final reply of a worker on another machine or in a group | `report tN --reply-file F` |
-| Accept a reported task (lead) | `verify tN`; a task added with `add --issue <URL\|number>` needs its proof on that issue first |
+| Accept a reported task (lead) | `verify tN --seen "one line" [--allow-identical "why"]`; a task added with `add --issue <URL\|number>` needs its proof on that issue first |
+| Send a report or design back, approve a design (lead) | `return tN --points-file F` / `approve tN` |
+| Hand in a design, or a report after `return` (worker) | `report tN --design-file F` / `report tN --summary-file F --answers-file F` |
+| Time limit of a task; more time, or cut it (lead) | `add ... --minutes M` / `extend tN --minutes M` / `split tN --tasks-file F` |
 | Record a failed attempt and get the retry advice | `fail tN --agent-id A --reason-file F` |
 | Message to another session (returns the call that sends it) | `send --from ROLE --to ROLE --kind order\|report\|question\|answer\|handoff --task tN --text-file F` |
 | Question for the user, their answer, open ones | `decide add --question-file F [--task tN]` / `decide answer dN --text-file F` / `decide list [--all]` |

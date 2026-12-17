@@ -18,7 +18,7 @@ WATCHER_FILE_NAME = "watcher.json"
 # Messages listed from the log (newest last)
 RECENT_MESSAGES_SHOWN = 10
 # Tasks in these statuses need nothing more from the lead
-CLOSED_STATUSES = (ledger.STATUS_VERIFIED, ledger.STATUS_CANCELLED)
+CLOSED_STATUSES = (ledger.STATUS_VERIFIED, ledger.STATUS_CANCELLED, ledger.STATUS_SPLIT)
 NONE_TEXT = "None."
 # Longest text of one value (title, question, summary) in the file
 VALUE_MAX_CHARACTERS = 200

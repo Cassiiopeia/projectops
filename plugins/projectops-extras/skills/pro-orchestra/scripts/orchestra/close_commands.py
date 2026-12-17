@@ -61,7 +61,7 @@ def _close_under_ledger_lock(run: Path, tasks: list, is_forced: bool) -> Union[_
     closed_at = store.closed_at_of(run)
     if closed_at:
         return _Closing(closed_at, tasks, is_already_closed=True)
-    open_tasks = [task for task in tasks if task["status"] in ledger.ACTIVE_STATUSES]
+    open_tasks = [task for task in tasks if task["status"] in ledger.HELD_STATUSES]
     if open_tasks and not is_forced:
         return Refusal("open_tasks", {"run_id": run.name, "task_ids": [task["id"] for task in open_tasks]})
     run_file = run / store.RUN_FILE_NAME

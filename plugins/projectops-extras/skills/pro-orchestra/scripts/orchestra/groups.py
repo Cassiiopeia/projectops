@@ -58,7 +58,10 @@ def is_dependency_met(dependency: str, tasks: list) -> bool:
     """A task id: verified. A group: passed, or finished with the :finished suffix"""
     matched = DEPENDENCY_PATTERN.fullmatch(dependency)
     if not matched:
-        return any(task["id"] == dependency and task["status"] == statuses.STATUS_VERIFIED for task in tasks)
+        found = next((task for task in tasks if task["id"] == dependency), None)
+        if found is not None and found["status"] == statuses.STATUS_SPLIT:
+            return all(is_dependency_met(part, tasks) for part in found.get("split_into") or [])
+        return found is not None and found["status"] == statuses.STATUS_VERIFIED
     members = members_of(tasks, matched.group(1))
     return _is_finished(members) if matched.group(2) else _state_of(members) == STATE_PASSED
 

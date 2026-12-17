@@ -10,12 +10,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Collection, Iterator, Optional, Sequence, Union
 
-from . import checkpoints, groups, metrics, roster, store
+from . import points, checkpoints, groups, metrics, roster, store
 from .defaults import DEFAULTS
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes, is_within_minutes, lease_end_text, now_text
 from .refusal import Refusal
 from .scopes import is_valid_scope, scopes_overlap
-from .statuses import (ACTIVE_STATUSES, ATTEMPT_COUNTED_STATUSES, CLAIMABLE_STATUSES, FAILABLE_STATUSES, INTERRUPTIBLE_STATUSES,
+from . import task_clock
+from .statuses import (HELD_STATUSES, STATUS_DESIGNED, STATUS_SPLIT, ACTIVE_STATUSES, ATTEMPT_COUNTED_STATUSES, CLAIMABLE_STATUSES, FAILABLE_STATUSES, INTERRUPTIBLE_STATUSES,
                        STATUS_CANCELLED, STATUS_CLAIMED, STATUS_FAILED, STATUS_INTERRUPTED, STATUS_REPORTED, STATUS_RUNNING, STATUS_TODO,
                        STATUS_VERIFIED)
 
@@ -31,7 +32,7 @@ ACTION_STOP_AND_ASK = "stop_and_ask"
 RESUME_KEYS = ("transcript", "worktree", "diff_ref", "checkpoint")
 # Optional task keys that say where and on what a worker runs: machine (absent: this computer), commit (a worker on a fresh clone
 # of it), branch (it may push there), checks ({name, command}), order (text beyond the title)
-WORK_KEYS = ("machine", "commit", "branch", "checks", "order", "issue")
+WORK_KEYS = ("machine", "commit", "branch", "checks", "order", "issue", "minutes")
 # Keys of one attempt, gone when a worker takes the task: bad replies so far, when its machine stopped answering
 ATTEMPT_KEYS = ("bad_replies", "unreachable_since")
 # claim returns this extra key (not stored) when the checkpoint folder could not be created; the claim itself still stands
@@ -137,6 +138,12 @@ def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[s
                                           {"role": role, "runtime": runtime, "profile": profile})
             if isinstance(binding, Refusal):
                 return binding
+        if task.get("agent_id") and task["agent_id"] != agent_id:
+            # A new worker: its own count of returns; open points and their answers stay for its brief
+            task["rounds"] = 0
+            task.pop("sent", None)
+        task.setdefault("first_claimed_at", now_text())
+        task_clock.start(task, lease_minutes)
         task.update({"status": STATUS_CLAIMED, "owner_role": role, "agent_id": agent_id, "runtime": runtime,
                      "profile": profile, "model": model, "lease_until": lease_end_text(lease_minutes),
                      "dispatched_at": None})
@@ -169,6 +176,7 @@ def heartbeat(run: Path, task_id: str, lease_minutes: float,
             return _wrong_status_refusal("not_active", task)
         if _is_other_agent(task, agent_id):
             return _not_owner_refusal(task, agent_id)
+        task_clock.beat(task, lease_minutes)
         task.update({"status": STATUS_RUNNING, "lease_until": lease_end_text(lease_minutes)})
         return None
 
@@ -176,7 +184,8 @@ def heartbeat(run: Path, task_id: str, lease_minutes: float,
 
 
 def report(run: Path, task_id: str, summary: str, paths: Sequence[str],
-           agent_id: Optional[str] = None, reply: Optional[dict] = None) -> Union[Task, Refusal]:
+           agent_id: Optional[str] = None, reply: Optional[dict] = None, answers: Optional[str] = None,
+           files: Sequence[str] = (), is_design_required: bool = False) -> Union[Task, Refusal]:
     """Worker hands in the result: active > reported with summary and file paths, lease released
     reply: the checked reply block of a worker that works on a fixed commit; such a task is not reported without one
     Earlier failure reasons stay in result.failures; agent_id, when given, must be the agent that holds the task
@@ -188,11 +197,19 @@ def report(run: Path, task_id: str, summary: str, paths: Sequence[str],
             return _not_owner_refusal(task, agent_id)
         if task.get("commit") and reply is None:
             return Refusal("reply_required", {"task_id": task["id"]})
+        if is_design_required and not (task.get("design") or {}).get("approved_at"):
+            return Refusal("design_first", {"task_id": task["id"], "kind": task["kind"]})
+        refusal = None if reply is not None else points.answer(task, answers)
+        if refusal:
+            return refusal
+        task_clock.stop(task)
         _forget_attempt(task)
         task.update({"status": STATUS_REPORTED, "lease_until": None,
                      "result": {"summary": summary, "paths": list(paths), "failures": _failures_of(task)}})
         if reply is not None:
             task["result"]["reply"] = reply
+        if files:
+            task["result"]["files"] = list(files)
         task["metrics"]["ended"] = now_text()
         return None
 
@@ -221,7 +238,7 @@ def mark_unreachable(run: Path, task_id: str) -> Union[Task, Refusal]:
     return _change_one_task(run, task_id, mark)
 
 
-def verify(run: Path, task_id: str) -> Union[Task, Refusal]:
+def verify(run: Path, task_id: str, proof: Optional[dict] = None) -> Union[Task, Refusal]:
     """Lead accepts a reported task: reported > verified (its dependants become ready); a blocked worker did no job to accept"""
     def accept(task: Task, tasks: list) -> Optional[Refusal]:
         if task["status"] != STATUS_REPORTED:
@@ -229,6 +246,8 @@ def verify(run: Path, task_id: str) -> Union[Task, Refusal]:
         if groups.is_blocked(task):
             return Refusal("blocked_reply", {"task_id": task["id"]})
         task["status"] = STATUS_VERIFIED
+        if proof:
+            task["proof"] = proof
         return None
 
     outcome = _change_one_task(run, task_id, accept)
@@ -247,6 +266,7 @@ def fail(run: Path, task_id: str, reason: str, retry_policy: RetryPolicy = DEFAU
         if _is_other_agent(task, agent_id):
             return _not_owner_refusal(task, agent_id)
         failures = _failures_of(task) + [{"time": now_text(), "reason": reason}]
+        task_clock.stop(task)
         task.update({"status": STATUS_FAILED, "lease_until": None, "attempts": task["attempts"] + 1,
                      "result": {"summary": reason, "paths": [], "failures": failures}})
         task["metrics"]["ended"] = now_text()
@@ -275,6 +295,7 @@ def mark_interrupted(run: Path, task_id: str, resume: dict,
             return _wrong_status_refusal("not_interruptible", task)
         if is_expired_lease_required and not _is_lease_expired(task):
             return _lease_not_expired_refusal(task)
+        task_clock.stop(task)
         task.update({"status": STATUS_INTERRUPTED, "lease_until": None})
         if is_expired_lease_required:
             task["attempts"] += 1
@@ -302,6 +323,14 @@ def extend_expired_lease(run: Path, task_id: str, lease_minutes: float) -> Union
         return None
 
     return _change_one_task(run, task_id, renew)
+
+
+def mark_over_limit(run: Path, task_id: str) -> Union[Task, Refusal]:
+    """Keep when the task first passed its minutes"""
+    def mark(task: Task, tasks: list) -> None:
+        task.setdefault("over_limit_at", now_text())
+
+    return _change_one_task(run, task_id, mark)
 
 
 def record_route_reason(run: Path, task_id: str, reason: str,
@@ -415,7 +444,7 @@ def busy_worker_refs(run: Path, except_task_id: Optional[str] = None) -> set:
     """
     def collect(tasks: list) -> set:
         return {task["worker_ref"] for task in tasks if task.get("worker_ref") and task["id"] != except_task_id and (
-            task["status"] in ACTIVE_STATUSES or (task["status"] in CLAIMABLE_STATUSES and task.get("dispatched_at")))}
+            task["status"] in HELD_STATUSES or (task["status"] in CLAIMABLE_STATUSES and task.get("dispatched_at")))}
 
     return _read_tasks(run, collect)
 
@@ -423,7 +452,7 @@ def busy_worker_refs(run: Path, except_task_id: Optional[str] = None) -> set:
 # Checks shared by claim, ready_tasks and dispatch
 
 def _claim_status_refusal(task: Task, retry_policy: RetryPolicy) -> Optional[Refusal]:
-    if task["status"] in ACTIVE_STATUSES:
+    if task["status"] in HELD_STATUSES:
         return Refusal("already_claimed", {"task_id": task["id"], "owner_role": task["owner_role"],
                                            "agent_id": task["agent_id"]})
     if task["status"] not in CLAIMABLE_STATUSES:
@@ -443,7 +472,7 @@ def _scope_overlap_refusal(task: Task, tasks: list) -> Optional[Refusal]:
     if _is_read_only(task):
         return None
     conflicts = [other["id"] for other in tasks
-                 if other["id"] != task["id"] and other["status"] in ACTIVE_STATUSES and not _is_read_only(other)
+                 if other["id"] != task["id"] and other["status"] in HELD_STATUSES and not _is_read_only(other)
                  and scopes_overlap(task["scope"], other["scope"])]
     return Refusal("scope_overlap", {"task_id": task["id"], "conflicts": conflicts}) if conflicts else None
 
@@ -562,3 +591,10 @@ def _next_task_id(tasks: list) -> str:
 
 def _is_list_of_text(values) -> bool:
     return isinstance(values, (list, tuple)) and all(isinstance(entry, str) for entry in values)
+
+
+# For the lead's decisions (review.py): the same lock and file rules
+change_task = _change_one_task
+change_tasks = _change_tasks
+new_task = _new_task
+next_task_id = _next_task_id

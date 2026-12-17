@@ -179,7 +179,7 @@ def create_run(key: str, goal: Optional[str], root: Optional[Path] = None, name:
     run_id = _claim_new_run_folder(runs_folder)
     run = runs_folder / run_id
     write_json(run / RUN_FILE_NAME, {"run_id": run_id, "project": key, "goal": goal,
-                                     ROOT_KEY: str(root) if root is not None else None, "name": name, "open": True,
+                                     ROOT_KEY: str(root) if root is not None else None, "name": name, "open": True, "proof_seen": True,
                                      "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
     write_json(run / LEDGER_FILE_NAME, new_ledger())
     write_json(run / ROSTER_FILE_NAME, new_roster())

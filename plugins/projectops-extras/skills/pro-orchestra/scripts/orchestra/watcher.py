@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import (config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup,
+from . import (task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup,
                runtimes, seat, stops, store, successor)
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import HOME_FOLDER_NAME, projectops_home
@@ -154,7 +154,7 @@ def tick(run: Path) -> list:
             _change_state(state_path(run), lambda state: state.update(stopped_why=None))
             done += _near_limit(run, lead, read)
     for task in ledger.list_tasks(run):
-        if task.get("status") not in ledger.ACTIVE_STATUSES or not task.get("agent_id") or task.get("machine"):
+        if task.get("status") not in ledger.HELD_STATUSES or not task.get("agent_id") or task.get("machine"):
             continue
         worker = roster.agent_by_id(run, task["agent_id"])
         runtime = runtimes.get(worker.runtime or "") if worker else None
@@ -166,7 +166,19 @@ def tick(run: Path) -> list:
             done += at_limit(worker, task["id"], verdict, task)
         elif verdict.state == "unproven":
             done += _say_unproven(run, worker, task["id"], verdict)
+    for task in ledger.list_tasks(run):
+        done += say_over_limit(run, task)
     return done + _wake_after_reset(run, read)
+
+
+def say_over_limit(run: Path, task: dict) -> list:
+    """One line to the lead when a task has used up its minutes, once per limit; no worker is stopped here"""
+    if task.get("status") not in ledger.ACTIVE_STATUSES or not task_clock.is_over(task):
+        return []
+    ledger.mark_over_limit(run, task["id"])
+    text = (f"{task['id']} is over its {task['minutes']:g} minutes. Choose: go on (extend {task['id']} --minutes M), cut the scope (return), "
+            f"split (split {task['id']} --tasks-file F) or stop (stop {task['id']}).")
+    return _say_once(run, f"minutes:{task['id']}:{task['minutes']:g}", text)
 
 
 def _near_limit(run: Path, lead, read: dict) -> list:
