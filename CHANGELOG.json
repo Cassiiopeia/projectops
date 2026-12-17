@@ -1,14 +1,36 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T04:27:07Z",
-    "currentVersion": "4.144.2",
+    "lastUpdated": "2026-12-17T09:30:53Z",
+    "currentVersion": "4.145.0",
     "projectType": "basic",
-    "totalReleases": 492,
+    "totalReleases": 493,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.145.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 1592,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * A lead can send work back with numbered points that the worker answers one by one\n  * Design-first tasks wait for approval before code changes\n  * Time limits per task, with a choice to extend or split it\n  * Accepting work checks that reported files exist and pictures differ",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "A lead can send work back with numbered points that the worker answers one by one",
+            "Design-first tasks wait for approval before code changes",
+            "Time limits per task, with a choice to extend or split it",
+            "Accepting work checks that reported files exist and pictures differ"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.144.2",
       "project_type": "basic",

@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.144.2  
-**Last updated:** 2026-12-17T04:27:07Z  
+**Current version:** 4.145.0  
+**Last updated:** 2026-12-17T09:30:53Z  
+
+---
+
+## [4.145.0] - 2026-12-17
+
+**PR:** #1592  
+
+**New features**
+- A lead can send work back with numbered points that the worker answers one by one
+- Design-first tasks wait for approval before code changes
+- Time limits per task, with a choice to extend or split it
+- Accepting work checks that reported files exist and pictures differ
 
 ---
 
