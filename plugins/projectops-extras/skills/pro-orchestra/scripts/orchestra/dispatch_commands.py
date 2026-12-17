@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from . import accounts, assign, assign_choice, brief, ledger, reply_dispatch, roster, router, runtimes, seat, usage
+from . import accounts, assign, assign_choice, brief, ledger, reply_dispatch, roster, router, runtimes, seat, session_dispatch, usage
 from .checkpoints import CHECKPOINTS_FOLDER_NAME
 from .defaults import LEAD_ROLE_NAME, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT
 from .projectops_paths import temp_dir
@@ -24,6 +24,8 @@ from .store import SKILL_FOLDER_NAME
 DEFAULT_WORKER_ROLE = "worker"
 # Briefs and their calls are drafts: OS temp folder, one file per run and task
 BRIEF_FILE_NAME_TEMPLATE = "brief-{run_id}-{task_id}.md"
+# The prompt of a worker on this computer: the brief stays in its file, so the lead does not write it a second time
+BRIEF_POINTER_TEMPLATE = "You are an orchestra worker. Read {path} now and follow it: it is your order."
 # An in-process sub-agent gets the id <role>-<task>-<random hex> (it cannot read an id of its own); bytes of randomness in it
 AGENT_ID_RANDOM_BYTES = 2
 
@@ -57,6 +59,8 @@ def cmd_dispatch(args) -> dict:
             if gate_reasons:
                 return _gated_answer(context, {"task_id": task["id"], "kind": task["kind"], "machine": task["machine"]}, gate_reasons)
             return reply_dispatch.machine_answer(context, task, args.role, _write_brief)
+        if args.session:
+            return session_dispatch.assign(context, task, args.session, args.role, args.runtime, _write_brief)
         # Dispatch always asks for a worker, so the work counts as large
         decision = router.route(context.effective, task["kind"], router.ESTIMATE_LARGE, args.is_long,
                                 args.needs_other_account)
@@ -307,7 +311,7 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     # Title starts with the assigned agent id, or role and task id when the worker reads its own
     title_prefix = agent_id or f"{role} {task['id']}"
     title = brief.one_line(f"{title_prefix}: {task['title']}")
-    call = runtime.spawn_call(worker_brief, placement.agent_name, runtime.model_name_for(placement.model_name, runtime_settings),
+    call = runtime.spawn_call(BRIEF_POINTER_TEMPLATE.format(path=brief_path), placement.agent_name, runtime.model_name_for(placement.model_name, runtime_settings),
                               str(repo_root), env, title, runtime_settings, brief_path=str(brief_path),
                               provider=choice.model.partition(":")[0], effort=choice.effort or context.effective.get("workers.effort"))
     place = f"on {choice.profile} with {choice.model}" if choice.profile else f"with {choice.model} on the lead's account"
@@ -404,6 +408,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     dispatch.add_argument("--task", dest="task_option", help="same as the task id argument (kept for older calls)")
     dispatch.add_argument("--runtime", help=f"runtime to use ({', '.join(runtimes.names())}); default: the first detected one that fits")
     dispatch.add_argument("--role", default=DEFAULT_WORKER_ROLE, help="role name of the worker (default: worker)")
+    dispatch.add_argument("--session", help="give the task to this existing agent (its agent id), sending only what is new to it")
     dispatch.add_argument("--long", dest="is_long", action="store_true",
                           help="the work runs long or must outlive a lead handoff (then it needs its own session)")
     dispatch.add_argument("--needs-other-account", action="store_true",

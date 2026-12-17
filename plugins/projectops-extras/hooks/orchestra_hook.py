@@ -9,6 +9,7 @@ Input: Claude Code and Codex call it from hooks.json; omp through hooks/pre/orch
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -33,6 +34,8 @@ AFTER_CALL_EVENTS = ("PostToolUse", "PostToolUseFailure")
 # A call shorter than this is never worth looking the run up for
 SHORTEST_SLOW_CALL_SECONDS = 1
 SLOW_CALLS_FILE_NAME = "slow_calls.jsonl"
+# One marker per run and session: the direct-send hint is said once
+SEND_HINT_FOLDER_NAME = "send-hints"
 # Longest label of a registered child (the start of the Agent description or of the background command)
 LABEL_MAX_CHARACTERS = 120
 SKILL_SCRIPTS_FOLDER = ("skills", "pro-orchestra", "scripts")
@@ -109,7 +112,7 @@ def build_response(payload: dict) -> dict | None:
         if replaced:
             return replaced
         if send_target and not is_background_job:
-            return None
+            return None if is_worker else direct_send_hint(run, send_target, session_id)
     if is_session_spawn:
         return deny_worker_session(project_info) if is_worker else None
     # The lead's own Agent workers are recorded by dispatch and their claim; only a worker's sub-agents are new
@@ -251,6 +254,29 @@ def has_any_stop_flag() -> bool:
 
     base = store.work_dir(store.SKILL_FOLDER_NAME, should_migrate=False)
     return any(base.glob(f"*/{store.RUNS_FOLDER_NAME}/*/stop.json"))
+
+
+def direct_send_hint(run: Path, target: str, session_id: str) -> dict | None:
+    """The lead messages an agent that holds no task of its open run: say once how to put the order on the ledger"""
+    from orchestra import ledger, roster, statuses
+    from projectops_paths import temp_dir
+
+    digest = hashlib.sha256(f"{run}\n{session_id}".encode("utf-8")).hexdigest()[:32]
+    marker = temp_dir(SKILL_FOLDER_NAME) / SEND_HINT_FOLDER_NAME / digest
+    if marker.exists():
+        return None
+    holders = {task.get("agent_id") for task in ledger.list_tasks(run) if task.get("status") in statuses.HELD_STATUSES}
+    agents = roster.snapshot(run)["agents"]
+    names = [name for agent_id in holders if agent_id
+             for name in (agent_id, (agents.get(agent_id) or {}).get("runtime_ref")) if name]
+    # A runtime accepts a unique prefix of an id
+    if any(name.startswith(target) for name in names):
+        return None
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.touch()
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": (
+        "[pro-orchestra] A run is open and this agent holds none of its tasks. If this is an order, record it: "
+        f"orchestra_cli.py dispatch <task> --session {target} (add the task first).")}}
 
 
 def deny_former_lead(run: Path, caller_ids: set, target: str | None) -> dict | None:

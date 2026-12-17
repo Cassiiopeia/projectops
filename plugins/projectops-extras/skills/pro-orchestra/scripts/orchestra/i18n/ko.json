@@ -64,6 +64,7 @@
     "started": "작업 {task_id} ({kind}): {profile}에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
     "started_on_lead_account": "작업 {task_id} ({kind}): 리드 계정에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
     "forbid_ignored": "forbid 설정을 일부 무시했습니다: {problem}.",
+    "handed_to_session": "{task_id} 를 기존 session {session} 에 맡겼습니다. 그 session 소유로 기록했습니다.",
     "handed_to_open_worker": "{task_id}({kind})를 열린 {runtime} 탭 {worker}에 넘깁니다. 그 탭의 계정과 모델을 그대로 씁니다. 지시서: {brief_path}",
     "started_on_machine": "작업 {task_id} ({kind}): {machine} 컴퓨터에서 {agent} 계정, {model} 모델로 작업자를 시작합니다. 지시서: {brief_path}.",
     "other_machine_usage": "{machine} 컴퓨터의 {agent} 계정 사용량은 여기서 확인할 수 없습니다.",

@@ -103,7 +103,7 @@ def forbidden_commands(effective: Effective) -> tuple:
 def build(task: dict, effective: Effective, run_id: str, role: str, placement: WorkerPlacement = WorkerPlacement(),
           project_key: str = "") -> str:
     """Preamble > blank line > the order (title, kind, scope, dependencies, earlier attempts) > skill hints > work style"""
-    sections = ["\n".join(preamble_lines(task, effective, run_id, role, placement)), "\n".join(_order_lines(task))]
+    sections = ["\n".join(preamble_lines(task, effective, run_id, role, placement)), "\n".join(order_lines(task))]
     rules = _review_lines(task, effective.style)
     if rules:
         sections.append("\n".join(rules))
@@ -211,7 +211,7 @@ def _placement_flags(placement: WorkerPlacement) -> str:
     return "".join(f" {flag}" for flag in flags)
 
 
-def _order_lines(task: dict) -> list:
+def order_lines(task: dict) -> list:
     lines = [f"Order: {one_line(task['title'])}",
              f"Kind: {task['kind']}. Scope: {', '.join(one_line(entry) for entry in task['scope'])}."]
     if task.get("depends_on"):
