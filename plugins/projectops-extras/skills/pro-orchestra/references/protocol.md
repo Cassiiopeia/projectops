@@ -18,7 +18,9 @@ atomically, so several sessions can call the CLI at once. Never edit these files
 
 Task statuses: `todo` > `claimed` > `running` > `reported` > `verified`; also `failed`, `interrupted`, `cancelled`.
 A task whose `depends_on` are not all `verified` cannot be claimed. `claim` refuses a task whose `--scope` overlaps a
-running one unless `--allow-overlap`. A task that only reads a fixed commit (a group member, or `--machine` without `--branch`) locks nothing.
+running one unless `--allow-overlap` (`dispatch` takes it too, also with `--session`; the worker's claim then carries it). Never in the way:
+a task that only reads a fixed commit (a group member, or `--machine` without `--branch`), a `verify` task, a task of the same agent,
+and a task of an agent that registered another worktree (`agent register --worktree`) than the one holding the files.
 
 Workers on another machine and members of a group get another brief and answer with a JSON block: `machines.md`.
 

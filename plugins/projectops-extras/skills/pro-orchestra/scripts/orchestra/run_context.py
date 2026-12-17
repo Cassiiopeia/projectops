@@ -40,7 +40,9 @@ REFUSAL_NEXT_STEPS = {
     "not_claimable": "orchestra_cli.py status",
     "retries_exhausted": "ask the user how to go on (decisions), do not retry on your own",
     "dependencies_pending": "wait until those tasks are verified",
-    "scope_overlap": "wait for the conflicting task, or claim again with --allow-overlap if sharing the files is fine",
+    "scope_overlap": "details.conflicts use the same files: wait until they are verified, or give this task a --scope they do not "
+                     "touch, or share the files: dispatch <task> --allow-overlap (also with --session), a worker's own claim "
+                     "--allow-overlap. Never in the way: verify tasks, tasks of the same agent, agents in different registered worktrees",
     "bad_lease": f"pass --lease-minutes with a finite number above 0 and at most {MAX_LEASE_MINUTES}, "
                  "or leave it out for the default",
     "not_owner": "only the agent that claimed the task can do this; check --agent-id against orchestra_cli.py status",
