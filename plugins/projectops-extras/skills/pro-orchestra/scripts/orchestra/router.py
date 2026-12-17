@@ -76,7 +76,7 @@ def route(effective: Effective, kind: str, estimate: str, is_long: bool, needs_o
     if is_long:
         return Route(MODE_SESSION, f"{label}: long run, so it runs in its own agent session and outlives a lead handoff")
     if estimate == ESTIMATE_LARGE:
-        return Route(MODE_SUBAGENT, f"{label}: large but short, so a sub-agent of this session does it and keeps the lead's context small")
+        return Route(MODE_SUBAGENT, f"{label}: large but short, so a worker does it and keeps the lead's context small")
     return Route(MODE_INLINE, f"{label}: small and short, so the lead does it inline")
 
 
