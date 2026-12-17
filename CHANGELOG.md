@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.148.0  
-**Last updated:** 2026-12-17T12:12:19Z  
+**Current version:** 4.148.1  
+**Last updated:** 2026-12-17T12:19:34Z  
+
+---
+
+## [4.148.1] - 2026-12-17
+
+**PR:** #1617  
+
+**Bug Fixes**
+- pro-usage-guard no longer stops a signed-in Claude profile that was not used for a few hours
+- pro-usage-guard says an Antigravity account needs verifying instead of a parse error
 
 ---
 
