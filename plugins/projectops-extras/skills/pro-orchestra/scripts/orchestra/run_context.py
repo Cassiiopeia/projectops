@@ -39,7 +39,7 @@ REFUSAL_NEXT_STEPS = {
     "already_claimed": "take another task, or wait for its owner to report",
     "not_claimable": "orchestra_cli.py status",
     "retries_exhausted": "ask the user how to go on (decisions), do not retry on your own",
-    "dependencies_pending": "wait until those tasks are verified",
+    "dependencies_pending": "wait until those tasks are verified (reported is enough for a review task)",
     "scope_overlap": "details.conflicts use the same files: wait until they are verified, or give this task a --scope they do not "
                      "touch, or share the files: dispatch <task> --allow-overlap (also with --session), a worker's own claim "
                      "--allow-overlap. Never in the way: verify tasks, tasks of the same agent, agents in different registered worktrees",
@@ -55,7 +55,8 @@ REFUSAL_NEXT_STEPS = {
     "account_unknown_on_machine": "do the task here, or ask the user to allow that machine by name: orchestra_cli.py accounts "
                                   "--set <the current list>,<details.machine>",
     "bad_points": "one point per line, each with its own number: '1: what to change'",
-    "not_returnable": "return takes a reported task or a design; orchestra_cli.py status",
+    "not_returnable": "return takes a reported or verified task, or a design; orchestra_cli.py status",
+    "dependants_started": "work in details.dependants already builds on it: add a new task with the points instead",
     "return_unsupported": "a worker on another machine cannot be sent back: fail the task and dispatch it again with the points in the reason",
     "stop_and_decide": "go on one of three ways: verify <task> (accept it as it is), split <task> --tasks-file F (smaller parts), "
                        "or fail <task> --reason-file F and dispatch another worker",

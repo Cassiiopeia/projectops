@@ -17,7 +17,7 @@ finds a run from any folder, since run ids are unique across projects. Every wri
 atomically, so several sessions can call the CLI at once. Never edit these files by hand; `status` shows the live state.
 
 Task statuses: `todo` > `claimed` > `running` > `reported` > `verified`; also `failed`, `interrupted`, `cancelled`.
-A task whose `depends_on` are not all `verified` cannot be claimed. `claim` refuses a task whose `--scope` overlaps a
+A task whose `depends_on` are not all `verified` cannot be claimed; a `review` or `ui-review` task needs them `reported` or `verified`. `claim` refuses a task whose `--scope` overlaps a
 running one unless `--allow-overlap` (`dispatch` takes it too, also with `--session`; the worker's claim then carries it). Never in the way:
 a task that only reads a fixed commit (a group member, or `--machine` without `--branch`), a `verify` task, a task of the same agent,
 and a task of an agent that registered another worktree (`agent register --worktree`) than the one holding the files.

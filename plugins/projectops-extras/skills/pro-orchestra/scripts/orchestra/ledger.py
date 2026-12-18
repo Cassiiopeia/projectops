@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Callable, Collection, Iterator, Optional, Sequence, Union
 
 from . import points, checkpoints, groups, metrics, overlap, roster, store
-from .defaults import DEFAULTS
+from .defaults import DEFAULTS, REVIEW_KINDS
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes, is_within_minutes, lease_end_text, now_text
 from .refusal import Refusal
 from .scopes import is_valid_scope
@@ -501,7 +501,8 @@ def _claim_status_refusal(task: Task, retry_policy: RetryPolicy) -> Optional[Ref
 
 
 def _pending_dependency_refusal(task: Task, tasks: list) -> Optional[Refusal]:
-    pending = [dependency for dependency in task["depends_on"] if not groups.is_dependency_met(dependency, tasks)]
+    is_review = task["kind"] in REVIEW_KINDS
+    pending = [dependency for dependency in task["depends_on"] if not groups.is_dependency_met(dependency, tasks, is_review)]
     return Refusal("dependencies_pending", {"task_id": task["id"], "pending": pending}) if pending else None
 
 

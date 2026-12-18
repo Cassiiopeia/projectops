@@ -54,14 +54,16 @@ def is_known_dependency(dependency: str, tasks: list) -> bool:
     return bool(matched and members_of(tasks, matched.group(1))) or any(task.get("id") == dependency for task in tasks)
 
 
-def is_dependency_met(dependency: str, tasks: list) -> bool:
-    """A task id: verified. A group: passed, or finished with the :finished suffix"""
+def is_dependency_met(dependency: str, tasks: list, is_review: bool = False) -> bool:
+    """A task id: verified, or for a review also reported (the review comes before verify). A group: passed, or finished
+    with the :finished suffix"""
     matched = DEPENDENCY_PATTERN.fullmatch(dependency)
     if not matched:
         found = next((task for task in tasks if task["id"] == dependency), None)
         if found is not None and found["status"] == statuses.STATUS_SPLIT:
-            return all(is_dependency_met(part, tasks) for part in found.get("split_into") or [])
-        return found is not None and found["status"] == statuses.STATUS_VERIFIED
+            return all(is_dependency_met(part, tasks, is_review) for part in found.get("split_into") or [])
+        met = (statuses.STATUS_VERIFIED, statuses.STATUS_REPORTED) if is_review else (statuses.STATUS_VERIFIED,)
+        return found is not None and found["status"] in met
     members = members_of(tasks, matched.group(1))
     return _is_finished(members) if matched.group(2) else _state_of(members) == STATE_PASSED
 
