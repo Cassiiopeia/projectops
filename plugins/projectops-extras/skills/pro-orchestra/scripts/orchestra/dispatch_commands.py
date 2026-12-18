@@ -66,6 +66,9 @@ def cmd_dispatch(args) -> dict:
             return refusal_answer(context, refusal)
         if task.get("command"):
             return _command_step(context, task)
+        requested = _requested_account(args, task)
+        if isinstance(requested, Refusal):
+            return refusal_answer(context, requested)
         if task.get("machine") and not accounts.is_machine_allowed(context.effective, task["machine"]):
             return refusal_answer(context, Refusal("account_unknown_on_machine", {
                 "accounts": accounts.allowed(context.effective), "machine": task["machine"]}))
@@ -77,8 +80,9 @@ def cmd_dispatch(args) -> dict:
         if args.session:
             return session_dispatch.assign(context, task, args.session, args.role, args.runtime, _write_brief, args.allow_overlap)
         # Dispatch always asks for a worker, so the work counts as large
-        decision = router.route(context.effective, task["kind"], router.ESTIMATE_LARGE, args.is_long,
-                                args.needs_other_account)
+        is_other_account = args.needs_other_account or (
+            requested is not None and requested.profile != _lead_profile(context.run))
+        decision = router.route(context.effective, task["kind"], router.ESTIMATE_LARGE, args.is_long, is_other_account)
         decision_fields = {"task_id": task["id"], "kind": task["kind"], "mode": decision.mode, "route_reason": decision.reason}
         worker_mode = _worker_mode(context.effective)
         refusal = _worker_mode_refusal(worker_mode, decision.mode)
@@ -90,7 +94,7 @@ def cmd_dispatch(args) -> dict:
         # An open tab's account and model cannot be seen: an account list or a matching assign entry skips open tabs
         # An open tab runs on its own account, which usage-guard cannot see: work that needs another account's quota skips it
         if (decision.mode == router.MODE_SESSION and worker_mode in (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS)
-                and not args.needs_other_account and not reply_dispatch.is_reply_task(task)
+                and not is_other_account and requested is None and not reply_dispatch.is_reply_task(task)
                 and not context.effective.get("workers.accounts_allowed")
                 and not context.effective.assignments.resolve(task["kind"], "worker").is_set):
             open_worker = _choose_open_worker(args.runtime, str(context.project_info.root),
@@ -104,7 +108,7 @@ def cmd_dispatch(args) -> dict:
                                   is_in_process_only=worker_mode == WORKER_MODE_SUBAGENT)
         if isinstance(runtime, Refusal):
             return {**refusal_answer(context, runtime), **decision_fields}
-        placement = _choose_placement(context, task, runtime, args.successor_profile)
+        placement = _choose_placement(context, task, runtime, args.successor_profile, requested)
         if isinstance(placement, Refusal):
             return {**refusal_answer(context, placement), **decision_fields}
         return _started_answer(context, task, decision, runtime, placement, args.role, args.allow_overlap)
@@ -212,10 +216,24 @@ def _implementers(context: RunContext, task: dict) -> list:
     return models
 
 
-def _choose_placement(context: RunContext, task: dict, runtime: Runtime,
-                      successor_profile: Optional[str]) -> Union[_ProfilePlacement, Refusal]:
+def _requested_account(args, task: dict) -> Union[assign_choice.Requested, Refusal, None]:
+    """--profile and --model as a request; a Refusal when they cannot hold (model alone, an existing agent, another machine)"""
+    if not args.profile and not args.model:
+        return None
+    if not args.profile:
+        return Refusal("bad_account_request", {"reason": "--model needs --profile: the account decides which models exist"})
+    if args.session:
+        return Refusal("bad_account_request", {"reason": "--session hands the task to an agent that already runs on its own account"})
+    if task.get("machine"):
+        return Refusal("bad_account_request", {"reason": f"the task runs on {task['machine']}, whose accounts are chosen there"})
+    return assign_choice.Requested(args.profile, args.model)
+
+
+def _choose_placement(context: RunContext, task: dict, runtime: Runtime, successor_profile: Optional[str],
+                      requested: Optional[assign_choice.Requested] = None) -> Union[_ProfilePlacement, Refusal]:
     """usage-guard rows and per-model go answers > profiles this runtime can use > profile and model > the runtime's name for it
     An in-process sub-agent runs on the lead's account: only its model is chosen (router.choose_subagent_model)
+    requested: the account (and model) named at dispatch; used as it is, or refused, never swapped for another
     """
     kind = task["kind"]
     if context.effective.assignments.problems:
@@ -227,12 +245,18 @@ def _choose_placement(context: RunContext, task: dict, runtime: Runtime,
         # A sub-agent with no known lead profile has no account to ask usage-guard about
         profiles, pick_answers = ([], {}) if is_sub_agent and not lead_profile else usage.read_status_and_picks(
             router.model_names_for_kind(context.effective, kind) + assign_choice.model_names(assignment)
+            + ([assign.bare_model(requested.model)] if requested and requested.model else [])
             + [assign.bare_model(text.partition(":")[2]) for text in (context.effective.get("tiers") or {}).values()
                if assignment.max_tier and ":" in str(text)])
     except usage.UsageGuardError as error:
         return Refusal(error.code, {"detail": error.detail})
     candidates, skipped = _candidates_for_runtime(runtime, usage.with_go_models(profiles, pick_answers), lead_profile)
     assigned = None
+    if requested:
+        choice = assign_choice.choose_requested(context.effective, assignment, kind, requested, candidates,
+                                                [row.profile_alias for row in profiles], lead_profile, successor_profile,
+                                                skipped, _implementers(context, task))
+        return choice if isinstance(choice, Refusal) else _placement_of(context, runtime, choice, pick_answers, assignment.hint)
     if assignment.use:
         allowed = context.effective.get("workers.accounts_allowed")
         usable = [profile for profile in candidates if is_sub_agent or not allowed or profile.profile_alias in allowed]
@@ -256,6 +280,12 @@ def _choose_placement(context: RunContext, task: dict, runtime: Runtime,
         if skipped and choice.code == "no_usable_profile":
             return Refusal(choice.code, {**choice.details, "skipped": [*skipped, *choice.details.get("skipped", [])]})
         return choice
+    return _placement_of(context, runtime, choice, pick_answers, assignment.hint)
+
+
+def _placement_of(context: RunContext, runtime: Runtime, choice: router.Choice, pick_answers: dict,
+                  hint: Optional[str]) -> Union[_ProfilePlacement, Refusal]:
+    """The choice kept inside the allowed accounts and the runtime's reach, with the runtime's name for the profile"""
     refusal = accounts.refusal(context.effective, choice.profile)
     if refusal:
         return refusal
@@ -266,7 +296,7 @@ def _choose_placement(context: RunContext, task: dict, runtime: Runtime,
     agent_name = runtime.agent_name_for(pick_candidate, choice.profile)
     if agent_name is None:
         return Refusal("no_runtime_profile", {"runtime": runtime.name, "profile": choice.profile})
-    return _ProfilePlacement(choice, agent_name, assignment.hint)
+    return _ProfilePlacement(choice, agent_name, hint)
 
 
 def _candidates_for_runtime(runtime: Runtime, profiles: list, lead_profile: Optional[str]) -> tuple:
@@ -433,6 +463,9 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
                           help="the work runs long or must outlive a lead handoff (then it needs its own session)")
     dispatch.add_argument("--needs-other-account", action="store_true",
                           help="the current account has no room (then it needs its own session on another account)")
+    dispatch.add_argument("--profile", help="run the worker on this account (profile alias, e.g. codex:.codex); it must be inside the "
+                                            "run's allowed accounts and usage-guard must say go, else the dispatch is refused")
+    dispatch.add_argument("--model", help="model of the worker on --profile (e.g. gpt-5.5); default: the kind's tier model there")
     dispatch.add_argument("--successor-profile",
                           help="profile alias of the next lead; kept away from workers while reserve.lead is on")
     dispatch.set_defaults(handler=cmd_dispatch, lead_only=seat.always)

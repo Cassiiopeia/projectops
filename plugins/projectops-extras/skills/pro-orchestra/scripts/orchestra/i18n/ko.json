@@ -285,6 +285,7 @@
     "no_reply_task": "작업 {task_id}: 작업자가 직접 보고하는 작업이라 답 파일이 필요 없습니다.",
     "blocked_reply": "{task_id} 작업자가 막혀서 끝내지 못했습니다. 받아들일 결과가 없습니다.",
     "unknown_profile": "assign에 usage-guard가 모르는 프로필이 있습니다: {profiles}. 아는 이름: {known}.",
+    "bad_account_request": "dispatch에 지정한 계정을 쓸 수 없습니다: {reason}.",
     "bad_assign": "assign 설정을 쓸 수 없습니다: {problems}.",
     "assign_wait": "assign '{entry}'에 여유 있는 항목이 없습니다: {skipped}. 가장 빠른 초기화까지 {resets_in_minutes}분. 예약된 작업은 없습니다.",
     "assign_ask": "assign '{entry}'에 여유 있는 항목이 없습니다: {skipped}. 사용자에게 물어야 합니다.",
