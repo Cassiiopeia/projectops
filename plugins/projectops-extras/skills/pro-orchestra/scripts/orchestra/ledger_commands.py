@@ -234,8 +234,9 @@ def cmd_verify(args) -> dict:
     def execute(context: RunContext) -> dict:
         # Asked outside the ledger lock: the check reads GitHub
         task = ledger.get_task(context.run, args.task_id)
+        issue_warnings: list[str] = []
         if not isinstance(task, Refusal) and task.get("issue") and task["status"] == ledger.STATUS_REPORTED:
-            refusal = issue_proof.refusal_of(args.task_id, task["issue"])
+            refusal, issue_warnings = issue_proof.check_issue(args.task_id, task["issue"])
             if refusal:
                 return refusal_answer(context, refusal)
         proof, warnings = None, []
@@ -244,6 +245,7 @@ def cmd_verify(args) -> dict:
             if isinstance(checked, Refusal):
                 return refusal_answer(context, checked)
             proof, warnings = checked
+        warnings = issue_warnings + list(warnings)
         outcome = ledger.verify(context.run, args.task_id, proof)
         _end_idle_agent_lease(context, outcome)
         answer = _task_answer(context, outcome, "ledger.verified", "orchestra_cli.py status")

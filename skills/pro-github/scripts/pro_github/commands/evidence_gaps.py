@@ -1,4 +1,6 @@
-"""evidence-gaps: closed done issues with no result evidence in their comments, for backfilling. Read-only."""
+"""evidence-gaps: closed done issues with no result evidence in their comments, for backfilling. Read-only.
+
+Also lists UI issues with no picture, GIF or recording as visual_gaps (info: they are not counted as gaps)."""
 from __future__ import annotations
 
 import argparse
@@ -7,6 +9,7 @@ import datetime
 from common.emit import emit
 from common.evidence import LEVEL_OFF, LEVEL_WARN, describe_kinds
 from common.gh_client import LABEL_ALIAS_GROUPS, STATUS_LABEL_NAMES, GitHubAPIError
+from common.visual_issue import VISUAL_EVIDENCE_HINT, review_visual_evidence
 from pro_github.issue_evidence import EVIDENCE_HINT, check_bodies, load_repo_evidence_settings
 from pro_github.registry import Command
 from pro_github.responses import api_error, missing_pat
@@ -56,7 +59,7 @@ def cmd_evidence_gaps(args, api) -> int:
     except GitHubAPIError as error:
         return api_error(error)
     done_issues = [issue for issue in closed if is_done_issue(issue)][:args.limit]
-    gaps, with_evidence, warnings = [], 0, list(settings["warnings"])
+    gaps, visual_gaps, with_evidence, warnings = [], [], 0, list(settings["warnings"])
     for issue in done_issues:
         bodies: list[str] = []
         if issue["comments_count"]:
@@ -66,6 +69,10 @@ def cmd_evidence_gaps(args, api) -> int:
                 warnings.append(f"#{issue['number']}: could not read comments ({error}); left out of the result")
                 continue
         result = check_bodies(bodies, kind_settings)
+        visual = review_visual_evidence(issue, [{"body": body} for body in bodies])
+        if visual["is_missing"]:
+            visual_gaps.append({"number": issue["number"], "title": issue["title"], "url": issue["url"],
+                                "closed_at": issue["closed_at"], "reasons": visual["reasons"]})
         if result["is_missing"]:
             gaps.append({"number": issue["number"], "title": issue["title"], "url": issue["url"], "closed_at": issue["closed_at"]})
         else:
@@ -77,13 +84,19 @@ def cmd_evidence_gaps(args, api) -> int:
         "with_evidence": with_evidence,
         "gaps": gaps,
         "count": len(gaps),
+        "visual_gaps": visual_gaps,
+        "visual_gaps_count": len(visual_gaps),
+        "visual_gaps_note": (f"info only, not counted as gaps: these look like UI changes and no comment has a picture, GIF or recording. "
+                             f"{VISUAL_EVIDENCE_HINT}" if visual_gaps else None),
         "level": settings["level"],
         "kinds_checked": describe_kinds(kind_settings["kinds"]),
         "since": args.since,
         "warnings": warnings,
-        "summary": f"{len(gaps)} of {len(done_issues)} closed done issues have no result evidence",
+        "summary": (f"{len(gaps)} of {len(done_issues)} closed done issues have no result evidence"
+                    + (f"; {len(visual_gaps)} look like UI changes with no picture, GIF or recording (info)" if visual_gaps else "")),
         "next": (f"backfill each listed issue: {EVIDENCE_HINT}" if gaps
-                 else "nothing to backfill in this range (widen with --since or --limit)"),
+                 else "nothing to backfill in this range (widen with --since or --limit)"
+                 + ("; UI issues in visual_gaps would gain from a capture or GIF (optional)" if visual_gaps else "")),
     })
 
 

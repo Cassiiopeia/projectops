@@ -113,6 +113,7 @@ If the result has a `cause` (for example `android_system_not_ready`), the **devi
 - `app wait` does not count an unreadable screen as "gone". In `app run` steps, use `{"gone": {...}}` or `{"wait": {...}, "gone": true}`.
 - `--burst` drops duplicates by byte hash (clock and animation changes count as changes). Max 150 frames · 30 seconds.
 - `app shot --shot <name>` is an alias for `--out`.
+- To put a recording on an issue, give the mp4 to pro-github `upload-image` (mp4 + a GIF preview that plays in the comment; needs ffmpeg). Read the frames first.
 - **Recording checks the file it returns (#1130).** `stop` sends SIGINT to the on-device `screenrecord`, waits for it to exit and for the file size to settle, then pulls.
   It then checks that the mp4 has a `moov` box. A file without one cannot be played, so `stop` returns `ok:false` · `record_unplayable` (the file is kept) — record again.
   `recorded_seconds` is the real video length (`duration_source`: `ffprobe`, else the mp4 header `mvhd`); `wall_clock_seconds` is the time between start and stop.

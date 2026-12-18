@@ -31,7 +31,7 @@ _HELPER_MARKERS = ("SUH-ISSUE-HELPER", "Guide by SUH-LAB")
 
 # Proof word > canonical name
 PROOF_WORDS = {
-    "screenshot": "screenshot", "화면": "screenshot", "gif": "gif", "영상": "gif", "log": "log", "로그": "log",
+    "screenshot": "screenshot", "화면": "screenshot", "gif": "gif", "영상": "gif", "video": "gif", "mp4": "gif", "log": "log", "로그": "log",
     "output": "output", "출력": "output", "test": "test", "테스트": "test", "run": "run", "실행": "run",
     "link": "link", "링크": "link", "number": "number", "수치": "number",
 }

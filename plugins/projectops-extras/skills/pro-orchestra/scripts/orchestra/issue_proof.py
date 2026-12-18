@@ -36,8 +36,10 @@ def reference_of(value: str, root: Path) -> Union[str, Refusal]:
     return f"{origin.group(1)}/{origin.group(2)}#{number.group(1)}"
 
 
-def refusal_of(task_id: str, reference: str) -> Optional[Refusal]:
-    """None when the issue holds its proof; fails closed when the check cannot run"""
+def check_issue(task_id: str, reference: str) -> tuple[Optional[Refusal], list[str]]:
+    """(refusal, warnings): refusal is None when the issue holds its proof, and fails closed when the check cannot run.
+    A UI issue with no picture, GIF or recording is a warning only (its text comes from the answer's visual block)
+    """
     matched = _FULL_PATTERN.match(reference)
     cli = os.environ.get(GITHUB_CLI_PATH_ENV) or str(projectops_home() / "bin" / "projectops_cli.py")
     command = [sys.executable, cli, "github", "issue-proof", *matched.groups(), "--evidence-level", "block"]
@@ -46,10 +48,20 @@ def refusal_of(task_id: str, reference: str) -> Optional[Refusal]:
         completed = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace",
                                    timeout=GITHUB_CLI_TIMEOUT_SECONDS, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         answer = json.loads(completed.stdout)
-        if answer.get("is_proven") is True:
-            return None
-        if "is_proven" not in answer:
-            return Refusal("proof_unreadable", {**details, "reason": str(answer.get("code"))})
+        if not isinstance(answer, dict) or "is_proven" not in answer:
+            reason = answer.get("code") if isinstance(answer, dict) else "not_json_object"
+            return Refusal("proof_unreadable", {**details, "reason": str(reason)}), []
+        warnings = _visual_warnings(reference, answer.get("visual"))
     except (OSError, subprocess.TimeoutExpired, ValueError, AttributeError) as error:
-        return Refusal("proof_unreadable", {**details, "reason": type(error).__name__})
-    return Refusal("proof_missing", {**details, "missing": answer.get("missing_proof") or ["no result evidence"]})
+        return Refusal("proof_unreadable", {**details, "reason": type(error).__name__}), []
+    if answer["is_proven"] is True:
+        return None, warnings
+    return Refusal("proof_missing", {**details, "missing": answer.get("missing_proof") or ["no result evidence"]}), warnings
+
+
+def _visual_warnings(reference: str, visual: object) -> list[str]:
+    """issue-proof's visual block > one warning line when it says the result needs a picture, GIF or recording"""
+    if not isinstance(visual, dict) or visual.get("is_missing") is not True:
+        return []
+    return [f"{reference} {visual.get('code', 'visual_evidence_recommended')}: looks like a UI change "
+            f"({'; '.join(visual.get('reasons') or [])}) and no comment shows a picture, GIF or recording: {visual.get('hint', '')}"]
