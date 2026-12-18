@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import subprocess
 
-from pro_launch.runtime import device_claims, orchestra_device_lock
+from pro_launch.runtime import device_claims
 from pro_launch.runtime.context import project_root
 from pro_launch.runtime.devices import no_device_response, pick_device
 from pro_launch.runtime.output import out
@@ -31,8 +31,8 @@ def refuse_other_session_owner(dev_id: str, action: str) -> int | None:
     """Stops without --yes on devices held by another live session. None if allowed."""
     owner = device_claims.check_device_owner(dev_id)
     if owner is None:
-        lock = orchestra_device_lock.check_device_lock(dev_id, device_claims.resolve_instance_key(dev_id))
-        if lock is None or lock["is_caller_unknown"]:
+        lock = device_claims.check_orchestra_lock(dev_id)
+        if lock is None:
             return None
         return out({"ok": False, "code": "device_busy", "action": action, "device": dev_id, "lock": lock,
                     "error": lock["message"], "next": lock["next"]})
@@ -61,6 +61,9 @@ def run_claim(args) -> int:
     if not args.yes and (refusal := refuse_other_session_owner(dev_id, "claim")) is not None:
         return refusal
     result = device_claims.claim_device(dev_id, str(project_root(args)))
+    if result is None:   # a lock of another session appeared while the lease was being written
+        return refuse_other_session_owner(dev_id, "claim") or out({"ok": False, "code": "ledger_busy", "action": "claim", "device": dev_id,
+                                                                  "error": "the device record could not be written", "next": "run the command again"})
     previous = result["previous_owner"]
     return out({"action": "claim", "platform": platform, "device": dev_id, **result,
                 "summary": f"This session ({session_identity()}) claimed {dev_id} — released after 30 minutes unused",

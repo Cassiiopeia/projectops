@@ -178,6 +178,7 @@ REFUSAL_NEXT_STEPS = {
     "bad_lock_name": "use letters (stored lowercase), digits and : . _ / - (at most 64), e.g. device:<serial> or release:my-repo",
     "device_leased": "another session holds this device through pro-launch (details tell who and until when): wait, or ask that session to "
                      "run launch_cli.py device release; never use the device meanwhile",
+    "device_check_busy": "another process holds the device check for a long time: run the command again in a minute (nothing was changed)",
     "lock_needs_agent": "pass --agent-id (your id in this run)",
     "lock_not_yours": "only the holder or the lead of its run releases it; orchestra_cli.py lock list",
     "resume_not_allowed": "run orchestra_cli.py lead resume as the current lead (--agent-id), or after details.resume_after "

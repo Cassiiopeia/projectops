@@ -4,7 +4,7 @@ The app · device dispatchers call it once **before** running an action. Action 
 """
 from __future__ import annotations
 
-from pro_launch.runtime import device_claims, orchestra_device_lock
+from pro_launch.runtime import device_claims
 from pro_launch.runtime.devices import pick_device
 from pro_launch.runtime.output import add_response_fields, out
 
@@ -34,13 +34,17 @@ def gate_device_use(device_use: str | None, want_device: str | None, project_roo
 def _gate_orchestra_lock(device_use: str, dev_id: str, project_root: str, is_forced: bool) -> int | None:
     """No lease of another session: a live orchestra lock of another session refuses mutate (device_busy: who, until when), reads get a warning.
 
-    A caller without any session id may be the holder itself, so it only gets the warning. Without a lock, this session takes the device.
+    Without a lock this session takes the device; the lease write re-checks the lock under the lock shared with `lock take`, so a lock
+    taken meanwhile still wins. A caller without a session id counts as another session (it must export LAUNCH_SESSION).
     """
-    lock = orchestra_device_lock.check_device_lock(dev_id, device_claims.resolve_instance_key(dev_id))
+    lock = device_claims.check_orchestra_lock(dev_id)
     if lock is None:
-        device_claims.touch_device(dev_id, project_root)
-        return None
-    if device_use == "mutate" and not is_forced and not lock["is_caller_unknown"]:
+        if device_claims.touch_device(dev_id, project_root):
+            return None
+        lock = device_claims.check_orchestra_lock(dev_id)   # no lease was written: did a lock appear meanwhile?
+        if lock is None:
+            return None
+    if device_use == "mutate" and not is_forced:
         return out({"ok": False, "code": "device_busy", "device": dev_id, "lock": lock, "error": lock["message"],
                     "next": lock["next"]})
     add_response_fields({"device_busy": lock})

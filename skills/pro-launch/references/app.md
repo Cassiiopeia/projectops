@@ -295,7 +295,7 @@ If you booted the device later, run `device list` once more — it fills `$DEV` 
 
 ```bash
 {PYTHON} {SCRIPTS}/launch_cli.py app install --device "$DEV" --path {apk}   # readiness check > push > pm install -r -t (time limit per stage)
-adb -s "$DEV" uninstall {package} && adb -s "$DEV" install {apk}   # in this order when signatures differ — only for a build you installed yourself, never an app from a store (`app install` refuses it: store_app_present)
+adb -s "$DEV" uninstall {package} && adb -s "$DEV" install {apk}   # in this order when signatures differ — only for a build you installed yourself, never an app from a store (`app install` refuses it: store_app_present · store_check_failed)
 adb -s "$DEV" shell pm clear {package}        # reset data only (app stays installed)
 ```
 

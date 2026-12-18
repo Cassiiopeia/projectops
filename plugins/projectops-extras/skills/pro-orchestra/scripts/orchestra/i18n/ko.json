@@ -291,6 +291,7 @@
     "lock_held": "{name}: {holder_run} ({holder_agent})이 {since}부터 사용 중입니다.",
     "lock_stale": "{name}: 기한이 지났지만, {holder_run} ({holder_agent})이 끝났거나 쉬는 것이 확인돼야 넘어옵니다.",
     "device_leased": "{name}: {device} 기기를 pro-launch로 {holder_session} 세션({project_root})이 {lease_until}까지 대여 중입니다.",
+    "device_check_busy": "{name}: 기기 확인을 진행하지 못했습니다({reason}). 아무것도 바꾸지 않았습니다.",
     "lock_needs_agent": "lock을 잡는 주체를 알 수 없습니다.",
     "lock_not_yours": "{name}: {holder_run} ({holder_agent})의 lock입니다.",
     "unknown_flow": "'{flow}' 흐름이 없습니다. 있는 흐름: {flows}.",

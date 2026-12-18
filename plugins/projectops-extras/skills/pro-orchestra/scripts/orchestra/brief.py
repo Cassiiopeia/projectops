@@ -50,8 +50,9 @@ def device_rule_text(command_flags: str) -> str:
     """
     return ("Devices (emulator, simulator, browser) only through pro-launch. A real phone or simulator another task may use: first "
             f"ORCH lock take device:<serial in lowercase>{command_flags} (lock_held: wait, never share), release it when done. "
-            "Never overwrite, downgrade or uninstall an app installed from a store: give your build its own package id (flavor or "
-            "applicationIdSuffix); no flutter run or adb install with the store package id.")
+            "On a phone: flutter build apk, then pro-launch app install (it refuses a store app); flutter run or adb install only after "
+            "pro-launch device preflight --device <serial> --package <your build's own id> answers ok. Never overwrite, downgrade or "
+            "uninstall an app installed from a store: give your build its own package id (flavor or applicationIdSuffix).")
 # Blocked by a dialog: the same order as skills/references/common-rules.md
 DIALOG_LINE = ("14. An OS dialog, permission prompt or app setting in your way: try pro-desktop-control yourself first, say what "
                "failed, only then ask, and only for a password, biometrics or a missing Accessibility grant.")

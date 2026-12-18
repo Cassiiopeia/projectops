@@ -71,7 +71,7 @@ def build_candidates(platform: str) -> list[Candidate]:
                     dead_other.append(lease)
             # A device that another session holds by orchestra lock counts as in use by that session
             lock = orchestra_device_lock.check_device_lock(facts.key, facts.instance)
-            if lock is not None and not lock["is_caller_unknown"]:
+            if lock is not None:
                 live_other.append(orchestra_device_lock.as_pool_lease(lock))
             last_used = max((lease.get("last_used") or 0 for lease in entry["leases"]), default=None)
             candidates.append(Candidate(facts, backend.capabilities, tuple(live_other), tuple(dead_other), tuple(own),
