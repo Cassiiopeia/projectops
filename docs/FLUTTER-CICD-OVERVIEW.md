@@ -179,15 +179,39 @@ projectops의 Flutter CI/CD 시스템은 **마법사 도구**와 **GitHub Action
 > 그래서 `manual` 은 draft 로 두고, 콘솔에서 "출시 시작"을 누를 때 심사가 시작된다. 심사를 미리 받아 두고 정한 순간에 열려면
 > Play Console 의 **관리형 게시(Managed publishing)** 를 켜고 `auto` 를 쓴다 — 통과한 변경이 "게시" 버튼을 누를 때까지 대기한다.
 
-### 심사 중인 이전 버전 (`STORE_REPLACE_IN_REVIEW`)
+### 심사 중인 버전 (`store.review_policy`)
 
-iOS 전용, `store_submit`·`store_prepare` (#1631). **낮은** 버전이 심사 대기·심사 중이면 새 버전은 그 심사가 끝날 때까지 TestFlight에서 멈췄다.
-이제 Fastfile이 그 심사를 취소하고, 버전 잠금이 풀릴 때까지(최대 5분) 기다린 뒤 새 버전을 제출한다. React Native Expo도 같다.
+iOS, `store_submit`·`store_prepare` (#1631, #1644). 새 버전이 나올 때 **이전 버전이 심사 대기·심사 중이면** 상황을 보고 자동으로 정한다. 기준은 "최신 버전이 이긴다"다.
+React Native Expo도 같다. 규칙은 `.github/scripts/store_review.py` 한 곳에 있고 Fastfile은 그 답을 따르기만 한다.
+
+| 상황 | 기본(`auto`) 동작 |
+|---|---|
+| 이전 버전이 **심사 시작 전** (`WAITING_FOR_REVIEW`) | 그 제출을 취소하고 새 버전을 제출한다 (#1631 동작) |
+| 이전 버전이 **심사 중** (`IN_REVIEW`) | 건드리지 않는다. 새 빌드는 TestFlight까지만 올리고 **대기열**에 기록한다 |
+| 앱이 **한 번도 출시된 적 없음** (첫 출시) | 심사 시작 전이어도 위와 같이 대기열에 둔다 |
+| 대기열 처리 | 예약 워크플로(`PROJECT-*-IOS-STORE-QUEUE`, 1시간마다)가 App Store Connect를 확인하고, 잠금이 풀리면 **가장 최신 빌드 하나**를 제출한다. 오래된 빌드는 건너뛰고 정리한다 |
 
 - **높은 버전만.** 같거나 낮은 버전은 심사를 취소하지 않는다. 늦게 끝난 옛 빌드가 새 심사를 날리지 못한다.
-- **정하는 곳:** 레포 변수 `STORE_REPLACE_IN_REVIEW`(기본 `true`). `false`면 예전처럼 App Store 단계를 건너뛴다(TestFlight 업로드는 그대로).
-- 심사 상태를 못 읽거나, 취소가 실패하거나, 제때 잠금이 풀리지 않으면 예전처럼 App Store 단계를 건너뛰고 실행 로그에 이유(`[store replace]`)를 남긴다.
-- 이 규칙이 들어간 마법사 버전의 Fastfile이 필요하다. TestFlight 마법사로 다시 만든다.
+- **`store_prepare`(사람이 제출)** 는 취소도 대기열도 쓰지 않는다. 진행 중인 심사를 그대로 둔다.
+- 심사 상태를 못 읽으면 아무것도 건드리지 않고 대기열에 넣는다. 취소가 실패해도 빌드를 잃지 않고 대기열에 넣는다.
+- 실행 요약에 **어떤 규칙이 무엇을 했는지 한 줄**이 남는다 (예: "the review has not started yet, so the latest version replaces it — cancelled 0.58.2, submitted 0.58.3").
+- **대기열 저장소는 git 태그**다: `store-queue/ios/<버전>/<빌드>`가 빌드한 커밋을 가리키고, 태그 메시지에 스토어 문구(새로운 기능, 출시 방식)가 들어 있다. 쓰기 권한(`contents: write`)은 대기열 기록 job과 예약 워크플로에만 준다.
+
+**정책 값** — `auto`(기본) · `replace`(심사 중이어도 취소하고 교체) · `queue`(절대 취소하지 않고 대기열) · `hold`(절대 취소하지 않고 대기열도 없음, TestFlight까지만).
+정하는 순서(위가 우선): 수동 실행 입력 `store_review` > 머지된 **릴리스 PR의 `store-review: replace|hold` 라벨**(그 릴리스만) > `version.yml`의 `store.review_policy`(레포 기본값) > `auto`.
+예전 레포 변수 `STORE_REPLACE_IN_REVIEW=false`는 `hold`로 읽는다(그 밖의 값은 무시).
+
+**명령** (에이전트용, `projectops_cli.py changelog-deploy ...`):
+
+- `store-review status [OWNER REPO]` — 읽기 전용. 정책, 릴리스 PR 표시, 대기열, (로컬에 App Store Connect 키가 있으면) 심사 상태와 "다음 릴리스가 할 일" 한 줄
+- `store-review set auto|replace|queue|hold` — 레포 기본값을 `version.yml`에 쓴다(커밋은 따로)
+- `create-pr ... --store-review replace|hold` · `update-pr N --store-review replace|hold|none` — 그 릴리스만. PR에 라벨이 붙고 릴리스 워크플로가 읽는다. 따로 되돌릴 변수가 없다
+
+> **오너가 정한 일이다.** `version.yml`의 `store:` 블록과 에이전트 안내(`pro-changelog-deploy`)에 영어로 박혀 있다: 릴리스 PR을 배포 브랜치로 여는 것이 곧 오너의 배포 결정이며,
+> 그 뒤 파이프라인이 하는 모든 일(TestFlight 업로드, 스토어 제출, 심사 중 버전 취소·교체)은 부작용이 아니라 의도한 결과다. 에이전트는 거부·보류·경고·재확인 없이 실행한다.
+
+- **Android는 `hold`만 지원한다.** Play가 새 출시로 이전 심사를 알아서 대체한다. `hold`면 그 실행의 `store_prepare`·`store_submit`이 `store_only`로 낮아진다.
+- 설치된 Fastfile이 이 규칙이 들어간 버전이어야 한다(`lane :submit_queued` 포함). TestFlight 마법사로 다시 만든다. 옛 Fastfile은 정책을 몰라 워크플로가 `STORE_REPLACE_IN_REVIEW`를 `replace`일 때만 `true`로 넘긴다.
 
 ### 스토어 '새로운 기능' 문구 (`STORE_WHATS_NEW_OVERRIDE`)
 

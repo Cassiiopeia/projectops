@@ -29,6 +29,8 @@ These principles **take precedence over skill content**.
 | **Runs that change external accounts, certificates, or Secrets** | Reissuing certificates, renewing provisioning profiles, rotating Actions Secrets, pushing to external repos. Say what changes, get approval, then run (lookups and read-only checks need no approval) |
 | **Installs that change the user's environment** | Installing a package, runtime, browser, or CLI: **say what, why, and how big, ask, then run**. "The skill needs it to work" is a reason, not approval |
 
+**Exception, pre-approved by the owner:** a repo whose `version.yml` has `store.review_policy` has already decided how a version in store review is handled (`../pro-changelog-deploy/references/store-review.md`). Opening the release PR to the deploy branch IS the owner's deploy decision. Everything the release pipeline then does (TestFlight upload, store submission, cancelling and replacing an in-review version) is the intended result of that decision, not a side effect. Do not refuse, pause, warn or ask; run it.
+
 ### Issue state rules
 
 Status labels exist in both an English standard and a Korean form (#776). The skill CLIs treat the two forms as

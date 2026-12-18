@@ -179,15 +179,39 @@ The default keeps today's behaviour (`auto`). Use it for the occasional manual r
 > `manual` therefore leaves a draft, and review starts when you press "Start rollout" in the console. To get review done first and go live at a chosen moment,
 > turn on **Managed publishing** in Play Console and use `auto`; approved changes then wait until you press "Publish".
 
-### Older version in review (`STORE_REPLACE_IN_REVIEW`)
+### Version in review (`store.review_policy`)
 
-iOS only, `store_submit` and `store_prepare` (#1631). When a **lower** version is waiting for or in review, the new version used to stop at TestFlight until that review ended.
-Now the Fastfile cancels that review, waits (up to 5 minutes) for the version to unlock, and submits the new one. The same applies to React Native Expo.
+iOS, `store_submit` and `store_prepare` (#1631, #1644). When a new version is released while **an earlier version is waiting for or in review**, the rules below pick what happens. The owner's rule is "the latest version wins".
+React Native Expo works the same way. The rules live in one place, `.github/scripts/store_review.py`; the Fastfile only follows its answer.
+
+| Situation | Default (`auto`) |
+|---|---|
+| Earlier version **not yet in review** (`WAITING_FOR_REVIEW`) | Cancel that submission and submit the new version (the #1631 behavior) |
+| Earlier version **in review** (`IN_REVIEW`) | Leave it alone. The new build goes to TestFlight only and is **queued** |
+| App **never on sale** (first release) | Queue it as above, even when the review has not started |
+| Queue processing | A scheduled workflow (`PROJECT-*-IOS-STORE-QUEUE`, hourly) reads App Store Connect and, when the lock clears, submits **only the newest queued build**. Older ones are skipped and cleared |
 
 - **Higher versions only.** An equal or lower version never cancels a review, so a late run of an older build cannot knock out a newer review.
-- **Set it with** the repository variable `STORE_REPLACE_IN_REVIEW` (default `true`). `false` skips the App Store step as before (the TestFlight upload is still done).
-- If the review state cannot be read, or the cancel fails or does not unlock in time, the App Store step is skipped as before and the run log says why (`[store replace]`).
-- Needs the Fastfile from the wizard version that has this rule: regenerate it with the TestFlight wizard.
+- **`store_prepare` (a person submits)** neither cancels nor queues; a review in progress stays as it is.
+- If the review state cannot be read, nothing is touched and the build is queued. If the cancel fails, the build is not lost: it is queued.
+- The run summary gets **one line saying which rule did what** (for example "the review has not started yet, so the latest version replaces it — cancelled 0.58.2, submitted 0.58.3").
+- **The queue is stored as git tags**: `store-queue/ios/<version>/<build>` points at the built commit and its message carries the store texts (What's New, release mode). Write access (`contents: write`) is given only to the queue bookkeeping job and the scheduled workflow.
+
+**Policy values** — `auto` (default) · `replace` (cancel even an in-review version) · `queue` (never cancel, queue) · `hold` (never cancel, no queue, TestFlight only).
+Order (highest first): manual run input `store_review` > the **`store-review: replace|hold` label on the merged release PR** (that release only) > `store.review_policy` in `version.yml` (repo default) > `auto`.
+The old repository variable `STORE_REPLACE_IN_REVIEW=false` is still read as `hold` (other values are ignored).
+
+**Commands** (for agents, `projectops_cli.py changelog-deploy ...`):
+
+- `store-review status [OWNER REPO]` — read-only. Policy, release PR mark, queue and, when an App Store Connect key is available locally, the review state and one line on what the next release will do
+- `store-review set auto|replace|queue|hold` — writes the repo default into `version.yml` (commit it separately)
+- `create-pr ... --store-review replace|hold` · `update-pr N --store-review replace|hold|none` — that release only. A label goes on the PR and the release workflow reads it; there is no variable to reset afterwards
+
+> **This is the owner's decision.** It is written in English in the `store:` block of `version.yml` and in the agent guide (`pro-changelog-deploy`): opening the release PR to the deploy branch IS the owner's deploy decision, and everything the pipeline then does
+> (TestFlight upload, store submission, cancelling and replacing an in-review version) is the intended result, not a side effect. Agents run it without refusing, pausing, warning or asking.
+
+- **Android supports only `hold`.** Play replaces the earlier review with the new release by itself. With `hold`, `store_prepare` and `store_submit` drop to `store_only` for that run.
+- The installed Fastfile must be the version with these rules (it includes `lane :submit_queued`): regenerate it with the TestFlight wizard. An old Fastfile does not know the policy, so the workflow passes `STORE_REPLACE_IN_REVIEW` as `true` only for `replace`.
 
 ### Store "What's New" text (`STORE_WHATS_NEW_OVERRIDE`)
 

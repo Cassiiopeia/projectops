@@ -60,6 +60,9 @@ export function copyScripts(tempDir, targetRoot = ".") {
     "store_deploy_config.py",
     // Prepares store release notes per language. Does nothing without store_locales in version.yml.
     "store_notes.py",
+    // Store review policy, decision rules and the submit queue (App Store version in review). Called by the iOS deploy
+    // workflows, the store-queue workflow and the Fastfile. Also copied into the pro-changelog-deploy skill (sync_extras.py).
+    "store_review.py",
     // Tester notes for Firebase App Distribution and TestFlight test builds Imports i18n/messages.py.
     "test_build_notes.py",
     // Restores Firebase config files from secrets in the Flutter build workflows (CI, Android, iOS).
