@@ -1,0 +1,135 @@
+# ===================================================================
+# Flutter iOS store review queue — submits the newest queued build when the App Store review ends (#1644)
+# ===================================================================
+#
+# When a release arrives while an App Store version is in review (or the app has never been on sale), the TestFlight
+# deploy leaves that review alone and queues the new build: a git tag store-queue/ios/<version>/<build> on the built commit.
+# This workflow runs every hour, reads App Store Connect and, once no version is waiting for or in review, submits the
+# NEWEST queued build (older ones are skipped and cleared). Rules and policy: .github/scripts/store_review.py
+#
+# - Nothing queued > the run ends in seconds after one GitHub API call
+# - Review still running > nothing happens, the next hourly run checks again
+# - Needs no build: it runs `fastlane deliver` for the already uploaded build (Linux runner, no Xcode)
+# - Same texts as the deploy would have used (What's New per language, release mode) — they are saved in the tag
+#
+# Required Secrets (same as PROJECT-FLUTTER-IOS-TESTFLIGHT): APP_STORE_CONNECT_API_KEY_ID, APP_STORE_CONNECT_ISSUER_ID,
+#   APP_STORE_CONNECT_API_KEY_BASE64, IOS_BUNDLE_ID (or the variable)
+# contents: write is only for deleting the queue tags after a submission.
+
+name: PROJECT-FLUTTER-IOS-STORE-QUEUE
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One queue run at a time, never cancelled half way through a submission
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  # FLUTTER_ROOT is the official Flutter SDK path variable and would clash — hence APP_ROOT
+  APP_ROOT: "."  # @wizard auto:flutter-root
+
+jobs:
+  submit-queued-build:
+    name: Submit the queued build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      # The queued commit is checked out later; the scripts of the default branch are the ones that run
+      - name: Keep the current scripts
+        run: cp -R .github/scripts "$RUNNER_TEMP/store-review-scripts"
+
+      - name: Setup App Store Connect API Key
+        env:
+          API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+        run: |
+          if [ -z "$API_KEY_BASE64" ] || [ -z "$API_KEY_ID" ]; then
+            echo "::notice::No App Store Connect key secret, so no store queue is processed"
+            exit 0
+          fi
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${API_KEY_ID}.p8"
+          echo "$API_KEY_BASE64" | base64 --decode > "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Check the queue and the review state
+        id: queue
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "${ASC_KEY_PATH:-}" ]; then echo "due=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          python3 "$RUNNER_TEMP/store-review-scripts/store_review.py" queue-due --platform ios \
+            --bundle-id "$BUNDLE_ID" --payload-out "$RUNNER_TEMP/store-queue-payload.json"
+
+      # The commit the queued build was made from: same Fastfile, review notes and store texts as that deploy
+      - name: Check out the queued commit
+        if: steps.queue.outputs.due == 'true'
+        env:
+          COMMIT_SHA: ${{ steps.queue.outputs.commit_sha }}
+        run: |
+          git fetch --depth=1 origin "$COMMIT_SHA"
+          git checkout --detach "$COMMIT_SHA"
+
+      - name: Set up Ruby
+        if: steps.queue.outputs.due == 'true'
+        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1
+        with:
+          ruby-version: "3.3"  # fastlane 2.240+ needs Ruby 3.2+
+
+      - name: Install Fastlane
+        if: steps.queue.outputs.due == 'true'
+        working-directory: ${{ env.APP_ROOT }}/ios
+        run: |
+          # multi_json: works around an upstream bug where a google-apis transitive dependency is undeclared (missing in gemspec → Gem::LoadError)
+          printf 'source "https://rubygems.org"\ngem "fastlane", ">= 2.240"\ngem "multi_json"\n' > Gemfile
+          bundle install
+
+      - name: Verify the Fastfile has the queue lane
+        if: steps.queue.outputs.due == 'true'
+        run: |
+          if ! grep -qE '^[[:space:]]*lane[[:space:](]*:submit_queued([[:space:],)]|$)' "${APP_ROOT}/ios/fastlane/Fastfile"; then
+            echo "::error title=Fastfile has no submit_queued lane::${APP_ROOT}/ios/fastlane/Fastfile at the queued commit does not define 'lane :submit_queued'. Regenerate the Fastfile with the TestFlight wizard (.github/util/flutter/testflight-wizard/)."
+            exit 1
+          fi
+
+      - name: Submit the queued build for review
+        if: steps.queue.outputs.due == 'true'
+        working-directory: ${{ env.APP_ROOT }}/ios
+        env:
+          APP_IDENTIFIER: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
+          APP_VERSION: ${{ steps.queue.outputs.version }}
+          BUILD_NUMBER: ${{ steps.queue.outputs.build }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          export API_KEY_PATH="$ASC_KEY_PATH"
+          export STORE_QUEUE_PAYLOAD_PATH="$RUNNER_TEMP/store-queue-payload.json"
+          export STORE_REVIEW_RESULT_PATH="$RUNNER_TEMP/store-review-result.json"
+          bundle exec fastlane submit_queued
+
+      # Submitted: the queued entry and every older one are done (a failure above leaves them for the next hourly run)
+      - name: Clear the submitted queue entries
+        if: steps.queue.outputs.due == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.queue.outputs.version }}
+          BUILD: ${{ steps.queue.outputs.build }}
+        run: |
+          python3 "$RUNNER_TEMP/store-review-scripts/store_review.py" queue-clear --platform ios --version "$VERSION" --build "$BUILD"
+          python3 "$RUNNER_TEMP/store-review-scripts/store_review.py" report --result-file "$RUNNER_TEMP/store-review-result.json"

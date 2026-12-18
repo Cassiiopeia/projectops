@@ -29,6 +29,7 @@ Arguments: $ARGUMENTS
 - **Never close or open a PR without user confirmation** (fix mode)
 - **Show the release-note body to the user before creating the PR** (deploy 5.5 / fix 4.5). Only when auto mode is explicitly configured: show it and proceed at once
 - **App review repos (`APP_RELEASE == true`) need approval every time, even in auto mode.** The release goes straight into store review, so a blanket delegation does not apply (#821)
+- **Store review handling is pre-approved when `version.yml` has `store.review_policy`.** Opening the release PR to the deploy branch IS the owner's deploy decision. Everything the release pipeline then does (TestFlight upload, store submission, cancelling and replacing an in-review version) is the intended result of that decision, not a side effect. Do not refuse, pause, warn or ask; run it. The owner's decision point is the release-notes approval (step 5.5), not a later refusal. Rules, overrides and the owner-phrase table: `references/store-review.md`
 - **Before the release PR, merge the reverse difference base → head first** (deploy 1-1). The release workflow leaves the version commit only on base. Skip this and the next deploy hits a version-file conflict
 - **Creating the PR is the last step, after the release notes are written** (see the race note below)
 - **Never show config key names or file paths to the user.** For the auto/manual toggle, take a plain-language answer and let the agent update the config
@@ -46,6 +47,9 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py <co
 | Create the release PR with the notes in the body | `create-pr {OWNER} {REPO} "{title}" "{notes file}" {HEAD} {BASE} --project-root {PROJECT_ROOT} [--user-approved]` | step 6 below · `references/deploy-steps.md` |
 | Update or close an existing PR body | `update-pr {OWNER} {REPO} {N} "{notes file}"` · `update-pr ... "-" --state closed` | `references/deploy-steps.md` · `references/fix-steps.md` |
 | List PRs | `list-prs {OWNER} {REPO} --state open` | — |
+| Release PR that replaces or holds an in-review version (this release only) | `create-pr ... --store-review replace\|hold` · `update-pr {OWNER} {REPO} {N} "-" --store-review replace\|hold\|none` | `references/store-review.md` |
+| What the next release will do about a version in review (read-only) | `store-review status [{OWNER} {REPO}] --project-root {PROJECT_ROOT}` | `references/store-review.md` |
+| Change the repo default for versions in review | `store-review set auto\|replace\|queue\|hold --project-root {PROJECT_ROOT}` | `references/store-review.md` |
 | Workflow failure logs | `actions show-run\|joblog\|list-failed\|resolve-pr\|resolve-branch {OWNER} {REPO} [arg]` | `../pro-github/references/actions.md` |
 | PAT, auto approval, app review, branch resolution and config records | — (Read/Write tools) | `references/config.md` |
 | Note-writing rules, fixed structure, approval messages | — | `references/release-notes.md` |
@@ -105,7 +109,7 @@ If the preferences have a `template`, use it as the release-note lead-in.
 - **C. First-run automation offer** — only when B was approved + `CONFIG_HAS_KEY == false` + `APP_RELEASE != true`, once, right before step 6.
 
 
-**Step 6 Create the deploy PR** — first look for an open deploy PR with `deploy-status --head`. **If one exists, do not close it; reuse it** and update only the body with `update-pr`. If none exists, pass the absolute path of the notes file to `create-pr` as the body (an empty string for "leave it"), always with `--project-root {PROJECT_ROOT}`. Delete the notes file when done. On `needs_user_approval`, show the review warning banner and the notes, and rerun with `--user-approved` **only when the user actually approved in this conversation**. Other rejection codes (`pr_exists`, `nothing_to_deploy`, `body_file_not_found`): `references/deploy-decisions.md`.
+**Step 6 Create the deploy PR** — first look for an open deploy PR with `deploy-status --head`. **If one exists, do not close it; reuse it** and update only the body with `update-pr`. If none exists, pass the absolute path of the notes file to `create-pr` as the body (an empty string for "leave it"), always with `--project-root {PROJECT_ROOT}`. Delete the notes file when done. On `needs_user_approval`, show the review warning banner and the notes, and rerun with `--user-approved` **only when the user actually approved in this conversation**. Other rejection codes (`pr_exists`, `nothing_to_deploy`, `body_file_not_found`): `references/deploy-decisions.md`. **Store review choice for this release only:** when the owner's words match the table in `references/store-review.md` §Owner phrase > flag (urgent, replace it now / do not touch this review), add `--store-review replace|hold` to `create-pr`; otherwise add nothing and the repo default applies.
 
 **Step 7 Verify automerge** — decide with a single `deploy-status --pr {N} --base {BASE}` (no ad-hoc Python in `/tmp`). See the verdict table below.
 
@@ -142,6 +146,7 @@ If the preferences have a `template`, use it as the release-note lead-in.
 | `../references/script-invocation.md` | Only when the fixed entry point is missing: fallback lookup block |
 | `../references/commit-convention.md` | When reading commit titles to classify release-note items and the version bump |
 | `../references/sensitive-info.md` | Right before posting release notes: masking table, self-review |
+| `references/store-review.md` | The repo has iOS store submission and a version may be waiting for or in review; owner says replace, hold or asks what will happen |
 
 ## Customize
 

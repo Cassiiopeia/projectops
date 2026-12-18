@@ -23,6 +23,7 @@ from common.gh_client import (  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_context import APP_SIGNAL_HINTS, collect_app_signals, load_config, read_app_release  # noqa: E402
 from release_tools import read_repo_language, wrap_release_notes  # noqa: E402
+from store_review_cli import apply_release_label  # noqa: E402
 
 SKILL_FOLDER_NAME = "changelog-deploy"
 # Release notes draft: <OS temp>/projectops[-uid]/changelog-deploy/{owner}__{repo}__release_notes.md
@@ -172,10 +173,13 @@ def cmd_create_pr(args) -> int:
                      "summary": f"PR creation failed (HTTP {e.status_code})", "error": str(e)})
 
     pr_number = result.get("number")
+    mark = _mark_store_review(args, pat, pr_number)
     guard_summary = _reinject_body_if_cleared(args, pat, pr_number, body)
     out = {
         **result,
-        "summary": f"created PR #{pr_number}" + (f" / {guard_summary}" if guard_summary else ""),
+        **mark,
+        "summary": f"created PR #{pr_number}" + (f" / {guard_summary}" if guard_summary else "")
+                   + (f" / store review for this release: {args.store_review}" if mark.get("store_review") else ""),
         "next": f"deploy-status {args.owner} {args.repo} --pr {pr_number}",
     }
     if wrapped:
@@ -183,6 +187,16 @@ def cmd_create_pr(args) -> int:
     if guard_summary:
         out["body_guard"] = guard_summary
     return emit(out)
+
+
+def _mark_store_review(args, pat, pr_number) -> dict:
+    """--store-review replace|hold > label on the new PR (this release only). A failed label never undoes the PR"""
+    if not getattr(args, "store_review", None):
+        return {}
+    try:
+        return apply_release_label(args.owner, args.repo, pr_number, args.store_review, pat)
+    except GitHubAPIError as e:
+        return {"store_review_warning": f"the PR was created but the store-review label failed ({e}); add it with update-pr {args.owner} {args.repo} {pr_number} --store-review {args.store_review}"}
 
 
 def _reinject_body_if_cleared(args, pat, pr_number, body) -> str | None:

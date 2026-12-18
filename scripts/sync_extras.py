@@ -48,6 +48,8 @@ CORE_COPIES = [
     ("scripts/common/projectops_paths.py", "skills/pro-image/scripts/pro_image/projectops_paths.py"),
     ("scripts/common/json_arguments.py", "skills/pro-code-consult/scripts/arch/json_arguments.py"),
     ("scripts/common/json_arguments.py", "skills/pro-image/scripts/pro_image/json_arguments.py"),
+    # Store review policy rules: the original is a workflow script (installed into app repos), the skill CLI reuses the same pure rules
+    (".github/scripts/store_review.py", "skills/pro-changelog-deploy/scripts/store_review.py"),
 ]
 
 if __name__ == "__main__":

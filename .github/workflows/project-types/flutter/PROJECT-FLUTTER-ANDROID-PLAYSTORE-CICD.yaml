@@ -70,6 +70,16 @@ on:
         required: false
         default: false
         type: boolean
+      # Android supports only hold: Play replaces the previous review with the new release by itself (#1644)
+      store_review:
+        description: "Production review, this run only: default = release PR label, then version.yml store.review_policy / hold = do not go past internal testing in this run (store_prepare and store_submit become store_only)"
+        required: false
+        default: "default"
+        type: choice
+        options:
+          - default
+          - auto
+          - hold
       whats_new_override:
         description: "Use this as the Play release notes for this run only (empty = follow the env STORE_WHATS_NEW_OVERRIDE rule)"
         required: false
@@ -82,6 +92,8 @@ permissions:
   contents: read
   # Find recent manual production submissions (store_deploy_config.py review-guard, #816)
   actions: read
+  # Read the labels of the merged release PR (per-release store review choice, #1644)
+  pull-requests: read
 
 # ============================================
 # 🔧 Per-project settings (edit the values below)
@@ -737,6 +749,15 @@ jobs:
           # Only a manual run choosing true/false wins over the file (default and push let the file win, #1005)
           INPUT_PROMOTE_TO_CLOSED_TESTING: ${{ github.event.inputs.promote_to_closed_testing }}
         run: python3 .github/scripts/store_deploy_config.py resolve --platform android
+
+      # Store review policy (#1644): only hold matters on Android (it lowers store_prepare/store_submit to store_only for this run).
+      # run input > store-review label on the merged release PR > version.yml store.review_policy > auto
+      - name: Resolve store review policy
+        working-directory: ${{ github.workspace }}
+        env:
+          INPUT_STORE_REVIEW: ${{ github.event.inputs.store_review }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/store_review.py resolve --platform android
 
       # Keep closed/open promotions from restarting a manually submitted production review in progress (#816).
       # Applies to manual runs too — only runs with force_promote_during_review on skip it (#1005).

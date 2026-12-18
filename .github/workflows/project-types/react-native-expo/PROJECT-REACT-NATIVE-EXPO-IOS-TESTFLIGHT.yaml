@@ -9,7 +9,9 @@
 #   - manual run (workflow_dispatch: branch, mode test | release)
 # Deploy mode (same names as PROJECT-FLUTTER-IOS-TESTFLIGHT, #1631), release builds only:
 #   store_only (default) : up to TestFlight / store_prepare : + App Store Connect version ready, a person presses submit
-#   store_submit         : + submits for review (an older version in review is canceled and replaced, STORE_REPLACE_IN_REVIEW)
+#   store_submit         : + submits for review. A version in review follows the store review policy (#1644): review not started > replaced;
+#                          review started or first release > left alone, the build is queued and submitted when the review ends
+#                          (policy auto | replace | queue | hold: run input store_review > release PR label > version.yml store.review_policy > auto)
 #   Order: manual run input deploy_mode > .github/config/store-deploy.json > repo variable IOS_DEPLOY_MODE > store_only.
 #   A push goes to TestFlight only unless the config file sets ios.auto_submit_on_push (store_deploy_config.py, #816).
 #   Test builds (comment, mode test) always stop at TestFlight.
@@ -87,6 +89,12 @@ on:
         required: false
         default: ""
         type: string
+      store_review:
+        description: "Version in review, this run only (release builds): default = release PR label, then version.yml store.review_policy, then auto / auto = replace a review that has not started, queue behind a started one / replace = cancel even an in-review version / queue = never cancel, submit when the review ends / hold = never cancel, TestFlight only"
+        required: false
+        default: "default"
+        type: choice
+        options: ["default", "auto", "replace", "queue", "hold"]
   repository_dispatch:
     types: [build-ios-app]
 
@@ -110,8 +118,8 @@ env:
   STORE_RELEASE_MODE: ${{ (github.event.inputs.store_release_mode != 'default' && github.event.inputs.store_release_mode) || vars.STORE_RELEASE_MODE || 'auto' }}
   # App Store "What's New" override, "" = the version's changelog (the manual run input whats_new_override wins for that run)
   STORE_WHATS_NEW_OVERRIDE: ""
-  # An older version waiting for or in review: true = cancel it and submit the new higher version, false = skip the App Store step (#1631)
-  STORE_REPLACE_IN_REVIEW: ${{ vars.STORE_REPLACE_IN_REVIEW || 'true' }}
+  # Old repo variable: only STORE_REPLACE_IN_REVIEW=false is still read (= hold). The policy now comes from store_review.py resolve (#1644)
+  STORE_REPLACE_IN_REVIEW: ${{ vars.STORE_REPLACE_IN_REVIEW || '' }}
 
 jobs:
   testflight:
@@ -121,6 +129,13 @@ jobs:
     defaults:
       run:
         shell: bash
+    # Result of the App Store step for the queue bookkeeping job (store_review.py report)
+    outputs:
+      store_review_action: ${{ steps.store_review_report.outputs.store_review_action }}
+      store_review_version: ${{ steps.store_review_report.outputs.store_review_version }}
+      store_review_build: ${{ steps.store_review_report.outputs.store_review_build }}
+      store_review_payload: ${{ steps.store_review_report.outputs.store_review_payload }}
+      commit_sha: ${{ steps.commit.outputs.commit_sha }}
     steps:
       - name: Resolve the build target
         id: target
@@ -179,6 +194,19 @@ jobs:
         env:
           INPUT_DEPLOY_MODE: ${{ github.event.inputs.deploy_mode }}
         run: python3 .github/scripts/store_deploy_config.py resolve --platform ios
+
+      # The commit this build is made from (the queue records it so a later submission uses the same texts)
+      - name: Pin HEAD SHA
+        id: commit
+        run: echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # Policy for a version in review (#1644): run input > release PR label > version.yml store.review_policy > auto. Test builds never reach the App Store step
+      - name: Resolve store review policy
+        if: steps.target.outputs.mode == 'release'
+        env:
+          INPUT_STORE_REVIEW: ${{ github.event.inputs.store_review }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/store_review.py resolve --platform ios
 
       # Comment text follows version.yml options.language (#769)
       - name: Load comment messages
@@ -379,6 +407,8 @@ jobs:
           INPUT_WHATS_NEW_OVERRIDE: ${{ github.event.inputs.whats_new_override }}
         run: |
           export API_KEY_PATH="$ASC_KEY_PATH"
+          # The Fastfile writes what it did with the App Store step here (read by the report step below)
+          export STORE_REVIEW_RESULT_PATH="$RUNNER_TEMP/store-review-result.json"
           if [ "$MODE" = "test" ]; then
             # "What to Test": branch and commit. A test build never goes past TestFlight (ios_release.py pins it too)
             export RELEASE_NOTES="Test build · $BRANCH_NAME · ${GITHUB_SHA:0:7}"
@@ -412,8 +442,14 @@ jobs:
               --override "${STORE_WHATS_NEW_OVERRIDE:-}" || echo "::warning::Could not prepare per-language What's New, continuing with the default text"
             if [ -n "$(ls -A "$NOTES_OUT" 2>/dev/null)" ]; then export STORE_NOTES_DIR="$NOTES_OUT"; fi
           fi
-          echo "DEPLOY_MODE: $DEPLOY_MODE / STORE_RELEASE_MODE: $STORE_RELEASE_MODE / STORE_REPLACE_IN_REVIEW: $STORE_REPLACE_IN_REVIEW / APP_IDENTIFIER: $APP_IDENTIFIER"
+          echo "DEPLOY_MODE: $DEPLOY_MODE / STORE_RELEASE_MODE: $STORE_RELEASE_MODE / STORE_REVIEW_POLICY: ${STORE_REVIEW_POLICY:-auto} / APP_IDENTIFIER: $APP_IDENTIFIER"
           python3 .github/scripts/ios_release.py archive-upload --phase upload
+
+      # Which store review rule did what (#1644): one line in the run summary + outputs for the queue bookkeeping job
+      - name: Report store review result
+        id: store_review_report
+        if: always() && steps.target.outputs.mode == 'release'
+        run: python3 .github/scripts/store_review.py report --result-file "$RUNNER_TEMP/store-review-result.json"
 
       - name: Remove signing files (success or failure)
         if: always()
@@ -468,3 +504,34 @@ jobs:
             if [ "$MODE" = "release" ]; then echo "- Deploy mode: \`$DEPLOY_MODE\` / release mode: \`$STORE_RELEASE_MODE\` (only store_submit uses the release mode)"; fi
             if [ -n "$REASON_LINE" ]; then echo "- Reason: $REASON_LINE"; fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Store review queue bookkeeping (#1644) — the only job that writes to the repo (git tags)
+  #   action queue  : record this build (tag store-queue/ios/<version>/<build> on the built commit; the tag message holds the store texts)
+  #   action submit : a newer version went to review, so older queued builds are obsolete > delete their tags
+  # The scheduled store-queue workflow submits the newest queued build when the review ends.
+  record-store-review-queue:
+    name: Store review queue
+    runs-on: ubuntu-latest
+    needs: testflight
+    if: ${{ always() && (needs.testflight.outputs.store_review_action == 'queue' || needs.testflight.outputs.store_review_action == 'submit') }}
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout scripts
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.testflight.outputs.commit_sha }}
+          sparse-checkout: .github/scripts
+
+      - name: Update the queue
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STORE_QUEUE_PAYLOAD: ${{ needs.testflight.outputs.store_review_payload }}
+          ACTION: ${{ needs.testflight.outputs.store_review_action }}
+          VERSION: ${{ needs.testflight.outputs.store_review_version }}
+          BUILD: ${{ needs.testflight.outputs.store_review_build }}
+          COMMIT_SHA: ${{ needs.testflight.outputs.commit_sha }}
+        run: |
+          python3 .github/scripts/store_review.py queue-record --platform ios --action "$ACTION" \
+            --version "$VERSION" --build "$BUILD" --sha "$COMMIT_SHA"

@@ -37,8 +37,10 @@
   `store_only`(기본, TestFlight까지) / `store_prepare`(App Store Connect 버전 준비, 제출은 사람이) / `store_submit`(심사 제출).
   수동 실행 입력 `deploy_mode`, `.github/config/store-deploy.json`(`"ios": {"deploy_mode": ...}`), 레포 변수 `IOS_DEPLOY_MODE` 순으로 정합니다.
   push는 설정 파일에 `ios.auto_submit_on_push`가 없으면 `store_only`로 낮춥니다(#816). 테스트 빌드(댓글, `mode: test`)는 항상 TestFlight까지만 갑니다.
-  `STORE_RELEASE_MODE`(`auto`/`manual`, 승인 뒤 출시 주체)와 `STORE_REPLACE_IN_REVIEW`(기본 `true`)는
-  [Flutter 안내](./FLUTTER-CICD-OVERVIEW.md#출시-방식-store_release_mode)와 같습니다. `true`면 심사 중인 낮은 버전을 취소하고 새 버전을 제출합니다.
+  `STORE_RELEASE_MODE`(`auto`/`manual`, 승인 뒤 출시 주체)는 [Flutter 안내](./FLUTTER-CICD-OVERVIEW.md#출시-방식-store_release_mode)와 같습니다.
+  심사 중인 이전 버전은 [`store.review_policy`](./FLUTTER-CICD-OVERVIEW.md#심사-중인-버전-storereview_policy) 규칙을 따릅니다(#1644): 심사 시작 전이면 취소하고 새 버전 제출,
+  심사 중이거나 첫 출시면 건드리지 않고 대기열에 둔 뒤 `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE`(1시간마다)가 심사가 끝나면 가장 최신 빌드를 제출합니다.
+  수동 실행 입력 `store_review`로 그 실행만 바꿀 수 있습니다.
   스토어 '새로운 기능' 문구는 해당 버전의 CHANGELOG입니다(수동 실행 입력 `whats_new_override`로 그 실행만 바꿉니다).
 - **패키지·번들 ID**는 해석된 앱 설정(`npx expo config`, `app.config.js`도 지원)에서 읽습니다.
 
@@ -60,7 +62,7 @@ Flutter 워크플로와 이름이 같아서 스택을 바꿔도 설정을 그대
 | `FIREBASE_SERVICE_ACCOUNT_JSON_BASE64` | 테스트 APK | 선택 (Firebase App Distribution 업로드, 레포 변수 `FIREBASE_APP_ID`와 함께) |
 
 선택 레포 변수: `NODE_VERSION`, `JAVA_VERSION`, `XCODE_VERSION`, `IOS_RUNNER`(기본 `xcode-27` = iOS 27 SDK, Xcode 26은 `macos-26`),
-`IOS_DEPLOY_MODE`(기본 `store_only`), `STORE_RELEASE_MODE`(기본 `auto`), `STORE_REPLACE_IN_REVIEW`(기본 `true`),
+`IOS_DEPLOY_MODE`(기본 `store_only`), `STORE_RELEASE_MODE`(기본 `auto`),
 `ANDROID_PROMOTE_TO_CLOSED_TESTING`(기본 `true`), `ANDROID_CLOSED_TESTING_TRACK`(기본 `alpha`),
 `ANDROID_RELEASE_STATUS`(`completed` 또는 `draft`), `ANDROID_PACKAGE_NAME`, 테스트 APK 업로드용 `FIREBASE_APP_ID`·`FIREBASE_TESTER_GROUP`(기본 `testers`). 테스터 노트는 Flutter 테스트 빌드와 같은 형식입니다([테스터 노트](./FLUTTER-TEST-BUILD-TRIGGER.md#테스터-노트-firebase-testflight)).
 
