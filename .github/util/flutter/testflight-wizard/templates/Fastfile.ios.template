@@ -321,6 +321,8 @@ platform :ios do
     )
     app_id = ENV["APP_IDENTIFIER"]
     UI.user_error!("The APP_IDENTIFIER (bundle ID) env var is required.") if app_id.nil? || app_id.strip.empty?
+    # 워크플로 재검사와 lane 시작 사이에 다른 심사가 시작되면 실패로 종료해 큐 정리를 막음
+    UI.user_error!("Review active or unreadable. Retaining the queued build.") unless review_lock_cleared?(app_id)
     payload_path = (ENV["STORE_QUEUE_PAYLOAD_PATH"] || "").strip
     UI.user_error!("STORE_QUEUE_PAYLOAD_PATH must point to the queued payload file.") unless File.file?(payload_path)
     payload = JSON.parse(File.read(payload_path))

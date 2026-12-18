@@ -26,6 +26,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import textwrap
 import urllib.error
@@ -513,7 +514,9 @@ def cmd_resolve(args) -> int:
                 except Exception as error:
                     print(f"::warning::Store review PR lookup failed ({type(error).__name__}). Using repo policy.")
             if not policy_from_labels(labels):
-                print("No release PR override resolved for this commit. Using repository policy.")
+                notice = "No release PR override resolved for this commit. Using repository policy."
+                print(f"::notice::{notice}")
+                _append_step_summary(f"- {notice}\n")
         policy, source = resolve_policy(input_value=os.environ.get("INPUT_STORE_REVIEW", ""), release_labels=labels,
                                         file_policy=file_policy, legacy_replace_flag=os.environ.get("STORE_REPLACE_IN_REVIEW", ""))
     except StoreReviewError as error:
@@ -568,6 +571,13 @@ def cmd_report(args) -> int:
         _write_github_output({"store_review_action": "none"})
         return 0
     result = json.loads(path.read_text(encoding="utf-8"))
+    # 구형 위저드는 prepare를 결과로 남겨도 실제 메타데이터 업로드를 건너뛴다.
+    if result.get("action") == "prepare":
+        fastfile = Path(os.environ.get("APP_ROOT") or ".") / "ios/fastlane/Fastfile"
+        if fastfile.is_file() and 'if decision["action"] == "submit"' in fastfile.read_text(encoding="utf-8"):
+            warning = "This Fastfile skips store_prepare. Please regenerate the Fastfile with the TestFlight wizard and rerun."
+            print(f"::warning::{warning}")
+            _append_step_summary(f"### Store review warning\n\n{warning}\n")
     line = result.get("summary") or "no summary"
     policy, source = os.environ.get("STORE_REVIEW_POLICY", ""), os.environ.get("STORE_REVIEW_POLICY_SOURCE", "")
     print(f"Store review [{result.get('action')}]: {line}")
@@ -599,9 +609,42 @@ def cmd_queue_record(args) -> int:
     return 0
 
 
+def is_deploy_ancestor(sha: str) -> bool:
+    # 대기 커밋으로 전환한 뒤에도 최초 배포 브랜치의 동일한 이력을 기준으로 검사
+    anchor = os.environ.get("STORE_DEPLOY_SHA") or "HEAD"
+    if not re.fullmatch(r"[0-9a-f]{40}", sha or ""):
+        return False
+    return subprocess.run(["git", "merge-base", "--is-ancestor", sha, anchor],
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
+def trusted_queue_entries(platform: str) -> list[dict]:
+    """이력 밖 태그는 오류로 알리고 선택과 정리에서 모두 제외한다."""
+    trusted = []
+    for entry in list_queue_entries(platform):
+        detail = read_queue_entry(entry)
+        if is_deploy_ancestor(detail["commit_sha"]):
+            trusted.append(entry)
+        else:
+            print(f"::error::Skipping {entry['ref']} outside deploy history. Tag retained.")
+    return trusted
+
+
 def cmd_queue_due(args) -> int:
     """Scheduled check: is a queued build due? Writes the payload for the Fastfile and the outputs for the next steps"""
-    entries = list_queue_entries(args.platform)
+    version_file = Path("version.yml")
+    policy, _ = resolve_policy(
+        file_policy=read_review_policy(version_file.read_text(encoding="utf-8")) if version_file.is_file() else None,
+        legacy_replace_flag=os.environ.get("STORE_REPLACE_IN_REVIEW", ""))
+    # 보류 중에는 제출뿐 아니라 오래된 태그 정리도 중단
+    if policy == "hold":
+        reason = "Repository policy hold: queue paused."
+        print(f"::notice::{reason}")
+        _append_step_summary(f"### Store queue\n\n- {reason}\n")
+        _write_github_output({"due": "false"})
+        _emit({"ok": True, "due": False, "reason": reason})
+        return 0
+    entries = trusted_queue_entries(args.platform)
     versions = read_app_store_versions(args.bundle_id) if entries else None
     result = evaluate_queue(entries, versions)
     outputs = {"due": "true" if result["due"] else "false"}
@@ -623,8 +666,9 @@ def cmd_queue_due(args) -> int:
 
 def cmd_queue_check(args) -> int:
     """설치 중 새 빌드가 도착하거나 태그가 교체되면 제출과 삭제를 모두 보류"""
-    versions = read_app_store_versions(args.bundle_id)
-    result = evaluate_queue(list_queue_entries(args.platform), versions)
+    entries = trusted_queue_entries(args.platform)
+    versions = read_app_store_versions(args.bundle_id) if entries else None
+    result = evaluate_queue(entries, versions)
     entry = result["entry"]
     ready = (result["due"] and entry["ref"] == args.expected_ref
              and entry["object_sha"] == args.expected_object)
@@ -635,8 +679,8 @@ def cmd_queue_check(args) -> int:
 
 
 def cmd_queue_clear(args) -> int:
-    """After a successful queued submission: delete that entry and every older one"""
-    entries = list_queue_entries(args.platform)
+    """After submission, clear trusted entries through this build."""
+    entries = trusted_queue_entries(args.platform)
     deleted = delete_queue_entries(entries_through(entries, args.version, int(args.build)))
     print(f"Cleared {len(deleted)} queue entries through {args.version} ({args.build})")
     _emit({"ok": True, "cleared": deleted})
