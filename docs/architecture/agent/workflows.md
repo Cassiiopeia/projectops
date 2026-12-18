@@ -70,6 +70,13 @@ fi
 > changes, test builds get submitted for app review — an irreversible kind of incident.
 > Test paths set `export DEPLOY_MODE="store_only"` explicitly.
 
+> **🔴 A store workflow choice input defaults to `default`, never to a real mode.** An automatic release wakes the deploy workflow
+> through `dispatch_downstream.py` with no inputs, and GitHub fills every input with its default. A real default such as `store_only`
+> counts as a manual choice and beats `.github/config/store-deploy.json` (`ios.deploy_mode: store_submit` never submitted).
+> Inputs: `deploy_mode`, `promote_to_closed_testing`, `promote_to_open_testing`, `store_release_mode`, `store_review`; the env expression
+> is `(github.event.inputs.X != 'default' && github.event.inputs.X) || vars.… || '<default>'`, and the config step reads it through
+> `store_deploy_config.py` `manual_choice`. After touching one, run `python3 .github/scripts/store_deploy_config.py check` in a repo that has the file.
+
 ### ⚠️ Both layers of build flags must move together (#603 — agent must read)
 
 App development switches live in **two layers**, and **the build passes even when only one layer is right.**

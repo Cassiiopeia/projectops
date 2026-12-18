@@ -72,12 +72,13 @@ on:
         default: "test"
         type: choice
         options: ["test", "release"]
+      # default = no choice made here: store-deploy.json, then repo variable IOS_DEPLOY_MODE, then store_only (an automatic release wakes this workflow with no inputs, and GitHub fills each input's default)
       deploy_mode:
-        description: "Release builds only. store_only = up to TestFlight / store_prepare = ready to submit in App Store Connect / store_submit = submit for review automatically"
+        description: "Release builds only. default = store-deploy.json, then repo variable IOS_DEPLOY_MODE, then store_only / store_only = up to TestFlight / store_prepare = ready to submit in App Store Connect / store_submit = submit for review automatically"
         required: false
-        default: "store_only"
+        default: "default"
         type: choice
-        options: ["store_only", "store_prepare", "store_submit"]
+        options: ["default", "store_only", "store_prepare", "store_submit"]
       store_release_mode:
         description: "Release after review (store_submit only): auto = goes live when approved / manual = a person releases it. default = repo variable STORE_RELEASE_MODE, then auto"
         required: false
@@ -112,8 +113,8 @@ env:
   NODE_VERSION: "22"
   XCODE_VERSION: ""
   ENV_FILE_PATH: ".env"
-  # Deploy mode: manual run input > repo variable IOS_DEPLOY_MODE > store_only (the Resolve store deploy config step may override it)
-  DEPLOY_MODE: ${{ github.event.inputs.deploy_mode || vars.IOS_DEPLOY_MODE || 'store_only' }}
+  # Deploy mode: manual run input (default = no choice) > repo variable IOS_DEPLOY_MODE > store_only (the Resolve store deploy config step may override it)
+  DEPLOY_MODE: ${{ (github.event.inputs.deploy_mode != 'default' && github.event.inputs.deploy_mode) || vars.IOS_DEPLOY_MODE || 'store_only' }}
   # Release mode (store_submit only): manual run input > repo variable STORE_RELEASE_MODE (shared with Android) > auto
   STORE_RELEASE_MODE: ${{ (github.event.inputs.store_release_mode != 'default' && github.event.inputs.store_release_mode) || vars.STORE_RELEASE_MODE || 'auto' }}
   # App Store "What's New" override, "" = the version's changelog (the manual run input whats_new_override wins for that run)

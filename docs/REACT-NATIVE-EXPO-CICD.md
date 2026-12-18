@@ -35,7 +35,7 @@
   아카이브·번호 확인·업로드·재시도는 Flutter 워크플로와 같은 `ios_release.py`가 처리합니다.
 - **App Store 배포 방식 (#1631).** Flutter iOS 워크플로와 같은 이름이며 **릴리스 빌드(main push, 또는 `mode: release` 수동 실행)에만** 적용됩니다.
   `store_only`(기본, TestFlight까지) / `store_prepare`(App Store Connect 버전 준비, 제출은 사람이) / `store_submit`(심사 제출).
-  수동 실행 입력 `deploy_mode`, `.github/config/store-deploy.json`(`"ios": {"deploy_mode": ...}`), 레포 변수 `IOS_DEPLOY_MODE` 순으로 정합니다.
+  수동 실행 입력 `deploy_mode`(고르지 않으면 `default`), `.github/config/store-deploy.json`(`"ios": {"deploy_mode": ...}`), 레포 변수 `IOS_DEPLOY_MODE` 순으로 정합니다.
   push는 설정 파일에 `ios.auto_submit_on_push`가 없으면 `store_only`로 낮춥니다(#816). 테스트 빌드(댓글, `mode: test`)는 항상 TestFlight까지만 갑니다.
   `STORE_RELEASE_MODE`(`auto`/`manual`, 승인 뒤 출시 주체)는 [Flutter 안내](./FLUTTER-CICD-OVERVIEW.md#출시-방식-store_release_mode)와 같습니다.
   심사 중인 이전 버전은 [`store.review_policy`](./FLUTTER-CICD-OVERVIEW.md#심사-중인-버전-storereview_policy) 규칙을 따릅니다(#1644): 심사 시작 전이면 취소하고 새 버전 제출,

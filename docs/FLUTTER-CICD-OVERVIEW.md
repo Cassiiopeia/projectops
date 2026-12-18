@@ -154,6 +154,14 @@ projectops의 Flutter CI/CD 시스템은 **마법사 도구**와 **GitHub Action
 > 워크플로를 수동 실행(`deploy_mode`)해 올린다.** push 마다 자동으로 하려면 `store-deploy.json` 에
 > `"android": {"auto_submit_on_push": true}`(iOS 는 `"ios"`)를 명시한다.
 >
+> **`deploy_mode` 는 사람이 고르지 않으면 `default` 다.** 기본 토큰으로 낸 릴리스는 입력 없이 배포 워크플로를 깨우고, GitHub 가 모든 입력에 기본값을 채운다.
+> `default` 는 "여기서 고른 값 없음"이라 `store-deploy.json` → 레포 변수 → `store_only` 순으로 정해진다. 자동 릴리스도 push 와 같은 규칙이라,
+> 심사 단계는 `auto_submit_on_push: true` 이거나 수동 실행에서 모드를 골랐을 때만 돈다.
+>
+> **스위치 보기·바꾸기:** `python3 .github/scripts/store_deploy_config.py show` 는 자동 릴리스가 플랫폼별로 무엇을 하고 값이 어느 층에서 왔는지 보여 준다.
+> `check` 는 자동 경로를 흉내 내 워크플로 입력 기본값이 파일을 덮으면 exit 1, `set ios deploy_mode store_submit` 은 변경을 보여 주고 `--apply` 로 쓴다.
+> `"whats_new": {"fixed": true}` 는 스토어 "새로운 기능" 문구를 모든 언어에 하나로 고정한다(`text`, 기본 `Improved features and fixed bugs.`). TestFlight·테스터 노트는 자세한 변경 내역 그대로다.
+>
 > **기본값은 `store_only` 다** — 워크플로도, Fastfile 내부도 같다. 예전에는 Android
 > Fastfile 만 `store_submit` 이라, 워크플로를 거치지 않고 lane 을 직접 부르면 프로덕션
 > 심사에 올라갔다 (#618 에서 교정).

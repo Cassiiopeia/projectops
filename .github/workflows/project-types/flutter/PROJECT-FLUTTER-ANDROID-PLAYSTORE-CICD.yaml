@@ -26,12 +26,14 @@ on:
     branches: ["main"]
   workflow_dispatch:
     inputs:
+      # default = no choice made here: store-deploy.json, then repo variable ANDROID_DEPLOY_MODE, then store_only (an automatic release wakes this workflow with no inputs, and GitHub fills each input's default)
       deploy_mode:
-        description: "Deploy mode (store_only = up to internal / store_prepare = production draft / store_submit = submit for review automatically)"
+        description: "Deploy mode: default = store-deploy.json, then repo variable ANDROID_DEPLOY_MODE, then store_only / store_only = up to internal / store_prepare = production draft / store_submit = submit for review automatically"
         required: false
-        default: "store_only"
+        default: "default"
         type: choice
         options:
+          - default
           - store_only
           - store_prepare
           - store_submit
@@ -123,8 +125,8 @@ env:
   # Change repo variables in Settings → Secrets and variables → Actions → Variables.
   # Why a repo variable and not code: in an emergency, automatic submission must be switchable off at once without a deploy (set store_only).
   # Leave it empty (store_only) while you have no production access — production stages would fail every time.
-  # A value chosen in a manual run (workflow_dispatch) wins. Intermediate tracks are handled by the PROMOTE_* switches below.
-  DEPLOY_MODE: ${{ github.event.inputs.deploy_mode || vars.ANDROID_DEPLOY_MODE || 'store_only' }}
+  # A value chosen in a manual run (workflow_dispatch) wins; default means no choice. Intermediate tracks are handled by the PROMOTE_* switches below.
+  DEPLOY_MODE: ${{ (github.event.inputs.deploy_mode != 'default' && github.event.inputs.deploy_mode) || vars.ANDROID_DEPLOY_MODE || 'store_only' }}
   # Override for the store 'What's new' text — the 'Release notes' field in Play Console.
   #   With a value → that text is used every time regardless of version.
   #   ""(empty string) → no override; the matching version entry from CHANGELOG.json is used.
