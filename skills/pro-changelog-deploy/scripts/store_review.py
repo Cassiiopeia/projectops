@@ -40,7 +40,7 @@ POLICY_LABEL_PREFIX = "store-review: "
 POLICY_LABEL_COLORS = {"replace": "d93f0b", "hold": "fbca04"}
 POLICY_LABEL_DESCRIPTIONS = {
     "replace": "This release cancels an in-review App Store version and submits the new one",
-    "hold": "This release goes to TestFlight only while a review is in progress",
+    "hold": "This release goes to TestFlight only",
 }
 
 # Written next to store.review_policy in version.yml and repeated in the skill docs. One wording, one place.
@@ -71,9 +71,9 @@ ON_SALE_ONCE_STATES = frozenset({
 QUEUE_TAG_PREFIX = "store-queue"
 QUEUE_PLATFORMS = ("ios",)
 # What the Fastfile did > deploy summary words
-ACTIONS = ("submit", "replace", "queue", "hold", "skip")
+ACTIONS = ("submit", "prepare", "replace", "queue", "hold", "skip")
 # GitHub Actions: android supports only hold (Play replaces the previous review with the new release by itself)
-ANDROID_REVIEW_DEPLOY_MODES = frozenset({"store_prepare", "store_submit", "appstore_prepare", "appstore_submit"})
+REVIEW_DEPLOY_MODES = frozenset({"store_prepare", "store_submit", "appstore_prepare", "appstore_submit"})
 
 
 class StoreReviewError(Exception):
@@ -227,12 +227,12 @@ def closed_floor_version(versions: list[dict]) -> str | None:
     return best[1] if best else None
 
 
-def decide(policy: str, versions: list[dict] | None, new_version: str | None, submits: bool = True) -> dict:
+def decide(policy: str, versions: list[dict] | None, new_version: str | None, submits: bool = True, *, preview: bool = False) -> dict:
     """policy + App Store versions + new version > what to do with the App Store step.
 
-    versions None = the lookup failed (nothing is touched). new_version None = assume it is newer than anything in review.
+    versions None = the lookup failed (nothing is touched). Only a read-only status preview may assume a newer version.
     submits False (store_prepare: a person presses submit) = never cancel and never queue; a review in progress is left alone.
-    action: submit | replace (cancel then submit) | queue (TestFlight only, record) | hold (TestFlight only) | skip (TestFlight only, blocked)
+    action: submit | prepare | replace (cancel then submit) | queue (TestFlight only, record) | hold (TestFlight only) | skip (TestFlight only, blocked)
     rule: which line of the rules decided, for the deploy summary
     """
     if policy not in POLICIES:
@@ -247,12 +247,15 @@ def decide(policy: str, versions: list[dict] | None, new_version: str | None, su
     first = is_first_release(versions)
     base.update(is_first_release=first)
     if lock is None:
-        return {**base, "action": "submit", "rule": "no_review", "reason": "no version is waiting for or in review"}
+        if policy == "hold":
+            return {**base, "action": "hold", "rule": "override_hold", "reason": "policy hold: TestFlight only"}
+        # 준비만 한 빌드는 심사를 요청하지 않았으므로 대기열 정리 대상에서 제외
+        return {**base, "action": "submit" if submits else "prepare", "rule": "no_review", "reason": "no version is waiting for or in review"}
     base.update(locked_version=lock["version"], locked_state=lock["state"])
     if not submits:
         return {**base, "action": "hold", "rule": "prepare_only",
                 "reason": "this deploy only prepares the version (a person submits), so the review in progress is left alone"}
-    if new_version is not None and not is_newer_version(new_version, lock["version"]):
+    if not preview and not is_newer_version(new_version, lock["version"]):
         return {**base, "action": "skip", "rule": "not_newer",
                 "reason": f"{new_version} is not higher than {lock['version']} that is under review, so it must not replace it"}
     if policy == "hold":
@@ -285,7 +288,7 @@ def summary_line(decision: dict, new_version: str | None, replaced: bool | None 
     if action == "replace" and replaced is False:
         return (f"{decision.get('rule')}: cancelling the review of {locked} failed — left it untouched, "
                 f"{target} is on TestFlight and queued")
-    if action == "submit":
+    if action in ("submit", "prepare"):
         return f"{decision.get('rule')}: {decision.get('reason')} — {done} {target}"
     if action == "queue":
         return f"{decision.get('rule')}: {decision.get('reason')} — {target} is on TestFlight and queued (submitted when the review ends)"
@@ -304,13 +307,13 @@ def describe_next_release(policy: str, versions: list[dict] | None) -> str:
             "hold": "a review in progress is never cancelled and nothing is queued; the new build stays on TestFlight",
         }
         return f"policy {policy}: {general[policy]} (review state not read here — the release workflow reads it at deploy time)"
-    decision = decide(policy, versions, None)
+    decision = decide(policy, versions, None, preview=True)
     state = f"{decision['locked_version']} is {decision['locked_state'].lower()}" if decision["locked_state"] else "no review in progress"
     meaning = {
         "submit": "the next release is submitted",
         "replace": f"the next release cancels {decision['locked_version']} and is submitted",
         "queue": f"the next release goes to TestFlight and is queued behind {decision['locked_version']}",
-        "hold": f"the next release goes to TestFlight only ({decision['locked_version']} untouched)",
+        "hold": "the next release goes to TestFlight only",
         "skip": "the next release is not submitted",
     }[decision["action"]]
     return f"policy {policy}: {state} > {meaning} ({decision['rule']})"
@@ -402,7 +405,8 @@ def release_labels_for_commit(sha: str) -> list[str]:
     pulls = _github_call("GET", f"commits/{sha}/pulls?per_page=10") or []
     names: list[str] = []
     for pull in pulls:
-        if pull.get("merged_at"):
+        # 같은 커밋을 포함하는 다른 브랜치의 PR 라벨은 배포에 적용하지 않음
+        if pull.get("merged_at") and (pull.get("base") or {}).get("ref") == os.environ.get("GITHUB_REF_NAME"):
             names += [label.get("name", "") for label in pull.get("labels") or []]
     return names
 
@@ -500,11 +504,16 @@ def cmd_resolve(args) -> int:
         version_yml = Path(args.version_file)
         file_policy = read_review_policy(version_yml.read_text(encoding="utf-8")) if version_yml.is_file() else None
         labels: list[str] = []
-        if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_SHA") and os.environ.get("GITHUB_TOKEN"):
-            try:
-                labels = release_labels_for_commit(os.environ["GITHUB_SHA"])
-            except Exception as error:   # noqa: BLE001 — a failed label lookup must not block the deploy
-                print(f"::warning title=Store review label lookup failed::{error}. Continuing with the repo default.")
+        # PAT 없는 자동 병합은 push 대신 workflow_dispatch로 같은 SHA를 배포
+        event = os.environ.get("GITHUB_EVENT_NAME")
+        if event in ("push", "workflow_dispatch") and os.environ.get("INPUT_STORE_REVIEW", "") in ("", "default"):
+            if os.environ.get("GITHUB_SHA") and os.environ.get("GITHUB_TOKEN"):
+                try:
+                    labels = release_labels_for_commit(os.environ["GITHUB_SHA"])
+                except Exception as error:
+                    print(f"::warning::Store review PR lookup failed ({type(error).__name__}). Using repo policy.")
+            if not policy_from_labels(labels):
+                print("No release PR override resolved for this commit. Using repository policy.")
         policy, source = resolve_policy(input_value=os.environ.get("INPUT_STORE_REVIEW", ""), release_labels=labels,
                                         file_policy=file_policy, legacy_replace_flag=os.environ.get("STORE_REPLACE_IN_REVIEW", ""))
     except StoreReviewError as error:
@@ -518,7 +527,7 @@ def cmd_resolve(args) -> int:
     if args.platform == "android":
         # Play replaces the previous review with the new release; only hold (do not go to production now) makes sense
         mode = os.environ.get("DEPLOY_MODE", "")
-        if policy == "hold" and mode in ANDROID_REVIEW_DEPLOY_MODES:
+        if policy == "hold" and mode in REVIEW_DEPLOY_MODES:
             env["DEPLOY_MODE"] = "store_only"
             notice += " Android: policy hold lowered the deploy mode to store_only (internal testing)."
         elif policy in ("replace", "queue"):
@@ -549,7 +558,13 @@ def cmd_report(args) -> int:
     """Fastfile result file > deploy summary line, log line and step outputs for the bookkeeping job"""
     path = Path(args.result_file)
     if not path.is_file():
-        print("Store review: no result file (TestFlight-only deploy mode or the lane stopped before the App Store step)")
+        if os.environ.get("DEPLOY_MODE", "").strip() in REVIEW_DEPLOY_MODES:
+            warning = ("Missing store review result. The Fastfile may predate queue support or the lane stopped early. "
+                       "No queue entry was recorded. Check the submission and regenerate the Fastfile with the TestFlight wizard.")
+            print(f"::warning::{warning}")
+            _append_step_summary(f"### Store review warning\n\n{warning}\n")
+        else:
+            print("Store review: TestFlight only")
         _write_github_output({"store_review_action": "none"})
         return 0
     result = json.loads(path.read_text(encoding="utf-8"))
@@ -597,11 +612,25 @@ def cmd_queue_due(args) -> int:
         entry = result["entry"]
         detail = read_queue_entry(entry)
         Path(args.payload_out).write_text(json.dumps(detail["payload"], ensure_ascii=False), encoding="utf-8")
-        outputs.update(version=entry["version"], build=str(entry["build"]), commit_sha=detail["commit_sha"] or "", queue_ref=entry["ref"])
+        outputs.update(version=entry["version"], build=str(entry["build"]), commit_sha=detail["commit_sha"] or "",
+                       queue_ref=entry["ref"], queue_object=entry["object_sha"])
     print(f"Store queue: {result['reason']}")
     _append_step_summary(f"### Store queue\n\n- {result['reason']}\n")
     _write_github_output(outputs)
     _emit({"ok": True, **{k: v for k, v in result.items() if k != "entry"}, "entry": (result["entry"] or {}).get("ref")})
+    return 0
+
+
+def cmd_queue_check(args) -> int:
+    """설치 중 새 빌드가 도착하거나 태그가 교체되면 제출과 삭제를 모두 보류"""
+    versions = read_app_store_versions(args.bundle_id)
+    result = evaluate_queue(list_queue_entries(args.platform), versions)
+    entry = result["entry"]
+    ready = (result["due"] and entry["ref"] == args.expected_ref
+             and entry["object_sha"] == args.expected_object)
+    if not ready:
+        print("::notice::Queue or review state changed. Skipping this submission and retaining the queue.")
+    _write_github_output({"ready": "true" if ready else "false"})
     return 0
 
 
@@ -647,6 +676,13 @@ def build_parser() -> argparse.ArgumentParser:
     due.add_argument("--bundle-id", required=True)
     due.add_argument("--payload-out", required=True)
     due.set_defaults(func=cmd_queue_due)
+
+    check = sub.add_parser("queue-check", help="verify the selected tag and review state immediately before submit")
+    check.add_argument("--platform", choices=list(QUEUE_PLATFORMS), required=True)
+    check.add_argument("--bundle-id", required=True)
+    check.add_argument("--expected-ref", required=True)
+    check.add_argument("--expected-object", required=True)
+    check.set_defaults(func=cmd_queue_check)
 
     clear = sub.add_parser("queue-clear", help="delete a submitted entry and every older one")
     clear.add_argument("--platform", choices=list(QUEUE_PLATFORMS), required=True)
