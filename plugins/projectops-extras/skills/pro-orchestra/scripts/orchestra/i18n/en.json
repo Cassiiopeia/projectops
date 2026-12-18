@@ -291,6 +291,7 @@
     "lock_held": "{name} is held by {holder_run} ({holder_agent}) since {since}.",
     "lock_stale": "The lease of {name} ran out; {holder_run} ({holder_agent}) still has it until seen gone or idle.",
     "device_leased": "{name}: the device {device} is leased through pro-launch by session {holder_session} ({project_root}) until about {lease_until}.",
+    "device_check_busy": "{name}: the device check could not run ({reason}); nothing was changed.",
     "lock_needs_agent": "Who takes the lock is unknown.",
     "lock_not_yours": "{name} belongs to {holder_run} ({holder_agent}).",
     "unknown_flow": "No flow named '{flow}'. Known: {flows}.",

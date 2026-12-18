@@ -21,23 +21,34 @@ def cmd_take(args) -> dict:
         agent = roster.agent_by_id(context.run, agent_id)
         run_meta = store.read_json(context.run / store.RUN_FILE_NAME, {})
         name = device_lock_bridge.normalise_lock_name(args.name)
-        # Ids of this session only when it takes the lock for itself (a lead taking one for a worker has other ids)
+        # Ids pro-launch recognises the holder by: this shell's ids when the caller takes it for itself (a lead taking one for a worker
+        # has other ids), and the session the roster bound to the holder
         own_ids = caller_identity.environment_ids()
-        is_for_caller = args.agent_id is None or args.agent_id in own_ids
+        bound_session = agent.session_id if agent and agent.session_id else None
+        is_for_caller = args.agent_id is None or args.agent_id in own_ids or bound_session in own_ids
+        holder_session_ids = [*(own_ids if is_for_caller else []), *([bound_session] if bound_session else [])]
         holder = computer_locks.Holder(context.run_id, context.project_info.key, run_meta.get("name"), agent_id,
                                        (agent.runtime if agent else None) or caller_identity.environment_runtime(),
-                                       tuple(own_ids) if is_for_caller else ())
-        # A device that a pro-launch lease of another session holds is not taken (the same device, the same answer)
-        leased = device_lock_bridge.blocking_launch_lease(_launch_ledger_path(), name, own_ids, proc.pid_alive)
-        if leased:
-            return refusal_answer(context, Refusal("device_leased", leased))
-        granted = computer_locks.take(name, holder, minutes, args.holder_observed)
+                                       tuple(dict.fromkeys(holder_session_ids)))
+        # Check the pro-launch lease and write the lock in one step under the shared lock (pro-launch claims under it too)
+        try:
+            with device_lock_bridge.exclusive(_bridge_lock_path()):
+                # A device that a pro-launch lease of another session holds is not taken (the same device, the same answer)
+                leased = device_lock_bridge.blocking_launch_lease(_launch_ledger_path(), name, own_ids, proc.pid_alive)
+                if leased:
+                    return refusal_answer(context, Refusal("device_leased", leased))
+                granted = computer_locks.take(name, holder, minutes, args.holder_observed)
+        except device_lock_bridge.BridgeLockBusy as error:
+            return refusal_answer(context, Refusal("device_check_busy", {"name": name, "reason": str(error)[:200]}))
         if isinstance(granted, Refusal):
             return _taken_answer(context, granted)
+        next_text = f"use it, take it again to keep it longer, then: orchestra_cli.py lock release {name}"
+        if not own_ids:
+            # No id variable in this shell: pro-launch can only tell this session from others by an id it is given
+            next_text += f"; export LAUNCH_SESSION={agent_id} first, or pro-launch treats you as another session and refuses the device"
         return {"ok": True, "code": "ok", "run_id": context.run_id, "name": name, "grant": granted["grant"],
                 "lease_until": granted["lease_until"],
-                "summary": context.texts.text("lock.taken", name=name, until=granted["lease_until"]),
-                "next": f"use it, take it again to keep it longer, then: orchestra_cli.py lock release {name}"}
+                "summary": context.texts.text("lock.taken", name=name, until=granted["lease_until"]), "next": next_text}
 
     return in_run(args, execute)
 
@@ -45,6 +56,11 @@ def cmd_take(args) -> dict:
 def _launch_ledger_path():
     """pro-launch device lease record: work/launch/_machine/device-claims.json"""
     return work_dir("launch").joinpath(*device_lock_bridge.LAUNCH_LEDGER_PARTS)
+
+
+def _bridge_lock_path():
+    """Machine-wide lock shared with pro-launch: work/launch/_machine/device-bridge.lock"""
+    return work_dir("launch").joinpath(*device_lock_bridge.BRIDGE_LOCK_PARTS)
 
 
 def _taken_answer(context: RunContext, refusal: Refusal) -> dict:
