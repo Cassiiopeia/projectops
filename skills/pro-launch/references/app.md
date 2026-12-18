@@ -55,7 +55,8 @@ source "{env_file value}"
 - Use `--at 0.5,0.8` **ratio** coordinates (0–1) only for things that are not elements (canvas, map). Pixels are rejected (`bad_ratio`) —
   captures are downscaled, so taps at those coordinates miss.
 - `swipe --dir up|down|left|right` moves 15% inside the screen edges to avoid edge gestures. `--direction up` and a bare `app swipe up` work too (#1224).
-  For an exact path use `--from`·`--to` ratio coordinates and `--ms` (default 300).
+  For an exact path use `--from`·`--to` ratio coordinates and `--ms` (default 300); pixels are rejected (`bad_ratio`).
+  On Android a long press is a swipe that does not move: `app swipe --from 0.6,0.55 --to 0.6,0.55 --ms 900`. On iOS, put `longPressOn` in an `app flow` file.
 - `app back` is the Android back key. iOS has no back button, so it returns `back_unsupported_on_platform` with alternatives
   (tap the on-screen back button with `app tap --desc|--text`, or an edge swipe `app swipe --from 0.02,0.5 --to 0.8,0.5`).
 - Android uses the built-in `uiautomator`, so nothing to install. **iOS needs Maestro** (simctl has no tap command).
