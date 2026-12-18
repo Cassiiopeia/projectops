@@ -53,7 +53,7 @@ Any session becomes the lead with `lead take` (`--force` when the old lead is go
 
 ## Several runs and shared things
 
-`init` refuses a second open run for a project (`run_already_open`) unless `--new`. Every command takes `--run <name>`; without it, the run that knows your session, else the project's only open run; otherwise `ambiguous_run` and nothing is done. `find` lists every open run and the way back. Something that exists once on the computer (phone, signed-in browser, one repository's release, a heavy build): `lock take <name>` before, `lock release <name>` after; `lock_held` names who has it: wait.
+`init` refuses a second open run for a project (`run_already_open`) unless `--new`. Every command takes `--run <name>`; without it, the run that knows your session, else the project's only open run; otherwise `ambiguous_run` and nothing is done. `find` lists every open run and the way back. Something that exists once on the computer (phone, signed-in browser, one repository's release, a heavy build): `lock take <name>` before, `lock release <name>` after; `lock_held` names who has it: wait. A real device is `device:<serial>` (names are lowercased); pro-launch refuses it with `device_busy` while another session holds the lock.
 
 ## Read on demand
 

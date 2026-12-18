@@ -175,7 +175,9 @@ REFUSAL_NEXT_STEPS = {
     "blocked_reply": "solve what blocked it (result.reply: checks, not_done), then orchestra_cli.py fail <task> and dispatch it again",
     "reply_required": "save the worker's final reply to a file and run orchestra_cli.py report <task> --reply-file <file>",
     "no_reply_task": "that worker reports itself (--summary-file); --reply-file is for workers on another machine or in a group",
-    "bad_lock_name": "use lowercase letters, digits and : . _ / - (at most 64), e.g. phone or release:my-repo",
+    "bad_lock_name": "use letters (stored lowercase), digits and : . _ / - (at most 64), e.g. device:<serial> or release:my-repo",
+    "device_leased": "another session holds this device through pro-launch (details tell who and until when): wait, or ask that session to "
+                     "run launch_cli.py device release; never use the device meanwhile",
     "lock_needs_agent": "pass --agent-id (your id in this run)",
     "lock_not_yours": "only the holder or the lead of its run releases it; orchestra_cli.py lock list",
     "resume_not_allowed": "run orchestra_cli.py lead resume as the current lead (--agent-id), or after details.resume_after "

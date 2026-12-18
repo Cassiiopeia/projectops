@@ -111,6 +111,11 @@ def session_id_reference() -> str:
     return f'"{reference}"'
 
 
+def caller_id_env_names() -> tuple:
+    """Every environment variable that can hold the caller's id: agent id variables of the runtimes, session id variables"""
+    return (*agent_id_env_names(), *SESSION_ID_ENVS)
+
+
 def session_id_env_text() -> str:
     """Help text naming the session id variables: $A or $B"""
     return " or ".join(f"${name}" for name in SESSION_ID_ENVS)

@@ -1,4 +1,4 @@
-"""Claude Code PreToolUse(Bash) hook: blocks raw commands that create, delete or wipe virtual devices and redirects to launch_cli commands (#954).
+"""Claude Code PreToolUse(Bash) hook: blocks raw commands that create, delete or wipe virtual devices, or remove an installed app, and redirects (#954).
 
 Blocked patterns are read from one place, the pro-launch device backend declarations (raw_command_patterns).
 Commands without any related word pass without loading anything (runs on every Bash call, so it must be fast).
@@ -15,10 +15,10 @@ from pathlib import Path
 PLUGIN_ROOT = Path(os.environ.get("PLUGIN_ROOT") or os.environ.get("CLAUDE_PLUGIN_ROOT") or Path(__file__).resolve().parents[1])
 LAUNCH_SCRIPTS = PLUGIN_ROOT / "skills" / "pro-launch" / "scripts"
 # If none of these words appear, the patterns are not loaded
-TRIGGER_WORDS = ("simctl", "avdmanager", "wipe-data", "emu kill", "emu  kill")
+TRIGGER_WORDS = ("simctl", "avdmanager", "wipe-data", "emu kill", "emu  kill", "--uninstall-first", "install")
 BYPASS_MARKER = "PRO_LAUNCH_ALLOW_RAW=1"
 # Only inspect when the first word of an actually executed command is one of these tools (text searches like grep "simctl create" are not blocked)
-DEVICE_TOOL_NAMES = ("xcrun", "simctl", "avdmanager", "emulator", "adb")
+DEVICE_TOOL_NAMES = ("xcrun", "simctl", "avdmanager", "emulator", "adb", "flutter")
 _SEGMENT_SEPARATOR_PATTERN = re.compile(r"&&|\|\||[;|\n()]")
 _ENV_ASSIGNMENT_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=\S*$")
 
@@ -51,8 +51,9 @@ def blocked_pattern(command: str):
 
 
 def deny_response(command: str, pattern) -> dict:
-    reason = (f"pro-launch: do not create or delete virtual devices with raw commands; several sessions share "
-              f"the devices on this machine. Instead: {pattern.instead}  (to borrow one, use device acquire). "
+    reason = (f"pro-launch: do not create, delete or wipe devices, or remove or downgrade an installed app, with raw commands; "
+              f"several sessions share the devices on this machine and a store app must stay. Instead: {pattern.instead}  "
+              f"(to borrow a device, use device acquire). "
               f"If the user explicitly wants the raw command, prefix it with {BYPASS_MARKER}.")
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                    "permissionDecisionReason": reason}}

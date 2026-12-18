@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from . import store
+from .device_lock_bridge import normalise_lock_name
 from .leases import has_passed, lease_end_text, now_text
 from .projectops_paths import work_dir
 from .refusal import Refusal
@@ -26,12 +27,15 @@ class Holder:
     run_name: Optional[str]
     agent_id: str
     runtime: Optional[str]
+    # Ids the holder's environment gives (pro-launch matches its own session against them)
+    session_ids: tuple = ()
 
 
 def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[str] = None):
     """Free, or already this agent's (renewed, same grant) > the record. Else lock_held, or lock_stale until the holder is checked
-    A refused caller is recorded as waiting
+    A refused caller is recorded as waiting. Names are lowercased first (galaxy-R39M207PJ0T = galaxy-r39m207pj0t)
     """
+    name = normalise_lock_name(name)
     if not NAME_PATTERN.fullmatch(name):
         return Refusal("bad_lock_name", {"name": name[:64]})
     with store.locked(_path()):
@@ -50,7 +54,7 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
         if not is_own:
             data["last_grant"] += 1
         granted = {"run_id": holder.run_id, "project": holder.project, "run_name": holder.run_name,
-                   "agent_id": holder.agent_id, "runtime": holder.runtime,
+                   "agent_id": holder.agent_id, "runtime": holder.runtime, "session_ids": list(holder.session_ids),
                    "since": record["since"] if is_own else now_text(), "lease_until": lease_end_text(minutes),
                    "grant": record["grant"] if is_own else data["last_grant"], "waiting": waiting}
         data["locks"][name] = granted
@@ -60,6 +64,7 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
 
 def release(name: str, run_id: str, agent_id: str, is_lead: bool):
     """The holder, or the lead of the holder's run > the freed record; anything else is refused. A free lock is not an error"""
+    name = normalise_lock_name(name)
     with store.locked(_path()):
         data = _read()
         record = data["locks"].get(name)

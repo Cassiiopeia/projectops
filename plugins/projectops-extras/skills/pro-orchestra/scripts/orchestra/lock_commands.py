@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import argparse
 
-from . import caller_identity, computer_locks, roster, runtimes, seat, store, strings
+from . import caller_identity, computer_locks, device_lock_bridge, proc, roster, runtimes, seat, store, strings
+from .projectops_paths import work_dir
 from .leases import bad_lease_refusal, is_valid_lease_minutes
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
@@ -19,17 +20,31 @@ def cmd_take(args) -> dict:
             return refusal_answer(context, Refusal("lock_needs_agent", {}))
         agent = roster.agent_by_id(context.run, agent_id)
         run_meta = store.read_json(context.run / store.RUN_FILE_NAME, {})
+        name = device_lock_bridge.normalise_lock_name(args.name)
+        # Ids of this session only when it takes the lock for itself (a lead taking one for a worker has other ids)
+        own_ids = caller_identity.environment_ids()
+        is_for_caller = args.agent_id is None or args.agent_id in own_ids
         holder = computer_locks.Holder(context.run_id, context.project_info.key, run_meta.get("name"), agent_id,
-                                       (agent.runtime if agent else None) or caller_identity.environment_runtime())
-        granted = computer_locks.take(args.name, holder, minutes, args.holder_observed)
+                                       (agent.runtime if agent else None) or caller_identity.environment_runtime(),
+                                       tuple(own_ids) if is_for_caller else ())
+        # A device that a pro-launch lease of another session holds is not taken (the same device, the same answer)
+        leased = device_lock_bridge.blocking_launch_lease(_launch_ledger_path(), name, own_ids, proc.pid_alive)
+        if leased:
+            return refusal_answer(context, Refusal("device_leased", leased))
+        granted = computer_locks.take(name, holder, minutes, args.holder_observed)
         if isinstance(granted, Refusal):
             return _taken_answer(context, granted)
-        return {"ok": True, "code": "ok", "run_id": context.run_id, "name": args.name, "grant": granted["grant"],
+        return {"ok": True, "code": "ok", "run_id": context.run_id, "name": name, "grant": granted["grant"],
                 "lease_until": granted["lease_until"],
-                "summary": context.texts.text("lock.taken", name=args.name, until=granted["lease_until"]),
-                "next": f"use it, take it again to keep it longer, then: orchestra_cli.py lock release {args.name}"}
+                "summary": context.texts.text("lock.taken", name=name, until=granted["lease_until"]),
+                "next": f"use it, take it again to keep it longer, then: orchestra_cli.py lock release {name}"}
 
     return in_run(args, execute)
+
+
+def _launch_ledger_path():
+    """pro-launch device lease record: work/launch/_machine/device-claims.json"""
+    return work_dir("launch").joinpath(*device_lock_bridge.LAUNCH_LEDGER_PARTS)
 
 
 def _taken_answer(context: RunContext, refusal: Refusal) -> dict:
@@ -50,12 +65,13 @@ def cmd_release(args) -> dict:
     def execute(context: RunContext) -> dict:
         agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
         is_lead = seat.is_holder(context.run, {value for value in (agent_id, caller_identity.environment_session_id()) if value})
-        released = computer_locks.release(args.name, context.run_id, agent_id, is_lead)
+        name = device_lock_bridge.normalise_lock_name(args.name)
+        released = computer_locks.release(name, context.run_id, agent_id, is_lead)
         if isinstance(released, Refusal):
             return refusal_answer(context, released)
         waiting = released.get("waiting", [])
-        return {"ok": True, "code": "ok", "run_id": context.run_id, "name": args.name, "waiting": waiting,
-                "summary": context.texts.text("lock.released" if released else "lock.was_free", name=args.name),
+        return {"ok": True, "code": "ok", "run_id": context.run_id, "name": name, "waiting": waiting,
+                "summary": context.texts.text("lock.released" if released else "lock.was_free", name=name),
                 "next": None}
 
     return in_run(args, execute)
@@ -72,7 +88,7 @@ def cmd_list(args) -> dict:
 
 def register(commands_parser, common: argparse.ArgumentParser) -> None:
     """Add lock take/release/list to the CLI parser (common holds --lang and --brief)"""
-    lock = commands_parser.add_parser("lock", help="things that exist once on this computer (phone, browser session, release)")
+    lock = commands_parser.add_parser("lock", help="things that exist once on this computer (real phone or simulator as device:<serial>, browser session, release)")
     lock_commands = lock.add_subparsers(dest="lock_command", required=True)
     run_option = run_option_parser()
     take = lock_commands.add_parser("take", parents=[common, run_option], help="hold it for some minutes, or see who does")
@@ -83,7 +99,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     release = lock_commands.add_parser("release", parents=[common, run_option], help="give it back")
     release.set_defaults(handler=cmd_release)
     for command in (take, release):
-        command.add_argument("name", help="what is locked, e.g. phone, browser, release:<repo>")
+        command.add_argument("name", help="what is locked (lowercased), e.g. device:<serial>, browser, release:<repo>")
         command.add_argument("--agent-id", help=f"your agent id (default: {caller_identity.agent_id_env_text()})")
     listing = lock_commands.add_parser("list", parents=[common], help="every lock held on this computer")
     listing.set_defaults(handler=cmd_list)
