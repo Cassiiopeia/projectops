@@ -5,7 +5,8 @@ The config file ranks above repo variables: repo variables live only in the GitH
 no history in git and do not follow a moved or forked repo, so the mode would **silently** fall back to the default.
 
 Priority (highest first):
-  1. Manual run input   — that run only
+  1. Manual run input   — that run only. The value "default" is no choice: GitHub fills an input's default when a
+                          workflow is woken with no inputs (an automatic release), and that must never beat the file
   2. Config file        — read by this script (kept in git and reviewed)
   3. Repo variable      — the old way, kept for compatibility
   4. Default (store_only)
@@ -22,13 +23,19 @@ Config (.github/config/store-deploy.json — a file the wizard does not overwrit
 
 Usage (workflow step):
   python3 .github/scripts/store_deploy_config.py resolve --platform android
-  -> writes the applied values to $GITHUB_ENV. Env: INPUT_DEPLOY_MODE (manual run input, wins over the file when set)
+  -> writes the applied values to $GITHUB_ENV. Env: INPUT_DEPLOY_MODE (manual run input, wins over the file when it is a real choice)
 
-push deploys skip the review stage (#816):
+Switchboard for people and agents (store_deploy_switchboard.py, same file name prefix, same folder):
+  store_deploy_config.py show  [--platform ios] [--variable IOS_DEPLOY_MODE=store_submit] [--json]
+  store_deploy_config.py check [--json]            -> exit 1 when something would override the file
+  store_deploy_config.py set ios deploy_mode store_submit [--apply]   -> prints the change, writes only with --apply
+
+automatic deploys skip the review stage (#816):
   Google Play merges new changes arriving during review into that review and reviews again (measured 2026-10-10 on EarLocAlert).
-  Submitting production on every deploy means review never ends. So on push (automatic deploy)
-  store_prepare / store_submit drop to store_only — even if a repo variable or the config file says otherwise.
-  Production promotion and App Store review are chosen in a manual run (workflow_dispatch).
+  Submitting production on every deploy means review never ends. So on an automatic deploy (a push, or a release waking
+  the workflow with deploy_mode left at default) store_prepare / store_submit drop to store_only — even if a repo
+  variable or the config file says otherwise.
+  Production promotion and App Store review are chosen in a manual run (workflow_dispatch with deploy_mode picked).
   Only repos that want automation set "auto_submit_on_push": true in the config file.
 
 Conflict between automatic closed-testing promotion and production review (#816):
@@ -51,6 +58,12 @@ DEPLOY_MODES = {"store_only", "store_prepare", "store_submit",
                 # Old aliases (the Fastfile accepts them)
                 "testflight_only", "appstore_prepare", "appstore_submit"}
 PLATFORMS = ("android", "ios")
+# A choice input's value for "nothing chosen here": store-deploy.json, then the repo variable, then the default decide
+NO_MANUAL_CHOICE = "default"
+# Store "What's New" text when whats_new.fixed is on and no text is given
+DEFAULT_FIXED_WHATS_NEW = "Improved features and fixed bugs."
+# Play release notes limit (characters); App Store allows more, so the smaller one holds for both
+WHATS_NEW_MAX_CHARACTERS = 500
 
 
 class ConfigError(Exception):
@@ -71,6 +84,12 @@ def load(path: str) -> dict | None:
     return data
 
 
+def manual_choice(value: str | None) -> str:
+    """A manual run input as a choice: "" when empty or left at "default" (no choice made in that run)."""
+    text = (value or "").strip()
+    return "" if text == NO_MANUAL_CHOICE else text
+
+
 def resolve(data: dict | None, platform: str, input_deploy_mode: str = "",
             input_promote_closed: str = "") -> dict:
     """Decide values to apply from the file. Returns {env var name: value} (empty dict if nothing to apply)."""
@@ -89,7 +108,7 @@ def resolve(data: dict | None, platform: str, input_deploy_mode: str = "",
                 f"Invalid {platform}.deploy_mode value '{mode}'. "
                 f"Must be one of {' | '.join(sorted(DEPLOY_MODES - {'testflight_only', 'appstore_prepare', 'appstore_submit'}))}")
         # A manual run input wins for that run only
-        if not (input_deploy_mode or "").strip():
+        if not manual_choice(input_deploy_mode):
             out["DEPLOY_MODE"] = mode
 
     rollout = section.get("production_rollout")
@@ -120,12 +139,43 @@ def resolve(data: dict | None, platform: str, input_deploy_mode: str = "",
             raise ConfigError("review_cooldown_hours is for android only")
         if not isinstance(hours, (int, float)) or isinstance(hours, bool) or hours < 0:
             raise ConfigError(f"android.review_cooldown_hours must be a number of 0 or more (got: {hours!r})")
+    fixed_text = fixed_whats_new_text(data)
+    if fixed_text is not None:
+        out["STORE_WHATS_NEW_OVERRIDE"] = fixed_text
     return out
 
 
-def push_policy(data: dict | None, platform: str, event: str, effective_mode: str) -> tuple[dict, str | None]:
-    """Block review stages on push (automatic deploy). Returns (values to override, notice text or None)."""
-    if (event or "") == "workflow_dispatch":
+def fixed_whats_new_text(data: dict | None) -> str | None:
+    """The one store "What's New" text for every language when whats_new.fixed is on, else None (changelog text).
+
+    Tester notes (TestFlight, Firebase) stay the detailed changelog: only the store field is pinned.
+    """
+    section = (data or {}).get("whats_new")
+    if section is None:
+        return None
+    if not isinstance(section, dict):
+        raise ConfigError("'whats_new' must be an object like {\"fixed\": true, \"text\": \"...\"}")
+    fixed = section.get("fixed")
+    if fixed is not None and not isinstance(fixed, bool):
+        raise ConfigError(f"whats_new.fixed must be true or false (got: {fixed!r})")
+    text = section.get("text")
+    if text is not None and not isinstance(text, str):
+        raise ConfigError(f"whats_new.text must be text (got: {text!r})")
+    if not fixed:
+        return None
+    text = (text or "").strip() or DEFAULT_FIXED_WHATS_NEW
+    if len(text) > WHATS_NEW_MAX_CHARACTERS:
+        raise ConfigError(f"whats_new.text is {len(text)} characters; the stores allow at most {WHATS_NEW_MAX_CHARACTERS}")
+    return text
+
+
+def push_policy(data: dict | None, platform: str, is_mode_chosen_by_hand: bool,
+                effective_mode: str) -> tuple[dict, str | None]:
+    """Block review stages on an automatic deploy. Returns (values to override, notice text or None).
+
+    Automatic = nobody picked deploy_mode in this run: a push, or a release waking the workflow with the input left at default.
+    """
+    if is_mode_chosen_by_hand:
         return {}, None
     mode = (effective_mode or "").strip()
     if mode not in REVIEW_MODES:
@@ -135,8 +185,8 @@ def push_policy(data: dict | None, platform: str, event: str, effective_mode: st
         return {}, f"auto_submit_on_push: true — proceeding with {mode} on push too"
     what = "production promotion" if platform == "android" else "App Store review preparation and submission"
     return {"DEPLOY_MODE": "store_only"}, (
-        f"This is a push deploy, so {what} ({mode}) is skipped and store_only is used. "
-        f"Run this workflow manually in Actions (deploy_mode) for {what}. "
+        f"No deploy mode was picked in this run (a push, or an automatic release), so {what} ({mode}) is skipped and store_only is used. "
+        f"Run this workflow manually in Actions and pick deploy_mode for {what}. "
         "To do it automatically on every push, set "
         f'"{platform}": {{"auto_submit_on_push": true}} in .github/config/store-deploy.json — a deploy that arrives during review restarts that review.')
 
@@ -216,9 +266,16 @@ def main(argv=None) -> int:
     r.add_argument("--file", default=DEFAULT_PATH)
     g = sub.add_parser("review-guard", help="Keep push-time intermediate track promotion from disturbing a production review in progress")
     g.add_argument("--file", default=DEFAULT_PATH)
+    try:
+        import store_deploy_switchboard
+        store_deploy_switchboard.add_subcommands(sub, DEFAULT_PATH)
+    except ImportError:  # an install without the switchboard file still resolves
+        store_deploy_switchboard = None
     a = ap.parse_args(argv)
     if a.cmd == "review-guard":
         return review_guard(a)
+    if store_deploy_switchboard and a.cmd in store_deploy_switchboard.COMMANDS:
+        return store_deploy_switchboard.run(a)
 
     try:
         data = load(a.file)
@@ -230,11 +287,12 @@ def main(argv=None) -> int:
         return 1
 
     # On push block review stages — whether they came from a repo variable (already in env) or the config file
-    effective = (os.environ.get("INPUT_DEPLOY_MODE") or values.get("DEPLOY_MODE")
+    chosen_by_hand = manual_choice(os.environ.get("INPUT_DEPLOY_MODE"))
+    effective = (chosen_by_hand or values.get("DEPLOY_MODE")
                  or os.environ.get("DEPLOY_MODE", "store_only"))
-    override, note = push_policy(data, a.platform, os.environ.get("GITHUB_EVENT_NAME", ""), effective)
+    override, note = push_policy(data, a.platform, bool(chosen_by_hand), effective)
     if note:
-        print(f"::notice title=Review steps run from a manual run::{note}" if override else f"ℹ️ {note}")
+        print(f"::notice title=Review steps need a picked deploy mode::{note}" if override else f"ℹ️ {note}")
     values.update(override)
 
     if not values:

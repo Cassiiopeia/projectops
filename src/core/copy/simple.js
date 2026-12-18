@@ -58,6 +58,8 @@ export function copyScripts(tempDir, targetRoot = ".") {
     "issue_assignment.cjs",
     // Reads the Play Store/TestFlight deploy mode from the code config (.github/config/store-deploy.json).
     "store_deploy_config.py",
+    // show, check and set for that config (called through store_deploy_config.py): what an automatic release does, what would override it.
+    "store_deploy_switchboard.py",
     // Prepares store release notes per language. Does nothing without store_locales in version.yml.
     "store_notes.py",
     // Store review policy, decision rules and the submit queue (App Store version in review). Called by the iOS deploy

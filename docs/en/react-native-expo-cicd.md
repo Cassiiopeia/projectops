@@ -36,7 +36,7 @@ When `version.yml` sets `deploy_trigger_branch`, the two store workflows run on 
 - **App Store deploy mode (#1631).** Same names as the Flutter iOS workflow, for **release builds only** (push to `main`, or a manual run with `mode: release`):
   `store_only` (default, up to TestFlight) / `store_prepare` (App Store Connect version ready, a person presses submit) / `store_submit` (submits for review).
   Set it with the manual run input `deploy_mode`, `.github/config/store-deploy.json` (`"ios": {"deploy_mode": ...}`) or the repository variable `IOS_DEPLOY_MODE`.
-  A push is lowered to `store_only` unless the config file sets `ios.auto_submit_on_push` (#816). Test builds (comment, `mode: test`) always stop at TestFlight.
+  The manual run input is `default` unless a person picks a mode, so an automatic release follows the config file. A push or an automatic release is lowered to `store_only` unless the config file sets `ios.auto_submit_on_push` (#816). Test builds (comment, `mode: test`) always stop at TestFlight.
   `STORE_RELEASE_MODE` (`auto`/`manual`, who releases after approval) works as in the [Flutter guide](./flutter-cicd-overview.md#release-mode-store_release_mode).
   A version already in review follows the [`store.review_policy`](./flutter-cicd-overview.md#version-in-review-storereview_policy) rules (#1644): a review that has not started is cancelled and the new version submitted;
   a review in progress, or a first release, is left alone and the build is queued until `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` (hourly) submits the newest one when the review ends.

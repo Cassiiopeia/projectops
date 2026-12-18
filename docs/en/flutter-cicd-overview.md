@@ -154,6 +154,14 @@ The projectops Flutter CI/CD system combines **wizard tools** with **GitHub Acti
 > **Promote to production and submit to App Store review by running the workflow manually (`deploy_mode`).**
 > To submit on every push anyway, set `"android": {"auto_submit_on_push": true}` (or `"ios"`) in `store-deploy.json`.
 >
+> **`deploy_mode` is `default` unless a person picks a mode.** A release made with the default token wakes the deploy workflow with no inputs,
+> and GitHub fills every input with its default. `default` means "no choice here", so `store-deploy.json`, then the repository variable, then `store_only` decide.
+> The same rule applies to an automatic release as to a push: a review stage runs only with `auto_submit_on_push: true` or a mode picked in a manual run.
+>
+> **See and change the switches:** `python3 .github/scripts/store_deploy_config.py show` prints what an automatic release will do per platform and which layer each value came from.
+> `check` simulates the automatic path and exits 1 when a workflow input default would override the file; `set ios deploy_mode store_submit` prints the change and writes it with `--apply`.
+> `"whats_new": {"fixed": true}` pins one store "What's New" text for every language (`text`, default `Improved features and fixed bugs.`); TestFlight and tester notes keep the detailed changelog.
+>
 > **The default is `store_only`**, in the workflow and inside the Fastfile alike. Previously only the
 > Android Fastfile defaulted to `store_submit`, so calling the lane directly without going through the
 > workflow put the build into production review (fixed in #618).
