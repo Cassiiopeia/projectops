@@ -241,7 +241,12 @@ class AndroidEmulatorBackend:
         return (RawCommandPattern(r"\bavdmanager\b.*\bcreate\s+avd\b", "launch_cli.py device create --platform android --reason '<why a new device is needed>'"),
                 RawCommandPattern(r"\bavdmanager\b.*\bdelete\s+avd\b", "launch_cli.py device delete --device <AVD name>"),
                 RawCommandPattern(r"\bemulator\b.*\s-wipe-data\b", "launch_cli.py device erase --device <AVD name>"),
-                RawCommandPattern(r"\badb\b.*\bemu\s+kill\b", "launch_cli.py device shutdown --device <serial>"))
+                RawCommandPattern(r"\badb\b.*\bemu\s+kill\b", "launch_cli.py device shutdown --device <serial>"),
+                # Paths that remove or replace an app the owner installed from a store
+                RawCommandPattern(r"\bflutter\b.*\s--uninstall-first\b",
+                                  "flutter run with a package id of its own (flavor or applicationIdSuffix), without --uninstall-first"),
+                RawCommandPattern(r"\badb\b.*\binstall\b.*\s(-d|--downgrade)\b",
+                                  "launch_cli.py app install --device <serial> --path <apk>  (never downgrade over an installed app)"))
 
     def disk_bytes(self, key: str) -> int:
         return folder_bytes(avd_folder(key))

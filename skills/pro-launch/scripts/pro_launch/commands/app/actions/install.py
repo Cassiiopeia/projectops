@@ -7,7 +7,8 @@ from pathlib import Path
 from pro_launch.commands.app.app_control import resolve_target
 from pro_launch.registry import Action
 from pro_launch.runtime.android_device import host_pressure_fields, install_apk
-from pro_launch.runtime.output import out
+from pro_launch.runtime.output import add_response_fields, out
+from pro_launch.runtime.store_app_guard import check_store_overwrite
 
 # Maximum wait for one simctl install (seconds)
 IOS_INSTALL_TIMEOUT_SECONDS = 300
@@ -49,7 +50,7 @@ def _app_install(args) -> int:
                                         if getattr(args, "file", None) else "")
         return _invalid_path("args_required", error,
                              "app install --device $DEV --path build/app-debug.apk  (iOS simulator: the Runner.app folder)")
-    platform, dev_id, _, err = resolve_target(args, is_package_required=False)
+    platform, dev_id, package_hint, err = resolve_target(args, is_package_required=False)
     if err is not None:
         return err
     build_path = Path(args.path).expanduser()
@@ -62,6 +63,14 @@ def _app_install(args) -> int:
         expected = "an .apk file" if platform == "android" else "an .app folder (simulator build — an .ipa is for real devices and cannot be installed)"
         return _invalid_path("install_path_invalid", f"{platform} installs {expected}: {build_path}",
                              "Use the output of flutter build apk --debug / xcodebuild -sdk iphonesimulator")
+    # Android: an app a store installed under the same package id is never replaced (--yes only when the user says so)
+    if platform == "android":
+        overwrite = check_store_overwrite(dev_id, build_path.resolve(), package_hint)
+        if overwrite and overwrite["code"] == "store_check_skipped":
+            add_response_fields({"store_check": overwrite})
+        elif overwrite and not getattr(args, "yes", False):
+            return out({"ok": False, "device": dev_id, "path": str(build_path), "error": overwrite["message"],
+                        **{key: overwrite[key] for key in ("code", "package", "installer", "next")}})
     result = install_apk(dev_id, build_path.resolve()) if platform == "android" else \
         _install_ios(dev_id, build_path.resolve())
     common = {"action": "install", "platform": platform, "device": dev_id, "path": str(build_path)}

@@ -42,6 +42,16 @@ SAFETY_TEXT = ("No permission prompt may stop you, so hold these yourself: no fo
                "message, release or buy nothing the order does not ask for; never close a browser or process you did not "
                "start; when unsure, report and stop.")
 SAFETY_LINE = f"13. {SAFETY_TEXT}"
+
+
+def device_rule_text(command_flags: str) -> str:
+    """Devices: pro-launch only, a real phone or simulator by lock first (the lock name = pro-launch's device key), a store app never overwritten
+    command_flags: the --run/--agent-id flags the lock command needs ('' when the worker's environment tells them)
+    """
+    return ("Devices (emulator, simulator, browser) only through pro-launch. A real phone or simulator another task may use: first "
+            f"ORCH lock take device:<serial in lowercase>{command_flags} (lock_held: wait, never share), release it when done. "
+            "Never overwrite, downgrade or uninstall an app installed from a store: give your build its own package id (flavor or "
+            "applicationIdSuffix); no flutter run or adb install with the store package id.")
 # Blocked by a dialog: the same order as skills/references/common-rules.md
 DIALOG_LINE = ("14. An OS dialog, permission prompt or app setting in your way: try pro-desktop-control yourself first, say what "
                "failed, only then ask, and only for a password, biometrics or a missing Accessibility grant.")
@@ -150,7 +160,7 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         f"5. Your reply is up to {effective.style.report_max_lines} lines plus file paths; anything larger goes into a file, never into the reply.{_files_note(placement)}",
         f"6. Touch only the task's scope: {', '.join(one_line(entry) for entry in task['scope'])}. "
         "Start no separate agent session; in-process sub-agents are fine.",
-        "7. Devices (emulator, simulator, browser) only through pro-launch leases.",
+        f"7. {device_rule_text(f'{later_run}{later_agent}')}",
         f"8. Never run these commands: {forbidden_text}.",
         f"9. A job with several items or over about 10 minutes: save each item's result under {checkpoint_place} "
         "as you go, and resume from the last saved item if you are restarted.",

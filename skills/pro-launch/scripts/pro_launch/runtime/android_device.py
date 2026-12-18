@@ -146,8 +146,8 @@ def read_data_storage(serial: str) -> dict | None:
 
 
 def low_storage_next(serial: str) -> str:
-    return (f"Free space on {serial}: uninstall old builds (adb -s {serial} uninstall <package>), "
-            "or borrow a fresh device: device acquire --platform android --fresh")
+    return (f"Free space on {serial}: uninstall old builds you installed yourself (adb -s {serial} uninstall <package>; never an app "
+            "from a store), or borrow a fresh device: device acquire --platform android --fresh")
 
 
 def _failure_detail(text: str) -> str:

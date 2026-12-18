@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import subprocess
 
-from pro_launch.runtime import device_claims
+from pro_launch.runtime import device_claims, orchestra_device_lock
 from pro_launch.runtime.context import project_root
 from pro_launch.runtime.devices import no_device_response, pick_device
 from pro_launch.runtime.output import out
@@ -31,7 +31,11 @@ def refuse_other_session_owner(dev_id: str, action: str) -> int | None:
     """Stops without --yes on devices held by another live session. None if allowed."""
     owner = device_claims.check_device_owner(dev_id)
     if owner is None:
-        return None
+        lock = orchestra_device_lock.check_device_lock(dev_id, device_claims.resolve_instance_key(dev_id))
+        if lock is None or lock["is_caller_unknown"]:
+            return None
+        return out({"ok": False, "code": "device_busy", "action": action, "device": dev_id, "lock": lock,
+                    "error": lock["message"], "next": lock["next"]})
     return out({"ok": False, "code": "device_owned_by_other", "action": action, "device": dev_id,
                 "owner": owner, "error": owner["message"],
                 "next": "Ask the user first. If they agree to interrupt that session's work, call again with --yes"})
