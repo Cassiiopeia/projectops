@@ -183,6 +183,7 @@ Instead of starting Maestro (JVM) on every call, start `maestro mcp` once and re
   Maestro startup is serialized by a machine-wide lock (`maestro_lock.waited_seconds`).
 - **When tapping by label**, `--text` checks text · desc · label. Order: exact match > normalized (Flutter's duplicated `"X\nX"`, invisible markers, whitespace) > partial match.
   `matched_by` in the response tells which field matched. On a miss you get `did_you_mean` (for example `--desc 'Home tab'`) plus text · desc candidates.
+  A partial match is not tapped when it lands on another element (`partial_match_covered`, see the table below).
 
 | Measured (iOS 18.3 simulator, Maestro 2.10.0) | No session | Session |
 |---|---|---|
@@ -217,7 +218,8 @@ Instead of starting Maestro (JVM) on every call, start `maestro mcp` once and re
 | code | Next action |
 |---|---|
 | `no_device` | List with `devices` and pass `--device` |
-| `not_found` | Pick from `candidates`. The screen language is in `locale` |
+| `not_found` | Pick from `candidates`. The screen language is in `locale`. With `display_override` in the response (Android `wm size`/`wm density` is set), the dump can miss elements near the screen edges although `app shot` shows them: tap those with `--at` ratios, or have whoever set the override reset it. `app tree` reports it too |
+| `partial_match_covered` | The label only partly matches a larger element that is not clickable, and its center lies on another clickable element (`covered_by`): a tap would press that one. Use the exact label of the element you want, or `--at` ratios |
 | `index_out_of_range` | Check `matches` (number of matches) and pick with `--index 0..matches-1` (range in `next`) |
 | `back_unsupported_on_platform` | iOS — the alternative in `next` (tap the on-screen back button · edge swipe) |
 | `ui_dump_failed` | The screen is mid-transition or a secure screen. Re-read `app tree` shortly. If it keeps failing, use `--at` ratio coordinates. With several iOS simulators, suspect a Maestro driver port (22087) conflict (`kb show ios-maestro-driver-port-conflict`) |
