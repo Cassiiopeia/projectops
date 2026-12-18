@@ -1,12 +1,25 @@
 """The use list of an assignment against what usage-guard reads now: the first entry with room, and why the others not"""
 from __future__ import annotations
 
+import dataclasses
+from dataclasses import dataclass
 from typing import Optional, Sequence, Union
 
-from . import assign, router
+from . import accounts, assign, router
 from .config import Effective
 from .refusal import Refusal
 from .usage import ProfileUsage
+
+
+# Entry name the route reason and a refusal show for an account named at dispatch
+REQUESTED_ENTRY_ID = "dispatch --profile"
+
+
+@dataclass(frozen=True)
+class Requested:
+    """The account (and model) the lead named at dispatch: profile alias, model name (None: the kind's tier model)"""
+    profile: str
+    model: Optional[str] = None
 
 
 def model_names(assignment: assign.Assignment) -> list:
@@ -71,3 +84,40 @@ def _earliest_reset(candidates) -> Optional[int]:
     minutes = [window.resets_in_minutes for profile in candidates for window in profile.windows
                if getattr(window, "resets_in_minutes", None) is not None]
     return min(minutes) if minutes else None
+
+
+def choose_requested(effective: Effective, assignment: assign.Assignment, kind: str, requested: Requested,
+                     candidates: Sequence[ProfileUsage], known_aliases: list, lead_profile: Optional[str],
+                     successor_profile: Optional[str], skipped: Sequence[str] = (),
+                     implementers: Sequence[str] = ()) -> Union[router.Choice, Refusal]:
+    """The named account and model as a Choice, or a Refusal that says why not (never another account)
+    Unknown alias > not allowed in this run > the usual checks: the ceiling, the review rule, usage-guard go, the lead's reserve
+    skipped: why the runtime left profiles out earlier (shown when the named one was among them)
+    """
+    alias = requested.profile
+    if alias not in known_aliases:
+        return Refusal("bad_account_request", {"reason": f"usage-guard does not know the profile {alias}; known: "
+                                                         f"{', '.join(known_aliases) or 'none'}"})
+    refusal = accounts.refusal(effective, alias)
+    if refusal:
+        return refusal
+    profile = next((candidate for candidate in candidates if candidate.profile_alias == alias), None)
+    tier = (effective.get("kinds") or {}).get(kind)
+    if profile is None:
+        left_out = [reason for reason in skipped if reason.startswith(f"{alias}:")]
+        return Refusal("no_usable_profile", {"kind": kind, "tier": tier, "skipped": left_out or [f"{alias}: not usable here"]})
+    if requested.model and ":" in requested.model and requested.model.partition(":")[0] != profile.provider:
+        return Refusal("bad_account_request", {"reason": f"{alias} runs {profile.provider} models, not {requested.model}"})
+    if requested.model:
+        use = {"profile": alias, "model": requested.model}
+        reasons: list = []
+        choice = _try_use(effective, dataclasses.replace(assignment, use=(use,), entry_id=REQUESTED_ENTRY_ID), use,
+                          [profile], lead_profile, successor_profile, implementers, reasons)
+        if choice is None:
+            return Refusal("no_usable_profile", {"kind": kind, "tier": tier, "skipped": reasons})
+        return dataclasses.replace(choice, reason=f"named with --profile {alias} --model {requested.model}")
+    choice = router.choose_profile(effective, kind, [profile], lead_profile, successor_profile, assignment.max_tier)
+    if isinstance(choice, Refusal):
+        return Refusal(choice.code, {**choice.details, "skipped": [*choice.details.get("skipped", []),
+                                                                   f"{alias}: --model <name> names a model yourself"]})
+    return dataclasses.replace(choice, reason=f"named with --profile {alias}; {choice.reason}")

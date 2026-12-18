@@ -38,6 +38,7 @@ For `stop_and_ask`, `decide add --task tN` with the failure summaries.
 - `heartbeat` also renews the lease the worker registered with; `report`, `verify` and `fail` end it once the agent holds no
   other claimed or running task, so `reap` never asks about a finished, idle worker.
 - A worker in a worktree records it with `agent register --worktree <path>` (line 12 of its preamble), so a takeover starts there.
+  It may record itself (`--id` its own agent id, no `--role`) when its shell shows that id, when the id is bound to its session, or when its shell shows no id at all (a Codex shell with `shell_environment_policy.inherit = "core"`) and the id holds a task it claimed; any other agent is `not_lead`.
 - A worker whose id dispatch assigned (in-process sub-agent, Orca tab) is recorded by you right after the call:
   `agent register --parent <your agent id> --id <agent id dispatch gave> --kind subagent|session --runtime <runtime>
   --runtime-ref <ref>` (new Orca tab: `dispatch:<dispatchId>`; open tab: its terminal handle), so `send` and `reap` reach it.
