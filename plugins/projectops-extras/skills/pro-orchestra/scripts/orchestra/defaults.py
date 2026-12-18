@@ -7,6 +7,8 @@ from . import runtimes
 LEAD_ROLE_NAME = "lead"
 # Model tiers, cheapest first (a kind needs its tier or any tier after it)
 TIER_ORDER = ("low", "mid", "top")
+# Kinds that read another task's handed-in work: one may start once the task it depends on is reported
+REVIEW_KINDS = ("review", "ui-review")
 # Worker modes: auto (open idle tab, else a new session, else a sub-agent), open-tabs (only idle tabs), spawn (only new
 # sessions), subagent (only in-process sub-agents of the lead)
 WORKER_MODE_AUTO = "auto"

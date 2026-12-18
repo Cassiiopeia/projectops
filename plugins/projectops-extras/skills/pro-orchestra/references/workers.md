@@ -13,10 +13,12 @@ yourself and check what a worker did. Details: `references/config.md` §Work sty
 
 The CLI does not measure diffs: you apply the rule. A small green task (diff under `review.light_max_lines`, default 150,
 tests passing, no config, security, data-migration or workflow files) you check yourself and `verify`. Anything bigger or
-riskier: `add --kind review` and dispatch it, on another model or provider than the implementer when one is allowed.
+riskier: `add --kind review --depends-on tN` and dispatch it, on another model or provider than the implementer when one is allowed.
+A review (`review`, `ui-review`) can be claimed once tN is `reported`, and the review backlog never holds it back: verify tN after it.
 
 A weak result goes back instead of being failed: `return tN --points-file F` (lines `1: what to change`; the next report
-answers each), at most `review.max_rounds` times. Reported files: open them, then `verify tN --seen '<what you saw>'`.
+answers each), at most `review.max_rounds` times. A verified task can still go back until a task other than a review that
+depends on it has started (`dependants_started`). Reported files: open them, then `verify tN --seen '<what you saw>'`.
 Kinds in `style.workers.design_first` hand in a design first: `approve tN` or `return`. A task over `--minutes` puts one line
 in your inbox: `extend`, `return`, `split tN --tasks-file F` (lines `title | scope`) or `stop`.
 

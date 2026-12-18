@@ -156,6 +156,7 @@
     "account_unknown_on_machine": "This run is limited to {accounts}; {machine} is not in the list and its account cannot be read from here.",
     "bad_points": "The points file has no usable numbered lines.",
     "not_returnable": "Task {task_id} is {status}: nothing to send back.",
+    "dependants_started": "Task {task_id} is verified and {dependants} already started on it: it cannot be sent back.",
     "return_unsupported": "Task {task_id} runs on another machine and cannot be sent back.",
     "stop_and_decide": "Task {task_id} already came back {rounds} times. Decide how to go on.",
     "answers_required": "Task {task_id}: points {unanswered} have no answer.",

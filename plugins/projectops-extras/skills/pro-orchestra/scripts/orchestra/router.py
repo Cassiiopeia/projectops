@@ -10,7 +10,7 @@ from typing import Optional, Sequence, Union
 
 from . import lead_state, ledger, machine
 from .config import Effective
-from .defaults import DEFAULTS, TIER_ORDER
+from .defaults import DEFAULTS, REVIEW_KINDS, TIER_ORDER
 from .refusal import Refusal
 from .usage import ProfileUsage
 
@@ -322,7 +322,8 @@ def gates(run: Path, effective: Effective, kind: str, except_task_id: Optional[s
     # The worker uses the other machine's memory
     if not is_on_other_machine and _is_memory_low(effective, kind):
         reasons.append(GATE_MEMORY_LOW)
-    if _is_review_backlog_full(effective, task_counts):
+    # A review works the backlog off, so the backlog never holds one back
+    if kind not in REVIEW_KINDS and _is_review_backlog_full(effective, task_counts):
         reasons.append(GATE_REVIEW_BACKLOG)
     if _is_worker_cap_reached(effective, task_counts, run, except_task_id):
         reasons.append(GATE_MAX_WORKERS)
