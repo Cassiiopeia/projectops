@@ -47,8 +47,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          # 배포 이력만 신뢰하고 이후 Fastlane에는 Git 인증 정보를 남기지 않음
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
 
-      # The queued commit is checked out later; the scripts of the default branch are the ones that run
+      # The queued commit is checked out later; the scripts of the deploy branch are the ones that run
       - name: Keep the current scripts
         run: cp -R .github/scripts "$RUNNER_TEMP/store-review-scripts"
 
@@ -78,22 +83,27 @@ jobs:
             --bundle-id "$BUNDLE_ID" --payload-out "$RUNNER_TEMP/store-queue-payload.json"
 
       # The commit the queued build was made from: same Fastfile, review notes and store texts as that deploy
-      - name: Check out the queued commit
+      - name: Verify deploy ancestry before checking out the queued commit
+        id: trusted
         if: steps.queue.outputs.due == 'true'
         env:
           COMMIT_SHA: ${{ steps.queue.outputs.commit_sha }}
         run: |
-          git fetch --depth=1 origin "$COMMIT_SHA"
+          if [[ ! "$COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$COMMIT_SHA" HEAD; then
+            echo "::warning::Queued commit is outside deploy history. Skipping checkout, submission and cleanup."
+            exit 0
+          fi
           git checkout --detach "$COMMIT_SHA"
+          echo "verified=true" >> "$GITHUB_OUTPUT"
 
       - name: Set up Ruby
-        if: steps.queue.outputs.due == 'true'
+        if: steps.trusted.outputs.verified == 'true'
         uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1
         with:
           ruby-version: "3.3"  # fastlane 2.240+ needs Ruby 3.2+
 
       - name: Install Fastlane
-        if: steps.queue.outputs.due == 'true'
+        if: steps.trusted.outputs.verified == 'true'
         working-directory: ${{ env.APP_ROOT }}/ios
         run: |
           # multi_json: works around an upstream bug where a google-apis transitive dependency is undeclared (missing in gemspec → Gem::LoadError)
@@ -101,15 +111,29 @@ jobs:
           bundle install
 
       - name: Verify the Fastfile has the queue lane
-        if: steps.queue.outputs.due == 'true'
+        if: steps.trusted.outputs.verified == 'true'
         run: |
           if ! grep -qE '^[[:space:]]*lane[[:space:](]*:submit_queued([[:space:],)]|$)' "${APP_ROOT}/ios/fastlane/Fastfile"; then
             echo "::error title=Fastfile has no submit_queued lane::${APP_ROOT}/ios/fastlane/Fastfile at the queued commit does not define 'lane :submit_queued'. Regenerate the Fastfile with the TestFlight wizard (.github/util/flutter/testflight-wizard/)."
             exit 1
           fi
 
+      - name: Recheck latest tag and App Store review immediately before submission
+        id: recheck
+        if: steps.trusted.outputs.verified == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXPECTED_REF: ${{ steps.queue.outputs.queue_ref }}
+          EXPECTED_OBJECT: ${{ steps.queue.outputs.queue_object }}
+        run: |
+          python3 "$RUNNER_TEMP/store-review-scripts/store_review.py" queue-check --platform ios \
+            --bundle-id "$BUNDLE_ID" --expected-ref "$EXPECTED_REF" --expected-object "$EXPECTED_OBJECT"
+
       - name: Submit the queued build for review
-        if: steps.queue.outputs.due == 'true'
+        if: steps.recheck.outputs.ready == 'true'
         working-directory: ${{ env.APP_ROOT }}/ios
         env:
           APP_IDENTIFIER: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
@@ -125,7 +149,7 @@ jobs:
 
       # Submitted: the queued entry and every older one are done (a failure above leaves them for the next hourly run)
       - name: Clear the submitted queue entries
-        if: steps.queue.outputs.due == 'true'
+        if: steps.recheck.outputs.ready == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.queue.outputs.version }}

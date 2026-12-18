@@ -124,11 +124,19 @@ def review_lock_cleared?(app_id)
 end
 
 # Cancel the in-progress review submission > wait for the unlock. true when unlocked, else false (the caller queues the build)
-def cancel_review_in_progress(app_id, locked_version)
+def cancel_review_in_progress(app_id, decision, new_version, policy)
+  locked_version = decision.fetch("locked_version")
   app = Spaceship::ConnectAPI::App.find(app_id)
   submission = app&.get_in_progress_review_submission(platform: Spaceship::ConnectAPI::Platform::IOS)
   if submission.nil?
     UI.important("[store replace] no in-progress review submission found for #{locked_version}")
+    return false
+  end
+  # 제출 객체를 고정한 후 실제 심사 버전과 상태를 다시 확인해 늦게 끝난 배포의 취소 방지
+  current = decide_store_review(app_id, new_version, policy, false)
+  unless current["action"] == "replace" && current["locked_version"] == locked_version &&
+         current["locked_state"] == decision["locked_state"]
+    UI.important("[store replace] review changed or no longer replaceable; keeping the submission")
     return false
   end
   submission.cancel_submission
@@ -140,7 +148,7 @@ def cancel_review_in_progress(app_id, locked_version)
   UI.important("[store replace] #{locked_version} still locked after cancel")
   false
 rescue StandardError => e
-  UI.important("[store replace] cancel failed (#{e.class}: #{e.message})")
+  UI.important("[store replace] cancel failed (#{e.class})")
   false
 end
 
@@ -275,7 +283,7 @@ platform :ios do
       summary = decision["summary"]
       # Review not started (rule 1) or policy replace: cancel it first. A failed cancel queues the build instead of losing it
       if decision["action"] == "replace"
-        if cancel_review_in_progress(app_id, decision["locked_version"])
+        if cancel_review_in_progress(app_id, decision, app_ver, policy)
           decision["action"] = "submit"
         else
           decision["action"] = "queue"
@@ -285,10 +293,10 @@ platform :ios do
       result = { "action" => decision["action"], "rule" => decision["rule"], "policy" => policy, "locked_version" => decision["locked_version"],
                  "version" => app_ver, "build" => ENV["BUILD_NUMBER"], "summary" => summary }
       UI.message("[store review] #{decision['action']} (#{policy}): #{summary}")
-      if decision["action"] == "submit"
+      if ["submit", "prepare"].include?(decision["action"])
         UI.message("📝 whatsNew source: #{notes_source}")
         run_app_store_step(api_key: api_key, app_id: app_id, app_version: app_ver, build_number: ENV["BUILD_NUMBER"],
-                           submit_to_appstore: submit_to_appstore, automatic_release: automatic_release,
+                           submit_to_appstore: submit_to_appstore && decision["action"] == "submit", automatic_release: automatic_release,
                            release_notes: release_notes, locale_notes: locale_notes, deliver_locales: ENV["DELIVER_LOCALES"])
       elsif decision["action"] == "queue"
         # Everything the later submission needs besides the build itself (the build is already on TestFlight)

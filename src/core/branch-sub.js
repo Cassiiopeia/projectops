@@ -90,6 +90,10 @@ export function substituteBranches(content, branches = null, filename = "") {
   const T_DB = "__PJOPS_DEFAULT__";
   const T_DEV = "__PJOPS_DEPLOY__";
   const T_TRIGGER = "__PJOPS_TRIGGER__";
+  // 예약 작업은 push 트리거가 없어도 실제 배포 브랜치의 이력만 신뢰
+  if (filename.endsWith("-IOS-STORE-QUEUE.yaml")) {
+    s = s.replace("ref: refs/heads/main", `ref: refs/heads/${trigger ? T_TRIGGER : T_DB}`);
+  }
   // main in deploy workflows goes to the deploy trigger branch, not the default branch (moved out to a placeholder first)
   if (trigger && DEPLOY_TRIGGER_WORKFLOWS.has(filename)) s = subDeployTrigger(s, T_TRIGGER);
   else if (isDefaultToDeployLayout(branches) && RELEASE_LANDING_WORKFLOWS.has(filename)) s = subReleaseLanding(s, T_TRIGGER);
