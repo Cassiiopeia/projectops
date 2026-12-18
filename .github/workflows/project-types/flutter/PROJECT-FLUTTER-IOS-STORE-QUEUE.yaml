@@ -55,7 +55,9 @@ jobs:
 
       # The queued commit is checked out later; the scripts of the deploy branch are the ones that run
       - name: Keep the current scripts
-        run: cp -R .github/scripts "$RUNNER_TEMP/store-review-scripts"
+        run: |
+          echo "STORE_DEPLOY_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          cp -R .github/scripts "$RUNNER_TEMP/store-review-scripts"
 
       - name: Setup App Store Connect API Key
         env:
@@ -73,6 +75,7 @@ jobs:
       - name: Check the queue and the review state
         id: queue
         env:
+          STORE_REPLACE_IN_REVIEW: ${{ vars.STORE_REPLACE_IN_REVIEW }}
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
@@ -90,7 +93,7 @@ jobs:
           COMMIT_SHA: ${{ steps.queue.outputs.commit_sha }}
         run: |
           if [[ ! "$COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$COMMIT_SHA" HEAD; then
-            echo "::warning::Queued commit is outside deploy history. Skipping checkout, submission and cleanup."
+            echo "::error::Queued commit is outside deploy history. Skipping checkout, submission and cleanup."
             exit 0
           fi
           git checkout --detach "$COMMIT_SHA"
