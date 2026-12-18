@@ -45,14 +45,12 @@ RESULT_COMMENT_HINT = ("write one comment with a \"Result\" heading that repeats
                        "or [ ] when not done (or \"(proof: none, reason)\" on the line in the issue)")
 
 
-def review_issue_lines(api, owner: str, repo: str, number: int, pat: str, comments: list[dict],
-                       level: str) -> dict | None:
-    """Issue body > "Done when" review against the comments. None when the issue has no section (checked as before)
+def review_issue_lines(issue: dict, comments: list[dict], level: str) -> dict | None:
+    """Issue (get_issue answer) > "Done when" review against the comments. None when the issue has no section (checked as before)
 
     A comment with "Evidence: none — reason" waives every named proof (not an unticked line) and is listed
     in no_evidence_reason
     """
-    issue = api.get_issue(owner, repo, number, pat)
     lines = parse_done_when(issue.get("body"))
     if lines is None:
         return None

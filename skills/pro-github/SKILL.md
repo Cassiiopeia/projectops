@@ -32,7 +32,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py <subco
 | List labels · add · remove one · replace all (**also removes non-status labels**) | `list-labels` · `add-labels` · `remove-label` · `set-labels` | `references/issues.md` |
 | Add · remove assignees | `add-assignees` · `remove-assignees` | `references/issues.md` |
 | Normalize title · branch name · commit template · issue doc path | `normalize-title "{title}"` · `create-branch-name "{title}" {number}` · `get-commit-template "{issue title}" "{issue URL}"` (or `{owner} {repo} --branch {branch}`, which fetches the issue) · `get-output-path issue` | `references/issues.md` |
-| Attach · delete images (attach by default, check first) | `upload-image` · `delete-image` | `references/images.md` · `../references/evidence-attach.md` |
+| Attach · delete images and videos (attach as much as is useful, check first) | `upload-image` (mp4 too, with a GIF preview) · `delete-image` | `references/images.md` · `../references/evidence-attach.md` |
 | Create · list · read · edit a PR | `create-pr` · `list-prs` · `get-pr` · `update-pr` | `references/prs.md` |
 | PR comment · close · reopen · merge | `add-pr-comment` · `close-pr` · `reopen-pr` · `merge-pr` | `references/prs.md` |
 | Fill release notes into the release PR body (CodeRabbit fallback) | `update-pr` | `references/prs.md` |
@@ -91,6 +91,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py finish-issue {owner} {re
 
 - Per-step results are in `steps` and `failed_steps`. If a step failed, call `finish-issue` again (idempotent).
 - On `evidence_missing`: attach the result (capture via `upload-image`, run link, log excerpt or test table) as a comment, or add `Evidence: none — <reason>` to the report when there is truly nothing to show, then run `finish-issue` again.
+- A warning `visual_evidence_recommended` means a UI issue has no picture, GIF or video in its comments. The issue is closed anyway; add before/after captures, and a GIF or mp4 (`upload-image` takes mp4) for motion, as a follow-up comment.
 
 | Situation | Label (English standard / Korean) | Close |
 |------|------------------------|------|

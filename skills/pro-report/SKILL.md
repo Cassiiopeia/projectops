@@ -63,7 +63,7 @@ The output root can change with team settings, so do not hard-code `docs/project
 - **Visualize the flow**: draw a mermaid flowchart when there are multiple steps, branches or state transitions (`references/output-template.md`)
 - **Sensitive data**: apply the masking rules in `../references/sensitive-info.md`
 - **Done when**: when the issue has that section, the report's `## Evidence` repeats each line with its proof (`../references/issue-driven-work.md`)
-- **Evidence by default**: attach captures, E2E results and key log lines without being asked, after checking them (`../references/evidence-attach.md`). The `## Evidence` section is required; when there is nothing to show it holds one line, `Evidence: none — <reason>`
+- **Evidence by default**: attach as much useful information as you have, without being asked, after checking it: before and after captures, a GIF or mp4 for motion, E2E results, key log lines, a test table (`../references/evidence-attach.md`). The `## Evidence` section is required; when there is nothing to show it holds one line, `Evidence: none — <reason>`. A UI change with no picture, GIF or video gets a `visual_evidence_recommended` warning at finish
 
 **Never include**: meta information such as `**Author**:` / `**Date**:` / `## Author info` · wording like `Claude`, `AI`, `auto-generated` · unneeded reviewer or approver info.
 
@@ -98,9 +98,9 @@ Read the changed files directly with Read. No extra git diff calls are needed.
 The report's `## Evidence` section shows what you saw while verifying. Gather it before writing:
 
 1. **List the capture paths from this session**: paths returned by tool results (`pro-launch` captures, `pro-ui-design` captures, `pro-agent-test` evidence), image paths in messages (`[Image: source: <path>]`), workflow run URLs, and the commands whose output proved the result.
-2. **Pick** one item per claim, final state only (`../references/evidence-attach.md` §What goes where). Skip near-duplicates.
+2. **Pick** every item that adds information (`../references/evidence-attach.md` §What goes where): before and after captures, a GIF or mp4 when something moves, the output before and after, a test table. Skip only near-duplicates.
 3. **Run the masking check** from `../references/evidence-attach.md` §Check every item before posting: open every image and read every log excerpt, mask with `launch_cli.py mask` / `redact`, then look at the masked copy.
-4. **Upload** the masked images with pro-github `upload-image` and paste the returned markdown into `## Evidence`. Put run links and short log excerpts there too.
+4. **Upload** the masked images and videos with pro-github `upload-image` (an mp4 goes up with a GIF preview; needs ffmpeg) and paste the returned markdown into `## Evidence`. Put run links and short log excerpts there too.
 5. If nothing fits (for example, a wording-only change), write `Evidence: none — <reason>` in one line.
 
 If the repo sets `version.yml` `metadata.template.options.evidence.level: block`, `finish-issue` in Step 7 refuses to close an issue with no evidence (`code: evidence_missing`).
