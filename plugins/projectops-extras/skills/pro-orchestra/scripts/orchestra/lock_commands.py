@@ -118,4 +118,6 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
         command.add_argument("name", help="what is locked (lowercased), e.g. device:<serial>, browser, release:<repo>")
         command.add_argument("--agent-id", help=f"your agent id (default: {caller_identity.agent_id_env_text()})")
     listing = lock_commands.add_parser("list", parents=[common], help="every lock held on this computer")
+    # Taken like take/release so a lead can pass the same flags; a lock belongs to the computer, so every run's locks are listed
+    listing.add_argument("--run", help="accepted like take and release; every lock on this computer is listed whatever the run")
     listing.set_defaults(handler=cmd_list)
