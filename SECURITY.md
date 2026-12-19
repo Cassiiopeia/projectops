@@ -1,6 +1,6 @@
 # Security Policy
 
-A Korean version is in [docs/i18n/SECURITY.ko.md](docs/i18n/SECURITY.ko.md). A Japanese version is in [docs/i18n/SECURITY.ja.md](docs/i18n/SECURITY.ja.md).
+A Korean version is in [docs/i18n/SECURITY.ko.md](docs/i18n/SECURITY.ko.md). A Japanese version is in [docs/i18n/SECURITY.ja.md](docs/i18n/SECURITY.ja.md). A Simplified Chinese version is in [docs/i18n/SECURITY.zh-CN.md](docs/i18n/SECURITY.zh-CN.md).
 
 ## Reporting a vulnerability
 
