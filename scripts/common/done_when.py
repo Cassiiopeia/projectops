@@ -26,8 +26,14 @@ _PROOF_PATTERN = re.compile(r"[(（]\s*(?:proof|증거)\s*[:：]\s*([^()（）]*
                             re.IGNORECASE)
 _WAIVER_PATTERN = re.compile(r"^(?:none|없음)\b\s*(?:[,;:—–-]\s*(.*))?$", re.IGNORECASE)
 _RESULT_WORDS = re.compile(r"\b(?:results?|evidence|proofs?|verification|verified)\b|결과|증거|검증", re.IGNORECASE)
-# Automatic branch comment of the issue helper: its code blocks are never proof
-_HELPER_MARKERS = ("SUH-ISSUE-HELPER", "Guide by SUH-LAB")
+# Automatic branch comment of the issue helper: its code blocks are never proof. It is recognized by a line of its own
+# outside code blocks: a hidden HTML comment with its marker or signature, or the visible guide line of older versions.
+# The words elsewhere in a comment do not count: a result comment may name the PROJECT-COMMON-SUH-ISSUE-HELPER workflow
+_HELPER_LINE_PATTERNS = (
+    re.compile(r"^<!--.*\bSUH-ISSUE-HELPER\b.*-->$"),
+    re.compile(r"^<!--\s*Guide by (?:SUH-LAB|ProjectOps)\b.*-->$"),
+    re.compile(r"^Guide by (?:SUH-LAB|ProjectOps)$"),
+)
 
 # Proof word > canonical name
 PROOF_WORDS = {
@@ -122,7 +128,17 @@ def parse_done_when(body: str | None) -> list[DoneLine] | None:
 
 
 def is_helper_comment(body: str) -> bool:
-    return any(marker in body for marker in _HELPER_MARKERS)
+    """Whether a comment is the issue helper's branch comment: one of its marker lines stands alone outside code blocks"""
+    inside_fence = None
+    for line in (body or "").replace("\r\n", "\n").split("\n"):
+        fence = re.match(r"^\s{0,3}(`{3,}|~{3,})", line)
+        if inside_fence:
+            inside_fence = None if line.strip().startswith(inside_fence) else inside_fence
+        elif fence:
+            inside_fence = fence.group(1)[:3]
+        elif any(pattern.match(line.strip()) for pattern in _HELPER_LINE_PATTERNS):
+            return True
+    return False
 
 
 def is_result_comment(body: str) -> bool:
