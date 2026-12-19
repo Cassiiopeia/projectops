@@ -234,7 +234,8 @@ Instead of starting Maestro (JVM) on every call, start `maestro mcp` once and re
 | `adb_missing` | Set PATH as below, or use `adb_path` from `doctor` |
 | `capture_failed` | Locked screen or `FLAG_SECURE` (see "Observe" below) |
 | `not_foreground` · `app_exited` | launch/relaunch was sent but the app is not in front / it died immediately. Read `blocking_activity` · `crash_report` · `exception_line`. If it is someone else's device, ask first |
-| `typed_text_mismatch` | The input text differs from what was typed (composing keyboard). Use `app type --ime ascii` |
+| `typed_text_mismatch` | The input text differs from what was typed (composing keyboard, or the app reformats the value). Follow `next`: it offers `--ime ascii` only when `ime.ascii_input_method` names an installed as-is IME; otherwise tap the on-screen keyboard keys one by one with `app tap --at` (ratios from `app shot`) |
+| `ascii_input_method_missing` | `--ime ascii` could not switch. `reason` (also the start of `summary`): `no_ascii_input_method_installed` (no Maestro IME or ADBKeyboard; `app tap` and `app type` install nothing) or `default_input_method_unknown` (current IME unreadable, so nothing was switched). Follow `next` |
 | `non_ascii_unsupported` · `ios_text_unsupported` | `app type` cannot enter this text. Use an English substitute or leave it to the user |
 
 - If you get `not_found` right after a screen transition or loading, check the current screen with `app shot`, then tap again **once** with `--shot`. If it fails again, pick from `candidates`.
@@ -338,6 +339,7 @@ QUERY='coffee' {PYTHON} {SCRIPTS}/launch_cli.py app type --device "$DEV" --text-
 - **`adb input text` handles ASCII only** (no Korean → `non_ascii_unsupported`). Install an IME if you need Korean.
 - **Even ASCII gets composed into jamo on Korean·Japanese·Chinese keyboards.** `--ime auto` (default) detects a composing keyboard and, only while typing, switches to an input method that inserts characters as is (Maestro IME · ADBKeyboard), then switches back.
   After typing it re-reads the input; if it differs you get `typed_text_mismatch` (for secrets only the length, never the value · password fields give `verification: skipped_password_field`). `--ime keep` does not switch, `--ime ascii` forces the switch. The input method is a device-wide setting, so ask first on someone else's device.
+  `ime.ascii_input_method` names the as-is IME `--ime ascii` would use (`null`: none installed). Without one, a number field still takes digits and the dot by tapping the on-screen number pad key by key with `app tap --at <x>,<y>` (ratios read from `app shot`).
 - **iOS types with Maestro `inputText` (#895).** The value is passed only through a `MAESTRO_` environment variable, so it stays out of flow files and the command line.
   Without Maestro you get `ios_tool_missing` (install command in `next`); on failure, `app_type_failed` (values in the output are `***`). 10–40 seconds per call.
   type does not use the resident session even if one exists (`session_fallback: secret_input_per_call`, see "iOS resident session" above).

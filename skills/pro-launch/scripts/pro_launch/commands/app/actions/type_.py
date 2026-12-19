@@ -17,6 +17,19 @@ from pro_launch.runtime.creds import cred_field, with_login_policy
 from pro_launch.runtime.devices import no_device_response, pick_device
 from pro_launch.runtime.output import out
 
+# --ime ascii could not switch: ime reason > (error, next). Plain app tap and app type on Android run adb only and install no IME
+ASCII_INPUT_METHOD_MISSING = {
+    "no_ascii_input_method_installed": (
+        "neither the Maestro IME nor ADBKeyboard is installed on this device",
+        "Without an IME install: " + android_ime.KEYPAD_TAP_FALLBACK + ". --ime ascii needs one of the two installed first: "
+        "app tap and app type use adb only and install nothing; a device that ran a Maestro flow (app flow) may have the "
+        "Maestro IME from Maestro's driver app; ADBKeyboard is an APK. Ask the device owner before installing anything"),
+    "default_input_method_unknown": (
+        "the current IME could not be read, so it could not be restored after a switch (nothing was switched)",
+        "Check the device answers (device doctor) and try again, or type without switching (--ime keep) and check the "
+        "field, or " + android_ime.KEYPAD_TAP_FALLBACK),
+}
+
 # Environment variable names whose visible characters stay out of the check result (passwords, tokens, codes)
 SECRET_ENV_NAME_PATTERN = re.compile(r"PASS|PW|PWD|TOKEN|SECRET|KEY|OTP|PIN|CODE|AUTH|CRED", re.IGNORECASE)
 
@@ -68,12 +81,12 @@ def _type_on_android(args, dev_id: str, value: str) -> int:
     verification: dict = {}
     try:
         with android_ime.ascii_input_method(android_ime.android_shell(be, dev_id), mode, dev_id) as ime_report:
-            if mode == "ascii" and ime_report["reason"] in ("no_ascii_input_method_installed",
-                                                             "default_input_method_unknown"):
-                return out({"ok": False, "code": "ascii_input_method_missing", "device": dev_id, "ime": ime_report,
-                            "error": "No IME that types characters as-is (Maestro IME · ADBKeyboard), or the default IME to restore is unknown",
-                            "next": "Running Maestro once on this device (app flow · app tap) installs the Maestro IME. "
-                                    "Or install ADBKeyboard"})
+            if mode == "ascii" and ime_report["reason"] in ASCII_INPUT_METHOD_MISSING:
+                reason = ime_report["reason"]
+                error, next_step = ASCII_INPUT_METHOD_MISSING[reason]
+                # The reason leads the summary so it survives a cut output (head -c)
+                return out({"ok": False, "code": "ascii_input_method_missing", "summary": f"{reason}: {error}",
+                            "reason": reason, "device": dev_id, "ime": ime_report, "error": error, "next": next_step})
             ok, detail, verification = android_ime.type_and_verify(be, dev_id, value, is_secret, should_submit)
     except subprocess.TimeoutExpired:
         return out({"ok": False, "code": "app_type_timeout", "error": "Device did not respond (30s)",
@@ -86,7 +99,7 @@ def _type_on_android(args, dev_id: str, value: str) -> int:
               "elapsed_seconds": elapsed_seconds(args),
               "error": None if ok else ("The text shown in the field differs from the typed value (a composing keyboard may have composed the ASCII)"
                                         if is_mismatch else credentials.mask(detail or "", entry)[:300] or None),
-              "summary": f"Typed {len(value)} chars" + (" + Enter" if should_submit and ok else ""),
+              "summary": _android_type_summary(ok, is_mismatch, len(value), should_submit),
               "next": _next_after_android_type(ok, is_mismatch, ime_report)}
     # For login input, attach the interstitial screen policy
     return out(with_login_policy(result, getattr(args, "cred", None)))
@@ -99,14 +112,20 @@ def _is_secret_source(args) -> bool:
     return bool(SECRET_ENV_NAME_PATTERN.search(getattr(args, "text_env", None) or ""))
 
 
+def _android_type_summary(ok: bool, is_mismatch: bool, chars: int, should_submit: bool) -> str:
+    """One line that never reads as a success when typing failed"""
+    if ok:
+        return f"Typed {chars} chars" + (" + Enter" if should_submit else "")
+    if is_mismatch:
+        return f"Not typed as given: the field shows other text than the {chars} chars sent"
+    return f"Typing {chars} chars failed"
+
+
 def _next_after_android_type(ok: bool, is_mismatch: bool, ime_report: dict) -> str:
     if ok:
         return "app shot  # check on screen that it was typed (password fields show masked)"
     if is_mismatch:
-        if ime_report.get("switched_to"):
-            return "Still different after switching the IME — check with app tree that this is the right field"
-        return ("Clear the field, then type again with app type --ime ascii "
-                "(switches to Maestro IME · ADBKeyboard only while typing, then restores)")
+        return android_ime.next_after_mismatch(ime_report)
     return "Tap the field first with app tap to focus it, then try again"
 
 
