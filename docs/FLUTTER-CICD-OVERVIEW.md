@@ -280,6 +280,56 @@ App Store Connect 기존값을 그대로 둔다. (예전에는 빈 파일로 '�
 > 트랙 이름은 콘솔에서 바꿀 수 있으므로 값으로 둔다. 박아두면 임의 이름을 쓰는
 > 저장소에서 조용히 안 올라간다.
 
+### 스토어 업로드 전 출시 게이트 (`release_gate.workflow`)
+
+직접 만든 확인 작업(에뮬레이터 e2e 테스트, 스모크 테스트)을 Play 스토어·TestFlight 출시 전에 반드시 통과하게 만들 수 있다.
+스토어 워크플로를 손으로 고치면 다음 템플릿 업데이트에서 사라지거나 따로 보관되지만, 이 설정은 업데이트 때마다 유지되고 다시 써 넣어진다.
+
+1. `.github/workflows/` 에 재사용 워크플로를 추가한다. 예: `PROJECT-RELEASE-GATE.yaml`
+
+   ```yaml
+   name: PROJECT-RELEASE-GATE
+   on:
+     workflow_call:
+   permissions:
+     contents: read
+   jobs:
+     e2e:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v5
+         - run: ./tool/e2e/run.sh   # 여기서 실패하면 출시 안 됨
+   ```
+
+2. `version.yml` 에 이름을 적는다.
+
+   ```yaml
+   metadata:
+     template:
+       options:
+         release_gate:
+           workflow: PROJECT-RELEASE-GATE.yaml
+   ```
+
+3. `npx projectops --mode workflows --force` (또는 `--mode full --force`) 를 실행한다.
+
+설치기가 `PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml`, `PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml` (그리고 Expo 스토어 워크플로 2개) 의
+첫 작업 앞에 작업 두 개를 써 넣는다. `release-gate` 가 `secrets: inherit` 로 이 워크플로를 호출하고, 빌드 작업은 그 결과를 기다린다.
+게이트가 실패하면 빌드와 업로드가 멈추고 실행은 실패로 끝난다.
+
+| 상황 | 동작 |
+|---|---|
+| 키 없음 | 아무것도 바뀌지 않는다. 스토어 워크플로는 지금과 똑같이 설치된다 |
+| push 또는 자동 출시 | 게이트가 먼저 돌고, 통과해야 빌드와 업로드가 시작된다 |
+| 수동 실행 (`workflow_dispatch`) | 게이트도 돈다. 게이트가 `workflow_dispatch` 에서 스스로 건너뛰게 만들지 말 것: 릴리스 PR 을 기본 토큰으로 머지하면 자동 출시도 `workflow_dispatch` 로 들어온다 (`dispatch_downstream.py`). 한 번만 건너뛰려면 우회 변수를 쓴다 |
+| 긴급 | 레포 변수 `RELEASE_GATE_BYPASS_REASON` 에 사유를 적는다 (Settings > Secrets and variables > Actions > Variables). 게이트를 건너뛰고 사유를 실행 요약에 경고로 남긴 뒤 출시한다. 끝나면 변수를 지운다 |
+| 파일 없음 | 스토어 워크플로가 그대로 호출하므로 GitHub 가 시작을 거부한다 (게이트 없이 조용히 출시되지 않는다). 설치기가 경고한다 |
+
+설치기는 파일에 `workflow_call` 트리거가 없을 때, 값이 `.github/workflows/` 의 파일 이름이 아닐 때, 손으로 고친 스토어 워크플로가
+유지되어 게이트를 호출하지 않을 때도 경고한다 (`.github/.projectops/incoming/` 의 사본을 병합). 게이트 권한은 호출한 스토어 워크플로의
+권한을 넘지 못한다. 호출된 워크플로 안에서 `github.workflow` 는 호출한 쪽 이름이므로, 게이트의 `concurrency` 그룹을 그 값으로 만들지 말 것
+(자기를 호출한 워크플로를 기다리게 된다). Firebase App Distribution, 자체 서버 APK 배포, 테스트 빌드 워크플로는 게이트를 거치지 않는다.
+
 ### 테스트 빌드 워크플로우
 
 | 워크플로우 | 용도 | 트리거 |

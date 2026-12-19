@@ -44,6 +44,14 @@
 # SECRETS_XCCONFIG (optional): contents of ios/Flutter/Secrets.xcconfig
 #
 # ===================================================================
+# 🚦 Release gate (optional)
+# ===================================================================
+# Set metadata.template.options.release_gate.workflow in version.yml to a reusable workflow of this repo
+# (on: workflow_call). The installer writes it in at the `# @release-gate` line under jobs:, and a failed gate
+# stops the build and the upload. Emergency bypass: repository variable RELEASE_GATE_BYPASS_REASON
+# (the gate is skipped and the reason goes to the run summary). Without the key that line stays a comment.
+#
+# ===================================================================
 # 🛠️ Initial setup
 # ===================================================================
 #
@@ -181,6 +189,7 @@ env:
   STORE_WHATS_NEW_OVERRIDE: ""
 
 jobs:
+  # @release-gate
   prepare-build:
     name: Set up and prepare
     runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26

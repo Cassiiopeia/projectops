@@ -39,6 +39,14 @@
 # ENV_FILE (optional)               : contents of the app .env file
 # GOOGLE_SERVICE_INFO_PLIST (optional): GoogleService-Info.plist contents (raw or base64), written to the app folder
 # ==========================================================================================
+# 🚦 Release gate (optional)
+# ==========================================================================================
+# Set metadata.template.options.release_gate.workflow in version.yml to a reusable workflow of this repo
+# (on: workflow_call). The installer writes it in at the `# @release-gate` line under jobs:, and a failed gate
+# stops the build and the upload of release builds (test builds are not gated). Emergency bypass: repository
+# variable RELEASE_GATE_BYPASS_REASON (the gate is skipped and the reason goes to the run summary).
+# Without the key that line stays a comment.
+# ==========================================================================================
 # 🔧 Per-project settings
 # ==========================================================================================
 # APP_ROOT      : Expo app folder relative to the repo root
@@ -123,6 +131,7 @@ env:
   STORE_REPLACE_IN_REVIEW: ${{ vars.STORE_REPLACE_IN_REVIEW || '' }}
 
 jobs:
+  # @release-gate when: github.event_name == 'push' || inputs.mode == 'release'
   testflight:
     name: iOS build and TestFlight upload
     runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}

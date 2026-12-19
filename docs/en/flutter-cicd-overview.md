@@ -283,6 +283,59 @@ so the existing value stayed. Confirmed by measurement.) Apps that have no share
 > Track names can be changed in the console, so they are values. If hard-coded, a repository
 > that uses custom names would silently fail to upload.
 
+### Release gate before a store upload (`release_gate.workflow`)
+
+A check of your own (an end-to-end test on an emulator, a smoke test) can be made to pass before every Play Store and
+TestFlight release, without editing the store workflows. Edits to those files are lost or kept apart on the next template
+update; this setting is kept and written back in on every update.
+
+1. Add a reusable workflow to `.github/workflows/`, for example `PROJECT-RELEASE-GATE.yaml`:
+
+   ```yaml
+   name: PROJECT-RELEASE-GATE
+   on:
+     workflow_call:
+   permissions:
+     contents: read
+   jobs:
+     e2e:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v5
+         - run: ./tool/e2e/run.sh   # fail here = no release
+   ```
+
+2. Name it in `version.yml`:
+
+   ```yaml
+   metadata:
+     template:
+       options:
+         release_gate:
+           workflow: PROJECT-RELEASE-GATE.yaml
+   ```
+
+3. Run `npx projectops --mode workflows --force` (or `--mode full --force`).
+
+The installer then writes two jobs in front of the first job of `PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml` and
+`PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml` (and of the two Expo store workflows). `release-gate` calls your workflow with
+`secrets: inherit`; the build job waits for it, so a failed gate stops the build and the upload and the run ends as failed.
+
+| Situation | What happens |
+|---|---|
+| Key not set | Nothing changes: the store workflows are installed exactly as before |
+| Push or automatic release | The gate runs first; build and upload start only if it passes |
+| Manual run (`workflow_dispatch`) | The gate runs too. Do not make the gate skip itself on `workflow_dispatch`: when a release PR is merged with the default token, the automatic release also arrives as `workflow_dispatch` (`dispatch_downstream.py`). Use the bypass variable for a one-off run instead |
+| Emergency | Set the repository variable `RELEASE_GATE_BYPASS_REASON` (Settings > Secrets and variables > Actions > Variables). The gate is skipped, the reason is written to the run summary as a warning, and the release goes on. Delete the variable afterwards |
+| File missing | The store workflows still call it, so GitHub refuses to start them (no silent ungated release). The installer warns about it |
+
+The installer also warns when the file has no `workflow_call` trigger, when the value is not a file name in
+`.github/workflows/`, and when a store workflow you edited by hand was kept and does not call the gate (merge the copy in
+`.github/.projectops/incoming/`). The gate gets at most the permissions of the store workflow that calls it. Inside a
+called workflow `github.workflow` is the caller's name, so do not give the gate a `concurrency` group built from it: it would
+wait on its own caller.
+Firebase App Distribution, the self-hosted APK deploy and the test build workflows are not gated.
+
 ### Test build workflows
 
 | Workflow | Purpose | Trigger |

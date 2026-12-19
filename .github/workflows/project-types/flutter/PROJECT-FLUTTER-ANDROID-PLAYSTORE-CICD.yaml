@@ -16,6 +16,13 @@
 # GOOGLE_SERVICES_JSON: Firebase google-services.json
 # GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64: Play Console service account (base64)
 # ===================================================================
+# 🚦 Release gate (optional)
+# ===================================================================
+# Set metadata.template.options.release_gate.workflow in version.yml to a reusable workflow of this repo
+# (on: workflow_call). The installer writes it in at the `# @release-gate` line under jobs:, and a failed gate
+# stops the build and the upload. Emergency bypass: repository variable RELEASE_GATE_BYPASS_REASON
+# (the gate is skipped and the reason goes to the run summary). Without the key that line stays a comment.
+# ===================================================================
 
 name: PROJECT-FLUTTER-ANDROID-PLAYSTORE-INTERNAL-CICD
 # A manual run records the chosen mode in the run name — push deploys use this name to tell "whether production was submitted recently" (#816).
@@ -161,6 +168,7 @@ env:
   STORE_RELEASE_MODE: ${{ (github.event.inputs.store_release_mode != 'default' && github.event.inputs.store_release_mode) || vars.STORE_RELEASE_MODE || 'auto' }}
 
 jobs:
+  # @release-gate
   prepare-build:
     name: Prepare environment
     runs-on: ubuntu-latest
