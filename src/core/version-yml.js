@@ -157,6 +157,19 @@ export function resolveUpdatedBy(existingContent = "", cwd = ".") {
   return m && m[1] ? m[1] : "template_integrator";
 }
 
+// Lines that only record when and by whom version.yml was last written
+const STAMP_KEYS = ["last_updated", "last_updated_by", "integration_date", "integrated_date", "last_update_date"];
+const STAMP_LINE = new RegExp(`^([ \\t]+(?:${STAMP_KEYS.join("|")}):[ \\t]*)"[^"]*"`, "gm");
+const withoutStamps = (text) => String(text).replace(STAMP_LINE, '$1""');
+
+// The content to write: the existing file when the fresh one differs only in its stamp lines and the run
+// changed no other file (filesChanged), so running the same install twice leaves the tree clean.
+// Anything else changed > the fresh content with new stamps.
+export function keepStampsIfUnchanged(existingContent, freshContent, { filesChanged = false } = {}) {
+  if (filesChanged || !existingContent) return freshContent;
+  return withoutStamps(existingContent) === withoutStamps(freshContent) ? existingContent : freshContent;
+}
+
 // State-machine parse of metadata.template.options.
 // Returns (deploy/publish axes): { deploy: string|null, publish: string[]|null, secretBackup: bool|null }
 //   deploy: 'docker-ssh'|'vercel'|'none', publish: subset of ['nexus','npm','github-packages']. null = not set.
