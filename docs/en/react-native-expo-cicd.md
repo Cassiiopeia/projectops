@@ -75,6 +75,13 @@ Optional repository variables: `NODE_VERSION`, `JAVA_VERSION`, `XCODE_VERSION`, 
 3. Register the secrets above, for example with `/pro-github secrets set`.
 4. Build once from an issue comment: `@projectops app build <branch>`.
 
+## Release gate
+
+`metadata.template.options.release_gate.workflow` in `version.yml` works here too: the Play Store workflow and the
+release builds of the TestFlight workflow call your reusable workflow first and stop when it fails. Test builds (comment
+or manual `mode: test`) are not gated. Setup, the emergency bypass (`RELEASE_GATE_BYPASS_REASON`) and the warnings are
+described in [Flutter CI/CD overview](./flutter-cicd-overview.md#release-gate-before-a-store-upload-release_gateworkflow).
+
 ## Notes
 
 - `expo lint` is not called: on some SDKs it rejects ESLint 9. CI runs `npx eslint .` when an ESLint config exists.

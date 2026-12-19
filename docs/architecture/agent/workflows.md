@@ -77,6 +77,21 @@ fi
 > is `(github.event.inputs.X != 'default' && github.event.inputs.X) || vars.… || '<default>'`, and the config step reads it through
 > `store_deploy_config.py` `manual_choice`. After touching one, run `python3 .github/scripts/store_deploy_config.py check` in a repo that has the file.
 
+### Release gate marker in store workflows
+
+`version.yml` `metadata.template.options.release_gate.workflow` names a repo-local reusable workflow that must pass before a store
+release. `uses:` cannot take a path from a variable, so the installer writes the gate in: `src/core/release-gate.js` replaces the
+`  # @release-gate` line under `jobs:` with the `release-gate` (calls the workflow, `secrets: inherit`) and `release-gate-bypass`
+(repository variable `RELEASE_GATE_BYPASS_REASON`, reason to the run summary) jobs, makes the job below the marker wait for them,
+and gives every job further down an explicit `!cancelled() && needs.<direct>.result == 'success'` condition (one of the two gate
+jobs is always skipped, and a skipped job up the chain must not decide the release). It runs inside `substituteBranches`, so the
+install, the unchanged check and the incoming copy render it the same way. Without the key the marker stays a comment.
+
+- Marked today: Flutter `ANDROID-PLAYSTORE-CICD` and `IOS-TESTFLIGHT`, Expo `ANDROID-PLAYSTORE-CICD` and `IOS-TESTFLIGHT`
+  (`# @release-gate when: <expr>` limits the gate to release builds). Firebase, self-hosted APK and test builds are not gated.
+- The marker sits right above the first job. That job must have no `needs:` and a one-line `if:` (or none); jobs below it need one-line `if:`s.
+- A new store upload workflow gets the marker too, and the doc sections in `flutter-cicd-overview.md` / `react-native-expo-cicd.md` (both languages) list it.
+
 ### ⚠️ Both layers of build flags must move together (#603 — agent must read)
 
 App development switches live in **two layers**, and **the build passes even when only one layer is right.**

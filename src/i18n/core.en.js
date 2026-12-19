@@ -36,4 +36,8 @@ export default {
   "run.orphanNotice": "⚠️ Workflow of an unselected type ({type}) is left behind: {file}. You can clean it up in the interactive wizard (npx projectops).",
   "copy.templateStructureError": "Template repository layout is broken: the project-types folder was not found.",
   "copy.incomingSaveFailed": "⚠️ Could not save the incoming copy ({file}): {error} — continuing without the merge notice.",
+  "copy.releaseGateInvalid": "⚠️ Release gate: version.yml release_gate.workflow '{value}' is not a workflow file name in .github/workflows/ (for example PROJECT-RELEASE-GATE.yaml). The store workflows were installed without a gate.",
+  "copy.releaseGateMissing": "⚠️ Release gate: version.yml release_gate.workflow names .github/workflows/{file}, which does not exist. The store workflows call it, so GitHub refuses to start them until you add the file or remove the key.",
+  "copy.releaseGateNoWorkflowCall": "⚠️ Release gate: .github/workflows/{file} has no workflow_call trigger, so the store workflows cannot call it. Add `on: workflow_call:` to it.",
+  "copy.releaseGateNotCalled": "⚠️ Release gate: {workflow} does not call .github/workflows/{file} (your edited copy was kept), so that workflow releases without the gate. Merge .github/.projectops/incoming/{workflow} into it.",
 };

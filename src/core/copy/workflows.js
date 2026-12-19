@@ -14,6 +14,8 @@ import { saveIncoming, lineDiffCounts } from "../incoming.js";
 import { branchStatus } from "../git-branch.js";
 import { PUBLISH_TARGETS } from "../constants.js";
 import { commonOptionalGroups, serverDeployEnabled, SERVER_DEPLOY_DIR } from "../workflow-groups.js";
+import { parseTemplateOptions } from "../version-yml.js";
+import { resolveReleaseGate, releaseGateProblems, hasReleaseGateMarker, workflowsMissingGate } from "../release-gate.js";
 import { t } from "../../i18n/index.js";
 
 // Are all branch filters in the on: block develop only?
@@ -63,6 +65,38 @@ function utilSyncApplies(tempDir, targetRoot, types) {
 function readPreviousVersionYml(targetRoot) {
   const vy = join(targetRoot, PATHS.versionFile);
   try { return existsSync(vy) ? readFileSync(vy, "utf8") : ""; } catch { return ""; }
+}
+
+// Release gate declared in version.yml before this run. full mode keeps the block verbatim and workflows mode does not
+// touch version.yml, so the value read here is the one the user wrote.
+function readReleaseGate(targetRoot) {
+  return resolveReleaseGate(parseTemplateOptions(readPreviousVersionYml(targetRoot)).releaseGateWorkflow);
+}
+
+// Report what would leave the gate out or stop the store workflows: invalid value, missing or uncallable file,
+// and installed store workflows that do not call the gate (a user-edited copy that was kept).
+function reportReleaseGate(gate, { projectTypesDir, workflowsDir, targetRoot, types, trace }) {
+  if (!gate) return [];
+  const problems = releaseGateProblems(gate, targetRoot);
+  const installed = [];
+  for (const type of types) {
+    const typeDir = join(projectTypesDir, type);
+    if (!exists(typeDir)) continue;
+    for (const filename of listYamlFiles(typeDir)) {
+      const dst = join(workflowsDir, filename);
+      if (!existsSync(dst) || !hasReleaseGateMarker(readFileSync(join(typeDir, filename), "utf8"))) continue;
+      installed.push({ filename, content: readFileSync(dst, "utf8") });
+    }
+  }
+  for (const filename of workflowsMissingGate(gate, installed)) problems.push({ code: "not-called", file: gate.file, workflow: filename });
+  const messageKeys = { "invalid": "copy.releaseGateInvalid", "missing": "copy.releaseGateMissing",
+    "no-workflow-call": "copy.releaseGateNoWorkflowCall", "not-called": "copy.releaseGateNotCalled" };
+  for (const problem of problems) {
+    trace?.event("copy", "release-gate-warning", problem.workflow || problem.file || "", { code: problem.code, value: problem.value ?? null });
+    console.error(t(messageKeys[problem.code], { value: problem.value ?? "", file: problem.file ?? "", workflow: problem.workflow ?? "" }));
+  }
+  if (!problems.length) trace?.event("copy", "release-gate", gate.file, { gated: installed.map((w) => w.filename) });
+  return problems;
 }
 
 // Incoming render against the installed copy, same pipeline as install: template > env (installed values kept) > branches
@@ -133,7 +167,9 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   const deployValues = new Map(); // Map<type, Map<key,value>> — ask values for the deploy block
   counters.deployValues = deployValues;
   // Branch strategy — with the standard (main/develop), substitution and virtual comparison are both no-ops
-  const branches = { defaultBranch: branch || "main", deployBranch: deployBranch || "develop", deployTriggerBranch: deployTriggerBranch || "", ciMinutesSaver: !!ciMinutesSaver };
+  // The release gate rides with the branch settings: every render (install, unchanged check, incoming copy) applies it the same way
+  const releaseGate = readReleaseGate(targetRoot);
+  const branches = { defaultBranch: branch || "main", deployBranch: deployBranch || "develop", deployTriggerBranch: deployTriggerBranch || "", ciMinutesSaver: !!ciMinutesSaver, releaseGate: releaseGate?.usesPath || "" };
   // values/useDefaults matter only on the substitution path (isUnchanged forces useDefaults:true internally — virtual comparison intact)
   const envOptsFor = (type) => ({ type, projectPath: paths.get(type) || ".", repoName, resolvers, values: envValues, useDefaults: envUseDefaults, branches });
   // Branch names old and new — basis for spotting kept workflows that differ only in branch names
@@ -306,7 +342,7 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
 
   // (6) Branch substitution post-pass — applied to copied files only for a non-standard branch strategy or the CI minutes saver.
   // The isUnchanged virtual comparison uses the same branches, so the next update has no recopy churn.
-  if (branches.defaultBranch !== "main" || branches.deployBranch !== "develop" || branches.deployTriggerBranch || branches.ciMinutesSaver) {
+  if (branches.defaultBranch !== "main" || branches.deployBranch !== "develop" || branches.deployTriggerBranch || branches.ciMinutesSaver || branches.releaseGate) {
     for (const f of counters.copiedFiles) {
       const p = join(workflowsDir, f);
       if (!existsSync(p)) continue;
@@ -314,10 +350,14 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
       const after = substituteBranches(before, branches, f);
       if (after !== before) {
         writeFileSync(p, after);
-        trace?.event("env", "branch-substituted", f, { defaultBranch: branches.defaultBranch, deployBranch: branches.deployBranch, deployTriggerBranch: branches.deployTriggerBranch, ciMinutesSaver: branches.ciMinutesSaver });
+        trace?.event("env", "branch-substituted", f, { defaultBranch: branches.defaultBranch, deployBranch: branches.deployBranch, deployTriggerBranch: branches.deployTriggerBranch, ciMinutesSaver: branches.ciMinutesSaver, releaseGate: branches.releaseGate || null });
       }
     }
   }
+
+  // (6.5) Release gate notices — after every copy, so a kept user-edited store workflow is checked as it stays on disk
+  const releaseGateWarnings = reportReleaseGate(releaseGate, { projectTypesDir, workflowsDir, targetRoot, types, trace });
+  Object.defineProperty(counters, "releaseGateWarnings", { value: releaseGateWarnings, enumerable: false });
 
   // (7) Record the reference point — the basis for the next update to tell "who changed it".
   //     Update installed only for files actually written this time. Recording kept (skipped) files as if we wrote them
@@ -407,7 +447,7 @@ export function listWorkflowConflicts(context, tempDir, targetRoot = ".") {
   const baseline = readBaseline(targetRoot);
   const projectTypesDir = join(tempDir, PATHS.workflowsDir, PATHS.projectTypesDir);
   const conflicts = []; // [{ filename, type }] — same order as the engine (common → type loop → server-deploy)
-  const branches = { defaultBranch: branch || "main", deployBranch: deployBranch || "develop", deployTriggerBranch: deployTriggerBranch || "", ciMinutesSaver: !!ciMinutesSaver }; // Same rules as the engine
+  const branches = { defaultBranch: branch || "main", deployBranch: deployBranch || "develop", deployTriggerBranch: deployTriggerBranch || "", ciMinutesSaver: !!ciMinutesSaver, releaseGate: readReleaseGate(targetRoot)?.usesPath || "" }; // Same rules as the engine
   // Branch-only differences are applied by the engine without asking, so they are not listed
   const branchNames = collectBranchNames(branches, readPreviousVersionYml(targetRoot));
   const isAsked = (srcDir, filename, envOpts) => !isBranchOnlyConflict({ srcDir, filename, workflowsDir, envOpts, branches, branchNames });

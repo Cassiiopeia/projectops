@@ -34,6 +34,7 @@ Both are read-only and need no network.
 - Commit titles decide the release bump when \`semver_auto\` is on: \`feat:\` = minor, \`feat!:\` = major, anything else = patch.
 - Running the installer again updates workflows, issue templates and the label list. Files you changed are kept (a copy of the new version is saved in \`.github/.projectops/incoming/\`). Files you deleted are not restored.
 - To stop a template workflow from ever being installed, list its file name in \`options.excluded_workflows\`.
+- To make a check of this repo pass before every store release, name its reusable workflow in \`options.release_gate.workflow\` instead of editing the store workflows: an update keeps the key and writes the gate back in.
 - Run the installer from an agent or CI only with an explicit mode and \`--force\`, e.g. \`npx projectops --mode workflows --force\`. Without \`--force\` it asks questions and blocks.
 - Do not edit \`.github/.projectops/logs\`, \`baseline.json\` or \`incoming/\`. They are diagnostics for the next update.
 `;

@@ -36,4 +36,8 @@ export default {
   "run.orphanNotice": "⚠️ 선택되지 않은 타입({type})의 워크플로우가 남아있습니다: {file} — 대화형 마법사(npx projectops)에서 정리할 수 있습니다.",
   "copy.templateStructureError": "템플릿 저장소 구조 오류 — project-types 폴더를 찾지 못했습니다.",
   "copy.incomingSaveFailed": "⚠️ incoming 저장 실패({file}): {error} — 병합 안내 없이 계속합니다.",
+  "copy.releaseGateInvalid": "⚠️ 출시 게이트: version.yml release_gate.workflow '{value}' 는 .github/workflows/ 의 워크플로 파일 이름이 아닙니다 (예: PROJECT-RELEASE-GATE.yaml). 스토어 워크플로는 게이트 없이 설치했습니다.",
+  "copy.releaseGateMissing": "⚠️ 출시 게이트: version.yml release_gate.workflow 가 가리키는 .github/workflows/{file} 파일이 없습니다. 스토어 워크플로가 이 파일을 호출하므로, 파일을 추가하거나 키를 지우기 전까지 GitHub 가 스토어 워크플로를 시작하지 않습니다.",
+  "copy.releaseGateNoWorkflowCall": "⚠️ 출시 게이트: .github/workflows/{file} 에 workflow_call 트리거가 없어 스토어 워크플로가 호출할 수 없습니다. `on: workflow_call:` 을 추가하세요.",
+  "copy.releaseGateNotCalled": "⚠️ 출시 게이트: {workflow} 가 .github/workflows/{file} 를 호출하지 않습니다 (직접 수정한 파일을 유지함). 이 워크플로는 게이트 없이 출시됩니다. .github/.projectops/incoming/{workflow} 를 병합하세요.",
 };
