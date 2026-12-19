@@ -771,8 +771,8 @@
       "area": "android",
       "title": "Android app type is ok but the Korean keyboard turns input into jamo",
       "fix_short": [
-        "launch_cli.py app type --ime ascii --text <value> (switches to the Maestro IME while typing, then restores)",
-        "Manual: adb shell ime set dev.mobile.maestro/.input.MaestroInputMethodService, type, then restore the original IME"
+        "If ime.ascii_input_method names an installed IME: launch_cli.py app type --ime ascii --text-env <VAR> (switches to it while typing, then restores)",
+        "If it is null (no Maestro IME or ADBKeyboard): tap the on-screen keyboard keys one by one with app tap --at <x>,<y> (ratios from app shot)"
       ],
       "keyword_count": 4,
       "path": "android/android-korean-ime-jamo.json"
