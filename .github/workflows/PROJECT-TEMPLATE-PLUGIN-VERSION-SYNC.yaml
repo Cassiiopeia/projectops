@@ -15,9 +15,12 @@
 # - gemini-extension.json
 # - package.json (pi package manifest)
 #
-# Triggers: push to main
-# (When VERSION-CONTROL changes version.yml with GITHUB_TOKEN,
-#  follow-up workflows are not triggered, so main push is used as the trigger)
+# Triggers: push to main, PROJECT-VERSION-CONTROL finishing on main (workflow_run), or a manual run.
+# Every run reads version.yml at main's HEAD and commits only when a manifest differs, so running twice is harmless.
+# Why two triggers: on a direct push or squash merge, VERSION-CONTROL bumps version.yml after the push
+#  with a [skip ci] commit, so a push-only run reads the number before the bump and the manifests trail
+#  npm and version.yml by one release (Claude Code keys its plugin cache by that number). A push made with
+#  GITHUB_TOKEN starts no workflow, but the end of a VERSION-CONTROL run fires workflow_run.
 # ===================================================================
 
 name: PROJECT-TEMPLATE-PLUGIN-VERSION-SYNC
@@ -27,7 +30,14 @@ concurrency:
   cancel-in-progress: false
 
 on:
+  # Release PR flow: the merge push already carries the final version.yml, so this run syncs it.
   push:
+    branches: ["main"]
+  # Safety-net flow (direct push / squash merge to main): VERSION-CONTROL bumps after the push,
+  # so the push run above still sees the old number. Sync again once VERSION-CONTROL has finished.
+  workflow_run:
+    workflows: ["PROJECT-VERSION-CONTROL"]
+    types: [completed]
     branches: ["main"]
   workflow_dispatch:
 
