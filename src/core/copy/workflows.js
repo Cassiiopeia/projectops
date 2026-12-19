@@ -208,6 +208,51 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   // Do not add enumerable fields to the returned object (existing callers and tests rely on the counters shape)
   Object.defineProperty(counters, "onSkip", { value: onSkip, enumerable: false });
 
+  // Files left alone because they already match the template. One with no baseline record gets one,
+  // so the next update can tell an edit from an upstream change instead of falling back to a .bak replace.
+  const adopted = [];
+  Object.defineProperty(counters, "adopted", { value: adopted, enumerable: false });
+  const keepUnchanged = (filename, group) => {
+    counters.skipped++;
+    trace?.event("copy", "skipped-unchanged", filename, { group });
+    if (!baseline?.files?.[filename]?.installed) adopted.push(filename);
+  };
+  Object.defineProperty(counters, "keepUnchanged", { value: keepUnchanged, enumerable: false });
+
+  // An optional workflow (common optional group or publish target) that exists and differs from the template.
+  // Same rules as the core files, decided by the baseline:
+  //   untouched by the user (baseline match) > update in place, no .bak
+  //   edited by the user                     > handled by the decision (kept, new template in incoming, if unset)
+  //   no record                              > the old contract: keep a .bak and replace
+  // carry(filename, installedContent): keeps installed env values for re-substitution (publish files only)
+  const updateOptional = (srcDir, filename, group, type, carry = null) => {
+    const src = join(srcDir, filename);
+    const dst = join(workflowsDir, filename);
+    const installed = readFileSync(dst, "utf8");
+    const modified = isUserModified(baseline, filename, installed);
+    if (modified === true) {
+      applyDecision(decisions.get(filename), srcDir, workflowsDir, filename, counters, trace, type, carry);
+      return;
+    }
+    if (modified === false) {
+      carry?.(filename, installed);
+      copyFileSync(src, dst);
+      counters.optionalCopied++;
+      counters.copied++;
+      counters.copiedFiles.push(filename);
+      trace?.event("copy", "upstream-updated", filename, { group, reason: "baseline-match" });
+      return;
+    }
+    renameSync(dst, dst + ".bak");
+    copyFileSync(src, dst);
+    counters.optionalCopied++;
+    counters.copied++;
+    counters.copiedFiles.push(filename);
+    trace?.event("copy", "replaced-bak", filename, { group, reason: "baseline-absent" });
+    counters.replacedBak.push(filename);
+  };
+  Object.defineProperty(counters, "updateOptional", { value: updateOptional, enumerable: false });
+
   // (1) common — gets the same checks and protection as per-type files.
   // Workflows like the release pipeline, where each project appends different steps, get edited by users even in common.
   // So edited files are not blindly overwritten; they go through the same conflict check and backup as per-type files.
@@ -222,8 +267,7 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
         continue;
       }
       if (commonClass.unchanged.includes(filename)) {
-        counters.skipped++;
-        trace?.event("copy", "skipped-unchanged", filename, { group: "common" });
+        keepUnchanged(filename, "common");
         continue;
       }
       // Never touched by the user, only the template changed — bring it up to date without asking (as before).
@@ -265,7 +309,8 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
 
   // (4.5~5) optional folders under common/ — deploy/<target>, pr-summary, projects-sync, issue-assignment, secret-backup.
   // Which folders are on is decided in one place, workflow-groups.js. Orphan detection uses the same table.
-  //   bak-replace: skip if identical to the template, else keep a .bak and replace.
+  //   bak-replace: skip if identical to the template, else decided by the baseline like the core files (updateOptional);
+  //                a .bak replace only when there is no record.
   //   new-only   : leave alone if it exists. Fill in the repo name only on a fresh install (with a fixed value,
   //                every project would overwrite secrets in the same server folder).
   for (const group of commonOptionalGroups(commonDir, { includeSecretBackup, aiPrSummary, projectsSync, issueAssignment, deployTarget })) {
@@ -288,19 +333,19 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
         continue;
       }
       if (existsSync(dst) && isUnchanged(readFileSync(src, "utf8"), readFileSync(dst, "utf8"), { ...envOptsFor("common"), filename })) {
-        counters.skipped++;
-        trace?.event("copy", "skipped-unchanged", filename, { group: group.copyLabel });
+        keepUnchanged(filename, group.copyLabel);
         continue;
       }
       if (skipNew(groupDir, filename, group.copyLabel)) continue;
-      const backedUp = existsSync(dst);
-      if (backedUp) renameSync(dst, dst + ".bak");
+      if (existsSync(dst)) {
+        updateOptional(groupDir, filename, group.copyLabel, "common");
+        continue;
+      }
       copyFileSync(src, dst);
       counters.optionalCopied++;
       counters.copied++;
       counters.copiedFiles.push(filename);
-      trace?.event("copy", backedUp ? "replaced-bak" : "copied", filename, { group: group.copyLabel });
-      if (backedUp) counters.replacedBak.push(filename);
+      trace?.event("copy", "copied", filename, { group: group.copyLabel });
     }
   }
 
@@ -332,6 +377,13 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
 function recordBaseline(workflowsDir, targetRoot, counters, previous, templateVersion, now, trace = null) {
   try {
     const entries = new Map();
+    // Untouched files that match the template but had no record: what is on disk is what we would have written
+    for (const f of counters.adopted || []) {
+      const p = join(workflowsDir, f);
+      if (!existsSync(p)) continue;
+      const content = readFileSync(p, "utf8");
+      entries.set(f, { installed: sha256(content), rendered: sha256(content) });
+    }
     for (const f of counters.copiedFiles || []) {
       const p = join(workflowsDir, f);
       if (!existsSync(p)) continue;
@@ -401,7 +453,7 @@ function applyDecision(decision, srcDir, workflowsDir, filename, counters, trace
 // List only changed (conflict) files in the target workflow directory — used by the wizard (commands/interactive.js).
 // Must use the same classify rules as copyWorkflows so the decision Map matches the real targets 1:1.
 export function listWorkflowConflicts(context, tempDir, targetRoot = ".") {
-  const { types = [], paths = new Map(), deployTarget = "docker-ssh", repoName = "", resolvers = {}, branch = "", deployBranch = "", deployTriggerBranch = "", ciMinutesSaver = false } = context;
+  const { types = [], paths = new Map(), deployTarget = "docker-ssh", publishTargets = [], includeSecretBackup = false, aiPrSummary = true, projectsSync = true, issueAssignment = false, repoName = "", resolvers = {}, branch = "", deployBranch = "", deployTriggerBranch = "", ciMinutesSaver = false } = context;
   const workflowsDir = join(targetRoot, PATHS.workflowsDir);
   // Install-time reference point — null if missing, and classify falls back to the old 2-way check.
   const baseline = readBaseline(targetRoot);
@@ -411,6 +463,15 @@ export function listWorkflowConflicts(context, tempDir, targetRoot = ".") {
   // Branch-only differences are applied by the engine without asking, so they are not listed
   const branchNames = collectBranchNames(branches, readPreviousVersionYml(targetRoot));
   const isAsked = (srcDir, filename, envOpts) => !isBranchOnlyConflict({ srcDir, filename, workflowsDir, envOpts, branches, branchNames });
+  // Optional files the baseline confirms as edited by the user — the engine keeps them unless a decision says otherwise.
+  // askEnv: env options for the branch-only check (null for common files, which are copied raw)
+  const editedOptional = (srcDir, envOpts, askEnv = envOpts) => listYamlFiles(srcDir).filter((f) => {
+    const dst = join(workflowsDir, f);
+    if (!existsSync(dst)) return false;
+    const installed = readFileSync(dst, "utf8");
+    if (isUnchanged(readFileSync(join(srcDir, f), "utf8"), installed, { ...envOpts, filename: f })) return false;
+    return isUserModified(baseline, f, installed) === true && isAsked(srcDir, f, askEnv);
+  });
 
   // common — only files "confirmed" as touched by the user are asked about.
   // Files that cannot be decided (no reference point) are not asked; the engine leaves a .bak and overwrites them.
@@ -435,6 +496,20 @@ export function listWorkflowConflicts(context, tempDir, targetRoot = ".") {
     const serverDeployDir = join(typeDir, SERVER_DEPLOY_DIR);
     if (exists(serverDeployDir) && serverDeployEnabled(deployTarget)) {
       for (const f of classify(serverDeployDir, workflowsDir, envOpts, baseline).changed) if (isAsked(serverDeployDir, f, envOpts)) conflicts.push({ filename: f, type });
+    }
+    for (const target of PUBLISH_TARGETS) {
+      const pubDir = join(typeDir, "publish", target);
+      if (!exists(pubDir) || !(publishTargets || []).includes(target)) continue;
+      for (const f of editedOptional(pubDir, envOpts)) conflicts.push({ filename: f, type });
+    }
+  }
+
+  // Optional groups under common/ with the bak-replace policy — same table and order as the engine
+  for (const group of commonOptionalGroups(commonDir, { includeSecretBackup, aiPrSummary, projectsSync, issueAssignment, deployTarget })) {
+    const groupDir = join(commonDir, group.dir);
+    if (!group.enabled || group.policy !== "bak-replace" || !exists(groupDir)) continue;
+    for (const f of editedOptional(groupDir, { type: "common", projectPath: ".", repoName, resolvers, branches }, null)) {
+      conflicts.push({ filename: f, type: "common" });
     }
   }
   return conflicts;
@@ -461,7 +536,7 @@ function copyWorkflowsForType(type, projectTypesDir, workflowsDir, ctx, counters
   if (exists(typeDir)) {
     const { newFiles, unchanged, changed, upstream } = classify(typeDir, workflowsDir, envOpts, baseline);
     unchangedNames = unchanged.slice();
-    for (const f of unchanged) { counters.skipped++; trace?.event("copy", "skipped-unchanged", f, { group: type }); }
+    for (const f of unchanged) counters.keepUnchanged(f, type);
     for (const f of newFiles) { if (counters.skipNew(typeDir, f, type)) continue; copyFileSync(join(typeDir, f), join(workflowsDir, f)); counters.copied++; counters.copiedFiles.push(f); trace?.event("copy", "copied", f, { group: type }); }
     // upstream: not touched by the user, only the template changed — bring it up to date without asking.
     for (const f of upstream) upstreamCopy(typeDir, f, type);
@@ -473,7 +548,7 @@ function copyWorkflowsForType(type, projectTypesDir, workflowsDir, ctx, counters
   const serverDeployDir = join(typeDir, SERVER_DEPLOY_DIR);
   if (exists(serverDeployDir) && serverDeployEnabled(deployTarget)) {
     const { newFiles, unchanged, changed, upstream } = classify(serverDeployDir, workflowsDir, envOpts, baseline);
-    for (const f of unchanged) { counters.skipped++; trace?.event("copy", "skipped-unchanged", f, { group: `${type}/server-deploy` }); }
+    for (const f of unchanged) counters.keepUnchanged(f, `${type}/server-deploy`);
     for (const f of newFiles) { if (counters.skipNew(serverDeployDir, f, `${type}/server-deploy`)) continue; copyFileSync(join(serverDeployDir, f), join(workflowsDir, f)); counters.copied++; counters.copiedFiles.push(f); trace?.event("copy", "copied", f, { group: `${type}/server-deploy` }); }
     for (const f of upstream) upstreamCopy(serverDeployDir, f, `${type}/server-deploy`);
     for (const f of changed) applyDecision(decisions.get(f), serverDeployDir, workflowsDir, f, counters, trace, type, carryEnv);
@@ -489,19 +564,19 @@ function copyWorkflowsForType(type, projectTypesDir, workflowsDir, ctx, counters
       const src = join(pubDir, filename);
       const dst = join(workflowsDir, filename);
       if (existsSync(dst) && isUnchanged(readFileSync(src, "utf8"), readFileSync(dst, "utf8"), { ...envOpts, filename })) {
-        counters.skipped++;
-        trace?.event("copy", "skipped-unchanged", filename, { group: `${type}/publish/${target}` });
+        counters.keepUnchanged(filename, `${type}/publish/${target}`);
         continue;
       }
       if (counters.skipNew(pubDir, filename, `${type}/publish/${target}`)) continue;
-      const backedUp = existsSync(dst);
-      if (backedUp) renameSync(dst, dst + ".bak");
+      if (existsSync(dst)) {
+        counters.updateOptional(pubDir, filename, `${type}/publish/${target}`, type, carryEnv);
+        continue;
+      }
       copyFileSync(src, dst);
       counters.optionalCopied++;
       counters.copied++;
       counters.copiedFiles.push(filename);
-      trace?.event("copy", backedUp ? "replaced-bak" : "copied", filename, { group: `${type}/publish/${target}` });
-      if (backedUp) counters.replacedBak.push(filename);
+      trace?.event("copy", "copied", filename, { group: `${type}/publish/${target}` });
     }
   }
 

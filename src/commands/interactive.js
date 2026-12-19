@@ -531,6 +531,9 @@ async function askInstallQuestions({ io, trace, settings, mode, isUpdateRun, exi
         types: settings.types, paths: settings.paths, deployTarget: settings.deployTarget, publishTargets: settings.publishTargets,
         repoName: settings.repoName, resolvers: settings.resolvers, branch: settings.branch, deployBranch: settings.deployBranch,
         deployTriggerBranch: settings.deployTriggerBranch, ciMinutesSaver: settings.init.ciMinutesSaver,
+        // Optional groups on/off, so edited optional workflows are asked about like the core ones
+        includeSecretBackup: settings.includeSecretBackup, aiPrSummary: settings.aiPrSummary,
+        projectsSync: settings.init.projectsSync, issueAssignment: settings.init.issueAssignment,
       },
       tempDir, cwd, io, trace,
     });
