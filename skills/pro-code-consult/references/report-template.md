@@ -30,6 +30,10 @@
 ## What is done well
 - <patterns that can move to other folders or repos>
 
+## Verified vs guessed
+- Verified (ran or opened): <...>
+- Guessed (not confirmed): <...>
+
 ## Could not verify
 
 ## Candidate rules to freeze

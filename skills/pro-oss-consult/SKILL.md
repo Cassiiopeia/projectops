@@ -47,6 +47,9 @@ mechanically. First work out what this repo is and who it is trying to reach.
   Do not leave the "What works well" section empty, but do not pad it either.
 - **Speak in comparisons.** Instead of vague advice, point at a real repo you researched:
   "PageIndex puts a 'vs Vector RAG' comparison table in this spot."
+- **Two-second first screen.** A visitor should know what this is and why it matters within two seconds of the README's first screen.
+- **Cut before adding.** Remove badges, stale sections and repeated text before proposing new ones.
+- **Verified vs guessed.** Mark what you read or measured apart from what you infer; unmeasured numbers stay "needs measurement".
 - **Do not flatter.** Do not lower the bar because it is the user's repo. When the user says "honestly my repo is not great",
   they want an accurate diagnosis.
 
