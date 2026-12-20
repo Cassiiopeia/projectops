@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.158.0  
-**Last updated:** 2026-12-20T13:50:34Z  
+**Current version:** 4.158.1  
+**Last updated:** 2026-12-20T14:07:19Z  
+
+---
+
+## [4.158.1] - 2026-12-20
+
+**PR:** #1689  
+
+**Improvements**
+- Removed the little-used project overview skill; issue status and missing evidence stay covered by the GitHub skill
 
 ---
 

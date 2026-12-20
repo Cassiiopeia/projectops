@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-20T13:50:34Z",
-    "currentVersion": "4.158.0",
+    "lastUpdated": "2026-12-20T14:07:19Z",
+    "currentVersion": "4.158.1",
     "projectType": "basic",
-    "totalReleases": 504,
+    "totalReleases": 505,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.158.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-20",
+      "pr_number": 1689,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Improvements**\n  * Removed the little-used project overview skill; issue status and missing evidence stay covered by the GitHub skill",
+      "parsed_changes": {
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Removed the little-used project overview skill; issue status and missing evidence stay covered by the GitHub skill"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.158.0",
       "project_type": "basic",
