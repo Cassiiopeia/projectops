@@ -1,7 +1,7 @@
 # Agent Skills guide
 
 > **This repository is an Agent Skill package you can use with Claude Code, Cursor, Gemini CLI, Codex CLI, GitHub Copilot, PI and omp (oh-my-pi).**
-> Along with the GitHub Actions automation template, it provides 19 development/DevOps Skills.
+> Along with the GitHub Actions automation template, it provides 18 development/DevOps Skills.
 
 ---
 
@@ -183,7 +183,7 @@ When you are not sure which Skill to use, point the agent at `using-projectops`.
 
 ---
 
-## Full Skill list (19)
+## Full Skill list (18)
 
 By purpose, they fall into four groups:
 
@@ -264,22 +264,6 @@ What it changed: descriptions were cut to short English triggers, a guard test n
 
 ---
 
-### `/pro-pm`
-
-**What does it do?**
-Shows several repos at once, read-only: what is running, what waits for a person (a feedback or needs-review label, or one comment line `Decision needed: <question>`), what was done today, what has no evidence, and status label problems. Scripts collect and count; the agent judges how to split talk into issues, priorities, how to word a decision and what evidence is enough. What it learns about this owner and repo (priority rules, evidence they accepted, work that may run without asking) goes to memory, and only rules that were confirmed or seen twice appear in answers.
-
-**What it changes**: nothing on GitHub (that is `/pro-github`). Learned rules are stored on this computer and can be listed, corrected and deleted.
-**What it returns**: status, waiting, gaps and day-digest data, and an evidence ledger (markdown table)
-
-**When to use it**
-- "Where do we stand", "what do I have to decide", "find what is missing evidence"
-- Turning loose talk into separate issues after a duplicate search
-- Writing the end-of-day digest
-
-> Work on one issue or PR is `/pro-github`; running worker agents is `/pro-orchestra`. The principle is in `skills/references/issue-driven-work.md`.
-
----
 
 ### `/pro-init-worktree`
 

@@ -48,7 +48,6 @@ SKILL_CLIS = {
     "launch": ("pro-launch", "launch_cli.py"),
     "image": ("pro-image", "image_cli.py"),
     "code-consult": ("pro-code-consult", "arch_cli.py"),
-    "pm": ("pro-pm", "pm_cli.py"),
     "skill-creator": ("pro-skill-creator", "skill_cli.py"),
 }
 # Optional projectops-extras plugin: same shape; checkout plugins/projectops-extras/skills, cache */projectops-extras/<version>

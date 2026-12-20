@@ -75,7 +75,7 @@ Every card above is a real record from this repository. You open an issue (or `/
 | Bump versions, tag and write the changelog by hand | The release PR decides the version from commit titles, writes the notes and tags |
 | Set up CI/CD from scratch | Workflows for Spring, Flutter, React, Python and Node, ready on install |
 | Format every issue and commit message by hand | `/pro-github` and `/pro-commit` write them in your team's format |
-| Re-type prompts for every review or analysis | 19 skills give consistent results without re-typing |
+| Re-type prompts for every review or analysis | 18 skills give consistent results without re-typing |
 
 **Mockups you can press.** `/pro-ui-design` puts options on a local URL in your repo's tokens and fonts. Here two screens share one state: the order placed on the left lands in the kitchen on the right. The same run can post this GIF to the issue.
 
@@ -88,7 +88,7 @@ Every card above is a real record from this repository. You open an issue (or `/
   <img src="https://raw.githubusercontent.com/Cassiiopeia/projectops/main/docs/images/readme-skills.webp" alt="18 agent skills in three groups: the cycle, build and verify, design, media and upkeep" width="100%">
 </picture>
 
-**Agent Skills** (19) run in Claude Code, Codex CLI, Gemini CLI, Cursor, GitHub Copilot and omp (oh-my-pi), and write in your style (`~/.projectops/config/config.json`, see the [Skills guide](https://cassiiopeia.github.io/projectops/skills)). Design, planning and implementation are left to `superpowers` (brainstorming → writing-plans → executing-plans).
+**Agent Skills** (18) run in Claude Code, Codex CLI, Gemini CLI, Cursor, GitHub Copilot and omp (oh-my-pi), and write in your style (`~/.projectops/config/config.json`, see the [Skills guide](https://cassiiopeia.github.io/projectops/skills)). Design, planning and implementation are left to `superpowers` (brainstorming → writing-plans → executing-plans).
 
 ### Use it in the Claude app (claude.ai, desktop)
 
@@ -101,7 +101,7 @@ No terminal needed. Add the marketplace once and the skills follow your account 
 The phone app has no menu for this, so do it once in a browser. **Add custom connector** is the wrong dialog: it takes MCP server URLs and fails with an https error. The install warning about components that run code means the plugins' hooks, which run only in Cowork and Claude Code on your computer. Skills that need git or your GitHub token still need Claude Code: [what works in chat](https://cassiiopeia.github.io/projectops/skills#claude-app-claude-ai-desktop-mobile-and-cowork).
 
 <details>
-<summary>See all 19 Agent Skills and how to install them</summary>
+<summary>See all 18 Agent Skills and how to install them</summary>
 
 | Group | Skill | Purpose |
 |---|---|---|
@@ -122,7 +122,6 @@ The phone app has no menu for this, so do it once in a browser. **Add custom con
 | Design & upkeep | `/pro-presentation` | Build an HTML deck, rehearse aloud with coaching, export PDF and PPT |
 | Design & upkeep | `/pro-code-consult` | Keep AI-written code maintainable by your conventions |
 | Design & upkeep | `/pro-oss-consult` | Score a repo as an open-source project and fix what you approve |
-| Design & upkeep | `/pro-pm` | See the whole project: running, waiting for you, missing evidence |
 | Design & upkeep | `/pro-skill-creator` | Create, review and improve a skill |
 
 **Advanced features** (optional `projectops-extras` plugin; `npx projectops` asks once when it installs the skills): `/pro-synology-expose`, `/pro-skill-bug` (report a suspected skill bug from any session), `/pro-disk-cleanup` (reclaim disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a new repo with your usual layout, branches, public-repo secrets and deploy), `/pro-brain` (knowledge notes per issue, change set or merge, written where you choose: the repo, your local gbrain, remote or team gbrains; `doctor` checks each one), `/pro-gbrain` (attach a repo to GBrain in one command: one question, then repo, server brain, sync, registry and an end-to-end check; status, repair, share, remove), `/pro-usage-guard` (usage limits of every AI coding tool profile and a go/stop answer from your rules before work is handed out), `/pro-orchestra` (one lead and many workers across accounts and tools: task ledger, routing by task kind, leases, lead handoff before a limit). Install: `claude plugin install projectops-extras@projectops-marketplace --scope user`

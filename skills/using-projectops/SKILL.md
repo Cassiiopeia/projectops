@@ -14,7 +14,6 @@ Design, planning and implementation are not here; use `superpowers` (brainstormi
 - The issue says why, what, the state, the evidence and what is left.
 - The issue names its proof ("Done when"); done means that proof is on the issue; say what you did not check.
 - Work that waits for a person carries `status: feedback` and one line `Decision needed: <question>`.
-- For the whole project (running, waiting, gaps, digest) use `pro-pm`.
 
 Talk to the user in the user's language (or the configured `language` preference).
 
@@ -47,7 +46,6 @@ When two rows match, the more specific one wins; GitHub work always goes through
 | Make an image asset (background, character, icon, illustration, item) in the project's own style, or compare styles | `pro-image` |
 | Prepare a talk: build or import the deck as HTML, rehearse it slide by slide, export PDF and editable PPT | `pro-presentation` |
 | Diagnose a repository as an open source project | `pro-oss-consult` |
-| See the whole project: what is running, waiting for a person and missing evidence over several repos, split loose talk into issues, digest | `pro-pm` |
 | Generate QA test cases | `pro-testcase` |
 | Create a git worktree for an issue | `pro-init-worktree` |
 | Run commands on a remote server over SSH | `pro-ssh` |

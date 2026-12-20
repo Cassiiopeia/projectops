@@ -12,7 +12,7 @@ For an overview of the whole project, read the [root README](https://github.com/
 | [CLI reference](./cli.md) | Complete CLI flags, modes, exit codes, and output files |
 | [Compared with other tools](./compare.md) | How projectops compares with release-please, semantic-release and changesets, and when a smaller tool fits better |
 | [NPX wizard guide](./npx-wizard.md) | Integrate or update the template in an existing project with `npx projectops`. Project kind (intent), the two deploy/publish axes, automatic legacy migration |
-| [Agent Skills guide](./skills.md) | The 19 Skills used in Claude Code / Cursor / Gemini CLI / Codex CLI / GitHub Copilot / PI / omp, and in the Claude app (claude.ai, desktop) |
+| [Agent Skills guide](./skills.md) | The 18 Skills used in Claude Code / Cursor / Gemini CLI / Codex CLI / GitHub Copilot / PI / omp, and in the Claude app (claude.ai, desktop) |
 | [Harness patterns](./harness-patterns.md) | Reusable AI coding harness patterns and workflows |
 | [Integration script guide](./template-integrator.md) | End of support and removal of the old `template_integrator.sh`/`.ps1` |
 
