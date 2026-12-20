@@ -25,7 +25,7 @@
 
 ### 5. Scope
 - Same behavior, structure only. How it is pinned: <existing tests / new pinning test / pro-agent-test scenario / captures>
-- N files change
+- N files change; owned lines before → expected after
 
 ### 6. Rule test
 - Forbids: `<pattern>` (`paths=...`)

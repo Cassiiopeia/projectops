@@ -337,7 +337,7 @@ Turns AI-written code into **code a person can maintain for a year**. It audits 
 **What it returns**: an audit report grouped by cause + a refactoring proposal
 
 **When to use it?**
-- "This code feels like a mess, look over the whole thing"
+- "This project got tangled, give it a big cleanup": finds the real goal, shows a plan to shrink the code with the same behavior (lines before → after), then on "fix all" cuts slice by slice with checks
 - Checking comments, names and duplicates in what you just wrote, before committing
 - Installing your coding conventions and rule tests in a new project
 
