@@ -8,7 +8,10 @@
 #
 # ===================================================================
 # How it works:
-# 1. Triggered on a push to main
+# 1. Triggered on a push to main, and again when PROJECT-VERSION-CONTROL finishes on main (workflow_run)
+#    On a direct push or squash merge, VERSION-CONTROL bumps version.yml after the push with a [skip ci] commit,
+#    so the push run alone reads the number before the bump and the README trails by one release.
+#    The second run reads main's HEAD after the bump; each run commits only when README.md changes.
 # 2. Extracts the latest version info via version_manager.sh
 # 3. Updates the version info in README.md
 # 4. Commits and pushes the change
@@ -49,8 +52,17 @@ env:
 on:
   push:
     branches: ["main"]
+  # Safety-net flow (direct push / squash merge): read the version again once VERSION-CONTROL has bumped it.
+  workflow_run:
+    workflows: ["PROJECT-VERSION-CONTROL"]
+    types: [completed]
+    branches: ["main"]
   # A release without a PAT fires no push trigger (#551), so the release workflow wakes this directly.
   workflow_dispatch:
+
+concurrency:
+  group: readme-version-update
+  cancel-in-progress: false
 
 permissions:
   contents: write

@@ -24,13 +24,13 @@ snake_case.sh / snake_case.py
 | File | Trigger | Function |
 |--------|--------|------|
 | `PROJECT-TEMPLATE-INITIALIZER` | Repo creation | Template initialization (one-time) |
-| `PROJECT-TEMPLATE-PLUGIN-VERSION-SYNC` | Push to main | Plugin manifest version sync (**this repo only**) |
+| `PROJECT-TEMPLATE-PLUGIN-VERSION-SYNC` | Push to main · PROJECT-VERSION-CONTROL finished on main (`workflow_run`) | Plugin manifest version sync (**this repo only**) |
 | `PROJECT-TEMPLATE-CI` | Push/PR on develop and main | Tests — fast lane / wide lane (**this repo only**, see the section below) |
 | `PROJECT-TEMPLATE-NPM-PUBLISH` | Push to main | Publishes the `projectops` npm package after every CI job on the same commit passes (**this repo only**) |
 | `PROJECT-TEMPLATE-ISSUE-ASSIGNMENT` | Issue comment · daily · manual | This repo's copy of `PROJECT-COMMON-ISSUE-ASSIGNMENT` (**this repo only**; same jobs, keep the two in step) |
 | `PROJECT-COMMON-VERSION-CONTROL` | Direct push to main (safety net) | Patch bump on pushes other than release merges |
 | `PROJECT-COMMON-RELEASE-CHANGELOG` | PR to main (develop→main) | Version finalization (semver bump — #546) + AI changelog + automerge |
-| `PROJECT-COMMON-README-VERSION-UPDATE` | Push to main | README version sync |
+| `PROJECT-COMMON-README-VERSION-UPDATE` | Push to main · PROJECT-VERSION-CONTROL finished on main (`workflow_run`) | README version sync (the second trigger reads the version after a safety-net bump) |
 | `PROJECT-COMMON-SUH-ISSUE-HELPER` | Issue creation | Branch name/commit suggestion (internal py — `issue_helper.py`, brought in-house in #478) |
 | `PROJECT-COMMON-QA-ISSUE-CREATION-BOT` | @projectops mention | Automatic QA issue creation |
 | `PROJECT-COMMON-SYNC-ISSUE-LABELS` | Label file change | GitHub label sync |
