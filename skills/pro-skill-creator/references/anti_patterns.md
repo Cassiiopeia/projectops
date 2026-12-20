@@ -15,7 +15,7 @@ Refer to this when the agent is stuck or tempted. Failure patterns that come up 
 | Open-ended questions that make the user dig for answers | Multiple choice (offer options) whenever possible — open-ended only for creative design |
 | Presenting a long design all at once | Confirm per section: "Is this right so far?" (incremental validation) |
 | Fixing out-of-scope problems on the fly during IMPROVE | Record as "related problem found" → suggest it to the user separately after the current patch |
-| Passing the 8-principle checklist in your head only | In Phase 4, re-read SKILL.md with `Read` and fill in the checklist |
+| Passing the 8-principle checklist in your head only | In Phase 4, fill in the checklist one line per principle against the written file |
 | Asking again for information the user gave | Extract in Phase 1 → confirm with only a one-line intent summary |
 | Asking "domain and port and email" in one message | One message = one slot |
 | Assuming no phase can be skipped | If Phase 1 fills everything, skipping Phase 2 is OK |

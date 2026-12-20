@@ -1,13 +1,24 @@
 # GitHub Actions logs
 
-> When to read: when diagnosing a build or workflow failure ("check the failed build", "show the Actions log", "why did this PR's build fail?", a run/job/PR URL, "did the main build pass?"; Korean: "빌드 실패 확인해줘", "Actions 로그 봐줘"). The input → subcommand routing table is in SKILL.md.
+> When to read: when diagnosing a build or workflow failure ("check the failed build", "show the Actions log", "why did this PR's build fail?", a run/job/PR URL, "did the main build pass?"; Korean: "빌드 실패 확인해줘", "Actions 로그 봐줘"). The input → subcommand routing table is below.
 
-Commands have the form `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions <sub> ...` (SKILL.md "Find the scripts").
+Commands have the form `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions <sub> ...` (SKILL.md "Calling the CLI").
+
+## Input routing
+
+| User input | Extract | Subcommand |
+|------------|------|-----------|
+| `.../actions/runs/{run_id}` · `.../attempts/{n}` · a bare number | run_id | `actions show-run {owner} {repo} {run_id}` |
+| `.../actions/runs/{run_id}/job/{job_id}` | job_id | `actions joblog {owner} {repo} {job_id}` |
+| `.../pull/{pr}` or "PR 883" | pr | `actions resolve-pr {owner} {repo} {pr}` |
+| Branch name or "main build" | branch | `actions resolve-branch {owner} {repo} {branch}` |
+| `.../actions` · empty input · "the build failed" | none | `actions list-failed {owner} {repo}` |
+| `.../actions/workflows/{file}.yaml` | none | `actions list-failed {owner} {repo}` (filter the result by that workflow name) |
 
 ## Core principles
 
 - All logic lives in the `actions` subcommand of `github_cli.py`. **Do not write inline Python.**
-- **Interpreting the input is the agent's job.** Look at the URL, PR number, branch name or empty input and pick the subcommand and arguments from the routing table in SKILL.md.
+- **Interpreting the input is the agent's job.** Look at the URL, PR number, branch name or empty input and pick the subcommand and arguments from the routing table below.
 - `github_cli` takes **only explicit arguments** (it does not parse URLs). There is **one** positional argument (`arg`), and the subcommand reads it as run_id · job_id · pr_number · branch (#622). Exception: `wait` takes several run ids.
 - Put the action name right after `actions`. If the order is wrong, as in `actions {owner} {repo} show-run …`, `next` in the `bad_args` response gives the correct command.
 - Output is **always JSON** with `ok`, data and `next` (a hint for the subcommand to call next). If `next` is not empty, run it as the next command to continue the chain (for example `next` of `show-run` → `joblog`).

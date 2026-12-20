@@ -78,3 +78,23 @@ The CREATE Phase 6 report standard depends on this standard: when creating a new
 - Build the index and `skills/<skill>/references/troubleshooting.md` with `python3 scripts/build_troubleshooting.py skills/<skill>` — do not edit them by hand.
 - In one place in the CLI's failure output, attach the result of `common.troubleshoot.find_known_fixes(<skill folder>, code, error text)` as `known_fix` (swallow exceptions — it is auxiliary). Example: `attach_known_fix` in `pro-launch`'s `runtime/output.py`.
 - Run `--check` (generated files are current) and confirm each entry's `match.codes` is a code the CLI really emits.
+
+## 4. SKILL.md body skeleton (CREATE Phase 3)
+
+```markdown
+# {Skill Name}
+
+## When to use
+- Trigger scenario 1
+- Trigger scenario 2
+- (Also recommended: one line on when NOT to use it)
+
+## Setup (only for skills that need a config file)
+
+## Workflow
+### Phase 0 — Gather information
+### Phase 1 — Run
+### Phase 2 — Verify / report
+
+## Common pitfalls (from real experience)
+```
