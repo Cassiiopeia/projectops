@@ -9,7 +9,7 @@
 `--type react-native-expo`로 설치합니다 (마법사가 `app.json`과 `expo` 의존성을 보고 자동 감지하기도 합니다).
 모노레포라면 앱 폴더를 넘깁니다: `--paths "react-native-expo=mobile"`.
 
-설치되는 워크플로 5개:
+설치되는 워크플로 6개:
 
 | 워크플로 | 실행 시점 | 하는 일 |
 |---|---|---|
@@ -18,6 +18,7 @@
 | `PROJECT-REACT-NATIVE-EXPO-IOS-TESTFLIGHT` | `main` push(릴리스), 수동, `@projectops app build` / `ios build` 댓글(테스트) | `expo prebuild` > 서명된 IPA > TestFlight (릴리스 빌드는 App Store 심사까지 가능, 아래 참고) |
 | `PROJECT-REACT-NATIVE-EXPO-ANDROID-PLAYSTORE-CICD` | `main` push, 수동 | 서명된 AAB > Play 스토어 내부 테스트 > 비공개 테스트 |
 | `PROJECT-REACT-NATIVE-EXPO-PROJECTOPS-APP-BUILD-TRIGGER` | 이슈·PR 댓글 | 댓글의 브랜치로 테스트 APK·TestFlight 빌드 시작 |
+| `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` | 1시간마다, 수동 | 앞선 심사가 끝나면 대기열의 가장 최신 iOS 빌드를 App Store 심사에 제출 (빌드 없음, 대기열이 비면 몇 초 만에 끝남) |
 
 `version.yml`에 `deploy_trigger_branch`가 있으면 스토어 워크플로 2개는 `main` 대신 그 브랜치에서 돕니다.
 

@@ -128,6 +128,7 @@ The projectops Flutter CI/CD system combines **wizard tools** with **GitHub Acti
 |-----------|------|--------|
 | `PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml` | iOS TestFlight deployment | main push |
 | `PROJECT-FLUTTER-IOS-ASC-STATUS.yaml` | Looks up App Store Connect version status and the latest build number (read-only, Linux runner) | Manual run |
+| `PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml` | Submits the newest queued iOS build for App Store review once the earlier review ends (see "Version in review" below) | Every hour, manual |
 | `PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml` | Android Play Store internal testing deployment | main push |
 | `PROJECT-FLUTTER-ANDROID-FIREBASE-CICD.yaml` | Firebase App Distribution deployment | main push |
 | `PROJECT-FLUTTER-ANDROID-SELFHOSTED-CICD.yaml` | APK deployment to your own server (SMB) | main push |
@@ -373,6 +374,9 @@ open .github/util/flutter/playstore-wizard/playstore-wizard.html
 
 # Firebase App Distribution settings
 open .github/util/flutter/firebase-wizard/firebase-wizard.html
+
+# Kakao and Google login settings
+open .github/util/flutter/oauth-wizard/oauth-wizard.html
 ```
 
 ### Step 2: Set up GitHub Secrets
@@ -492,6 +496,8 @@ It uses the same `RELEASE_*` signing Secrets as Play Store; only the upload cred
 └── workflows/project-types/flutter/
     ├── PROJECT-FLUTTER-CI.yaml
     ├── PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml
+    ├── PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml
+    ├── PROJECT-FLUTTER-IOS-ASC-STATUS.yaml
     ├── PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml
     ├── PROJECT-FLUTTER-ANDROID-FIREBASE-CICD.yaml
     ├── PROJECT-FLUTTER-ANDROID-SELFHOSTED-CICD.yaml

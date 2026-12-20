@@ -54,7 +54,7 @@ The `--mode` value decides what to install. Without it, the CLI runs interactive
 
 | Mode | What it does |
 |------|---------|
-| `full` | Full integration: workflows + `version.yml` + issue and PR templates + Skills |
+| `full` | Full integration: workflows + `version.yml` + issue and PR templates. Agent Skills are separate: `--mode skills` or the plugin |
 | `version` | `version.yml` only |
 | `workflows` | Workflows only |
 | `issues` | Issue and PR templates only |

@@ -26,12 +26,19 @@ claude plugin install projectops@projectops-marketplace --scope user
 
 ### Claude 앱(claude.ai·데스크톱·모바일)과 Cowork
 
-Claude 계정에 플러그인으로 추가하면 채팅(웹·데스크톱·모바일)과 Cowork에서 같은 Skill을 씁니다.
+Claude 계정에 플러그인으로 추가하면 채팅(웹·데스크톱·모바일), Cowork, Claude Code에서 같은 Skill을 씁니다. 터미널은 필요 없고, 브라우저나 데스크톱 앱에서 한 번만 추가하면 됩니다.
 
-1. Claude 앱에서 **Customize > Plugins**(플러그인) 화면을 엽니다.
-2. **Add > Add marketplace**(마켓플레이스 추가)를 누르고 `Cassiiopeia/projectops`를 입력합니다. **커스텀 커넥터 추가**는 MCP 서버용이라 여기서는 쓰지 않습니다.
-3. 목록에 나온 `projectops`(핵심 18종)와 `projectops-extras`(선택 10종) 중 필요한 것을 추가합니다.
-4. 새 버전은 마켓플레이스의 **Check for updates**로 받거나 **Sync automatically**를 켜 둡니다.
+1. 브라우저에서 [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces)를 엽니다. 데스크톱 앱에서는 **Customize > Plugins**(플러그인)를 엽니다([claude.ai/customize/plugins](https://claude.ai/customize/plugins)와 같은 화면입니다).
+2. **Add > Add marketplace > Add from a repository**(마켓플레이스 추가 > 저장소에서 추가)를 누르고 `Cassiiopeia/projectops`를 입력합니다. 전체 주소 `https://github.com/Cassiiopeia/projectops`도 됩니다.
+3. 마켓플레이스의 **Sync automatically**(자동 동기화)를 켜 두면 릴리스마다 새 버전이 계정에 알아서 들어옵니다. 지금 바로 받으려면 **Check for updates**를 누릅니다.
+4. `projectops`(핵심 19종)를 추가하고, 필요하면 `projectops-extras`(선택 9종)도 추가합니다.
+
+자주 헷갈리는 점:
+
+- **휴대폰 앱에는 이 메뉴가 없습니다.** 휴대폰 브라우저로 claude.ai를 열거나 컴퓨터에서 한 번만 추가하세요. 그다음부터는 계정에 붙어 있어서 휴대폰 채팅에서도 Skill이 동작합니다.
+- **"커스텀 커넥터 추가(Add custom connector)"가 아닙니다.** 그 창은 MCP 서버 주소를 받는 곳이라 `Cassiiopeia/projectops`를 넣으면 https 오류가 납니다. 마켓플레이스는 **Plugins > Add > Add marketplace**에서 추가합니다.
+- **"코드를 실행하는 구성요소가 있다"는 경고.** 두 플러그인 모두 hooks가 들어 있습니다(`projectops`: 세션이 끝나면 `/pro-launch`가 빌린 기기를 돌려주고, 기기를 직접 만들거나 지우는 명령을 막는 훅. `projectops-extras`: 사용량 가드·오케스트라·스킬 버그 감시 훅). hooks와 에이전트는 Cowork와 Claude Code에서 내 컴퓨터에서만 돌고, 웹 채팅에서는 돌지 않습니다. 직접 추가하는 마켓플레이스는 Anthropic 심사를 거치지 않으니 믿을 수 있는 출처만 추가하세요.
+- **Team·Enterprise 요금제.** 멤버가 마켓플레이스를 직접 추가할 수 있는지는 Owner가 정합니다. 저장소 추가가 거절되면 Owner에게 허용을 요청하세요.
 
 계정 플러그인은 다음 세션부터 Claude Code에도 동기화되어 내려옵니다. CLI로 이미 설치해 둔 상태에서 같은 Skill이 두 번 보이면 한쪽을 끄세요.
 
@@ -45,14 +52,14 @@ Claude 계정에 플러그인으로 추가하면 채팅(웹·데스크톱·모�
 
 ### Cursor
 
-`npx projectops`의 `skills` 모드를 사용하면 `skills/`가 Cursor용 경로로 복사됩니다.
+Cursor에는 플러그인 마켓플레이스가 없습니다. `npx projectops`의 `skills` 모드를 사용하면 `skills/`가 `~/.cursor/skills/`로, 스킬 CLI가 쓰는 공용 Python이 `~/.cursor/scripts/`로 복사됩니다.
 
 ```bash
 # macOS / Linux / Windows 공통
 npx projectops --mode skills
 ```
 
-대화형 메뉴에서 `Agent Skill 설치`를 선택한 뒤 Cursor scope를 고르면 됩니다.
+대화형 메뉴에서는 `AI 스킬 전용 (Claude, Cursor, Gemini, Codex, Copilot, PI, omp)`을 고르면 되고, `--mode skills`는 이 메뉴를 건너뜁니다. 그다음 찾은 도구 중에서 Cursor를 고르세요. 프로젝트 범위는 없고, Cursor는 항상 홈 폴더에 복사됩니다.
 
 ### GitHub Copilot
 
@@ -181,7 +188,7 @@ omp config set marketplace.autoUpdate auto
 용도에 따라 네 그룹으로 나뉩니다:
 
 - **분석형** (1종) — 코드를 읽기만 하고 수정하지 않음. 계획/리뷰/진단 결과를 돌려줌.
-- **구현형** (9종) — 실제로 파일을 수정하거나 생성함.
+- **구현형** (10종) — 실제로 파일을 수정하거나 생성함.
 - **개발 사이클 자동화형** (4종) — 커밋, 배포, GitHub 작업, 서버 점검을 대신 수행함.
 - **문서/산출물 생성형** (4종) — 코드는 건드리지 않고, `.md` 파일이나 보고서를 생성함.
 
@@ -209,7 +216,7 @@ omp config set marketplace.autoUpdate auto
 
 ---
 
-## 🔧 구현형 Skill (9종)
+## 🔧 구현형 Skill (10종)
 
 실제로 파일을 수정합니다. "작업을 진행해달라"일 때 사용하세요.
 
@@ -453,6 +460,8 @@ GitHub 이슈/PR/댓글을 **독립적으로 조회하고 관리**합니다. 다
 - 이슈 목록을 빠르게 조회하거나 상태를 바꾸고 싶을 때
 - PR에 댓글을 추가하거나 라벨을 변경할 때
 - 다른 스킬 없이 GitHub 작업만 단독으로 처리할 때
+- 이슈를 마칠 때: `finish-issue`가 상태 라벨 교체와 닫기를 한 번에 하고, 결과(스크린샷·로그·테스트 표·실행 링크)가 이슈에 없으면 `evidence_missing`으로 멈춥니다. `issue-proof`는 "Done when" 줄마다 증거가 있는지 보여 줍니다.
+- 증거를 붙일 때: `upload-image`는 사진과 동영상(mp4, mov, webm)을 받고, 동영상은 파일로 이어지는 GIF 미리보기로 보여 줍니다.
 
 ---
 
@@ -571,7 +580,7 @@ codex plugin add projectops-extras@projectops
 omp plugin install projectops-extras@projectops-marketplace --scope user
 ```
 
-Cursor·Gemini CLI·pi에는 extras 설치 경로가 없고, `npx projectops` 동기화 때 이 스킬이 제거됩니다. 계속 쓰려면 레포의 `plugins/projectops-extras/skills/<스킬 폴더>`와 `plugins/projectops-extras/skills/references/`를 둘 다 직접 복사하세요.
+Cursor·GitHub Copilot·Gemini CLI·pi에는 extras 설치 경로가 없고, `npx projectops` 동기화 때 이 스킬이 제거됩니다. 계속 쓰려면 레포의 `plugins/projectops-extras/skills/<스킬 폴더>`와 `plugins/projectops-extras/skills/references/`를 둘 다 직접 복사하세요.
 
 개인 설정(언어·말투·규칙)을 읽는 `prefs_cli.py`는 코어 플러그인에 들어 있습니다. extras만 설치하면 설정을 찾지 못해 기본값으로 동작합니다. 개인 설정을 쓰려면 코어 플러그인도 함께 설치하세요.
 
