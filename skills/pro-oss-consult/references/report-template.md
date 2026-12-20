@@ -29,9 +29,13 @@ If review or batch could not see the code, write only "code unverified"; do not 
 - What would have helped: "A link to one past PR that added a type would have let me just follow it"
 - What worked: "The issue form asked for the version and the log location, so reporting was easy"
 ## Maturity: currently stage N → prerequisites for stage N+1
-## Improvements (by impact)
+## Improvements (by impact; at equal effect, removals before additions)
 | Rank | Action | Axis | Grade | Expected effect |
 ## What works well
+## Verified vs guessed
+(what you read or measured, apart from what you infer)
+## Questions for the owner
+(all open questions in one list, recommended answer first)
 ## What we could not check
 (`errors` · `truncated` · `unsupported_manifests` · code unverified and so on: items whose evidence you could not see, and why)
 ```

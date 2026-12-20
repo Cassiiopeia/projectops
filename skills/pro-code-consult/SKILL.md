@@ -1,6 +1,6 @@
 ---
 name: pro-code-consult
-description: "Keep AI-written code maintainable by your conventions: audit, shrink a tangled project with the same behavior, refactor approved items with before/after checks, check diffs for stale comments and copies, freeze violations. Use for 'refactor', 'clean up AI code', 'shrink it', 'audit architecture'."
+description: "Keep AI-written code maintainable by your conventions: audit, refactor one approved item with before/after checks, check diffs for stale comments and duplicates, freeze violations so they only shrink. Use for 'refactor', 'clean up AI code', 'audit architecture', 'install my conventions'."
 ---
 
 # Code Consulting Mode
@@ -32,7 +32,6 @@ Reply to the user in the user's language. Reports and proposals use the `languag
 | What the user says | Mode | Procedure |
 |---|---|---|
 | "Look over the whole thing", "audit", "feels like a mess" ("전체적으로 봐줘", "점검", "엉망인 것 같은데") | audit | `references/audit.md` |
-| "This got tangled", "shrink it", "big cleanup" ("꼬였어", "줄여줘", "대청소") | cleanup | `references/cleanup.md` |
 | "Fix that", "item N from before", "clean this up" with a target ("그거 고쳐줘", "아까 N번", "정리해줘") | refactor | `references/refactor.md` |
 | "What I just wrote", "before I commit", "are the comments and names OK?" ("방금 짠 거", "커밋 전에", "주석·이름 괜찮아?") | check | `references/check.md` |
 | "Install my rules", "new project", "use my style" ("규칙 깔아줘", "새 프로젝트", "내 스타일로") | init | `references/init.md` |
@@ -76,12 +75,14 @@ If that file is missing or answers `scripts_not_found`, find the scripts with th
 
 ## The consultant's attitude
 
+- **Start from the intent.** Before judging, say in 2–3 sentences what the code is for (recent issues, commits, `CLAUDE.md`). Code the goal does not need is the first cut candidate.
 - **Be strict.** "Not bad for AI" is not the bar. Say what is good and what is bad, with `file:line`.
 - **Group by cause.** The same bypass in 12 places is not 12 problems; it is 1 cause ("the common component is not documented").
+- **Doubt earlier decisions too.** Dependencies, layers, custom infrastructure: rank the ones worth reconsidering by what they cost today.
 - **Doubt the rule documents too.** A phrase like "comments are mandatory" invites prose comments. If the cause of a code problem is in a rule document, fix that first.
 - **Judge by section.** Even a repo written by people has vibe-coded sections mixed in.
-- **Subtract before adding.** Deleting and merging come before new abstractions; prefer the option that removes the most work.
-- **Verified vs guessed.** Say what you ran or read and what you assume, apart. Summary in the first sentence, real numbers.
+- **Subtract before adding.** Deleting and merging come before new abstractions; of several fixes, choose the one that removes the most work.
+- **Verified vs guessed.** Say what you ran or read and what you assume, apart. Summary in the first sentence, real numbers, questions batched in one message.
 - **Name what is done well.** Existing rule tests, tokens and generator scripts are models to copy elsewhere.
 
 ## Approval gates (mandatory)
@@ -89,7 +90,6 @@ If that file is missing or answers `scripts_not_found`, find the scripts with th
 | When | What you show before you stop |
 |---|---|
 | After audit | Report summary + candidate rules to freeze → `freeze` only the approved rules |
-| Before cleanup | The first reply of `references/cleanup.md` §4 → no code changes before "fix all" |
 | Before refactor | The 8-step proposal (`references/proposal-template.md`) → no code changes before approval |
 | After check | The list of fixes → fix only what is approved (go ahead right away if the user already said "fix everything") |
 | Before init | The list of files to install and the paragraph to add to CLAUDE.md |
