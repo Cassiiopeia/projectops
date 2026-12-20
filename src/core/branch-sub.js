@@ -54,13 +54,14 @@ function subDeployTrigger(s, trigger) {
   return s;
 }
 
-// Workflows that act on a finished release (release PR base, direct-push version guard, README version).
+// Workflows that act on a finished release (release PR base, direct-push version guard, README version, issue closing).
 // With no development branch, releases are PRs from the default branch into the deploy trigger branch, so the deploy
-// branch takes the place main has in the standard layout. Issue closing stays on the default branch (work lands there).
+// branch takes the place main has in the standard layout. Issues close on release, and releases land on the deploy branch.
 export const RELEASE_LANDING_WORKFLOWS = new Set([
   "PROJECT-COMMON-RELEASE-CHANGELOG.yaml",
   "PROJECT-COMMON-VERSION-CONTROL.yaml",
   "PROJECT-COMMON-README-VERSION-UPDATE.yaml",
+  "PROJECT-COMMON-CLOSE-ISSUES-ON-RELEASE.yaml",
 ]);
 
 // Release landing substitution: deploy trigger patterns + the checkout/push target that reads the repo default branch

@@ -15,6 +15,8 @@
 # 2. Extracts the latest version info via version_manager.sh
 # 3. Updates the version info in README.md
 # 4. Commits and pushes the change
+# 5. With a separate deploy branch (this workflow then runs on it), the same README commit is also
+#    carried to the repository default branch, whose README is the one GitHub shows
 #
 # ⚠️ Guidelines for the version line in README.md:
 #
@@ -291,6 +293,7 @@ jobs:
           fi
 
       - name: Commit and push changes
+        id: readme_commit
         run: |
           DEFAULT_BRANCH="${{ github.event.repository.default_branch || 'main' }}"
           # Without README.md, git add dies with a pathspec error (128) (#726)
@@ -319,6 +322,7 @@ jobs:
 
               if git push origin HEAD:$DEFAULT_BRANCH; then
                 PUSH_SUCCESS=true
+                echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
                 echo "✅ README.md version info updated"
                 break
               else
@@ -341,3 +345,32 @@ jobs:
               exit 1
             fi
           fi
+
+      - name: Update the default branch too
+        # With a separate deploy branch this workflow runs there, but GitHub shows the README of the repository
+        # default branch. The same README commit is carried over; nothing happens when both are the same branch.
+        if: steps.readme_commit.outputs.commit != ''
+        env:
+          RELEASE_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+          REPO_DEFAULT: ${{ github.event.repository.default_branch }}
+          README_COMMIT: ${{ steps.readme_commit.outputs.commit }}
+        run: |
+          if [ -z "$REPO_DEFAULT" ] || [ "$REPO_DEFAULT" = "$RELEASE_BRANCH" ]; then
+            echo "ℹ️ README is on the default branch already"
+            exit 0
+          fi
+          for ATTEMPT in 1 2 3; do
+            git fetch origin "$REPO_DEFAULT"
+            git checkout -B readme-default "origin/$REPO_DEFAULT"
+            if ! git cherry-pick -x "$README_COMMIT"; then
+              git cherry-pick --abort 2>/dev/null || true
+              echo "::warning file=README.md::The README version line on $REPO_DEFAULT differs from $RELEASE_BRANCH, so it was not updated there. Update it by hand or merge $RELEASE_BRANCH into $REPO_DEFAULT."
+              exit 0
+            fi
+            if git push origin "HEAD:$REPO_DEFAULT"; then
+              echo "✅ README.md version info updated on $REPO_DEFAULT"
+              exit 0
+            fi
+            echo "⚠️ Push to $REPO_DEFAULT failed (attempt $ATTEMPT), retrying..."
+          done
+          echo "::warning::Could not push the README version to $REPO_DEFAULT."

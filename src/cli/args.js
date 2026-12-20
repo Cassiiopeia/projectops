@@ -25,6 +25,15 @@ function removePublishTarget(result, target) {
   else result.publishTargets = result.publishTargets.filter((t) => t !== target);
 }
 
+// Branch value of a branch flag. It is inserted as is into workflow yaml and shell, so only safe names pass.
+function readBranchValue(args, errorKey) {
+  const v = (args.shift() ?? "").trim();
+  if (v && (!BRANCH_RE.test(v) || v.includes("..") || v.endsWith("/") || v.endsWith(".lock"))) {
+    throw new CliError(t(errorKey, { v }));
+  }
+  return v;
+}
+
 export function parseArgs(argv) {
   const result = {
     mode: "interactive",
@@ -34,8 +43,11 @@ export function parseArgs(argv) {
     deployTarget: null,      // Deploy axis: docker-ssh|vercel|none, null = unset
     publishTargets: null,    // Publish axis: target array, null = unset
     publishRemovals: [],     // --no-nexus, --no-npm-publish without --publish: taken out of the stored list
-    deployBranch: "",        // Release PR head branch: --deploy-branch, empty = not given
-    deployTriggerBranch: "", // Branch that triggers deploy workflows: --deploy-trigger-branch, empty = default branch
+    releaseBranch: "",       // Deploy branch: --release-branch, empty = not given (stored value, else layout A with deploy)
+    developmentBranch: "",   // Development branch, layout B only: --development-branch, empty = not given
+    deployBranch: "",        // Old name of --development-branch: --deploy-branch, empty = not given
+    deployTriggerBranch: "", // Old name of --release-branch: --deploy-trigger-branch, empty = not given
+    noCreateBranch: false,   // --no-create-branch: never create the deploy or development branch
     issueCommentLanguage: null, // --issue-comment-language repo|auto|en|ko
     language: null,          // Repo text language: --language en|ko (differs from the screen language --lang)
     labelStyle: null,        // Status label style: --label-style en|ko
@@ -133,25 +145,33 @@ export function parseArgs(argv) {
         result.publishRemovals = [];
         break;
       }
+      case "--release-branch": {
+        // Deploy branch. Equal to the default branch = development branch flow (layout B).
+        const v = readBranchValue(args, "args.releaseBranch");
+        if (v) result.releaseBranch = v;
+        break;
+      }
+      case "--development-branch": {
+        // Development branch, layout B only. Goes into workflow yaml and shell, so only safe branch names.
+        const v = readBranchValue(args, "args.developmentBranch");
+        if (v) result.developmentBranch = v;
+        break;
+      }
       case "--deploy-branch": {
-        // Release PR head branch. Separate from default_branch.
-        const v = (args.shift() ?? "").trim();
-        // Inserted as is into workflow yaml and shell, so only safe branch names are allowed
-        if (v && (!BRANCH_RE.test(v) || v.includes("..") || v.endsWith("/") || v.endsWith(".lock"))) {
-          throw new CliError(t("args.deployBranch", { v }));
-        }
+        // Old name of --development-branch
+        process.stderr.write(t("args.deployBranchDeprecated") + "\n");
+        const v = readBranchValue(args, "args.deployBranch");
         if (v) result.deployBranch = v;
         break;
       }
       case "--deploy-trigger-branch": {
-        // Branch whose push runs the deploy. Used only when split from the default branch. Goes into workflow yaml as is, so same check as --deploy-branch.
-        const v = (args.shift() ?? "").trim();
-        if (v && (!BRANCH_RE.test(v) || v.includes("..") || v.endsWith("/") || v.endsWith(".lock"))) {
-          throw new CliError(t("args.deployTriggerBranch", { v }));
-        }
+        // Old name of --release-branch
+        process.stderr.write(t("args.deployTriggerBranchDeprecated") + "\n");
+        const v = readBranchValue(args, "args.deployTriggerBranch");
         if (v) result.deployTriggerBranch = v;
         break;
       }
+      case "--no-create-branch": result.noCreateBranch = true; break;
       case "--intent": {
         // Project nature. If not given, inferred from --deploy/--publish.
         const v = (args.shift() ?? "").trim();

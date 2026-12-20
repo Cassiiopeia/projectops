@@ -35,14 +35,17 @@ import { resolveRepoLanguage } from "../core/repo-language.js";
 import { printSummary } from "../ui/summary.js";
 import { printCancelNotice } from "../ui/cancel-notice.js";
 import { listUnappliedBranchValues } from "../core/branch-report.js";
+import { layoutBranches, releaseLayoutLine, LAYOUT_A } from "../core/release-layout.js";
+import { createReleaseBranch } from "../core/development-branch.js";
+import { branchStatus } from "../core/git-branch.js";
 
 const CANCEL = prompts.CANCEL;
 const isCancel = (v) => v === CANCEL || typeof v === "symbol";
 
 // Optional-workflow questions (deploy/publish/secret backup/...) > result in runInteractive variable names (one place for the io wiring)
-async function askOptionalWorkflows({ tempDir, types, cwd, branch, io, realTty, current, forceAsk, scope }) {
+async function askOptionalWorkflows({ tempDir, types, cwd, branch, io, realTty, current, forceAsk, scope, isExisting = false }) {
   const r = await askAllOptionalWorkflows({
-    tempDir, types, targetRoot: cwd, defaultBranch: branch, current,
+    tempDir, types, targetRoot: cwd, defaultBranch: branch, current, isExisting,
     force: false, tty: realTty,
     ...(forceAsk ? { forceAsk, scope } : {}),
     io: {
@@ -58,7 +61,7 @@ async function askOptionalWorkflows({ tempDir, types, cwd, branch, io, realTty, 
     aiPrSummary: r.aiPrSummary, // Without this, the PR summary choice is dropped
     changelogProvider: r.changelogProvider, changelogBaseUrl: r.changelogBaseUrl,
     deployBranch: r.deployBranch, deployBranchReady: r.deployBranchReady, deployBranchCreated: r.deployBranchCreated,
-    deployTriggerBranch: r.deployTriggerBranch, intent: r.intent,
+    deployTriggerBranch: r.deployTriggerBranch, releaseBranch: r.releaseBranch, intent: r.intent,
   };
 }
 
@@ -244,7 +247,7 @@ async function runWizardFlow({ baseCtx, cwd, source, clock, io, skills, tempDir,
   io.detectionLog?.({ types: settings.types, version: settings.version, branch: settings.branch });
   if (settings.isShowingOptional) {
     applyOptionAnswers(settings, await askOptionalWorkflows({
-      tempDir, types: settings.types, cwd, branch: settings.branch, io, realTty: settings.isRealTty,
+      tempDir, types: settings.types, cwd, branch: settings.branch, io, realTty: settings.isRealTty, isExisting: !!existing,
       current: {
         deploy: existing?.options?.deploy ?? null, publish: existing?.options?.publish ?? null, secretBackup: existing?.options?.secretBackup ?? null,
         codeReviewCoderabbit: existing?.options?.codeReviewCoderabbit ?? null,
@@ -252,6 +255,7 @@ async function runWizardFlow({ baseCtx, cwd, source, clock, io, skills, tempDir,
         changelogBaseUrl: existing?.options?.changelogBaseUrl ?? null,
         deployBranch: existing?.options?.deployBranch ?? null,
         deployTriggerBranch: existing?.options?.deployTriggerBranch ?? null,
+        releaseBranch: existing?.options?.releaseBranch ?? null,
         intent: existing?.options?.intent ?? null,
       },
     }));
@@ -274,7 +278,7 @@ async function runWizardFlow({ baseCtx, cwd, source, clock, io, skills, tempDir,
     projectsSync: settings.init.projectsSync, issueAssignment: settings.init.issueAssignment, language: settings.language,
     issueCommentLanguage: settings.init.issueCommentLanguage, excludedWorkflows: settings.init.excludedWorkflows,
     storeLocales: settings.init.storeLocales, storeLocalesIos: settings.init.storeLocalesIos, storeLocalesPlay: settings.init.storeLocalesPlay,
-    deployTriggerBranch: settings.deployTriggerBranch, ciMinutesSaver: settings.init.ciMinutesSaver,
+    deployTriggerBranch: settings.deployTriggerBranch, ciMinutesSaver: settings.init.ciMinutesSaver, releaseBranch: settings.releaseBranch,
     repoName: settings.repoName, templateVersion, resolvers: settings.resolvers, envValues, envUseDefaults, now, today,
     // Keeps version mode from downgrading an existing full record (full wins)
     recordMode: settings.init.recordMode,
@@ -312,9 +316,21 @@ async function runWizardFlow({ baseCtx, cwd, source, clock, io, skills, tempDir,
   else if (mode === "version") result = trace.step("install-version", () => runVersion(ctx, tempDir, cwd));
   else if (mode === "workflows") result = trace.step("install-workflows", () => runWorkflows(ctx, tempDir, cwd, { ...hooks, trace }));
 
+  // Layout A: offer to create the deploy branch (it waits until the release workflow is on the default branch)
+  const layout = layoutBranches({ defaultBranch: settings.branch, deployBranch: settings.deployBranch, deployTriggerBranch: settings.deployTriggerBranch });
+  settings.layout = layout;
+  if ((mode === "full" || mode === "workflows") && layout.layout === LAYOUT_A) {
+    const status = branchStatus(cwd, layout.release);
+    const isMissing = status.isRepo && status.remote === false;
+    const wantsBranch = isMissing ? await io.askYesNo(t("release.createPrompt", { branch: layout.release, base: settings.branch }), true) : true;
+    settings.releaseBranchResult = createReleaseBranch({
+      targetRoot: cwd, branch: layout.release, defaultBranch: settings.branch, isRequested: wantsBranch === true, isNonInteractive: false, trace,
+    });
+  }
   // Typed branch values not applied — listed in the finish summary with the reason
   const unappliedBranches = (mode === "full" || mode === "workflows") ? listUnappliedBranchValues({
-    targetRoot: cwd, defaultBranch: settings.branch, deployBranch: settings.deployBranch, deployTriggerBranch: settings.deployTriggerBranch,
+    targetRoot: cwd, defaultBranch: settings.branch, deployBranch: settings.deployBranch,
+    deployTriggerBranch: settings.releaseBranchResult ? "" : settings.deployTriggerBranch,
     workflowsResult: result?.workflows, isBranchRecorded: result?.isBranchRecorded !== false, trace,
   }) : [];
 
@@ -362,12 +378,13 @@ function detectSettings({ cwd, existing, isUpdateRun, mode }) {
   }
   // Initial option values come from resolve-options.js, same as non-interactive.
   // Modes that skip questions (version, etc.) record these values as is, so they must already include the type applicability cleanup.
-  const { values: init, sources: initSources } = resolveOptions({ existing, types, cwd });
+  const branch = detectDefaultBranch(cwd);
+  const { values: init, sources: initSources } = resolveOptions({ existing, types, cwd, defaultBranch: branch });
   const repoName = detectRepoName(cwd);
   return {
     types,
     version: (existing?.version) || detectVersion(cwd),
-    branch: detectDefaultBranch(cwd),
+    branch,
     repoName,
     versionCode: existing?.versionCode ?? 1, // Keep the existing build number
     init,                                    // Values not asked — the saved-value rule lives in resolve-options.js
@@ -382,7 +399,9 @@ function detectSettings({ cwd, existing, isUpdateRun, mode }) {
     deployBranch: init.deployBranch,         // Not recorded when empty. Only a value picked in the question is kept
     deployBranchReady: null,                 // Whether the development branch was confirmed/created in this run
     deployBranchCreated: null,               // Whether the wizard created it (for the guide record)
-    deployTriggerBranch: init.deployTriggerBranch, // Asked right after the development branch ("" = the default branch)
+    deployTriggerBranch: init.deployTriggerBranch, // Deploy branch when it is not the default branch ("" = the default branch)
+    releaseBranch: init.releaseBranch,       // metadata.release_branch ("" = not recorded)
+    isExisting: !!existing,                  // An existing install keeps its layout unless the user changes it
     intent: init.intent,                     // Project nature
     // Repo text language and label style: existing repos get the English switch offered only once (below).
     language: init.language,
@@ -417,8 +436,12 @@ function applyOptionAnswers(settings, answers) {
   settings.aiPrSummary = answers.aiPrSummary;
   settings.changelogProvider = answers.changelogProvider;
   settings.changelogBaseUrl = answers.changelogBaseUrl;
-  settings.deployBranch = answers.deployBranch;
-  settings.deployTriggerBranch = answers.deployTriggerBranch;
+  // Branch answers only when the layout question ran (releaseBranch set); otherwise the resolved values stay
+  if (answers.releaseBranch != null) {
+    settings.deployBranch = answers.deployBranch;
+    settings.deployTriggerBranch = answers.deployTriggerBranch;
+    settings.releaseBranch = answers.releaseBranch;
+  }
   settings.intent = answers.intent;
   settings.deployBranchReady = answers.deployBranchReady ?? settings.deployBranchReady;
   settings.deployBranchCreated = answers.deployBranchCreated ?? settings.deployBranchCreated;
@@ -481,10 +504,12 @@ async function editSettings({ io, trace, settings, tempDir, cwd }) {
       // Re-ask only the one chosen axis (scope). Other options keep their current values.
       applyOptionAnswers(settings, await askOptionalWorkflows({
         tempDir, types: settings.types, cwd, branch: settings.branch, io, realTty: settings.isRealTty, forceAsk: true, scope: [what],
+        isExisting: settings.isExisting === true,
         current: {
           deploy: settings.deployTarget, publish: settings.publishTargets, secretBackup: settings.includeSecretBackup,
           codeReviewCoderabbit: settings.codeReviewCoderabbit, aiPrSummary: settings.aiPrSummary, changelogProvider: settings.changelogProvider,
-          changelogBaseUrl: settings.changelogBaseUrl, deployBranch: settings.deployBranch, deployTriggerBranch: settings.deployTriggerBranch, intent: settings.intent,
+          changelogBaseUrl: settings.changelogBaseUrl, deployBranch: settings.deployBranch, deployTriggerBranch: settings.deployTriggerBranch,
+          releaseBranch: settings.releaseBranch || null, intent: settings.intent,
         },
       }));
     }
@@ -586,6 +611,8 @@ function recordMigrationGuide({ cwd, trace, mode, settings, existing, templateVe
 function printFinishSummary({ io, trace, cwd, mode, settings, result, files, migrationGuidePath, migrationsResult, unappliedBranches }) {
   const summaryCtx = {
     mode, types: settings.types, version: settings.version, deployBranch: settings.deployBranch, deployBranchReady: settings.deployBranchReady, migrationGuidePath,
+    layout: settings.layout?.layout, releaseLine: settings.layout ? releaseLayoutLine(settings.layout) : "",
+    releaseBranch: settings.layout?.release, releaseBranchResult: settings.releaseBranchResult ?? null,
     counters: { workflows: result?.workflows?.copied ?? 0, workflowFiles: result?.workflows?.copiedFiles ?? [], utilModules: 0 },
     skippedConflicts: result?.workflows?.skippedConflicts ?? [],   // Merge notice
     keptTemplates: result?.keptTemplates ?? [],                     // Changed templates left as they were

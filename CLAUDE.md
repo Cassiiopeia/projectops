@@ -56,11 +56,13 @@ Watch out for confusion: a project has **three branch concepts**, and the versio
 | Deploy trigger branch (optional) | Where a push runs the **deploy workflows**. Set only when splitting it from the default branch (develop > main > deploy). The wizard asks it right after the development branch (#1248) | `metadata.template.options.deploy_trigger_branch` | none = default branch |
 | Issue branch | Unit of work (`YYYYMMDD_#number_title`) | — | — |
 
+> **Release layout.** `metadata.release_branch` (flag `--release-branch`, old `--deploy-trigger-branch`) names the branch that deploys; `--development-branch` is the new name of `--deploy-branch`. A **new install** with no flags gets **layout A**: work on the default branch, release PR default branch > `deploy`, no `develop` (the installer creates `deploy`). `--release-branch <default branch>` gives **layout B**, the develop > default branch flow this repo uses. Existing installs keep their stored layout (`src/core/release-layout.js`). Never assume the default branch is `main`.
+
 > ⚠️ **The canonical key name is `development_branch` (#915).** The old name `deploy_branch` was easily misread as "deploy branch", so it was demoted from canonical and remains only for backward compatibility.
 > - **Reading**: every consumer reads `development_branch` → if missing, `deploy_branch` → if missing, `develop` (`readDevelopmentBranch` in `src/core/version-yml.js`, `_parse_release_branches` in `changelog_cli.py`).
 > - **Writing**: generators write **both keys with the same value** — so older skill versions that read only the old key (the plugin updates separately from the repo) do not silently fall back to `develop`. An update (re-running the wizard) rewrites files that only have the old key with both keys.
 > - Workflows do not read this key at runtime (the branch name is substituted at install time).
-> - In user-facing text, do not call this branch the "deploy branch"; call it the "development (release source) branch". The CLI flag `--deploy-branch` and the internal variable name `deployBranch` stay as they are.
+> - In user-facing text, do not call this branch the "deploy branch"; call it the "development (release source) branch". The internal variable name `deployBranch` stays as it is (its flag is now `--development-branch`; `--deploy-branch` still works with a deprecation line).
 
 ---
 

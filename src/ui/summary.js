@@ -5,6 +5,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { WORKFLOW_COMMON_PREFIX, TEMPLATE_REPO_WEB_URL } from "../core/paths.js";
 import { t } from "../i18n/index.js";
+import { LAYOUT_A } from "../core/release-layout.js";
 
 const SEPARATOR = "────────────────────────────────────────";
 
@@ -311,12 +312,32 @@ function printLinksAndVerification({ err, ctx, YELLOW, CYAN, NC }) {
   }
 }
 
+// Step 2 of layout A: the deploy branch (no development branch exists in this layout)
+function printReleaseBranchStep(err, ctx) {
+  const result = ctx.releaseBranchResult;
+  const vars = { branch: ctx.releaseBranch, base: ctx.defaultBranch || "main", reason: result?.reason ?? "", command: result?.manualCommand ?? "" };
+  const keyByStatus = { created: "release.branchCreated", skipped: "release.branchExists", waits: "release.branchWaitsForWorkflows",
+    failed: "release.branchFailed", "not-requested": "release.branchNotRequested" };
+  const key = keyByStatus[result?.status];
+  if (!key) {
+    err(`  2️⃣  ${t("release.branchWaitsForWorkflows", { ...vars, command: `git fetch origin ${vars.base}; git push origin origin/${vars.base}:refs/heads/${vars.branch}` })}`);
+    return;
+  }
+  const isDone = result.status === "created" || result.status === "skipped";
+  err(`  2️⃣  ${isDone ? "✅ " : ""}${t(key, vars)}`);
+}
+
 function printTodoSteps({ err, ctx, deployBranchName, BOLD, YELLOW, CYAN, NC }) {
   const deployBranchReady = ctx?.deployBranchReady === true; // the wizard confirmed or created it in this run
   err(SEPARATOR);
   err("");
   err(`${YELLOW}⚠️  ${t("done.todo.title")}${NC}`);
   err("");
+  // The release layout in one line with the real branch names
+  if (ctx?.releaseLine) {
+    err(`  🌿 ${ctx.releaseLine}`);
+    err("");
+  }
   // A PAT is optional: releases complete without it, it only makes follow-up automation smoother.
   err(`  1️⃣  ${t("done.todo.pat")}`);
   err(`     → ${t("done.todo.pat1")}`);
@@ -326,7 +347,9 @@ function printTodoSteps({ err, ctx, deployBranchName, BOLD, YELLOW, CYAN, NC }) 
   err("");
   // Do not re-instruct a task the wizard already did.
   const branchResult = ctx?.developmentBranchResult ?? null; // --create-development-branch outcome
-  if (branchResult?.status === "created") {
+  if (ctx?.layout === LAYOUT_A) {
+    printReleaseBranchStep(err, ctx);
+  } else if (branchResult?.status === "created") {
     err(`  2️⃣  ✅ ${t("done.todo.branchCreated", { branch: deployBranchName, base: branchResult.base || "HEAD" })}`);
   } else if (branchResult?.status === "skipped") {
     err(`  2️⃣  ✅ ${t("done.todo.branchExists", { branch: deployBranchName })}`);

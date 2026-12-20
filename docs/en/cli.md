@@ -115,9 +115,10 @@ After changing that file, run `node scripts/build_options_reference.mjs` to refr
 | `--intent KIND` | `metadata.template.options.intent` | values: `app` `library` `both` `none` `manual`; default: inferred from --deploy/--publish | Project kind. Decides whether deploy and publish questions are asked. |
 | `--deploy TARGET` | `metadata.template.options.deploy` | values: `docker-ssh` `vercel` `none`; default: docker-ssh | Where the app is deployed. Pick one. |
 | `--publish CSV` | `metadata.template.options.publish` | values: `nexus` `npm` `github-packages`; default: none | Registries a library is published to. Several allowed. |
-| `--deploy-branch NAME` | `metadata.development_branch` | default: develop | Development branch: the head of the release PR. Not the repository default branch. |
-| `--deploy-trigger-branch NAME` | `metadata.template.options.deploy_trigger_branch` | default: the default branch | Branch whose push runs the deploy workflows. Only when it differs from the default branch. |
-| `--create-development-branch` |  | default: off | Non-interactive runs: create the development branch from the default branch and push it to origin when it does not exist. |
+| `--release-branch NAME` | `metadata.release_branch` | default: deploy for new installs; the stored layout for existing installs | The branch that deploys. Another branch than the default branch: work goes to the default branch and a default > release-branch PR releases (no develop). The default branch itself: a development branch (develop) collects work and a develop > default PR releases. |
+| `--development-branch NAME` | `metadata.development_branch` | default: develop | Development branch, only when the default branch deploys (--release-branch equal to the default branch). Rejected when the deploy branch is another branch. |
+| `--create-development-branch` |  | default: off | Non-interactive runs: create the development branch from the default branch and push it to origin when it does not exist (layout with a development branch). |
+| `--no-create-branch` |  | default: off | Never create or push the deploy branch or the development branch; the summary prints the command instead. |
 | `--language LANG` | `metadata.template.options.language` | values: `en` `ko`; default: en for new installs, ko for existing installs | Language of issue/PR templates and bot messages written into the repo. |
 | `--issue-comment-language LANG` | `metadata.template.options.issue_comment_language` | values: `repo` `auto` `en` `ko`; default: repo (the language of --language) | Language of the branch name / commit message comment on new issues. auto = the language of the issue. |
 | `--label-style STYLE` | `metadata.template.options.label_style` | values: `en` `ko`; default: en for new installs, ko for existing installs | Status label names: en = 'status: todo', ko = legacy Korean names. |
@@ -135,6 +136,8 @@ After changing that file, run `node scripts/build_options_reference.mjs` to refr
 | `-h`, `--help` |  |  | Print the human-readable help and exit. |
 | `--nexus`, `--no-nexus` |  |  | (deprecated) Use --publish nexus. Also implies --deploy none. |
 | `--npm-publish`, `--no-npm-publish` |  |  | (deprecated) Use --publish npm. |
+| `--deploy-trigger-branch NAME` | `metadata.template.options.deploy_trigger_branch` |  | (deprecated) Use --release-branch. Still accepted with one deprecation line; when both are given and differ, --release-branch wins with a warning. |
+| `--deploy-branch NAME` | `metadata.development_branch` |  | (deprecated) Use --development-branch. Still accepted with one deprecation line; when both are given and differ, --development-branch wins with a warning. --deploy-branch <default branch> --deploy-trigger-branch deploy gives the same files as --release-branch deploy. |
 
 ### `version.yml` keys
 
@@ -145,7 +148,8 @@ After changing that file, run `node scripts/build_options_reference.mjs` to refr
 | `project_types` | string[] |  | wizard | Project types; the first is primary. Do not change after setup. |
 | `project_paths` | map |  | wizard (--paths) | Per-type project folder relative to the repo root (monorepo). |
 | `metadata.default_branch` | string | default: main | wizard | Repository default (production) branch. Pushes here deploy. |
-| `metadata.development_branch` | string | default: develop | wizard (--deploy-branch) | Development branch: head of the release PR. Old name deploy_branch is still read and written with the same value. |
+| `metadata.development_branch` | string | default: develop | wizard (--development-branch) | Development branch: head of the release PR. Old name deploy_branch is still read and written with the same value. With a separate deploy branch it holds the default branch name. |
+| `metadata.release_branch` | string | default: deploy for new installs | wizard (--release-branch) | The branch that deploys. Equal to default_branch = development branch flow. Old name options.deploy_trigger_branch is still read and written with the same value when it is a separate branch. |
 | `metadata.template.options.intent` | enum | values: `app` `library` `both` `none` `manual` | wizard (--intent) | Project kind; derives the deploy and publish questions. |
 | `metadata.template.options.deploy` | enum | values: `docker-ssh` `vercel` `none`; default: docker-ssh | wizard (--deploy) | Where the app is deployed. |
 | `metadata.template.options.publish` | enum[] | values: `nexus` `npm` `github-packages`; default: `[]` | wizard (--publish) | Library registries. |
@@ -154,7 +158,7 @@ After changing that file, run `node scripts/build_options_reference.mjs` to refr
 | `metadata.template.options.close_on_release` | boolean | default: true for new installs; missing for existing installs | by hand | A release merge closes issues that carry the done label and are referenced by a release commit. |
 | `metadata.template.options.language` | enum | values: `en` `ko` | wizard (--language) | Issue/PR template and bot message language. |
 | `metadata.template.options.issue_comment_language` | enum | values: `repo` `auto` `en` `ko`; default: repo | wizard (--issue-comment-language) | Issue helper comment language. |
-| `metadata.template.options.deploy_trigger_branch` | string | default: the default branch | wizard (--deploy-trigger-branch) | Branch whose push runs the deploy workflows (app store, server, package publish). |
+| `metadata.template.options.deploy_trigger_branch` | string | default: the default branch | wizard (--release-branch) | Old name of metadata.release_branch when that is a separate branch; still read and written with the same value for older skills. |
 | `metadata.template.options.ci_minutes_saver` | boolean | default: `false` | wizard (--ci-minutes-saver) | Install the CI workflows in their Actions-minutes-saving form (PR-only CI, docs-only changes skipped, iOS CI build and secret backup on manual dispatch only). |
 | `metadata.template.options.label_style` | enum | values: `en` `ko` | wizard (--label-style) | Status label names. |
 | `metadata.template.options.projects_sync` | boolean |  | wizard (--projects-sync) | Projects status sync workflow installed. |

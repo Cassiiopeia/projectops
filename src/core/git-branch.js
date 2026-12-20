@@ -51,3 +51,14 @@ export function createBranch(root, name, fromBranch = "") {
 export function pushBranch(root, name, { isNonInteractive = false } = {}) {
   return git(root, ["push", "-u", "origin", name], remoteEnv(root, isNonInteractive)) !== null;
 }
+
+// Whether origin/<branch> holds a file, after fetching that branch. null when origin cannot be read.
+export function remoteBranchHasFile(root, branch, path, { isNonInteractive = false } = {}) {
+  if (git(root, ["fetch", "--quiet", "origin", `refs/heads/${branch}:refs/remotes/origin/${branch}`], remoteEnv(root, isNonInteractive)) === null) return null;
+  return git(root, ["cat-file", "-e", `origin/${branch}:${path}`]) !== null;
+}
+
+// Create a local branch from origin/<fromBranch> (the remote head, not a local copy that may hold unpushed work) — no checkout
+export function createBranchFromRemote(root, name, fromBranch) {
+  return git(root, ["branch", name, `origin/${fromBranch}`]) !== null;
+}
