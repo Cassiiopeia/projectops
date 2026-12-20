@@ -62,6 +62,13 @@ class ClaudeCodeRuntime:
     def can_run(self, provider: str) -> bool:
         return provider == SUPPORTED_PROVIDER
 
+    def can_run_unlimited(self, agent: str) -> bool:
+        """A sub-agent runs on the lead's own account and model"""
+        return False
+
+    def report_bridge(self) -> Optional[str]:
+        return None
+
     def agent_name_for(self, pick_candidate: dict, profile_alias: str) -> Optional[str]:
         """A sub-agent has no account of its own: the alias, when the lead's is known, is only recorded"""
         return profile_alias or ""

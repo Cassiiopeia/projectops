@@ -30,8 +30,9 @@ END_TIMEOUT_SECONDS = 30
 TERMINAL_HANDLE_ENV = "ORCA_TERMINAL_HANDLE"
 # usage-guard pick lists a profile's Orca account names under agents.orca
 PICK_AGENTS_KEY = "orca"
-# usage-guard provider > Orca agent id; runtimes.orca.agents overrides it (for example {"claude": "omp"})
-AGENT_BY_PROVIDER = {"claude": "claude", "codex": "codex", "antigravity": "antigravity"}
+# usage-guard provider (or the agent of an unlimited profile) > Orca agent id; runtimes.orca.agents overrides it
+# (for example {"claude": "omp"}). omp and pi take a provider/id --model and map --effort to their thinking level
+AGENT_BY_PROVIDER = {"claude": "claude", "codex": "codex", "antigravity": "antigravity", "omp": "omp", "pi": "pi"}
 # Orca agents whose account `orca account select` can switch
 ACCOUNT_SELECT_AGENTS = ("claude", "codex", "opencode", "devin", "antigravity")
 # Receipt prefix of a worker the lead started: send, status and stop take dispatch:<id>
@@ -79,6 +80,16 @@ class OrcaRuntime:
 
     def can_run(self, provider: str) -> bool:
         return provider in AGENT_BY_PROVIDER
+
+    def can_run_unlimited(self, agent: str) -> bool:
+        """An unlimited profile's agent starts with --agent <agent> --model <its model id>, no account switch"""
+        return agent in AGENT_BY_PROVIDER
+
+    def report_bridge(self) -> Optional[str]:
+        """Orca wakes the lead on a worker's worker_done message, not on the orchestra report: send both"""
+        return ("You run in an Orca worker pane: after report (or fail) send Orca's worker_done once, with the task and "
+                "dispatch ids Orca gave you: orca orchestration send --type worker_done --subject '<task id> reported' "
+                "--body '<one line>' --task-id <taskId> --dispatch-id <dispatchId> --outcome succeeded (failed after fail).")
 
     def agent_name_for(self, pick_candidate: dict, profile_alias: str) -> Optional[str]:
         """The Orca account mapped to the profile (usage-guard agent-map orca), else "" for Orca's current selection"""

@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from typing import Optional, Union
 
-from . import runtimes
+from . import agent_folders, runtimes, unlimited
 from .defaults import DEFAULTS, TIER_ORDER, WORKER_MODES
 from .refusal import Refusal
 from .runtimes.base import PERMISSION_CHOICES, checked_identifier
@@ -23,11 +23,16 @@ ON_LIMIT_CHOICES = ("tell", "wait", "successor")
 # Flow of an app project; the choices are the shipped flows and none (a flow of your own is set in config.json)
 ANSWER_APP_FLOW = "flow.app"
 APP_FLOW_CHOICES = (*DEFAULTS["flows"], "none")
+# Unlimited profiles: agent:model[@tier+tier], comma separated, or none (an empty list: the question is not asked again)
+ANSWER_UNLIMITED = unlimited.UNLIMITED_KEY
+UNLIMITED_NONE = "none"
+UNLIMITED_TIER_MARK = "@"
+UNLIMITED_TIER_DELIMITER = "+"
 TIER_ANSWER_PREFIX = "tiers."
 # Runtime settings (runtimes.<name>.<key>) are answered too; each adapter checks its own values
 RUNTIME_SETTING_CHECKERS = runtimes.setting_answer_ids()
 KNOWN_ANSWER_IDS = (ANSWER_RUNTIME, ANSWER_WORKER_MODE, ANSWER_PERMISSIONS, ANSWER_WORKER_EFFORT, *RUNTIME_SETTING_CHECKERS,
-                    ANSWER_SUCCESSION, ANSWER_ALLOW, ANSWER_ON_LIMIT, ANSWER_APP_FLOW,
+                    ANSWER_SUCCESSION, ANSWER_ALLOW, ANSWER_ON_LIMIT, ANSWER_APP_FLOW, ANSWER_UNLIMITED,
                     *(f"{TIER_ANSWER_PREFIX}{tier}" for tier in reversed(TIER_ORDER)))
 # provider:model, no spaces or commas (the model part may hold colons)
 TARGET_PATTERN = re.compile(r"[^\s,:]+:[^\s,]+")
@@ -94,6 +99,8 @@ def _checked_value(answer_id: str, text: str) -> tuple:
         return (text, None) if text in APP_FLOW_CHOICES else (None, f"use one of {', '.join(APP_FLOW_CHOICES)}")
     if answer_id == ANSWER_ALLOW:
         return _checked_allow(text)
+    if answer_id == ANSWER_UNLIMITED:
+        return _checked_unlimited(text)
     if answer_id == ANSWER_ON_LIMIT:
         return (text, None) if text in ON_LIMIT_CHOICES else (None, f"use one of {', '.join(ON_LIMIT_CHOICES)}")
     return _checked_target(text)
@@ -105,6 +112,26 @@ def _checked_allow(text: str) -> tuple:
     if not entries:
         return None, "name at least one provider:model"
     return (None, problems[0]) if problems else (entries, None)
+
+
+def _checked_unlimited(text: str) -> tuple:
+    """agent:model[@low+mid], ... > unlimited_profiles entries (alias made from agent and model); none > []"""
+    if text == UNLIMITED_NONE:
+        return [], None
+    entries: list = []
+    for item in (part.strip() for part in text.split(ALLOW_DELIMITER) if part.strip()):
+        agent, separator, model = item.partition(":")
+        model, mark, tier_text = model.rpartition(UNLIMITED_TIER_MARK) if UNLIMITED_TIER_MARK in model else (model, "", "")
+        tiers = tier_text.split(UNLIMITED_TIER_DELIMITER) if mark else []
+        if mark and any(tier not in TIER_ORDER for tier in tiers):
+            model, tiers = f"{model}{mark}{tier_text}", []
+        entry = {"alias": agent_folders.alias_for(agent, model, {known["alias"] for known in entries}), "agent": agent,
+                 "model": model, "tiers": tiers or list(unlimited.DEFAULT_TIERS)}
+        problem = "write it as agent:model" if not separator else unlimited.entry_problem(entry)
+        if problem:
+            return None, f"'{item}': {problem}"
+        entries.append(entry)
+    return (entries, None) if entries else (None, f"name at least one agent:model, or {UNLIMITED_NONE}")
 
 
 def _checked_target(text: str) -> tuple:

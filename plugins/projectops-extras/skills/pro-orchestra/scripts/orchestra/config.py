@@ -116,9 +116,9 @@ def load(info: ProjectInfo) -> Effective:
 
 def _tightening_only(project_layer: dict) -> dict:
     """The shared layer may make worker settings stricter, never undo a user's choice: bypass and the account list are dropped
-    Flow commands are dropped too: a cloned repo must not name command lines this computer runs
+    Flow commands and unlimited profiles are dropped too: a cloned repo must not name command lines or agents this computer runs
     """
-    project_layer = {key: value for key, value in project_layer.items() if key != "flow_commands"}
+    project_layer = {key: value for key, value in project_layer.items() if key not in ("flow_commands", "unlimited_profiles")}
     workers = project_layer.get("workers")
     if not isinstance(workers, dict):
         return project_layer

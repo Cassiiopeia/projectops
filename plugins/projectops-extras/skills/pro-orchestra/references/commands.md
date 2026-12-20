@@ -11,7 +11,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Store how the user wants work done; rules and gates go into briefs | `style add\|list\|remove\|gate\|import` |
 | Detect runtimes and profiles, ask only what is open, write settings | `setup [--answer id=value ...] [--apply --yes] [--project --yes]` |
 | Every setting with the layer it came from | `effective [--run R]` |
-| Start a run and become its lead | `init --goal G --session "${CODEX_SESSION_ID:-${PI_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}" [--agent-id A] [--runtime R] [--profile P] [--transcript F]` |
+| Start a run and become its lead | `init --goal G --session "${CODEX_SESSION_ID:-${PI_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}" [--agent-id A] [--runtime R] [--profile P] [--transcript F] [--repo PATH]` (`--repo`: the git repository the run works in when you run from another folder; `repo_not_git` otherwise) |
 | Current lead, task counts, roles, tasks (works from any session) | `status [--run R]` |
 | Accounts this run may use (the user decides; a saved machine name works too) | `accounts [--set a,b \| --clear]` |
 | Add a task | `add --title T --kind K [--scope PATH ...] [--depends-on tN ...]` |
@@ -22,7 +22,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Hold something that exists once on this computer | `lock take NAME [--minutes N] [--holder-observed gone\|idle]` / `lock release NAME` / `lock list` (every run's locks, `--run` ignored) |
 | A task on another machine, or one check on several | `add ... --machine <name> [--branch B]` / `add ... --on mac,here\|all --check NAME=COMMAND ... [--commit REV] [--order-file F]` |
 | Results of one check side by side | `compare g1` |
-| Start a worker: brief, runtime call, route reason | `dispatch tN [--runtime R] [--role ROLE] [--long] [--needs-other-account] [--profile ALIAS [--model NAME]]` (`--profile` names the account: brief and call are written for it, refused outside the allowed accounts or when usage-guard says stop; `--model` needs `--profile`) |
+| Start a worker: brief, runtime call, route reason | `dispatch tN [--runtime R] [--role ROLE] [--long] [--needs-other-account] [--profile ALIAS [--model NAME]]` (`--profile` names the account: brief and call are written for it, refused outside the allowed accounts or when usage-guard says stop; an unlimited profile's alias works too, on its own model and tiers; `--model` needs `--profile`) |
 | Give a task to an existing session (claimed for it; make the returned send call) | `dispatch tN --session <agent id>` |
 | Worker takes a task | `claim tN --role ROLE --agent-id A --session S [--runtime R] [--profile P] [--model M]` |
 | Renew a lease | `heartbeat tN --agent-id A` |
@@ -39,6 +39,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Record a sub-agent, session or job under its parent | `agent register --parent P --id I --kind subagent\|session\|job [--role ROLE] [--runtime-ref R] [--worktree W] [--session S]` |
 | Expired leases: status calls to make, then act on the answers | `reap` / `reap --observed-file F` |
 | Run a long command without waiting for it | `wait --for "<command>" [--task tN] [--kill-after M] [--here]` / `wait --list` / `wait --status J` |
+| Be woken once when one worker reports, fails or ends | `wait --worker tN [--here]` |
 | Is it time to pass the lead on, refresh, or save and wait | `lead check [--turns N] [--transcript F] [--profile P] [--model M]` |
 | A run file is damaged (`store_unreadable`) | `restore` shows what the copy lacks; `restore --yes` only on the user's word |
 | Stop a worker and everything below it, or the run | `stop <task>` / `stop --agent <id>` / `stop --all`, then `stop --verify`; `resume` with the same target, then `send` the next order. Report `still_running` and `unknown` as they are |

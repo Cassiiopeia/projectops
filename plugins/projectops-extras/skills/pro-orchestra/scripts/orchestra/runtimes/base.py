@@ -69,6 +69,12 @@ class Runtime(Protocol):
     def can_run(self, provider: str) -> bool:
         """The runtime can run models of this provider (claude, codex, ...)"""
 
+    def can_run_unlimited(self, agent: str) -> bool:
+        """The runtime can start this agent (omp, pi) on an unlimited profile's own model id, without any account switch"""
+
+    def report_bridge(self) -> Optional[str]:
+        """One brief sentence a worker follows after report or fail so the runtime wakes the lead; None when report is enough"""
+
     def agent_name_for(self, pick_candidate: dict, profile_alias: str) -> Optional[str]:
         """The runtime's own name for a usage-guard profile, from that profile's pick candidate; None when it has none"""
 

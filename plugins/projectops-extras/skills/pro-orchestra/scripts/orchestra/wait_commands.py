@@ -2,6 +2,7 @@
 
 Two forms. Default: start a detached job and return at once; the job wakes whoever holds the lead seat when it ends.
 --here: run the job in this process, for a harness that wakes its session when a background command ends.
+--worker tN: the job watches one task instead of a command and ends once its worker reports, fails or ends.
 The job record (<run>/jobs/<id>.json) is what `stop` reads: a stopped job or a closed run never wakes anyone.
 """
 from __future__ import annotations
@@ -14,7 +15,10 @@ import time
 import uuid
 from pathlib import Path
 
-from . import caller_identity, detached, flows, inbox, roster, run_context, runtimes, seat, stops, store
+from . import brief, caller_identity, detached, flows, inbox, ledger, roster, run_context, runtimes, seat, stops, store
+from .refusal import Refusal
+from .shell_words import quoted
+from .statuses import ACTIVE_STATUSES, STATUS_TODO
 from .projectops_paths import prepare_log_dir
 
 DEFAULT_TIMEOUT_MINUTES = 30
@@ -27,6 +31,9 @@ WAKE_SEND_TIMEOUT_SECONDS = 60
 # Words of the command shown when no --label is given: the whole line may hold secrets
 LABEL_WORDS = 2
 RECENT_JOBS = 20
+# --worker: statuses in which the worker still has the task; seconds between two looks at it
+WORKER_WAITING_STATUSES = (STATUS_TODO, *ACTIVE_STATUSES)
+WORKER_POLL_SECONDS = 20
 
 
 def jobs_folder(run: str | None) -> Path:
@@ -192,9 +199,55 @@ def _supervise(record_path: Path) -> dict:
         note = flows.finish(record)
         record["woke"] = wake_lead(record, note) if note else False
     else:
-        record["woke"] = wake_lead(record)
+        record["woke"] = wake_lead(record, _worker_note(record))
     _save(record)
     return _answer(record, woke=record["woke"])
+
+
+# Waiting for one worker
+
+def _watch_task(run: Path, task_id: str) -> dict:
+    """The job's own loop: look at the task until its worker no longer holds it, or its runtime shows the worker ended"""
+    while True:
+        task = ledger.get_task(run, task_id)
+        if isinstance(task, Refusal):
+            return {"ok": False, "code": task.code, "summary": f"task {task_id} cannot be read"}
+        if task.get("status") not in WORKER_WAITING_STATUSES:
+            return {"ok": True, "summary": f"task {task_id} is {task.get('status')}", "status": task.get("status")}
+        if _has_worker_ended(run, task):
+            return {"ok": True, "summary": f"the worker of {task_id} ended while the task is {task.get('status')}",
+                    "status": task.get("status")}
+        time.sleep(WORKER_POLL_SECONDS)
+
+
+def _has_worker_ended(run: Path, task: dict) -> bool:
+    """The worker's runtime lists it as no longer working (unknown counts as still working)"""
+    agent = roster.agent_by_id(run, task["agent_id"]) if task.get("agent_id") else None
+    runtime = runtimes.get(agent.runtime) if agent and agent.runtime else None
+    states = runtime.live_states() if runtime and agent.runtime_ref else None
+    return isinstance(states, dict) and states.get(agent.runtime_ref) is False
+
+
+def _worker_note(record: dict) -> str | None:
+    """Where the watched task stands now, for the wake-up of a --worker job"""
+    if not record.get("worker_task") or not record.get("run"):
+        return None
+    task = ledger.get_task(Path(record["run"]), record["worker_task"])
+    status = "unknown" if isinstance(task, Refusal) else task.get("status")
+    return f"Task {record['worker_task']} is {status}: orchestra_cli.py status shows it."
+
+
+def _worker_record(args, located) -> dict:
+    """A job whose command watches one task of the run, labeled after it"""
+    task = ledger.get_task(located.run, args.worker)
+    if isinstance(task, Refusal):
+        return {"ok": False, "code": task.code, "summary": f"no task {args.worker} in this run", "next": "orchestra_cli.py status"}
+    args.command = f"{brief.cli_command()} wait --watch-task {quoted(args.worker)} --run {quoted(located.run_id)}"
+    args.label = args.label or f"worker {args.worker}"
+    args.task = args.task or args.worker
+    record = new_record(args, located.run)
+    record["worker_task"] = args.worker
+    return record
 
 
 def cmd_wait(args) -> dict:
@@ -202,6 +255,15 @@ def cmd_wait(args) -> dict:
         return _supervise(Path(args.run_job))
     located = run_context.locate_run(args)
     run = None if isinstance(located, dict) else located.run
+    if args.watch_task and run:
+        return _watch_task(run, args.watch_task)
+    if args.worker:
+        if run is None:
+            return located
+        record = _worker_record(args, located)
+        if "id" not in record:
+            return record
+        return _answer(run_job(record)) if args.here else _start_detached(record)
     folders = [jobs_folder(str(run))] if run else []
     folders.append(jobs_folder(None))
     if args.status:
@@ -233,5 +295,8 @@ def register(commands, common: argparse.ArgumentParser) -> None:
     wait.add_argument("--here", action="store_true", help="run it in this process (use as a harness background command)")
     wait.add_argument("--status", metavar="JOB", help="show one job")
     wait.add_argument("--list", action="store_true", help="show recent jobs")
+    wait.add_argument("--worker", metavar="TASK", help="wait for the worker of this task instead of a command: you are woken "
+                                                       "once it reports, fails or its runtime shows it ended")
     wait.add_argument("--run-job", help=argparse.SUPPRESS)
+    wait.add_argument("--watch-task", help=argparse.SUPPRESS)
     wait.set_defaults(handler=cmd_wait)

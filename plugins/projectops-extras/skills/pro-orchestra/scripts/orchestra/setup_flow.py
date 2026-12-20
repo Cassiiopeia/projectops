@@ -1,7 +1,8 @@
 """Setup: what this machine has, the few questions detection cannot settle, and the settings an answer set writes
 Questions: runtime (only with several detected), worker mode (only when the machine offers two ways or more), tier models
 (only when usage-guard shows no profile serves the configured model), succession (only with two or more usable profiles),
-allow list (only for the allow-list policy), what to do at a usage limit
+allow list (only for the allow-list policy), unlimited profiles (only when omp or pi folders hold custom models), what to do
+at a usage limit
 A model id is never guessed: a tier question has no options and no recommended answer. Runtime settings are not asked:
 `--answer runtimes.<runtime>.<key>=<value>` sets one when the user wants to
 """
@@ -11,12 +12,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-from . import flows, plugin_coverage, project, runtimes, usage
+from . import agent_folders, flows, plugin_coverage, project, runtimes, usage
 from .config import LAYER_DEFAULT, LAYER_PROJECT, Effective
 from .defaults import (DEFAULTS, TIER_ORDER, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN,
                        WORKER_MODE_SUBAGENT)
-from .setup_answers import (ANSWER_APP_FLOW, APP_FLOW_CHOICES, ANSWER_ALLOW, ANSWER_ON_LIMIT, ANSWER_RUNTIME, ANSWER_SUCCESSION, ANSWER_WORKER_MODE, ON_LIMIT_CHOICES,
-                            tier_answer_id)
+from .setup_answers import (ANSWER_APP_FLOW, APP_FLOW_CHOICES, ANSWER_ALLOW, ANSWER_ON_LIMIT, ANSWER_RUNTIME, ANSWER_SUCCESSION, ANSWER_UNLIMITED,
+                            ANSWER_WORKER_MODE, ON_LIMIT_CHOICES, UNLIMITED_NONE, tier_answer_id)
 from .strings import Strings
 from .succession_policy import POLICIES, POLICY_ALLOW_LIST, parse_target
 
@@ -38,6 +39,13 @@ class Detection:
     plugin_rows: list = field(default_factory=list)
     worker_modes: list = field(default_factory=list)
     is_app_project: bool = False
+    # omp and pi agent folders with their custom models (agent_folders.detect)
+    agent_folders: list = field(default_factory=list)
+
+    @property
+    def unlimited_suggestions(self) -> list:
+        """unlimited_profiles entries for the custom models found, for the owner to confirm"""
+        return agent_folders.suggested_profiles(self.agent_folders)
 
     @property
     def usable_profile_count(self) -> int:
@@ -56,7 +64,7 @@ def detect(effective: Effective) -> Detection:
     detected = runtimes.detected()
     return Detection([runtime.name for runtime in detected], profiles, pick_answers, problem,
                      plugin_coverage.coverage(), available_worker_modes(detected),
-                     flows.project_type(project.detect(Path.cwd()).root) == flows.APP_PROJECT)
+                     flows.project_type(project.detect(Path.cwd()).root) == flows.APP_PROJECT, agent_folders.detect())
 
 
 def available_worker_modes(detected: list) -> list:
@@ -91,6 +99,12 @@ def open_questions(texts: Strings, detection: Detection, effective: Effective, a
                                    list(POLICIES), effective.get(ANSWER_SUCCESSION)))
     if answers.get(ANSWER_SUCCESSION) == POLICY_ALLOW_LIST and ANSWER_ALLOW not in answers and not effective.get(ANSWER_ALLOW):
         questions.append(_question(ANSWER_ALLOW, texts.text("setup.question.allow"), [], effective.get(f"tiers.{TIER_ORDER[-1]}")))
+    # A custom model may still be a paid API: only the owner says which ones cost no quota
+    suggestions = detection.unlimited_suggestions
+    if suggestions and ANSWER_UNLIMITED not in answers and effective.sources.get(ANSWER_UNLIMITED, LAYER_DEFAULT) == LAYER_DEFAULT:
+        options = [f"{entry['agent']}:{entry['model']}" for entry in suggestions]
+        questions.append(_question(ANSWER_UNLIMITED, texts.text("setup.question.unlimited", models=", ".join(options)),
+                                   [*options, UNLIMITED_NONE], None))
     # Starting another account by itself costs money, so it is asked and never assumed
     if ANSWER_ON_LIMIT not in answers and effective.sources.get(ANSWER_ON_LIMIT, LAYER_DEFAULT) == LAYER_DEFAULT:
         questions.append(_question(ANSWER_ON_LIMIT, texts.text("setup.question.on_limit"), list(ON_LIMIT_CHOICES),

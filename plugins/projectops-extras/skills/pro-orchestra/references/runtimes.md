@@ -8,7 +8,8 @@ Read when you dispatch a worker, change how workers start, or a runtime call is 
 skill and resolve the exact model id (`list_models`) and session mode yourself; a rejected name is retried once with the
 resolved id. `runtimes.paseo.models` and `runtimes.paseo.mode` are optional overrides, empty by default. An Orca worker
 starts on its agent's own default model unless `runtimes.orca.models` maps the short name to an id from `orca agent models`
-(an Antigravity free login may offer no choice at all).
+(an Antigravity free login may offer no choice at all). An unlimited profile (`config.md`) starts with its own model id as it
+is: `--agent omp --model custom-provider/redhorse`, plus `--effort` from `workers.effort`.
 
 ## Runtimes and worker modes
 
@@ -16,7 +17,7 @@ starts on its agent's own default model unless `runtimes.orca.models` maps the s
 |---|---|---|---|
 | `claude-code` | In-process sub-agent (`Agent`) | The lead's | `Agent`, `SendMessage`, `TaskStop` |
 | `paseo` | New agent session | Per agent: the Paseo provider (`claude-b/<model>`) | `mcp__paseo__*` |
-| `orca` | New tab (`orca orchestration worker-start --agent claude\|codex\|antigravity`) or an idle open tab (`--terminal`) | New tab: host-wide `orca account select` the call runs first when usage-guard maps the profile (`agent-map orca`); open tab: its own | Bash: `orca orchestration worker-start`, `send`, `worker-show`, `worker-stop` |
+| `orca` | New tab (`orca orchestration worker-start --agent claude\|codex\|antigravity\|omp\|pi`) or an idle open tab (`--terminal`) | New tab: host-wide `orca account select` the call runs first when usage-guard maps the profile (`agent-map orca`); an unlimited profile: none; open tab: its own | Bash: `orca orchestration worker-start`, `send`, `worker-show`, `worker-stop` |
 
 Only work that needs its own session (`route` says `session`: long, or another account) leaves the lead's process, so a small
 or short task never opens a tab. `workers.mode` decides how such a worker starts; setup asks once, only when the machine offers
@@ -27,11 +28,14 @@ two ways or more, and remembers the answer:
 - `open-tabs`: idle open tabs only (`no_open_worker` when none is idle). `spawn`: new sessions only. `subagent`: in-process only.
 
 Orca specifics: `runtimes.orca.agents` maps a provider to another Orca agent (for example `{"claude": "omp"}` for omp
-profiles). An open tab keeps its own account and model, so usage-guard cannot gate it. Messages to a terminal handle are lost
+profiles). Orca wakes the lead on a worker's `worker_done` message, so the brief of an Orca worker says to send it once
+after `report` (or `fail`), with the task and dispatch ids Orca gave it. An open tab keeps its own account and model, so usage-guard cannot gate it. Messages to a terminal handle are lost
 when that terminal closes; the ledger keeps the outcome. A new runtime is one adapter in `scripts/orchestra/runtimes/` plus
 one registry line; the rule `no-runtime-name-outside-runtimes` fails CI when a runtime name leaks elsewhere.
 
-Run the CLI from the repo folder: a run belongs to the folder's project, so from another folder it is not found.
+Run the CLI from the repo folder: a run belongs to the folder's project, so from another folder it is not found. A lead
+that runs elsewhere (an Orca bot folder such as `~/.orca/bots/<name>`) starts with `init --repo <path>`; later commands
+find the run by its session or agent id, or by `--run <name>`.
 Claude started for the first time in a folder (an Orca tab, a terminal) stops at the folder trust prompt: tell the user
 and wait. Never answer that prompt, or any permission prompt, for them.
 

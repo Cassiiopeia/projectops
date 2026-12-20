@@ -104,7 +104,8 @@ def _detected(detection: setup_flow.Detection) -> dict:
     return {"runtimes": detection.runtime_names,
             "profiles": [{"alias": profile.profile_alias, "provider": profile.provider, "status": profile.status}
                          for profile in detection.profiles],
-            "usage_guard_problem": detection.usage_problem, "claude_plugin_coverage": detection.plugin_rows}
+            "usage_guard_problem": detection.usage_problem, "claude_plugin_coverage": detection.plugin_rows,
+            "agent_folders": detection.agent_folders, "unlimited_suggestions": detection.unlimited_suggestions}
 
 
 def _warnings(texts: strings.Strings, plan: _Plan, effective: config.Effective) -> list:
