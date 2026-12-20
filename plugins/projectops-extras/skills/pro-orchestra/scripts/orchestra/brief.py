@@ -157,7 +157,7 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         f"{later_agent} --summary-file <file> --path <result file> (one --path per file). "
         "Inline --summary text must be in single quotes: backticks and $ inside double quotes run commands.",
         f"4. If you cannot finish, write the reason to a file and run: ORCH fail {task_word}{later_run}"
-        f"{later_agent} --reason-file <file> (--reason follows the same quoting rule).",
+        f"{later_agent} --reason-file <file> (--reason follows the same quoting rule).{_report_bridge(placement)}",
         f"5. Your reply is up to {effective.style.report_max_lines} lines plus file paths; anything larger goes into a file, never into the reply.{_files_note(placement)}",
         f"6. Touch only the task's scope: {', '.join(one_line(entry) for entry in task['scope'])}. "
         "Start no separate agent session; in-process sub-agents are fine.",
@@ -174,6 +174,13 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         SAFETY_LINE,
         DIALOG_LINE,
     ]
+
+
+def _report_bridge(placement: WorkerPlacement) -> str:
+    """What the worker's runtime needs after report or fail to wake the lead ('' when the report alone does)"""
+    runtime = runtimes.get(placement.runtime) if placement.runtime else None
+    bridge = runtime.report_bridge() if runtime else None
+    return f" {bridge}" if bridge else ""
 
 
 def _files_note(placement: WorkerPlacement) -> str:

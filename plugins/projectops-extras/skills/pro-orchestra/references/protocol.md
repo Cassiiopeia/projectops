@@ -60,7 +60,7 @@ Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root
 1. First command, before anything else: ORCH claim <task> --run <run> --role <role> --agent-id "$PASEO_AGENT_ID" --session "${CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}" --runtime <runtime> --profile <profile> --model <model>
 2. At every step: ORCH heartbeat <task> (renews your lease).
 3. When done, write the summary (up to 10 lines) to a file and run: ORCH report <task> --summary-file <file> --path <result file>
-4. If you cannot finish, write the reason to a file and run: ORCH fail <task> --reason-file <file>
+4. If you cannot finish, write the reason to a file and run: ORCH fail <task> --reason-file <file> [Orca: after report or fail send Orca's worker_done once, with its task and dispatch ids]
 5. Your reply is up to 10 lines plus file paths; anything larger goes into a file, never into the reply.
 6. Touch only the task's scope: <scope>. Start no separate agent session; in-process sub-agents are fine.
 7. Devices (emulator, simulator, browser) only through pro-launch. A real phone or simulator another task may use: first ORCH lock take device:<serial in lowercase> (lock_held: wait, never share), release it when done. On a phone: flutter build apk, then pro-launch app install (it refuses a store app); flutter run or adb install only after pro-launch device preflight --device <serial> --package <your build's own id> answers ok. Never overwrite, downgrade or uninstall an app installed from a store: give your build its own package id (flavor or applicationIdSuffix).
@@ -100,7 +100,8 @@ starts in the recorded worktree.
 1. Inline or worker: small and short is `inline`; large is an in-process sub-agent; `--long` or `--needs-other-account` is a separate agent session.
 2. Gates before any dispatch (`gated`): free memory below `machine.min_free_mb` for the kind, reported tasks waiting for
    review (`review_backlog`), `max_workers` reached, the lead saving state or handing over.
-3. Profile: usage-guard rows filtered by `go` for the model > minus the lead reserve (when `reserve.lead` is on) > a
+3. Profile: a configured unlimited profile that serves the kind's tier comes first, without asking usage-guard
+   (`config.md` §Unlimited profiles). Otherwise usage-guard rows filtered by `go` for the model > minus the lead reserve (when `reserve.lead` is on) > a
    window that resets within `expiring_first_minutes` and still has `expiring_min_room_percent` of room first > cheapest
    tier that fits the kind > lowest pace.
 4. A sub-agent runs on the lead's account, so only its model is chosen.

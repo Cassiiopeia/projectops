@@ -79,6 +79,13 @@ class PaseoRuntime:
     def can_run(self, provider: str) -> bool:
         return True
 
+    def can_run_unlimited(self, agent: str) -> bool:
+        """A Paseo worker runs on a provider usage-guard maps from a profile; an unlimited profile has none"""
+        return False
+
+    def report_bridge(self) -> Optional[str]:
+        return None
+
     def agent_name_for(self, pick_candidate: dict, profile_alias: str) -> Optional[str]:
         """First Paseo provider that runs this profile's account (claude-b), or None"""
         names = agent_names_in(pick_candidate, PICK_AGENTS_KEY)

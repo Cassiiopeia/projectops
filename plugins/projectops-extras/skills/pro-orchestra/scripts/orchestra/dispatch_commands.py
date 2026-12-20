@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from . import accounts, assign, assign_choice, brief, caller_identity, flows, group_commands, ledger, reply_dispatch, roster, router, runtimes, seat, session_dispatch, usage
+from . import accounts, assign, assign_choice, brief, caller_identity, flows, group_commands, ledger, reply_dispatch, roster, router, runtimes, seat, session_dispatch, unlimited, usage
 from .checkpoints import CHECKPOINTS_FOLDER_NAME
 from .defaults import LEAD_ROLE_NAME, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT
 from .projectops_paths import temp_dir
@@ -238,9 +238,22 @@ def _choose_placement(context: RunContext, task: dict, runtime: Runtime, success
     kind = task["kind"]
     if context.effective.assignments.problems:
         return Refusal("bad_assign", {"problems": context.effective.assignments.problems})
+    refusal = router.unlimited_refusal(context.effective)
+    if refusal:
+        return refusal
     assignment = context.effective.assignments.resolve(kind, "worker" if runtime.is_separate_session else "subagent")
     lead_profile = _lead_profile(context.run)
     is_sub_agent = not runtime.is_separate_session
+    named_unlimited = unlimited.find(context.effective, requested.profile) if requested else None
+    if named_unlimited:
+        return _requested_unlimited(context, runtime, kind, named_unlimited, requested, assignment)
+    unlimited_skipped: list = []
+    if not requested and not assignment.use and not is_sub_agent:
+        # No quota to read: usage-guard is not asked, so a failing usage-guard or a stale login cannot block it
+        unlimited_choice, unlimited_skipped = router.choose_unlimited(context.effective, kind, assignment.max_tier,
+                                                                      runtime.can_run_unlimited)
+        if unlimited_choice:
+            return _placement_of(context, runtime, unlimited_choice, {}, assignment.hint)
     try:
         # A sub-agent with no known lead profile has no account to ask usage-guard about
         profiles, pick_answers = ([], {}) if is_sub_agent and not lead_profile else usage.read_status_and_picks(
@@ -251,6 +264,7 @@ def _choose_placement(context: RunContext, task: dict, runtime: Runtime, success
     except usage.UsageGuardError as error:
         return Refusal(error.code, {"detail": error.detail})
     candidates, skipped = _candidates_for_runtime(runtime, usage.with_go_models(profiles, pick_answers), lead_profile)
+    skipped = [*unlimited_skipped, *skipped]
     assigned = None
     if requested:
         choice = assign_choice.choose_requested(context.effective, assignment, kind, requested, candidates,
@@ -290,13 +304,27 @@ def _placement_of(context: RunContext, runtime: Runtime, choice: router.Choice, 
     if refusal:
         return refusal
     provider = choice.model.partition(":")[0]
-    if not runtime.can_run(provider):
+    if not (runtime.can_run_unlimited if choice.is_unlimited else runtime.can_run)(provider):
         return Refusal("runtime_mismatch", {"reason": f"{runtime.name} cannot run {choice.model} (provider {provider})"})
     pick_candidate = usage.pick_candidate(pick_answers.get(_model_name_of(choice)), choice.profile)
     agent_name = runtime.agent_name_for(pick_candidate, choice.profile)
     if agent_name is None:
         return Refusal("no_runtime_profile", {"runtime": runtime.name, "profile": choice.profile})
     return _ProfilePlacement(choice, agent_name, hint)
+
+
+def _requested_unlimited(context: RunContext, runtime: Runtime, kind: str, profile: unlimited.UnlimitedProfile,
+                         requested: assign_choice.Requested, assignment: assign.Assignment) -> Union[_ProfilePlacement, Refusal]:
+    """--profile names an unlimited profile: its own model and a tier it declares, or a Refusal (never another account)"""
+    if requested.model and requested.model not in (profile.model, profile.qualified_model):
+        return Refusal("bad_account_request", {"reason": f"{profile.alias} runs {profile.model} only"})
+    tier = unlimited.serving_tier(context.effective.get("kinds")[kind], assignment.max_tier)
+    if tier not in profile.tiers:
+        return Refusal("no_usable_profile", {"kind": kind, "tier": tier, "skipped": [
+            f"{profile.alias}: unlimited profile serves {', '.join(profile.tiers)}, not {tier}"]})
+    choice = router.Choice(profile.alias, profile.qualified_model, tier,
+                           f"named with --profile {profile.alias}; unlimited profile, no subscription quota", is_unlimited=True)
+    return _placement_of(context, runtime, choice, {}, assignment.hint)
 
 
 def _candidates_for_runtime(runtime: Runtime, profiles: list, lead_profile: Optional[str]) -> tuple:
@@ -357,7 +385,9 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     # Title starts with the assigned agent id, or role and task id when the worker reads its own
     title_prefix = agent_id or f"{role} {task['id']}"
     title = brief.one_line(f"{title_prefix}: {task['title']}")
-    call = runtime.spawn_call(BRIEF_POINTER_TEMPLATE.format(path=brief_path), placement.agent_name, runtime.model_name_for(placement.model_name, runtime_settings),
+    # An unlimited profile's model is the agent's own id: it goes to the call unchanged
+    model = placement.model_name if choice.is_unlimited else runtime.model_name_for(placement.model_name, runtime_settings)
+    call = runtime.spawn_call(BRIEF_POINTER_TEMPLATE.format(path=brief_path), placement.agent_name, model,
                               str(repo_root), env, title, runtime_settings, brief_path=str(brief_path),
                               provider=choice.model.partition(":")[0], effort=choice.effort or context.effective.get("workers.effort"))
     place = f"on {choice.profile} with {choice.model}" if choice.profile else f"with {choice.model} on the lead's account"

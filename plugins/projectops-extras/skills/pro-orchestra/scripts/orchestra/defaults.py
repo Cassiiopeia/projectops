@@ -60,6 +60,8 @@ DEFAULTS = {
     # permissions: bypass (workers never stop at a permission prompt) | runtime-default
     # effort: thinking effort id every new worker starts with (low, medium, ...); None leaves it to the runtime
     "workers": {"mode": "auto", "permissions": "bypass", "effort": None},
+    # Agents on models with no subscription quota: [{alias, agent, model, tiers}] (unlimited.py); from your own settings only
+    "unlimited_profiles": [],
     # Flow name > follow-up steps of a task, in order; a step listed in flow_commands is run by the CLI, any other by a worker
     "flows": {"deploy-first": ["merge", "release", "test-build", "e2e", "proof"], "hackathon": ["merge", "release"]},
     # Step name > command line ({issue}: the issue number). From your own settings only

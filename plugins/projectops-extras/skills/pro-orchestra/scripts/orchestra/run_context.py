@@ -97,6 +97,9 @@ REFUSAL_NEXT_STEPS = {
     "bad_assign": "fix orchestra.assign or model_tiers in your config, then orchestra_cli.py assign test --kind <kind>",
     "assign_wait": "dispatch again after the reset; nothing is scheduled, so set your own reminder",
     "assign_ask": "ask the user who should do it (decide add), or change the assign entry",
+    "repo_not_git": "pass --repo the folder of a git repository (a clone with its .git), or run init from inside it",
+    "bad_unlimited_profiles": "fix orchestra.unlimited_profiles in your config.json (alias, agent, model, tiers of low, mid, top), "
+                              "or answer it again with setup --answer unlimited_profiles=<agent>:<model>",
     "no_usable_profile": "wait for a window to reset (usage_cli.py status shows when), fix a profile whose login is stale, "
                          "or map the tiers to another provider (config key tiers)",
     "usage_guard_missing": "install the projectops-extras plugin so pro-usage-guard sits next to pro-orchestra, "

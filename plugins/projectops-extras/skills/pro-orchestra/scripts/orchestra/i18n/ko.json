@@ -298,7 +298,9 @@
     "lock_not_yours": "{name}: {holder_run} ({holder_agent})의 lock입니다.",
     "unknown_flow": "'{flow}' 흐름이 없습니다. 있는 흐름: {flows}.",
     "flow_needs_issue": "흐름 '{flow}'의 '{step}' 단계 명령에는 이슈 번호가 필요합니다.",
-    "flow_here_only": "흐름 '{flow}'은(는) --machine, --on과 함께 쓸 수 없습니다."
+    "flow_here_only": "흐름 '{flow}'은(는) --machine, --on과 함께 쓸 수 없습니다.",
+    "repo_not_git": "{repo}은(는) git 저장소 안에 있지 않습니다.",
+    "bad_unlimited_profiles": "unlimited_profiles 설정을 쓸 수 없습니다: {problems}."
   },
   "close": {
     "closed": "실행 {run_id}를 {closed_at}에 닫았습니다.",
@@ -329,7 +331,8 @@
       "succession": "사용 가능한 프로필이 {profile_count}개입니다. 리드의 한도가 부족할 때 누가 이어받을까요: same-model, same-provider, allow-list?",
       "allow": "리드를 이어받을 수 있는 제공자:모델을 우선순위 순으로 쉼표로 구분해 알려 주세요.",
       "worker_mode": "별도 세션이 필요한 작업자는 어떻게 시작할까요? auto(놀고 있는 열린 탭 우선, 없으면 새 세션, 그다음 서브에이전트) 또는 한 가지 방식만: {modes}. 한 번 묻고 기억합니다.",
-      "app_flow": "앱 프로젝트라 스토어 빌드가 오래 걸립니다. 구현 작업 뒤에 어떤 단계를 이어 붙일까요? deploy-first: 머지, 릴리스, 테스트 빌드, E2E, 증명. hackathon: 머지, 릴리스. none: 직접 추가."
+      "app_flow": "앱 프로젝트라 스토어 빌드가 오래 걸립니다. 구현 작업 뒤에 어떤 단계를 이어 붙일까요? deploy-first: 머지, 릴리스, 테스트 빌드, E2E, 증명. hackathon: 머지, 릴리스. none: 직접 추가.",
+      "unlimited": "이 컴퓨터의 omp 또는 pi에 사용자 정의 모델이 있습니다: {models}. 이 중 구독 사용량이 들지 않는 모델(자체 호스팅·사내 모델)로 쿼터 프로필 대신 low 등급 작업을 맡길 것은 무엇인가요? agent:model을 쉼표로 구분해 답하세요(더 높은 등급은 @low+mid). 없으면 none."
     },
     "project_write_failed": "내 설정은 {config_path}에 저장했지만 version.yml({version_yml_path})은 기록하지 못했습니다: {reason}",
     "backup_made": "기존 config.json을 {backup_path}에 먼저 복사해 두었습니다."

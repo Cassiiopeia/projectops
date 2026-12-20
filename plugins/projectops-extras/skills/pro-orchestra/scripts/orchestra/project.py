@@ -40,6 +40,12 @@ def detect(cwd: Path) -> ProjectInfo:
     )
 
 
+def is_inside_repo(folder: Path) -> bool:
+    """The folder or one of its parents holds .git"""
+    root = _find_repo_root(Path(folder).resolve())
+    return (root / GIT_FOLDER_NAME).exists()
+
+
 def _find_repo_root(start: Path) -> Path:
     """Nearest parent holding .git (a folder, or a file in a linked worktree); the start folder if none"""
     for folder in (start, *start.parents):
