@@ -6,7 +6,7 @@ Goal: find problems with evidence, and **freeze the current violations so they d
 
 ## 1. Start with what to carry over
 
-Start with `detect PATH`.
+Start with `detect PATH`, then write the project's intent in 2–3 sentences from recent issues, commits and `CLAUDE.md` (newest weighs most). Judge against it.
 
 - If `prior_audits` exists, **read it and re-judge each item against the current state** (fixed / unchanged / worse). Do not rewrite from scratch.
 - If `allowlists` or `rule_tests` exist, they are enforcement the repo already uses. Do not create the same rule again in `docs/architecture/rules/`; first propose extending that mechanism.
@@ -51,6 +51,8 @@ Assign one separate audit agent to cross-stack issues (asset copies, drift in to
 - When the same problem appears in many places, group it into **one cause line** (for example: "the common loading component is not documented, so 12 places each built their own").
 - When a rule document **invites** a problem, that is the root cause (`prose_comment_inducing` in `rule-docs`).
 - **When the repo's rules differ from the skill's criteria, the repo wins.** Do not report as violations what the repo's CLAUDE.md explicitly decided (for example "return entities as is", "presentation → data is allowed inside one feature"); if it is worth changing, list it separately as "team decision needed". The same applies to edges an existing exception list allows.
+- Code the intent does not need (unused features, layers, flags, wrappers) is a **cut candidate**: count the lines that would go and what pins the behavior that stays.
+- Big earlier decisions (dependencies, state management, custom infrastructure) that cost more than they give go to "Decisions to reconsider", ranked.
 - Names that would break a contract if changed (`contract` tag) go into a separate "migration plan" item, not the fix list.
 
 ## 5. Report · freeze proposal

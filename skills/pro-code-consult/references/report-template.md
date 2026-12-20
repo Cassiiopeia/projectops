@@ -12,6 +12,9 @@
 | Item | Value | Previous audit |
 |---|---|---|
 
+## Intent
+<what the project is for, 2–3 sentences, and where that came from>
+
 ## Top 10
 | # | Severity | Problem | Evidence | Cause |
 |---|---|---|---|---|
@@ -23,6 +26,14 @@
 ## Compared with the previous audit (when carried over)
 | Previous item | Now (fixed / unchanged / worse) |
 |---|---|
+
+## Cut candidates
+| What goes | Owned lines/files before → after | Behavior kept by |
+|---|---|---|
+
+## Decisions to reconsider
+| Decision | What it costs today | Simpler option |
+|---|---|---|
 
 ## Rule documents
 - Contradictions with code · references to missing paths · phrases that invite prose comments
