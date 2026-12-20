@@ -9,6 +9,8 @@ because the community profile API does not recognize yml issue forms; names allo
 the README first screen as source text (`readme.top`), the heading list and media links; releases (with `prerelease` marked); and an issue sample (number, date, whether it is a PR).
 For CONTRIBUTING and SECURITY it returns the first 15 lines (`head`) and the line count (`lines`), for spotting empty documents.
 
+- **Response keys (do not guess):** everything sits under `data`. Metadata is `data.meta.{description,homepage,topics[],language,license_spdx,stars,forks,open_issues,created_at,pushed_at,archived,fork,is_template,private,has_discussions,has_pages,has_wiki,default_branch}`.
+  The rest is `files` · `root_entries[]` · `workflows` (a count) · `labels` · `readme` · `releases` · the `issues_sample` list. Fetch one value with `--field data.meta.stars`, several with `--fields data.meta.stars,data.meta.forks`. There are no `license` or `stargazers_count` keys.
 - **No verdicts are included.** You judge "is there a comparison section", "is the label scheme good" or "is the demo convincing" by reading the source.
 - **If `errors` is present, those items are "could not check".** Only part may have been collected because issues are disabled (410) or permission is missing (403).
   Keep what is missing (`null`) apart from what you could not see (`errors`). When only part fails, the top-level `code` is `partial` and `ok` is `true`.

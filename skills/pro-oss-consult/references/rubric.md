@@ -9,7 +9,7 @@ GitHub Docs, opensource.guide, OpenSSF, repolinter). **The numbers and cases in 
 When you quote them in a report, add "(as of research on 2026-09-30)" or measure again.
 
 **Terms**: **defect** = an item that is M for this repo type and is not met. Defects go in the report's "Defects" section, separate from the scores.
-The score anchors (90+/70s/50s/30s/10 or below) are defined in SKILL.md, "The consultant's attitude". They are not repeated here.
+The score anchors (90+/70s/50s/30s/10 or below) are in section 3, Scoring.
 
 ## Contents
 
@@ -190,7 +190,17 @@ so the default is to flag "needs checking" rather than to state a conclusion.
 ## 3. Scoring
 
 - For each item decide **met / partial / not met / not applicable**, with evidence.
-- **You set** the axis score (0–100) after looking at those verdicts. If an M item is missing, that axis cannot go above 60 (SKILL.md anchors).
+- **Score anchors.** When unsure, give the lower score.
+
+  | Score | Meaning | Examples |
+  |---|---|---|
+  | 90+ | Good enough to cite as a reference on this axis | caveman's proof of value, uv's first screen, Kubernetes's labels |
+  | 70s | In place, and visitors do not get stuck. Some polish is visible | |
+  | 50s | Exists, but visitors or contributors stop somewhere | A CONTRIBUTING with no content, install steps you have to scroll to |
+  | 30s | Mostly empty, or only the form is there | |
+  | 10 or below | Missing | |
+
+- **You set** the axis score (0–100) after looking at those verdicts. If an M item is missing, that axis cannot go above 60.
   Always add one line next to the score saying why.
 - **Do not combine into one total.** Show the six axes side by side. PageIndex took off on A and B with C empty, and
   a solid C–F does not help if A is weak because nobody comes in. A sum hides what to do first.

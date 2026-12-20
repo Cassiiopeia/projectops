@@ -6,6 +6,7 @@
 ## Contents
 
 - [Remember what worked](#remember-what-worked-it-gets-more-accurate-with-use) — `recall` · `learn` · `forget` · `tidy` · `session-check`
+- [Trimming a response](#trimming-a-response) — `--brief` · `--fields`
 - [Official knowledge vs my memory](#official-knowledge-vs-my-memory-889) — `kb`
 - [Write down what you did (work journal)](#write-down-what-you-did-work-journal)
 - [Storage locations](#storage-locations) — root lookup order, unknown repo
@@ -68,6 +69,11 @@ stay in the default (repo) scope. If the same knowledge exists in another repo, 
 - If you call `adb`·Maestro·`simctl` directly, responses carry no `memory` — at the start of the task, check `doctor` (memory count per area) or `recall --area <area>`.
 - `outside_launch.maestro_runs` in `session-check`: the number of `~/.maestro/tests/<timestamp>/` folders from the last 24 hours whose time does not match a window pro-launch started (`launch/maestro_runs.json`). It looks only at folder names and times, never the contents (they log secret input). `adb`·`simctl` leave no trace, so they are not counted.
 - Accounts go in `cred` (`credentials.md`); methods go in `learn`.
+
+### Trimming a response
+
+Do not cut output with `head`, `cut` or python: you would lose `next`, `memory` and `known_fix` too. Add `--brief` to any command for a short response (only `ok` · `code` · `summary` · `next` · `error` · `known_fix` · `memory` · `learn_hint` · `journal` · `harness`, plus a read command's result `lines` · `text` · `stdout` · `stderr` · `rows` · `json`; on failure also `reasons` · `output_tail`).
+For specific keys add `--fields file,url` (`path` is an alias of `file`). Both always keep the guidance keys. Key order is always `ok` · `code` · `summary` · `next` → `known_fix` · `memory` · `journal` · `harness` → the rest.
 
 ## Official knowledge vs my memory (#889)
 

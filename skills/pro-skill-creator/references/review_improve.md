@@ -27,7 +27,7 @@ Apply the 8 below plus the 4 best practices of the official skill-creator togeth
 
 | # | Criterion | Check question |
 |---|------|----------|
-| a | Lean prompt | Are there sentences, shouted words or forced self-checks that could go without changing results? Count them with the grep in `harness_guide.md`. |
+| a | Lean prompt | Are there sentences, shouted words or forced self-checks that could go without changing results? Count them with `skill-creator measure --skill <name>` (`harness_guide.md`). |
 | b | Explain the why | Do "do not" rules come with a reason? Without one, the agent misjudges edge cases. |
 | c | Size | Characters and tokens of `SKILL.md` against `size_rule.md` (5,000 hard, 2,500 target, 500 lines); for each line, would the agent get it wrong without it? Report tokens before and after on 3 fixed requests; quality must not drop. |
 | d | Bundle repeated work | Is logic repeated across calls moved into scripts/? Otherwise the agent rewrites it every time. |

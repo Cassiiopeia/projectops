@@ -32,6 +32,9 @@ MODEL_BLOCK_KINDS = ("model_only", "model_deny")
 # Send loop: at most this many messages from one session to one agent inside the window
 SEND_LIMIT_PER_WINDOW = 6
 SEND_WINDOW_SECONDS = 600
+# Running-turn check: a "not stopped" answer is reused this long per session (usage readings renew every 2-10 min)
+RUNNING_TURN_CACHE_SECONDS = 30
+RUNNING_TURN_CACHE_FOLDER_NAME = "running-turn"
 SKILL_NAME = "usage-guard"
 SEND_LOG_FOLDER_NAME = "paseo-sends"
 REMOTE_NOTICE_FOLDER_NAME = "remote-notices"
@@ -238,12 +241,42 @@ def stop_reason(result: dict) -> str:
 
 def check_running_turn(payload: dict) -> dict | None:
     """Tool call inside a turn > deny only on a definite stop for this session; unreadable usage never blocks here"""
+    cache_file = _running_turn_cache_file(payload)
+    if _is_recent_go(cache_file):
+        return None
     result, _section, _error = _run_check(payload, RUNNING_TURN_BUDGET_SECONDS)
     if result is None or result.get("verdict") != "stop" or result.get("agent"):
+        _mark_go(cache_file)
         return None
     reason = stop_reason(result)
     return deny(reason + " This profile is over its usage rule: stop calling tools, end this turn now and write a short "
                          "handoff in text (what is done, what is left). Do not retry, wait or loop.")
+
+
+def _running_turn_cache_file(payload: dict) -> Path | None:
+    session_id = str(payload.get("session_id") or "")
+    if not session_id:
+        return None
+    digest = hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:16]
+    return temp_dir(SKILL_NAME) / RUNNING_TURN_CACHE_FOLDER_NAME / digest
+
+
+def _is_recent_go(cache_file: Path | None) -> bool:
+    """Same session answered "not stopped" within the cache window > skip the check (~100 ms per tool call)"""
+    try:
+        return cache_file is not None and time.time() - cache_file.stat().st_mtime < RUNNING_TURN_CACHE_SECONDS
+    except OSError:
+        return False
+
+
+def _mark_go(cache_file: Path | None) -> None:
+    if cache_file is None:
+        return
+    try:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        cache_file.touch()
+    except OSError:
+        pass
 
 
 def handle_user_prompt(payload: dict) -> dict | None:

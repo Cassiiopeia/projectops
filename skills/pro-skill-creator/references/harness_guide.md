@@ -30,13 +30,14 @@ Checks against the outside world stay: tests, a real run, proof on the issue, th
 
 ## Counting it in a review
 
-No test enforces this (tests slow every change down). A review counts it with one command and judges each hit:
+No test enforces this (tests slow every change down). The meter counts it and the reviewer judges each hit:
 
 ```bash
-grep -rnE "\b(MUST|NEVER|ALWAYS|CRITICAL|IMPORTANT|MANDATORY|DO NOT)\b|⚠️|🔒|❗" skills/<skill> --include=*.md
+PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py skill-creator measure --skill <name>        # one skill, with hit lines
+PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py skill-creator measure                       # every skill, a table
 ```
 
-A quoted example (like the list above) or a literal string a tool prints is fine as it is.
+A quoted example (like the list above) or a literal string a tool prints is fine: add its pattern with the reason to `scripts/harness_rules.json` `allowed` so the meter stops listing it. Change thresholds in the same file.
 
 ## Measuring a change
 

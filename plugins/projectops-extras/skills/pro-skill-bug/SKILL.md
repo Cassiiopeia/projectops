@@ -9,29 +9,15 @@ description: "Report a suspected projectops skill bug from this session: gather 
 
 - A projectops tool (`pro-launch`, `pro-github`, `pro-changelog-deploy`, ...) returned something that does not match reality
   (example: `web click` said `URL and title unchanged` while a popup window really opened)
-- You are going in circles: the same command again and again, or guessing at causes
-- You had to work around the skill (`web script`, raw `adb`, raw `curl`, hand-written Python) to finish
+- You are going in circles (the same command again and again, or guessing at causes), or had to work around the skill (`web script`, raw `adb`, raw `curl`, hand-written Python) to finish
 - You stated a cause and then had to take it back
-- The user says something like "is this a bug?", "the tool is acting weird"
-  (Korean: "이거 버그 아냐?", "projectops 버그 같아", "도구가 이상해", "왜 자꾸 같은 거 해")
-- **Call it even when you are not sure.** Whether it really is a bug is decided later, not here.
+- The user asks "is this a bug?" or says the tool is acting weird
+- Call it even when you are not sure: whether it really is a bug is decided later, not here.
 - Not this skill: a bug in the user's own app (that is their repo's issue), fixing the skill (a separate projectops session does that with superpowers).
 
 ## Automatic entry (the watch hook)
 
-In Claude Code, the extras plugin's hook (`hooks/skill_bug_watch.py`) watches every projectops CLI and, on a suspected bug,
-tells the main agent to start this skill in a **background subagent** with a session id and an alarm number. Five rules:
-
-| Rule | Fires when |
-|---|---|
-| `workaround_after_failure` | a projectops command failed, then within 7 Bash calls (projectops calls count; the same command succeeding ends the wait) the same job was done by hand: launch → `adb`/`xcrun`/`idb`/`maestro`/`osascript`/CDP; github, changelog-deploy, report, oss-consult → `gh`, `curl api.github.com`, code calling `api.github.com`; commit → `git commit`; init-worktree → `git worktree add`; figma → `api.figma.com` |
-| `missing_feature_reported` | the tool itself answered that it has no such feature (`not_supported`, `unsupported_*`, `unknown_*`), once |
-| `usage_error_repeated` | the same subcommand's argument error twice (an `invalid choice` here is kind `missing_feature`) |
-| `same_failure_repeated` | same subcommand and code three times |
-| `cli_crash` | a traceback inside a projectops file |
-
-Using another tool from the start, with no projectops failure before it, is not a bug and never fires.
-At most 3 per session. Off: `"skill-bug": {"auto_report": false}` in `config.json`.
+In Claude Code the extras plugin's hook watches every projectops CLI and, on a suspected bug, tells the main agent to start this skill in a **background subagent** with a session id and an alarm number. What fires it, and how to turn it off: `references/watch-hook.md`.
 
 When you are that subagent, the reader of your issue is **an agent that will get only the issue** and must reproduce and fix it
 without asking anyone. Do not reproduce or analyze yourself; collect facts so they can. Run, in order:
@@ -126,19 +112,12 @@ SKILL.md is in. On Windows use `python`. Every `B` command prints one JSON line 
 
 1. **Find the transcript.** `B locate`. If it fails, the user can name the session; pass `--session-id`.
 2. **Read the excerpt.** `B excerpt` (add `--around` with a word from the moment it went wrong). If the start of the story is missing, raise `--last` and read again.
-3. **Write the body** at `B draft-path`. Put in **as much as you can** — the person fixing it needs the wide picture, because these skills do a lot:
-   - **Goal**: what you were trying to do
-   - **Flow**: in order, which site / app / simulator / emulator, which screen, which action, which command
-   - **Tool result**: what the projectops command returned (quote the key lines exactly)
-   - **Observed**: what really happened
-   - **Suspected**: why you think the tool is wrong — keep it apart from Observed, and do not state a cause as fact
-   - **Workaround**: what you did instead, if anything (the exact command or script)
-   - **Logs**: the relevant part of any log the tool pointed to, or of `logs` output
-   - **User's words**: what the user said about it, quoted as written
-   - **Environment**: OS, browser or device, skill version if shown
-   - **Transcript**: session ID and the transcript path written with `~` for your home folder (so the maintainer can find it on their own machine)
+3. **Write the body** at `B draft-path`, with the headings of the automatic report template (`.github/ISSUE_TEMPLATE/bug_report.md`: Description, How to reproduce, References, Expected behavior, Environment). Put in as much as you can: the person fixing it needs the wide picture. Cover:
+   - the goal; the flow in order (which site / app / simulator / emulator, which screen, which action, which command)
+   - the tool result (key lines quoted exactly) and what really happened; keep **Suspected** (why you think the tool is wrong) apart from Observed and never state a cause as fact
+   - the workaround (exact command or script), relevant log parts, the user's words quoted as written
+   - OS, browser or device, skill version if shown; the session ID and transcript path written with `~` for your home folder (so the maintainer can find it on their own machine)
 
-   Follow the section headings of `.github/ISSUE_TEMPLATE/bug_report.md` (Description, How to reproduce, References, Expected behavior, Environment).
    **Write the title and all prose in English, whatever language the user speaks** (the readers of this repository are international).
    Keep raw tool output and commands as they are. Quote the user's words in English with the original after it in parentheses.
    This covers comments on an existing issue too.
@@ -163,6 +142,5 @@ SKILL.md is in. On Windows use `python`. Every `B` command prints one JSON line 
 ## Rules
 
 - Do not paste the transcript as a whole. Pick the lines that tell the story.
-- Do not decide "it is not a bug" and skip sending. If it was worth calling, send it.
-- Do not fix the skill here, even if the fix looks obvious. Put your idea under Suspected.
+- If it was worth calling, send it; do not decide "it is not a bug" and skip. A fix idea goes under Suspected, not into code.
 - The target repository is always `Cassiiopeia/projectops`, whatever repository you are working in.
