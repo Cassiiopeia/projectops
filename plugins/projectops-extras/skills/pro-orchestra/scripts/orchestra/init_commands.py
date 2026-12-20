@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
 from . import accounts, run_lookup, caller_identity, config, project, roster, runtimes, seat, session_transcript, store, strings, watcher
 from .defaults import LEAD_ROLE_NAME
@@ -22,6 +22,11 @@ def cmd_init(args) -> dict:
     """New run folder > the lead registered when named > it becomes the current run"""
     texts = strings.Strings(strings.language(args.lang))
     project_info = project.detect(Path.cwd())
+    if args.repo is not None:
+        repo_info = _repo_project(args.repo)
+        if isinstance(repo_info, Refusal):
+            return _refusal_answer(texts, project_info.key, repo_info)
+        project_info = repo_info
     refusal = _identity_refusal(args)
     if refusal:
         return _refusal_answer(texts, project_info.key, refusal)
@@ -98,6 +103,17 @@ def cmd_accounts(args) -> dict:
     return in_run(args, execute)
 
 
+def _repo_project(repo: str) -> Union[project.ProjectInfo, Refusal]:
+    """The project of --repo: a folder inside a git repository (its root and key), else repo_not_git"""
+    try:
+        folder = Path(repo).expanduser().resolve()
+    except (OSError, RuntimeError):
+        return Refusal("repo_not_git", {"repo": repo})
+    if not folder.is_dir() or not project.is_inside_repo(folder):
+        return Refusal("repo_not_git", {"repo": str(folder)})
+    return project.detect(folder)
+
+
 def _names_of(text: str) -> list:
     return [name.strip() for name in text.split(",") if name.strip()]
 
@@ -171,6 +187,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     init.add_argument("--runtime", help=f"runtime that runs you ({', '.join(runtimes.names())}; default: from the environment)")
     init.add_argument("--profile", help="account profile alias you run on")
     init.add_argument("--transcript", help="your transcript file (default: the Claude Code transcript of --session, when found)")
+    init.add_argument("--repo", help="git repository the run works in, when you run from another folder (default: this folder's repo)")
     init.set_defaults(handler=cmd_init)
 
     limit = commands_parser.add_parser("accounts", parents=[common, run_option_parser()],

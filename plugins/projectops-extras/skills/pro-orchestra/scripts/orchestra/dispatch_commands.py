@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from . import accounts, assign, assign_choice, brief, caller_identity, flows, group_commands, ledger, reply_dispatch, roster, router, runtimes, seat, session_dispatch, usage
+from . import accounts, assign, assign_choice, brief, caller_identity, flows, group_commands, ledger, reply_dispatch, roster, router, runtimes, seat, session_dispatch, unlimited, usage
 from .checkpoints import CHECKPOINTS_FOLDER_NAME
 from .defaults import LEAD_ROLE_NAME, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT
 from .projectops_paths import temp_dir
@@ -57,7 +57,8 @@ def cmd_dispatch(args) -> dict:
         refusal = ledger.run_closed_refusal(context.run) or roster.role_name_refusal(args.role)
         if refusal:
             return refusal_answer(context, refusal)
-        task = ledger.dispatchable_task(context.run, task_id, context.retry_policy())
+        session_agent_id = session_dispatch.resolve_agent(context, args.session)[0] if args.session else None
+        task = ledger.dispatchable_task(context.run, task_id, context.retry_policy(), args.allow_overlap, session_agent_id)
         if isinstance(task, Refusal):
             return refusal_answer(context, task)
         refusal = router.kind_refusal(context.effective, task["kind"])
@@ -65,6 +66,9 @@ def cmd_dispatch(args) -> dict:
             return refusal_answer(context, refusal)
         if task.get("command"):
             return _command_step(context, task)
+        requested = _requested_account(args, task)
+        if isinstance(requested, Refusal):
+            return refusal_answer(context, requested)
         if task.get("machine") and not accounts.is_machine_allowed(context.effective, task["machine"]):
             return refusal_answer(context, Refusal("account_unknown_on_machine", {
                 "accounts": accounts.allowed(context.effective), "machine": task["machine"]}))
@@ -72,12 +76,13 @@ def cmd_dispatch(args) -> dict:
             gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"], is_on_other_machine=True)
             if gate_reasons:
                 return _gated_answer(context, {"task_id": task["id"], "kind": task["kind"], "machine": task["machine"]}, gate_reasons)
-            return reply_dispatch.machine_answer(context, task, args.role, _write_brief)
+            return reply_dispatch.machine_answer(context, task, args.role, _write_brief, args.allow_overlap)
         if args.session:
-            return session_dispatch.assign(context, task, args.session, args.role, args.runtime, _write_brief)
+            return session_dispatch.assign(context, task, args.session, args.role, args.runtime, _write_brief, args.allow_overlap)
         # Dispatch always asks for a worker, so the work counts as large
-        decision = router.route(context.effective, task["kind"], router.ESTIMATE_LARGE, args.is_long,
-                                args.needs_other_account)
+        is_other_account = args.needs_other_account or (
+            requested is not None and requested.profile != _lead_profile(context.run))
+        decision = router.route(context.effective, task["kind"], router.ESTIMATE_LARGE, args.is_long, is_other_account)
         decision_fields = {"task_id": task["id"], "kind": task["kind"], "mode": decision.mode, "route_reason": decision.reason}
         worker_mode = _worker_mode(context.effective)
         refusal = _worker_mode_refusal(worker_mode, decision.mode)
@@ -89,13 +94,13 @@ def cmd_dispatch(args) -> dict:
         # An open tab's account and model cannot be seen: an account list or a matching assign entry skips open tabs
         # An open tab runs on its own account, which usage-guard cannot see: work that needs another account's quota skips it
         if (decision.mode == router.MODE_SESSION and worker_mode in (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS)
-                and not args.needs_other_account and not reply_dispatch.is_reply_task(task)
+                and not is_other_account and requested is None and not reply_dispatch.is_reply_task(task)
                 and not context.effective.get("workers.accounts_allowed")
                 and not context.effective.assignments.resolve(task["kind"], "worker").is_set):
             open_worker = _choose_open_worker(args.runtime, str(context.project_info.root),
                                               ledger.busy_worker_refs(context.run, task["id"]))
             if open_worker is not None:
-                return _handed_answer(context, task, decision, open_worker, args.role)
+                return _handed_answer(context, task, decision, open_worker, args.role, args.allow_overlap)
             if worker_mode == WORKER_MODE_OPEN_TABS:
                 return {**refusal_answer(context, Refusal("no_open_worker", {
                     "reason": "no detected runtime shows an idle tab of this repo"})), **decision_fields}
@@ -103,10 +108,10 @@ def cmd_dispatch(args) -> dict:
                                   is_in_process_only=worker_mode == WORKER_MODE_SUBAGENT)
         if isinstance(runtime, Refusal):
             return {**refusal_answer(context, runtime), **decision_fields}
-        placement = _choose_placement(context, task, runtime, args.successor_profile)
+        placement = _choose_placement(context, task, runtime, args.successor_profile, requested)
         if isinstance(placement, Refusal):
             return {**refusal_answer(context, placement), **decision_fields}
-        return _started_answer(context, task, decision, runtime, placement, args.role)
+        return _started_answer(context, task, decision, runtime, placement, args.role, args.allow_overlap)
 
     return in_run(args, execute)
 
@@ -211,27 +216,61 @@ def _implementers(context: RunContext, task: dict) -> list:
     return models
 
 
-def _choose_placement(context: RunContext, task: dict, runtime: Runtime,
-                      successor_profile: Optional[str]) -> Union[_ProfilePlacement, Refusal]:
+def _requested_account(args, task: dict) -> Union[assign_choice.Requested, Refusal, None]:
+    """--profile and --model as a request; a Refusal when they cannot hold (model alone, an existing agent, another machine)"""
+    if not args.profile and not args.model:
+        return None
+    if not args.profile:
+        return Refusal("bad_account_request", {"reason": "--model needs --profile: the account decides which models exist"})
+    if args.session:
+        return Refusal("bad_account_request", {"reason": "--session hands the task to an agent that already runs on its own account"})
+    if task.get("machine"):
+        return Refusal("bad_account_request", {"reason": f"the task runs on {task['machine']}, whose accounts are chosen there"})
+    return assign_choice.Requested(args.profile, args.model)
+
+
+def _choose_placement(context: RunContext, task: dict, runtime: Runtime, successor_profile: Optional[str],
+                      requested: Optional[assign_choice.Requested] = None) -> Union[_ProfilePlacement, Refusal]:
     """usage-guard rows and per-model go answers > profiles this runtime can use > profile and model > the runtime's name for it
     An in-process sub-agent runs on the lead's account: only its model is chosen (router.choose_subagent_model)
+    requested: the account (and model) named at dispatch; used as it is, or refused, never swapped for another
     """
     kind = task["kind"]
     if context.effective.assignments.problems:
         return Refusal("bad_assign", {"problems": context.effective.assignments.problems})
+    refusal = router.unlimited_refusal(context.effective)
+    if refusal:
+        return refusal
     assignment = context.effective.assignments.resolve(kind, "worker" if runtime.is_separate_session else "subagent")
     lead_profile = _lead_profile(context.run)
     is_sub_agent = not runtime.is_separate_session
+    named_unlimited = unlimited.find(context.effective, requested.profile) if requested else None
+    if named_unlimited:
+        return _requested_unlimited(context, runtime, kind, named_unlimited, requested, assignment)
+    unlimited_skipped: list = []
+    if not requested and not assignment.use and not is_sub_agent:
+        # No quota to read: usage-guard is not asked, so a failing usage-guard or a stale login cannot block it
+        unlimited_choice, unlimited_skipped = router.choose_unlimited(context.effective, kind, assignment.max_tier,
+                                                                      runtime.can_run_unlimited)
+        if unlimited_choice:
+            return _placement_of(context, runtime, unlimited_choice, {}, assignment.hint)
     try:
         # A sub-agent with no known lead profile has no account to ask usage-guard about
         profiles, pick_answers = ([], {}) if is_sub_agent and not lead_profile else usage.read_status_and_picks(
             router.model_names_for_kind(context.effective, kind) + assign_choice.model_names(assignment)
+            + ([assign.bare_model(requested.model)] if requested and requested.model else [])
             + [assign.bare_model(text.partition(":")[2]) for text in (context.effective.get("tiers") or {}).values()
                if assignment.max_tier and ":" in str(text)])
     except usage.UsageGuardError as error:
         return Refusal(error.code, {"detail": error.detail})
     candidates, skipped = _candidates_for_runtime(runtime, usage.with_go_models(profiles, pick_answers), lead_profile)
+    skipped = [*unlimited_skipped, *skipped]
     assigned = None
+    if requested:
+        choice = assign_choice.choose_requested(context.effective, assignment, kind, requested, candidates,
+                                                [row.profile_alias for row in profiles], lead_profile, successor_profile,
+                                                skipped, _implementers(context, task))
+        return choice if isinstance(choice, Refusal) else _placement_of(context, runtime, choice, pick_answers, assignment.hint)
     if assignment.use:
         allowed = context.effective.get("workers.accounts_allowed")
         usable = [profile for profile in candidates if is_sub_agent or not allowed or profile.profile_alias in allowed]
@@ -255,17 +294,37 @@ def _choose_placement(context: RunContext, task: dict, runtime: Runtime,
         if skipped and choice.code == "no_usable_profile":
             return Refusal(choice.code, {**choice.details, "skipped": [*skipped, *choice.details.get("skipped", [])]})
         return choice
+    return _placement_of(context, runtime, choice, pick_answers, assignment.hint)
+
+
+def _placement_of(context: RunContext, runtime: Runtime, choice: router.Choice, pick_answers: dict,
+                  hint: Optional[str]) -> Union[_ProfilePlacement, Refusal]:
+    """The choice kept inside the allowed accounts and the runtime's reach, with the runtime's name for the profile"""
     refusal = accounts.refusal(context.effective, choice.profile)
     if refusal:
         return refusal
     provider = choice.model.partition(":")[0]
-    if not runtime.can_run(provider):
+    if not (runtime.can_run_unlimited if choice.is_unlimited else runtime.can_run)(provider):
         return Refusal("runtime_mismatch", {"reason": f"{runtime.name} cannot run {choice.model} (provider {provider})"})
     pick_candidate = usage.pick_candidate(pick_answers.get(_model_name_of(choice)), choice.profile)
     agent_name = runtime.agent_name_for(pick_candidate, choice.profile)
     if agent_name is None:
         return Refusal("no_runtime_profile", {"runtime": runtime.name, "profile": choice.profile})
-    return _ProfilePlacement(choice, agent_name, assignment.hint)
+    return _ProfilePlacement(choice, agent_name, hint)
+
+
+def _requested_unlimited(context: RunContext, runtime: Runtime, kind: str, profile: unlimited.UnlimitedProfile,
+                         requested: assign_choice.Requested, assignment: assign.Assignment) -> Union[_ProfilePlacement, Refusal]:
+    """--profile names an unlimited profile: its own model and a tier it declares, or a Refusal (never another account)"""
+    if requested.model and requested.model not in (profile.model, profile.qualified_model):
+        return Refusal("bad_account_request", {"reason": f"{profile.alias} runs {profile.model} only"})
+    tier = unlimited.serving_tier(context.effective.get("kinds")[kind], assignment.max_tier)
+    if tier not in profile.tiers:
+        return Refusal("no_usable_profile", {"kind": kind, "tier": tier, "skipped": [
+            f"{profile.alias}: unlimited profile serves {', '.join(profile.tiers)}, not {tier}"]})
+    choice = router.Choice(profile.alias, profile.qualified_model, tier,
+                           f"named with --profile {profile.alias}; unlimited profile, no subscription quota", is_unlimited=True)
+    return _placement_of(context, runtime, choice, {}, assignment.hint)
 
 
 def _candidates_for_runtime(runtime: Runtime, profiles: list, lead_profile: Optional[str]) -> tuple:
@@ -303,7 +362,7 @@ def _gated_answer(context: RunContext, decision_fields: dict, gate_reasons: list
 
 
 def _started_answer(context: RunContext, task: dict, decision: router.Route, runtime: Runtime,
-                    placement: _ProfilePlacement, role: str) -> dict:
+                    placement: _ProfilePlacement, role: str, allow_overlap: bool = False) -> dict:
     """Write the brief > build the call > keep the route reason on the task > answer with the call"""
     choice = placement.choice
     runtime_settings = _runtime_settings(context.effective, runtime)
@@ -314,7 +373,8 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     is_reply_task = reply_dispatch.is_reply_task(task)
     placement_facts = brief.WorkerPlacement(
         runtime=runtime.name, profile=choice.profile, model=choice.model, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME,
-        repo_root=repo_root, agent_id=agent_id, lead_agent_id=lead.agent_id if lead else None, hint=placement.hint)
+        repo_root=repo_root, agent_id=agent_id, lead_agent_id=lead.agent_id if lead else None, hint=placement.hint,
+        allow_overlap=allow_overlap)
     worker_brief = (reply_dispatch.reply_brief_for(context, task) if is_reply_task
                     else brief.build(task, context.effective, context.run_id, role, placement_facts,
                                       context.project_info.key))
@@ -325,13 +385,16 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     # Title starts with the assigned agent id, or role and task id when the worker reads its own
     title_prefix = agent_id or f"{role} {task['id']}"
     title = brief.one_line(f"{title_prefix}: {task['title']}")
-    call = runtime.spawn_call(BRIEF_POINTER_TEMPLATE.format(path=brief_path), placement.agent_name, runtime.model_name_for(placement.model_name, runtime_settings),
+    # An unlimited profile's model is the agent's own id: it goes to the call unchanged
+    model = placement.model_name if choice.is_unlimited else runtime.model_name_for(placement.model_name, runtime_settings)
+    call = runtime.spawn_call(BRIEF_POINTER_TEMPLATE.format(path=brief_path), placement.agent_name, model,
                               str(repo_root), env, title, runtime_settings, brief_path=str(brief_path),
                               provider=choice.model.partition(":")[0], effort=choice.effort or context.effective.get("workers.effort"))
     place = f"on {choice.profile} with {choice.model}" if choice.profile else f"with {choice.model} on the lead's account"
     route_reason = f"{decision.reason}; {runtime.name} {place} ({choice.reason})"
     recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy(),
-                                          placed={"worker_profile": choice.profile, "worker_model": choice.model})
+                                          placed={"worker_profile": choice.profile, "worker_model": choice.model},
+                                          allow_overlap=allow_overlap)
     if isinstance(recorded, Refusal):
         return refusal_answer(context, recorded)
     summary_key = "dispatch.started" if choice.profile else "dispatch.started_on_lead_account"
@@ -341,7 +404,7 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
             "route_reason": route_reason, "call": call, "brief_path": str(brief_path),
             "summary": context.texts.text(summary_key, task_id=task["id"], kind=task["kind"], runtime=runtime.name,
                                           profile=choice.profile, model=choice.model, brief_path=brief_path),
-            "next": reply_dispatch.recording_steps(task["id"], role, runtime, choice.model, agent_id) if is_reply_task
+            "next": reply_dispatch.recording_steps(task["id"], role, runtime, choice.model, agent_id, allow_overlap) if is_reply_task
             else _next_after_call(task["id"], agent_id, runtime)}
     _, forbid_problem = brief.forbidden_commands(context.effective)
     warnings = [context.texts.text("dispatch.forbid_ignored", problem=forbid_problem)] if forbid_problem else []
@@ -358,7 +421,8 @@ def _with_brief_size(context: RunContext, answer: dict, worker_brief: str, warni
     return answer
 
 
-def _handed_answer(context: RunContext, task: dict, decision: router.Route, open_worker: _OpenWorker, role: str) -> dict:
+def _handed_answer(context: RunContext, task: dict, decision: router.Route, open_worker: _OpenWorker, role: str,
+                   allow_overlap: bool = False) -> dict:
     """An idle open tab takes the task on its own account and model: brief > handoff call > route reason"""
     runtime = open_worker.runtime
     agent_id = _assigned_agent_id(runtime, role, task["id"])
@@ -366,14 +430,14 @@ def _handed_answer(context: RunContext, task: dict, decision: router.Route, open
     lead = roster.who(context.run, LEAD_ROLE_NAME)
     worker_brief = brief.build(task, context.effective, context.run_id, role, brief.WorkerPlacement(
         runtime=runtime.name, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME, repo_root=repo_root, agent_id=agent_id,
-        lead_agent_id=lead.agent_id if lead else None), context.project_info.key)
+        lead_agent_id=lead.agent_id if lead else None, allow_overlap=allow_overlap), context.project_info.key)
     brief_path = _write_brief(context, task["id"], worker_brief)
     title = brief.one_line(f"{agent_id or role + ' ' + task['id']}: {task['title']}")
     call = runtime.handoff_call(str(brief_path), open_worker.ref, title)
     worker_label = brief.one_line(f"{open_worker.title or open_worker.ref} ({open_worker.agent or 'agent'})")
     route_reason = f"{decision.reason}; {runtime.name} open tab {worker_label} on its own account"
     recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy(),
-                                          worker_ref=open_worker.ref)
+                                          worker_ref=open_worker.ref, allow_overlap=allow_overlap)
     if isinstance(recorded, Refusal):
         return refusal_answer(context, recorded)
     answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "task_id": task["id"],
@@ -423,10 +487,15 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     dispatch.add_argument("--runtime", help=f"runtime to use ({', '.join(runtimes.names())}); default: the first detected one that fits")
     dispatch.add_argument("--role", default=DEFAULT_WORKER_ROLE, help="role name of the worker (default: worker)")
     dispatch.add_argument("--session", help="give the task to this existing agent (its agent id), sending only what is new to it")
+    dispatch.add_argument("--allow-overlap", action="store_true",
+                          help="start even when files overlap a running task (the same as claim --allow-overlap; also with --session)")
     dispatch.add_argument("--long", dest="is_long", action="store_true",
                           help="the work runs long or must outlive a lead handoff (then it needs its own session)")
     dispatch.add_argument("--needs-other-account", action="store_true",
                           help="the current account has no room (then it needs its own session on another account)")
+    dispatch.add_argument("--profile", help="run the worker on this account (profile alias, e.g. codex:.codex); it must be inside the "
+                                            "run's allowed accounts and usage-guard must say go, else the dispatch is refused")
+    dispatch.add_argument("--model", help="model of the worker on --profile (e.g. gpt-5.5); default: the kind's tier model there")
     dispatch.add_argument("--successor-profile",
                           help="profile alias of the next lead; kept away from workers while reserve.lead is on")
     dispatch.set_defaults(handler=cmd_dispatch, lead_only=seat.always)

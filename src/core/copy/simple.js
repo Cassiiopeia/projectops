@@ -5,6 +5,10 @@ import { PATHS } from "../paths.js";
 import { exists, copyFileSync, copyDirSync, writeText } from "../fsutil.js";
 import { collectReferencedScripts } from "./script-references.js";
 
+// iOS Fastfile template: source (Flutter wizard) > generated copy under .github/scripts (read by expo_app.py)
+const FASTFILE_TEMPLATE_SOURCE = ".github/util/flutter/testflight-wizard/templates/Fastfile.ios.template";
+const FASTFILE_TEMPLATE_COPY = "ios_fastlane/Fastfile.ios.template";
+
 // .github/scripts/.gitignore: Python bytecode caches made when the scripts run
 const SCRIPTS_GITIGNORE = "__pycache__/\n*.pyc\n";
 
@@ -54,8 +58,13 @@ export function copyScripts(tempDir, targetRoot = ".") {
     "issue_assignment.cjs",
     // Reads the Play Store/TestFlight deploy mode from the code config (.github/config/store-deploy.json).
     "store_deploy_config.py",
+    // show, check and set for that config (called through store_deploy_config.py): what an automatic release does, what would override it.
+    "store_deploy_switchboard.py",
     // Prepares store release notes per language. Does nothing without store_locales in version.yml.
     "store_notes.py",
+    // Store review policy, decision rules and the submit queue (App Store version in review). Called by the iOS deploy
+    // workflows, the store-queue workflow and the Fastfile. Also copied into the pro-changelog-deploy skill (sync_extras.py).
+    "store_review.py",
     // Tester notes for Firebase App Distribution and TestFlight test builds Imports i18n/messages.py.
     "test_build_notes.py",
     // Restores Firebase config files from secrets in the Flutter build workflows (CI, Android, iOS).
@@ -78,6 +87,13 @@ export function copyScripts(tempDir, targetRoot = ".") {
       try { chmodSync(dst, 0o755); } catch { /* chmod is meaningless on Windows etc. */ }
       copied++;
     }
+  }
+  // Shared iOS Fastfile (wizard template = single source). React Native Expo repos have no .github/util/flutter,
+  // so expo_app.py reads this generated copy. Never edit the copy by hand.
+  const fastfileTemplate = join(tempDir, FASTFILE_TEMPLATE_SOURCE);
+  if (exists(fastfileTemplate)) {
+    copyFileSync(fastfileTemplate, join(targetRoot, PATHS.scriptsDir, FASTFILE_TEMPLATE_COPY));
+    copied++;
   }
   // Message catalog: scripts read it at runtime. Copying the whole folder instead of a list
   // lets a translator add a single json file without changing anything else.

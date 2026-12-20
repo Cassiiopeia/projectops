@@ -1,10 +1,10 @@
-# Image attachments (issue body · comments · PR body)
+# Image and video attachments (issue body · comments · PR body)
 
-> When to read: when putting screenshots or evidence images into an issue, comment or PR.
+> When to read: when putting screenshots, recordings or evidence images into an issue, comment or PR.
 
 Commands have the form `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py ...` (SKILL.md "Find the scripts").
 
-Attach screens to test results that used to be text only. GitHub's official attachment upload **needs a browser session, so it cannot be used with a PAT.** Instead, upload the images as assets to an evidence-only release (`qa-evidence`) and put those URLs in the markdown. Measured in practice: they render as `<img>` in both issue bodies and comments.
+Attach screens and recordings to test results that used to be text only. GitHub's official attachment upload **needs a browser session, so it cannot be used with a PAT.** Instead, upload the images as assets to an evidence-only release (`qa-evidence`) and put those URLs in the markdown. Measured in practice: they render as `<img>` in both issue bodies and comments.
 
 ```bash
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py upload-image {owner} {repo} {files...} --prefix issue585
@@ -28,12 +28,35 @@ If you upload only one image, its address is also in the top-level `url` (`--fie
 | Know this | Details |
 |---|---|
 | **Private repos** | Anonymous access is blocked, so images **do not render.** `private_warning` tells you in advance |
-| Formats that render | `.png` `.jpg` `.gif` `.webp` `.svg`; others (mp4 etc.) stay as links only |
+| Formats that render | `.png` `.jpg` `.gif` `.webp` `.svg`; a video goes up as mp4 + GIF preview (below) |
 | File names | Non-ASCII characters and spaces break in URLs, so names are converted to alphanumerics automatically and a timestamp makes them unique |
 | Undo | `delete-image {owner} {repo} {asset_id}`, for cleaning up uploads made for verification |
 
 ```bash
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py delete-image {owner} {repo} {asset_id}
 ```
+
+## Video (mp4, mov, webm, m4v)
+
+```bash
+PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py upload-image {owner} {repo} demo.mp4 --prefix issue585 [--max-seconds 60] [--max-height 720]
+```
+
+GitHub plays a video only from its own browser upload, which a PAT cannot use, so a release-asset mp4 stays a link. The command therefore uploads two assets and builds the markdown:
+
+```markdown
+[![demo preview](https://.../demo-preview.gif)](https://.../demo.mp4)
+[demo.mp4 (24s, 3.1 MB)](https://.../demo.mp4)
+```
+
+The GIF plays in the comment; a click on it or on the second line goes to the mp4 (the browser downloads it rather than playing it inline, since a release asset is served as an attachment). Needs `ffmpeg` and `ffprobe`: without them the command stops before any upload with `code: ffmpeg_missing`.
+
+| Limit | Value |
+|---|---|
+| mp4 length, height, size | 60 s (`--max-seconds`), 720 px (`--max-height`), 25 MB; a clip over any of them, or not h264 mp4, is re-encoded and cut. Still over 25 MB: `video_too_large` |
+| GIF preview | first 12 s, at most 5 MB (frame rate and size step down until it fits); the mp4 holds the whole clip |
+| Not a video | `unreadable_video` in `failed` |
+
+The answer has `videos[]` (`url`, `asset_id`, `duration_seconds`, `notes` that say what was cut or re-encoded, `preview.url`, `preview.asset_id`); delete both assets with `delete-image`. With one file the top-level `url` is the mp4. Look at the frames before uploading (`evidence-attach.md`): `mask` does not work on video.
 
 > Do not commit images to the repo. They stay in git history forever and make the repo heavy.

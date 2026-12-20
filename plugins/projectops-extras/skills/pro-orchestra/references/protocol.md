@@ -17,8 +17,10 @@ finds a run from any folder, since run ids are unique across projects. Every wri
 atomically, so several sessions can call the CLI at once. Never edit these files by hand; `status` shows the live state.
 
 Task statuses: `todo` > `claimed` > `running` > `reported` > `verified`; also `failed`, `interrupted`, `cancelled`.
-A task whose `depends_on` are not all `verified` cannot be claimed. `claim` refuses a task whose `--scope` overlaps a
-running one unless `--allow-overlap`. A task that only reads a fixed commit (a group member, or `--machine` without `--branch`) locks nothing.
+A task whose `depends_on` are not all `verified` cannot be claimed; a `review` or `ui-review` task needs them `reported` or `verified`. `claim` refuses a task whose `--scope` overlaps a
+running one unless `--allow-overlap` (`dispatch` takes it too, also with `--session`; the worker's claim then carries it). Never in the way:
+a task that only reads a fixed commit (a group member, or `--machine` without `--branch`), a `verify` task, a task of the same agent,
+and a task of an agent that registered another worktree (`agent register --worktree`) than the one holding the files.
 
 Workers on another machine and members of a group get another brief and answer with a JSON block: `machines.md`.
 
@@ -58,10 +60,10 @@ Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root
 1. First command, before anything else: ORCH claim <task> --run <run> --role <role> --agent-id "$PASEO_AGENT_ID" --session "${CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}" --runtime <runtime> --profile <profile> --model <model>
 2. At every step: ORCH heartbeat <task> (renews your lease).
 3. When done, write the summary (up to 10 lines) to a file and run: ORCH report <task> --summary-file <file> --path <result file>
-4. If you cannot finish, write the reason to a file and run: ORCH fail <task> --reason-file <file>
+4. If you cannot finish, write the reason to a file and run: ORCH fail <task> --reason-file <file> [Orca: after report or fail send Orca's worker_done once, with its task and dispatch ids]
 5. Your reply is up to 10 lines plus file paths; anything larger goes into a file, never into the reply.
 6. Touch only the task's scope: <scope>. Start no separate agent session; in-process sub-agents are fine.
-7. Devices (emulator, simulator, browser) only through pro-launch leases.
+7. Devices (emulator, simulator, browser) only through pro-launch. A real phone or simulator another task may use: first ORCH lock take device:<serial in lowercase> (lock_held: wait, never share), release it when done. On a phone: flutter build apk, then pro-launch app install (it refuses a store app); flutter run or adb install only after pro-launch device preflight --device <serial> --package <your build's own id> answers ok. Never overwrite, downgrade or uninstall an app installed from a store: give your build its own package id (flavor or applicationIdSuffix).
 8. Never run these commands: <forbid setting, or "none set by the project">.
 9. A job with several items or over about 10 minutes: save each item's result under checkpoints/<task>/ as you go, and resume from the last saved item if you are restarted.
 10. Messages go only to the lead, through ORCH send ... (kinds and reply rules as above).
@@ -98,7 +100,8 @@ starts in the recorded worktree.
 1. Inline or worker: small and short is `inline`; large is an in-process sub-agent; `--long` or `--needs-other-account` is a separate agent session.
 2. Gates before any dispatch (`gated`): free memory below `machine.min_free_mb` for the kind, reported tasks waiting for
    review (`review_backlog`), `max_workers` reached, the lead saving state or handing over.
-3. Profile: usage-guard rows filtered by `go` for the model > minus the lead reserve (when `reserve.lead` is on) > a
+3. Profile: a configured unlimited profile that serves the kind's tier comes first, without asking usage-guard
+   (`config.md` §Unlimited profiles). Otherwise usage-guard rows filtered by `go` for the model > minus the lead reserve (when `reserve.lead` is on) > a
    window that resets within `expiring_first_minutes` and still has `expiring_min_room_percent` of room first > cheapest
    tier that fits the kind > lowest pace.
 4. A sub-agent runs on the lead's account, so only its model is chosen.

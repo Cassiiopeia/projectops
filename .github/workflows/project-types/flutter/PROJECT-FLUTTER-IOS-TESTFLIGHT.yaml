@@ -44,6 +44,14 @@
 # SECRETS_XCCONFIG (optional): contents of ios/Flutter/Secrets.xcconfig
 #
 # ===================================================================
+# 🚦 Release gate (optional)
+# ===================================================================
+# Set metadata.template.options.release_gate.workflow in version.yml to a reusable workflow of this repo
+# (on: workflow_call). The installer writes it in at the `# @release-gate` line under jobs:, and a failed gate
+# stops the build and the upload. Emergency bypass: repository variable RELEASE_GATE_BYPASS_REASON
+# (the gate is skipped and the reason goes to the run summary). Without the key that line stays a comment.
+#
+# ===================================================================
 # 🛠️ Initial setup
 # ===================================================================
 #
@@ -68,12 +76,14 @@ on:
     branches: ["main"]
   workflow_dispatch:
     inputs:
+      # default = no choice made here: store-deploy.json, then repo variable IOS_DEPLOY_MODE, then store_only (an automatic release wakes this workflow with no inputs, and GitHub fills each input's default)
       deploy_mode:
-        description: "Deploy mode (store_only = up to TestFlight / store_prepare = ready to submit in App Store Connect / store_submit = submit for review automatically)"
+        description: "Deploy mode: default = store-deploy.json, then repo variable IOS_DEPLOY_MODE, then store_only / store_only = up to TestFlight / store_prepare = ready to submit in App Store Connect / store_submit = submit for review automatically"
         required: false
-        default: "store_only"
+        default: "default"
         type: choice
         options:
+          - default
           - store_only
           - store_prepare
           - store_submit
@@ -92,11 +102,25 @@ on:
         required: false
         default: ""
         type: string
+      # What to do with a version waiting for or in review, for this run only (#1644). default = release PR label > version.yml store.review_policy > auto
+      store_review:
+        description: "Version in review, this run only: default = release PR label, then version.yml store.review_policy, then auto / auto = replace a review that has not started, queue behind a started one / replace = cancel even an in-review version / queue = never cancel, submit when the review ends / hold = never cancel, TestFlight only"
+        required: false
+        default: "default"
+        type: choice
+        options:
+          - default
+          - auto
+          - replace
+          - queue
+          - hold
 
 permissions:
   # GITHUB_TOKEN only reads. Declaring it keeps this workflow from gaining more permissions than needed
   # even if the repo default later changes to write (#595).
   contents: read
+  # Read the labels of the merged release PR (per-release store review choice, #1644). Only the queue job below writes (contents: write)
+  pull-requests: read
 
 # ============================================
 # 🔧 Per-project settings (edit the values below)
@@ -125,11 +149,11 @@ env:
   # The expression below is the value when the file is missing; with the file, the Resolve store deploy config step overrides it.
   # Change repo variables in Settings → Secrets and variables → Actions → Variables.
   # Why a repo variable and not code: in an emergency, automatic submission must be switchable off at once without a deploy (set store_only).
-  # A value chosen in a manual run (workflow_dispatch) wins.
+  # A value chosen in a manual run (workflow_dispatch) wins; default means no choice.
   # ⚠️ push (automatic deploy) goes only as far as TestFlight (#816). Even if the value below is store_prepare/store_submit, push
   #    drops it to store_only. App Store review goes up via a manual run (deploy_mode) in Actions.
   #    To do it automatically on every push, set "ios": {"auto_submit_on_push": true} in .github/config/store-deploy.json.
-  DEPLOY_MODE: ${{ github.event.inputs.deploy_mode || vars.IOS_DEPLOY_MODE || 'store_only' }}
+  DEPLOY_MODE: ${{ (github.event.inputs.deploy_mode != 'default' && github.event.inputs.deploy_mode) || vars.IOS_DEPLOY_MODE || 'store_only' }}
 
   # ============================================
   # 📝 Release mode (#1125) — who releases after approval in store_submit
@@ -139,6 +163,16 @@ env:
   # Priority: manual run input store_release_mode > repo variable STORE_RELEASE_MODE > auto
   # The repo variable is shared with Android (PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml) — for opening both stores at the same moment.
   STORE_RELEASE_MODE: ${{ (github.event.inputs.store_release_mode != 'default' && github.event.inputs.store_release_mode) || vars.STORE_RELEASE_MODE || 'auto' }}
+
+  # ============================================
+  # 📝 Version in review (#1631, #1644) — what store_submit does when an older version is waiting for or in review
+  # ============================================
+  # Rules (.github/scripts/store_review.py): review not started > cancel it and submit the new version / review started or first release >
+  # leave it, TestFlight only, the build is queued and the store-queue workflow submits the newest one when the review ends.
+  # Policy: auto (default) | replace | queue | hold. Order: manual run input store_review > store-review label on the merged release PR
+  # (this release only) > version.yml store.review_policy > auto. Change the repo default with: projectops changelog-deploy store-review set <policy>
+  # STORE_REPLACE_IN_REVIEW is the old repo variable; only STORE_REPLACE_IN_REVIEW=false is still read (= hold).
+  STORE_REPLACE_IN_REVIEW: ${{ vars.STORE_REPLACE_IN_REVIEW || '' }}
 
   # ============================================
   # 📝 Override for the store 'What's New' text
@@ -155,6 +189,7 @@ env:
   STORE_WHATS_NEW_OVERRIDE: ""
 
 jobs:
+  # @release-gate
   prepare-build:
     name: Set up and prepare
     runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
@@ -362,6 +397,13 @@ jobs:
         working-directory: ${{ env.APP_ROOT }}
     timeout-minutes: 120
     needs: prepare-build
+
+    # Result of the App Store step for the queue bookkeeping job (store_review.py report)
+    outputs:
+      store_review_action: ${{ steps.store_review_report.outputs.store_review_action }}
+      store_review_version: ${{ steps.store_review_report.outputs.store_review_version }}
+      store_review_build: ${{ steps.store_review_report.outputs.store_review_build }}
+      store_review_payload: ${{ steps.store_review_report.outputs.store_review_payload }}
 
     steps:
       # Check out the commit pinned by the prep job (no pull)
@@ -582,6 +624,15 @@ jobs:
           INPUT_DEPLOY_MODE: ${{ github.event.inputs.deploy_mode }}
         run: python3 .github/scripts/store_deploy_config.py resolve --platform ios
 
+      # Policy for a version in review (#1644): run input > release PR label > version.yml store.review_policy > auto.
+      # Runs after the config step so the Android-style deploy mode lowering and this decision see the final DEPLOY_MODE.
+      - name: Resolve store review policy
+        working-directory: ${{ github.workspace }}
+        env:
+          INPUT_STORE_REVIEW: ${{ github.event.inputs.store_review }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/store_review.py resolve --platform ios
+
       # Record this run's release mode in the summary — so the run list alone shows what kind of release it was (#1125)
       - name: Summarize store release mode
         working-directory: ${{ github.workspace }}
@@ -643,6 +694,8 @@ jobs:
           export API_KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
           export RELEASE_NOTES="$RELEASE_NOTES"
           export APP_IDENTIFIER="$APP_IDENTIFIER_VALUE"
+          # The Fastfile writes what it did with the App Store step here (read by the report step below)
+          export STORE_REVIEW_RESULT_PATH="$RUNNER_TEMP/store-review-result.json"
           # Values set by the config file (GITHUB_ENV) arrive as shell env vars. No ${{ env }} expressions — do not rely on when they update.
           export DEPLOY_MODE="${DEPLOY_MODE}"
           # A manual run input wins for that run only. Values come via step env to prevent shell injection.
@@ -668,6 +721,13 @@ jobs:
           echo "🔧 DEPLOY_MODE: $DEPLOY_MODE / STORE_RELEASE_MODE: $STORE_RELEASE_MODE / APP_IDENTIFIER: $APP_IDENTIFIER"
           # The script below calls `bundle exec fastlane deploy` from ios/ (called again on every retry).
           python3 "$GITHUB_WORKSPACE/.github/scripts/ios_release.py" archive-upload --phase upload
+
+      # Which store review rule did what (#1644): one line in the run summary + outputs for the queue bookkeeping job
+      - name: Report store review result
+        id: store_review_report
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: python3 .github/scripts/store_review.py report --result-file "$RUNNER_TEMP/store-review-result.json"
 
       - name: Notify TestFlight Upload Success
         if: success()
@@ -698,3 +758,36 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::error::$REASON"
           fi
+
+  # ============================================
+  # Store review queue bookkeeping (#1644) — the only job that writes to the repo (git tags)
+  # ============================================
+  # action queue  : record this build (tag store-queue/ios/<version>/<build> on the built commit; the tag message holds the store texts)
+  # action submit : a newer version went to review, so older queued builds are obsolete > delete their tags
+  # The scheduled store-queue workflow submits the newest queued build when the review ends.
+  record-store-review-queue:
+    name: Store review queue
+    runs-on: ubuntu-latest
+    needs: [prepare-build, build-upload-ios]
+    if: ${{ always() && (needs.build-upload-ios.outputs.store_review_action == 'queue' || needs.build-upload-ios.outputs.store_review_action == 'submit') }}
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout scripts
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare-build.outputs.commit_sha }}
+          sparse-checkout: .github/scripts
+
+      - name: Update the queue
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STORE_QUEUE_PAYLOAD: ${{ needs.build-upload-ios.outputs.store_review_payload }}
+          ACTION: ${{ needs.build-upload-ios.outputs.store_review_action }}
+          VERSION: ${{ needs.build-upload-ios.outputs.store_review_version }}
+          BUILD: ${{ needs.build-upload-ios.outputs.store_review_build }}
+          COMMIT_SHA: ${{ needs.prepare-build.outputs.commit_sha }}
+        run: |
+          python3 .github/scripts/store_review.py queue-record --platform ios --action "$ACTION" \
+            --version "$VERSION" --build "$BUILD" --sha "$COMMIT_SHA"

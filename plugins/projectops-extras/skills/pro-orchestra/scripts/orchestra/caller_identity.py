@@ -5,10 +5,12 @@ from __future__ import annotations
 
 from typing import Optional
 
-from . import runtimes
+from . import device_lock_bridge, runtimes
 
 # Environment variable of the Claude Code session id (the worker brief and help texts use the same name)
 SESSION_ID_ENV = runtimes.SESSION_ID_ENV
+# pro-launch's own session variable (a session may set it by hand)
+LAUNCH_SESSION_ENV = "LAUNCH_SESSION"
 
 
 def environment_agent_id() -> Optional[str]:
@@ -23,6 +25,11 @@ def environment_runtime_agent_id() -> Optional[str]:
 
 def environment_session_id() -> Optional[str]:
     return runtimes.caller_session_id()
+
+
+def environment_ids() -> list:
+    """Every id the environment gives the caller (recorded on a lock, so pro-launch tells the holder's own session)"""
+    return device_lock_bridge.caller_ids((LAUNCH_SESSION_ENV, *runtimes.caller_id_env_names()))
 
 
 def environment_runtime() -> Optional[str]:

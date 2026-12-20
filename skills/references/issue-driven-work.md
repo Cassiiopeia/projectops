@@ -41,7 +41,7 @@ Repeat the lines there as checkboxes: the newest result comment that does so dec
 | Kind | At the start | Proof at the end |
 |---|---|---|
 | Bug | steps, expected and real result, log with time and version | the same steps before and after |
-| Screen or motion | picture of today, mockup | before and after pictures; a GIF when it moves |
+| Screen or motion | picture of today, mockup | before and after pictures; a GIF or mp4 when it moves (`upload-image` takes mp4) |
 | Server, API, CLI | request or command and today's answer | new output, test result, live log after a deploy |
 | Speed, memory | numbers, device, how measured | the same measurement before and after |
 | Release | what goes out | the public version seen from outside, the run link |
@@ -50,7 +50,7 @@ Repeat the lines there as checkboxes: the newest result comment that does so dec
 
 ## The check
 
-`pro-github finish-issue --outcome done` (and `issue-proof`, read-only) reads the comments, never the body. It prints each line with the comments that hold its proof. `version.yml` `metadata.template.options.evidence.level`: `warn` (default) warns and closes, `block` refuses with `evidence_missing`, `off` skips. A line that names no proof counts only when a result comment ticks it. Proof is matched by kind, not by meaning: a person still judges whether the picture shows that line. Without the section any evidence counts, as before. When nothing can be shown, say so in one line: `Evidence: none — <reason>`.
+`pro-github finish-issue --outcome done` (and `issue-proof`, read-only) reads the comments, never the body. It prints each line with the comments that hold its proof. `version.yml` `metadata.template.options.evidence.level`: `warn` (default) warns and closes, `block` refuses with `evidence_missing`, `off` skips. A line that names no proof counts only when a result comment ticks it. Proof is matched by kind, not by meaning: a person still judges whether the picture shows that line. Without the section any evidence counts, as before. When nothing can be shown, say so in one line: `Evidence: none — <reason>`. A UI issue with no picture, GIF or video gets a `visual_evidence_recommended` warning (and `orchestra verify` the same); it is never refused for it (`evidence-attach.md`).
 
 ## How skills split the work
 

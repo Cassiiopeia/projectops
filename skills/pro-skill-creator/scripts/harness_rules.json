@@ -9,7 +9,7 @@
   "forced_pattern": "(?i)never skip|repeat until|double-check|re-read (the|what) you (just )?wrote|verify with a sub-?agent|mandatory (check|verification|review)",
   "allowed": [
     {
-      "pattern": "❗\\[Bug\\]|❗\\[버그\\]",
+      "pattern": "❗\\[[^]]+\\]",
       "why": "issue title tag convention"
     },
     {

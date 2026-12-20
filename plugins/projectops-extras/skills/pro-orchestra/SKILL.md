@@ -12,7 +12,7 @@ Heavy or long work that would bloat one agent's context: split it across a lead 
 ## Rules that always apply
 
 - **Never answer a permission or folder-trust prompt for the user** (Claude started for the first time in a folder, an Orca tab, a terminal): tell them and wait.
-- **Never wait in the foreground.** CI, builds, test suites, deploys, sleeps and polling never run inside your turn: `wait --for "<command>"` returns at once and wakes the lead when the job ends. Before the first one read `references/waiting.md`.
+- **Never wait in the foreground.** CI, builds, test suites, deploys, sleeps and polling never run inside your turn: `wait --for "<command>"` returns at once and wakes the lead when the job ends (`wait --worker tN` for one worker). Before the first one read `references/waiting.md`. In omp (also under Orca), close your own todo items before you end your turn to wait: open ones bring back incomplete-todo reminders.
 - **Workers start without permission prompts by default** (`workers.permissions=bypass`): do not ask before the `dispatch` call. Only the worker's prompt limits such a worker, which is an instruction, not enforcement: keep work that must not go wrong in the lead, or set `runtime-default` (`references/runtimes.md`).
 - Never run heavy commands (builds, test suites, E2E, large searches, device runs) or read large outputs as the lead: dispatch them. Workers return up to 10 lines plus file paths.
 - Never reply to a report: act on it (verify, fail, next order). Never send "got it".
@@ -29,8 +29,8 @@ Heavy or long work that would bloat one agent's context: split it across a lead 
 
 ## Lead procedure
 
-1. **Setup (once per machine and project).** `setup` detects runtimes and usage-guard profiles and returns only the open questions, each with a recommended answer. Ask them one at a time, then `setup --answer id=value ... --apply --yes`. With a yes for the team, `setup --project --yes` writes the recommended lead policy to `version.yml`.
-2. **Start the run.** Follow `pro-usage-guard` "Orchestrator procedure" step 0 once. Then `init --goal "<goal>" --session "${CODEX_SESSION_ID:-${PI_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}" --profile <alias>` (`--transcript <file>` when known; the agent id defaults to `$PASEO_AGENT_ID` or `$ORCA_TERMINAL_HANDLE`). You become the first lead; without `--session` the lineage hook cannot see you.
+1. **Setup (once per machine and project).** `setup` detects runtimes, usage-guard profiles and omp or pi custom models, and returns only the open questions, each with a recommended answer. Ask them one at a time, then `setup --answer id=value ... --apply --yes`. With a yes for the team, `setup --project --yes` writes the recommended lead policy to `version.yml`. A model with no subscription quota (self-hosted, company gateway) becomes an unlimited profile that takes its tiers' work first (`references/config.md`).
+2. **Start the run.** Follow `pro-usage-guard` "Orchestrator procedure" step 0 once. Then `init --goal "<goal>" --session "${CODEX_SESSION_ID:-${PI_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}" --profile <alias>` (`--transcript <file>` when known; the agent id defaults to `$PASEO_AGENT_ID` or `$ORCA_TERMINAL_HANDLE`; `--repo <path>` when you run from another folder than the repository, such as an Orca bot folder). You become the first lead; without `--session` the lineage hook cannot see you.
 3. **Design and plan** with `superpowers:brainstorming` and `superpowers:writing-plans`; get the user's approval first. When the user names the accounts, pass `--accounts <alias,...>` (or `accounts --set`, which also takes a saved machine name): a hard limit for dispatch, take-over, successors and claim. With none left they stop with `accounts_exhausted`: ask the user, never work around it.
 4. **Put the plan in the ledger.** One `add --title ... --kind <kind> --scope <path> [--depends-on tN]` per step. Kinds and tiers: `references/config.md`.
    `add ... --flow deploy-first|hackathon --issue N` adds the follow-up steps (merge, release, test build, E2E, proof); steps with a command in `flow_commands` run by themselves and wake you only on failure or when a worker is needed: `references/flows.md`.
@@ -43,7 +43,7 @@ Heavy or long work that would bloat one agent's context: split it across a lead 
 6. **Merge** verified implementation tasks through one `ops` task that merges in `depends_on` order, one at a time (`references/protocol.md` §Merging). Independent follow-ups (deploy, report, E2E on the deployed build) are parallel tasks.
 7. **Finish.** `close` (refuses while tasks are claimed or running; `--force` leaves them as they are). Then write the knowledge note with `pro-brain` and clean finished worktrees with `pro-disk-cleanup` (closed issues only); `close` lists both.
 
-**Review.** A small green task (diff under `review.light_max_lines`, default 150, tests passing, no config, security, data-migration or workflow files): check it yourself and `verify`. Anything bigger or riskier: `add --kind review` and dispatch it on another model or provider than the implementer. A weak result goes back: `return tN --points-file F`, at most `review.max_rounds` times. Reported files: open them, then `verify tN --seen '<what you saw>'`.
+**Review.** A small green task (diff under `review.light_max_lines`, default 150, tests passing, no config, security, data-migration or workflow files): check it yourself and `verify`. Anything bigger or riskier: `add --kind review --depends-on tN` and dispatch it on another model or provider than the implementer; it can start once tN is reported, so verify tN after the review. A weak result goes back (also a verified task, until work that builds on it has started): `return tN --points-file F`, at most `review.max_rounds` times. Reported files: open them, then `verify tN --seen '<what you saw>'`.
 
 **Failures.** `fail` returns `retry_same` (1st), `retry_other_model` (2nd: edit the model in the returned `call.input` to another of the same tier or the next tier up that `pro-usage-guard pick` allows) or `stop_and_ask` (3rd: `decide add --task tN` with the failure summaries).
 
@@ -53,7 +53,7 @@ Any session becomes the lead with `lead take` (`--force` when the old lead is go
 
 ## Several runs and shared things
 
-`init` refuses a second open run for a project (`run_already_open`) unless `--new`. Every command takes `--run <name>`; without it, the run that knows your session, else the project's only open run; otherwise `ambiguous_run` and nothing is done. `find` lists every open run and the way back. Something that exists once on the computer (phone, signed-in browser, one repository's release, a heavy build): `lock take <name>` before, `lock release <name>` after; `lock_held` names who has it: wait.
+`init` refuses a second open run for a project (`run_already_open`) unless `--new`. Every command on a run takes `--run <name>` (`lock list` accepts it too; `find`, `machine`, `style`, `gc` and `keep` cover the whole computer and take none); without it, the run that knows your session, else the project's only open run; otherwise `ambiguous_run` and nothing is done. `find` lists every open run and the way back. Something that exists once on the computer (phone, signed-in browser, one repository's release, a heavy build): `lock take <name>` before, `lock release <name>` after; `lock_held` names who has it: wait. A real device is `device:<serial>` (names are lowercased); pro-launch refuses it with `device_busy` while another session holds the lock.
 
 ## Read on demand
 

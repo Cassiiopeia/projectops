@@ -44,6 +44,9 @@ _IMAGE_PATTERNS = (
     re.compile(r"https?://\S+\.(?:png|jpe?g|gif|webp)(?:\?\S*)?(?=[\s)>\]]|$)", re.IGNORECASE),
 )
 
+# Link to a recording (uploaded evidence release asset, issue attachment or any .mp4 / .mov / .webm / .m4v URL)
+_VIDEO_PATTERN = re.compile(r"https?://\S+\.(?:mp4|mov|webm|m4v)\b", re.IGNORECASE)
+
 # GitHub Actions run or job URL
 _RUN_LINK_PATTERN = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/actions/runs/\d+", re.IGNORECASE)
 
@@ -73,6 +76,10 @@ _NO_EVIDENCE_PATTERNS = (
 
 def has_image(body: str) -> bool:
     return any(pattern.search(body) for pattern in _IMAGE_PATTERNS)
+
+
+def has_video(body: str) -> bool:
+    return bool(_VIDEO_PATTERN.search(body))
 
 
 def has_run_link(body: str) -> bool:
@@ -128,6 +135,7 @@ def has_no_evidence_reason(body: str) -> bool:
 # ── Registry (order = report order) ────────────────────────────────────────
 EVIDENCE_KINDS: dict[str, EvidenceKind] = {kind.name: kind for kind in (
     EvidenceKind("image", "screenshot, recording or other image (markdown, <img>, uploaded asset URL)", has_image),
+    EvidenceKind("video", "link to a recording (.mp4, .mov, .webm), usually next to its GIF preview", has_video),
     EvidenceKind("run_link", "GitHub Actions run or job link", has_run_link),
     EvidenceKind("log_excerpt", f"fenced block of {LOG_EXCERPT_MINIMUM_LINES}+ lines under an evidence heading or after a line naming a log",
                  has_log_excerpt),

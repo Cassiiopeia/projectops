@@ -42,6 +42,17 @@ SAFETY_TEXT = ("No permission prompt may stop you, so hold these yourself: no fo
                "message, release or buy nothing the order does not ask for; never close a browser or process you did not "
                "start; when unsure, report and stop.")
 SAFETY_LINE = f"13. {SAFETY_TEXT}"
+
+
+def device_rule_text(command_flags: str) -> str:
+    """Devices: pro-launch only, a real phone or simulator by lock first (the lock name = pro-launch's device key), a store app never overwritten
+    command_flags: the --run/--agent-id flags the lock command needs ('' when the worker's environment tells them)
+    """
+    return ("Devices (emulator, simulator, browser) only through pro-launch. A real phone or simulator another task may use: first "
+            f"ORCH lock take device:<serial in lowercase>{command_flags} (lock_held: wait, never share), release it when done. "
+            "On a phone: flutter build apk, then pro-launch app install (it refuses a store app); flutter run or adb install only after "
+            "pro-launch device preflight --device <serial> --package <your build's own id> answers ok. Never overwrite, downgrade or "
+            "uninstall an app installed from a store: give your build its own package id (flavor or applicationIdSuffix).")
 # Blocked by a dialog: the same order as skills/references/common-rules.md
 DIALOG_LINE = ("14. An OS dialog, permission prompt or app setting in your way: try pro-desktop-control yourself first, say what "
                "failed, only then ask, and only for a password, biometrics or a missing Accessibility grant.")
@@ -66,6 +77,7 @@ class WorkerPlacement:
     agent_id: Optional[str] = None
     lead_agent_id: Optional[str] = None
     hint: Optional[str] = None  # the assign entry's note for this tool or model
+    allow_overlap: bool = False  # the lead allowed sharing files with a running task: the worker's claim says so
 
 
 def cli_command() -> str:
@@ -145,11 +157,11 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         f"{later_agent} --summary-file <file> --path <result file> (one --path per file). "
         "Inline --summary text must be in single quotes: backticks and $ inside double quotes run commands.",
         f"4. If you cannot finish, write the reason to a file and run: ORCH fail {task_word}{later_run}"
-        f"{later_agent} --reason-file <file> (--reason follows the same quoting rule).",
+        f"{later_agent} --reason-file <file> (--reason follows the same quoting rule).{_report_bridge(placement)}",
         f"5. Your reply is up to {effective.style.report_max_lines} lines plus file paths; anything larger goes into a file, never into the reply.{_files_note(placement)}",
         f"6. Touch only the task's scope: {', '.join(one_line(entry) for entry in task['scope'])}. "
         "Start no separate agent session; in-process sub-agents are fine.",
-        "7. Devices (emulator, simulator, browser) only through pro-launch leases.",
+        f"7. {device_rule_text(f'{later_run}{later_agent}')}",
         f"8. Never run these commands: {forbidden_text}.",
         f"9. A job with several items or over about 10 minutes: save each item's result under {checkpoint_place} "
         "as you go, and resume from the last saved item if you are restarted.",
@@ -162,6 +174,13 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         SAFETY_LINE,
         DIALOG_LINE,
     ]
+
+
+def _report_bridge(placement: WorkerPlacement) -> str:
+    """What the worker's runtime needs after report or fail to wake the lead ('' when the report alone does)"""
+    runtime = runtimes.get(placement.runtime) if placement.runtime else None
+    bridge = runtime.report_bridge() if runtime else None
+    return f" {bridge}" if bridge else ""
 
 
 def _files_note(placement: WorkerPlacement) -> str:
@@ -208,6 +227,8 @@ def _own_agent_id_reference(placement: WorkerPlacement) -> str:
 def _placement_flags(placement: WorkerPlacement) -> str:
     flags = [f"--{name} {quoted(value)}" for name, value in (("runtime", placement.runtime), ("profile", placement.profile),
                                                      ("model", placement.model)) if value]
+    if placement.allow_overlap:
+        flags.append("--allow-overlap")
     return "".join(f" {flag}" for flag in flags)
 
 

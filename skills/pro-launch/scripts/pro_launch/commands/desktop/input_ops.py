@@ -75,6 +75,13 @@ def named_action_refusal(node: dict, name: str, is_confirmed: bool) -> dict | No
 # input_detected value from user-intervention detection → message to the person
 TAKEOVER_WORDS = {"mouse": "moved the mouse", "keyboard": "typed on the keyboard",
                   "keyboard_or_mouse": "used the keyboard or mouse"}
+# Shown with every user_interrupted: how to go on when the user says to work while they keep using the computer
+IGNORE_INPUT_HINT = ("If the user says to go on even while input keeps arriving, run "
+                     "`desktop session resume --ignore-user-input`: this session then stops pausing on user input")
+# Continuous-input probe: samples of the OS idle clock taken this far apart; every one under the limit means input never paused
+CONTINUOUS_PROBE_SAMPLES = 5
+CONTINUOUS_PROBE_INTERVAL_SECONDS = 0.12
+CONTINUOUS_IDLE_LIMIT_SECONDS = 0.5
 
 
 def interrupted(input_detected: str, did_not: str, **extra) -> dict:
@@ -84,7 +91,39 @@ def interrupted(input_detected: str, did_not: str, **extra) -> dict:
     return {"ok": False, "code": "user_interrupted", "input_detected": input_detected, **extra,
             "error": f"The user {words}, so I did not {did_not}",
             "ask_user": f"You {words} while I was working. May I continue?",
-            "next": "desktop session resume  # only after the user agrees"}
+            "next": "desktop session resume  # only after the user agrees", "hint": IGNORE_INPUT_HINT}
+
+
+def continuous_input_interrupted(idle_samples: list[float]) -> dict:
+    """Input that never pauses while the cursor stays still: usually a device (a gamepad, a stuck key), not a person."""
+    desktop_state.touch_session(paused=True, paused_by="continuous")
+    return {"ok": False, "code": "user_interrupted", "input_detected": "continuous",
+            "idle_samples": [round(x, 2) for x in idle_samples],
+            "error": "Input keeps arriving without a pause while the mouse cursor does not move, so I did not continue. "
+                     "This is usually a connected device (a gamepad or controller, a stuck key), not a person",
+            "ask_user": "Something keeps sending input without a pause (a gamepad or a stuck key, for example) "
+                        "while the mouse is not moving. May I continue anyway while it keeps sending input?",
+            "next": "desktop session resume --ignore-user-input  # only after the user agrees",
+            "hint": "Unplugging the device that keeps sending input also clears it"}
+
+
+def is_continuous_input(be) -> tuple[bool, list[float]]:
+    """(input never paused during the probe and the cursor stayed put, idle samples).
+
+    A person typing pauses between keys; a drifting gamepad resets the OS idle clock about every 0.1 s.
+    """
+    cursor_before = be.cursor()
+    samples: list[float] = []
+    for index in range(CONTINUOUS_PROBE_SAMPLES):
+        if index:
+            time.sleep(CONTINUOUS_PROBE_INTERVAL_SECONDS)
+        idle, is_available = user_input_check(be)
+        if not is_available:
+            return False, samples
+        samples.append(idle)
+    cursor_after = be.cursor()
+    is_still = cursor_before is not None and not desktop_input.cursor_moved_by_user(list(cursor_before), cursor_after)
+    return is_still and all(x < CONTINUOUS_IDLE_LIMIT_SECONDS for x in samples), samples
 
 
 def user_input_check(be) -> tuple[float | None, bool]:
@@ -107,14 +146,20 @@ def is_reply_to_agent(be) -> bool:
 def keyboard_takeover_refusal(be, session: dict) -> dict | None:
     """If the user pressed a key after our last input (last_used), pause the session (#985).
 
-    None if undetectable (fail open). Answers typed into the agent terminal (approval "yes" etc.) are let through.
+    None if undetectable (fail open), or when the user let this session ignore their input (`--ignore-user-input`).
+    Answers typed into the agent terminal (approval "yes" etc.) are let through.
     """
+    if session.get("ignore_user_input"):
+        return None
     idle, is_available = user_input_check(be)
     if not is_available:
         return None
     baseline = session.get("last_used") or session.get("started_at")
     if not desktop_input.user_input_after(baseline, idle, time.time()) or is_reply_to_agent(be):
         return None
+    is_continuous, samples = is_continuous_input(be)
+    if is_continuous:
+        return continuous_input_interrupted(samples)
     return interrupted(be.user_input_kind or "keyboard_or_mouse", "continue",
                        idle_seconds=round(idle, 2))
 
@@ -122,7 +167,7 @@ def keyboard_takeover_refusal(be, session: dict) -> dict | None:
 def guarded_mouse_click(be, x: int, y: int, is_double: bool = False) -> tuple[bool, str, dict | None]:
     """If the user is using the mouse, do not press; pause the session. (success, reason, failure result)"""
     session = desktop_state.my_session() or {}
-    if desktop_input.cursor_moved_by_user(session.get("last_cursor"), be.cursor()):
+    if not session.get("ignore_user_input") and desktop_input.cursor_moved_by_user(session.get("last_cursor"), be.cursor()):
         return False, "user moved the mouse", interrupted("mouse", "click")
     ok, detail = be.mouse_click(x, y, is_double=is_double)
     desktop_state.touch_session(last_cursor=[x, y])

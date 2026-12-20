@@ -20,6 +20,8 @@ SETTINGS_KEY_PREFIX = "runtimes"
 # Codex and omp set these in their shells: the same id their hooks receive as the session id
 CODEX_SESSION_ID_ENV = "CODEX_SESSION_ID"
 PI_SESSION_ID_ENV = "PI_SESSION_ID"
+# Codex sets this thread id in some shells without CODEX_SESSION_ID: it only tells the caller apart (device locks), it never binds a session
+CODEX_THREAD_ID_ENV = "CODEX_THREAD_ID"
 # 다른 셸에서 상속된 세션 ID로 무관한 프로세스를 종료하지 않도록 기존 두 변수만 허용한다.
 PROCESS_ID_ENVS = (paseo.AGENT_ID_ENV, CODEX_SESSION_ID_ENV)
 # Session id variables of the agent tools a worker can be, first set wins (a tool's shell may inherit another's variable)
@@ -109,6 +111,11 @@ def session_id_reference() -> str:
     for name in reversed(SESSION_ID_ENVS[:-1]):
         reference = f"${{{name}:-{reference}}}"
     return f'"{reference}"'
+
+
+def caller_id_env_names() -> tuple:
+    """Every environment variable that can hold the caller's id: agent id variables of the runtimes, session id variables"""
+    return (*agent_id_env_names(), *SESSION_ID_ENVS, CODEX_THREAD_ID_ENV)
 
 
 def session_id_env_text() -> str:

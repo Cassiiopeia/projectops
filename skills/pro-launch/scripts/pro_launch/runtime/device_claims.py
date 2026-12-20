@@ -12,7 +12,7 @@ import uuid
 
 from common import config as common_config
 
-from pro_launch.runtime import agent_hosts, device_ledger
+from pro_launch.runtime import agent_hosts, device_ledger, orchestra_device_lock
 from pro_launch.runtime.session_identity import ANONYMOUS_SESSION, session_identity
 
 # Ownership counts as released after this much idle time since last use (30 min, overridden by launch.devices.lease_idle_minutes)
@@ -177,12 +177,18 @@ def owner_warning_fields(dev_id: str | None) -> dict:
     return {"device_owned_by_other": warning} if warning else {}
 
 
+def check_orchestra_lock(dev_id: str | None) -> dict | None:
+    """Warning dict (device_busy) when another session holds the device through an orchestra lock, else None"""
+    return orchestra_device_lock.check_device_lock(dev_id, resolve_instance_key(dev_id) if dev_id else None)
+
+
 def _new_lease(instance: str, project_root: str | None, purpose: str | None, is_booted_by_lease: bool,
                is_auto_claimed: bool, backend: str | None, now: float) -> dict:
+    # idle_limit_seconds: the limit in force when written, so the orchestra side counts the same minutes (launch.devices.lease_idle_minutes)
     return {"lease_id": uuid.uuid4().hex[:12], "session": session_identity(), "host": current_host(),
             "project_root": project_root, "purpose": purpose, "instance": instance, "backend": backend,
-            "acquired_at": now, "last_used": now, "is_booted_by_lease": is_booted_by_lease,
-            "is_auto_claimed": is_auto_claimed}
+            "acquired_at": now, "last_used": now, "idle_limit_seconds": lease_idle_seconds(),
+            "is_booted_by_lease": is_booted_by_lease, "is_auto_claimed": is_auto_claimed}
 
 
 def claim_device(dev_id: str, project_root: str | None, is_auto_claimed: bool = False,
@@ -192,6 +198,7 @@ def claim_device(dev_id: str, project_root: str | None, is_auto_claimed: bool = 
 
     Settings records of a taken-over lease carry over to this session — so values to restore are not lost.
     is_free_required: recheck live leases of others inside the lock; if any, do not take it and return None (concurrent acquire race).
+    Also None when another session's orchestra lock holds the device (checked under the lock shared with `lock take`).
     Otherwise the caller first decides via check_device_owner whether taking over another's live ownership is allowed.
     """
     now = time.time()
@@ -217,6 +224,7 @@ def claim_device(dev_id: str, project_root: str | None, is_auto_claimed: bool = 
             entry["leases"].append(own)
         else:
             own["last_used"] = now
+            own["idle_limit_seconds"] = lease_idle_seconds()
             own["backend"] = backend or own.get("backend")
             own["project_root"] = project_root or own.get("project_root")
             own["purpose"] = purpose or own.get("purpose")
@@ -225,17 +233,24 @@ def claim_device(dev_id: str, project_root: str | None, is_auto_claimed: bool = 
             own["is_auto_claimed"] = bool(own.get("is_auto_claimed")) and is_auto_claimed
         return {"owner": lease_view(key, own, entry, now, probe), "previous_owner": previous_view, "lease": dict(own)}
 
-    return device_ledger.update_ledger(mutate)
+    # Orchestra lock check and lease write in one step under the shared lock (lock take checks leases under it too)
+    with orchestra_device_lock.bridge_lock():
+        if check_orchestra_lock(dev_id):
+            return None   # a lock of another session exists: no lease is written
+        return device_ledger.update_ledger(mutate)
 
 
-def touch_device(dev_id: str | None, project_root: str | None) -> None:
-    """Update last use of the touched device. If ownerless or released, this session takes it automatically. Others' live ownership is untouched."""
+def touch_device(dev_id: str | None, project_root: str | None) -> bool:
+    """Update last use of the touched device. If ownerless or released, this session takes it automatically. Others' live ownership is untouched.
+
+    False when no lease was written: a lock of another session blocks it, or the record could not be written (the caller checks the lock again).
+    """
     if not _is_recordable(dev_id) or check_device_owner(dev_id):
-        return
+        return True
     try:
-        claim_device(dev_id, project_root, is_auto_claimed=True)
+        return claim_device(dev_id, project_root, is_auto_claimed=True) is not None
     except (OSError, device_ledger.LedgerBusyError):
-        pass   # a record failure does not change the action result
+        return False
 
 
 def release_device(dev_id: str, lease_id: str | None = None) -> dict | None:

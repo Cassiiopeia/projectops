@@ -128,6 +128,7 @@ The projectops Flutter CI/CD system combines **wizard tools** with **GitHub Acti
 |-----------|------|--------|
 | `PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml` | iOS TestFlight deployment | main push |
 | `PROJECT-FLUTTER-IOS-ASC-STATUS.yaml` | Looks up App Store Connect version status and the latest build number (read-only, Linux runner) | Manual run |
+| `PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml` | Submits the newest queued iOS build for App Store review once the earlier review ends (see "Version in review" below) | Every hour, manual |
 | `PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml` | Android Play Store internal testing deployment | main push |
 | `PROJECT-FLUTTER-ANDROID-FIREBASE-CICD.yaml` | Firebase App Distribution deployment | main push |
 | `PROJECT-FLUTTER-ANDROID-SELFHOSTED-CICD.yaml` | APK deployment to your own server (SMB) | main push |
@@ -154,6 +155,14 @@ The projectops Flutter CI/CD system combines **wizard tools** with **GitHub Acti
 > **Promote to production and submit to App Store review by running the workflow manually (`deploy_mode`).**
 > To submit on every push anyway, set `"android": {"auto_submit_on_push": true}` (or `"ios"`) in `store-deploy.json`.
 >
+> **`deploy_mode` is `default` unless a person picks a mode.** A release made with the default token wakes the deploy workflow with no inputs,
+> and GitHub fills every input with its default. `default` means "no choice here", so `store-deploy.json`, then the repository variable, then `store_only` decide.
+> The same rule applies to an automatic release as to a push: a review stage runs only with `auto_submit_on_push: true` or a mode picked in a manual run.
+>
+> **See and change the switches:** `python3 .github/scripts/store_deploy_config.py show` prints what an automatic release will do per platform and which layer each value came from.
+> `check` simulates the automatic path and exits 1 when a workflow input default would override the file; `set ios deploy_mode store_submit` prints the change and writes it with `--apply`.
+> `"whats_new": {"fixed": true}` pins one store "What's New" text for every language (`text`, default `Improved features and fixed bugs.`); TestFlight and tester notes keep the detailed changelog.
+>
 > **The default is `store_only`**, in the workflow and inside the Fastfile alike. Previously only the
 > Android Fastfile defaulted to `store_submit`, so calling the lane directly without going through the
 > workflow put the build into production review (fixed in #618).
@@ -178,6 +187,40 @@ The default keeps today's behaviour (`auto`). Use it for the occasional manual r
 > **Android limit:** the Play API release states are only `draft`, `inProgress`, `halted` and `completed`, so it **cannot send a release for review and hold it.**
 > `manual` therefore leaves a draft, and review starts when you press "Start rollout" in the console. To get review done first and go live at a chosen moment,
 > turn on **Managed publishing** in Play Console and use `auto`; approved changes then wait until you press "Publish".
+
+### Version in review (`store.review_policy`)
+
+iOS, `store_submit` and `store_prepare` (#1631, #1644). When a new version is released while **an earlier version is waiting for or in review**, the rules below pick what happens. The owner's rule is "the latest version wins".
+React Native Expo works the same way. The rules live in one place, `.github/scripts/store_review.py`; the Fastfile only follows its answer.
+
+| Situation | Default (`auto`) |
+|---|---|
+| Earlier version **not yet in review** (`WAITING_FOR_REVIEW`) | Cancel that submission and submit the new version (the #1631 behavior) |
+| Earlier version **in review** (`IN_REVIEW`) | Leave it alone. The new build goes to TestFlight only and is **queued** |
+| App **never on sale** (first release) | Queue it as above, even when the review has not started |
+| Queue processing | A scheduled workflow (`PROJECT-*-IOS-STORE-QUEUE`, hourly) reads App Store Connect and, when the lock clears, submits **only the newest queued build**. Older ones are skipped and cleared |
+
+- **Higher versions only.** An equal or lower version never cancels a review, so a late run of an older build cannot knock out a newer review.
+- **`store_prepare` (a person submits)** neither cancels nor queues; a review in progress stays as it is.
+- If the review state cannot be read, nothing is touched and the build is queued. If the cancel fails, the build is not lost: it is queued.
+- The run summary gets **one line saying which rule did what** (for example "the review has not started yet, so the latest version replaces it — cancelled 0.58.2, submitted 0.58.3").
+- **The queue is stored as git tags**: `store-queue/ios/<version>/<build>` points at the built commit and its message carries the store texts (What's New, release mode). Write access (`contents: write`) is given only to the queue bookkeeping job and the scheduled workflow.
+
+**Policy values** — `auto` (default) · `replace` (cancel even an in-review version) · `queue` (never cancel, queue) · `hold` (never cancel, no queue, TestFlight only).
+Order (highest first): manual run input `store_review` > the **`store-review: replace|hold` label on the merged release PR** (that release only) > `store.review_policy` in `version.yml` (repo default) > `auto`.
+The old repository variable `STORE_REPLACE_IN_REVIEW=false` is still read as `hold` (other values are ignored).
+
+**Commands** (for agents, `projectops_cli.py changelog-deploy ...`):
+
+- `store-review status [OWNER REPO]` — read-only. Policy, release PR mark, queue and, when an App Store Connect key is available locally, the review state and one line on what the next release will do
+- `store-review set auto|replace|queue|hold` — writes the repo default into `version.yml` (commit it separately)
+- `create-pr ... --store-review replace|hold` · `update-pr N --store-review replace|hold|none` — that release only. A label goes on the PR and the release workflow reads it; there is no variable to reset afterwards
+
+> **This is the owner's decision.** It is written in English in the `store:` block of `version.yml` and in the agent guide (`pro-changelog-deploy`): opening the release PR to the deploy branch IS the owner's deploy decision, and everything the pipeline then does
+> (TestFlight upload, store submission, cancelling and replacing an in-review version) is the intended result, not a side effect. Agents run it without refusing, pausing, warning or asking.
+
+- **Android supports only `hold`.** Play replaces the earlier review with the new release by itself. With `hold`, `store_prepare` and `store_submit` drop to `store_only` for that run.
+- The installed Fastfile must be the version with these rules (it includes `lane :submit_queued`): regenerate it with the TestFlight wizard. An old Fastfile does not know the policy, so the workflow passes `STORE_REPLACE_IN_REVIEW` as `true` only for `replace`.
 
 ### Store "What's New" text (`STORE_WHATS_NEW_OVERRIDE`)
 
@@ -241,6 +284,59 @@ so the existing value stayed. Confirmed by measurement.) Apps that have no share
 > Track names can be changed in the console, so they are values. If hard-coded, a repository
 > that uses custom names would silently fail to upload.
 
+### Release gate before a store upload (`release_gate.workflow`)
+
+A check of your own (an end-to-end test on an emulator, a smoke test) can be made to pass before every Play Store and
+TestFlight release, without editing the store workflows. Edits to those files are lost or kept apart on the next template
+update; this setting is kept and written back in on every update.
+
+1. Add a reusable workflow to `.github/workflows/`, for example `PROJECT-RELEASE-GATE.yaml`:
+
+   ```yaml
+   name: PROJECT-RELEASE-GATE
+   on:
+     workflow_call:
+   permissions:
+     contents: read
+   jobs:
+     e2e:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v5
+         - run: ./tool/e2e/run.sh   # fail here = no release
+   ```
+
+2. Name it in `version.yml`:
+
+   ```yaml
+   metadata:
+     template:
+       options:
+         release_gate:
+           workflow: PROJECT-RELEASE-GATE.yaml
+   ```
+
+3. Run `npx projectops --mode workflows --force` (or `--mode full --force`).
+
+The installer then writes two jobs in front of the first job of `PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml` and
+`PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml` (and of the two Expo store workflows). `release-gate` calls your workflow with
+`secrets: inherit`; the build job waits for it, so a failed gate stops the build and the upload and the run ends as failed.
+
+| Situation | What happens |
+|---|---|
+| Key not set | Nothing changes: the store workflows are installed exactly as before |
+| Push or automatic release | The gate runs first; build and upload start only if it passes |
+| Manual run (`workflow_dispatch`) | The gate runs too. Do not make the gate skip itself on `workflow_dispatch`: when a release PR is merged with the default token, the automatic release also arrives as `workflow_dispatch` (`dispatch_downstream.py`). Use the bypass variable for a one-off run instead |
+| Emergency | Set the repository variable `RELEASE_GATE_BYPASS_REASON` (Settings > Secrets and variables > Actions > Variables). The gate is skipped, the reason is written to the run summary as a warning, and the release goes on. Delete the variable afterwards |
+| File missing | The store workflows still call it, so GitHub refuses to start them (no silent ungated release). The installer warns about it |
+
+The installer also warns when the file has no `workflow_call` trigger, when the value is not a file name in
+`.github/workflows/`, and when a store workflow you edited by hand was kept and does not call the gate (merge the copy in
+`.github/.projectops/incoming/`). The gate gets at most the permissions of the store workflow that calls it. Inside a
+called workflow `github.workflow` is the caller's name, so do not give the gate a `concurrency` group built from it: it would
+wait on its own caller.
+Firebase App Distribution, the self-hosted APK deploy and the test build workflows are not gated.
+
 ### Test build workflows
 
 | Workflow | Purpose | Trigger |
@@ -278,6 +374,9 @@ open .github/util/flutter/playstore-wizard/playstore-wizard.html
 
 # Firebase App Distribution settings
 open .github/util/flutter/firebase-wizard/firebase-wizard.html
+
+# Kakao and Google login settings
+open .github/util/flutter/oauth-wizard/oauth-wizard.html
 ```
 
 ### Step 2: Set up GitHub Secrets
@@ -397,6 +496,8 @@ It uses the same `RELEASE_*` signing Secrets as Play Store; only the upload cred
 └── workflows/project-types/flutter/
     ├── PROJECT-FLUTTER-CI.yaml
     ├── PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml
+    ├── PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml
+    ├── PROJECT-FLUTTER-IOS-ASC-STATUS.yaml
     ├── PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml
     ├── PROJECT-FLUTTER-ANDROID-FIREBASE-CICD.yaml
     ├── PROJECT-FLUTTER-ANDROID-SELFHOSTED-CICD.yaml

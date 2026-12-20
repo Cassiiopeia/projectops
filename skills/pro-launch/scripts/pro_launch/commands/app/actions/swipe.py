@@ -8,6 +8,10 @@ from pro_launch.commands.app.gestures import backend_for, before_shot, gesture_r
 from pro_launch.registry import Action
 from pro_launch.runtime.output import out
 
+# On Android a swipe that does not move is a long press (adb input swipe); iOS goes through Maestro, which has longPressOn
+LONG_PRESS_HINT = ("Android long press: the same point twice with --ms, e.g. --from 0.6,0.55 --to 0.6,0.55 --ms 900;"
+                   " iOS: longPressOn in an app flow file")
+
 
 def _app_swipe(args) -> int:
     """Swipe. --dir up|down|left|right or --from/--to ratio coordinates."""
@@ -15,12 +19,19 @@ def _app_swipe(args) -> int:
     if direction:
         start, end = app_input.SWIPE_DIRS[direction]
     else:
-        start = app_input.parse_ratio(getattr(args, "frm", None))
-        end = app_input.parse_ratio(getattr(args, "to", None))
+        raw_start, raw_end = getattr(args, "frm", None), getattr(args, "to", None)
+        start, end = app_input.parse_ratio(raw_start), app_input.parse_ratio(raw_end)
+        not_ratio = [f"--{flag} {raw}" for flag, raw, point in (("from", raw_start, start), ("to", raw_end, end))
+                     if raw and not point]
+        if not_ratio:
+            return out({"ok": False, "code": "bad_ratio",
+                        "error": f"{' and '.join(not_ratio)}: --from/--to are 0–1 ratios (e.g. 0.5,0.8). Pixels are not accepted"
+                                 " — captures are scaled down, so they miss",
+                        "next": f"app swipe --from 0.5,0.8 --to 0.5,0.2  # {LONG_PRESS_HINT}"})
         if not (start and end):
             return out({"ok": False, "code": "swipe_target_required",
-                        "error": "Needs --dir or --from/--to (0–1 ratio, e.g. 0.5,0.8)",
-                        "next": "app swipe --dir up  # up · down · left · right, or --from 0.5,0.8 --to 0.5,0.2"})
+                        "error": "Needs --dir or both --from and --to (0–1 ratio, e.g. 0.5,0.8)",
+                        "next": f"app swipe --dir up  # up · down · left · right, or --from 0.5,0.8 --to 0.5,0.2; {LONG_PRESS_HINT}"})
     be, dev_id, err = backend_for(args)
     if err is not None:
         return err
@@ -41,7 +52,8 @@ def _requested_direction(args) -> str | None:
 
 def configure(p) -> None:
     p.add_argument("--dir", "--direction", dest="dir", choices=sorted(app_input.SWIPE_DIRS), default=None, help="swipe: direction")
-    p.add_argument("--from", dest="frm", default=None, help="swipe: start ratio coordinate (e.g. 0.5,0.8)")
+    p.add_argument("--from", dest="frm", default=None,
+                   help="swipe: start ratio coordinate (e.g. 0.5,0.8); on Android the same point as --to with --ms 900 is a long press")
     p.add_argument("--to", default=None, help="swipe: end ratio coordinate")
     p.add_argument("--ms", type=int, default=300, help="swipe: duration (ms)")
 

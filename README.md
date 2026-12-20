@@ -28,6 +28,7 @@ npx projectops
 | Add it to an existing project | `npx projectops` (interactive wizard, nothing to install first) |
 | Start a new project | Click **Use this template** on GitHub (set up in about a minute) |
 | Install Agent Skills only | `npx projectops --mode skills` |
+| Use the skills in the Claude app (claude.ai, desktop) | Add the marketplace `Cassiiopeia/projectops`, no terminal needed ([how](#use-it-in-the-claude-app-claudeai-desktop)) |
 | Check the install state (read-only) | `npx projectops --mode doctor` |
 
 Needs Node.js 20.12+ and Git (Agent Skills also need Python 3). npm `latest` is exactly what is on `main`. Every flag: [CLI reference](https://cassiiopeia.github.io/projectops/cli).
@@ -88,6 +89,16 @@ Every card above is a real record from this repository. You open an issue (or `/
 </picture>
 
 **Agent Skills** (19) run in Claude Code, Codex CLI, Gemini CLI, Cursor, GitHub Copilot and omp (oh-my-pi), and write in your style (`~/.projectops/config/config.json`, see the [Skills guide](https://cassiiopeia.github.io/projectops/skills)). Design, planning and implementation are left to `superpowers` (brainstorming → writing-plans → executing-plans).
+
+### Use it in the Claude app (claude.ai, desktop)
+
+No terminal needed. Add the marketplace once and the skills follow your account into chat (web, desktop, phone), Cowork and Claude Code.
+
+1. Open [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces) in a browser, or **Customize > Plugins** in the desktop app.
+2. Select **Add > Add marketplace > Add from a repository** and enter `Cassiiopeia/projectops`.
+3. Turn on **Sync automatically**, then add `projectops` and, if you want it, `projectops-extras`.
+
+The phone app has no menu for this, so do it once in a browser. **Add custom connector** is the wrong dialog: it takes MCP server URLs and fails with an https error. The install warning about components that run code means the plugins' hooks, which run only in Cowork and Claude Code on your computer. Skills that need git or your GitHub token still need Claude Code: [what works in chat](https://cassiiopeia.github.io/projectops/skills#claude-app-claude-ai-desktop-mobile-and-cowork).
 
 <details>
 <summary>See all 19 Agent Skills and how to install them</summary>
@@ -169,7 +180,7 @@ Supported types: <!-- generated: project-types:types-list -->`flutter`, `spring`
 Everything is on the **[docs site](https://cassiiopeia.github.io/projectops/)**, in English and [Korean](https://cassiiopeia.github.io/projectops/ko/): [Getting started](https://cassiiopeia.github.io/projectops/getting-started) · [CLI](https://cassiiopeia.github.io/projectops/cli) · [Agent Skills](https://cassiiopeia.github.io/projectops/skills) · [Versioning](https://cassiiopeia.github.io/projectops/version-control) · [Changelog](https://cassiiopeia.github.io/projectops/changelog-automation) · [SSH + Docker deploy](https://cassiiopeia.github.io/projectops/ssh-docker-deployment-guide) · [Flutter CI/CD](https://cassiiopeia.github.io/projectops/flutter-cicd-overview) · [Troubleshooting](https://cassiiopeia.github.io/projectops/troubleshooting)
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v4.149.2 (2026-12-17)
+## Latest version : v4.157.12 (2026-12-20)
 
 [View full version history](CHANGELOG.md)
 

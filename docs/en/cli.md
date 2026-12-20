@@ -54,7 +54,7 @@ The `--mode` value decides what to install. Without it, the CLI runs interactive
 
 | Mode | What it does |
 |------|---------|
-| `full` | Full integration: workflows + `version.yml` + issue and PR templates + Skills |
+| `full` | Full integration: workflows + `version.yml` + issue and PR templates. Agent Skills are separate: `--mode skills` or the plugin |
 | `version` | `version.yml` only |
 | `workflows` | Workflows only |
 | `issues` | Issue and PR templates only |
@@ -164,13 +164,14 @@ After changing that file, run `node scripts/build_options_reference.mjs` to refr
 | `metadata.template.options.store_locales` | string[] |  | by hand | Store release-note languages, first is the default (for example ["ko-KR", "en-US", "ja-JP", "zh-CN"]). Missing = one text for every store language, as before. Per-language text comes from store_notes in CHANGELOG.json; a language without text gets the default-language text (the stores reject an empty What's New). |
 | `metadata.template.options.store_locales_ios` | string[] |  | by hand | Only when the App Store languages differ from store_locales: the App Store uses this list instead. fastlane deliver ACTIVATES every language folder the app version does not have yet, so a language the App Store listing lacks must not be in this list. |
 | `metadata.template.options.store_locales_play` | string[] |  | by hand | Only when the Play languages differ from store_locales: Google Play uses this list instead. |
+| `metadata.template.options.release_gate.workflow` | string |  | by hand | Repo-local reusable workflow (file name in .github/workflows/, on: workflow_call) that must pass before the store workflows (Flutter and Expo Play Store and TestFlight) build and upload. Missing = no gate, workflows unchanged. |
 | `metadata.template.options.code_review.coderabbit` | boolean |  | wizard | CodeRabbit config installed. |
 | `metadata.template.options.code_review.ai_summary` | boolean | default: `true` | wizard (--ai-summary) | AI PR summary workflow installed. |
 | `metadata.template.options.changelog.provider` | enum | values: `copilot` `coderabbit` `openai` `gemini` `claude` `groq` `mistral` `ollama` `commit`; default: commit | by hand | Release note generator. 'commit' is free and always works; AI keys are picked up automatically when registered as secrets. |
 | `metadata.template.options.changelog.base_url` | string |  | by hand | Only for provider ollama. |
 | `metadata.template.options.test_build_notes` | map |  | by hand | Tester notes of Firebase App Distribution and TestFlight test builds: sections (build, issue, changes; order kept) and max_changes (default 20). |
 | `metadata.template.options.knowledge` | map |  | by hand | Knowledge capture switch for the pro-brain skill: enabled, path (default knowledge/), capture (issue-end \| session-end \| merge \| manual), capture_events (report, issue-done, session-end, merge, deploy, manual), capture_runner (agent \| existing-ci \| server), capture_source (source id), optional claude_md, schema, repo_notes (false = notes go only to brains), sync_branch, team_brain (mcp_name, optional mcp_url, contact, write: sync \| direct; never a token) or none, legacy brain_mcp, note_dir, template, rules, check, skip. Shared with everyone who clones the repo; personal destinations live in the user config. |
-| `metadata.template.options.evidence` | map |  | by hand | Result evidence check when an issue is finished as done: level (warn \| block \| off, default warn) and kinds (image, run_link, log_excerpt, test_table, no_evidence_reason; default all). |
+| `metadata.template.options.evidence` | map |  | by hand | Result evidence check when an issue is finished as done: level (warn \| block \| off, default warn) and kinds (image, video, run_link, log_excerpt, test_table, no_evidence_reason; default all). |
 
 <!-- /generated -->
 

@@ -2,7 +2,7 @@
 """changelog_cli — CLI for the changelog-deploy skill.
 
 deploy PR automation + combined Actions/CodeRabbit status.
-Subcommands: actions, deploy-status, list-prs, update-pr, create-pr, sync-base, detect-release-context
+Subcommands: actions, deploy-status, list-prs, update-pr, create-pr, sync-base, detect-release-context, store-review
 
 Usage:
     cd skills/pro-changelog-deploy/scripts
@@ -36,6 +36,7 @@ from release_tools import branches_check, cmd_sync_base, detect_release_shape, w
 from release_context import collect_app_signals, load_config as _load_config  # noqa: E402
 from release_language import collect_release_language  # noqa: E402
 from release_pr import cmd_create_pr, cmd_notes_path, _resolve_body_file  # noqa: E402,F401
+from store_review_cli import apply_release_label, cmd_store_review_set, cmd_store_review_status  # noqa: E402
 
 
 def cmd_actions(args) -> int:
@@ -104,20 +105,34 @@ def cmd_update_pr(args) -> int:
         body_path = _resolve_body_file(args.body_file)
         body = body_path.read_text(encoding="utf-8") if body_path else None
     # Nothing to change: skip the PATCH and say so — never misreport "updated"
-    if args.title is None and body is None and args.state is None:
+    if args.title is None and body is None and args.state is None and args.store_review is None:
         return emit({
             "ok": False,
             "code": "nothing_to_update",
-            "error": "nothing to change (need one of --title/--body-file/--state)",
+            "error": "nothing to change (need one of --title/--body-file/--state/--store-review)",
         })
     try:
-        result = update_pull_request(
-            args.owner, args.repo, args.number, pat,
-            title=args.title, body=body, state=args.state,
-        )
-        return emit({**result, "summary": f"updated PR #{args.number}"})
+        result = {"number": args.number}
+        if args.title is not None or body is not None or args.state is not None:
+            result = update_pull_request(
+                args.owner, args.repo, args.number, pat,
+                title=args.title, body=body, state=args.state,
+            )
+        summary = f"updated PR #{args.number}"
+        if args.store_review is not None:
+            # Per-release store review choice travels with the PR as a label (this release only)
+            result.update(apply_release_label(args.owner, args.repo, args.number, args.store_review, pat))
+            summary += f" / store review for this release: {args.store_review}"
+        return emit({**result, "summary": summary})
     except GitHubAPIError as e:
         return emit({"ok": False, "code": f"github_api_{e.status_code}", "error": str(e)})
+
+
+def cmd_store_review(args) -> int:
+    """store-review status [OWNER REPO] (read-only) | set POLICY (repo default in version.yml)"""
+    if args.action == "set":
+        return cmd_store_review_set(args, args.values)
+    return cmd_store_review_status(args, args.values, _read_release_branches, _detect_owner_repo)
 
 
 def _normalize_provider(provider: str, project_root: Path) -> str:
@@ -361,6 +376,8 @@ def build_parser() -> JSONArgumentParser:
     p_up.add_argument("body_file", nargs="?")
     p_up.add_argument("--title")
     p_up.add_argument("--state", choices=["open", "closed"])
+    p_up.add_argument("--store-review", choices=["replace", "hold", "none"],
+                      help="mark this release PR for this release only: replace = cancel an in-review App Store version, hold = TestFlight only, none = remove the mark")
     p_up.set_defaults(func=cmd_update_pr)
 
     p_cp = sub.add_parser("create-pr", help="create the deploy PR (also used to re-trigger)")
@@ -376,7 +393,16 @@ def build_parser() -> JSONArgumentParser:
     p_cp.add_argument("--project-root", help="repo root to check for app review signals (default: cwd)")
     p_cp.add_argument("--user-approved", action="store_true",
                       help="add only when the user reviewed and approved the release notes in an app review repo (otherwise needs_user_approval)")
+    p_cp.add_argument("--store-review", choices=["replace", "hold"],
+                      help="App Store version in review, for this release only (label on the PR): replace = cancel it and submit this release, hold = TestFlight only. Without it the repo default applies")
     p_cp.set_defaults(func=cmd_create_pr)
+
+    p_sr = sub.add_parser("store-review", help="App Store review policy: status (read-only) | set POLICY (repo default in version.yml)")
+    p_sr.add_argument("action", choices=["status", "set"])
+    p_sr.add_argument("values", nargs="*", help="status: [OWNER REPO] (default: origin) / set: auto | replace | queue | hold")
+    p_sr.add_argument("--project-root", help="repo root (default: git root of the cwd)")
+    p_sr.add_argument("--bundle-id", help="iOS bundle ID for the optional local App Store Connect lookup (needs ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH in env)")
+    p_sr.set_defaults(func=cmd_store_review)
 
     p_np = sub.add_parser("notes-path", help="where to write the release notes draft (OS temp folder, absolute path)")
     p_np.add_argument("owner")

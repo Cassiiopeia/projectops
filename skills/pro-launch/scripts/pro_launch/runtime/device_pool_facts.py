@@ -8,7 +8,8 @@ import shutil
 import time
 from pathlib import Path
 
-from pro_launch.runtime import device_backends, device_capacity, device_claims, device_ledger, host_resources
+from pro_launch.runtime import (device_backends, device_capacity, device_claims, device_ledger, host_resources,
+                                orchestra_device_lock)
 from pro_launch.runtime.device_marks import mark_label
 from pro_launch.runtime.device_pool import Candidate, PoolContext
 
@@ -68,6 +69,10 @@ def build_candidates(platform: str) -> list[Candidate]:
                     live_other.append({**lease, "is_expired": device_claims.is_lease_expired(lease, now)})
                 else:
                     dead_other.append(lease)
+            # A device that another session holds by orchestra lock counts as in use by that session
+            lock = orchestra_device_lock.check_device_lock(facts.key, facts.instance)
+            if lock is not None:
+                live_other.append(orchestra_device_lock.as_pool_lease(lock))
             last_used = max((lease.get("last_used") or 0 for lease in entry["leases"]), default=None)
             candidates.append(Candidate(facts, backend.capabilities, tuple(live_other), tuple(dead_other), tuple(own),
                                         is_pool_booted=bool(entry.get("pool_booted_at")) and facts.is_booted,

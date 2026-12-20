@@ -10,6 +10,7 @@ from . import caller_identity, ledger, roster, store
 from .leases import minutes_since
 from .defaults import LEAD_ROLE_NAME
 from .refusal import Refusal
+from .statuses import HELD_STATUSES
 
 SEAT_LOCK_NAME = "seat"
 FIRST_TERM = 1
@@ -116,5 +117,19 @@ def unless_own_child(args, run: Path) -> bool:
     caller_ids = _caller_ids()
     if args.parent in caller_ids or (args.id in caller_ids and not args.role):
         return False
+    if not args.role and _is_caller_worker(run, args.id, caller_ids):
+        return False
     parent = roster.agent_by_id(run, args.parent)
     return parent is None or parent.session_id not in caller_ids
+
+
+def _is_caller_worker(run: Path, agent_id: str, caller_ids: set) -> bool:
+    """agent_id is the worker the caller is: bound to the caller's session, or (the shell policy passes only core
+    variables, so no id is visible) the owner of a task it holds
+    """
+    agent = roster.agent_by_id(run, agent_id)
+    if agent is not None and agent.session_id in caller_ids:
+        return True
+    if caller_ids:
+        return False
+    return any(task.get("agent_id") == agent_id and task.get("status") in HELD_STATUSES for task in ledger.list_tasks(run))

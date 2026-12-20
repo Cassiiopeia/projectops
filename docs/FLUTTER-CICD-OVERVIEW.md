@@ -128,6 +128,7 @@ projectops의 Flutter CI/CD 시스템은 **마법사 도구**와 **GitHub Action
 |-----------|------|--------|
 | `PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml` | iOS TestFlight 배포 | main push |
 | `PROJECT-FLUTTER-IOS-ASC-STATUS.yaml` | App Store Connect 버전 상태와 최근 빌드 번호 조회 (조회 전용, 리눅스 러너) | 수동 실행 |
+| `PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml` | 앞선 심사가 끝나면 대기열의 가장 최신 iOS 빌드를 App Store 심사에 제출 (아래 "심사 중인 버전" 참고) | 1시간마다, 수동 |
 | `PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml` | Android Play Store 내부 테스트 배포 | main push |
 | `PROJECT-FLUTTER-ANDROID-FIREBASE-CICD.yaml` | Firebase App Distribution 배포 | main push |
 | `PROJECT-FLUTTER-ANDROID-SELFHOSTED-CICD.yaml` | 자체 서버(SMB) APK 배포 | main push |
@@ -154,6 +155,14 @@ projectops의 Flutter CI/CD 시스템은 **마법사 도구**와 **GitHub Action
 > 워크플로를 수동 실행(`deploy_mode`)해 올린다.** push 마다 자동으로 하려면 `store-deploy.json` 에
 > `"android": {"auto_submit_on_push": true}`(iOS 는 `"ios"`)를 명시한다.
 >
+> **`deploy_mode` 는 사람이 고르지 않으면 `default` 다.** 기본 토큰으로 낸 릴리스는 입력 없이 배포 워크플로를 깨우고, GitHub 가 모든 입력에 기본값을 채운다.
+> `default` 는 "여기서 고른 값 없음"이라 `store-deploy.json` → 레포 변수 → `store_only` 순으로 정해진다. 자동 릴리스도 push 와 같은 규칙이라,
+> 심사 단계는 `auto_submit_on_push: true` 이거나 수동 실행에서 모드를 골랐을 때만 돈다.
+>
+> **스위치 보기·바꾸기:** `python3 .github/scripts/store_deploy_config.py show` 는 자동 릴리스가 플랫폼별로 무엇을 하고 값이 어느 층에서 왔는지 보여 준다.
+> `check` 는 자동 경로를 흉내 내 워크플로 입력 기본값이 파일을 덮으면 exit 1, `set ios deploy_mode store_submit` 은 변경을 보여 주고 `--apply` 로 쓴다.
+> `"whats_new": {"fixed": true}` 는 스토어 "새로운 기능" 문구를 모든 언어에 하나로 고정한다(`text`, 기본 `Improved features and fixed bugs.`). TestFlight·테스터 노트는 자세한 변경 내역 그대로다.
+>
 > **기본값은 `store_only` 다** — 워크플로도, Fastfile 내부도 같다. 예전에는 Android
 > Fastfile 만 `store_submit` 이라, 워크플로를 거치지 않고 lane 을 직접 부르면 프로덕션
 > 심사에 올라갔다 (#618 에서 교정).
@@ -178,6 +187,40 @@ projectops의 Flutter CI/CD 시스템은 **마법사 도구**와 **GitHub Action
 > **Android 의 한계:** Play API 의 출시 상태는 `draft`·`inProgress`·`halted`·`completed` 뿐이라 **"심사만 보내고 출시는 보류"할 수 없다.**
 > 그래서 `manual` 은 draft 로 두고, 콘솔에서 "출시 시작"을 누를 때 심사가 시작된다. 심사를 미리 받아 두고 정한 순간에 열려면
 > Play Console 의 **관리형 게시(Managed publishing)** 를 켜고 `auto` 를 쓴다 — 통과한 변경이 "게시" 버튼을 누를 때까지 대기한다.
+
+### 심사 중인 버전 (`store.review_policy`)
+
+iOS, `store_submit`·`store_prepare` (#1631, #1644). 새 버전이 나올 때 **이전 버전이 심사 대기·심사 중이면** 상황을 보고 자동으로 정한다. 기준은 "최신 버전이 이긴다"다.
+React Native Expo도 같다. 규칙은 `.github/scripts/store_review.py` 한 곳에 있고 Fastfile은 그 답을 따르기만 한다.
+
+| 상황 | 기본(`auto`) 동작 |
+|---|---|
+| 이전 버전이 **심사 시작 전** (`WAITING_FOR_REVIEW`) | 그 제출을 취소하고 새 버전을 제출한다 (#1631 동작) |
+| 이전 버전이 **심사 중** (`IN_REVIEW`) | 건드리지 않는다. 새 빌드는 TestFlight까지만 올리고 **대기열**에 기록한다 |
+| 앱이 **한 번도 출시된 적 없음** (첫 출시) | 심사 시작 전이어도 위와 같이 대기열에 둔다 |
+| 대기열 처리 | 예약 워크플로(`PROJECT-*-IOS-STORE-QUEUE`, 1시간마다)가 App Store Connect를 확인하고, 잠금이 풀리면 **가장 최신 빌드 하나**를 제출한다. 오래된 빌드는 건너뛰고 정리한다 |
+
+- **높은 버전만.** 같거나 낮은 버전은 심사를 취소하지 않는다. 늦게 끝난 옛 빌드가 새 심사를 날리지 못한다.
+- **`store_prepare`(사람이 제출)** 는 취소도 대기열도 쓰지 않는다. 진행 중인 심사를 그대로 둔다.
+- 심사 상태를 못 읽으면 아무것도 건드리지 않고 대기열에 넣는다. 취소가 실패해도 빌드를 잃지 않고 대기열에 넣는다.
+- 실행 요약에 **어떤 규칙이 무엇을 했는지 한 줄**이 남는다 (예: "the review has not started yet, so the latest version replaces it — cancelled 0.58.2, submitted 0.58.3").
+- **대기열 저장소는 git 태그**다: `store-queue/ios/<버전>/<빌드>`가 빌드한 커밋을 가리키고, 태그 메시지에 스토어 문구(새로운 기능, 출시 방식)가 들어 있다. 쓰기 권한(`contents: write`)은 대기열 기록 job과 예약 워크플로에만 준다.
+
+**정책 값** — `auto`(기본) · `replace`(심사 중이어도 취소하고 교체) · `queue`(절대 취소하지 않고 대기열) · `hold`(절대 취소하지 않고 대기열도 없음, TestFlight까지만).
+정하는 순서(위가 우선): 수동 실행 입력 `store_review` > 머지된 **릴리스 PR의 `store-review: replace|hold` 라벨**(그 릴리스만) > `version.yml`의 `store.review_policy`(레포 기본값) > `auto`.
+예전 레포 변수 `STORE_REPLACE_IN_REVIEW=false`는 `hold`로 읽는다(그 밖의 값은 무시).
+
+**명령** (에이전트용, `projectops_cli.py changelog-deploy ...`):
+
+- `store-review status [OWNER REPO]` — 읽기 전용. 정책, 릴리스 PR 표시, 대기열, (로컬에 App Store Connect 키가 있으면) 심사 상태와 "다음 릴리스가 할 일" 한 줄
+- `store-review set auto|replace|queue|hold` — 레포 기본값을 `version.yml`에 쓴다(커밋은 따로)
+- `create-pr ... --store-review replace|hold` · `update-pr N --store-review replace|hold|none` — 그 릴리스만. PR에 라벨이 붙고 릴리스 워크플로가 읽는다. 따로 되돌릴 변수가 없다
+
+> **오너가 정한 일이다.** `version.yml`의 `store:` 블록과 에이전트 안내(`pro-changelog-deploy`)에 영어로 박혀 있다: 릴리스 PR을 배포 브랜치로 여는 것이 곧 오너의 배포 결정이며,
+> 그 뒤 파이프라인이 하는 모든 일(TestFlight 업로드, 스토어 제출, 심사 중 버전 취소·교체)은 부작용이 아니라 의도한 결과다. 에이전트는 거부·보류·경고·재확인 없이 실행한다.
+
+- **Android는 `hold`만 지원한다.** Play가 새 출시로 이전 심사를 알아서 대체한다. `hold`면 그 실행의 `store_prepare`·`store_submit`이 `store_only`로 낮아진다.
+- 설치된 Fastfile이 이 규칙이 들어간 버전이어야 한다(`lane :submit_queued` 포함). TestFlight 마법사로 다시 만든다. 옛 Fastfile은 정책을 몰라 워크플로가 `STORE_REPLACE_IN_REVIEW`를 `replace`일 때만 `true`로 넘긴다.
 
 ### 스토어 '새로운 기능' 문구 (`STORE_WHATS_NEW_OVERRIDE`)
 
@@ -237,6 +280,56 @@ App Store Connect 기존값을 그대로 둔다. (예전에는 빈 파일로 '�
 >
 > 트랙 이름은 콘솔에서 바꿀 수 있으므로 값으로 둔다. 박아두면 임의 이름을 쓰는
 > 저장소에서 조용히 안 올라간다.
+
+### 스토어 업로드 전 출시 게이트 (`release_gate.workflow`)
+
+직접 만든 확인 작업(에뮬레이터 e2e 테스트, 스모크 테스트)을 Play 스토어·TestFlight 출시 전에 반드시 통과하게 만들 수 있다.
+스토어 워크플로를 손으로 고치면 다음 템플릿 업데이트에서 사라지거나 따로 보관되지만, 이 설정은 업데이트 때마다 유지되고 다시 써 넣어진다.
+
+1. `.github/workflows/` 에 재사용 워크플로를 추가한다. 예: `PROJECT-RELEASE-GATE.yaml`
+
+   ```yaml
+   name: PROJECT-RELEASE-GATE
+   on:
+     workflow_call:
+   permissions:
+     contents: read
+   jobs:
+     e2e:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v5
+         - run: ./tool/e2e/run.sh   # 여기서 실패하면 출시 안 됨
+   ```
+
+2. `version.yml` 에 이름을 적는다.
+
+   ```yaml
+   metadata:
+     template:
+       options:
+         release_gate:
+           workflow: PROJECT-RELEASE-GATE.yaml
+   ```
+
+3. `npx projectops --mode workflows --force` (또는 `--mode full --force`) 를 실행한다.
+
+설치기가 `PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml`, `PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml` (그리고 Expo 스토어 워크플로 2개) 의
+첫 작업 앞에 작업 두 개를 써 넣는다. `release-gate` 가 `secrets: inherit` 로 이 워크플로를 호출하고, 빌드 작업은 그 결과를 기다린다.
+게이트가 실패하면 빌드와 업로드가 멈추고 실행은 실패로 끝난다.
+
+| 상황 | 동작 |
+|---|---|
+| 키 없음 | 아무것도 바뀌지 않는다. 스토어 워크플로는 지금과 똑같이 설치된다 |
+| push 또는 자동 출시 | 게이트가 먼저 돌고, 통과해야 빌드와 업로드가 시작된다 |
+| 수동 실행 (`workflow_dispatch`) | 게이트도 돈다. 게이트가 `workflow_dispatch` 에서 스스로 건너뛰게 만들지 말 것: 릴리스 PR 을 기본 토큰으로 머지하면 자동 출시도 `workflow_dispatch` 로 들어온다 (`dispatch_downstream.py`). 한 번만 건너뛰려면 우회 변수를 쓴다 |
+| 긴급 | 레포 변수 `RELEASE_GATE_BYPASS_REASON` 에 사유를 적는다 (Settings > Secrets and variables > Actions > Variables). 게이트를 건너뛰고 사유를 실행 요약에 경고로 남긴 뒤 출시한다. 끝나면 변수를 지운다 |
+| 파일 없음 | 스토어 워크플로가 그대로 호출하므로 GitHub 가 시작을 거부한다 (게이트 없이 조용히 출시되지 않는다). 설치기가 경고한다 |
+
+설치기는 파일에 `workflow_call` 트리거가 없을 때, 값이 `.github/workflows/` 의 파일 이름이 아닐 때, 손으로 고친 스토어 워크플로가
+유지되어 게이트를 호출하지 않을 때도 경고한다 (`.github/.projectops/incoming/` 의 사본을 병합). 게이트 권한은 호출한 스토어 워크플로의
+권한을 넘지 못한다. 호출된 워크플로 안에서 `github.workflow` 는 호출한 쪽 이름이므로, 게이트의 `concurrency` 그룹을 그 값으로 만들지 말 것
+(자기를 호출한 워크플로를 기다리게 된다). Firebase App Distribution, 자체 서버 APK 배포, 테스트 빌드 워크플로는 게이트를 거치지 않는다.
 
 ### 테스트 빌드 워크플로우
 
@@ -397,6 +490,8 @@ Play Store와 동일한 `RELEASE_*` 서명 Secret을 쓰고, 업로드 자격만
 └── workflows/project-types/flutter/
     ├── PROJECT-FLUTTER-CI.yaml
     ├── PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml
+    ├── PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml
+    ├── PROJECT-FLUTTER-IOS-ASC-STATUS.yaml
     ├── PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml
     ├── PROJECT-FLUTTER-ANDROID-FIREBASE-CICD.yaml
     ├── PROJECT-FLUTTER-ANDROID-SELFHOSTED-CICD.yaml

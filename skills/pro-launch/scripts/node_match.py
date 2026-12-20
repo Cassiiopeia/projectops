@@ -66,6 +66,19 @@ def match_nodes(nodes: list[dict], field: str, value: str) -> list[dict]:
     return find_nodes(nodes, field, value)[0]
 
 
+def _area(bounds: list[int]) -> int:
+    return (bounds[2] - bounds[0]) * (bounds[3] - bounds[1])
+
+
+def covering_clickable_nodes(nodes: list[dict], target: dict) -> list[dict]:
+    """Smaller labeled clickable nodes over the target's center: a coordinate tap there lands on them, not on the target."""
+    center_x, center_y = target["center"]
+    target_area = _area(target["bounds"])
+    return [n for n in nodes
+            if n is not target and n["clickable"] and (n["text"] or n["desc"]) and _area(n["bounds"]) < target_area
+            and n["bounds"][0] <= center_x <= n["bounds"][2] and n["bounds"][1] <= center_y <= n["bounds"][3]]
+
+
 def candidate_values(nodes: list[dict], field: str, limit: int = 25) -> list[str]:
     """Values actually on screen — for text fields both text and desc (doubled labels normalized)."""
     fields = TEXT_LIKE_FIELDS if field in TEXT_LIKE_FIELDS else (field,)

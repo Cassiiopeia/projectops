@@ -13,8 +13,10 @@
 //   7) CI minutes saver: with ciMinutesSaver, ci-minutes-sub.js (before branch substitution, on the raw template)
 //   8) release landing: development = default branch + deploy trigger branch (main > deploy layout), release workflow
 //      files only (RELEASE_LANDING_WORKFLOWS below), main and the default-branch checkout expression > deployTriggerBranch
+//   9) release gate: with releaseGate (the `uses:` path), release-gate.js turns the `# @release-gate` marker into the gate jobs
 
 import { substituteCiMinutesSaver } from "./ci-minutes-sub.js";
+import { substituteReleaseGate } from "./release-gate.js";
 import { deployTriggerWorkflows } from "./project-types.js";
 
 // main (default branch) substitutions
@@ -76,7 +78,7 @@ export function isDefaultToDeployLayout(branches) {
   return Boolean(trigger) && dev === db && trigger !== db;
 }
 
-// Returns content with the branch settings (+ CI minutes saver) applied. Unchanged when branches is unset or standard.
+// Returns content with the branch settings (+ CI minutes saver, release gate) applied. Unchanged when branches is unset or standard.
 // Two-stage placeholder substitution prevents value collisions (e.g. in a repo whose default branch is develop, the main→develop
 // result would otherwise be caught again by the following develop→X substitution).
 // filename: limits the deploy trigger substitution to deploy workflow files. Without it, that substitution is skipped.
@@ -87,9 +89,14 @@ export function substituteBranches(content, branches = null, filename = "") {
   const trigger = branches.deployTriggerBranch || "";
   let s = String(content);
   if (branches.ciMinutesSaver) s = substituteCiMinutesSaver(s, filename);
+  if (branches.releaseGate) s = substituteReleaseGate(s, branches.releaseGate);
   const T_DB = "__PJOPS_DEFAULT__";
   const T_DEV = "__PJOPS_DEPLOY__";
   const T_TRIGGER = "__PJOPS_TRIGGER__";
+  // 예약 작업은 push 트리거가 없어도 실제 배포 브랜치의 이력만 신뢰
+  if (filename.endsWith("-IOS-STORE-QUEUE.yaml")) {
+    s = s.replace("ref: refs/heads/main", `ref: refs/heads/${trigger ? T_TRIGGER : T_DB}`);
+  }
   // main in deploy workflows goes to the deploy trigger branch, not the default branch (moved out to a placeholder first)
   if (trigger && DEPLOY_TRIGGER_WORKFLOWS.has(filename)) s = subDeployTrigger(s, T_TRIGGER);
   else if (isDefaultToDeployLayout(branches) && RELEASE_LANDING_WORKFLOWS.has(filename)) s = subReleaseLanding(s, T_TRIGGER);

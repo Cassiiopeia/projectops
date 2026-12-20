@@ -20,6 +20,8 @@ COPIES = [
     ("scripts/common/credentials.py", "skills/pro-gbrain/scripts/gbrain_ops/credentials.py"),  # provisioner admin key by credential name
     # projectops home layout (config / work / log / OS temp): every extras package that touches the home
     ("scripts/common/reclaim.py", "skills/pro-orchestra/scripts/orchestra/reclaim.py"),
+    ("scripts/common/device_lock_bridge.py", "skills/pro-orchestra/scripts/orchestra/device_lock_bridge.py"),   # device lock name rule + pro-launch lease reader
+    ("scripts/common/proc.py", "skills/pro-orchestra/scripts/orchestra/proc.py"),   # OS-safe pid liveness for the pro-launch lease check
     ("scripts/common/projectops_paths.py", "hooks/projectops_paths.py"),
     ("scripts/common/projectops_paths.py", "skills/pro-skill-bug/scripts/bug/projectops_paths.py"),
     ("scripts/common/projectops_paths.py", "skills/pro-remote-link/scripts/tunnel/projectops_paths.py"),
@@ -46,6 +48,8 @@ CORE_COPIES = [
     ("scripts/common/projectops_paths.py", "skills/pro-image/scripts/pro_image/projectops_paths.py"),
     ("scripts/common/json_arguments.py", "skills/pro-code-consult/scripts/arch/json_arguments.py"),
     ("scripts/common/json_arguments.py", "skills/pro-image/scripts/pro_image/json_arguments.py"),
+    # Store review policy rules: the original is a workflow script (installed into app repos), the skill CLI reuses the same pure rules
+    (".github/scripts/store_review.py", "skills/pro-changelog-deploy/scripts/store_review.py"),
 ]
 
 if __name__ == "__main__":

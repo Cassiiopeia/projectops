@@ -2,21 +2,30 @@
   "name": "projectops-marketplace",
   "owner": {
     "name": "Cassiiopeia",
-    "email": "projectops@github.com"
+    "url": "https://github.com/Cassiiopeia"
   },
+  "description": "projectops agent skills for the whole GitHub cycle (issues, commits, reviews, QA, release PRs) and optional extras. Add it in Claude Code, or in the Claude app at claude.ai/customize/plugins with Add marketplace.",
   "metadata": {
-    "description": "Cassiiopeia DevOps automation skills marketplace",
+    "description": "projectops agent skills for the whole GitHub cycle (issues, commits, reviews, QA, release PRs) and optional extras. Add it in Claude Code, or in the Claude app at claude.ai/customize/plugins with Add marketplace.",
     "version": "1.0.0"
   },
   "plugins": [
     {
       "name": "projectops",
+      "displayName": "projectops",
       "source": {
         "source": "url",
         "url": "https://github.com/Cassiiopeia/projectops.git"
       },
       "description": "Agent skills that drive the projectops automation cycle: issues, worktrees, commits in your own style, reports, reviews, QA and release PRs, image assets, AI-written code consulting (19 skills)",
-      "version": "4.149.2",
+      "version": "4.157.12",
+      "author": {
+        "name": "Cassiiopeia",
+        "url": "https://github.com/Cassiiopeia"
+      },
+      "homepage": "https://cassiiopeia.github.io/projectops/skills",
+      "repository": "https://github.com/Cassiiopeia/projectops",
+      "license": "MIT",
       "category": "DevOps",
       "keywords": [
         "devops",
@@ -26,10 +35,26 @@
     },
     {
       "name": "projectops-extras",
+      "displayName": "projectops extras",
       "source": "./plugins/projectops-extras",
-      "description": "Optional skills outside the core dev cycle: Synology NAS service exposure, reporting projectops skill bugs from any session, safe disk-space clean-up, a link to open Orca or Paseo from outside on request, the owner's blueprint for starting a project, knowledge notes for a team brain per issue, change set or merge, attaching a repo to GBrain in one command, running heavy work as one lead and many workers across accounts and tools (9 skills)",
-      "version": "4.149.2",
-      "category": "DevOps"
+      "description": "Optional skills outside the core dev cycle: Synology NAS service exposure, reporting projectops skill bugs from any session, safe disk-space clean-up, a link to open Orca or Paseo from outside, the owner's blueprint for starting a project, knowledge notes for a team brain, attaching a repo to GBrain in one command, usage limits of every AI coding tool with a go/stop answer, running heavy work as one lead and many workers across accounts and tools. Ships hooks that run in Claude Code and Cowork (9 skills)",
+      "version": "4.157.12",
+      "author": {
+        "name": "Cassiiopeia",
+        "url": "https://github.com/Cassiiopeia"
+      },
+      "homepage": "https://cassiiopeia.github.io/projectops/skills",
+      "repository": "https://github.com/Cassiiopeia/projectops",
+      "license": "MIT",
+      "category": "DevOps",
+      "keywords": [
+        "devops",
+        "automation",
+        "skills",
+        "orchestration",
+        "gbrain",
+        "synology"
+      ]
     }
   ]
 }

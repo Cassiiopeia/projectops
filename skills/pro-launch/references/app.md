@@ -55,7 +55,8 @@ source "{env_file value}"
 - Use `--at 0.5,0.8` **ratio** coordinates (0–1) only for things that are not elements (canvas, map). Pixels are rejected (`bad_ratio`) —
   captures are downscaled, so taps at those coordinates miss.
 - `swipe --dir up|down|left|right` moves 15% inside the screen edges to avoid edge gestures. `--direction up` and a bare `app swipe up` work too (#1224).
-  For an exact path use `--from`·`--to` ratio coordinates and `--ms` (default 300).
+  For an exact path use `--from`·`--to` ratio coordinates and `--ms` (default 300); pixels are rejected (`bad_ratio`).
+  On Android a long press is a swipe that does not move: `app swipe --from 0.6,0.55 --to 0.6,0.55 --ms 900`. On iOS, put `longPressOn` in an `app flow` file.
 - `app back` is the Android back key. iOS has no back button, so it returns `back_unsupported_on_platform` with alternatives
   (tap the on-screen back button with `app tap --desc|--text`, or an edge swipe `app swipe --from 0.02,0.5 --to 0.8,0.5`).
 - Android uses the built-in `uiautomator`, so nothing to install. **iOS needs Maestro** (simctl has no tap command).
@@ -112,6 +113,7 @@ If the result has a `cause` (for example `android_system_not_ready`), the **devi
 - `app wait` does not count an unreadable screen as "gone". In `app run` steps, use `{"gone": {...}}` or `{"wait": {...}, "gone": true}`.
 - `--burst` drops duplicates by byte hash (clock and animation changes count as changes). Max 150 frames · 30 seconds.
 - `app shot --shot <name>` is an alias for `--out`.
+- To put a recording on an issue, give the mp4 to pro-github `upload-image` (mp4 + a GIF preview that plays in the comment; needs ffmpeg). Read the frames first.
 - **Recording checks the file it returns (#1130).** `stop` sends SIGINT to the on-device `screenrecord`, waits for it to exit and for the file size to settle, then pulls.
   It then checks that the mp4 has a `moov` box. A file without one cannot be played, so `stop` returns `ok:false` · `record_unplayable` (the file is kept) — record again.
   `recorded_seconds` is the real video length (`duration_source`: `ffprobe`, else the mp4 header `mvhd`); `wall_clock_seconds` is the time between start and stop.
@@ -182,6 +184,7 @@ Instead of starting Maestro (JVM) on every call, start `maestro mcp` once and re
   Maestro startup is serialized by a machine-wide lock (`maestro_lock.waited_seconds`).
 - **When tapping by label**, `--text` checks text · desc · label. Order: exact match > normalized (Flutter's duplicated `"X\nX"`, invisible markers, whitespace) > partial match.
   `matched_by` in the response tells which field matched. On a miss you get `did_you_mean` (for example `--desc 'Home tab'`) plus text · desc candidates.
+  A partial match is not tapped when it lands on another element (`partial_match_covered`, see the table below).
 
 | Measured (iOS 18.3 simulator, Maestro 2.10.0) | No session | Session |
 |---|---|---|
@@ -216,7 +219,8 @@ Instead of starting Maestro (JVM) on every call, start `maestro mcp` once and re
 | code | Next action |
 |---|---|
 | `no_device` | List with `devices` and pass `--device` |
-| `not_found` | Pick from `candidates`. The screen language is in `locale` |
+| `not_found` | Pick from `candidates`. The screen language is in `locale`. With `display_override` in the response (Android `wm size`/`wm density` is set), the dump can miss elements near the screen edges although `app shot` shows them: tap those with `--at` ratios, or have whoever set the override reset it. `app tree` reports it too |
+| `partial_match_covered` | The label only partly matches a larger element that is not clickable, and its center lies on another clickable element (`covered_by`): a tap would press that one. Use the exact label of the element you want, or `--at` ratios |
 | `index_out_of_range` | Check `matches` (number of matches) and pick with `--index 0..matches-1` (range in `next`) |
 | `back_unsupported_on_platform` | iOS — the alternative in `next` (tap the on-screen back button · edge swipe) |
 | `ui_dump_failed` | The screen is mid-transition or a secure screen. Re-read `app tree` shortly. If it keeps failing, use `--at` ratio coordinates. With several iOS simulators, suspect a Maestro driver port (22087) conflict (`kb show ios-maestro-driver-port-conflict`) |
@@ -230,7 +234,8 @@ Instead of starting Maestro (JVM) on every call, start `maestro mcp` once and re
 | `adb_missing` | Set PATH as below, or use `adb_path` from `doctor` |
 | `capture_failed` | Locked screen or `FLAG_SECURE` (see "Observe" below) |
 | `not_foreground` · `app_exited` | launch/relaunch was sent but the app is not in front / it died immediately. Read `blocking_activity` · `crash_report` · `exception_line`. If it is someone else's device, ask first |
-| `typed_text_mismatch` | The input text differs from what was typed (composing keyboard). Use `app type --ime ascii` |
+| `typed_text_mismatch` | The input text differs from what was typed (composing keyboard, or the app reformats the value). Follow `next`: it offers `--ime ascii` only when `ime.ascii_input_method` names an installed as-is IME; otherwise tap the on-screen keyboard keys one by one with `app tap --at` (ratios from `app shot`) |
+| `ascii_input_method_missing` | `--ime ascii` could not switch. `reason` (also the start of `summary`): `no_ascii_input_method_installed` (no Maestro IME or ADBKeyboard; `app tap` and `app type` install nothing) or `default_input_method_unknown` (current IME unreadable, so nothing was switched). Follow `next` |
 | `non_ascii_unsupported` · `ios_text_unsupported` | `app type` cannot enter this text. Use an English substitute or leave it to the user |
 
 - If you get `not_found` right after a screen transition or loading, check the current screen with `app shot`, then tap again **once** with `--shot`. If it fails again, pick from `candidates`.
@@ -295,7 +300,7 @@ If you booted the device later, run `device list` once more — it fills `$DEV` 
 
 ```bash
 {PYTHON} {SCRIPTS}/launch_cli.py app install --device "$DEV" --path {apk}   # readiness check > push > pm install -r -t (time limit per stage)
-adb -s "$DEV" uninstall {package} && adb -s "$DEV" install {apk}   # in this order when signatures differ
+adb -s "$DEV" uninstall {package} && adb -s "$DEV" install {apk}   # in this order when signatures differ — only for a build you installed yourself, never an app from a store (`app install` refuses it: store_app_present · store_check_failed)
 adb -s "$DEV" shell pm clear {package}        # reset data only (app stays installed)
 ```
 
@@ -334,6 +339,7 @@ QUERY='coffee' {PYTHON} {SCRIPTS}/launch_cli.py app type --device "$DEV" --text-
 - **`adb input text` handles ASCII only** (no Korean → `non_ascii_unsupported`). Install an IME if you need Korean.
 - **Even ASCII gets composed into jamo on Korean·Japanese·Chinese keyboards.** `--ime auto` (default) detects a composing keyboard and, only while typing, switches to an input method that inserts characters as is (Maestro IME · ADBKeyboard), then switches back.
   After typing it re-reads the input; if it differs you get `typed_text_mismatch` (for secrets only the length, never the value · password fields give `verification: skipped_password_field`). `--ime keep` does not switch, `--ime ascii` forces the switch. The input method is a device-wide setting, so ask first on someone else's device.
+  `ime.ascii_input_method` names the as-is IME `--ime ascii` would use (`null`: none installed). Without one, a number field still takes digits and the dot by tapping the on-screen number pad key by key with `app tap --at <x>,<y>` (ratios read from `app shot`).
 - **iOS types with Maestro `inputText` (#895).** The value is passed only through a `MAESTRO_` environment variable, so it stays out of flow files and the command line.
   Without Maestro you get `ios_tool_missing` (install command in `next`); on failure, `app_type_failed` (values in the output are `***`). 10–40 seconds per call.
   type does not use the resident session even if one exists (`session_fallback: secret_input_per_call`, see "iOS resident session" above).

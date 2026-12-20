@@ -39,8 +39,10 @@ REFUSAL_NEXT_STEPS = {
     "already_claimed": "take another task, or wait for its owner to report",
     "not_claimable": "orchestra_cli.py status",
     "retries_exhausted": "ask the user how to go on (decisions), do not retry on your own",
-    "dependencies_pending": "wait until those tasks are verified",
-    "scope_overlap": "wait for the conflicting task, or claim again with --allow-overlap if sharing the files is fine",
+    "dependencies_pending": "wait until those tasks are verified (reported is enough for a review task)",
+    "scope_overlap": "details.conflicts use the same files: wait until they are verified, or give this task a --scope they do not "
+                     "touch, or share the files: dispatch <task> --allow-overlap (also with --session), a worker's own claim "
+                     "--allow-overlap. Never in the way: verify tasks, tasks of the same agent, agents in different registered worktrees",
     "bad_lease": f"pass --lease-minutes with a finite number above 0 and at most {MAX_LEASE_MINUTES}, "
                  "or leave it out for the default",
     "not_owner": "only the agent that claimed the task can do this; check --agent-id against orchestra_cli.py status",
@@ -53,7 +55,8 @@ REFUSAL_NEXT_STEPS = {
     "account_unknown_on_machine": "do the task here, or ask the user to allow that machine by name: orchestra_cli.py accounts "
                                   "--set <the current list>,<details.machine>",
     "bad_points": "one point per line, each with its own number: '1: what to change'",
-    "not_returnable": "return takes a reported task or a design; orchestra_cli.py status",
+    "not_returnable": "return takes a reported or verified task, or a design; orchestra_cli.py status",
+    "dependants_started": "work in details.dependants already builds on it: add a new task with the points instead",
     "return_unsupported": "a worker on another machine cannot be sent back: fail the task and dispatch it again with the points in the reason",
     "stop_and_decide": "go on one of three ways: verify <task> (accept it as it is), split <task> --tasks-file F (smaller parts), "
                        "or fail <task> --reason-file F and dispatch another worker",
@@ -89,9 +92,14 @@ REFUSAL_NEXT_STEPS = {
     "bad_lease_until": "pass lease_until as an ISO 8601 time with its zone, e.g. 2026-12-06T10:00:00+00:00",
     "bad_agent_field": "role, runtime and profile are text",
     "unknown_profile": "use an alias usage-guard lists (usage_cli.py status), then orchestra_cli.py assign test",
+    "bad_account_request": "dispatch <task> --profile <alias usage-guard lists> [--model <name>] (usage_cli.py status lists the aliases); "
+                           "--session and another machine's task keep their own account",
     "bad_assign": "fix orchestra.assign or model_tiers in your config, then orchestra_cli.py assign test --kind <kind>",
     "assign_wait": "dispatch again after the reset; nothing is scheduled, so set your own reminder",
     "assign_ask": "ask the user who should do it (decide add), or change the assign entry",
+    "repo_not_git": "pass --repo the folder of a git repository (a clone with its .git), or run init from inside it",
+    "bad_unlimited_profiles": "fix orchestra.unlimited_profiles in your config.json (alias, agent, model, tiers of low, mid, top), "
+                              "or answer it again with setup --answer unlimited_profiles=<agent>:<model>",
     "no_usable_profile": "wait for a window to reset (usage_cli.py status shows when), fix a profile whose login is stale, "
                          "or map the tiers to another provider (config key tiers)",
     "usage_guard_missing": "install the projectops-extras plugin so pro-usage-guard sits next to pro-orchestra, "
@@ -173,7 +181,10 @@ REFUSAL_NEXT_STEPS = {
     "blocked_reply": "solve what blocked it (result.reply: checks, not_done), then orchestra_cli.py fail <task> and dispatch it again",
     "reply_required": "save the worker's final reply to a file and run orchestra_cli.py report <task> --reply-file <file>",
     "no_reply_task": "that worker reports itself (--summary-file); --reply-file is for workers on another machine or in a group",
-    "bad_lock_name": "use lowercase letters, digits and : . _ / - (at most 64), e.g. phone or release:my-repo",
+    "bad_lock_name": "use letters (stored lowercase), digits and : . _ / - (at most 64), e.g. device:<serial> or release:my-repo",
+    "device_leased": "another session holds this device through pro-launch (details tell who and until when): wait, or ask that session to "
+                     "run launch_cli.py device release; never use the device meanwhile",
+    "device_check_busy": "another process holds the device check for a long time: run the command again in a minute (nothing was changed)",
     "lock_needs_agent": "pass --agent-id (your id in this run)",
     "lock_not_yours": "only the holder or the lead of its run releases it; orchestra_cli.py lock list",
     "resume_not_allowed": "run orchestra_cli.py lead resume as the current lead (--agent-id), or after details.resume_after "

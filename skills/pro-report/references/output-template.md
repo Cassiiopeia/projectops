@@ -30,8 +30,9 @@ Keep the first line `<!-- projectops:report -->` exactly as is: `finish-issue` d
 [Core logic and approach]
 
 ## Evidence
-[Required. What a reader needs to see the result without asking: uploaded captures of the final state,
- workflow run links, a short log excerpt, or a test table with a result column. One line per item saying what it proves.]
+[Required. What a reader needs to see the result without asking, as much as is useful: before and after captures,
+ a GIF or mp4 when something moves, workflow run links, a short log excerpt, a test table with a result column.
+ One line per item saying what it proves.]
 [When there is genuinely nothing to show, write one line instead of leaving the section out:]
 Evidence: none — [one-line reason]
 
@@ -42,13 +43,13 @@ Evidence: none — [one-line reason]
 ### The Evidence section
 
 `pro-github finish-issue` reads this section (and every other comment) and reports what it found in `evidence_found`.
-It counts the kinds in `scripts/common/evidence.py`: an image, a GitHub Actions run link, a fenced log block of 3+ lines
+It counts the kinds in `scripts/common/evidence.py`: an image, a video link, a GitHub Actions run link, a fenced log block of 3+ lines
 under this heading, a markdown table with a result column, or the `Evidence: none — <reason>` line.
 In a Korean report write the heading `## 증거` and the none line as `증거 없음: <이유>`; both forms are recognized.
 
 | Change type | Evidence that fits |
 |---|---|
-| UI or app change | Capture or recording of the final state (before and after when it helps) |
+| UI or app change | Before and after captures of every changed screen, and a GIF or mp4 when something moves or a flow changes |
 | Deploy or release | The workflow run link plus a capture or response showing the live result |
 | Backend or API | Log excerpt, or the request and response |
 | Workflow or CI | The run link of a passing run |

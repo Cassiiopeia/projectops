@@ -13,11 +13,17 @@ from .run_context import RunContext, refusal_answer
 SESSION_MESSAGE_TEMPLATE = "New task {task_id}: read {path} and follow it."
 
 
-def assign(context: RunContext, task: dict, session_ref: str, role: str, runtime_name: Optional[str], write_brief) -> dict:
-    """write_brief: dispatch's (context, task id, text) > path"""
+def resolve_agent(context: RunContext, session_ref: str) -> tuple:
+    """(agent id, roster entry or None) of a session given as an agent id or a runtime reference"""
     agents = roster.snapshot(context.run)["agents"]
-    agent_id, entry = next(((known_id, known) for known_id, known in agents.items()
-                            if session_ref in (known_id, known.get("runtime_ref"))), (session_ref, None))
+    return next(((known_id, known) for known_id, known in agents.items()
+                 if session_ref in (known_id, known.get("runtime_ref"))), (session_ref, None))
+
+
+def assign(context: RunContext, task: dict, session_ref: str, role: str, runtime_name: Optional[str], write_brief,
+           allow_overlap: bool = False) -> dict:
+    """write_brief: dispatch's (context, task id, text) > path; allow_overlap: claim even when files overlap a running task"""
+    agent_id, entry = resolve_agent(context, session_ref)
     if entry and entry.get("role") == LEAD_ROLE_NAME:
         return refusal_answer(context, Refusal("role_held", {"role": LEAD_ROLE_NAME, "agent_id": agent_id}))
     role = (entry or {}).get("role") or role
@@ -31,11 +37,11 @@ def assign(context: RunContext, task: dict, session_ref: str, role: str, runtime
     target = (entry or {}).get("runtime_ref") or agent_id
     # worker_ref marks the session as busy for the next dispatch; the claim then makes the agent the task's owner
     recorded = ledger.record_route_reason(context.run, task["id"], f"existing session {target}", context.retry_policy(),
-                                          worker_ref=target)
+                                          worker_ref=target, allow_overlap=allow_overlap, agent_id=agent_id)
     if isinstance(recorded, Refusal):
         return refusal_answer(context, recorded)
     claimed = ledger.claim(context.run, task["id"], role, agent_id, runtime.name, profile, (entry or {}).get("model"),
-                           context.lease_minutes(None), False, context.retry_policy(), None)
+                           context.lease_minutes(None), allow_overlap, context.retry_policy(), None)
     if isinstance(claimed, Refusal):
         return refusal_answer(context, claimed)
     lead = roster.who(context.run, LEAD_ROLE_NAME)
@@ -72,7 +78,7 @@ def _new_to_session(context: RunContext, task: dict, agent_id: str, is_known: bo
              f"If you cannot finish: ORCH fail {task['id']} {flags} --reason-file <file>",
              "", *brief.order_lines(task)]
     if not is_known:
-        lines += ["", brief.SAFETY_TEXT,
+        lines += ["", brief.SAFETY_TEXT, brief.device_rule_text(f" {flags}"),
                   f"Your reply is up to {context.effective.style.report_max_lines} lines plus file paths."]
         lines += ["", *style.brief_lines(context.effective.style, task["kind"], context.project_info.key)]
     return "\n".join(lines) + "\n"

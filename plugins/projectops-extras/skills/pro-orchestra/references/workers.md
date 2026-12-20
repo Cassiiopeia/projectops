@@ -13,10 +13,12 @@ yourself and check what a worker did. Details: `references/config.md` §Work sty
 
 The CLI does not measure diffs: you apply the rule. A small green task (diff under `review.light_max_lines`, default 150,
 tests passing, no config, security, data-migration or workflow files) you check yourself and `verify`. Anything bigger or
-riskier: `add --kind review` and dispatch it, on another model or provider than the implementer when one is allowed.
+riskier: `add --kind review --depends-on tN` and dispatch it, on another model or provider than the implementer when one is allowed.
+A review (`review`, `ui-review`) can be claimed once tN is `reported`, and the review backlog never holds it back: verify tN after it.
 
 A weak result goes back instead of being failed: `return tN --points-file F` (lines `1: what to change`; the next report
-answers each), at most `review.max_rounds` times. Reported files: open them, then `verify tN --seen '<what you saw>'`.
+answers each), at most `review.max_rounds` times. A verified task can still go back until a task other than a review that
+depends on it has started (`dependants_started`). Reported files: open them, then `verify tN --seen '<what you saw>'`.
 Kinds in `style.workers.design_first` hand in a design first: `approve tN` or `return`. A task over `--minutes` puts one line
 in your inbox: `extend`, `return`, `split tN --tasks-file F` (lines `title | scope`) or `stop`.
 
@@ -36,6 +38,7 @@ For `stop_and_ask`, `decide add --task tN` with the failure summaries.
 - `heartbeat` also renews the lease the worker registered with; `report`, `verify` and `fail` end it once the agent holds no
   other claimed or running task, so `reap` never asks about a finished, idle worker.
 - A worker in a worktree records it with `agent register --worktree <path>` (line 12 of its preamble), so a takeover starts there.
+  It may record itself (`--id` its own agent id, no `--role`) when its shell shows that id, when the id is bound to its session, or when its shell shows no id at all (a Codex shell with `shell_environment_policy.inherit = "core"`) and the id holds a task it claimed; any other agent is `not_lead`.
 - A worker whose id dispatch assigned (in-process sub-agent, Orca tab) is recorded by you right after the call:
   `agent register --parent <your agent id> --id <agent id dispatch gave> --kind subagent|session --runtime <runtime>
   --runtime-ref <ref>` (new Orca tab: `dispatch:<dispatchId>`; open tab: its terminal handle), so `send` and `reap` reach it.
@@ -61,6 +64,14 @@ list, and nothing is done. `find` lists every run that is not closed, including 
 Things that exist once on the computer (phone, signed-in browser or messenger, one repository's release, a heavy build):
 `lock take <name>` before using it, `lock release <name>` after. `lock_held` names who has it: wait. A closed run's locks
 are free; a lock past its lease passes on only after its holder was seen gone or idle. Tell a worker that needs one in its order.
+Names are lowercased (`galaxy-R39M207PJ0T` is `galaxy-r39m207pj0t`). A real phone, emulator or simulator is `device:<serial>`
+(AVD name or UDID for the others): pro-launch and `lock take` read each other's record, so a device held in one is refused
+in the other. pro-launch answers `device_busy` (who, until when) to `app install` and every other action that changes the
+device while another session's lock is live (also to a caller with no session id variable: export `LAUNCH_SESSION=<agent id>`);
+`lock take` answers `device_leased` while another session's pro-launch lease is live. Check and write of both records run under
+one machine-wide lock (`work/launch/_machine/device-bridge.lock`), so two holders cannot get in together; when it cannot be taken
+the answer is a refusal (`device_check_busy`), never a pass. The worker brief (line 7) tells every worker: lock first, build +
+`app install` or `device preflight` before `flutter run`, and never overwrite a store app (own package id).
 
 ## Take over details
 

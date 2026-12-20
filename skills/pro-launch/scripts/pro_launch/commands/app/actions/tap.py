@@ -10,6 +10,9 @@ from pro_launch.commands.app.gestures import (backend_for, before_shot, gesture_
 from pro_launch.registry import Action
 from pro_launch.runtime.output import out
 
+# Longest part of the matched element's label echoed back in a refusal
+ECHOED_LABEL_MAX_CHARS = 80
+
 
 def _app_tap(args) -> int:
     """Tap a screen element. Find it by --text / --id / --desc; use --at ratios only for screens without elements (canvas, map)."""
@@ -53,6 +56,10 @@ def _app_tap(args) -> int:
                     "error": f"{len(found)} elements match {field}={value!r} (--index {idx} is out of range)",
                     "next": f"app tap --{field} {value!r} --index <0..{len(found) - 1}>"})
     target = found[idx]
+    if match_kind == "partial" and not be.selects_itself and not target["clickable"]:
+        covering = node_match.covering_clickable_nodes(nodes, target)
+        if covering:
+            return _partial_match_covered_response(dev_id, field, value, target[matched_by], covering)
     if be.selects_itself:
         # iOS: tap the stored value as is; if the selector cannot find it, use the center coordinates
         ok, detail = be.tap_selector(dev_id, "id" if matched_by == "id" else "text", target[matched_by])
@@ -64,6 +71,16 @@ def _app_tap(args) -> int:
                            f"Tap {target['center']} ({label})",
                            element={k: v for k, v in target.items() if v not in ("", None)},
                            matches=len(found), matched_by=matched_by, match_kind=match_kind)
+
+
+def _partial_match_covered_response(dev_id: str, field: str, value: str, matched_label: str, covering: list[dict]) -> int:
+    """A partial match on a non-clickable container whose center sits on another element: tapping the center would press that one."""
+    covered_by = list(dict.fromkeys(node_match.normalize_label(n["text"] or n["desc"]) for n in covering))[:3]
+    label = node_match.normalize_label(matched_label)[:ECHOED_LABEL_MAX_CHARS]
+    return out({"ok": False, "code": "partial_match_covered", "device": dev_id, "covered_by": covered_by,
+                "error": f"{field}={value!r} only partly matches the larger element {label!r}; its center is covered by "
+                         f"{covered_by}, so a tap would press that instead",
+                "next": "app tap with the exact label of the element you want (app tree), or --at with ratios read off app shot"})
 
 
 def configure(p) -> None:

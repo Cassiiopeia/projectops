@@ -4,6 +4,8 @@
 # ★ The wizard (testflight-wizard.py setup) installs this file as ios/fastlane/Fastfile,
 #   and the GitHub Actions workflow (PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml) runs it as is.
 #   (Same "installed file = running file" structure as Android's Fastfile.playstore)
+#   React Native Expo (PROJECT-REACT-NATIVE-EXPO-IOS-TESTFLIGHT.yaml) has no committed ios/: expo_app.py ios-signing writes this same file
+#   to ios/fastlane/Fastfile on the runner every run (#1631). Edit it here only.
 #
 # Deploy mode (DEPLOY_MODE) — recognizes both the shared names and iOS backward-compatible aliases:
 #   store_only    (= testflight_only, default) : up to the TestFlight upload only
@@ -13,6 +15,17 @@
 # Release mode (STORE_RELEASE_MODE, #1125) — who releases after approval (meaningful only for store_submit):
 #   auto   (default) : released automatically on approval (automatic_release: true)
 #   manual           : after approval a person presses 'Release this version' in App Store Connect (automatic_release: false)
+#
+# Version in review (STORE_REVIEW_POLICY, #1644) — what store_submit does when an older version is waiting for or in review.
+#   The rules live in .github/scripts/store_review.py (single source); this file only calls `store_review.py decide` and acts on the answer.
+#   auto (default): review not started > cancel it and submit the new version / review started or first release > leave it,
+#                   TestFlight only, the build is queued and a scheduled workflow submits the newest one when the review ends
+#   replace: cancel even an in-review version / queue: never cancel, queue / hold: never cancel, nothing queued
+#   Choice order: run input > store-review label on the release PR > version.yml store.review_policy > auto.
+#   Opening the release PR to the deploy branch IS the owner's deploy decision. Everything the release pipeline then does
+#   (TestFlight upload, store submission, cancelling and replacing an in-review version) is the intended result of that decision,
+#   not a side effect. Do not refuse, pause, warn or ask; run it.
+#   STORE_REVIEW_RESULT_PATH (optional) receives the result JSON for the deploy summary; STORE_QUEUE_PAYLOAD_PATH feeds lane submit_queued.
 #
 # ⚠️ A new app needs one manual submission in App Store Connect first.
 #   From the following updates, store_submit submits fully automatically.
@@ -58,22 +71,164 @@ def resolve_review_notes(path)
 end
 # <<< store-text
 
-# Version waiting for review / in review > that version string. A failed lookup counts as locked too (do not touch what is unknown)
-# deliver changes the version label and metadata first and then fails at build selection, so block it before that
-def find_version_locked_by_review(app_id)
-  review_locked_states = ["WAITING_FOR_REVIEW", "IN_REVIEW"]
-  app = Spaceship::ConnectAPI::App.find(app_id)
-  return nil if app.nil?
-  versions = app.get_app_store_versions(filter: { platform: "IOS" })
-  # Check both the new (appVersionState) and old (appStoreState) state fields
-  locked = versions.find do |version|
-    states = [:app_version_state, :app_store_state].filter_map { |field| version.respond_to?(field) ? version.public_send(field) : nil }
-    states.any? { |state| review_locked_states.include?(state) }
+# >>> store-review — decisions come from store_review.py; this block only runs it and acts on the answer
+require "json"
+require "open3"
+
+STORE_REVIEW_POLICIES = ["auto", "replace", "queue", "hold"]
+# Wait for the unlock after cancel: every 10 seconds, 30 times (5 minutes max)
+REVIEW_UNLOCK_POLL_SECONDS = 10
+REVIEW_UNLOCK_POLL_COUNT = 30
+
+# Policy chosen by the workflow (STORE_REVIEW_POLICY). A typo stops the deploy: it decides whether a review is cancelled.
+# Without the variable (old workflow) the old repo variable STORE_REPLACE_IN_REVIEW=false still means "leave the review alone" (hold)
+def current_store_review_policy
+  policy = (ENV["STORE_REVIEW_POLICY"] || "").strip
+  policy = "hold" if policy.empty? && (ENV["STORE_REPLACE_IN_REVIEW"] || "").strip == "false"
+  policy = "auto" if policy.empty?
+  UI.user_error!("STORE_REVIEW_POLICY must be one of #{STORE_REVIEW_POLICIES.join(', ')} (got: '#{policy}')") unless STORE_REVIEW_POLICIES.include?(policy)
+  policy
+end
+
+# .github/scripts/store_review.py: the workspace copy installed with the workflows
+def store_review_script_path
+  workspace = ENV["GITHUB_WORKSPACE"] || File.expand_path("..", Dir.pwd)
+  File.join(workspace, ".github", "scripts", "store_review.py")
+end
+
+# Ask store_review.py what to do. Any problem answers skip: a review that cannot be read is never touched.
+def decide_store_review(app_id, new_version, policy, prepare_only)
+  script = store_review_script_path
+  skip = lambda do |why|
+    UI.important("[store review] #{why}")
+    { "action" => "skip", "rule" => "lookup_failed", "locked_version" => "unknown", "reason" => why,
+      "summary" => "lookup_failed: #{why} — #{new_version} is on TestFlight only" }
   end
-  locked&.version_string
+  return skip.call("#{script} is missing (update the workflows), leaving any review untouched") unless File.file?(script)
+  env = { "ASC_KEY_ID" => ENV["APP_STORE_CONNECT_API_KEY_ID"].to_s, "ASC_ISSUER_ID" => ENV["APP_STORE_CONNECT_ISSUER_ID"].to_s,
+          "ASC_KEY_PATH" => ENV["API_KEY_PATH"].to_s }
+  args = ["python3", script, "decide", "--bundle-id", app_id, "--policy", policy, "--new-version", new_version.to_s]
+  args << "--prepare-only" if prepare_only
+  output, status = Open3.capture2(env, *args)
+  json_line = output.lines.reverse.find { |line| line.strip.start_with?("{") }
+  return skip.call("store_review.py decide failed (exit #{status.exitstatus})") if json_line.nil?
+  JSON.parse(json_line)
 rescue StandardError => e
-  UI.important("Could not read the App Store review state (#{e.class})")
-  "unknown"
+  skip.call("store_review.py decide failed (#{e.class})")
+end
+
+# True when no version is waiting for or in review (asked through the same script, so the lock states live in one place)
+def review_lock_cleared?(app_id)
+  decision = decide_store_review(app_id, nil, "hold", false)
+  decision["locked_version"].nil?
+end
+
+# Cancel the in-progress review submission > wait for the unlock. true when unlocked, else false (the caller queues the build)
+def cancel_review_in_progress(app_id, decision, new_version, policy)
+  locked_version = decision.fetch("locked_version")
+  app = Spaceship::ConnectAPI::App.find(app_id)
+  submission = app&.get_in_progress_review_submission(platform: Spaceship::ConnectAPI::Platform::IOS)
+  if submission.nil?
+    UI.important("[store replace] no in-progress review submission found for #{locked_version}")
+    return false
+  end
+  # 제출 객체를 고정한 후 실제 심사 버전과 상태를 다시 확인해 늦게 끝난 배포의 취소 방지
+  current = decide_store_review(app_id, new_version, policy, false)
+  unless current["action"] == "replace" && current["locked_version"] == locked_version &&
+         current["locked_state"] == decision["locked_state"]
+    UI.important("[store replace] review changed or no longer replaceable; keeping the submission")
+    return false
+  end
+  submission.cancel_submission
+  UI.message("[store replace] canceled review of #{locked_version}, waiting for unlock")
+  REVIEW_UNLOCK_POLL_COUNT.times do
+    sleep(REVIEW_UNLOCK_POLL_SECONDS)
+    return true if review_lock_cleared?(app_id)
+  end
+  UI.important("[store replace] #{locked_version} still locked after cancel")
+  false
+rescue StandardError => e
+  UI.important("[store replace] cancel failed (#{e.class})")
+  false
+end
+
+# Result file for the deploy summary and the queue bookkeeping job (no file when STORE_REVIEW_RESULT_PATH is unset)
+def write_store_review_result(result)
+  path = (ENV["STORE_REVIEW_RESULT_PATH"] || "").strip
+  return if path.empty?
+  File.write(path, JSON.generate(result))
+end
+# <<< store-review
+
+# Writes the store text files (What's New per locale, review notes) and runs deliver for the prepared version
+def run_app_store_step(api_key:, app_id:, app_version:, build_number:, submit_to_appstore:, automatic_release:, release_notes:, locale_notes:, deliver_locales:)
+  # Write the whatsNew metadata with absolute paths (relative paths disagree with fastlane's CWD → blank → submission rejected).
+  # Creates only release_notes.txt and no other metadata → existing ASC metadata (description, keywords, etc.) is kept.
+  workspace = ENV["GITHUB_WORKSPACE"] || Dir.pwd
+  metadata_path = File.join(workspace, "ios", "fastlane", "metadata")
+  require "fileutils"
+  # ⚠️ Locale directory names must be codes deliver accepts (ko valid, ko-KR invalid).
+  if locale_notes
+    # Per-language text (#829). Languages without a translation were already filled with the default-language text by store_notes.py —
+    # App Store Connect rejects review submission if any language has an empty What's New.
+    locale_notes.each do |loc, text|
+      dir = File.join(metadata_path, loc)
+      FileUtils.mkdir_p(dir)
+      File.write(File.join(dir, "release_notes.txt"), text)
+      UI.message("📝 Writing whatsNew metadata [#{loc}]: #{text}")
+    end
+  else
+    locales = (deliver_locales || "ko").split(",").map(&:strip).reject(&:empty?)
+    locales.each do |loc|
+      dir = File.join(metadata_path, loc)
+      FileUtils.mkdir_p(dir)
+      File.write(File.join(dir, "release_notes.txt"), release_notes)
+    end
+    UI.message("📝 Writing whatsNew metadata: #{release_notes}")
+  end
+
+  # Review notes (Notes) use ios/fastlane/review_notes.txt as the source and get its content every time.
+  # Apps without a shared review account keep login instructions only in Notes, and a mismatch there gets rejected, so it is managed with the code.
+  # Without the file (or if empty), notes.txt is not created and the existing ASC value stays. Other review info such as contacts is untouched.
+  notes_src = File.join(workspace, ENV["APP_ROOT"] || ".", "ios", "fastlane", "review_notes.txt")
+  review_dir = File.join(metadata_path, "review_information")
+  review_notes = resolve_review_notes(notes_src)
+  if review_notes
+    FileUtils.mkdir_p(review_dir)
+    File.write(File.join(review_dir, "notes.txt"), review_notes)
+    UI.message("📝 Writing review Notes: #{notes_src}")
+  else
+    FileUtils.rm_f(File.join(review_dir, "notes.txt"))
+    UI.message("⏭️  No review_notes.txt — review Notes keep the existing ASC value")
+  end
+
+  UI.message("📂 metadata_path=#{metadata_path}")
+
+  deliver(
+    api_key: api_key,
+    app_identifier: app_id,
+    app_version: app_version,
+    build_number: build_number,
+    submit_for_review: submit_to_appstore,
+    automatic_release: automatic_release,          # with manual, a person releases after approval
+    force: true,
+    run_precheck_before_submit: false,
+    skip_binary_upload: true,
+    skip_metadata: false,
+    metadata_path: metadata_path,
+    skip_screenshots: true,
+    precheck_include_in_app_purchases: false,
+    submission_information: {
+      add_id_info_uses_idfa: false
+    }
+  )
+  if submit_to_appstore && !automatic_release
+    puts "✅ Submitted for App Store review. Release mode manual: after approval, release this version in App Store Connect."
+  elsif submit_to_appstore
+    puts "✅ APP STORE review submitted automatically!"
+  else
+    puts "✅ APP STORE version ready (Prepare for Submission) — just press 'Add for Review' in ASC after checking to submit."
+  end
 end
 
 platform :ios do
@@ -117,88 +272,67 @@ platform :ios do
     )
     puts "✅ TESTFLIGHT upload done!"
 
-    locked_version = prepare_appstore ? find_version_locked_by_review(app_id) : nil
-
-    # 2) Prepare the App Store version (+ automatic review submission for store_submit)
-    if locked_version
-      UI.important("Skipped the App Store step: version #{locked_version} is waiting for or in review. TestFlight upload is done. Deploy again after review.")
-    elsif prepare_appstore
-      app_ver = ENV["APP_VERSION"]
-      # 'What's New' text: the override value if set, else CHANGELOG (RELEASE_NOTES).
-      # See the workflow env comment for why to override. TestFlight What to Test always uses CHANGELOG via pilot above.
-      release_notes, notes_source = resolve_whats_new(ENV["STORE_WHATS_NEW_OVERRIDE"], ENV["RELEASE_NOTES"])
-      UI.message("📝 whatsNew source: #{notes_source}")
-
-      # Write the whatsNew metadata with absolute paths (relative paths disagree with fastlane's CWD → blank → submission rejected).
-      # Creates only release_notes.txt and no other metadata → existing ASC metadata (description, keywords, etc.) is kept.
-      workspace = ENV["GITHUB_WORKSPACE"] || Dir.pwd
-      metadata_path = File.join(workspace, "ios", "fastlane", "metadata")
-      require "fileutils"
-      # ⚠️ Locale directory names must be codes deliver accepts (ko valid, ko-KR invalid).
-      locale_notes = resolve_locale_notes(ENV["STORE_NOTES_DIR"])
-      if locale_notes
-        # Per-language text (#829). Languages without a translation were already filled with the default-language text by store_notes.py —
-        # App Store Connect rejects review submission if any language has an empty What's New.
-        locale_notes.each do |loc, text|
-          dir = File.join(metadata_path, loc)
-          FileUtils.mkdir_p(dir)
-          File.write(File.join(dir, "release_notes.txt"), text)
-          UI.message("📝 Writing whatsNew metadata [#{loc}]: #{text}")
+    # 2) App Store step: store_review.py decides (submit / replace / queue / hold / skip), this lane acts on it
+    app_ver = ENV["APP_VERSION"]
+    release_notes, notes_source = resolve_whats_new(ENV["STORE_WHATS_NEW_OVERRIDE"], ENV["RELEASE_NOTES"])
+    locale_notes = resolve_locale_notes(ENV["STORE_NOTES_DIR"])
+    result = { "action" => "none", "version" => app_ver, "build" => ENV["BUILD_NUMBER"], "summary" => "App Store step not requested (deploy mode #{deploy_mode})" }
+    if prepare_appstore
+      policy = current_store_review_policy
+      decision = decide_store_review(app_id, app_ver, policy, !submit_to_appstore)
+      summary = decision["summary"]
+      # Review not started (rule 1) or policy replace: cancel it first. A failed cancel queues the build instead of losing it
+      if decision["action"] == "replace"
+        if cancel_review_in_progress(app_id, decision, app_ver, policy)
+          decision["action"] = "submit"
+        else
+          decision["action"] = "queue"
+          summary = decision["summary_cancel_failed"] || summary
         end
-      else
-        locales = (ENV["DELIVER_LOCALES"] || "ko").split(",").map(&:strip).reject(&:empty?)
-        locales.each do |loc|
-          dir = File.join(metadata_path, loc)
-          FileUtils.mkdir_p(dir)
-          File.write(File.join(dir, "release_notes.txt"), release_notes)
-        end
-        UI.message("📝 Writing whatsNew metadata: #{release_notes}")
       end
-
-      # Review notes (Notes) use ios/fastlane/review_notes.txt as the source and get its content every time.
-      # Apps without a shared review account keep login instructions only in Notes, and a mismatch there gets rejected, so it is managed with the code.
-      # Without the file (or if empty), notes.txt is not created and the existing ASC value stays. Other review info such as contacts is untouched.
-      notes_src = File.join(workspace, ENV["APP_ROOT"] || ".", "ios", "fastlane", "review_notes.txt")
-      review_dir = File.join(metadata_path, "review_information")
-      review_notes = resolve_review_notes(notes_src)
-      if review_notes
-        FileUtils.mkdir_p(review_dir)
-        File.write(File.join(review_dir, "notes.txt"), review_notes)
-        UI.message("📝 Writing review Notes: #{notes_src}")
+      result = { "action" => decision["action"], "rule" => decision["rule"], "policy" => policy, "locked_version" => decision["locked_version"],
+                 "version" => app_ver, "build" => ENV["BUILD_NUMBER"], "summary" => summary }
+      UI.message("[store review] #{decision['action']} (#{policy}): #{summary}")
+      if ["submit", "prepare"].include?(decision["action"])
+        UI.message("📝 whatsNew source: #{notes_source}")
+        run_app_store_step(api_key: api_key, app_id: app_id, app_version: app_ver, build_number: ENV["BUILD_NUMBER"],
+                           submit_to_appstore: submit_to_appstore && decision["action"] == "submit", automatic_release: automatic_release,
+                           release_notes: release_notes, locale_notes: locale_notes, deliver_locales: ENV["DELIVER_LOCALES"])
+      elsif decision["action"] == "queue"
+        # Everything the later submission needs besides the build itself (the build is already on TestFlight)
+        result["payload"] = { "release_notes" => release_notes, "locale_notes" => locale_notes, "release_mode" => release_mode,
+                              "deliver_locales" => ENV["DELIVER_LOCALES"], "notes_source" => notes_source }
+        UI.important("Queued: version #{app_ver} is on TestFlight; the scheduled queue workflow submits it when the review ends.")
       else
-        FileUtils.rm_f(File.join(review_dir, "notes.txt"))
-        UI.message("⏭️  No review_notes.txt — review Notes keep the existing ASC value")
-      end
-
-      UI.message("📂 metadata_path=#{metadata_path}")
-
-      deliver(
-        api_key: api_key,
-        app_identifier: app_id,
-        app_version: app_ver,
-        build_number: ENV["BUILD_NUMBER"],
-        submit_for_review: submit_to_appstore,
-        automatic_release: automatic_release,          # with manual, a person releases after approval
-        force: true,
-        run_precheck_before_submit: false,
-        skip_binary_upload: true,
-        skip_metadata: false,
-        metadata_path: metadata_path,
-        skip_screenshots: true,
-        precheck_include_in_app_purchases: false,
-        submission_information: {
-          add_id_info_uses_idfa: false
-        }
-      )
-      if submit_to_appstore && !automatic_release
-        puts "✅ Submitted for App Store review. Release mode manual: after approval, release this version in App Store Connect."
-      elsif submit_to_appstore
-        puts "✅ APP STORE review submitted automatically!"
-      else
-        puts "✅ APP STORE version ready (Prepare for Submission) — just press 'Add for Review' in ASC after checking to submit."
+        UI.important("Skipped the App Store step: #{summary}")
       end
     else
       puts "⏭️  store_only (testflight_only) mode — skipping App Store stages (TestFlight upload only)"
     end
+    write_store_review_result(result)
+  end
+
+  desc "Submit a build that was queued while a review was in progress (no upload). Needs STORE_QUEUE_PAYLOAD_PATH, APP_VERSION, BUILD_NUMBER"
+  lane :submit_queued do
+    api_key = app_store_connect_api_key(
+      key_id: ENV["APP_STORE_CONNECT_API_KEY_ID"],
+      issuer_id: ENV["APP_STORE_CONNECT_ISSUER_ID"],
+      key_filepath: ENV["API_KEY_PATH"]
+    )
+    app_id = ENV["APP_IDENTIFIER"]
+    UI.user_error!("The APP_IDENTIFIER (bundle ID) env var is required.") if app_id.nil? || app_id.strip.empty?
+    # 워크플로 재검사와 lane 시작 사이에 다른 심사가 시작되면 실패로 종료해 큐 정리를 막음
+    UI.user_error!("Review active or unreadable. Retaining the queued build.") unless review_lock_cleared?(app_id)
+    payload_path = (ENV["STORE_QUEUE_PAYLOAD_PATH"] || "").strip
+    UI.user_error!("STORE_QUEUE_PAYLOAD_PATH must point to the queued payload file.") unless File.file?(payload_path)
+    payload = JSON.parse(File.read(payload_path))
+    release_mode = (payload["release_mode"] || "auto").strip
+    UI.user_error!("queued release_mode must be auto or manual (got: '#{release_mode}')") unless ["auto", "manual"].include?(release_mode)
+    run_app_store_step(api_key: api_key, app_id: app_id, app_version: ENV["APP_VERSION"], build_number: ENV["BUILD_NUMBER"],
+                       submit_to_appstore: true, automatic_release: release_mode == "auto",
+                       release_notes: payload["release_notes"] || "", locale_notes: payload["locale_notes"],
+                       deliver_locales: payload["deliver_locales"])
+    write_store_review_result("action" => "submit", "rule" => "queue_due", "version" => ENV["APP_VERSION"], "build" => ENV["BUILD_NUMBER"],
+                              "summary" => "queue_due: the review ended, queued #{ENV['APP_VERSION']} (build #{ENV['BUILD_NUMBER']}) submitted")
   end
 end

@@ -9,11 +9,14 @@ from pathlib import Path
 from typing import Optional, Union
 
 from . import ledger, points, task_clock
+from .defaults import REVIEW_KINDS
 from .leases import lease_end_text, now_text
 from .refusal import Refusal
 from .scopes import is_valid_scope
 
-RETURNABLE_STATUSES = (ledger.STATUS_REPORTED, ledger.STATUS_DESIGNED)
+RETURNABLE_STATUSES = (ledger.STATUS_REPORTED, ledger.STATUS_DESIGNED, ledger.STATUS_VERIFIED)
+# Statuses of a dependant that has not used the work yet; a verified task goes back only while every dependant is in one
+UNSTARTED_STATUSES = (ledger.STATUS_TODO, ledger.STATUS_CANCELLED)
 SPLITTABLE_STATUSES = (ledger.STATUS_TODO, ledger.STATUS_CLAIMED, ledger.STATUS_RUNNING, ledger.STATUS_DESIGNED,
                        ledger.STATUS_REPORTED, ledger.STATUS_FAILED, ledger.STATUS_INTERRUPTED)
 DESIGN_MAX_LINES = 20
@@ -53,7 +56,8 @@ def hand_in_design(run: Path, task_id: str, text: str, agent_id: Optional[str], 
 
 
 def return_task(run: Path, task_id: str, text: str, max_rounds: int, lease_minutes: float) -> Union[dict, Refusal]:
-    """reported or designed > running with a new round of points; refused at the round cap"""
+    """reported, designed or verified > running with a new round of points; refused at the round cap, and for a verified
+    task once a dependant other than a review has started"""
     parsed = points.parse(text)
     if isinstance(parsed, Refusal):
         return parsed
@@ -68,6 +72,11 @@ def return_task(run: Path, task_id: str, text: str, max_rounds: int, lease_minut
             return Refusal("return_unsupported", {"task_id": task_id})
         if task.get("rounds", 0) >= max_rounds:
             return Refusal("stop_and_decide", {"task_id": task_id, "rounds": task["rounds"]})
+        if task["status"] == ledger.STATUS_VERIFIED:
+            started = _started_dependants(task_id, tasks)
+            if started:
+                return Refusal("dependants_started", {"task_id": task_id, "dependants": started})
+            task.pop("proof", None)
         if task["status"] == ledger.STATUS_DESIGNED:
             task["design"]["returns"] += 1
         points.add(task, parsed)
@@ -75,6 +84,12 @@ def return_task(run: Path, task_id: str, text: str, max_rounds: int, lease_minut
         return None
 
     return ledger.change_task(run, task_id, send_back)
+
+
+def _started_dependants(task_id: str, tasks: list) -> list:
+    """Tasks other than reviews that depend on this one and have already started (their work may build on it)"""
+    return [task["id"] for task in tasks if task_id in (task.get("depends_on") or [])
+            and task.get("kind") not in REVIEW_KINDS and task["status"] not in UNSTARTED_STATUSES]
 
 
 def approve(run: Path, task_id: str, lease_minutes: float) -> Union[dict, Refusal]:

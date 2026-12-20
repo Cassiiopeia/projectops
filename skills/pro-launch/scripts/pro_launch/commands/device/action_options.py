@@ -37,6 +37,7 @@ OPTIONS_BY_ACTION: dict[str, frozenset[str]] = {
     "locale": frozenset({*_DEVICE_TARGET, "lang", "region", "app", "restore", "yes"}),
     "appearance": frozenset({*_DEVICE_TARGET, "mode", "restore", "yes"}),
     "text-size": frozenset({*_DEVICE_TARGET, "mode", "restore", "yes"}),
+    "preflight": frozenset({*_DEVICE_TARGET, "package", "yes"}),
 }
 
 

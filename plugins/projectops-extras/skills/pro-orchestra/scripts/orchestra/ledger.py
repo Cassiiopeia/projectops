@@ -10,11 +10,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Collection, Iterator, Optional, Sequence, Union
 
-from . import points, checkpoints, groups, metrics, roster, store
-from .defaults import DEFAULTS
+from . import points, checkpoints, groups, metrics, overlap, roster, store
+from .defaults import DEFAULTS, REVIEW_KINDS
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes, is_within_minutes, lease_end_text, now_text
 from .refusal import Refusal
-from .scopes import is_valid_scope, scopes_overlap
+from .scopes import is_valid_scope
 from . import task_clock
 from .statuses import (HELD_STATUSES, STATUS_DESIGNED, STATUS_SPLIT, ACTIVE_STATUSES, ATTEMPT_COUNTED_STATUSES, CLAIMABLE_STATUSES, FAILABLE_STATUSES, INTERRUPTIBLE_STATUSES,
                        STATUS_CANCELLED, STATUS_CLAIMED, STATUS_FAILED, STATUS_INTERRUPTED, STATUS_REPORTED, STATUS_RUNNING, STATUS_TODO,
@@ -125,10 +125,12 @@ def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[s
 
     checkpoint_problems: list = []
 
+    agent_worktrees = {} if allow_overlap else overlap.registered_worktrees(run)
+
     def take(task: Task, tasks: list) -> Optional[Refusal]:
         refusal = (run_closed_refusal(run) or _claim_status_refusal(task, retry_policy)
                    or _pending_dependency_refusal(task, tasks)
-                   or (None if allow_overlap else _scope_overlap_refusal(task, tasks))
+                   or (None if allow_overlap else _scope_overlap_refusal(task, tasks, agent_id, agent_worktrees))
                    or checkpoints.unsafe_task_id_refusal(task["id"]))
         if refusal:
             return refusal
@@ -363,14 +365,18 @@ def mark_over_limit(run: Path, task_id: str) -> Union[Task, Refusal]:
 
 def record_route_reason(run: Path, task_id: str, reason: str,
                         retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY, worker_ref: Optional[str] = None,
-                        machine_ref: Optional[str] = None, placed: Optional[dict] = None) -> Union[Task, Refusal]:
+                        machine_ref: Optional[str] = None, placed: Optional[dict] = None,
+                        allow_overlap: bool = False, agent_id: Optional[str] = None) -> Union[Task, Refusal]:
     """Keep dispatch's one-line reason and time on the task (claim clears the time); the status stays as it is
     worker_ref: the open session the task was handed to (kept so the next dispatch skips it while the task is open)
     machine_ref: the runtime's id of the machine the worker starts on (its name may be given to another machine later)
     Refused like claim when no worker could take the task any more, so a dispatch that lost the race writes nothing
+    allow_overlap, agent_id: as in dispatchable_task
     """
+    agent_worktrees = overlap.registered_worktrees(run) if agent_id and not allow_overlap else {}
+
     def keep_reason(task: Task, tasks: list) -> Optional[Refusal]:
-        refusal = run_closed_refusal(run) or _dispatch_refusal(task, tasks, retry_policy)
+        refusal = run_closed_refusal(run) or _dispatch_refusal(task, tasks, retry_policy, allow_overlap, agent_id, agent_worktrees)
         if refusal:
             return refusal
         task.update({"route_reason": reason, "dispatched_at": now_text(), **(placed or {})})
@@ -419,15 +425,19 @@ def list_tasks(run: Path) -> list:
     return _read_tasks(run, copy.deepcopy)
 
 
-def dispatchable_task(run: Path, task_id: str, retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> Union[Task, Refusal]:
+def dispatchable_task(run: Path, task_id: str, retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY,
+                     allow_overlap: bool = False, agent_id: Optional[str] = None) -> Union[Task, Refusal]:
     """The task (a copy) when a worker could claim it now: status, dependencies, files in use; else why not
+    allow_overlap: files in use do not count (claim --allow-overlap); agent_id: the session the task goes to, if chosen
     Read under the lock; nothing is written
     """
+    agent_worktrees = overlap.registered_worktrees(run) if agent_id and not allow_overlap else {}
+
     def find_dispatchable(tasks: list) -> Union[Task, Refusal]:
         task = next((candidate for candidate in tasks if candidate.get("id") == task_id), None)
         if task is None:
             return Refusal("unknown_task", {"task_id": task_id})
-        return _dispatch_refusal(task, tasks, retry_policy) or copy.deepcopy(task)
+        return _dispatch_refusal(task, tasks, retry_policy, allow_overlap, agent_id, agent_worktrees) or copy.deepcopy(task)
 
     return _read_tasks(run, find_dispatchable)
 
@@ -491,22 +501,16 @@ def _claim_status_refusal(task: Task, retry_policy: RetryPolicy) -> Optional[Ref
 
 
 def _pending_dependency_refusal(task: Task, tasks: list) -> Optional[Refusal]:
-    pending = [dependency for dependency in task["depends_on"] if not groups.is_dependency_met(dependency, tasks)]
+    is_review = task["kind"] in REVIEW_KINDS
+    pending = [dependency for dependency in task["depends_on"] if not groups.is_dependency_met(dependency, tasks, is_review)]
     return Refusal("dependencies_pending", {"task_id": task["id"], "pending": pending}) if pending else None
 
 
-def _scope_overlap_refusal(task: Task, tasks: list) -> Optional[Refusal]:
-    """Two held tasks must not change the same files, on whatever machine; a task that only reads a fixed commit is in nobody's way"""
-    if _is_read_only(task):
-        return None
-    conflicts = [other["id"] for other in tasks
-                 if other["id"] != task["id"] and other["status"] in HELD_STATUSES and not _is_read_only(other)
-                 and scopes_overlap(task["scope"], other["scope"])]
+def _scope_overlap_refusal(task: Task, tasks: list, agent_id: Optional[str] = None,
+                           agent_worktrees: Optional[dict] = None) -> Optional[Refusal]:
+    """Two held tasks must not change the same files, on whatever machine (exemptions: overlap.conflicting_task_ids)"""
+    conflicts = overlap.conflicting_task_ids(task, tasks, agent_id, agent_worktrees)
     return Refusal("scope_overlap", {"task_id": task["id"], "conflicts": conflicts}) if conflicts else None
-
-
-def _is_read_only(task: Task) -> bool:
-    return bool(task.get("commit")) and not task.get("branch")
 
 
 def _forget_attempt(task: Task) -> None:
@@ -514,10 +518,11 @@ def _forget_attempt(task: Task) -> None:
         task.pop(key, None)
 
 
-def _dispatch_refusal(task: Task, tasks: list, retry_policy: RetryPolicy) -> Optional[Refusal]:
-    """What claim would check before a worker takes the task: status, then dependencies, then files in use"""
+def _dispatch_refusal(task: Task, tasks: list, retry_policy: RetryPolicy, allow_overlap: bool = False,
+                      agent_id: Optional[str] = None, agent_worktrees: Optional[dict] = None) -> Optional[Refusal]:
+    """What claim would check before a worker takes the task: status, then dependencies, then files in use (unless allowed)"""
     return (_claim_status_refusal(task, retry_policy) or _pending_dependency_refusal(task, tasks)
-            or _scope_overlap_refusal(task, tasks))
+            or (None if allow_overlap else _scope_overlap_refusal(task, tasks, agent_id, agent_worktrees)))
 
 
 def _wrong_status_refusal(code: str, task: Task) -> Refusal:

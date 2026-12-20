@@ -29,12 +29,12 @@
 
 > **Order**: the approval screen shows the "images to attach" list together with the body. After approval: `upload-image` → put the returned `markdown` into the body → `add-comment`. The approved body and the posted body differ only in the image links. On "view only", do not upload either.
 
-**Attach the evidence this work produced without being asked:** captures of the result, E2E results per scenario, and key log lines. Choose and check them first by `../../references/evidence-attach.md`; that includes reading every image and log for sensitive content.
+**Attach the evidence this work produced without being asked:** before and after captures, a GIF or mp4 for motion, E2E results per scenario, and key log lines. Choose and check them first by `../../references/evidence-attach.md`; that includes reading every image and log for sensitive content.
 
 ```bash
 # Get the URLs from pro-github's upload-image first (before inserting them into the body)
 PYTHONIOENCODING=utf-8 "{PYTHON}" "{pro-github/scripts}/github_cli.py" \
-  upload-image {owner} {repo} {image files...} --prefix report{issue_number}
+  upload-image {owner} {repo} {image or video files...} --prefix report{issue_number}
 ```
 
 Paste the `markdown` field of the output JSON into the report `.md`, then post it with `add-comment`.

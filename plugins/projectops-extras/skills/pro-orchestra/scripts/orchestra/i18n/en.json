@@ -156,6 +156,7 @@
     "account_unknown_on_machine": "This run is limited to {accounts}; {machine} is not in the list and its account cannot be read from here.",
     "bad_points": "The points file has no usable numbered lines.",
     "not_returnable": "Task {task_id} is {status}: nothing to send back.",
+    "dependants_started": "Task {task_id} is verified and {dependants} already started on it: it cannot be sent back.",
     "return_unsupported": "Task {task_id} runs on another machine and cannot be sent back.",
     "stop_and_decide": "Task {task_id} already came back {rounds} times. Decide how to go on.",
     "answers_required": "Task {task_id}: points {unanswered} have no answer.",
@@ -284,17 +285,22 @@
     "no_reply_task": "Task {task_id} has no reply block: its worker reports itself.",
     "blocked_reply": "The worker of {task_id} was blocked, so there is no result to accept.",
     "unknown_profile": "assign names a profile usage-guard does not know: {profiles}. Known: {known}.",
+    "bad_account_request": "The account named at dispatch cannot be used: {reason}.",
     "bad_assign": "The assign settings cannot be used: {problems}.",
     "assign_wait": "No entry of assign '{entry}' has room: {skipped}. Earliest reset in {resets_in_minutes} minutes. Nothing is scheduled.",
     "assign_ask": "No entry of assign '{entry}' has room: {skipped}. The user decides.",
     "bad_lock_name": "{name} is not a usable lock name.",
     "lock_held": "{name} is held by {holder_run} ({holder_agent}) since {since}.",
     "lock_stale": "The lease of {name} ran out; {holder_run} ({holder_agent}) still has it until seen gone or idle.",
+    "device_leased": "{name}: the device {device} is leased through pro-launch by session {holder_session} ({project_root}) until about {lease_until}.",
+    "device_check_busy": "{name}: the device check could not run ({reason}); nothing was changed.",
     "lock_needs_agent": "Who takes the lock is unknown.",
     "lock_not_yours": "{name} belongs to {holder_run} ({holder_agent}).",
     "unknown_flow": "No flow named '{flow}'. Known: {flows}.",
     "flow_needs_issue": "The command of step '{step}' in flow '{flow}' needs an issue number.",
-    "flow_here_only": "Flow '{flow}' cannot be combined with --machine or --on."
+    "flow_here_only": "Flow '{flow}' cannot be combined with --machine or --on.",
+    "repo_not_git": "{repo} is not inside a git repository.",
+    "bad_unlimited_profiles": "The unlimited_profiles settings cannot be used: {problems}."
   },
   "close": {
     "closed": "Run {run_id} closed at {closed_at}.",
@@ -325,7 +331,8 @@
       "succession": "{profile_count} usable profiles found. Who may take over the lead when its window runs low: same-model, same-provider or allow-list?",
       "allow": "Which provider:model entries may take over the lead, most preferred first (comma separated)?",
       "worker_mode": "How should workers that need their own session start? auto (an idle open tab first, else a new session, else a sub-agent), or only one way: {modes}. Asked once, then remembered.",
-      "app_flow": "This is an app project and a store build takes long. Which steps should follow an implement task? deploy-first: merge, release, test build, E2E, proof. hackathon: merge, release. none: add follow-ups yourself."
+      "app_flow": "This is an app project and a store build takes long. Which steps should follow an implement task? deploy-first: merge, release, test build, E2E, proof. hackathon: merge, release. none: add follow-ups yourself.",
+      "unlimited": "omp or pi has custom models on this computer: {models}. Which of them cost no subscription quota (a self-hosted or company model) and may take low-tier work instead of a quota profile? Answer agent:model, comma separated (add @low+mid for more tiers), or none."
     },
     "project_write_failed": "Your settings were saved to {config_path}, but version.yml ({version_yml_path}) could not be written: {reason}",
     "backup_made": "The previous config.json was copied to {backup_path} first."

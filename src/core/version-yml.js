@@ -157,6 +157,19 @@ export function resolveUpdatedBy(existingContent = "", cwd = ".") {
   return m && m[1] ? m[1] : "template_integrator";
 }
 
+// Lines that only record when and by whom version.yml was last written
+const STAMP_KEYS = ["last_updated", "last_updated_by", "integration_date", "integrated_date", "last_update_date"];
+const STAMP_LINE = new RegExp(`^([ \\t]+(?:${STAMP_KEYS.join("|")}):[ \\t]*)"[^"]*"`, "gm");
+const withoutStamps = (text) => String(text).replace(STAMP_LINE, '$1""');
+
+// The content to write: the existing file when the fresh one differs only in its stamp lines and the run
+// changed no other file (filesChanged), so running the same install twice leaves the tree clean.
+// Anything else changed > the fresh content with new stamps.
+export function keepStampsIfUnchanged(existingContent, freshContent, { filesChanged = false } = {}) {
+  if (filesChanged || !existingContent) return freshContent;
+  return withoutStamps(existingContent) === withoutStamps(freshContent) ? existingContent : freshContent;
+}
+
 // State-machine parse of metadata.template.options.
 // Returns (deploy/publish axes): { deploy: string|null, publish: string[]|null, secretBackup: bool|null }
 //   deploy: 'docker-ssh'|'vercel'|'none', publish: subset of ['nexus','npm','github-packages']. null = not set.
@@ -169,7 +182,7 @@ export function resolveUpdatedBy(existingContent = "", cwd = ".") {
 export function parseTemplateOptions(content) {
   const out = { deploy: null, publish: null, secretBackup: null,
                 changelogProvider: null, changelogBaseUrl: null, codeReviewCoderabbit: null, aiPrSummary: null, projectsSync: null, issueAssignment: null,
-                deployBranch: null, deployTriggerBranch: null, ciMinutesSaver: null, intent: null, semverAuto: null, appRelease: null, labelStyle: null, closeOnRelease: null, language: null, issueCommentLanguage: null, excludedWorkflows: null, storeLocales: null, storeLocalesIos: null, storeLocalesPlay: null };
+                deployBranch: null, deployTriggerBranch: null, ciMinutesSaver: null, intent: null, semverAuto: null, appRelease: null, labelStyle: null, closeOnRelease: null, language: null, issueCommentLanguage: null, excludedWorkflows: null, storeLocales: null, storeLocalesIos: null, storeLocalesPlay: null, releaseGateWorkflow: null };
   // The development branch sits directly under metadata — outside template.options, so scanned separately.
   out.deployBranch = readDevelopmentBranch(content);
   let legacyNexus = null;
@@ -181,10 +194,33 @@ export function parseTemplateOptions(content) {
   let inOptions = false;
   let inCodeReview = false;
   let inChangelog = false;
+  // Indent of the release_gate: header while inside its block, -1 outside
+  let releaseGateIndent = -1;
+  // Scalar value without quotes or a trailing comment
+  const scalar = (s) => { const m = String(s).trim().match(/^["']([^"']*)["']|^([^\s#]+)/); return m ? (m[1] ?? m[2]) : ""; };
   for (const line of String(content || "").split("\n")) {
     if (/^\s*template:/.test(line)) { inTemplate = true; continue; }
     if (inTemplate && /^\s+options:/.test(line)) { inOptions = true; continue; }
     if (inTemplate && inOptions) {
+      // Release gate — a block the user writes and updates keep verbatim: release_gate: { workflow: <file> } or the block form.
+      // Read here only so the workflow copy can write the gate into the store workflows.
+      const gateHeader = line.match(/^(\s+)release_gate:\s*(.*)$/);
+      if (gateHeader) {
+        const inline = gateHeader[2].match(/^\{\s*workflow:\s*([^,}]+?)\s*[,}]/);
+        if (inline) out.releaseGateWorkflow = scalar(inline[1]);
+        releaseGateIndent = inline ? -1 : gateHeader[1].length;
+        continue;
+      }
+      if (releaseGateIndent >= 0) {
+        const indent = line.match(/^\s*/)[0].length;
+        const isContent = line.trim() && !line.trim().startsWith("#");
+        if (!isContent || indent > releaseGateIndent) {
+          const wm = line.match(/^\s+workflow:\s*(.*)$/);
+          if (wm) out.releaseGateWorkflow = scalar(wm[1]);
+          continue;
+        }
+        releaseGateIndent = -1;
+      }
       // Detect nested block headers (one level under options) — code_review / changelog
       if (/^\s+code_review:\s*$/.test(line)) { inCodeReview = true; inChangelog = false; continue; }
       if (/^\s+changelog:\s*$/.test(line)) { inChangelog = true; inCodeReview = false; continue; }

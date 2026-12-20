@@ -6,11 +6,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Sequence, Union
+from typing import Callable, Optional, Sequence, Union
 
-from . import lead_state, ledger, machine
+from . import lead_state, ledger, machine, unlimited
 from .config import Effective
-from .defaults import DEFAULTS, TIER_ORDER
+from .defaults import DEFAULTS, REVIEW_KINDS, TIER_ORDER
 from .refusal import Refusal
 from .usage import ProfileUsage
 
@@ -62,6 +62,7 @@ class Choice:
     tier: str
     reason: str
     effort: Optional[str] = None  # set by an assign entry; else workers.effort
+    is_unlimited: bool = False  # an unlimited profile: model is <agent>:<the agent's own model id>, passed on unchanged
 
 
 # Inline or worker
@@ -95,6 +96,12 @@ def kind_refusal(effective: Effective, kind: str) -> Optional[Refusal]:
     if kinds[kind] not in TIER_ORDER:
         return Refusal("unknown_tier", {"kind": kind, "tier": kinds[kind], "tiers": list(TIER_ORDER)})
     return None
+
+
+def unlimited_refusal(effective: Effective) -> Optional[Refusal]:
+    """bad_unlimited_profiles while an unlimited_profiles entry cannot be used: quota would be spent where the owner meant none"""
+    _profiles, problems = unlimited.configured(effective)
+    return Refusal("bad_unlimited_profiles", {"problems": problems}) if problems else None
 
 
 def model_names_for_kind(effective: Effective, kind: str) -> list:
@@ -164,6 +171,33 @@ def choose_profile(effective: Effective, kind: str, candidates: Sequence[Profile
     profile, tier_model, is_expiring = options[0]
     return Choice(profile.profile_alias, tier_model.qualified_name, tier_model.tier,
                   _choice_reason(profile, tier_model, is_expiring, len(options)))
+
+
+def choose_unlimited(effective: Effective, kind: str, max_tier: Optional[str] = None,
+                     can_run: Optional[Callable[[str], bool]] = None) -> tuple:
+    """(Choice or None, why each unlimited profile was skipped): the first configured unlimited profile that serves the
+    kind's tier (lowered to max_tier), inside workers.accounts_allowed and runnable (can_run(agent); None: not checked)
+    usage-guard is never asked: such a profile costs no subscription quota, so it is always usable
+    """
+    kind_tier = _kinds_of(effective).get(kind)
+    profiles, _problems = unlimited.configured(effective)
+    if kind_tier not in TIER_ORDER or not profiles:
+        return None, []
+    tier = unlimited.serving_tier(kind_tier, max_tier)
+    allowed = effective.get("workers.accounts_allowed")
+    skipped = []
+    for profile in profiles:
+        if tier not in profile.tiers:
+            skipped.append(f"{profile.alias}: unlimited profile serves {', '.join(profile.tiers)}, not {tier}")
+        elif allowed and profile.alias not in allowed:
+            skipped.append(f"{profile.alias}: not in workers.accounts_allowed")
+        elif can_run is not None and not can_run(profile.agent):
+            skipped.append(f"{profile.alias}: this runtime cannot run agent {profile.agent}")
+        else:
+            return Choice(profile.alias, profile.qualified_model, tier,
+                          f"unlimited profile, no subscription quota ({tier} tier, {profile.qualified_model})",
+                          is_unlimited=True), skipped
+    return None, skipped
 
 
 def lead_account_only(profiles: Sequence[ProfileUsage], lead_profile: Optional[str]) -> tuple:
@@ -322,7 +356,8 @@ def gates(run: Path, effective: Effective, kind: str, except_task_id: Optional[s
     # The worker uses the other machine's memory
     if not is_on_other_machine and _is_memory_low(effective, kind):
         reasons.append(GATE_MEMORY_LOW)
-    if _is_review_backlog_full(effective, task_counts):
+    # A review works the backlog off, so the backlog never holds one back
+    if kind not in REVIEW_KINDS and _is_review_backlog_full(effective, task_counts):
         reasons.append(GATE_REVIEW_BACKLOG)
     if _is_worker_cap_reached(effective, task_counts, run, except_task_id):
         reasons.append(GATE_MAX_WORKERS)

@@ -26,12 +26,19 @@ After installing, type `/pro-` in Claude Code and the list of available Skills a
 
 ### Claude app (claude.ai, desktop, mobile) and Cowork
 
-Add projectops to your Claude account as a plugin and the same Skills load in chat (web, desktop, mobile) and in Cowork.
+Add projectops to your Claude account as a plugin and the same Skills load in chat (web, desktop, mobile), in Cowork and in Claude Code. No terminal is needed. You add it once, in a browser or the desktop app.
 
-1. In the Claude app, open **Customize > Plugins**.
-2. Select **Add > Add marketplace** and enter `Cassiiopeia/projectops`. **Add custom connector** is for MCP servers and is not used here.
-3. Add `projectops` (the 18 core Skills), `projectops-extras` (10 optional Skills) or both from the list.
-4. Get new versions with **Check for updates** on the marketplace, or turn on **Sync automatically**.
+1. Open [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces) in a browser. In the desktop app, open **Customize > Plugins** ([claude.ai/customize/plugins](https://claude.ai/customize/plugins) is the same page).
+2. Select **Add > Add marketplace > Add from a repository** and enter `Cassiiopeia/projectops` (the full URL `https://github.com/Cassiiopeia/projectops` works too).
+3. Turn on **Sync automatically** for the marketplace, so each release reaches your account by itself. **Check for updates** pulls one now.
+4. Add `projectops` (the 19 core Skills) and, if you want them, `projectops-extras` (9 optional Skills).
+
+Things that trip people up:
+
+- **The phone app has no menu for this.** Open claude.ai in your phone's browser, or use a computer, once. After that the Skills are on your account and work in chat on the phone too.
+- **Not "Add custom connector".** That dialog takes the URL of an MCP server, so `Cassiiopeia/projectops` fails there with an https error. A marketplace goes under **Plugins > Add > Add marketplace**.
+- **"This plugin contains components that run code".** Both plugins ship hooks (`projectops`: `/pro-launch` releases borrowed devices when a session ends and blocks raw device create and delete commands; `projectops-extras`: the usage guard, orchestra and skill-bug watch hooks). Hooks and agents run only in Cowork and Claude Code, on your own computer; web chat skips them. Add the plugin only if you trust the source, as with any marketplace you add yourself.
+- **Team and Enterprise plans.** An Owner decides whether members may add their own marketplaces. If the dialog refuses the repository, ask an Owner to allow it.
 
 An account plugin also syncs into Claude Code at the next session. If you already installed it from the CLI and a Skill shows up twice, turn one copy off.
 
@@ -45,14 +52,14 @@ In chat a Skill runs in the code execution sandbox with only its own folder. Ste
 
 ### Cursor
 
-With the `skills` mode of `npx projectops`, `skills/` is copied to the Cursor path.
+Cursor has no plugin marketplace. With the `skills` mode of `npx projectops`, `skills/` is copied to `~/.cursor/skills/` and the shared Python the skill CLIs use to `~/.cursor/scripts/`.
 
 ```bash
 # same on macOS / Linux / Windows
 npx projectops --mode skills
 ```
 
-In the interactive menu, choose `Agent Skill 설치` (install Agent Skill), then pick the Cursor scope.
+In the interactive menu this is `AI skills only (Claude, Cursor, Gemini, Codex, Copilot, PI, omp)`, and `--mode skills` skips that menu. Then pick Cursor among the tools found. There is no project scope: Cursor always gets the copy in your home folder.
 
 ### GitHub Copilot
 
@@ -181,7 +188,7 @@ When you are not sure which Skill to use, point the agent at `using-projectops`.
 By purpose, they fall into four groups:
 
 - **Analysis** (1) — Only read code and never modify it. Return plans, reviews, or diagnoses.
-- **Implementation** (9) — Actually modify or create files.
+- **Implementation** (10) — Actually modify or create files.
 - **Development cycle automation** (4) — Do commits, deploys, GitHub work, and server checks for you.
 - **Document/artifact generation** (4) — Do not touch code; generate `.md` files or reports.
 
@@ -209,7 +216,7 @@ It reviews code from **six angles: security, performance, bugs, quality, archite
 
 ---
 
-## 🔧 Implementation Skills (9)
+## 🔧 Implementation Skills (10)
 
 They actually modify files. Use them when you want the work to be carried out.
 
@@ -452,6 +459,8 @@ It **looks up and manages** GitHub issues/PRs/comments **independently**. Withou
 - When you want to list issues quickly or change their status
 - When adding a comment to a PR or changing labels
 - When you want to do GitHub work alone, without any other Skill
+- When you finish an issue: `finish-issue` swaps the status label and closes it in one call, and stops with `evidence_missing` until the result (a screenshot, log, test table or run link) is on the issue. `issue-proof` lists which "Done when" lines have their proof yet.
+- When you attach evidence: `upload-image` takes pictures and videos (mp4, mov, webm), and shows a video as a GIF preview that links to the file.
 
 ---
 
@@ -567,7 +576,7 @@ codex plugin add projectops-extras@projectops
 omp plugin install projectops-extras@projectops-marketplace --scope user
 ```
 
-Cursor, Gemini CLI and pi have no extras install path. `npx projectops` removes the skill on its next sync. To keep it, copy both `plugins/projectops-extras/skills/<skill folder>` and `plugins/projectops-extras/skills/references/` from this repository by hand.
+Cursor, GitHub Copilot, Gemini CLI and pi have no extras install path. `npx projectops` removes the skill on its next sync. To keep it, copy both `plugins/projectops-extras/skills/<skill folder>` and `plugins/projectops-extras/skills/references/` from this repository by hand.
 
 The preferences reader (`prefs_cli.py`) ships with the core plugin. With extras alone, skills cannot find it and run with default preferences. Install the core plugin as well to use your preferences.
 

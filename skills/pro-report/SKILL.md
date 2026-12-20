@@ -52,7 +52,7 @@ Pass the issue title as is (the CLI strips emoji, `[tags]` and a leading copy of
 - **Minimal git**: `git status` for changed file names, then Read the files related to the issue; no extra git diff calls.
 - **Sensitive data**: mask by `../references/sensitive-info.md`.
 - **Done when**: if the issue has that section, the report's `## Evidence` repeats each line with its proof (`../references/issue-driven-work.md`).
-- **Evidence by default**: attach captures, E2E results and key log lines without being asked, after checking them (`../references/evidence-attach.md`). `## Evidence` is required; with nothing to show it holds one line, `Evidence: none — <reason>`.
+- **Evidence by default**: attach as much useful information as you have, without being asked, after checking it: before and after captures, a GIF or mp4 for motion, E2E results, key log lines, a test table (`../references/evidence-attach.md`). `## Evidence` is required; with nothing to show it holds one line, `Evidence: none — <reason>`. A UI change with no picture, GIF or video gets a `visual_evidence_recommended` warning at finish.
 - Leave out meta information (`**Author**:`, `**Date**:`, `## Author info`), wording like `Claude`, `AI`, `auto-generated`, and unneeded reviewer or approver info.
 
 ## Process
@@ -70,7 +70,7 @@ If the work came from a mockup, `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bi
 ### Step 2: Collect the evidence (before writing)
 
 Gather this session's capture paths (tool results from `pro-launch`, `pro-ui-design`, `pro-agent-test`; `[Image: source: <path>]` in messages), workflow run URLs, and the commands whose output proved the result.
-Pick, check and mask them by `../references/evidence-attach.md` (open every image, read every log, `launch_cli.py mask` / `redact`, look at the masked copy), upload the masked images with pro-github `upload-image`, and paste the returned markdown into `## Evidence` with run links and short log excerpts.
+Pick, check and mask them by `../references/evidence-attach.md` (open every image, read every log, `launch_cli.py mask` / `redact`, look at the masked copy), pick every item that adds information (before and after, a GIF or mp4 when something moves; skip only near-duplicates), upload the masked images and videos with pro-github `upload-image` (an mp4 goes up with a GIF preview; needs ffmpeg), and paste the returned markdown into `## Evidence` with run links and short log excerpts.
 If nothing fits (for example, a wording-only change), write `Evidence: none — <reason>`.
 If the repo sets `version.yml` `metadata.template.options.evidence.level: block`, `finish-issue` (Step 6) refuses to close an issue with no evidence (`code: evidence_missing`).
 

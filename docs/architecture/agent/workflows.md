@@ -24,13 +24,13 @@ snake_case.sh / snake_case.py
 | File | Trigger | Function |
 |--------|--------|------|
 | `PROJECT-TEMPLATE-INITIALIZER` | Repo creation | Template initialization (one-time) |
-| `PROJECT-TEMPLATE-PLUGIN-VERSION-SYNC` | Push to main | Plugin manifest version sync (**this repo only**) |
+| `PROJECT-TEMPLATE-PLUGIN-VERSION-SYNC` | Push to main · PROJECT-VERSION-CONTROL finished on main (`workflow_run`) | Plugin manifest version sync (**this repo only**) |
 | `PROJECT-TEMPLATE-CI` | Push/PR on develop and main | Tests — fast lane / wide lane (**this repo only**, see the section below) |
 | `PROJECT-TEMPLATE-NPM-PUBLISH` | Push to main | Publishes the `projectops` npm package after every CI job on the same commit passes (**this repo only**) |
 | `PROJECT-TEMPLATE-ISSUE-ASSIGNMENT` | Issue comment · daily · manual | This repo's copy of `PROJECT-COMMON-ISSUE-ASSIGNMENT` (**this repo only**; same jobs, keep the two in step) |
 | `PROJECT-COMMON-VERSION-CONTROL` | Direct push to main (safety net) | Patch bump on pushes other than release merges |
 | `PROJECT-COMMON-RELEASE-CHANGELOG` | PR to main (develop→main) | Version finalization (semver bump — #546) + AI changelog + automerge |
-| `PROJECT-COMMON-README-VERSION-UPDATE` | Push to main | README version sync |
+| `PROJECT-COMMON-README-VERSION-UPDATE` | Push to main · PROJECT-VERSION-CONTROL finished on main (`workflow_run`) | README version sync (the second trigger reads the version after a safety-net bump) |
 | `PROJECT-COMMON-SUH-ISSUE-HELPER` | Issue creation | Branch name/commit suggestion (internal py — `issue_helper.py`, brought in-house in #478) |
 | `PROJECT-COMMON-QA-ISSUE-CREATION-BOT` | @projectops mention | Automatic QA issue creation |
 | `PROJECT-COMMON-SYNC-ISSUE-LABELS` | Label file change | GitHub label sync |
@@ -69,6 +69,28 @@ fi
 > **as far as automatic review submission (`submit_for_review`)**. If you rely on the default, the moment the Fastfile default
 > changes, test builds get submitted for app review — an irreversible kind of incident.
 > Test paths set `export DEPLOY_MODE="store_only"` explicitly.
+
+> **🔴 A store workflow choice input defaults to `default`, never to a real mode.** An automatic release wakes the deploy workflow
+> through `dispatch_downstream.py` with no inputs, and GitHub fills every input with its default. A real default such as `store_only`
+> counts as a manual choice and beats `.github/config/store-deploy.json` (`ios.deploy_mode: store_submit` never submitted).
+> Inputs: `deploy_mode`, `promote_to_closed_testing`, `promote_to_open_testing`, `store_release_mode`, `store_review`; the env expression
+> is `(github.event.inputs.X != 'default' && github.event.inputs.X) || vars.… || '<default>'`, and the config step reads it through
+> `store_deploy_config.py` `manual_choice`. After touching one, run `python3 .github/scripts/store_deploy_config.py check` in a repo that has the file.
+
+### Release gate marker in store workflows
+
+`version.yml` `metadata.template.options.release_gate.workflow` names a repo-local reusable workflow that must pass before a store
+release. `uses:` cannot take a path from a variable, so the installer writes the gate in: `src/core/release-gate.js` replaces the
+`  # @release-gate` line under `jobs:` with the `release-gate` (calls the workflow, `secrets: inherit`) and `release-gate-bypass`
+(repository variable `RELEASE_GATE_BYPASS_REASON`, reason to the run summary) jobs, makes the job below the marker wait for them,
+and gives every job further down an explicit `!cancelled() && needs.<direct>.result == 'success'` condition (one of the two gate
+jobs is always skipped, and a skipped job up the chain must not decide the release). It runs inside `substituteBranches`, so the
+install, the unchanged check and the incoming copy render it the same way. Without the key the marker stays a comment.
+
+- Marked today: Flutter `ANDROID-PLAYSTORE-CICD` and `IOS-TESTFLIGHT`, Expo `ANDROID-PLAYSTORE-CICD` and `IOS-TESTFLIGHT`
+  (`# @release-gate when: <expr>` limits the gate to release builds). Firebase, self-hosted APK and test builds are not gated.
+- The marker sits right above the first job. That job must have no `needs:` and a one-line `if:` (or none); jobs below it need one-line `if:`s.
+- A new store upload workflow gets the marker too, and the doc sections in `flutter-cicd-overview.md` / `react-native-expo-cicd.md` (both languages) list it.
 
 ### ⚠️ Both layers of build flags must move together (#603 — agent must read)
 
@@ -179,6 +201,12 @@ Regression guard: `.github/scripts/test/test_workflow_permissions.py` checks **e
 - **No EAS and no committed native files.** `expo prebuild` regenerates `android/` and `ios/` on every run, so nothing the
   workflows need may live there: Android signing goes through `-Pandroid.injected.signing.*`, and the iOS ExportOptions,
   Fastfile (`deploy` lane) and Gemfile are written on the runner by `.github/scripts/expo_app.py ios-signing`.
+  **The RN Fastfile is not a copy: it is the Flutter wizard template (`testflight-wizard/templates/Fastfile.ios.template`), single source (#1631).**
+  RN-only repos have no `.github/util/flutter`, so `copyScripts` writes a generated copy to `.github/scripts/ios_fastlane/`; edit the template only.
+  Deploy mode (`DEPLOY_MODE`, `STORE_RELEASE_MODE`, `IOS_DEPLOY_MODE`) uses the Flutter iOS workflow's names; `mode: test` builds stay at TestFlight.
+  **A version in review follows `.github/scripts/store_review.py` (#1644)** — policy `auto|replace|queue|hold` (run input `store_review` > `store-review: replace|hold` label on the merged release PR > `version.yml` `store.review_policy`),
+  decision rules, and the queue (git tags `store-queue/ios/<version>/<build>` + scheduled `PROJECT-*-IOS-STORE-QUEUE`). The Fastfile calls `store_review.py decide`; it never re-implements the rules.
+  The skill copy `skills/pro-changelog-deploy/scripts/store_review.py` is generated by `scripts/sync_extras.py`: edit only `.github/scripts/store_review.py`.
   Committed native folders (no prebuild) are built as they are.
 - **Shared logic lives in `expo_app.py`** (package manager, resolved app config, version into app.json, iOS workspace and
   Info.plist build variables). Do not re-implement these steps in YAML. The iOS archive, number and upload rules stay in

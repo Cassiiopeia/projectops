@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { writeText } from "../core/fsutil.js";
 import { PATHS } from "../core/paths.js";
 import { installAgentGuide } from "../core/agent-guide.js";
-import { buildVersionYml, mergeDeployValues, resolveUpdatedBy, customYml } from "../core/version-yml.js";
+import { buildVersionYml, mergeDeployValues, resolveUpdatedBy, customYml, keepStampsIfUnchanged } from "../core/version-yml.js";
 import { markerForType } from "../core/detect.js";
 import { addVersionSectionToReadme } from "../core/copy/readme.js";
 import { copyWorkflows } from "../core/copy/workflows.js";
@@ -48,15 +48,18 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
     wfCounters.deployValues || new Map()); // Map<type, Map<key,value>
 
   // 1. Generate version.yml (full regeneration — metadata → deploy → template order)
-  step("write-version-yml", () => writeText(join(targetRoot, PATHS.versionFile),
+  //    The stamps (last_updated and the dates) move only when something else in it changed or workflows were written.
+  const previousYml = existsSync(vyFile) ? readFileSync(vyFile, "utf8") : "";
+  const filesChanged = (wfCounters.copiedFiles?.length ?? 0) > 0 || (wfCounters.templateAdded ?? 0) > 0;
+  step("write-version-yml", () => writeText(join(targetRoot, PATHS.versionFile), keepStampsIfUnchanged(previousYml,
     buildVersionYml({
       version, types, paths, pathMarkers, branch, deployBranch, versionCode, now, today,
       deployValues,
       // Keep keys the generator does not know (issue_helper, etc.) — version.yml is rewritten every time, so otherwise they vanish on every update
       ...customYml(vyFile),
-      updatedBy: resolveUpdatedBy(existsSync(vyFile) ? readFileSync(vyFile, "utf8") : "", targetRoot),
+      updatedBy: resolveUpdatedBy(previousYml, targetRoot),
       templateOptions: toTemplateOptions(context, { mode: "full", optionsDate: today }),
-    })), { version, versionCode });
+    }), { filesChanged })), { version, versionCode, filesChanged });
 
   // 2. README version section
   step("update-readme", () => addVersionSectionToReadme(version, targetRoot, language), { version });
