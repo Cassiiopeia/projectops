@@ -1,14 +1,49 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T13:40:14Z",
-    "currentVersion": "4.149.3",
+    "lastUpdated": "2026-12-20T13:50:34Z",
+    "currentVersion": "4.158.0",
     "projectType": "basic",
-    "totalReleases": 503,
+    "totalReleases": 504,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.158.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-20",
+      "pr_number": 1686,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Skill meter: one command shows each skill's size, shouted lines, forced self-checks and unreachable references, with adjustable thresholds\n\n* **Improvements**\n  * Thirteen of the largest skills are lighter to load; rare details moved to their reference files\n  * Skill docs speak plainly: shouted words and warning icons removed, real safety gates kept with their reason\n  * Skill creator now guides toward lean skills: judgment left to the model, no forced self-check loops\n  * Code and open-source consulting start from the intent and prefer removing work over adding it\n  * Usage guard adds less delay to every tool call\n\n* **Documentation**\n  * New lean-harness guide for writing and reviewing skills",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Skill meter: one command shows each skill's size, shouted lines, forced self-checks and unreachable references, with adjustable thresholds"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Thirteen of the largest skills are lighter to load; rare details moved to their reference files",
+            "Skill docs speak plainly: shouted words and warning icons removed, real safety gates kept with their reason",
+            "Skill creator now guides toward lean skills: judgment left to the model, no forced self-check loops",
+            "Code and open-source consulting start from the intent and prefer removing work over adding it",
+            "Usage guard adds less delay to every tool call"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "New lean-harness guide for writing and reviewing skills"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.149.3",
       "project_type": "basic",

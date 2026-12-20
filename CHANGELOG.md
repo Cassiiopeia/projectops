@@ -1,7 +1,26 @@
 # Changelog
 
-**Current version:** 4.149.3  
-**Last updated:** 2026-12-17T13:40:14Z  
+**Current version:** 4.158.0  
+**Last updated:** 2026-12-20T13:50:34Z  
+
+---
+
+## [4.158.0] - 2026-12-20
+
+**PR:** #1686  
+
+**New features**
+- Skill meter: one command shows each skill's size, shouted lines, forced self-checks and unreachable references, with adjustable thresholds
+
+**Improvements**
+- Thirteen of the largest skills are lighter to load; rare details moved to their reference files
+- Skill docs speak plainly: shouted words and warning icons removed, real safety gates kept with their reason
+- Skill creator now guides toward lean skills: judgment left to the model, no forced self-check loops
+- Code and open-source consulting start from the intent and prefer removing work over adding it
+- Usage guard adds less delay to every tool call
+
+**Documentation**
+- New lean-harness guide for writing and reviewing skills
 
 ---
 
