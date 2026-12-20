@@ -78,8 +78,12 @@ def current_holder(now: float | None = None) -> dict | None:
     return record if is_live(record, now or time.time()) else None
 
 
-def start_session(purpose: str | None = None, now: float | None = None) -> tuple[bool, dict]:
-    """(acquired, record). If another session holds it (False, its record). The same session refreshes it."""
+def start_session(purpose: str | None = None, now: float | None = None,
+                  is_ignoring_user_input: bool = False) -> tuple[bool, dict]:
+    """(acquired, record). If another session holds it (False, its record). The same session refreshes it.
+
+    is_ignoring_user_input: the user said to go on while they (or a device) keep sending input; no takeover pause then.
+    """
     now = now or time.time()
     me = session_identity()
     with _locked():
@@ -89,7 +93,8 @@ def start_session(purpose: str | None = None, now: float | None = None) -> tuple
             return False, record
         fresh = {"session": me, "purpose": purpose, "started_at": record.get("started_at") if
                  record.get("session") == me and is_live(record, now) else now,
-                 "last_used": now, "paused": False, "last_cursor": None}
+                 "last_used": now, "paused": False, "last_cursor": None,
+                 "ignore_user_input": is_ignoring_user_input}
         _write(path, fresh)
         return True, fresh
 
