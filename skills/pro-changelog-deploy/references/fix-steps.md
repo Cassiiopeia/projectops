@@ -53,7 +53,7 @@ Classify and rewrite with **exactly the same rules** as deploy steps 4 and 5 (`r
 
 Write with **the same location, file name rule and fixed structure** as deploy step 5 (including `Summary by CodeRabbit`): the `path` from `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy notes-path {OWNER} {REPO}` (`release-notes.md`).
 
-> **⚠️ AGENT MUST READ: after creating the notes file, do not jump straight to fix step 5 (PR creation); go through fix step 4.5 (approval gate) first.**
+> **After creating the notes file, do not jump straight to fix step 5 (PR creation); go through fix step 4.5 (approval gate) first.**
 
 ## fix step 4.5: User approval gate
 

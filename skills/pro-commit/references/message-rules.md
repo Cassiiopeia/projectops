@@ -52,7 +52,7 @@ If unsure, do not add it (ask the user).
 
 Right before the commit, always remove an `@username` mention trailer at the end of the message (a sanitize step the skill enforces). It is the last line of defense if the writing step missed one.
 
-> ⚠️ **Do not do this with shell `sed` (#523).** It used to be a one-line `sed -E ':a;$!N;$!ba;...'`. That label syntax is **GNU sed only**, so on macOS (BSD sed) it **passed silently with exit code 0 and let the input through unchanged.** The safety net looked on but was off. It moved to `commit_cli.py` so it does not depend on per-OS tools.
+> **Do not do this with shell `sed` (#523).** It used to be a one-line `sed -E ':a;$!N;$!ba;...'`. That label syntax is **GNU sed only**, so on macOS (BSD sed) it **passed silently with exit code 0 and let the input through unchanged.** The safety net looked on but was off. It moved to `commit_cli.py` so it does not depend on per-OS tools.
 
 - Output JSON: `{"message": "<cleaned message>", "removed": true|false, "summary": "..."}`. If `removed` is `true`, a mention was really removed; go back to the writing step and find why it got in.
 - **Never produce an empty message on failure.** If the script call fails or the result is empty, **stop the commit** (this prevents a broken `git commit -m ""`). The old sed approach reported failure as success; now the failure shows.

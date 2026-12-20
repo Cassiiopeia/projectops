@@ -6,13 +6,13 @@ This expands Phase 2 · 3 · 6 of `SKILL.md`. For the commands themselves (optio
 
 ## Contents
 
-- [Phase 2 — Secure observability ⚠️](#phase-2--secure-observability-)
+- [Phase 2 — Secure observability](#phase-2--secure-observability)
 - [Phase 3 — Walking (core loop)](#phase-3--walking-core-loop)
 - [Phase 6 — Reset](#phase-6--reset)
-- [Limits of this approach — when to move to integration_test ⚠️](#limits-of-this-approach--when-to-move-to-integration_test-)
+- [Limits of this approach — when to move to integration_test](#limits-of-this-approach--when-to-move-to-integration_test)
 - [Common pitfalls (from real use)](#common-pitfalls-from-real-use)
 
-## Phase 2 — Secure observability ⚠️
+## Phase 2 — Secure observability
 
 Before walking, first check **whether you can see the state**.
 
@@ -123,7 +123,7 @@ If the screen moved on but the server is empty, **it is not a pass.** The revers
 > Designs that save **all at once at the end** instead of at every step are common. Do not call it a bug
 > just because it is empty; check in the code when it saves first.
 
-### ⑤ Look at the server side too ⚠️
+### ⑤ Look at the server side too
 
 **Do not pass on the screen alone.** The screen can be fine while a strange value went into the server.
 
@@ -148,7 +148,7 @@ adb -s "$DEV" shell pm clear {package}     # app local data
 When deleting server accounts, **query and show what will be deleted first**, confirm that only test accounts are
 deleted, then run it. If production data is mixed in, get the user's confirmation.
 
-## Limits of this approach — when to move to integration_test ⚠️
+## Limits of this approach — when to move to integration_test
 
 This skill walks by **reading the screen and tapping on the spot.** Deciding what to tap must be done by a person (the model),
 so the following are structurally impossible.

@@ -6,7 +6,7 @@
 
 ### 1.1 Explain the why — not ALL CAPS
 
-Rather than an ALL CAPS "NEVER do this", give the agent one sentence on **"why it matters"**. Models are smart; once they know the reason, they decide correctly in edge cases too. When you write a rule, make a habit of adding one line `(reason: ~)`.
+Rather than a shouted all-caps rule, give the agent one sentence on **"why it matters"**. Models are smart; once they know the reason, they decide correctly in edge cases too. When you write a rule, make a habit of adding one line `(reason: ~)`. The full lean-harness rules: `harness_guide.md`.
 
 ### 1.2 Prefer multiple choice (multiple choice > open-ended)
 

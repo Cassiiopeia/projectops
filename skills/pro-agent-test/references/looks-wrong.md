@@ -18,12 +18,12 @@ They are different in kind. If you only check that features run, everything belo
 ## Contents
 
 - [When to do it](#when-to-do-it)
-- [How to write evidence ⚠️](#how-to-write-evidence-)
+- [How to write evidence](#how-to-write-evidence)
 - [Axis 4 — Do the same things look the same](#axis-4--do-the-same-things-look-the-same)
 - [Axis 5 — Does tapping make sense](#axis-5--does-tapping-make-sense)
 - [Axis 6 — Is the motion right (only if there is any)](#axis-6--is-the-motion-right-only-if-there-is-any)
 - [Axis 7 — Is this screen from a design (only if there is a design)](#axis-7--is-this-screen-from-a-design-only-if-there-is-a-design)
-- [The person who built it is the one judging ⚠️](#the-person-who-built-it-is-the-one-judging-)
+- [The person who built it is the one judging](#the-person-who-built-it-is-the-one-judging)
 - [Report what comes out of here separately](#report-what-comes-out-of-here-separately)
 
 ## When to do it
@@ -32,7 +32,7 @@ Once, right after walking, **while you still remember the screens.** Lay the cap
 side by side. Do it **before** the wide-view step (cross-cutting, symmetry, ripple effects) — that step asks "are other
 places like this too", while this one asks "does this place make sense".
 
-## How to write evidence ⚠️
+## How to write evidence
 
 **Only what can be counted again is evidence.** "Awkward" or "a bit off" is not evidence.
 
@@ -132,7 +132,7 @@ In one real case, three of four effect lines shipped missing, and the designer f
 
 Below are **signals to suspect at once when they catch your eye** while walking. They show even before running a comparison.
 
-### The asset is the design's own file but looks different ⚠️
+### The asset is the design's own file but looks different
 
 **"I put in the file from the design as is, so it must be the same" is the trap.** The renderer can fail to draw part of the file
 and **silently drop it**.
@@ -161,7 +161,7 @@ stretches and looks blunt — a large star came out as `299×299`, but the actua
 
 Compare the **actual size** of the received asset with the size measured from the design drawing. If they differ, use the **measured value**.
 
-### The design is drawn for one device only ⚠️
+### The design is drawn for one device only
 
 Designs are usually drawn for **one iPhone model** (e.g. 393×852). Matching only on that device is not enough —
 **it must look the same at other aspect ratios.**
@@ -186,7 +186,7 @@ MediaQuery.of · padding.top · viewPadding · SafeArea · statusBarHeight
 
 ---
 
-## The person who built it is the one judging ⚠️
+## The person who built it is the one judging
 
 Right now, **the implementer judges their own work.** They read it in the direction they want it to pass.
 This is especially true for axes 4·5·7 — "good enough" differs from person to person.

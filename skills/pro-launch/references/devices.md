@@ -113,7 +113,7 @@ macOS only, through `xcrun devicectl`. The phone must be paired, unlocked, with 
 
 They go into `env.sh` **by number**, like `ROLE1='A'; DEV1='{serial}'`.
 
-> ⚠️ **Do not use role names in shell variable names.** Names with Korean characters, spaces or hyphens
+> **Do not use role names in shell variable names.** Names with Korean characters, spaces or hyphens
 > make `export DEV_{name}=...` fail, and `$DEV_{name}` **expands to the wrong value without an error.**
 
 `device list` compares the build installed for each role **by APK hash** and reports `build_mismatch` when they differ.

@@ -62,7 +62,7 @@ QA judgment is this skill (`{SCRIPTS}/e2e_cli.py`); **running and capturing is p
 If the entry point is missing or answers `scripts_not_found`, run the fallback block in `../references/script-invocation.md` §Fallback lookup block once with `SKILL=pro-agent-test` and once with `SKILL=pro-launch`, and use the printed paths as `{SCRIPTS}` and `{LAUNCH}`. `{PROJECT_ROOT}` is the git root.
 Per-command options and pitfalls: `../pro-launch/SKILL.md`.
 
-## Where outputs go — get it first. Do not make up paths ⚠️
+## Where outputs go — get it first. Do not make up paths
 
 ```bash
 PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py get-output-path --skill agent-test --title "{what you are walking}"
@@ -91,7 +91,7 @@ in the target repo (#611). This location is under the `docs/projectops/` umbrell
 
 Issue work: walk its "Done when" lines and post them with their proof under a "Result" heading (`../references/issue-driven-work.md`).
 
-**Phase 0 — Decide the target first ⚠️** If `detect` returns one `targets` entry, use it; if several, **ask**; if none, get `--target app|web|server|other`.
+**Phase 0 — Decide the target first** If `detect` returns one `targets` entry, use it; if several, **ask**; if none, get `--target app|web|server|other`.
 If it is not an app, web or server, it is `other`. If `target_source` is `version.yml` and has **`confirm`**, it is only a declaration —
 look at the code to judge whether the server renders screens itself (template folder, controllers returning views) and record it with `note target --targets server,web --why "…"`.
 Once the target is set, read **only that document**: `references/target-app.md` · `references/target-web.md` · `references/target-server.md` · `references/target-other.md`.

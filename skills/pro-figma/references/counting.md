@@ -7,7 +7,7 @@
 - [Why count](#why-count)
 - [Phase 0: output locations](#phase-0-output-locations)
 - [Phase 0: read Figma (summary)](#phase-0-read-figma-summary)
-- [Phase 1: classify the dump without gaps ⚠️](#phase-1-classify-the-dump-without-gaps-)
+- [Phase 1: classify the dump without gaps](#phase-1-classify-the-dump-without-gaps)
 
 ## Why count
 
@@ -63,7 +63,7 @@ Pair each design node id with the screen that corresponds to it (or will be buil
 > cannot be classified. Worse, **a multi-line effect collapses into one reference line**, so a missing line
 > does not show. The output's `styles_resolved` tells you how many were resolved.
 
-## Phase 1: classify the dump without gaps ⚠️
+## Phase 1: classify the dump without gaps
 
 **Look at three layers.** `coverage` returns all three.
 
@@ -73,7 +73,7 @@ Pair each design node id with the screen that corresponds to it (or will be buil
 | **Effects** (`effects`) | Is **not a single line** of shadow or blur missing? | The incident above: three of four lines were missing |
 | **Style items** (`items`) | Did **all** the other values arrive? | Colors, spacing and weights quietly drift |
 
-### Look at effects first, and separately ⚠️
+### Look at effects first, and separately
 
 **Buried among dozens of layout lines, effects get looked at by nobody.** Measured: one screen had
 `layout 3,294 · fills 1,849 · effects 171`, so effects are 3%. Yet **what gets missed is
@@ -97,7 +97,7 @@ Check the count per kind in `effect_counts` first, then compare `effects` **line
 > The script splits them, so they come out as `boxShadow[0]` · `[1]` …. **If there are indexes, the code
 > must have that many too.**
 
-### Did you count every state? ⚠️
+### Did you count every state?
 
 **A design draws one component in several states** (disabled · empty value · in progress · zero items). Implementers usually
 build from the default state alone. If you pass only one node to `coverage`, the other states are never counted.

@@ -10,7 +10,7 @@
 - [What did not work — do not retry](#what-did-not-work--do-not-retry)
 - [Native Android Google login — the account picker](#native-android-google-login--the-account-picker)
 - [2-step verification — stop here](#2-step-verification--stop-here)
-- [Handling secrets ⚠️](#handling-secrets-)
+- [Handling secrets](#handling-secrets)
 - [Not yet verified](#not-yet-verified)
 
 ## Points where a person must act — stop at once and tell the user
@@ -141,7 +141,7 @@ the user is lost even with the phone in hand. Pass on exactly what is on screen 
 - Once passed, the session stays in the browser, so **later rechecks work without logging in**
 - Closing the browser with `web close` also ends the session. Keep it open during continuous work
 
-## Handling secrets ⚠️
+## Handling secrets
 
 **A password written in command arguments stays in plain text in the session history file.**
 If you pass it through an environment variable, only the variable name stays in the history.

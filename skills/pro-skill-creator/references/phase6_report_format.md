@@ -64,6 +64,6 @@ Shared by CREATE mode Phase 6 and IMPROVE mode Phase 4. Write the report in the 
 
 ## Rules
 
-- If any row of the 8-principle table is not ✅, go back to Phase 4 (self-review). Never report to the user with ⚠️/❌ remaining.
+- Fix rows of the 8-principle table that are not ✅ before reporting; name any you left on purpose.
 - Do not declare the work done until the user gives **explicit approval** such as "OK", "good", "merge it".
 - **Print the report directly in the conversation.** Do not create a separate file (unless told to).

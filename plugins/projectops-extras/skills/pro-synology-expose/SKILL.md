@@ -33,7 +33,7 @@ Reply to the user in the user's language (or the configured `language` preferenc
 
 Follow `../references/config-rules.md` §2–5 (`skill_id = synology-expose`).
 
-> ⚠️ **Do not search for the config.** config.json lives at one fixed path, `{HOME}/.projectops/config/config.json` — read it directly with the Read tool. Do not look for it with `ls` or glob, and do not dig through the plugin cache.
+> **Do not search for the config.** config.json lives at one fixed path, `{HOME}/.projectops/config/config.json` — read it directly with the Read tool. Do not look for it with `ls` or glob, and do not dig through the plugin cache.
 
 - If the file exists → parse the `instances` array.
   - One instance: use it.

@@ -4,7 +4,7 @@
 
 ## Contents
 
-- [Safety contract](#safety-contract-️--read-this-first) — looking vs changing, credentials, interstitial login screens, profiles, 2FA, `web login`, other sessions' tabs
+- [Safety contract](#safety-contract--read-this-first) — looking vs changing, credentials, interstitial login screens, profiles, 2FA, `web login`, other sessions' tabs
 - [Setup](#setup--offer-to-install-when-missing) — internal networks, certificates, Python on Windows
 - [Driving](#driving--read-pick-by-number-click-while-checking) — covered clicks, iframes, waiting, uploads, `web script`, save checks, `click` results, admin consoles
 - [State staging](#state-staging--dont-touch-the-server)
@@ -14,7 +14,7 @@
 - [Pitfalls](#pitfalls)
 - [Failure code → next action](#failure-code--next-action)
 
-## Safety contract ⚠️ — read this first
+## Safety contract — read this first
 
 **This is a real browser.** A click is a real click.
 
@@ -441,10 +441,10 @@ web open  → starts Chromium as an independent process and writes the CDP port 
 web click → attaches to that browser and detaches (session and cookies kept)
 ```
 
-> **⚠️ Do not start it with `launch()` (observed).** A browser from Playwright `launch()` dies
+> **Do not start it with `launch()` (observed).** A browser from Playwright `launch()` dies
 > with the driver. So it takes only `executable_path` and starts the browser itself with `subprocess`.
 
-> **⚠️ Some things live only while attached**: console hook · stealth script · viewport · response rewriting.
+> **Some things live only while attached**: console hook · stealth script · viewport · response rewriting.
 > They vanish when the connection drops (observed in #625). So they are written to the state file and **re-applied on every attach.**
 
 ## State staging — don't touch the server

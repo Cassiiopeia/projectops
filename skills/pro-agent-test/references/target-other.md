@@ -129,7 +129,7 @@ putting the same job in two places makes them drift apart.
 ... github_cli.py actions joblog {owner} {repo} {job_id} --grep error
 ```
 
-### Do not count `skipped` as a pass ⚠️
+### Do not count `skipped` as a pass
 
 **We were caught here twice in a row.** When an earlier job dies, later jobs become `skipped`, and
 on the surface it looks like "the build runs but there is no result".
