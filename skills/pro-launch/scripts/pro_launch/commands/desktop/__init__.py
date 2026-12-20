@@ -19,7 +19,7 @@ from desktop_backends.macos_nodes import SECURE_PROMPT_KEYCHAIN
 from pro_launch.commands.desktop import actions as _actions
 from pro_launch.commands.desktop.common import load_backend
 from pro_launch.commands.desktop.host_app import host_app_label, find_host_app
-from pro_launch.commands.desktop.input_ops import TAKEOVER_WORDS, keyboard_takeover_refusal
+from pro_launch.commands.desktop.input_ops import IGNORE_INPUT_HINT, TAKEOVER_WORDS, keyboard_takeover_refusal
 from pro_launch.commands.desktop.options import ALWAYS_OPTIONS, MAX_TIMEOUT_SECONDS, SHARED_OPTIONS
 from pro_launch.registry import Command, action_usage_lines, add_action_parsers, discover_actions
 from pro_launch.runtime import desktop_state
@@ -114,11 +114,18 @@ def _session_gate(be, ready: dict) -> dict | None:
                 "error": "Start an input session first — it tells the user this session will use the keyboard and mouse",
                 "next": "desktop session start --purpose \"<why>\""}
     if mine.get("paused"):
-        words = TAKEOVER_WORDS.get(mine.get("paused_by") or "mouse", TAKEOVER_WORDS["keyboard_or_mouse"])
-        return {"ok": False, "code": "user_interrupted", "input_detected": mine.get("paused_by") or "mouse",
+        paused_by = mine.get("paused_by") or "mouse"
+        if paused_by == "continuous":
+            return {"ok": False, "code": "user_interrupted", "input_detected": paused_by,
+                    "error": "The input session is paused because input kept arriving without a pause",
+                    "ask_user": "Something keeps sending input without a pause (a gamepad or a stuck key, for example). "
+                                "May I continue anyway while it keeps sending input?",
+                    "next": "desktop session resume --ignore-user-input  # only after the user agrees"}
+        words = TAKEOVER_WORDS.get(paused_by, TAKEOVER_WORDS["keyboard_or_mouse"])
+        return {"ok": False, "code": "user_interrupted", "input_detected": paused_by,
                 "error": f"The input session is paused because the user {words}",
                 "ask_user": f"You {words} while I was working. May I continue?",
-                "next": "desktop session resume  # only after the user agrees"}
+                "next": "desktop session resume  # only after the user agrees", "hint": IGNORE_INPUT_HINT}
     return keyboard_takeover_refusal(be, mine)
 
 

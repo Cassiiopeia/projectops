@@ -76,6 +76,8 @@ connection"). When a text search finds nothing, search a shorter word, add `--ro
 | One input session per computer (`desktop_busy`) | Two agents on one mouse fight each other |
 | Expires after 10 minutes without input; the session-end hook runs `desktop session stop` | A session that left without stopping must not hold the mouse |
 | The user moved the mouse or typed → `user_interrupted` (`input_detected`: `mouse` · `keyboard` · `keyboard_or_mouse`), session paused | Never type into what the user is doing. Ask, then `desktop session resume` |
+| Input that never pauses while the cursor stays still → `user_interrupted` with `input_detected: continuous` | Usually a device (a drifting gamepad, a stuck key), not a person. Ask; after a yes, `desktop session resume --ignore-user-input` |
+| The user says to go on while they (or a device) keep sending input → `desktop session resume --ignore-user-input` (or `session start --ignore-user-input`) | Their word is the override. The session then stops pausing on user input until it stops or expires. Never set it without their yes |
 | Keys typed into the terminal or app running this agent are not a takeover | Answering "yes" to an approval question must not pause the session |
 
 **How typing is detected.** Before every `click` · `type` · `press` · `focus`, the OS clock of the last user input is compared with this
@@ -207,7 +209,7 @@ timeout 20 osascript -e 'tell application "Terminal" to do script "env -u CLAUDE
 | `desktop_deps_missing` | Ask the user, then `desktop setup` (Windows: mss · comtypes, macOS: mss · pyobjc — into the shared venv) |
 | `permission_missing` (macOS) | The host app (`host_app` in `desktop doctor`: Terminal, Paseo, Cursor…) needs **both** Accessibility and Screen Recording — `click` fails without Screen Recording. Only a person can grant it: relay `ask_user`, then reopen that app |
 | `desktop_session_required` · `desktop_busy` | `desktop session start` · another session holds the keyboard and mouse — wait or ask |
-| `user_interrupted` | The user moved the mouse or typed (`input_detected`). Stop, ask, and `desktop session resume` only after they agree |
+| `user_interrupted` | The user moved the mouse or typed (`input_detected`). Stop, ask, and `desktop session resume` only after they agree. `continuous`: input never paused (a gamepad or stuck key); after their yes, `desktop session resume --ignore-user-input` |
 | `needs_user` · `screen_locked` · `elevated_window` | UAC / sign-in prompt · locked screen · an administrator window. Only a person can answer — relay `ask_user` |
 | `secure_prompt_not_keychain` | `--allow-keychain-prompt` was set but the prompt is not a keychain-access prompt (`secure_prompt`: `admin_auth` · `login_window` · `lock_screen` · `unknown`, plus `reason`). Person only — relay `ask_user` |
 | `mutating_blocked` | Relay `ask_user`; after approval, the `next` command |

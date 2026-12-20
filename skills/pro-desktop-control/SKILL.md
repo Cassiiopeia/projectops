@@ -59,7 +59,7 @@ If that file is missing or answers `scripts_not_found`, find the scripts with th
 | `needs_user` · `screen_locked` · `elevated_window` | Relay `ask_user`. Wait until the user says it is done. Do not try to get around it |
 | `needs_user` with `keychain_hint` (macOS keychain-access prompt) | If the user cannot reach the computer, ask in one line which app wants which keychain item. Only after a yes in this conversation for this prompt, repeat with `--allow-keychain-prompt` (text only via `--cred` / `--text-env`). Never set it on your own or reuse an earlier yes |
 | `secure_prompt_not_keychain` | Admin, login, lock or unreadable prompt — person only. Relay `ask_user`; do not retry |
-| `user_interrupted` | The user moved the mouse or typed. Stop. Ask whether to continue. `desktop session resume` only after a yes |
+| `user_interrupted` | The user moved the mouse or typed. Stop. Ask whether to continue. `desktop session resume` only after a yes. If they say to go on while input continues (or `input_detected` is `continuous`, a gamepad or stuck key), `desktop session resume --ignore-user-input` |
 | `secret_requires_cred` | The field is a password. Use a saved credential (`--cred`) or `--text-env`. Never ask the user to paste a password into the chat |
 
 Terms and licence agreements: read the agreement's title to the user and let them decide. Do not accept on their behalf.
