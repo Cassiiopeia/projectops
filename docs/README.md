@@ -12,7 +12,7 @@
 | [CLI 레퍼런스](CLI.md) | 전체 CLI 플래그, 모드, 종료 코드, 결과 파일 안내 |
 | [다른 도구와 비교](COMPARE.md) | release-please, semantic-release, changesets와 비교하고, 더 작은 도구가 맞는 경우를 정리 |
 | [NPX 마법사 가이드](NPX-WIZARD.md) | `npx projectops`로 기존 프로젝트에 템플릿 통합·업데이트. 프로젝트 성격(intent), 배포/publish 2축, 레거시 자동 마이그레이션 |
-| [Agent Skills 가이드](SKILLS.md) | Claude Code / Cursor / Gemini CLI / Codex CLI / GitHub Copilot / PI / omp, 그리고 Claude 앱(claude.ai·데스크톱)에서 쓰는 19종 Skill |
+| [Agent Skills 가이드](SKILLS.md) | Claude Code / Cursor / Gemini CLI / Codex CLI / GitHub Copilot / PI / omp, 그리고 Claude 앱(claude.ai·데스크톱)에서 쓰는 18종 Skill |
 | [하네스 패턴](HARNESS-PATTERNS.md) | 재사용 가능한 AI 코딩 하네스 패턴 및 워크플로우 |
 | [통합 스크립트 가이드](TEMPLATE-INTEGRATOR.md) | 구 `template_integrator.sh`/`.ps1` 지원 종료 및 제거 안내 |
 

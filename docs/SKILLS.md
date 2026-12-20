@@ -1,7 +1,7 @@
 # Agent Skills 가이드
 
 > **이 레포는 Claude Code, Cursor, Gemini CLI, Codex CLI, GitHub Copilot, PI, omp(oh-my-pi)에서 사용할 수 있는 Agent Skill 패키지입니다.**
-> GitHub Actions 자동화 템플릿과 더불어, 개발/DevOps Skill 19종을 제공합니다.
+> GitHub Actions 자동화 템플릿과 더불어, 개발/DevOps Skill 18종을 제공합니다.
 
 ---
 
@@ -183,7 +183,7 @@ omp config set marketplace.autoUpdate auto
 
 ---
 
-## Skill 전체 목록 (19종)
+## Skill 전체 목록 (18종)
 
 용도에 따라 네 그룹으로 나뉩니다:
 
@@ -264,22 +264,6 @@ GitHub 레포를 **오픈소스 프로젝트로서 진단**합니다. 레포 성
 
 ---
 
-### `/pro-pm`
-
-**무엇을 하나요?**
-여러 레포를 한눈에 봅니다. 진행 중인 일, 사람의 답을 기다리는 일(피드백·확인 대기 라벨, 또는 이슈 댓글의 `Decision needed: 질문` 한 줄), 오늘 끝난 일, 증거가 빠진 일, 상태 라벨 문제를 읽기 전용으로 모아 줍니다. 모아서 세는 일은 스크립트가, 이슈로 쪼개기·우선순위·질문 문구·증거 충분 여부는 에이전트가 판단합니다. 이 사람과 레포에 대해 배운 규칙(우선순위 기준, 받아들인 증거, 묻지 않고 해도 되는 일)은 기억에 쌓이고, 확인했거나 두 번 본 규칙만 답에 실립니다.
-
-**수정되는 것**: 없음 (GitHub 변경은 `/pro-github`가 합니다). 배운 규칙만 이 컴퓨터에 저장하며 목록·수정·삭제할 수 있습니다.
-**돌려주는 것**: 상태·대기·빈틈·하루 요약 데이터, 증거 장부(markdown 표)
-
-**언제 쓰나요?**
-- "지금 어디까지 됐어", "내가 결정할 거 뭐 있어", "증거 빠진 거 찾아줘"
-- 두서없는 이야기를 중복 검색 후 이슈 여러 개로 나눌 때
-- 하루를 마치며 요약을 쓸 때
-
-> 이슈·PR 한 건에 대한 작업은 `/pro-github`, 작업자 에이전트를 돌리는 일은 `/pro-orchestra`입니다. 원칙은 `skills/references/issue-driven-work.md`에 있습니다.
-
----
 
 ### `/pro-init-worktree`
 

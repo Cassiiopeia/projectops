@@ -13,7 +13,6 @@
     { "name": "pro-image", "plugin": "core", "intent": "Make an image asset (background, character, icon, illustration, item) in the project's own style, or compare styles" },
     { "name": "pro-presentation", "plugin": "core", "intent": "Prepare a talk: build or import the deck as HTML, rehearse it slide by slide, export PDF and editable PPT" },
     { "name": "pro-oss-consult", "plugin": "core", "intent": "Diagnose a repository as an open source project" },
-    { "name": "pro-pm", "plugin": "core", "intent": "See the whole project: what is running, waiting for a person and missing evidence over several repos, split loose talk into issues, digest" },
     { "name": "pro-testcase", "plugin": "core", "intent": "Generate QA test cases" },
     { "name": "pro-init-worktree", "plugin": "core", "intent": "Create a git worktree for an issue" },
     { "name": "pro-ssh", "plugin": "core", "intent": "Run commands on a remote server over SSH" },
