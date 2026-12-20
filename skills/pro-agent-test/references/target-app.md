@@ -27,7 +27,7 @@ source "{env_file value}"
 | **Text does not grow after switching to large text** | Before concluding the whole app ignores it, check **whether that screen uses scaled units** (in Flutter, things like `.sp` from `flutter_screenutil`). It is common for only some screens to use fixed sizes — measure again on an ordinary screen |
 | **Some screen cannot go back** | Check whether the router opened the screen by **replacing** or by **pushing** (`go` vs `push` in `go_router`). If it replaced, there is nothing to go back to. Fixing only the arrow **still leaves the device back button blocked** — walk the two separately |
 
-### Build flags ⚠️
+### Build flags
 
 This is where people get lost most when a dev switch does not take effect. The table is in the "Build flags"
 section of `../../pro-launch/references/app.md`. There is one thing to add when walking as QA.

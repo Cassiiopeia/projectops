@@ -15,7 +15,7 @@ Apply the **absolute rules** in `../references/common-rules.md` (no git commits,
 
 Talk to the user in the user's language (or the configured `language` preference). Write the report itself in the configured `language`; if none is set, match the repo (its issues, existing reports and README) or the user.
 
-> **⚠️ Model advice**: this needs both summarizing and **explaining**. **Summary-only models (lite/haiku) are not a good fit**; use a mid tier.
+> **Model advice**: this needs both summarizing and **explaining**. **Summary-only models (lite/haiku) are not a good fit**; use a mid tier.
 > A report's value is in the explanation, not the summary. The diff already shows "what changed". **Why it had to be done this way**
 > and **why touching this part later is risky** (§Caveats) need judgment. Without that detail the report is pointless.
 

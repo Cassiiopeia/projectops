@@ -172,7 +172,7 @@ await page.addStyleTag({ content: `*,*::before,*::after{animation:none!important
 await page.locator('[data-testid="cta"]').screenshot({ path: '_launch_render/cta@3x.png' });
 ```
 
-### Capturing before fonts finish loading makes everything differ ⚠️
+### Capturing before fonts finish loading makes everything differ
 
 This is the spot most often wrong. If it is captured with a fallback font, **every line of text is flagged as off**,
 and the misalignment you need to see gets buried. Do not remove the `document.fonts.ready` above.

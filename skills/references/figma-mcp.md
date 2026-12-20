@@ -32,7 +32,7 @@ examples and could not be used at all on a real response, so since then only mea
    arrive bundled in one string. Reading by hand always misses something (call examples in §4 below)
 5. **Count every state** — one component is drawn in several states (`design-states.md`)
 
-### Look at shared components before screens ⚠️
+### Look at shared components before screens
 
 First look at things **several screens share**, such as buttons, checks, icons, and the back button. If one is off,
 **every screen that uses it is off together.** Starting from screens means writing up the same cause once per screen.
@@ -63,7 +63,7 @@ https://www.figma.com/design/VSmGuv1iuOpLZmp6QeBHWr/이룸?node-id=238-1846
                              └──── fileKey ────┘          └ nodeId → 238:1846
 ```
 
-#### Fetch in two passes ⚠️
+#### Fetch in two passes
 
 **There is no guarantee that the link's `node-id` is a screen.** Measured: the link pointed to a `SECTION`
 (named '이게 진짜 디자인', "this is the real design"), and even with `nodeId` the response was **1,083,214

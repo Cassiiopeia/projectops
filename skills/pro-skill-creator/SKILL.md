@@ -1,7 +1,7 @@
 ---
 name: pro-skill-creator
 description: Create, review or improve a standard skill. Classifies intent as create/review/improve, then runs the matching phases. Use for 'make a skill', 'review this skill', 'improve this skill'.
-version: 2.3
+version: 2.4
 ---
 
 # Skill Creator
@@ -27,6 +27,7 @@ This document is **a decision procedure, not an essay**. Run it top to bottom, a
 | CREATE Phase 0 — agree on scope, approach, boundaries | `references/phase0_brainstorming.md` |
 | CREATE Phase 1 — define the 6 slots, automatic inference | `references/phase1_slots.md` |
 | CREATE Phase 2 — one-question-at-a-time format | `references/phase2_question_format.md` |
+| Writing or reviewing any skill text — judgment to the model, meters instead of rules, no forced checks, keep real gates | `references/harness_guide.md` |
 | CREATE Phase 3 · IMPROVE Phase 2 — meta principles for writing the body, the Python CLI 3-layer standard for new skills | `references/meta_principles.md` |
 | Attaching official troubleshooting knowledge to a skill (`troubleshooting/`, `known_fix` in failure responses) | `references/meta_principles.md` §3 |
 | CREATE Phase 4 · REVIEW Phase 2 — 8-principle checklist | `references/phase4_checklist.md` |
@@ -39,7 +40,7 @@ This document is **a decision procedure, not an essay**. Run it top to bottom, a
 
 ## 0. Hard constraints
 
-Never violate these in any phase or mode. If you detect a violation, stop and say so.
+These hold in every phase and mode; if one is broken, say so and fix it.
 
 | ID | Rule | Why it matters |
 |----|------|-----------|
@@ -143,7 +144,7 @@ Quantitative optimization (the official `run_loop.py`) is optional — `referenc
 
 ### Phase 6 — Report to the user + agreement
 
-Use the format in `references/phase6_report_format.md`. Report only when every row of the 8-principle table is ✅; if there is any ⚠️/❌, go back to Phase 4.
+Use the format in `references/phase6_report_format.md`. Fix any row of the 8-principle table that is not ✅ before reporting.
 
 ### Phase 7 — Check real invocation behavior (strongly recommended)
 

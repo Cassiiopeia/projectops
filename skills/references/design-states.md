@@ -11,7 +11,7 @@ the same job (#630).
 
 How to read Figma itself: `figma-mcp.md`.
 
-## 1. Count every state the design drew ⚠️
+## 1. Count every state the design drew
 
 **A design draws one component in several states** — `enable`/`disable`, empty/filled,
 in progress/done. In one measured file there were 479 variants such as `Property 1=disable` (`figma-mcp.md` ⑭).

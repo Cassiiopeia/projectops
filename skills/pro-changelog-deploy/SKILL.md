@@ -9,7 +9,7 @@ description: "Release flow: push develop, open the deploy PR to main with releas
 
 - For a repo whose release goes straight into App Store / Play Store review (app review aware), show a review warning banner on the release notes and apply stricter cleanup.
 
-> **⚠️ Model recommendation**: the main job of this skill is writing release notes. **Run it on a lite (haiku) model.** It only analyzes commits and rewrites them in plain language, so a strong model is not needed.
+> **Model recommendation**: the main job of this skill is writing release notes. **Run it on a lite (haiku) model.** It only analyzes commits and rewrites them in plain language, so a strong model is not needed.
 
 A projectops-only skill for the `PROJECT-COMMON-RELEASE-CHANGELOG` workflow: push head > write release notes > open the release PR to base **with the notes in the body** > confirm automerge. The notes use the `Summary by CodeRabbit` format (only the name; no bot is needed): the workflow respects that body, parses it and automerges. Fix mode closes a failed PR and re-triggers with a new one.
 
@@ -57,7 +57,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py <co
 `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy <subcommand> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/changelog_cli.py` for this entry point. If the response has `newer_installed`, call again through this entry point.
 If that file is missing or answers `scripts_not_found`, find the scripts with the fallback block in `../references/script-invocation.md` §Fallback lookup block (`SKILL=pro-changelog-deploy`) and call `changelog_cli.py` directly.
 
-> **⚠️ Do not store the command in a variable and call it (zsh).** `P="python3 …/changelog_cli.py"; $P deploy-status …` does not word-split in zsh and ends with `exit 127`. Wrap it in a function instead: `cl() { PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy "$@"; }; cl deploy-status …`
+> **Do not store the command in a variable and call it (zsh).** `P="python3 …/changelog_cli.py"; $P deploy-status …` does not word-split in zsh and ends with `exit 127`. Wrap it in a function instead: `cl() { PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy "$@"; }; cl deploy-status …`
 
 **Bash is stateless.** Variables do not survive between calls. Write the real values into every later block.
 
@@ -89,16 +89,16 @@ If the preferences have a `template`, use it as the release-note lead-in.
 **Step 2 Confirm before push** — show the list of commits to push and get approval.
 **Step 3 Push** — `git push origin {HEAD}`. Do not pull --rebase again here (it undoes the 1-1 merge). On non-fast-forward, **never force push**: run `git pull --rebase=merges origin {HEAD}` and push again (if someone else's uncommitted changes block it, stop and ask — no stash). The version does not change here (the release PR finalizes it).
 
-> **⚠️ Step order (prevents a race condition — always follow it)**
+> **Step order (prevents a race condition)**
 > RELEASE-CHANGELOG checks the body when the deploy PR is `opened`. If there is **no** `Summary by CodeRabbit`, it **resets the body**. If you create the PR with an empty body first, the workflow cuts in and the notes disappear. So the order is **commit analysis (4) → write notes (5) → approval (5.5) → create the PR with the notes in the body (6)**, with PR creation last. (Do not change the workflow logic.)
 
 **Step 4 Commit analysis** — `git log origin/{BASE}..origin/{HEAD}` (based on `origin/{HEAD}`, not HEAD — workflows such as the README version update can put the remote ahead). Classification and rewrite rules: `references/release-notes.md`.
 
 **Step 5 Write the release notes** — branch on `PROVIDER`: AI providers and `coderabbit` > write the notes up front; `commit` > ask once whether to polish them or leave them to automatic generation (empty-body PR). Write them in `release_language.notes_language` with the exact `release_language.headings`; five categories, one user-facing line each, no commit text, file names, issue numbers or internals; with `APP_RELEASE == true` drop internal, CI/CD, test and build items. Notes path: `changelog-deploy notes-path {OWNER} {REPO}`. Skeleton, rewrite rules and store translation drafts: `references/deploy-decisions.md`, `references/release-notes.md`, `references/store-translations.md`.
-> **⚠️ AGENT MUST READ: after creating the notes file, always run through step 6 (PR creation). But do not jump there directly; go through step 5.5 first.**
+> **After creating the notes file, go on to step 6 (PR creation), but not directly; go through step 5.5 first.**
 
 **Step 5.5 Approval gate** (messages in `references/release-notes.md`):
-- **🔒 If `APP_RELEASE == true`, use B (manual) regardless of `AUTO_APPROVE`.** Print the **review warning banner** above the body first and do not show C. Even for "leave it", ask right before step 6: "Leave the notes to automatic generation and create a deploy PR that leads into app review?"
+- **If `APP_RELEASE == true`, use B (manual) regardless of `AUTO_APPROVE`** (it starts a store review). Print the **review warning banner** above the body first and do not show C. Even for "leave it", ask right before step 6: "Leave the notes to automatic generation and create a deploy PR that leads into app review?"
 - commit "leave it" (not app review) → skip 5.5 and go to step 6.
 - **A. Auto** (`AUTO_APPROVE == true` AND `APP_RELEASE != true`) — only show the notes and go straight to step 6. If the user says "ask me first" ("확인받게 해줘"), update the config **before** step 6 and switch to B.
 - **B. Manual** (`AUTO_APPROVE == false` OR `APP_RELEASE == true`) — show the notes and get approval. On an edit request, rewrite the notes and go back to the start of 5.5 (loop until approved).

@@ -6,12 +6,12 @@ This expands Phase 4.5 · 4.6 · 4.7 · 4.8 of `SKILL.md`.
 
 ## Contents
 
-- [Phase 4.5 — Other places of the same kind ⚠️](#phase-45--other-places-of-the-same-kind-)
-- [Phase 4.6 — The first run in someone else's environment ⚠️](#phase-46--the-first-run-in-someone-elses-environment-)
-- [Phase 4.7 — Count the ripple effects ⚠️](#phase-47--count-the-ripple-effects-)
+- [Phase 4.5 — Other places of the same kind](#phase-45--other-places-of-the-same-kind)
+- [Phase 4.6 — The first run in someone else's environment](#phase-46--the-first-run-in-someone-elses-environment)
+- [Phase 4.7 — Count the ripple effects](#phase-47--count-the-ripple-effects)
 - [Phase 4.8 — Ask whether this is right](#phase-48--ask-whether-this-is-right)
 
-## Phase 4.5 — Other places of the same kind ⚠️
+## Phase 4.5 — Other places of the same kind
 
 **One feature passing is not the end.** Check whether other places of the same kind behave the same.
 Defects found here survive the longest — if you look only at the one requested screen, you never see them.
@@ -78,7 +78,7 @@ gets smarter the more you use it.
 **Report what comes out of here separately.** It is a state where the requested feature passed but another place does not work.
 If you mix them, it reads as "this work failed" ("consistency defect" in `reporting.md`).
 
-## Phase 4.6 — The first run in someone else's environment ⚠️
+## Phase 4.6 — The first run in someone else's environment
 
 **This applies to any target.** Apps have "works on my phone", and servers have "works on my local
 DB". If Phase 4.5 looks at **other places of the same kind**, this looks at **the same thing in a different environment**.
@@ -115,7 +115,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py other run --command "{comma
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py other run --command "{command}" --watch {expected path} --twice
 ```
 
-## Phase 4.7 — Count the ripple effects ⚠️
+## Phase 4.7 — Count the ripple effects
 
 As important as finding the defect is **what breaks silently after it is fixed**.
 

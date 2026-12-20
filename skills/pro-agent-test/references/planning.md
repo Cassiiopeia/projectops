@@ -10,7 +10,7 @@ This expands Phase 0 · 0.5 · 1 of `SKILL.md`.
 - [What works and what does not (measured on the Android emulator) — `app` target](#what-works-and-what-does-not-measured-on-the-android-emulator--app-target)
 - [Phase 0.5 — Read how this project is built first](#phase-05--read-how-this-project-is-built-first)
 - [Phase 1 — Fix the path to walk](#phase-1--fix-the-path-to-walk)
-- [Do not walk only the happy path — three axes ⚠️](#do-not-walk-only-the-happy-path--three-axes-)
+- [Do not walk only the happy path — three axes](#do-not-walk-only-the-happy-path--three-axes)
 
 ## Phase 0 — Decide the target
 
@@ -26,7 +26,7 @@ This expands Phase 0 · 0.5 · 1 of `SKILL.md`.
 > batch jobs all go here. They are not detected automatically, so you decide and pass
 > `--target other`, or record it with `note target`.
 
-### If `confirm` is attached, you verify it ⚠️
+### If `confirm` is attached, you verify it
 
 If `target_source` is `version.yml`, the result is **a declaration, not a confirmed fact**. "This repo
 is Spring" does not mean "there is no screen".
@@ -167,7 +167,7 @@ here. If these get through, you tap the wrong place or end with "the screen appe
 > Scenarios and records are stored in the **home** directory (`knowledge_dir` from `detect`), not in the project.
 > They survive when you create a new worktree.
 
-## Do not walk only the happy path — three axes ⚠️
+## Do not walk only the happy path — three axes
 
 Developers have already walked the normal path dozens of times. **Bugs are usually outside it.**
 Pick what to walk from the three axes below — you do not need all of them, only what makes sense for this app.

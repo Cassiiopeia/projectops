@@ -34,7 +34,7 @@ If that file is missing or answers `scripts_not_found`, find the scripts with th
 - If a response contains **`newer_installed`**, a newer version is installed; switch to the `use` command it suggests. If `docs_dir` from `doctor` differs from the folder of this SKILL.md, your docs are an old version.
 - **From outside the repo (after the shell's working directory changed), add `--root <project>`.** Without it the root is `$PROJECT_ROOT` > working directory (git) > most recently used root; a failed lookup returns `root_candidates` and `retry` (#885).
 
-## Output location — get it first. Never invent a path ⚠️
+## Output location — get it first. Never invent a path
 
 ```bash
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/launch_cli.py get-output-path --title "{what you are capturing}"
