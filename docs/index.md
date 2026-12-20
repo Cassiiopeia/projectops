@@ -29,7 +29,7 @@ features:
     details: 커밋 제목으로 major/minor/patch를 판정하고, 릴리스 노트를 자동 생성합니다. AI 키가 없어도 완주합니다.
     link: /ko/version-control
   - title: Agent Skills
-    details: Claude Code, Cursor, Gemini CLI, Codex CLI에서 쓰는 /pro-* Skills로 이슈·커밋·보고서를 만듭니다.
+    details: Claude Code, Claude 앱, Cursor, Gemini CLI, Codex CLI, GitHub Copilot, omp에서 쓰는 /pro-* Skills로 이슈·커밋·보고서를 만듭니다.
     link: /ko/skills
   - title: npx 마법사
     details: npx projectops 한 줄로 기존 프로젝트에 워크플로우를 통합하고 업데이트합니다.

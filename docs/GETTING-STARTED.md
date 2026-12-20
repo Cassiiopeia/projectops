@@ -7,6 +7,7 @@
 | 새 프로젝트를 시작한다 | GitHub에서 **Use this template** 클릭 (1분 내 자동 초기화) |
 | 기존 프로젝트에 통합한다 | `npx projectops` |
 | Agent Skills만 설치한다 | `npx projectops --mode skills` |
+| Claude 앱(claude.ai·데스크톱)에서 Skill을 쓴다 | [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces)에서 마켓플레이스 `Cassiiopeia/projectops` 추가 ([방법](./SKILLS.md)) |
 | 통합 상태·저장소 설정을 진단한다 | `npx projectops --mode doctor` (읽기 전용) |
 
 Node.js 20.12 이상이 필요합니다. 비대화형 실행 예: `npx projectops --mode full --type spring,react --force`
@@ -102,6 +103,8 @@ gemini extensions install https://github.com/Cassiiopeia/projectops
 # Cursor 등 전체 설치 메뉴
 npx projectops --mode skills
 ```
+
+**Claude 앱(claude.ai·데스크톱 앱)에서는 터미널 없이 됩니다:** [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces)를 열고 **Add > Add marketplace > Add from a repository**를 눌러 `Cassiiopeia/projectops`를 입력한 뒤, **Sync automatically**를 켜고 `projectops`(필요하면 `projectops-extras`도)를 추가합니다. 휴대폰 앱에는 이 메뉴가 없으니 브라우저에서 한 번 해 주세요. **커스텀 커넥터 추가**는 MCP 서버용이라 여기서 쓰지 않습니다. [자세한 방법](./SKILLS.md).
 
 도구별 설치 방식과 Skill 목록은 [Agent Skills 가이드](./SKILLS.md)에 있습니다.
 

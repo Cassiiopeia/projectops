@@ -54,7 +54,7 @@ npx projectops --intent library
 
 | 모드 | 하는 일 |
 |------|---------|
-| `full` | 워크플로우 + `version.yml` + 이슈·PR 템플릿 + Skills 전체 통합 |
+| `full` | 워크플로우 + `version.yml` + 이슈·PR 템플릿 전체 통합. Agent Skill은 따로 설치합니다: `--mode skills` 또는 플러그인 |
 | `version` | `version.yml`만 |
 | `workflows` | 워크플로우만 |
 | `issues` | 이슈·PR 템플릿만 |

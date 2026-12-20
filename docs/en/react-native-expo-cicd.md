@@ -9,7 +9,7 @@
 Install with `--type react-native-expo` (or let the wizard detect `app.json` and the `expo` dependency).
 In a monorepo, pass the app folder: `--paths "react-native-expo=mobile"`.
 
-Five workflows are installed:
+Six workflows are installed:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
@@ -18,6 +18,7 @@ Five workflows are installed:
 | `PROJECT-REACT-NATIVE-EXPO-IOS-TESTFLIGHT` | Push to `main` (release), manual, or `@projectops app build` / `ios build` comment (test) | `expo prebuild` > signed IPA > TestFlight (release builds can go on to App Store review, see below) |
 | `PROJECT-REACT-NATIVE-EXPO-ANDROID-PLAYSTORE-CICD` | Push to `main`, manual | Signed AAB > Play Store internal testing > closed testing |
 | `PROJECT-REACT-NATIVE-EXPO-PROJECTOPS-APP-BUILD-TRIGGER` | Issue or PR comment | Starts the test APK and TestFlight builds for the comment's branch |
+| `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` | Every hour, manual | Submits the newest queued iOS build for App Store review once the earlier review ends (no build, ends in seconds when nothing is queued) |
 
 When `version.yml` sets `deploy_trigger_branch`, the two store workflows run on that branch instead of `main`.
 

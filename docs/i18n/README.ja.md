@@ -1,4 +1,4 @@
-<!-- translated-from: README.md@f3a57d85 -->
+<!-- translated-from: README.md@4a2abcf0 -->
 <div align="center">
 
 <picture>
@@ -29,6 +29,7 @@ npx projectops
 | 既存のプロジェクトに追加する | `npx projectops`（対話型ウィザード、事前インストール不要） |
 | 新しいプロジェクトを始める | GitHub で **Use this template** をクリック（約 1 分で自動セットアップ） |
 | Agent Skills だけをインストールする | `npx projectops --mode skills` |
+| Claude アプリ（claude.ai、デスクトップ）でスキルを使う | マーケットプレイス `Cassiiopeia/projectops` を追加、ターミナル不要（[手順](#claude-アプリclaudeaiデスクトップで使う)） |
 | インストール状態を確認する（読み取り専用） | `npx projectops --mode doctor` |
 
 Node.js 20.12 以上と Git が必要です（Agent Skills には Python 3 も必要）。npm の `latest` は `main` ブランチと完全に同じです。すべてのオプション：[CLI リファレンス](https://cassiiopeia.github.io/projectops/cli)（英語）。
@@ -88,10 +89,20 @@ Node.js 20.12 以上と Git が必要です（Agent Skills には Python 3 も�
   <img src="https://raw.githubusercontent.com/Cassiiopeia/projectops/main/docs/images/readme-skills.webp" alt="18 のスキルを開発サイクル、構築と検証、デザイン・メディア・保守の 3 グループで示した図" width="100%">
 </picture>
 
-**Agent Skills**（18 種）は Claude Code、Codex CLI、Gemini CLI、Cursor、GitHub Copilot で動き、あなたのスタイルで書きます（`~/.projectops/config/config.json`、[Skills ガイド](https://cassiiopeia.github.io/projectops/skills)（英語）を参照）。設計・計画・実装は `superpowers`（brainstorming → writing-plans → executing-plans）が担当します。
+**Agent Skills**（19 種）は Claude Code、Codex CLI、Gemini CLI、Cursor、GitHub Copilot、omp（oh-my-pi）で動き、あなたのスタイルで書きます（`~/.projectops/config/config.json`、[Skills ガイド](https://cassiiopeia.github.io/projectops/skills)（英語）を参照）。設計・計画・実装は `superpowers`（brainstorming → writing-plans → executing-plans）が担当します。
+
+### Claude アプリ（claude.ai、デスクトップ）で使う
+
+ターミナルは不要です。マーケットプレイスを一度追加すると、スキルはアカウントについてチャット（Web、デスクトップ、スマートフォン）、Cowork、Claude Code で使えます。
+
+1. ブラウザで [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces) を開くか、デスクトップアプリで **Customize > Plugins** を開きます。
+2. **Add > Add marketplace > Add from a repository** を選び、`Cassiiopeia/projectops` を入力します。
+3. **Sync automatically** をオンにして `projectops` を追加します。必要なら `projectops-extras` も追加します。
+
+スマートフォンのアプリにはこのメニューがないので、一度ブラウザで行ってください。**Add custom connector** は MCP サーバーの URL を入れる画面なので、ここに入れると https エラーになります。インストール時の「コードを実行するコンポーネント」の警告はプラグインの hooks のことで、hooks は Cowork と Claude Code であなたのコンピューター上でだけ動きます。git や GitHub トークンが必要なスキルには引き続き Claude Code が必要です：[チャットで使えるもの](https://cassiiopeia.github.io/projectops/skills#claude-app-claude-ai-desktop-mobile-and-cowork)（英語）。
 
 <details>
-<summary>Agent Skills 全 18 種とインストール方法を見る</summary>
+<summary>Agent Skills 全 19 種とインストール方法を見る</summary>
 
 | グループ | スキル | 用途 |
 |---|---|---|
@@ -128,6 +139,9 @@ codex plugin marketplace add Cassiiopeia/projectops
 codex plugin add projectops@projectops
 # 任意 (追加後、Codex の /hooks で hook を一度承認)
 # codex plugin add projectops-extras@projectops
+# omp (oh-my-pi)
+omp plugin marketplace add Cassiiopeia/projectops
+omp plugin install projectops@projectops-marketplace
 # Cursor、GitHub Copilot、フルメニュー
 npx projectops --mode skills
 ```
@@ -159,7 +173,7 @@ npx projectops --mode skills
 ## コミュニティ
 
 - **初めての貢献なら** [`good first issue`](https://github.com/Cassiiopeia/projectops/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) を選び、`/assign` だけを 1 行でコメントすると、ボットが 7 日間あなたを担当者にします。
-- [CONTRIBUTING.md](../../CONTRIBUTING.md) · [ARCHITECTURE.md](../../ARCHITECTURE.md) · [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md) · [SECURITY.md](../../SECURITY.md)（脆弱性は非公開で報告）
+- [CONTRIBUTING.md](../../CONTRIBUTING.md) · [ROADMAP.md](../../ROADMAP.md) · [ARCHITECTURE.md](../../ARCHITECTURE.md) · [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md) · [SECURITY.md](../../SECURITY.md)（脆弱性は非公開で報告）
 - バグや要望は [Issues](https://github.com/Cassiiopeia/projectops/issues)、質問は [Discussions](https://github.com/Cassiiopeia/projectops/discussions) へ。完了した Issue には `status: done` が付き、リリースのマージ時に閉じられます。
 
 ## ドキュメント
