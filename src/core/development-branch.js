@@ -2,6 +2,7 @@
 // Reuses the interactive ensureDeployBranch as "yes to every question": one code path for existence check, creation and push.
 // Never throws on failure — leaves a manual command instead of failing the whole integration.
 import { ensureDeployBranch } from "./options-ask.js";
+import { branchStatus, createBranchFromRemote, pushBranch, remoteBranchHasFile } from "./git-branch.js";
 
 // ensureDeployBranch state > 3 results (created · skipped · failed)
 const STATUS_BY_STATE = {
@@ -56,4 +57,33 @@ export async function runDevelopmentBranchStep({ isRequested = false, targetRoot
     base: defaultBranch || null, reason: result.reason, pushed: result.pushed, manualCommand: result.manualCommand,
   });
   return result;
+}
+
+// The workflow a release PR into the deploy branch runs. pull_request_target reads it from the deploy branch,
+// so the deploy branch is created only once the default branch on origin carries it.
+export const RELEASE_WORKFLOW_PATH = ".github/workflows/PROJECT-COMMON-RELEASE-CHANGELOG.yaml";
+
+/**
+ * Deploy branch of layout A (default branch > deploy branch): create it from origin/<default> and push it.
+ * isRequested false (--no-create-branch, or a layout kept from an existing install) creates nothing.
+ * Returns { status: created|skipped|waits|failed|not-requested, branch, base, reason, manualCommand }
+ */
+export function createReleaseBranch({ targetRoot = ".", branch, defaultBranch, isRequested = true, isNonInteractive = true, trace = null }) {
+  const manualCommand = `git fetch origin ${defaultBranch}; git push origin origin/${defaultBranch}:refs/heads/${branch}`;
+  const finish = (status, reason) => {
+    const result = { status, branch, base: defaultBranch, reason, manualCommand: status === "created" || status === "skipped" ? null : manualCommand };
+    trace?.event("release-branch", status, branch, { base: defaultBranch, reason, manualCommand: result.manualCommand });
+    return result;
+  };
+  if (!isRequested) return finish("not-requested", "not-requested");
+  const st = branchStatus(targetRoot, branch, { isNonInteractive });
+  if (!st.isRepo) return finish("failed", "not-a-repo");
+  if (st.remote === true) return finish("skipped", "exists-remote");
+  if (st.remote === null) return finish("failed", "remote-unreachable");
+  const hasWorkflow = remoteBranchHasFile(targetRoot, defaultBranch, RELEASE_WORKFLOW_PATH, { isNonInteractive });
+  if (hasWorkflow === null) return finish("failed", "remote-unreachable");
+  if (!hasWorkflow) return finish("waits", "workflows-not-on-default-branch");
+  if (!st.local && !createBranchFromRemote(targetRoot, branch, defaultBranch)) return finish("failed", "create-failed");
+  if (!pushBranch(targetRoot, branch, { isNonInteractive })) return finish("failed", "push-failed");
+  return finish("created", "pushed");
 }

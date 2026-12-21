@@ -18,7 +18,8 @@ import { PATHS } from "../core/paths.js";
 import { parseExisting, readDevelopmentBranch } from "../core/version-yml.js";
 import { verifyInstall } from "../core/verify.js";
 import { readBaseline } from "../core/baseline.js";
-import { detectRepoName, isValidBranchName } from "../core/detect-fs.js";
+import { detectRepoName, detectDefaultBranch, isValidBranchName } from "../core/detect-fs.js";
+import { layoutBranches, releaseLayoutLine, LAYOUT_A } from "../core/release-layout.js";
 import { detectMigrations } from "../core/migrations/index.js";
 import { scanPlaceholderTriggers } from "../core/placeholder-triggers.js";
 import { t } from "../i18n/index.js";
@@ -69,7 +70,7 @@ const AI_KEY_LABELS = {
 const AI_KEY_NAMES = Object.keys(AI_KEY_LABELS);
 
 // version.yml branch keys and workflow `branches:` entries whose value is not a usable branch name > [{ file, line, text }]
-const BRANCH_KEY_LINE_RE = /^\s*(default_branch|development_branch|deploy_branch|deploy_trigger_branch):\s*"?([^"#]*?)"?\s*(#.*)?$/;
+const BRANCH_KEY_LINE_RE = /^\s*(default_branch|development_branch|deploy_branch|deploy_trigger_branch|release_branch):\s*"?([^"#]*?)"?\s*(#.*)?$/;
 const GIT_REMOTE_PLACEHOLDER = "(unknown)";
 function findInvalidBranchLines(wfDir, workflowFiles, versionFilePath) {
   const found = [];
@@ -134,6 +135,53 @@ export function collectTriggerBranches(cwd = ".") {
     });
   }
   return found;
+}
+
+// Release workflows and the branch each must trigger on: the release PR base, or the branch whose push releases
+const RELEASE_TRIGGERS = [
+  "PROJECT-COMMON-RELEASE-CHANGELOG.yaml",
+  "PROJECT-COMMON-VERSION-CONTROL.yaml",
+  "PROJECT-COMMON-README-VERSION-UPDATE.yaml",
+  "PROJECT-COMMON-CLOSE-ISSUES-ON-RELEASE.yaml",
+];
+
+// Whether a branch is known to this clone (local branch or origin tracking ref). No network: doctor works offline.
+function isBranchKnown(cwd, name) {
+  for (const ref of [`refs/heads/${name}`, `refs/remotes/origin/${name}`]) {
+    try {
+      execFileSync("git", ["show-ref", "--verify", "--quiet", ref], { cwd, stdio: "ignore" });
+      return true;
+    } catch { /* not this ref */ }
+  }
+  return false;
+}
+
+// Release layout row: the layout in one line, whether its branches exist, and release workflows triggering elsewhere
+function releaseLayoutRow(cwd, existing, workflowFiles) {
+  const defaultBranch = existing.defaultBranch || detectDefaultBranch(cwd);
+  const stored = existing.options ?? {};
+  const release = stored.releaseBranch || stored.deployTriggerBranch || "";
+  const layout = layoutBranches({
+    defaultBranch, deployBranch: existing.deployBranch || "", deployTriggerBranch: release && release !== defaultBranch ? release : "",
+  });
+  const detail = [];
+  const branches = layout.layout === LAYOUT_A ? [layout.work, layout.release] : [layout.release, layout.work, layout.deploy].filter(Boolean);
+  const unknown = [...new Set(branches)].filter((name) => !isBranchKnown(cwd, name));
+  if (unknown.length) detail.push(t("doctor.layout.missing", { names: unknown.join(", ") }));
+  const triggersByFile = new Map();
+  for (const found of collectTriggerBranches(cwd)) {
+    if (!triggersByFile.has(found.file)) triggersByFile.set(found.file, []);
+    triggersByFile.get(found.file).push(found.name);
+  }
+  const mismatched = RELEASE_TRIGGERS.filter((file) => workflowFiles.includes(file) && !(triggersByFile.get(file) ?? []).includes(layout.base));
+  for (const file of mismatched) detail.push(t("doctor.layout.mismatch", { file, branch: layout.base, found: (triggersByFile.get(file) ?? []).join(", ") || "-" }));
+  if (mismatched.length) detail.push(t("doctor.layout.fix"));
+  return {
+    name: t("doctor.layout.name"), purpose: t("doctor.layout.purpose"),
+    status: mismatched.length ? "WARN" : (unknown.length ? "INFO" : "OK"),
+    value: releaseLayoutLine(layout),
+    detail: detail.length ? detail : null,
+  };
 }
 
 // ── Local checks ─────────────────────────────────────────────────────────
@@ -210,6 +258,8 @@ export function localChecks(cwd = ".") {
       t("doctor.br.fix"),
     ] : null,
   });
+
+  add(releaseLayoutRow(cwd, existing, files));
 
   // AI summary keys are optional and explained in their own row below, so they stay out of this list
   const secretNames = [...v.secrets.keys()].filter((n) => !AI_KEY_NAMES.includes(n));

@@ -22,7 +22,8 @@ import { appendGuideEntry } from "./core/migration-guide.js";
 import { resolveProjectPaths, markerForType } from "./core/paths-resolve.js";
 import { resolveOptions } from "./core/resolve-options.js";
 import { detectStoreLocalesHint } from "./core/store-locales-hint.js";
-import { runDevelopmentBranchStep } from "./core/development-branch.js";
+import { runDevelopmentBranchStep, createReleaseBranch } from "./core/development-branch.js";
+import { layoutBranches, releaseLayoutLine, LAYOUT_A, LAYOUT_B } from "./core/release-layout.js";
 import { listUnappliedBranchValues } from "./core/branch-report.js";
 import { printBannerCompact } from "./ui/banner.js";
 import { printSummary } from "./ui/summary.js";
@@ -183,8 +184,13 @@ async function runNonInteractive(opts, { cwd, source, clock }) {
   const { now, today } = clock || utcNow();
   const tempDir = join(cwd, PATHS.tempDir);
 
-  const { resolved, sources, storeLocalesHint } = resolveInstallOptions({ opts, existing, types, cwd, paths, trace });
+  const { resolved, sources, storeLocalesHint } = resolveInstallOptions({ opts, existing, types, cwd, paths, branch, trace });
   const { intent, deployTarget, publishTargets } = resolved;
+  if (!reportReleaseLayout({ sources, resolved, branch, trace })) {
+    trace.mirrorStop();
+    disarmSignals();
+    return 1;
+  }
 
   const context = createContext({
     mode: opts.mode, force: true, types, version, versionCode, branch, paths,
@@ -224,16 +230,27 @@ async function runNonInteractive(opts, { cwd, source, clock }) {
         // Unknown mode → 0 copies, not an error
         break;
     }
-    // Development branch creation — only with --create-development-branch. The run continues on failure (manual command shown)
+    // Branch the layout needs: layout A creates the deploy branch (unless --no-create-branch), layout B the
+    // development branch when the layout was picked in this run or --create-development-branch is given.
+    // The run continues on failure (manual command shown)
+    const layout = layoutBranches({ defaultBranch: branch, deployBranch: context.deployBranch, deployTriggerBranch: context.deployTriggerBranch });
+    const isLayoutChosenNow = sources.release.source === "flag" || sources.release.source === "default";
+    const releaseBranchResult = recordArtifacts && layout.layout === LAYOUT_A
+      ? createReleaseBranch({ targetRoot: cwd, branch: layout.release, defaultBranch: branch, isRequested: !opts.noCreateBranch, trace })
+      : null;
     const developmentBranchResult = await runDevelopmentBranchStep({
-      isRequested: opts.createDevelopmentBranch === true, targetRoot: cwd,
+      isRequested: layout.layout !== LAYOUT_A && !opts.noCreateBranch
+        && (opts.createDevelopmentBranch === true || (layout.layout === LAYOUT_B && isLayoutChosenNow && recordArtifacts)),
+      targetRoot: cwd,
       branch: context.deployBranch || "develop", defaultBranch: branch, trace,
       say: (line) => console.error(line),
     });
     const isDevelopmentBranchReady = developmentBranchResult ? developmentBranchResult.status !== "failed" : null;
-    // Typed branch values not applied — after branch creation, so a branch created just now is not reported
+    // Typed branch values not applied — after branch creation, so a branch created just now is not reported.
+    // A deploy branch the release step handled is reported by that step instead.
     const unappliedBranches = recordArtifacts ? listUnappliedBranchValues({
-      targetRoot: cwd, defaultBranch: branch, deployBranch: context.deployBranch, deployTriggerBranch: context.deployTriggerBranch,
+      targetRoot: cwd, defaultBranch: branch, deployBranch: context.deployBranch,
+      deployTriggerBranch: releaseBranchResult ? "" : context.deployTriggerBranch,
       workflowsResult: result?.workflows, isBranchRecorded: result?.isBranchRecorded !== false, isNonInteractive: true, trace,
     }) : [];
 
@@ -244,7 +261,7 @@ async function runNonInteractive(opts, { cwd, source, clock }) {
       orphanPending, result, recordArtifacts,
     });
     printFinishSummary({
-      opts, cwd, context, types, version, branch, sources, storeLocalesHint, developmentBranchResult,
+      opts, cwd, context, types, version, branch, sources, storeLocalesHint, developmentBranchResult, releaseBranchResult, layout,
       unappliedBranches, migrationGuidePath, migrationsResult, result, files,
     });
 
@@ -331,16 +348,17 @@ async function detectInstallFacts({ opts, cwd, trace }) {
 }
 
 // Option values (intent, deploy, publish, ...) decided in resolve-options.js, with the basis of each recorded in the trace
-function resolveInstallOptions({ opts, existing, types, cwd, paths, trace }) {
+function resolveInstallOptions({ opts, existing, types, cwd, paths, branch, trace }) {
   // Option values are decided in one place, resolve-options.js — same rules as interactive.
   const { values: resolved, sources } = resolveOptions({
     flags: {
       intent: opts.intent, deployTarget: opts.deployTarget, publishTargets: opts.publishTargets,
       publishRemovals: opts.publishRemovals, includeSecretBackup: opts.includeSecretBackup, aiPrSummary: opts.aiPrSummary, projectsSync: opts.projectsSync, issueAssignment: opts.issueAssignment,
       deployBranch: opts.deployBranch, deployTriggerBranch: opts.deployTriggerBranch, ciMinutesSaver: opts.ciMinutesSaver, codeReviewCoderabbit: opts.codeReviewCoderabbit,
+      releaseBranch: opts.releaseBranch, developmentBranch: opts.developmentBranch,
       language: opts.language, labelStyle: opts.labelStyle, issueCommentLanguage: opts.issueCommentLanguage,
     },
-    existing, types, cwd,
+    existing, types, cwd, defaultBranch: branch,
   });
   const { intent, deployTarget, publishTargets } = resolved;
   const { before: beforeCleanup, applicable } = sources;
@@ -366,6 +384,28 @@ function resolveInstallOptions({ opts, existing, types, cwd, paths, trace }) {
   return { resolved, sources, storeLocalesHint };
 }
 
+// Release layout: stop on flags that cannot be combined, else print the notes and the resolved layout line.
+// Returns false when the run must stop.
+function reportReleaseLayout({ sources, resolved, branch, trace }) {
+  const { release } = sources;
+  const layout = layoutBranches({ defaultBranch: branch, deployBranch: resolved.deployBranch, deployTriggerBranch: resolved.deployTriggerBranch });
+  const vars = { base: branch, release: layout.release, development: layout.work, work: layout.work, head: layout.head, deploy: layout.deploy || "" };
+  if (release.error) {
+    if (release.requested) Object.assign(vars, { release: release.requested.release || branch, development: release.requested.development || layout.work });
+    trace.event("resolve", "release-layout-error", release.error, { defaultBranch: branch });
+    console.error(t(release.error, vars));
+    return false;
+  }
+  for (const note of release.notes) console.error(t(note, vars));
+  const line = releaseLayoutLine(layout);
+  console.error(t("release.resolved", { source: t(`release.source.${release.source}`), line }));
+  trace.event("resolve", "release-layout", layout.layout, {
+    source: release.source, work: layout.work, head: layout.head, base: layout.base,
+    releaseBranch: resolved.releaseBranch || null, deployBranch: resolved.deployBranch || null, deployTriggerBranch: resolved.deployTriggerBranch || null,
+  });
+  return true;
+}
+
 // Snapshot of the final values: one trace line pins down what will be installed and how
 function traceResolvedContext({ trace, opts, context, existing, types, version, versionCode, branch, intent, deployTarget, publishTargets }) {
   // Snapshot of the final values — this one line pins down "what will be installed and how".
@@ -377,6 +417,7 @@ function traceResolvedContext({ trace, opts, context, existing, types, version, 
     coderabbit: context.codeReviewCoderabbit,
     deployBranch: context.deployBranch || "(not given, falls back to develop)",
     deployTriggerBranch: context.deployTriggerBranch || "(not given, the default branch)",
+    releaseBranch: context.releaseBranch || "(not recorded)",
     recordMode: context.recordMode,
   });
   trace.event("resolve", "semver-auto", String(context.semverAuto), {
@@ -456,11 +497,12 @@ function recordMigrationGuide({ opts, cwd, now, trace, context, types, repoName,
 
 // Finish summary (printed in CLI mode too)
 function printFinishSummary({ opts, cwd, context, types, version, branch, sources, storeLocalesHint, developmentBranchResult,
-  unappliedBranches, migrationGuidePath, migrationsResult, result, files }) {
+  releaseBranchResult, layout, unappliedBranches, migrationGuidePath, migrationsResult, result, files }) {
   printSummary({
     mode: opts.mode, types, version, deployBranch: context.deployBranch, migrationGuidePath,
+    layout: layout.layout, releaseLine: releaseLayoutLine(layout), releaseBranch: layout.release, releaseBranchResult,
     developmentBranchResult,                                        // Creation result (null without the flag)
-    shouldSuggestCreateBranchFlag: !developmentBranchResult,        // Ran without the flag, so suggest it next time
+    shouldSuggestCreateBranchFlag: !developmentBranchResult && !opts.noCreateBranch, // Ran without the flag, so suggest it next time
     counters: { workflows: result?.workflows?.copied ?? 0, workflowFiles: result?.workflows?.copiedFiles ?? [], utilModules: 0 },
     skippedConflicts: result?.workflows?.skippedConflicts ?? [],   // Merge notice
     keptTemplates: result?.keptTemplates ?? [],                     // Changed templates left as they were

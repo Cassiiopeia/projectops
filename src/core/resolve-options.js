@@ -11,6 +11,7 @@ import { applicableTargets, migrateProvider } from "./options-ask.js";
 import { DEFAULT_CODE_REVIEW_CODERABBIT } from "./constants.js";
 import { resolveLabelStyle } from "./label-style.js";
 import { resolveRepoLanguage } from "./repo-language.js";
+import { resolveReleaseLayout } from "./release-layout.js";
 
 // File that marks Projects sync as on when already installed
 export const PROJECTS_SYNC_WORKFLOW = ".github/workflows/PROJECT-COMMON-PROJECTS-SYNC-MANAGER.yaml";
@@ -29,10 +30,13 @@ export function normalizeAxes({ deploy, publish, intent, types }) {
 
 // flags: option-related values from parseArgs (none → {} — interactive initial values)
 // existing: parseExisting result or null
+// defaultBranch: the repository default branch (detectDefaultBranch), the base of the release layout
 // Returns { values, sources } — sources lets the trace record "why this value".
-export function resolveOptions({ flags = {}, existing = null, types = [], cwd = "." }) {
+export function resolveOptions({ flags = {}, existing = null, types = [], cwd = ".", defaultBranch = "main" }) {
   const stored = existing?.options ?? {};
   const applicable = applicableTargets(types);
+  // Which branch deploys: new installs get default branch > deploy, existing installs keep what they have
+  const release = resolveReleaseLayout({ flags, stored, isExisting: !!existing, defaultBranch });
 
   // Project nature: CLI --intent → saved value. Basis for deriving deploy/publish.
   let intent = flags.intent ?? stored.intent ?? null;
@@ -59,10 +63,13 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
     issueAssignment: flags.issueAssignment ?? stored.issueAssignment ?? existsSync(join(cwd, ISSUE_ASSIGNMENT_WORKFLOW)),
     // Keeps version mode from downgrading an existing full integration record (full wins)
     recordMode: existing?.templateMode === "full" ? "full" : "version",
-    // Not written to version.yml when empty (skills fall back to develop). Records only what the user chose or passed as a flag.
-    deployBranch: flags.deployBranch || stored.deployBranch || "",
-    // When empty, workflows are untouched and nothing is written to version.yml (existing repos unchanged)
-    deployTriggerBranch: flags.deployTriggerBranch || stored.deployTriggerBranch || "",
+    // Development branch (metadata.development_branch). Empty = not written (skills fall back to develop).
+    // Layout A writes the default branch here so older CLIs and skills still read layout A.
+    deployBranch: release.deployBranch,
+    // Deploy branch when it is not the default branch. Empty = workflows follow the default branch
+    deployTriggerBranch: release.deployTriggerBranch,
+    // metadata.release_branch. Empty = not written (an existing install without branch keys stays as it is)
+    releaseBranch: release.releaseBranch,
     // Recorded and substituted only when on. When off, install output is byte-identical
     ciMinutesSaver: flags.ciMinutesSaver ?? stored.ciMinutesSaver ?? false,
     // Prevents the bug where null flowed through and was recorded as provider:"null"
@@ -94,6 +101,8 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
     deploy: from(flags.deployTarget, stored.deploy, "--deploy"),
     publish: from(flags.publishTargets, stored.publish, "--publish"),
     before, applicable,
+    // Release layout decision: source (flag, stored, existing, default), notes to print, error that stops the run
+    release: { layout: release.layout, source: release.source, notes: release.notes, error: release.error, requested: release.requested },
     // Whether semver_auto was turned on for the first time in an existing repo — the finish screen reports it
     semverAutoNewlyOn: !!existing && stored.semverAuto == null,
   };
@@ -106,7 +115,7 @@ const TEMPLATE_OPTION_FIELDS = [
   "intent", "deployTarget", "publishTargets", "includeSecretBackup", "aiPrSummary", "projectsSync", "issueAssignment",
   "changelogProvider", "changelogBaseUrl", "codeReviewCoderabbit", "semverAuto", "appRelease",
   "excludedWorkflows", "storeLocales", "storeLocalesIos", "storeLocalesPlay", "closeOnRelease", "language", "labelStyle", "issueCommentLanguage",
-  "deployTriggerBranch", "ciMinutesSaver",
+  "deployTriggerBranch", "ciMinutesSaver", "releaseBranch",
 ];
 
 /** Run context (resolveOptions values spread out) > buildVersionYml templateOptions */

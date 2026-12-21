@@ -28,9 +28,9 @@ snake_case.sh / snake_case.py
 | `PROJECT-TEMPLATE-CI` | Push/PR on develop and main | Tests — fast lane / wide lane (**this repo only**, see the section below) |
 | `PROJECT-TEMPLATE-NPM-PUBLISH` | Push to main | Publishes the `projectops` npm package after every CI job on the same commit passes (**this repo only**) |
 | `PROJECT-TEMPLATE-ISSUE-ASSIGNMENT` | Issue comment · daily · manual | This repo's copy of `PROJECT-COMMON-ISSUE-ASSIGNMENT` (**this repo only**; same jobs, keep the two in step) |
-| `PROJECT-COMMON-VERSION-CONTROL` | Direct push to main (safety net) | Patch bump on pushes other than release merges |
+| `PROJECT-COMMON-VERSION-CONTROL` | Direct push to main (safety net) | Bump on pushes other than release merges. After a bump it wakes the push follow-ups of the same branch (`dispatch_downstream.py dispatch --skip-woken-by PROJECT-VERSION-CONTROL`) and, when it runs on a deploy branch, carries the bump back to the default branch (cherry-pick, else a PR) |
 | `PROJECT-COMMON-RELEASE-CHANGELOG` | PR to main (develop→main) | Version finalization (semver bump — #546) + AI changelog + automerge |
-| `PROJECT-COMMON-README-VERSION-UPDATE` | Push to main · PROJECT-VERSION-CONTROL finished on main (`workflow_run`) | README version sync (the second trigger reads the version after a safety-net bump) |
+| `PROJECT-COMMON-README-VERSION-UPDATE` | Push to main · PROJECT-VERSION-CONTROL finished on main (`workflow_run`) | README version sync (the second trigger reads the version after a safety-net bump). On a deploy branch the README commit is also cherry-picked onto the default branch |
 | `PROJECT-COMMON-SUH-ISSUE-HELPER` | Issue creation | Branch name/commit suggestion (internal py — `issue_helper.py`, brought in-house in #478) |
 | `PROJECT-COMMON-QA-ISSUE-CREATION-BOT` | @projectops mention | Automatic QA issue creation |
 | `PROJECT-COMMON-SYNC-ISSUE-LABELS` | Label file change | GitHub label sync |
@@ -268,8 +268,8 @@ The deploy/publish axes **may not apply at all, depending on the type.** The `ax
 | `PROJECT-SPRING-GITHUB-PACKAGES-PUBLISH` | GitHub Packages library publish | spring/publish/github-packages/ |
 
 > **When you add a new deploy workflow, add its file name to the type's `deploy_trigger_workflows` in `src/core/project-types.json` (#1114, #1244; `DEPLOY_TRIGGER_WORKFLOWS` in `src/core/branch-sub.js` is built from it, plus the type-independent Vercel workflow). The options schema test fails if a listed file does not exist.** This covers only workflows that deploy on push (store, server, package publish, Vercel).
-> In repos using `deploy_trigger_branch`, a file missing from this table deploys from the default branch, so deployment runs in the wrong place even though the deploy branch was split off. Do not add common workflows such as version bump, README version, release notes or issue closing (they follow the default branch).
-> **main + deploy layout** (development branch = default branch, `deploy_trigger_branch` set): there is no separate development branch, so releases are PRs from the default branch into the deploy branch. `RELEASE_LANDING_WORKFLOWS` in `src/core/branch-sub.js` (RELEASE-CHANGELOG base, VERSION-CONTROL, README-VERSION-UPDATE) then moves to the deploy branch, including their `github.event.repository.default_branch || 'main'` checkout target. Issue closing stays on the default branch. `detect-release-context` reports this as `release_shape: deploy_branch` with the workflows a deploy push runs.
+> In repos using `deploy_trigger_branch`, a file missing from this table deploys from the default branch, so deployment runs in the wrong place even though the deploy branch was split off. Do not add common workflows such as version bump, README version, release notes or issue closing (they follow the release landing rule below, not this table).
+> **Layout A, default branch + deploy branch** (the default for a new install; development branch = default branch, `release_branch` / `deploy_trigger_branch` set to another branch, `deploy` unless chosen): there is no separate development branch, so releases are PRs from the default branch into the deploy branch, and the installer creates the deploy branch instead of `develop` once the workflows are on the default branch. `RELEASE_LANDING_WORKFLOWS` in `src/core/branch-sub.js` (RELEASE-CHANGELOG base, VERSION-CONTROL, README-VERSION-UPDATE, CLOSE-ISSUES-ON-RELEASE) then moves to the deploy branch, including their `github.event.repository.default_branch || 'main'` checkout target. A bare `github.event.repository.default_branch` (no fallback) is never substituted: the version and README flow-back steps use it to write back to the default branch. **Layout B** (`release_branch` equal to the default branch) is the develop > default branch flow this repo uses. Existing installs keep the layout stored in `version.yml`; the resolution lives in `src/core/release-layout.js`. `detect-release-context` reports this as `release_shape: deploy_branch` with the workflows a deploy push runs.
 >
 > **The CI minutes saver option (`ci_minutes_saver`, #1114) rewrites workflows through the file-name table in `src/core/ci-minutes-sub.js`.** When you add a new CI workflow, decide whether it goes in the table. A rewrite applies only when the pattern matches exactly, so if you change the shape of the `on:` block or the `ENABLE_IOS` line of a workflow in the table, update the table's rewrite too (otherwise the option silently does nothing).
 >
@@ -380,6 +380,8 @@ EOF
 | `main` | PR (develop→main) | CHANGELOG-CONTROL (version finalization + automerge) |
 | `main` | push (release merge) | README-UPDATE, PLUGIN-SYNC, NPM-PUBLISH, CICD |
 | `main` | push (direct) | VERSION-CONTROL safety net (+CICD — not a recommended path) |
+
+This table is this repo's layout B. In layout A (the default for new installs) read `main` as the deploy branch and `develop` as the default branch: work PRs go to the default branch, the release PR goes from the default branch into the deploy branch, and the deploy-branch rows run there.
 
 ## Issue/PR templates
 

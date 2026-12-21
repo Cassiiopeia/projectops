@@ -26,6 +26,7 @@ export function createContext(overrides = {}) {
     codeReviewCoderabbit: null,
     deployBranch: "",        // Release PR head branch. Empty = metadata.development_branch not written
     deployTriggerBranch: "", // Branch whose push runs the deploy. Empty = same as the default branch (workflows as is)
+    releaseBranch: "",       // metadata.release_branch to record. Empty = no key (existing install kept as installed)
     ciMinutesSaver: false,   // CI minutes saver substitution. false = workflows as is
     intent: null,            // Project nature (app/library/both/none/manual). null = unset (inferred)
     semverAuto: null,        // Automatic semver bump. null = unset → true for new and existing. Only an explicit false turns it off

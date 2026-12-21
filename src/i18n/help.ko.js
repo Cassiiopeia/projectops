@@ -35,8 +35,10 @@ ${supportedTypeLines}
       --paths "t=p,..."    타입별 프로젝트 폴더(모노레포). 예: flutter=app,react=client. 폴더는 레포 안에 있어야 한다
       --intent KIND        app | library | both | none | manual. 배포·publish 질문을 어떻게 할지 정한다.
                            생략: --deploy/--publish 에서 추정
-      --deploy-trigger-branch NAME
-                           기본 브랜치가 아닐 때 푸시로 배포 워크플로우를 실행할 브랜치. 생략: 기본 브랜치
+      --release-branch NAME
+                           배포되는 브랜치. 다른 브랜치면 작업은 기본 브랜치에 올리고 기본 > NAME PR 로 릴리스하며
+                           develop 은 없다. 기본 브랜치 이름이면 develop 흐름(develop > 기본 PR).
+                           생략: 새 설치는 deploy, 기존 설치는 저장된 구성 유지
       --label-style STYLE  en = 'status: todo' 라벨, ko = 기존 한글 이름. 신규 en, 기존 설치는 ko 유지
       --language LANG      en | ko. 레포에 쓰이는 이슈/PR 템플릿·봇 댓글·version.yml 주석의 언어
                            (CLI 화면 언어는 --lang 이다). 신규 en, 기존 설치는 저장값 유지
@@ -44,11 +46,12 @@ ${supportedTypeLines}
       --deploy TARGET      앱을 어디에 배포하나, 택1: docker-ssh(SSH + Docker 서버 워크플로우) | vercel | none
                            생략: 서버 스택은 docker-ssh, 모바일 타입은 무시
       --publish CSV        라이브러리 레지스트리: nexus,npm,github-packages. 생략: 없음
-      --deploy-branch NAME **개발** 브랜치(릴리스 PR 의 head), 기본 develop. 배포가 도는 브랜치가 아니다 —
-                           그것은 레포 기본 브랜치다. 이 플래그는 브랜치를 만들지 않는다
+      --development-branch NAME   개발 브랜치. 기본 브랜치가 배포될 때만 쓴다. 기본 develop
       --create-development-branch   개발 브랜치가 없으면 기본 브랜치에서 만들고 origin 에 push 한다. 이미 있으면
                            아무것도 하지 않는다. push 가 실패해도 실행은 실패하지 않고 직접 실행할 명령을 요약에 남긴다.
-                           생략: 꺼짐 (묻지 않고 원격에 push 하지 않는다)
+                           이번 실행에서 구성을 고르면 켜짐, 아니면 꺼짐
+      --no-create-branch   배포 브랜치나 개발 브랜치를 만들거나 push 하지 않는다 (요약에 명령을 남긴다)
+      --deploy-trigger-branch / --deploy-branch   --release-branch / --development-branch 의 옛 이름 (deprecated)
       --secret-backup / --no-secret-backup   GitHub Secret 을 SSH 로 서버에 올린다 (SERVER_* secret 필요). 생략: 제외
       --ai-summary / --no-ai-summary         작업 PR 에 AI 변경 요약 댓글. 추가 설정 없이 동작. 생략: 포함
       --coderabbit / --no-coderabbit         .coderabbit.yaml 설치 (--mode full 에서만). CodeRabbit GitHub 앱이 필요하다.

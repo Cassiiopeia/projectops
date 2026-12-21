@@ -60,8 +60,10 @@ ${typeListLines("supported: ")}
       --paths "t=p,..."    per-type project folders for monorepos, e.g. flutter=app,react=client. Folders must exist inside the repo
       --intent KIND        app | library | both | none | manual. Decides which deploy/publish questions exist.
                            omitted: inferred from --deploy/--publish
-      --deploy-trigger-branch NAME
-                           Branch whose push runs the deploy workflows, when it is not the default branch. Omitted: the default branch
+      --release-branch NAME
+                           The branch that deploys. Another branch: work goes to the default branch, a default > NAME PR
+                           releases, no develop. The default branch name: develop flow (develop > default PR).
+                           Omitted: deploy for new installs, the stored layout for existing installs
       --label-style STYLE  en = 'status: todo' labels, ko = legacy Korean names. New installs en, existing installs keep ko
       --language LANG      en | ko. Language of issue/PR templates, bot comments and version.yml comments written into the repo
                            (not the CLI screen — that is --lang). New installs en, existing installs keep the stored value
@@ -69,11 +71,12 @@ ${typeListLines("supported: ")}
       --deploy TARGET      where the app is deployed, pick one: docker-ssh (SSH + Docker server workflows) | vercel | none
                            omitted: docker-ssh for server stacks; mobile types ignore it
       --publish CSV        library registries: nexus,npm,github-packages. omitted: none
-      --deploy-branch NAME the DEVELOPMENT branch (head of the release PR), default develop. It is NOT the branch that deploys;
-                           that is the repository default branch. This flag does not create the branch
+      --development-branch NAME   development branch, only when the default branch deploys. Default develop
       --create-development-branch   create the development branch from the default branch and push it to origin when it
                            is missing. Does nothing if it exists. A failed push does not fail the run; the summary prints
-                           the command to run yourself. omitted: off (pushing to the remote is never done without asking)
+                           the command to run yourself. Layout chosen in this run: on; otherwise off
+      --no-create-branch   never create or push the deploy or development branch (the summary prints the command)
+      --deploy-trigger-branch / --deploy-branch   old names of --release-branch / --development-branch (deprecated)
       --secret-backup / --no-secret-backup   upload GitHub Secrets to your server over SSH (needs SERVER_* secrets). omitted: excluded
       --ai-summary / --no-ai-summary         AI change summary comment on work PRs. Works with no extra setup. omitted: included
       --coderabbit / --no-coderabbit         install .coderabbit.yaml (only --mode full). Needs the CodeRabbit GitHub app. An existing

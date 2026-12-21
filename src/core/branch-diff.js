@@ -1,7 +1,7 @@
 // Branch-only diff check — tells "the user edited this workflow" apart from "only the branch names changed".
 // A kept user-modified workflow whose sole difference from the incoming render is branch names would leave the
 // release pipeline on the old branch (e.g. head.ref == 'main'), so the copy engine applies those files instead of skipping.
-import { readDevelopmentBranch } from "./version-yml.js";
+import { readDevelopmentBranch, readReleaseBranch } from "./version-yml.js";
 
 const BRANCH_PLACEHOLDER = "__PJOPS_BRANCH__";
 // Branch name boundaries: letters, digits, `_`, `.`, `-` glue a name to its neighbors; `/` may precede it (refs/heads/main)
@@ -24,6 +24,8 @@ export function collectBranchNames(branches = {}, previousYml = "") {
   if (developmentBranch) names.add(developmentBranch);
   const triggerMatch = text.match(/^\s*deploy_trigger_branch:\s*"([^"]+)"/m);
   if (triggerMatch) names.add(triggerMatch[1]);
+  const releaseBranch = readReleaseBranch(text);
+  if (releaseBranch) names.add(releaseBranch);
   return [...names];
 }
 
