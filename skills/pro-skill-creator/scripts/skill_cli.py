@@ -123,7 +123,7 @@ def measure_skill(skill_file: Path, rules: dict, with_details: bool) -> dict:
 
 def git_root() -> Path | None:
     try:
-        output = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True)
+        output = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, errors="replace", check=True)
     except (OSError, subprocess.CalledProcessError):
         return None
     return Path(output.stdout.strip())
