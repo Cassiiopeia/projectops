@@ -1,8 +1,9 @@
-"""Repo admin subcommands: update-repo (visibility only), delete-repo (#1241)
+"""Repo admin subcommands: update-repo (visibility, or the About text), delete-repo (#1241)
 api pass-through keeps blocking admin writes > these two are the only way in (--dry-run, explicit --confirm)"""
 from __future__ import annotations
 
 import re
+import shlex
 
 from common.emit import emit
 from common.gh_client import GitHubAPIError
@@ -28,10 +29,20 @@ def find_sensitive_paths(paths: list[str]) -> list[str]:
 
 
 def cmd_update_repo(args, api) -> int:
-    """Visibility change: read current > unchanged | dry-run plan | confirm gate > PATCH private"""
+    """Visibility change, or About text change (description, website, topics): one kind per call"""
+    about = _about_changes(args)
+    if args.visibility and about:
+        return emit({"ok": False, "code": "bad_args", "error": "change visibility and the About text in separate calls",
+                     "summary": "refused: --visibility cannot be combined with --description, --homepage or --topics"})
+    if not args.visibility and not about:
+        return emit({"ok": False, "code": "bad_args",
+                     "error": "give --visibility, or at least one of --description, --homepage, --topics",
+                     "summary": "refused: nothing to change"})
     pat = api.get_github_pat(args.owner, args.repo)
     if not pat:
         return missing_pat()
+    if about:
+        return _update_about(args, api, pat, about)
     full_name = f"{args.owner}/{args.repo}"
     confirm_command = f"update-repo {args.owner} {args.repo} --visibility {args.visibility} --confirm"
     try:
@@ -61,6 +72,64 @@ def cmd_update_repo(args, api) -> int:
                      "next": f"explore repo-detail {args.owner} {args.repo}"})
     except GitHubAPIError as error:
         return _emit_admin_error(error, full_name, scope="repo")
+
+
+# About text keys > the repo detail field that holds the current value
+ABOUT_FIELDS = {"description": "desc", "homepage": "homepage", "topics": "topics"}
+
+
+def _about_changes(args) -> dict:
+    """The About fields named on the command line: {description, homepage, topics (list)}; "" clears a text field"""
+    changes = {}
+    if args.description is not None:
+        changes["description"] = args.description
+    if args.homepage is not None:
+        changes["homepage"] = args.homepage
+    if args.topics is not None:
+        changes["topics"] = [topic.strip().lower() for topic in args.topics.split(",") if topic.strip()]
+    return changes
+
+
+def _update_about(args, api, pat: str, about: dict) -> int:
+    """About text: read current > unchanged | dry-run before/after | confirm gate > PATCH description/homepage, PUT topics"""
+    full_name = f"{args.owner}/{args.repo}"
+    try:
+        current = _read_repo_or_none(api, args.owner, args.repo, pat)
+        if current is None:
+            return _emit_repo_not_found(full_name)
+        before = {key: current.get(field) if key == "topics" else (current.get(field) or "")
+                  for key, field in ABOUT_FIELDS.items() if key in about}
+        changed = {key: value for key, value in about.items() if before.get(key) != value}
+        if not changed:
+            return emit({"code": "unchanged", "repo": full_name, "about": before,
+                         "summary": f"{full_name} About text already reads that; nothing changed", "next": None})
+        plan = {"repo": full_name, "before": {key: before[key] for key in changed}, "after": changed}
+        confirm_command = f"update-repo {args.owner} {args.repo} {_about_flags(changed)} --confirm"
+        if args.dry_run:
+            return emit({"dry_run": True, **plan,
+                         "summary": f"dry run: would change {', '.join(changed)} of {full_name}",
+                         "next": f"only if the user asked for this change in this conversation: {confirm_command}"})
+        if not args.confirm:
+            return emit({"ok": False, "code": "confirm_required", **plan,
+                         "error": "changing the About text needs --confirm",
+                         "summary": f"refused: {full_name} About text change needs --confirm",
+                         "next": f"only if the user asked for this change in this conversation: {confirm_command}"})
+        updated = api.update_repo_about(args.owner, args.repo, pat, description=changed.get("description"),
+                                        homepage=changed.get("homepage"), topics=changed.get("topics"))
+        return emit({"repo": full_name, "before": plan["before"],
+                     "after": {key: updated.get(key) for key in changed},
+                     "summary": f"changed {', '.join(changed)} of {full_name}",
+                     "next": f"explore repo-detail {args.owner} {args.repo}"})
+    except GitHubAPIError as error:
+        return _emit_admin_error(error, full_name, scope="repo")
+
+
+def _about_flags(changed: dict) -> str:
+    """The flags that repeat the change, quoted for a POSIX shell"""
+    words = []
+    for key, value in changed.items():
+        words += [f"--{key}", shlex.quote(",".join(value) if key == "topics" else value)]
+    return " ".join(words)
 
 
 def cmd_delete_repo(args, api) -> int:
@@ -165,9 +234,12 @@ def _emit_admin_error(error: GitHubAPIError, full_name: str, *, scope: str) -> i
 def _configure_update_repo(parser) -> None:
     parser.add_argument("owner")
     parser.add_argument("repo")
-    parser.add_argument("--visibility", required=True, choices=["public", "private"], help="target visibility")
+    parser.add_argument("--visibility", choices=["public", "private"], help="target visibility")
+    parser.add_argument("--description", help="About description (\"\" clears it)")
+    parser.add_argument("--homepage", help="About website URL (\"\" clears it)")
+    parser.add_argument("--topics", help="comma-separated topics; replaces the whole list (\"\" clears it)")
     parser.add_argument("--dry-run", dest="dry_run", action="store_true",
-                        help="show current and target visibility with warnings; change nothing")
+                        help="show current and target values (with warnings for visibility); change nothing")
     parser.add_argument("--confirm", action="store_true",
                         help="apply the change (pass only after the user asked for it in this conversation)")
 
@@ -182,7 +254,7 @@ def _configure_delete_repo(parser) -> None:
 
 
 COMMANDS = [
-    Command(name="update-repo", help="change repo visibility only (public|private); needs --confirm",
+    Command(name="update-repo", help="change repo visibility (public|private) or its About text (description, website, topics); needs --confirm",
             run=cmd_update_repo, configure=_configure_update_repo),
     Command(name="delete-repo", help="delete a repo permanently; needs --confirm OWNER/REPO",
             run=cmd_delete_repo, configure=_configure_delete_repo),

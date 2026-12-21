@@ -136,7 +136,7 @@ def _repository_admin_next(args, method: str, path: str, prefix: str) -> str:
         return f"delete-repo {args.owner} {args.repo} --dry-run (deleting then needs --confirm {args.owner}/{args.repo})"
     if is_repository_root and method == "PATCH" and _is_visibility_only_body(args.body_file):
         return f"update-repo {args.owner} {args.repo} --visibility public|private --dry-run"
-    return "use secrets set for secrets; update-repo for visibility; the user changes other repo settings in the GitHub UI"
+    return "use secrets set for secrets; update-repo for visibility or the About text (description, homepage, topics); the user changes other repo settings in the GitHub UI"
 
 
 def _is_visibility_only_body(body_file: str | None) -> bool:
