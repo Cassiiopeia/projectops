@@ -32,7 +32,7 @@ Check whether the branch name has the form `YYYYMMDD_#number_title`.
 When the branch is main or develop, or there is no issue number, **always** ask in the format below (in a repo that
 declares direct work on develop, develop already passed in step 1, so do not ask). One question at a time.
 
-**On the main branch (⚠️ main is production — no direct commits or pushes):**
+**On the main branch (main is production — no direct commits or pushes):**
 ```
 You are about to work on the main (production) branch. main is not a target for direct commits or pushes; it must be updated only through develop→main release PRs.
 Is there an issue linked to this work?

@@ -93,7 +93,7 @@ When a task on the local Mac needs admin rights (for example `sudo installer -pk
 - Use only `kind: local`. Do not try sudo on this Mac with a server ssh password (`cred_not_local`).
 - **These commands change the system.** Before running one, say in one line what the command is. Saving once does not mean running any command; stay within `use_when`.
 - It is stored as plain text in a local file (`config.json`, mode 600). This follows the user's local-only policy, and the user knows that a Mac login password is more sensitive than a server key.
-- ⚠️ **Claude Code's permission classifier may refuse a "sudo with a saved password" call.** This skill cannot bypass that and does not change permission settings.
+- **Claude Code's permission classifier may refuse a "sudo with a saved password" call.** This skill cannot bypass that and does not change permission settings.
   If refused, report that and give the user the one-line command to type themselves.
 
 ## Failure code → next action

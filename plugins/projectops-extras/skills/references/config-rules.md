@@ -48,7 +48,7 @@ Before reading or writing config, check the home directory with `echo "$HOME"`. 
 
 ## 3. Reading config
 
-> ⚠️ **Never search for config.json.** The path is **fixed to one place**: `{HOME}/.projectops/config/config.json`. Read this path **directly** with the Read tool. Do not look for it with `ls`, `find`, or glob.
+> **Never search for config.json.** The path is **fixed to one place**: `{HOME}/.projectops/config/config.json`. Read this path **directly** with the Read tool. Do not look for it with `ls`, `find`, or glob.
 >
 > **In particular, do not dig through harness install paths (`~/.claude/...`, `~/.codex/...`, `~/.gemini/...`, `~/.pi/...`).** Skills `find` in these paths to locate *scripts* (`*_cli.py`), but that is **for scripts only**; config.json is **not** there. Carrying that pattern over to finding config picks up the wrong file, or wrongly concludes "no config" and asks again for a PAT that is already registered (a real incident). **Scripts: `find` in install paths. Config: Read the fixed path in home. Never mix the two.**
 

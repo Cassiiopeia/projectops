@@ -63,6 +63,8 @@ Issues: #923 · #924 · #925 · #929 · #953.
 - **Capacity · memory budget (#964).** How many devices can run depends on the machine (Mac · Windows · Linux) and on what else is running. `device benchmark` boots one test device per type,
   measures memory per device (on macOS the top footprint — RSS leaves out compressed and swapped memory, so a 5.6GB emulator showed as 245MB) · boot time · capture time, and writes
   `boot_cost_mb` · `memory_budget_mb` · `memory_reserve_mb` into the `launch.devices` config. `--full` adds devices one at a time until a stop signal (slow).
+  - When `doctor --resources` recommends `device benchmark` (never measured · older than 30 days · RAM changed), run it once while no other session is active.
+  - Under `pressure: critical`, `acquire` boots nothing and returns `ask`: do not shut down another session's devices (read `owners` only), and do not poll `doctor --resources` waiting for the pressure to drop; show `non_device_consumers` and ask the user what to close.
   - 2 boot checks: sum of costs of booted virtual devices (booted by any session) + new device cost <= budget · current free memory >= new device cost + reserve
   - If never measured, defaults apply (iOS 1500MB · Android 6000MB · budget = RAM - 8GB)
   - Boots happen one at a time across the whole machine (boot-turn lock) — the session that gets the turn re-checks against current memory before booting. `device boot` goes through the same turn · budget (a memory risk is asked of the user and only bypassed with `--user-approved` after an answer)
@@ -116,7 +118,7 @@ macOS only, through `xcrun devicectl`. The phone must be paired, unlocked, with 
 
 They go into `env.sh` **by number**, like `ROLE1='A'; DEV1='{serial}'`.
 
-> ⚠️ **Do not use role names in shell variable names.** Names with Korean characters, spaces or hyphens
+> **Do not use role names in shell variable names.** Names with Korean characters, spaces or hyphens
 > make `export DEV_{name}=...` fail, and `$DEV_{name}` **expands to the wrong value without an error.**
 
 `device list` compares the build installed for each role **by APK hash** and reports `build_mismatch` when they differ.

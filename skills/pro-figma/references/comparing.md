@@ -10,13 +10,13 @@
 
 ## Contents
 
-- [Phase 4: compare by property ⚠️ (before pixels)](#phase-4-compare-by-property--before-pixels)
+- [Phase 4: compare by property (before pixels)](#phase-4-compare-by-property-before-pixels)
 - [Phase 5: compare by pixels (secondary)](#phase-5-compare-by-pixels-secondary)
-- [Phase 6: check components separately ⚠️](#phase-6-check-components-separately-)
+- [Phase 6: check components separately](#phase-6-check-components-separately)
 - [Phase 7: report](#phase-7-report)
 - [Common pitfalls](#common-pitfalls)
 
-## Phase 4: compare by property ⚠️ (before pixels)
+## Phase 4: compare by property (before pixels)
 
 **A pixel percentage says only where it differs, not what differs or how.**
 
@@ -53,7 +53,7 @@ are not comparable in the first place, and checking them floods you with false p
 `conform … --fail-on high`: if there is even one item at that severity or above, **exit code 1** (`conformance_failed`).
 The default is `none` (does not fail): with a badly chosen threshold it goes red every time and nobody looks.
 
-### When it says "square", suspect this first ⚠️
+### When it says "square", suspect this first
 
 **Usually the radius was not left out; a child covered the radius you set.**
 
@@ -101,7 +101,7 @@ Download the screen's **frame node** as a PNG with `mcp__figma__download_figma_i
 Match `pngScale` to **the scale of the device you captured the app on** (`3` for a 3x device, `2` for 2x). If the scale differs, the sizes are off from the start and everything comes out as blobs.
 When looking at one component only (Phase 6), fetch just that node at the same scale.
 
-### With several blobs, first check "did it shift as a whole?" ⚠️
+### With several blobs, first check "did it shift as a whole?"
 
 `diff` moves the render a little (`--probe-shift`, default 40px) and tells you **whether there is a position where it lines up at once**
 (`shift_probe`). If there is, it is not many separate misalignments but **one container that shifted**.
@@ -131,7 +131,7 @@ Then the place to fix is not the elements inside but **what contains them**: con
 > The status bar and home indicator are areas the app does not draw, so they always come out different. Mask them with `--mask-top` · `--mask-bottom`.
 > If there is a lot of noise, adjust `--threshold` (default 24) · `--min-area` (default 200).
 
-### Low numbers still need every blob opened ⚠️
+### Low numbers still need every blob opened
 
 A small percentage is not a pass. **Open every blob**, and run the two extra checks that pull defects out of text noise:
 
@@ -146,7 +146,7 @@ figma_cli.py diff --render {render} --design {export} --rows --scale 1  # text r
 
 Faint effects (a 5% shadow, a 40% alpha star) barely move the number. Measure their color at the spot instead.
 
-### Layers in the dump that the export does not show ⚠️
+### Layers in the dump that the export does not show
 
 The dump lists every layer; the export shows only what ends up visible. **When coverage lists an element you cannot see in the export,
 do not drop it silently.** Check the layer order first:
@@ -171,7 +171,7 @@ an asset the designer later removed, a background a shared scaffold paints on ev
 The dump's group box can be larger than what it draws, even without effects (measured: a 122×123 group drew 113×99;
 a 299 box drew 264×255). Place assets by overlaying the export and measuring, not by the box alone.
 
-## Phase 6: check components separately ⚠️
+## Phase 6: check components separately
 
 **Shadows, glows and 1px borders vanish on a full screen.** Looking only at the full screen at 1x lets it slip through
 exactly as in the incident.

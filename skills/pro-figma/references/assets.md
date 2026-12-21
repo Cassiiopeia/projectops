@@ -22,7 +22,7 @@ and give `localPath` **the absolute path you chose from Phase 0's `asset_dir_can
 | Save by name | 592 of 609 piled into 45 names and **overwrote each other** | Adds a number on collision |
 | `imageRef` missing for photos | The wrong image arrives | Puts it in the arguments for you |
 
-## Assets with effects **come in larger** ⚠️
+## Assets with effects **come in larger**
 
 Items tagged `baked_effect` arrive with the spread **baked into the image as an SVG filter**.
 

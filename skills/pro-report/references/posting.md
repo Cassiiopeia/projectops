@@ -13,7 +13,7 @@
 
 1. **PAT check**: do not read the PAT yourself (opening the config with Read leaves the PAT in the session log). Call `add-comment` directly; if it returns `missing_pat`, save locally only and stop. The CLI loads the repo's `pat`, then `global_pat`, automatically.
 
-   > ⚠️ **Do not search for the config.** config.json lives only at the fixed path `{HOME}/.projectops/config/config.json`; read it directly with the Read tool. Do not use the `ls ~/.claude/plugins/cache/...` pattern (meant for finding `report_cli.py`) to find the config. The config is not in that cache.
+   > **Do not search for the config.** config.json lives only at the fixed path `{HOME}/.projectops/config/config.json`; read it directly with the Read tool. Do not use the `ls ~/.claude/plugins/cache/...` pattern (meant for finding `report_cli.py`) to find the config. The config is not in that cache.
 
 2. **Repo check**: extract `owner`/`repo` from `git remote get-url origin`; if that fails, use the repo with `default: true` in the config's `repos`.
 

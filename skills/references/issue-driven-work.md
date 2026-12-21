@@ -10,7 +10,7 @@
 4. **Done means the result evidence is on the issue**, and the status label says so (one status label per issue; finished ones are closed).
 5. **Work that waits for a person says so**: a status label (`status: feedback`, `status: needs review`) and one comment line that names the decision: `Decision needed: <question>`. A later `Decision made: <answer>` closes it.
 
-The commands: `pro-github finish-issue` (state), `pro-github evidence-gaps` (closed work without evidence), `pro-report` (the report), `pro-pm` (the whole project: status, waiting, gaps, digest).
+The commands: `pro-github finish-issue` (state), `pro-github evidence-gaps` (closed work without evidence), `pro-report` (the report).
 
 ## The way of an issue
 

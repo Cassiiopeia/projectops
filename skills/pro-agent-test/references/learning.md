@@ -16,7 +16,7 @@ It covers the commands for leaving notes and why, plus the rules for putting tes
 ## Contents
 
 - [Keep what you learn for the project (self-improvement)](#keep-what-you-learn-for-the-project-self-improvement)
-- [Do not put credentials in the records ⚠️](#do-not-put-credentials-in-the-records-)
+- [Do not put credentials in the records](#do-not-put-credentials-in-the-records)
 - [Judge evidence for upload separately](#judge-evidence-for-upload-separately)
 
 ### Keep what you learn for the project (self-improvement)
@@ -135,7 +135,7 @@ Keep the following when reading and writing — **not losing what was accumulate
 > Records are **hints, not guarantees.** When the screen changes, they miss. Even when using a recorded target, do not skip
 > the step that checks the result after tapping (`stepping.md` Phase 3 ③), and record that result with `--result`.
 
-### Do not put credentials in the records ⚠️
+### Do not put credentials in the records
 
 Records are stored in the **home directory, not the repo** (`~/.projectops/work/agent-test/{owner}__{repo}/`).
 They are not committed, so there is no worry about history, but **they stay on disk in plain text and are

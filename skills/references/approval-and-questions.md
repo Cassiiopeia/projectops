@@ -103,7 +103,7 @@ Remember two values:
 - `AUTO_APPROVE` — boolean
 - `CONFIG_HAS_KEY` — `true` if the key was found in 1 or 2 above, `false` if not (first run)
 
-> **⚠️ Auto-approval applies only to saving the artifact (md).** In a skill that changes someone else's repo,
+> **Auto-approval applies only to saving the artifact (md).** In a skill that changes someone else's repo,
 > such as `oss-consult`, approval for repo-changing actions (API edits, file commits) is **always per repo**,
 > regardless of `AUTO_APPROVE`. A blanket delegation like "apply everything" or "just handle it" does not replace it.
 

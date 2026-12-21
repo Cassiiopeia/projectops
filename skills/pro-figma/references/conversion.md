@@ -11,10 +11,10 @@ in this document. If you skip the list and work from the picture alone, the smal
 - [Core principles](#core-principles)
 - [What, in which unit](#what-in-which-unit)
 - [By framework](#by-framework)
-- [Position: copy the design's coordinates ⚠️](#position-copy-the-designs-coordinates-)
-- [Shapes and illustrations are assets, not code ⚠️](#shapes-and-illustrations-are-assets-not-code-)
+- [Position: copy the design's coordinates](#position-copy-the-designs-coordinates)
+- [Shapes and illustrations are assets, not code](#shapes-and-illustrations-are-assets-not-code)
 - [Split tokens by use, not by value](#split-tokens-by-use-not-by-value)
-- [Leave the reason for approximations and omissions in the code ⚠️](#leave-the-reason-for-approximations-and-omissions-in-the-code-)
+- [Leave the reason for approximations and omissions in the code](#leave-the-reason-for-approximations-and-omissions-in-the-code)
 - [After translating](#after-translating)
 
 ## Before you start: see what this project uses
@@ -58,10 +58,10 @@ Set a baseline width and convert **by that ratio**. The names differ, but the jo
 | React Native | `screen width ÷ design width × value`, bounded by min and max | `StyleSheet` |
 | Flutter | `MediaQuery`-based extensions (`.w` · `.h` · `.sp`) | `EdgeInsets` |
 
-> ⚠️ **Size extensions (`.w` etc.) usually do not touch font size.** To scale text too,
+> **Size extensions (`.w` etc.) usually do not touch font size.** To scale text too,
 > use the text unit (`.sp`) separately. Mixing them makes it right on only one device.
 
-## Position: copy the design's coordinates ⚠️
+## Position: copy the design's coordinates
 
 Figma positions are absolute. **Do not imitate them with flexible space** (`Spacer`, `flex`, `justify-content: space-between`)
 or by stacking spacing tokens. Both look right on one screen height and drift everywhere else.
@@ -79,7 +79,7 @@ or by stacking spacing tokens. Both look right on one screen height and drift ev
 If the longest line almost touches the box edge, leave a little slack and **count the lines in the render**.
 A fixed width that is 1px short adds a whole extra line (measured: a title wrapped to a fourth line).
 
-## Shapes and illustrations are assets, not code ⚠️
+## Shapes and illustrations are assets, not code
 
 Draw in code only what is simple: a solid background, a rectangular card, a border, a plain linear gradient.
 **Anything with a shape** (illustrations, blobs, stars, radial gradients that form a picture) is downloaded as an asset.
@@ -102,7 +102,7 @@ Ask: "if the designer changes one, must the other change too?" If not, they are 
 > Measured: one shared "selected" token served goal chips and character cards. The goal chips showed the fox's peach color
 > because the token could hold only one pair. Splitting by use fixed it without breaking the character screen.
 
-## Leave the reason for approximations and omissions in the code ⚠️
+## Leave the reason for approximations and omissions in the code
 
 Some design values cannot be taken as is by the framework (`framework-gaps.md`).
 **Deciding to approximate or drop them is normal. Not recording it is the problem.**

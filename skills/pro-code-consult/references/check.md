@@ -22,6 +22,8 @@ diff PATH --base develop  # the whole branch
 | `new_boolean_names` · `new_naming_problems` | Booleans without a prefix, abbreviations, meaningless names | Rename |
 | `ledger_new_violations` | New violations of a frozen rule | Fix the code. **Do not add lines to the frozen list** |
 
+For each addition, ask whether deleting or reusing existing code would do the same; prefer that.
+
 `similar_existing` is only a candidate based on shared name words. If it does a different job, leave it.
 
 ## 3. Show, then fix

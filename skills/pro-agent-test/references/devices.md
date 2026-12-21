@@ -13,10 +13,10 @@ Borrow a device per role with `device acquire` and `device release` both when do
 
 - [1. Bind roles to devices](#1-bind-roles-to-devices)
 - [2. Name the device in every command](#2-name-the-device-in-every-command)
-- [3. Check that both sides have the same build ⚠️](#3-check-that-both-sides-have-the-same-build-)
+- [3. Check that both sides have the same build](#3-check-that-both-sides-have-the-same-build)
 - [4. Write who does what in the scenario](#4-write-who-does-what-in-the-scenario)
 - [5. Remember tap targets separately per device](#5-remember-tap-targets-separately-per-device)
-- [6. A test build flag is one unit together with reverting it ⚠️](#6-a-test-build-flag-is-one-unit-together-with-reverting-it-)
+- [6. A test build flag is one unit together with reverting it](#6-a-test-build-flag-is-one-unit-together-with-reverting-it)
 
 ## 1. Bind roles to devices
 
@@ -37,7 +37,7 @@ export ROLE2='B'; export DEV2='{serial2}'   # {description}
 export DEV="$DEV1"
 ```
 
-> ⚠️ **Do not use role names in shell variable names.** Variable names allow only `[A-Za-z_][A-Za-z0-9_]*`, so
+> **Do not use role names in shell variable names.** Variable names allow only `[A-Za-z_][A-Za-z0-9_]*`, so
 > a name with Korean letters, spaces or hyphens makes `export DEV_{name}=...` fail with `not a valid identifier`,
 > and **the reader `$DEV_{name}` does not fail but expands to a wrong value.** So the slot is fixed
 > by number and the name is stored as a value. Look at `ROLE{n}` to decide which number.
@@ -56,7 +56,7 @@ example in these docs has `-s`. Do not remove it.
 
 If you booted a device later, run `device list` once more — it refreshes the environment and fills `$DEV`.
 
-## 3. Check that both sides have the same build ⚠️
+## 3. Check that both sides have the same build
 
 `device list` compares the build installed for each role and tells you if they differ.
 
@@ -119,7 +119,7 @@ Pixels (`label=540,1200`) are rejected — `app tap` does not accept them. If th
 Old records (one set of pixel coordinates) are converted to ratios when read and get `verify` (the original is in `legacy_taps`).
 Tap once and record `--result ok`, and `verify` is cleared.
 
-## 6. A test build flag is one unit together with reverting it ⚠️
+## 6. A test build flag is one unit together with reverting it
 
 If you installed a build with a dev switch on, **revert it as soon as walking ends.** If you put it off, it gets
 committed in that state, or the next build ships misaligned.

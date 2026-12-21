@@ -56,7 +56,7 @@ Decide which of these the requested skill is:
 |------|------|------|
 | ✅ **Right** | "Look up MRs, branches and changed files on the in-house GitLab, and create MRs" | Go to Step C |
 | 🚫 **Too big** | "Integrated management of GitLab + Jenkins + Redmine + the deploy pipeline" | "This looks like it should be split into several skills. In what order should we build them?" — decompose first |
-| ⚠️ **Too small** | "Wrap a single curl call in a skill" | "This is a one-line bash command. Is there a reason to make it a skill? (reuse frequency? sharing with the team?)" — reconfirm why a skill is needed |
+| **Too small** | "Wrap a single curl call in a skill" | "This is a one-line bash command. Is there a reason to make it a skill? (reuse frequency? sharing with the team?)" — reconfirm why a skill is needed |
 
 ### Step C — Present 2~3 approaches
 

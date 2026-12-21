@@ -16,7 +16,7 @@ Write TCs that **verify feature behavior**, not a QA checklist. Actually running
 
 Talk to the user in the user's language (or the configured `language` preference). Write the TC document in the configured `language`; if none is set, match the repo (its issues and existing docs) or the user.
 
-> **⚠️ Model advice**: the work is mostly converting the implementation into a fixed table format. **Running it on a lite model is recommended.**
+> **Model advice**: the work is mostly converting the implementation into a fixed table format. **Running it on a lite model is recommended.**
 
 ## Before you start
 

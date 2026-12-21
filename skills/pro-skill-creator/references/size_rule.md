@@ -9,7 +9,7 @@ Read in CREATE Phase 4, REVIEW Phase 2 and IMPROVE. Sources: Claude Code skills 
 | `SKILL.md` outer | 500 lines | Lines alone do not decide: count characters too |
 | `description` | main use first, 300 characters | Both tools cut the list of descriptions when it is full |
 
-Count: `wc -c SKILL.md` divided by 4 until a real tokenizer count exists.
+Count: `projectops_cli.py skill-creator measure --path <skill folder>` (characters divided by 4 until a real tokenizer count exists; thresholds in `scripts/harness_rules.json`).
 
 ## What stays
 

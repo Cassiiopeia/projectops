@@ -10,7 +10,7 @@
 - [Terminate · relaunch · location · permissions · push · deep links](#terminate--relaunch--location--permissions--push--deep-links-893)
 - [Android](#android) — prepare, install, drive, typing, observe, measure motion
 - [iOS simulator](#ios-simulator)
-- [Build flags](#build-flags-️)
+- [Build flags](#build-flags)
 
 Use `launch_cli.py app tap` · `app swipe` for taps and swipes. Call the tools directly only for what those cannot do (install, logs, recording).
 **Add `-s "$DEV"` to every adb command.** With several devices attached, a command without it goes to the wrong one.
@@ -396,7 +396,7 @@ xcrun simctl io {UDID} recordVideo {path}.mp4   # stop with Ctrl+C
 Pass the bundle ID to `--pkg`. For your own app, use the bundle ID returned by `detect --path .`.
 System app examples: Settings `com.apple.Preferences` · Safari `com.apple.mobilesafari` · Photos `com.apple.mobileslideshow`.
 
-### Never tap the iOS simulator by coordinates ⚠️
+### Never tap the iOS simulator by coordinates
 
 **Forbidden: `cliclick` · clicking the Simulator window with AppleScript/`osascript` (System Events) · CGEvent, and any other method
 that moves the host mouse to tap screen coordinates.**
@@ -424,7 +424,7 @@ Biometrics can be substituted from the simulator menu: `Features → Face ID →
 
 ---
 
-## Build flags ⚠️
+## Build flags
 
 | Trap | Response |
 |---|---|

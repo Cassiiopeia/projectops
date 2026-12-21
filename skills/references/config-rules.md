@@ -48,7 +48,7 @@ Before reading or writing config, check the home directory with `echo "$HOME"`. 
 
 ## 3. Reading config
 
-> ⚠️ **Never search for config.json.** The path is **fixed to one place**: `{HOME}/.projectops/config/config.json`. Read this path **directly** with the Read tool. Do not look for it with `ls`, `find`, or glob.
+> **Never search for config.json.** The path is **fixed to one place**: `{HOME}/.projectops/config/config.json`. Read this path **directly** with the Read tool. Do not look for it with `ls`, `find`, or glob.
 >
 > **In particular, do not dig through harness install paths (`~/.claude/...`, `~/.codex/...`, `~/.gemini/...`, `~/.pi/...`).** Skills `find` in these paths to locate *scripts* (`*_cli.py`), but that is **for scripts only**; config.json is **not** there. Carrying that pattern over to finding config picks up the wrong file, or wrongly concludes "no config" and asks again for a PAT that is already registered (a real incident). **Scripts: `find` in install paths. Config: Read the fixed path in home. Never mix the two.**
 
@@ -81,7 +81,7 @@ Extract `owner/repo` from the result and compare it with the `repos` array:
 
 If the repo is not in the config → ask the user whether to add it, and add it with the §4 procedure.
 
-**PAT priority**: the repo entry's `pat` (non-null) → otherwise `global_pat` → otherwise the credential named by `global_pat_cred` (§7 PAT resolution logic, §9).
+**PAT priority**: the `GITHUB_PAT` environment variable (when set) → the repo entry's `pat` (non-null) → otherwise `global_pat` → otherwise the credential named by `global_pat_cred` (§7 PAT resolution logic, §9).
 
 **Do not extract the PAT yourself (important).** In the past, agents pulled the PAT out with inline Python, left out the
 `["github"]` namespace, and hit `KeyError`/`missing_pat` again and again. Use only one of the two paths below.
@@ -208,8 +208,8 @@ Shared by the `issue`, `commit`, `changelog-deploy`, `github`, and `report` skil
 
 **PAT resolution logic:**
 ```
-effective_pat = repo.pat if repo.pat else config["github"].global_pat
-                or credential_store[config["github"].global_pat_cred].token
+effective_pat = env.GITHUB_PAT if env.GITHUB_PAT else (repo.pat if repo.pat else config["github"].global_pat
+                or credential_store[config["github"].global_pat_cred].token)
 ```
 
 **Auto-approval resolution logic (shared by the 3 skills, in priority order):**
