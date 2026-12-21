@@ -1,7 +1,26 @@
 # Changelog
 
-**Current version:** 4.158.1  
-**Last updated:** 2026-12-20T14:07:19Z  
+**Current version:** 4.159.0  
+**Last updated:** 2026-12-21T09:35:21Z  
+
+---
+
+## [4.159.0] - 2026-12-21
+
+**PR:** #1697  
+
+**New features**
+- New installs now release from the default branch into a deploy branch, with no `develop` unless the default branch itself deploys
+- New `--release-branch` and `--development-branch` options, with the old option names still working and showing a deprecation notice
+- The doctor command now reports which release layout a repo uses
+
+**Bug fixes**
+- The `GITHUB_PAT` environment variable is now actually read by the GitHub skill, as the docs already said
+- On macOS, the installer now follows the system language instead of always showing English when the terminal sets no locale
+
+**Improvements**
+- Version bumps on the default branch now trigger follow-up steps and flow back to the development branch
+- README updates now land on the default branch, and issues are closed when the deploy branch releases
 
 ---
 
