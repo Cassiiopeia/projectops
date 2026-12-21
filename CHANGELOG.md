@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.159.0  
-**Last updated:** 2026-12-21T09:35:21Z  
+**Current version:** 4.160.0  
+**Last updated:** 2026-12-21T10:10:21Z  
+
+---
+
+## [4.160.0] - 2026-12-21
+
+**PR:** #1699  
+
+**New features**
+- Deploy questions are asked per project type
+- Web deploy port is now asked in setup
 
 ---
 

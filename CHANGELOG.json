@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-21T09:35:21Z",
-    "currentVersion": "4.159.0",
+    "lastUpdated": "2026-12-21T10:10:21Z",
+    "currentVersion": "4.160.0",
     "projectType": "basic",
-    "totalReleases": 506,
+    "totalReleases": 507,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.160.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-21",
+      "pr_number": 1699,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Deploy questions are asked per project type\n  * Web deploy port is now asked in setup",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Deploy questions are asked per project type",
+            "Web deploy port is now asked in setup"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.159.0",
       "project_type": "basic",
