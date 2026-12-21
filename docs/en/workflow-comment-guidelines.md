@@ -411,10 +411,10 @@ Group related environment variables under an icon:
 
 ### project-types/react/ (includes Next.js; the next type was absorbed in v4.1.0)
 
-| File | Type | Status |
-|------|------|------|
-| PROJECT-REACT-CI | C | ✅ |
-| PROJECT-REACT-CICD | D | ✅ |
+| File | Location | Type | Status |
+|------|------|------|------|
+| PROJECT-REACT-CI | directly under the type folder | C | ✅ |
+| PROJECT-REACT-CICD | server-deploy/ | D | ✅ |
 
 ### project-types/node/
 

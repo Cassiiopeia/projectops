@@ -78,7 +78,7 @@ npx projectops --deploy docker-ssh --publish nexus,npm
 
 | Choice | Workflows included | Source location |
 |------|-------------------|----------|
-| `--deploy docker-ssh` | The server deployment set of each type (Spring: SIMPLE/NONSTOP-TRAEFIK/NONSTOP-NGINX/PR-PREVIEW, Python: SIMPLE-CICD/PR-PREVIEW) | `project-types/<type>/server-deploy/` |
+| `--deploy docker-ssh` | The server deployment set of each type (Spring: SIMPLE/NONSTOP-TRAEFIK/NONSTOP-NGINX/PR-PREVIEW, Python: SIMPLE-CICD/PR-PREVIEW, React: CICD) | `project-types/<type>/server-deploy/` |
 | `--deploy vercel` | `PROJECT-COMMON-VERCEL-DEPLOY` (needs the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID secrets) | `project-types/common/deploy/vercel/` |
 | `--deploy none` | Server deployment workflows are left out | - |
 | `--publish nexus` | `PROJECT-SPRING-NEXUS-CI` / `-NEXUS-PUBLISH` | `project-types/spring/publish/nexus/` |

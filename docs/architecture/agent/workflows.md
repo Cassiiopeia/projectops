@@ -275,7 +275,7 @@ The deploy/publish axes **may not apply at all, depending on the type.** The `ax
 >
 > Server deploy workflows (SIMPLE/NONSTOP-*/PR-PREVIEW) are grouped in `server-deploy/` and **included only when `deploy=docker-ssh`** (the whole folder is excluded for `vercel`/`none`). Publish workflows live in `<type>/publish/<target>/`, and copying is decided by **the set of selected publish targets** (the type is only the file location, not a gate).
 >
-> **Extension rule (agent must read)**: put a new "server deploy" workflow file only into **that type's `<type>/server-deploy/`** (excluded automatically when deploy≠docker-ssh). Currently two types have `server-deploy/`: `spring` and `python`. **Never put it directly under the type folder, because then it is copied even with `--deploy none`** (python really fell into this trap and was corrected in #521). Put a new publish target in `<type>/publish/<target>/` and add the value to the wizard's question list. Type-independent deploy targets (Vercel, etc.) go in `common/deploy/<target>/`.
+> **Extension rule (agent must read)**: put a new "server deploy" workflow file only into **that type's `<type>/server-deploy/`** (excluded automatically when deploy≠docker-ssh). Currently three types have `server-deploy/`: `spring`, `python` and `react`. **Never put it directly under the type folder, because then it is copied even with `--deploy none`** (python really fell into this trap and was corrected in #521). Put a new publish target in `<type>/publish/<target>/` and add the value to the wizard's question list. Type-independent deploy targets (Vercel, etc.) go in `common/deploy/<target>/`.
 >
 > **⚠️ When renaming/deleting a workflow (agent must read, #470)**: you must add the old name to `src/core/migrations/registry.js` — it is the only path by which a wizard update automatically neutralizes (.bak) the old file in existing integrated repos (all legacy migrations are managed in this single registry). Choose the tier by real harm: `safe` (pure rename — real harm from duplicate runs when both exist) / `confirm` (may be a deploy pipeline — notice only, no automatic action). Putting a name from the current deploy set into the registry neutralizes a live workflow, so before adding, check that the current templates have no file with the same name. If the old file may hold user custom settings, give the registry entry a `settingsExtractor` so they are migrated to version.yml automatically right before neutralizing (`rules/settings-extractors.js`; the #478 issue helper is the model example).
 > Note: **orphan workflows left behind by deselecting a type** are detected dynamically by `src/core/orphan-workflows.js`, not the registry (#487) — the registry is for renames and retirements only, and orphan cleanup compares against the template inventory (exact file-name match). Interactive mode neutralizes to .bak after confirmation; non-interactive mode only prints a notice.
@@ -308,10 +308,12 @@ The deploy/publish axes **may not apply at all, depending on the type.** The `ax
 > Uses the same SSH+Docker engine as Spring. The two deploy workflows live in `server-deploy/`, so they are included only when `deploy=docker-ssh` (moved from the type root to `server-deploy/` in #521; before that, a bug copied them even with `--deploy none`).
 
 #### React (including Next.js)
-| File | Purpose |
-|--------|------|
-| `PROJECT-REACT-CI` | Build check (includes .next/cache caching) |
-| `PROJECT-REACT-CICD` | Docker build and deploy (includes the Next.js SSR option) |
+| File | Purpose | Location |
+|--------|------|------|
+| `PROJECT-REACT-CI` | Build check (includes .next/cache caching) | Base |
+| `PROJECT-REACT-CICD` | Docker build and deploy (includes the Next.js SSR option) | react/server-deploy/ |
+
+> `PROJECT-REACT-CICD` is included only when `deploy=docker-ssh`. The wizard asks its `DEPLOY_PORT` per type like the server types; the optional `PROJECT_DEPLOY_PORT` secret wins over the wizard value, so installs that already use the secret keep their port. An install made before the move with `deploy=vercel` or `none` keeps the file but no longer receives updates.
 
 > The `next` type was absorbed into `react` in v4.1.0 (PROJECT-NEXT-* workflows deleted).
 

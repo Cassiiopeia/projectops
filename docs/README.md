@@ -35,7 +35,7 @@
 
 | 문서 | 내용 |
 |------|------|
-| [SSH + Docker 배포 가이드](SSH-DOCKER-DEPLOYMENT-GUIDE.md) | Spring·Python 서버 배포, 무중단 배포(Traefik/Nginx), Flutter APK SMB 업로드 |
+| [SSH + Docker 배포 가이드](SSH-DOCKER-DEPLOYMENT-GUIDE.md) | Spring·Python·React 서버 배포, 무중단 배포(Traefik/Nginx), Flutter APK SMB 업로드 |
 | [PR Preview](PR-PREVIEW.md) | 댓글 한 줄로 임시 서버 배포·정리 |
 | [React Native Expo CI/CD](REACT-NATIVE-EXPO-CICD.md) | EAS 없이 GitHub Actions만으로 하는 Expo CI·테스트 빌드·스토어 배포, 워크플로우·시크릿 안내 |
 

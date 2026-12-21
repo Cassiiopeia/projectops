@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { stdin, stderr } from "node:process";
 import { PATHS } from "../core/paths.js";
 import { exists, listYamlFiles } from "../core/fsutil.js";
-import { parseWizardLine, resolveToken, resolveGlobalTokens } from "../core/wizard-env.js";
+import { parseWizardLine, resolveToken, resolveGlobalTokens, typedKey } from "../core/wizard-env.js";
 import { loadWizardPrompts, wfField, workflowDisplayName } from "../core/wizard-labels.js";
 import * as engine from "./readline-engine.js";
 import { t } from "../i18n/index.js";
@@ -35,7 +35,8 @@ export function scopeString(usages = []) {
 //   publishTargets - publish axis: scan publish/<target>/ of the selected targets
 //   prompts        - wizard-labels parsed object (for workflow display names; null falls back to stripping the extension)
 // Returns { keys:[], defaults:Map<key,default>, typeDefaults:Map<"type|key",default>,
-//        usages:Map<key,[{type,workflowName}]> }
+//        usages:Map<key,[{type,workflowName}]>, fields:[{type,key}] }
+// fields: one entry per (type, KEY) in type order — the unit the wizard asks (every type answers its own deploy questions).
 export function collectAsks(tempDir, types = [], opts = {}) {
   const { resolvers = {}, deployTarget = "docker-ssh", publishTargets = [], prompts = null, repoName = "" } = opts;
   const baseDir = join(tempDir, PATHS.workflowsDir, PATHS.projectTypesDir);
@@ -43,6 +44,7 @@ export function collectAsks(tempDir, types = [], opts = {}) {
   const defaults = new Map();
   const typeDefaults = new Map();
   const usages = new Map();
+  const fields = [];
 
   for (const type of types) {
     const typeDir = join(baseDir, type);
@@ -69,7 +71,8 @@ export function collectAsks(tempDir, types = [], opts = {}) {
             p.arg.startsWith("@") ? resolveToken(p.arg.slice(1), type, resolvers) : p.arg,
             repoName,
           );
-          typeDefaults.set(`${type}|${p.key}`, typeDefault);
+          if (!typeDefaults.has(typedKey(type, p.key))) fields.push({ type, key: p.key });
+          typeDefaults.set(typedKey(type, p.key), typeDefault);
           if (!defaults.has(p.key)) { keys.push(p.key); defaults.set(p.key, typeDefault); }
           const list = usages.get(p.key) || [];
           list.push({ type, workflowName });
@@ -78,15 +81,20 @@ export function collectAsks(tempDir, types = [], opts = {}) {
       }
     }
   }
-  return { keys, defaults, typeDefaults, usages };
+  return { keys, defaults, typeDefaults, usages, fields };
 }
 
-// The type where the KEY first appeared (for type override priority in label lookup)
-function firstTypeFor(usages, key) {
-  return usages.get(key)?.[0]?.type ?? "";
+// Workflows of this field's type that use the KEY (the card scope shows the type and its workflow names).
+function fieldUsages(asks, { type, key }) {
+  return (asks.usages.get(key) || []).filter((u) => u.type === type);
 }
 
-// Print one KEY as a 'label · usages · description · example · default' card.
+// Card info for one (type, KEY) field: that type's own default and the workflows of that type.
+function fieldInfo(asks, field) {
+  return { default: asks.typeDefaults.get(typedKey(field.type, field.key)) ?? "", usages: fieldUsages(asks, field) };
+}
+
+// Print one field as a 'label · usages · description · example · default' card.
 // info: { default, usages } — with idx/tot, shows "(i/t)" progress. log is injectable (silenced in tests).
 export function printFieldCard(prompts, key, info, idx = null, tot = null, log = defaultLog) {
   const ty = info.usages?.[0]?.type ?? "";
@@ -104,30 +112,31 @@ export function printFieldCard(prompts, key, info, idx = null, tot = null, log =
   log("");
 }
 
-// Ask for the given KEYs one by one and record them in values.
-// Empty input (Enter)/ESC → keep the KEY's shared default.
-async function promptEach(io, prompts, asks, todoKeys, values, log) {
-  const tot = todoKeys.length;
+// Ask for the given (type, KEY) fields one by one and record each answer under the type's own key.
+// Empty input (Enter)/ESC → keep that type's default.
+async function promptEach(io, prompts, asks, todoFields, values, log) {
+  const tot = todoFields.length;
   if (tot === 0) return;
   log("");
   log(t("envPlan.enterValues"));
   log("");
   let i = 0;
-  for (const key of todoKeys) {
+  for (const field of todoFields) {
     i++;
-    const def = asks.defaults.get(key) ?? "";
-    printFieldCard(prompts, key, { default: def, usages: asks.usages.get(key) || [] }, i, tot, log);
+    const info = fieldInfo(asks, field);
+    const def = info.default;
+    printFieldCard(prompts, field.key, info, i, tot, log);
     let input = await io.text({ message: t("envPlan.valuePrompt", { def }), defaultValue: def });
     if (input === CANCEL || input == null || input === "") input = def;
-    values.set(key, input);
-    const label = wfField(prompts, firstTypeFor(asks.usages, key), key, "label");
+    values.set(typedKey(field.type, field.key), input);
+    const label = wfField(prompts, field.type, field.key, "label");
     log(`         → ${label} = ${input}`);
     log("");
   }
 }
 
 // Deploy env setup plan.
-// Returns { values: Map<key,value>, useDefaults: boolean }
+// Returns { values: Map<key|"type|key", value>, useDefaults: boolean }
 //  - useDefaults=true  → the caller passes it as is to substituteEnv for the per-type default path
 //  - useDefaults=false → only keys in values are substituted with confirmed user values; the rest use defaults
 //    (⚠️ substituteEnv reads values only when useDefaults=false, so always pass this flag along)
@@ -162,9 +171,9 @@ export async function promptEnvPlan({
   log(t("envPlan.intro1"));
   log(t("envPlan.intro2"));
   log("");
-  const tot = asks.keys.length;
-  asks.keys.forEach((key, i) => {
-    printFieldCard(prompts, key, { default: defaults.get(key), usages: asks.usages.get(key) || [] }, i + 1, tot, log);
+  const tot = asks.fields.length;
+  asks.fields.forEach((field, i) => {
+    printFieldCard(prompts, field.key, fieldInfo(asks, field), i + 1, tot, log);
   });
   log("   ─────────────────────────────────────────────");
 
@@ -181,19 +190,23 @@ export async function promptEnvPlan({
     return { values: new Map(defaults), useDefaults: true };
   }
 
-  // Only keys the user confirmed go into values — substituteEnv (useDefaults:false)
-  // fills keys missing from values with per-type defaults (input overrides defaults).
+  // Only fields the user confirmed go into values, under "type|key" — substituteEnv (useDefaults:false)
+  // fills fields missing from values with per-type defaults (input overrides defaults).
   const values = new Map();
   if (choice === "each") {
-    await promptEach(ui, prompts, asks, asks.keys, values, log);
+    await promptEach(ui, prompts, asks, asks.fields, values, log);
     return { values, useDefaults: false };
   }
 
   // some: multi-select only the items to change → input only those
-  const options = asks.keys.map((key) => ({
-    value: key,
-    label: `${wfField(prompts, firstTypeFor(asks.usages, key), key, "label")}  ${t("envPlan.defaultTag", { value: defaults.get(key) })}`,
-  }));
+  // With one type the scope tag only repeats what the card header says, so it is shown for several types only.
+  const severalTypes = new Set(asks.fields.map((field) => field.type)).size > 1;
+  const options = asks.fields.map((field) => {
+    const info = fieldInfo(asks, field);
+    const label = wfField(prompts, field.type, field.key, "label");
+    const scope = severalTypes ? `  [${scopeString(info.usages)}]` : "";
+    return { value: typedKey(field.type, field.key), label: `${label}${scope}  ${t("envPlan.defaultTag", { value: info.default })}` };
+  });
   const selected = await ui.multiselect({
     message: t("envPlan.pickPrompt"),
     options,
@@ -203,8 +216,8 @@ export async function promptEnvPlan({
   if (selected === CANCEL || !Array.isArray(selected) || selected.length === 0) {
     return { values: new Map(defaults), useDefaults: true };
   }
-  // Keep the collected key order + accept only collected ask KEYs
-  const todo = asks.keys.filter((k) => selected.includes(k));
+  // Keep the collected field order + accept only collected ask fields
+  const todo = asks.fields.filter((field) => selected.includes(typedKey(field.type, field.key)));
   await promptEach(ui, prompts, asks, todo, values, log);
   return { values, useDefaults: false };
 }

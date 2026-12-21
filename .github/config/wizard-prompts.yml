@@ -41,6 +41,13 @@ DEPLOY_PORT:
   label_ko: "외부 노출 포트"
   help_ko: "호스트(서버)에서 컨테이너로 연결할 포트입니다. 다른 서비스와 겹치지 않게 정하세요."
 
+react.DEPLOY_PORT:
+  label: "Exposed port (web)"
+  help: "Port on the host (server) that forwards to the web container. It must differ from the ports of your other services on the same server."
+  example: "3000"
+  label_ko: "외부 노출 포트 (웹)"
+  help_ko: "호스트(서버)에서 웹 컨테이너로 연결할 포트입니다. 같은 서버의 다른 서비스 포트와 겹치지 않게 정하세요."
+
 VOLUME_HOST_PATH:
   label: "Host (NAS) volume path"
   help: "Real directory on the server where data is stored permanently."

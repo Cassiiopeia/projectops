@@ -78,7 +78,7 @@ npx projectops --deploy docker-ssh --publish nexus,npm
 
 | 선택 | 포함되는 워크플로우 | 원본 위치 |
 |------|-------------------|----------|
-| `--deploy docker-ssh` | 각 타입의 서버 배포 세트 (Spring: SIMPLE/NONSTOP-TRAEFIK/NONSTOP-NGINX/PR-PREVIEW, Python: SIMPLE-CICD/PR-PREVIEW) | `project-types/<type>/server-deploy/` |
+| `--deploy docker-ssh` | 각 타입의 서버 배포 세트 (Spring: SIMPLE/NONSTOP-TRAEFIK/NONSTOP-NGINX/PR-PREVIEW, Python: SIMPLE-CICD/PR-PREVIEW, React: CICD) | `project-types/<type>/server-deploy/` |
 | `--deploy vercel` | `PROJECT-COMMON-VERCEL-DEPLOY` (VERCEL_TOKEN·VERCEL_ORG_ID·VERCEL_PROJECT_ID secret 필요) | `project-types/common/deploy/vercel/` |
 | `--deploy none` | 서버 배포 워크플로우 제외 | - |
 | `--publish nexus` | `PROJECT-SPRING-NEXUS-CI` / `-NEXUS-PUBLISH` | `project-types/spring/publish/nexus/` |

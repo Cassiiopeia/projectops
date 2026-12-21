@@ -136,7 +136,7 @@ projectops/
 │   │       ├── flutter/         # Flutter only (store deploy workflows at the root)
 │   │       ├── spring/          # Spring only (server-deploy/ + publish/{nexus,github-packages}/)
 │   │       ├── python/          # Python only (CI at the root + server-deploy/)
-│   │       ├── react/           # Shared by React/Next.js (the next type was absorbed in v4.1.0)
+│   │       ├── react/           # Shared by React/Next.js (CI at the root + server-deploy/; the next type was absorbed in v4.1.0)
 │   │       └── node/            # Node only (publish/npm/)
 │   ├── scripts/
 │   │   ├── version_manager.sh    # + version_manager.py (holds the logic, #448)

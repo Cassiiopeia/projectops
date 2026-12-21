@@ -21,7 +21,7 @@ import { createRunTrace, MIGRATION_DIR, yieldToSignals } from "../core/run-trace
 import { appendGuideEntry } from "../core/migration-guide.js";
 import { promptEnvPlan } from "../ui/env-plan.js";
 import { listWorkflowConflicts } from "../core/copy/workflows.js";
-import { extractEnvValues } from "../core/wizard-env.js";
+import { extractEnvValues, typedKey } from "../core/wizard-env.js";
 import { createContext, VALID_TYPES } from "../context.js";
 import { runFull } from "./full.js";
 import { runVersion } from "./version.js";
@@ -89,10 +89,11 @@ async function decideUpdateConflictsInBulk({ liteCtx, tempDir, cwd, io, trace })
   for (const { filename } of conflicts) decisions.set(filename, decision);
   if (decision !== "backup") return { decisions, carriedEnvValues: null };
   const carried = new Map();
-  for (const { filename } of conflicts) {
+  for (const { filename, type } of conflicts) {
     const p = join(cwd, PATHS.workflowsDir, filename);
     if (!existsSync(p)) continue;
-    for (const [k, v] of extractEnvValues(readFileSync(p, "utf8"))) carried.set(k, v);
+    // Keyed by the file's own type so a Spring value never lands in a React file
+    for (const [k, v] of extractEnvValues(readFileSync(p, "utf8"))) carried.set(typedKey(type, k), v);
   }
   return { decisions, carriedEnvValues: carried.size ? carried : null };
 }

@@ -53,6 +53,12 @@ export function isPlaceholderDefault(value) {
   return /(^|\.)example\.(com|org|net)$/i.test(String(value || "").trim());
 }
 
+// Key of a per-type entry in the env values Map. A type's own entry wins over the shared KEY entry, so the same
+// KEY can hold a different answer per project type (each type's workflow gets its own deploy port, for example).
+export function typedKey(type, key) {
+  return `${type}|${key}`;
+}
+
 // resolver — value computation is delegated to injected resolvers (keeps it pure).
 // resolvers: { repo, "spring-app-yml-dir"(type), "spring-app-yml-path"(type), "flutter-root", "expo-root" }
 export function resolveToken(name, type, resolvers = {}) {
@@ -71,7 +77,7 @@ export function resolveGlobalTokens(s, repoName = "") {
 // content: original workflow text. Returns: substituted text.
 // opts:
 //   type          - project type (for resolvers and value lookup)
-//   values        - Map<key,value>: user choices for ask keys (default = arg or resolver when missing)
+//   values        - Map<key|"type|key", value>: user choices for ask keys, a type's own entry first (default = arg or resolver when missing)
 //   useDefaults   - when true, ask keys also use defaults (WF_USE_DEFAULTS=true, the premise of the unchanged comparison)
 //   resolvers     - for resolveToken
 //   repoName      - value for __PROJECT_NAME__/__APP_ARTIFACT_NAME__
@@ -93,7 +99,7 @@ export function substituteEnv(content, opts = {}) {
       val = resolveToken(p.arg, type, resolvers);
     } else { // ask
       let def = p.arg.startsWith("@") ? resolveToken(p.arg.slice(1), type, resolvers) : p.arg;
-      const chosen = values.get(p.key);
+      const chosen = values.get(typedKey(type, p.key)) ?? values.get(p.key);
       if (chosen != null && chosen !== "" && !useDefaults) val = chosen;
       else if (isPlaceholderDefault(def)) continue; // Sample values are not written — token and marker stay
       else val = def;
