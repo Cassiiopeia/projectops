@@ -28,16 +28,19 @@ projectops은 "SSH 접속 → Docker 이미지 pull → 컨테이너 교체" 패
 
 ## 멀티 프로젝트 타입 배포 시
 
-단일 레포에 여러 타입(예: Spring 백엔드 + Python AI)이 공존해 여러 CICD 워크플로우가 함께 설치된 경우, 같은 서버에 배포하므로 리소스 충돌을 막기 위해 각 워크플로우의 env를 **서로 다른 값**으로 설정해야 합니다.
+단일 레포에 여러 타입(예: Spring 백엔드 + Python AI + React 웹)이 공존해 여러 CICD 워크플로우가 함께 설치된 경우, 같은 서버에 배포하므로 리소스 충돌을 막기 위해 각 워크플로우의 값을 **서로 다르게** 설정해야 합니다.
 
-- 각 워크플로우의 `PROJECT_NAME`, `CONTAINER_NAME`, `DEPLOY_PORT`(또는 `PROJECT_DEPLOY_PORT`)를 타입별로 분리합니다.
+- 설정 마법사는 배포 질문을 **설치된 타입마다** 각각 묻고, 타입별 기본값(Spring `8080`, Python `8000`, React `3000`)을 보여줍니다. Enter로 기본값을 유지하거나 해당 타입에만 다른 값을 입력할 수 있습니다.
+- 각 워크플로우의 `PROJECT_NAME`, `CONTAINER_NAME`, `DEPLOY_PORT`를 타입별로 분리합니다.
+- React 배포 워크플로우도 `DEPLOY_PORT`를 묻습니다. 선택 Secret `PROJECT_DEPLOY_PORT`는 그대로 동작하며, 설정되어 있으면 **마법사 값보다 우선**하므로 이미 Secret을 쓰던 설치는 포트가 바뀌지 않습니다.
+- React 배포 워크플로우는 `--deploy docker-ssh`일 때만 설치됩니다. 예전에 `--deploy vercel`이나 `none`으로 이미 설치된 저장소는 파일이 그대로 남지만 더 이상 갱신되지 않습니다. Docker 배포가 필요 없으면 직접 삭제하세요.
 - 동일 서버에 같은 포트로 두 컨테이너를 배포할 수 없습니다 (`port is already allocated`).
-- 예: Spring 백엔드 `8096`, Python AI `8092` 등으로 포트를 분리한 뒤 사용합니다.
+- 예: Spring 백엔드 `8096`, Python AI `8092`, 웹 `3000` 등으로 포트를 분리한 뒤 사용합니다.
 
-| 항목 | Spring 백엔드 | Python AI |
-|------|--------------|-----------|
-| `PROJECT_NAME` | `myapp-back` | `myapp-ai` |
-| `DEPLOY_PORT` | `8096` | `8092` |
+| 항목 | Spring 백엔드 | Python AI | React 웹 |
+|------|--------------|-----------|----------|
+| `PROJECT_NAME` | `myapp-back` | `myapp-ai` | `myapp-web` |
+| `DEPLOY_PORT` | `8096` | `8092` | `3000` |
 
 > CI 워크플로우(`*-CI.yaml`)는 멀티타입에서 develop 푸시 한 번에 모두 발화합니다. 필요 없는 타입의 CI는 트리거를 주석 처리하거나 파일을 삭제하세요. 타입·경로 설정은 [NPX 마법사 가이드](NPX-WIZARD.md)를 참고하세요.
 

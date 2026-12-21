@@ -13,7 +13,15 @@
 # SERVER_HOST: deploy server address
 # SERVER_USER: SSH user name
 # SERVER_PASSWORD: SSH password
-# PROJECT_DEPLOY_PORT (optional): deploy port (default: 3000)
+# PROJECT_DEPLOY_PORT (optional): deploy port, overrides DEPLOY_PORT below when set
+# ===================================================================
+#
+# ===================================================================
+# Deploy port
+# ===================================================================
+# The setup wizard asks DEPLOY_PORT (env section, default: 3000) for this workflow.
+# The optional secret PROJECT_DEPLOY_PORT wins over it, so an install that already
+# uses the secret keeps its port. Each service on one server needs its own port.
 # ===================================================================
 
 name: PROJECT-REACT-CICD
@@ -32,6 +40,7 @@ permissions:
 
 env:
   PROJECT_NAME: "__PROJECT_NAME__"  # @wizard ask:@repo
+  DEPLOY_PORT: "__DEPLOY_PORT__"  # @wizard ask:3000
   DOCKER_IMAGE_PREFIX: "front-container"
   NODE_VERSION: "20.15.0"
   ENV_FILE_NAME: ".env"
@@ -242,14 +251,16 @@ jobs:
             # ============================================================
             # Defaults
             PORT=3000
+            PORT_SOURCE="default"
             CONTAINER_NAME="${PROJECT_NAME}-front"
 
             # Settings per branch
             if [ "$BRANCH" == "main" ]; then
               # 🚀 Deploy environment (main branch)
-              # Uses the PROJECT_DEPLOY_PORT value from GitHub Secrets
-              # Defaults to 3000 if unset
-              PORT=${{ secrets.PROJECT_DEPLOY_PORT || '3000' }}
+              # The PROJECT_DEPLOY_PORT secret wins, then the DEPLOY_PORT value from the env section,
+              # then 3000 if both are empty. PORT_SOURCE only names the source, never prints a value.
+              PORT=${{ secrets.PROJECT_DEPLOY_PORT || env.DEPLOY_PORT || '3000' }}
+              PORT_SOURCE="${{ secrets.PROJECT_DEPLOY_PORT && 'secret PROJECT_DEPLOY_PORT' || env.DEPLOY_PORT && 'env DEPLOY_PORT' || 'default' }}"
               CONTAINER_NAME="${PROJECT_NAME}-front-deploy"
               echo "🚀 Deploying to the deploy environment (branch: $BRANCH)"
 
@@ -266,7 +277,7 @@ jobs:
             echo "  - Branch: $BRANCH"
             echo "  - Project: $PROJECT_NAME"
             echo "  - Container name: $CONTAINER_NAME"
-            echo "  - Port: $PORT"
+            echo "  - Port: $PORT ($PORT_SOURCE)"
             echo "  - Docker image: ${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}-${{ env.DOCKER_IMAGE_PREFIX }}:${BRANCH}"
 
             # ============================================================
@@ -369,11 +380,12 @@ jobs:
 # Current setting: deploy automatically on a push to main
 #
 # Port per branch:
-# - main: 3000 (changeable with the PROJECT_DEPLOY_PORT secret)
+# - main: the DEPLOY_PORT answer from the setup wizard (default: 3000);
+#   the PROJECT_DEPLOY_PORT secret overrides it when set
 #
 # Required Secrets:
 # - REACT_ENV_FILE, DOCKERHUB_*, SERVER_* (required)
-# - PROJECT_DEPLOY_PORT (optional, default: 3000)
+# - PROJECT_DEPLOY_PORT (optional, overrides DEPLOY_PORT)
 #
 # ===================================================================
 

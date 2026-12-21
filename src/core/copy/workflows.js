@@ -146,7 +146,7 @@ function classify(srcDir, workflowsDir, envOpts, baseline = null) {
 
 // copy_workflows main body (sync — existing callers unchanged).
 // context: { types:[], paths:Map, deployTarget, publishTargets:[], includeSecretBackup, aiPrSummary, force, repoName, resolvers,
-//            envValues?:Map<key,value>, envUseDefaults?:boolean }  ← injection point for the env plan (promptEnvPlan) result
+//            envValues?:Map<key|"type|key",value>, envUseDefaults?:boolean }  ← injection point for the env plan (promptEnvPlan) result
 //   deployTarget (pick one): 'docker-ssh' (default) | 'vercel' | 'none' — server-deploy only with docker-ssh,
 //   common/deploy/<target>/ copied for that target. publishTargets (multiple): 'nexus'|'npm'|'github-packages'.
 // hooks: { decisions?: Map<filename, 'skip'|'backup'|'template'> } — conflict decisions for existing (changed) files.

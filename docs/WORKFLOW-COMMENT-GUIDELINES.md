@@ -409,10 +409,10 @@ name: PROJECT-iOS-TestFlight-Deploy
 
 ### project-types/react/ (Next.js 포함 — next 타입은 v4.1.0에서 흡수)
 
-| 파일 | 타입 | 상태 |
-|------|------|------|
-| PROJECT-REACT-CI | C | ✅ |
-| PROJECT-REACT-CICD | D | ✅ |
+| 파일 | 위치 | 타입 | 상태 |
+|------|------|------|------|
+| PROJECT-REACT-CI | 직하위 | C | ✅ |
+| PROJECT-REACT-CICD | server-deploy/ | D | ✅ |
 
 ### project-types/node/
 

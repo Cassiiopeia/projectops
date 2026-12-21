@@ -35,7 +35,7 @@ For an overview of the whole project, read the [root README](https://github.com/
 
 | Document | Contents |
 |------|------|
-| [SSH + Docker deployment guide](./ssh-docker-deployment-guide.md) | Spring and Python server deployment, zero-downtime deployment (Traefik/Nginx), Flutter APK SMB upload |
+| [SSH + Docker deployment guide](./ssh-docker-deployment-guide.md) | Spring, Python and React server deployment, zero-downtime deployment (Traefik/Nginx), Flutter APK SMB upload |
 | [PR Preview](./pr-preview.md) | Deploy and clean up a temporary server with a one-line comment |
 | [React Native Expo CI/CD](./react-native-expo-cicd.md) | Expo CI, test builds and store deploys on GitHub Actions only (no EAS), workflows and secrets |
 
