@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.167.2  
-**Last updated:** 2026-12-22T04:57:47Z  
+**Current version:** 4.167.3  
+**Last updated:** 2026-12-22T05:45:21Z  
+
+---
+
+## [4.167.3] - 2026-12-22
+
+**PR:** #1744  
+
+**Bug fixes**
+- pro-orchestra: an account name that usage-guard does not know is now printed together with the known names, and the next step points to fixing the account list instead of `assign test`. (#1735)
 
 ---
 

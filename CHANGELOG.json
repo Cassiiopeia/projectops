@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T04:57:47Z",
-    "currentVersion": "4.167.2",
+    "lastUpdated": "2026-12-22T05:45:21Z",
+    "currentVersion": "4.167.3",
     "projectType": "basic",
-    "totalReleases": 518,
+    "totalReleases": 519,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.167.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1744,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * pro-orchestra: an account name that usage-guard does not know is now printed together with the known names, and the next step points to fixing the account list instead of `assign test`. (#1735)",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "pro-orchestra: an account name that usage-guard does not know is now printed together with the known names, and the next step points to fixing the account list instead of `assign test`. (#1735)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.167.2",
       "project_type": "basic",
