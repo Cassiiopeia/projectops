@@ -401,7 +401,8 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     place = f"on {choice.profile} with {choice.model}" if choice.profile else f"with {choice.model} on the lead's account"
     route_reason = f"{decision.reason}; {runtime.name} {place} ({choice.reason})"
     recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy(),
-                                          placed={"worker_profile": choice.profile, "worker_model": choice.model},
+                                          placed={"worker_profile": choice.profile, "worker_model": choice.model,
+                                                  "worker_effort": choice.effort or context.effective.get("workers.effort")},
                                           allow_overlap=allow_overlap)
     if isinstance(recorded, Refusal):
         return refusal_answer(context, recorded)
