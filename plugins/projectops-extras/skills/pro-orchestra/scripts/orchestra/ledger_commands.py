@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import (accounts, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review,
+from . import (accounts, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
                roster, runtimes, seat, verify_proof, watcher)
 from .leases import lease_end_text
 from .refusal import Refusal
@@ -90,6 +90,9 @@ def cmd_claim(args) -> dict:
     """Worker takes a task (one winner when several claim at once); files and dependencies are checked"""
     def execute(context: RunContext) -> dict:
         profile, model, correction = _real_account(context, args)
+        mismatch = _dispatched_elsewhere(context, args, profile)
+        if mismatch:
+            return refusal_answer(context, mismatch)
         refusal = accounts.refusal(context.effective, profile)
         if refusal:
             return refusal_answer(context, refusal)
@@ -125,6 +128,21 @@ def _real_account(context: RunContext, args) -> tuple:
     model = args.model if not args.model or ":" not in args.model or args.model.startswith(f"{provider}:") else None
     note = context.texts.text("ledger.account_corrected", real=real, said=args.profile or "-") if args.profile else None
     return real, model, note
+
+
+def _dispatched_elsewhere(context: RunContext, args, real_profile):
+    """A dispatched worker that came up on another account than the one it was started for stops here
+    A watcher successor comes up for its own provider: not counted for the cap, that provider is not picked again
+    """
+    started = start_records.started(args.agent_id)
+    if started and real_profile and real_profile != started["alias"]:
+        start_records.forget_wrong(args.agent_id, real_profile)
+    task = next((item for item in ledger.list_tasks(context.run) if item["id"] == args.task_id), None)
+    expected = started["alias"] if started else (task or {}).get("worker_profile")
+    is_dispatched = bool(started) or (bool((task or {}).get("dispatched_at")) and expected == args.profile)
+    if not is_dispatched or not real_profile or real_profile == expected:
+        return None
+    return Refusal("wrong_account", {"task_id": args.task_id, "expected": expected, "real": real_profile})
 
 
 def _caller_agent_id(args, context: RunContext):

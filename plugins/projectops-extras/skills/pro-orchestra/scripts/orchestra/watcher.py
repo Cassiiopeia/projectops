@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import (accounts, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, succession, usage,
+from . import (accounts, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
                runtimes, seat, stops, store, successor, successor_claim, early_handover, handoff_points)
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import HOME_FOLDER_NAME, projectops_home
@@ -29,7 +29,6 @@ ON_LIMIT_TELL = "tell"
 ON_LIMIT_SUCCESSOR = "successor"
 # Sessions the watcher may start by itself in a day; after that it only tells
 STARTS_PER_DAY = 4
-DAY_SECONDS = 24 * 3600
 NOTIFY_TIMEOUT_SECONDS = 10
 
 
@@ -164,12 +163,16 @@ def tick(run: Path) -> list:
     lead = roster.agent_by_id(run, holder["agent_id"]) if holder else None
     on_limit = effective.get("lead.on_limit")
 
+    stopped: list = []
+    is_lead_stopped = False
+
     def at_limit(agent, who, verdict, task=None):
-        return _at_limit(run, agent, who, verdict, on_limit, effective, root, task)
+        return _at_limit(run, agent, who, verdict, on_limit, effective, root, task, stopped)
 
     if lead is not None:
         verdict = limit_signals.check(run, lead, root, read)
         if verdict.state == "limited":
+            is_lead_stopped = True
             done += at_limit(lead, LEAD_ROLE_NAME, verdict)
         elif verdict.state == "unproven":
             done += _say_unproven(run, lead, LEAD_ROLE_NAME, verdict)
@@ -190,6 +193,7 @@ def tick(run: Path) -> list:
             done += at_limit(worker, task["id"], verdict, task)
         elif verdict.state == "unproven":
             done += _say_unproven(run, worker, task["id"], verdict)
+    done += _say_stopped_workers(run, stopped, is_lead_stopped)
     done += say_all_over_limit(run)
     return done + _wake_after_reset(run, read)
 
@@ -231,7 +235,6 @@ def _hand_over(run: Path, lead, read: dict, on_limit: str, effective, root) -> l
         # No mark per window: it is tried again at the next look
         return _say_once(run, f"early_failed:{_event_of(window)}",
                          f"usage handover: {lead.profile} five_hour at {window['percent']:g}%, no successor yet: {problem}.")
-    _count_start()
     text = (f"usage handover: {lead.profile} five_hour at {window['percent']:g}%. A successor was started on {alias} "
             f"(agent {agent_id}). Start no other; stop leading once it runs lead take.")
     notify(f"projectops run {run.name}: the lead passes to {alias}.")
@@ -239,16 +242,7 @@ def _hand_over(run: Path, lead, read: dict, on_limit: str, effective, root) -> l
 
 
 def _is_capped() -> bool:
-    return len(_recent_starts()) >= STARTS_PER_DAY
-
-
-def _recent_starts() -> list:
-    now = time.time()
-    return [at for at in store.read_json(process_path(), {}).get("starts", []) if now - at < DAY_SECONDS]
-
-
-def _count_start() -> None:
-    _change_state(process_path(), lambda state: state.update(starts=[*_recent_starts(), time.time()]))
+    return start_records.count() >= STARTS_PER_DAY
 
 
 def _near_limit(run: Path, lead, read: dict, effective) -> list:
@@ -277,11 +271,10 @@ def _start_successor(run: Path, root, effective, agent, who: str, task) -> tuple
     if agent_id is None:
         # Without room or an app, waiting for the reset is what is left
         return f"No successor: {problem}.", ON_LIMIT_WAIT
-    _count_start()
     return f"A successor was started on {alias} (agent {agent_id}).", None
 
 
-def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, root, task) -> list:
+def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, root, task, stopped: list = None) -> list:
     """Once per agent and window: tell, then start a successor or remember to wake it after the reset, as on_limit says"""
     key = f"limit:{who}:{_event_of(verdict.window)}"
     if key in store.read_json(state_path(run), {}).get("said", []):
@@ -309,9 +302,38 @@ def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, roo
     if on_limit == ON_LIMIT_WAIT:
         _change_state(state_path(run), lambda state: state.setdefault("waiting", []).append(
             {"who": who, "agent_id": agent.agent_id, "profile": agent.profile, "window": verdict.window["name"]}))
+    if who != LEAD_ROLE_NAME and stopped is not None:
+        stopped.append({"key": key, "task_id": who, "profile": agent.profile, "when": when, "proof": verdict.proof,
+                        "started": started_text, "on_limit": on_limit})
+        return []
     done = _say_once(run, key, text, is_lead_stopped=who == LEAD_ROLE_NAME)
     if who == LEAD_ROLE_NAME:
         notify(f"projectops run {run.name}: the lead hit its usage limit. {plan}")
+    return done
+
+
+def _say_stopped_workers(run: Path, stopped: list, is_lead_stopped: bool) -> list:
+    """One message per account and reset for all workers stopped at this look"""
+    groups: dict = {}
+    for entry in stopped:
+        groups.setdefault((entry["profile"], entry["when"]), []).append(entry)
+    done: list = []
+    for (profile, when), entries in groups.items():
+        if len(entries) == 1:
+            key, task_ids = entries[0]["key"], entries[0]["task_id"]
+        else:
+            task_ids = ", ".join(entry["task_id"] for entry in entries)
+            key = f"limit:{profile}:{when}:{task_ids}"
+        # Marked per worker too, so the next look does not say it again
+        _change_state(state_path(run), lambda state: state.setdefault("said", []).extend(
+            entry["key"] for entry in entries if entry["key"] != key))
+        started = " ".join(f"{entry['task_id']}: {entry['started']}" for entry in entries if entry["started"])
+        next_step = {ON_LIMIT_WAIT: f"They are woken after the reset at {when}.",
+                     ON_LIMIT_TELL: f"Reset at {when}. Their save points stay; after the reset run reap, it names the dispatches."
+                     }.get(entries[0]["on_limit"], f"Reset at {when}.")
+        text = (f"usage limit: {profile} stopped {len(entries)} worker(s): {task_ids}. Proof {entries[0]['proof']}. "
+                f"{' '.join(part for part in (started, next_step) if part)}")
+        done += _say_once(run, key, text, is_lead_stopped=is_lead_stopped)
     return done
 
 
