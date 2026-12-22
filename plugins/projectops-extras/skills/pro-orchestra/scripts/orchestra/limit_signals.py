@@ -117,9 +117,9 @@ def check(run: Path, agent: roster.AgentRef, repo_root, read: dict) -> Verdict:
         return Verdict("working", window=window)
     if has_error:
         return Verdict("limited", "A", window)
-    if transcript is None and _is_stopped_running(agent) and not _has_live_job(run, agent):
+    if transcript is None and is_stopped_running(agent) and not _has_live_job(run, agent):
         return Verdict("unproven", window=window)
-    if _is_quiet(run, agent, transcript) and _is_stopped_running(agent) and not _has_live_job(run, agent):
+    if _is_quiet(run, agent, transcript) and is_stopped_running(agent) and not _has_live_job(run, agent):
         return Verdict("limited", "B", window)
     return Verdict("working", window=window)
 
@@ -129,7 +129,7 @@ def _is_quiet(run: Path, agent: roster.AgentRef, transcript: Optional[Path]) -> 
     return bool(transcript) and time.time() - transcript.stat().st_mtime >= QUIET_MINUTES * 60
 
 
-def _is_stopped_running(agent: roster.AgentRef) -> bool:
+def is_stopped_running(agent: roster.AgentRef) -> bool:
     runtime = runtimes.get(agent.runtime or "")
     return runtime is not None and runtime.is_running(agent.runtime_ref or agent.agent_id) is False
 
