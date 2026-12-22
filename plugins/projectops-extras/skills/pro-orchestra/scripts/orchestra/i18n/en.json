@@ -56,6 +56,8 @@
     "paused": "Dispatch is paused: {reasons}.",
     "gate": {
       "memory_low": "free memory is below what this kind needs",
+      "load_high": "the machine load per core is above machine.max_load_per_core",
+      "disk_low": "free disk space is below machine.min_free_disk_gb",
       "review_backlog": "reported tasks wait for the lead's review",
       "max_workers": "the worker cap is reached",
       "lead_handover": "the lead is saving its state or handing the run over"

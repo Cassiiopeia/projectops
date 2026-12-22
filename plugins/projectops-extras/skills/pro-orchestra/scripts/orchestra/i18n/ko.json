@@ -56,6 +56,8 @@
     "paused": "배정을 멈췄습니다: {reasons}.",
     "gate": {
       "memory_low": "남은 메모리가 이 종류에 필요한 양보다 적습니다",
+      "load_high": "이 컴퓨터의 코어당 부하가 machine.max_load_per_core 보다 높습니다",
+      "disk_low": "남은 디스크가 machine.min_free_disk_gb 보다 적습니다",
       "review_backlog": "보고된 작업이 리드의 검토를 기다립니다",
       "max_workers": "작업자 수 상한에 도달했습니다",
       "lead_handover": "리드가 상태를 저장하거나 실행을 넘기는 중입니다"
