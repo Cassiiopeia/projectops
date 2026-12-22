@@ -11,6 +11,7 @@ from typing import Optional
 
 from . import store
 from .device_lock_bridge import normalise_lock_name
+from . import proc
 from .leases import has_passed, lease_end_text, now_text
 from .projectops_paths import work_dir
 from .refusal import Refusal
@@ -38,10 +39,11 @@ class Holder:
 
 
 def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[str] = None,
-         dead_grant: Optional[int] = None, is_stopped=None, is_waiting: bool = False):
+         dead_grant: Optional[int] = None, is_stopped=None, is_waiting: bool = False, is_kept: bool = False):
     """Free, or already this agent's (renewed, same grant) > the record. Else lock_held, or lock_stale until the holder is checked
     dead_grant: the grant whose holder was checked and can never give it back (passes on, lease ended or not)
     is_waiting: a lock wait; it queues, and a free lock goes to the first waiter still looking (is_stopped skips waiters)
+    is_kept: an explicit take or wait; such a lock stays after a `lock run` under it ends
     A refused caller is recorded as waiting. Names are lowercased first (galaxy-R39M207PJ0T = galaxy-r39m207pj0t)
     """
     name = normalise_lock_name(name)
@@ -75,7 +77,10 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
                    "agent_id": holder.agent_id, "runtime": holder.runtime, "session_ids": list(holder.session_ids),
                    "since": record["since"] if is_own else now_text(), "lease_until": lease_end_text(minutes),
                    "grant": record["grant"] if is_own else data["last_grant"], "waiting": waiting,
-                   "minutes": minutes, "told": record.get("told", []) if is_own else []}
+                   "minutes": minutes, "told": record.get("told", []) if is_own else [],
+                   "is_kept": is_kept or (is_own and record.get("is_kept", True)),
+                   # Process of the `lock run` using it now: one command at a time, even for the same agent
+                   "runner": record.get("runner") if is_own else None}
         # A take or renewal by the holder is work: the new record carries no idle clock
         data["locks"][name] = granted
         store.write_json(_path(), data)
@@ -118,6 +123,39 @@ def claim_idle_look(name: str) -> Optional[dict]:
         record["looked_at"] = now
         store.write_json(_path(), data)
     return record
+
+
+def claim_runner(name: str, grant: int, pid: int) -> bool:
+    """This process runs its command under the grant; False while another living one does"""
+    name = normalise_lock_name(name)
+    with store.locked(_path()):
+        data = _read()
+        record = data["locks"].get(name)
+        if record is None or record["grant"] != grant:
+            return False
+        runner = record.get("runner")
+        if runner and runner != pid and proc.pid_alive(runner):
+            return False
+        record["runner"] = pid
+        store.write_json(_path(), data)
+    return True
+
+
+def end_run(name: str, run_id: str, agent_id: str, pid: int) -> bool:
+    """The command ended: the lock it was run under is freed unless taken explicitly; True when it stays held"""
+    name = normalise_lock_name(name)
+    with store.locked(_path()):
+        data = _read()
+        record = data["locks"].get(name)
+        if record is None or (record["run_id"], record["agent_id"]) != (run_id, agent_id) or record.get("runner") != pid:
+            return False
+        is_kept = record.get("is_kept", True)
+        if is_kept:
+            record["runner"] = None
+        else:
+            del data["locks"][name]
+        store.write_json(_path(), data)
+    return is_kept
 
 
 def renew_in_use(name: str, grant: int) -> None:
