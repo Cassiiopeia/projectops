@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.176.0  
-**Last updated:** 2026-12-22T12:46:37Z  
+**Current version:** 4.177.0  
+**Last updated:** 2026-12-22T12:51:20Z  
+
+---
+
+## [4.177.0] - 2026-12-22
+
+**PR:** #1832  
+
+**New features**
+- Orchestra: answers are shorter (compact English JSON), and `status` shows only open tasks unless `--all` is given.
 
 ---
 
