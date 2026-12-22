@@ -1,11 +1,14 @@
 """Umbrella status block: find, render and replace the marked table in a parent issue body. Pure functions (no network)
 
 Only the text between the two markers is ever rewritten; the rest of the parent body stays byte for byte.
+A marker counts when it stands alone on its line outside code, so quoting one in the text marks nothing.
 """
 from __future__ import annotations
 
 import re
 from collections import Counter
+
+from common.done_when import _visible_indices
 
 START_MARKER = "<!-- projectops:umbrella-status:start -->"
 END_MARKER = "<!-- projectops:umbrella-status:end -->"
@@ -29,11 +32,18 @@ _DECISION_MADE = re.compile(r"^\s*(?:[-*]\s+)?\**decision made\**\s*:", re.IGNOR
 
 def find_block(body: str) -> tuple[int, int] | None:
     """(start, end) offsets of the marked block, end past the end marker. None when the body has none"""
-    start = (body or "").find(START_MARKER)
-    if start < 0:
-        return None
-    end = body.find(END_MARKER, start)
-    return None if end < 0 else (start, end + len(END_MARKER))
+    lines = (body or "").split("\n")
+    visible = set(_visible_indices(lines))
+    start, offset = None, 0
+    for index, line in enumerate(lines):
+        if index in visible:
+            # The latest start wins: an orphan start marker never stretches the block over the text below it
+            if line.strip() == START_MARKER:
+                start = offset + line.index(START_MARKER)
+            elif line.strip() == END_MARKER and start is not None:
+                return start, offset + line.index(END_MARKER) + len(END_MARKER)
+        offset += len(line) + 1
+    return None
 
 
 def block_children(body: str) -> list[int]:
@@ -50,7 +60,8 @@ def block_children(body: str) -> list[int]:
 
 
 def _cell(text) -> str:
-    text = " ".join(str(text or "").split()).replace("|", "\\|")
+    # An opener in a title would otherwise comment out the end marker
+    text = " ".join(str(text or "").split()).replace("|", "\\|").replace("<!--", "&lt;!--")
     return text if len(text) <= _MAX_TITLE_LENGTH else text[:_MAX_TITLE_LENGTH - 3].rstrip() + "..."
 
 
@@ -80,7 +91,9 @@ def replace_block(body: str, block: str) -> str:
     if not body.strip():
         return f"{block}\n"
     separator = "\n" if body.endswith("\n") else "\n\n"
-    return f"{body}{separator}{block}\n"
+    appended = f"{body}{separator}{block}\n"
+    # A body ending inside an unclosed fence or comment would hide the block from the next run: put it first
+    return appended if find_block(appended) else f"{block}\n\n{body}"
 
 
 def state_text(state: str | None, state_reason: str | None) -> str:

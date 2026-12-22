@@ -88,7 +88,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py umbrella {owner} {repo} 
 - Children are **GitHub sub-issues** where the repo has them (`mode: sub_issues`). Where the sub-issues API answers 404,
   they are a **task list** inside the block instead (`mode: task_list`), which GitHub also counts as progress.
 - The table sits between `<!-- projectops:umbrella-status:start -->` and `<!-- projectops:umbrella-status:end -->` in the
-  parent body. Only that block is rewritten; text above and below it stays as it is. Do not edit inside it.
+  parent body. Only that block is rewritten; text above and below it stays as it is. Do not edit inside it. A marker counts only when it is alone on its line outside code.
 - Columns: child, title, state, owner (assignees, else an `Owner:` or `Agent:` line in the child body), proof (what
   `issue-proof` answers for the child: `proven`, or `N of M lines proven` with the other line states counted as it names
   them), blocker (the newest open `Decision needed:` or a `Blocker:` line; a later `Decision made:` clears it).
