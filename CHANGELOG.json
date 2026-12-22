@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T14:54:53Z",
-    "currentVersion": "4.181.0",
+    "lastUpdated": "2026-12-22T15:09:45Z",
+    "currentVersion": "4.181.1",
     "projectType": "basic",
-    "totalReleases": 551,
+    "totalReleases": 552,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.181.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1870,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Orchestra locks: a device, simulator or browser lock that is in use is no longer told it has run no build; using the device through pro-launch renews the lease.\n  * Messages about a held lock go to the session holding it only, not to the lead.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Orchestra locks: a device, simulator or browser lock that is in use is no longer told it has run no build; using the device through pro-launch renews the lease.",
+            "Messages about a held lock go to the session holding it only, not to the lead."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.181.0",
       "project_type": "basic",

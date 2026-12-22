@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.181.0  
-**Last updated:** 2026-12-22T14:54:53Z  
+**Current version:** 4.181.1  
+**Last updated:** 2026-12-22T15:09:45Z  
+
+---
+
+## [4.181.1] - 2026-12-22
+
+**PR:** #1870  
+
+**Bug fixes**
+- Orchestra locks: a device, simulator or browser lock that is in use is no longer told it has run no build; using the device through pro-launch renews the lease.
+- Messages about a held lock go to the session holding it only, not to the lead.
 
 ---
 
