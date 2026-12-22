@@ -27,7 +27,7 @@ Usage (workflow step):
   -> writes the applied values to $GITHUB_ENV. Env: INPUT_DEPLOY_MODE, INPUT_PROMOTE_TO_CLOSED_TESTING,
      INPUT_PROMOTE_TO_OPEN_TESTING, INPUT_STORE_RELEASE_MODE (manual run inputs, each wins over the file when it is a real choice)
   resolve reads only the repo file. A personal default in the projectops user config reaches a deploy only after
-  `adopt --apply` (or a `set --apply` in a repo with no store setting) records it in the repo file.
+  `adopt --apply` records it in the repo file (`set` writes only what it is asked to).
 
 Switchboard for people and agents (store_deploy_switchboard.py, same file name prefix, same folder):
   store_deploy_config.py show  [--platform ios] [--variable IOS_DEPLOY_MODE=store_submit] [--json]

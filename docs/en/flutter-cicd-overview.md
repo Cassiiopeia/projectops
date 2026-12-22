@@ -165,7 +165,7 @@ The projectops Flutter CI/CD system combines **wizard tools** with **GitHub Acti
 > Android in plain words: `set android track internal|closed|open` (testing tracks, production stays off), `set android production_rollout 10%`, `set android release_after_approval "by hand"`.
 >
 > **Personal default (set once):** `set --personal ...` keeps your store choices in the projectops user config (`github.changelog_deploy.store_defaults`).
-> In a repo with no store setting, `show` lists them "from personal default" and `adopt --apply` records them in `store-deploy.json`; a repo's own file always wins, and a deploy reads only the repo file.
+> In a repo with no store setting, `show` lists them "from personal default" and `adopt --apply` records them in `store-deploy.json` (`set` writes only what it is asked to and names the personal keys it leaves out); a repo's own file always wins, and a deploy reads only the repo file.
 >
 > **The default is `store_only`**, in the workflow and inside the Fastfile alike. Previously only the
 > Android Fastfile defaulted to `store_submit`, so calling the lane directly without going through the
