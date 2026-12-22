@@ -135,6 +135,11 @@ def _capped_tier_models(effective: Effective, kind: str, max_tier: Optional[str]
     return [model for model in parsed if model and effective.assignments.is_within(model.qualified_name, max_tier)]
 
 
+def is_ceiling_empty(effective: Effective, kind: str, max_tier: Optional[str]) -> bool:
+    """상한이 이 kind 의 tiers 모델을 하나도 남기지 않는가 (계정 문제가 아니라 설정 문제)"""
+    return bool(max_tier) and not _capped_tier_models(effective, kind, max_tier)
+
+
 def choose_profile(effective: Effective, kind: str, candidates: Sequence[ProfileUsage], lead_profile: Optional[str],
                    successor_profile: Optional[str], max_tier: Optional[str] = None) -> Union[Choice, Refusal]:
     """Best profile for a worker of this kind, or no_usable_profile with the reason each one was skipped
@@ -156,7 +161,7 @@ def choose_profile(effective: Effective, kind: str, candidates: Sequence[Profile
             skipped.append(f"{profile.profile_alias}: not in workers.accounts_allowed")
             continue
         serving_tier_model = _cheapest_go_tier_model(profile, tier_models)
-        skip_reason = (_unusable_reason(profile, tier_models, serving_tier_model)
+        skip_reason = (_unusable_reason(profile, tier_models, serving_tier_model, max_tier)
                        or _reserved_reason(profile, reserved_profiles, reserve_line))
         if skip_reason:
             skipped.append(f"{profile.profile_alias}: {skip_reason}")
@@ -226,7 +231,8 @@ def choose_subagent_model(effective: Effective, kind: str, candidates: Sequence[
     tier_models = _capped_tier_models(effective, kind, max_tier)
     if not tier_models:
         return Refusal("no_usable_profile", {"kind": kind, "tier": _kinds_of(effective)[kind],
-                                             "skipped": ["no model is configured for this tier and above"]})
+                                             "skipped": [_ceiling_reason(max_tier) if max_tier
+                                                         else "no model is configured for this tier and above"]})
     cheapest = tier_models[0]
     unchecked_reason = ("the lead's profile is not known" if not lead_profile
                         else f"usage-guard does not list the lead's profile {lead_profile}")
@@ -276,14 +282,23 @@ def _cheapest_go_tier_model(profile: ProfileUsage, tier_models: Sequence[TierMod
 
 
 def _unusable_reason(profile: ProfileUsage, tier_models: Sequence[TierModel],
-                     serving_tier_model: Optional[TierModel]) -> Optional[str]:
+                     serving_tier_model: Optional[TierModel], max_tier: Optional[str] = None) -> Optional[str]:
     if not profile.is_usable:
         return f"usage not readable ({profile.status})"
     if serving_tier_model:
         return None
+    # 상한이 모델을 모두 걸러낸 경우: provider 탓으로 안내하지 않음
+    if max_tier and not tier_models:
+        return _ceiling_reason(max_tier)
     if not any(tier_model.provider == profile.provider for tier_model in tier_models):
         return f"provider {profile.provider} serves none of the models of this tier and above"
     return "usage-guard says stop for every model of this tier and above"
+
+
+def _ceiling_reason(max_tier: str) -> str:
+    """상한(max_tier) 안에 드는 tiers 모델이 하나도 없을 때의 사유"""
+    return (f"the ceiling {max_tier} leaves no configured model (tiers settings): raise max_tier "
+            f"or set tiers.{max_tier} to a {max_tier} model")
 
 
 def _reserved_reason(profile: ProfileUsage, reserved_profiles: set, reserve_line: Optional[float]) -> Optional[str]:

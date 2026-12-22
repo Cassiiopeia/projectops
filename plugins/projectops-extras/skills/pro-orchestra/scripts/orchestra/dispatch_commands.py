@@ -290,7 +290,9 @@ def _choose_placement(context: RunContext, task: dict, runtime: Runtime, success
         choice = Refusal("no_usable_profile", {"kind": kind, "tier": context.effective.get("kinds")[kind],
                                                "skipped": skipped or ["usage-guard lists no profile"]})
     if isinstance(choice, Refusal):
-        if choice.code == "no_usable_profile" and accounts.allowed(context.effective):
+        # 상한 때문이면 계정 소진으로 바꾸지 않음 (안내가 "리셋 대기"가 되지 않게)
+        if (choice.code == "no_usable_profile" and accounts.allowed(context.effective)
+                and not router.is_ceiling_empty(context.effective, kind, assignment.max_tier)):
             return Refusal("accounts_exhausted", {"accounts": accounts.allowed(context.effective),
                                                   "skipped": [*skipped, *choice.details.get("skipped", [])]})
         if skipped and choice.code == "no_usable_profile":
