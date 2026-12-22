@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.180.3  
-**Last updated:** 2026-12-22T14:40:27Z  
+**Current version:** 4.181.0  
+**Last updated:** 2026-12-22T14:54:53Z  
+
+---
+
+## [4.181.0] - 2026-12-22
+
+**PR:** #1867  
+
+**The setup guide follows the current `main` > `deploy` flow, in English or Korean**
+
+**The deploy question starts on the current value and no longer claims a default**
+
+**Choosing Docker + SSH for a type without a deploy workflow now says so**
+
+**Config files with tokens are never printed in full**
 
 ---
 

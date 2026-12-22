@@ -1,14 +1,43 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T14:40:27Z",
-    "currentVersion": "4.180.3",
+    "lastUpdated": "2026-12-22T14:54:53Z",
+    "currentVersion": "4.181.0",
     "projectType": "basic",
-    "totalReleases": 550,
+    "totalReleases": 551,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.181.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1867,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n### New features\n- The install finish screen shows the next steps first, with each command on its own line; optional settings are one line each\n- The setup guide follows the current `main` > `deploy` flow, in English or Korean\n\n### Bug fixes\n- The deploy question starts on the current value and no longer claims a default\n- Choosing Docker + SSH for a type without a deploy workflow now says so\n\n### Documentation\n- Config files with tokens are never printed in full",
+      "parsed_changes": {
+        "the_setup_guide_follows_the_current__main_____deploy__flow__in_english_or_korean": {
+          "title": "The setup guide follows the current `main` > `deploy` flow, in English or Korean",
+          "items": []
+        },
+        "the_deploy_question_starts_on_the_current_value_and_no_longer_claims_a_default": {
+          "title": "The deploy question starts on the current value and no longer claims a default",
+          "items": []
+        },
+        "choosing_docker___ssh_for_a_type_without_a_deploy_workflow_now_says_so": {
+          "title": "Choosing Docker + SSH for a type without a deploy workflow now says so",
+          "items": []
+        },
+        "config_files_with_tokens_are_never_printed_in_full": {
+          "title": "Config files with tokens are never printed in full",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.180.3",
       "project_type": "basic",
