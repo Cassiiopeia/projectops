@@ -108,6 +108,8 @@ def _app_shot(args) -> int:
             if r.returncode != 0 or not raw.exists():
                 return out({"ok": False, "code": "capture_failed", "device": dev_id,
                             "error": (r.stderr or "").strip()[:300]})
+    except subprocess.TimeoutExpired:  # hung adb or simctl: the CLI answers tool_timeout with the host load
+        raise
     except (OSError, subprocess.SubprocessError) as e:
         return out({"ok": False, "code": "capture_failed", "device": dev_id, "error": str(e)})
     finally:
