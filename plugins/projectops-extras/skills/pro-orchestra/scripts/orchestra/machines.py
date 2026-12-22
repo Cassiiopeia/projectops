@@ -45,7 +45,7 @@ class Machine:
     @property
     def is_ready(self) -> bool:
         """Everything a worker needs to start there is known"""
-        return bool(self.runtime and self.ref and self.start and all(self.worker.get(key) for key in REQUIRED_WORKER_KEYS))
+        return bool(self.runtime and self.ref and (self.start or _finds_start(self.runtime)) and all(self.worker.get(key) for key in REQUIRED_WORKER_KEYS))
 
     def target(self) -> MachineTarget:
         return MachineTarget(ref=self.ref or "", start=self.start, effort=self.worker.get("effort"), mode=self.worker.get("mode"))
@@ -54,6 +54,12 @@ class Machine:
         return {"name": self.name, "os": self.os, "runtime": self.runtime, "ref": self.ref, "worker": dict(self.worker),
                 "start": self.start, "repos": dict(self.repos), "can": list(self.can), "checked_at": self.checked_at,
                 "is_ready": self.is_ready}
+
+
+def _finds_start(runtime_name: Optional[str]) -> bool:
+    """The machine's runtime looks the start up itself, so a saved start is not needed"""
+    runtime = runtimes.get(runtime_name) if runtime_name else None
+    return bool(runtime and runtime.finds_machine_start)
 
 
 def this_os() -> str:

@@ -30,6 +30,11 @@ def cmd_decide_add(args) -> dict:
             task = ledger.get_task(context.run, args.task_id)
             if isinstance(task, Refusal):
                 return refusal_answer(context, task)
+        if args.decided_by == "lead":
+            if not args.reason or not args.reason.strip():
+                return {"ok": False, "code": "missing_reason", "summary": "A lead decision requires --reason"}
+            key = decisions.record_lead(context.run, args.task_id, question.strip(), args.reason.strip())
+            return {"ok": True, "code": "ok", "decision_id": key, "summary": f"{key} decided by lead"}
         decision_id = decisions.add(context.run, args.task_id, question.strip(), extra_context or "")
         return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
                 "decision_id": decision_id, "task_id": args.task_id,
@@ -88,7 +93,12 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     add.add_argument("--task", dest="task_id", help="task the question is about (default: the whole run)")
     add_text_source(add, "question", "the question", is_required=True)
     add_text_source(add, "context", "what the user needs to know to answer", is_required=False)
-    add.set_defaults(handler=cmd_decide_add)
+    add.add_argument("--decided-by", choices=["lead"])
+    add.add_argument("--reason")
+    add.set_defaults(handler=cmd_decide_add, lead_only=lambda args, run: args.decided_by == "lead")
+
+    digest = decide_commands.add_parser("digest", parents=[common, run_option], help="pending owner questions")
+    digest.set_defaults(handler=cmd_decide_list, is_all=False)
 
     answer = decide_commands.add_parser("answer", parents=[common, run_option], help="record the user's answer")
     answer.add_argument("decision_id", help="decision id, e.g. d1")

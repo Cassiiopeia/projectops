@@ -49,7 +49,7 @@ def add(run: Path, task_id: Optional[str], question: str, context: str, dedupe_k
             return same_open_question["id"]
         decision_id = _next_decision_id(decisions)
         decisions.append({"id": decision_id, "task_id": task_id, "dedupe_key": dedupe_key, "question": question,
-                          "context": context or "", "status": STATUS_OPEN, "answer": None, "created_at": now_text(), "answered_at": None})
+                          "needs": "owner", "context": context or "", "status": STATUS_OPEN, "answer": None, "created_at": now_text(), "answered_at": None})
         is_new_decision = True
         return decision_id
 
@@ -58,6 +58,19 @@ def add(run: Path, task_id: Optional[str], question: str, context: str, dedupe_k
     if is_new_decision:
         metrics.record_run_event(run, metrics.EVENT_DECISION_ASKED, {"id": task_id}, decision=decision_id)
     return decision_id
+
+
+def record_lead(run: Path, task_id, decision: str, reason: str) -> str:
+    # 소유자 질문으로 잠시라도 노출되지 않도록 한 번에 기록한다.
+    def append(rows):
+        key = _next_decision_id(rows)
+        now = now_text()
+        rows.append({"id": key, "task_id": task_id, "question": decision, "context": reason,
+                     "decided_by": "lead", "reason": reason, "answer": decision,
+                     "status": STATUS_ANSWERED, "created_at": now, "answered_at": now})
+        return key
+
+    return _change_decisions(run, append)
 
 
 def answer(run: Path, decision_id: str, text: str) -> Union[dict, Refusal]:
@@ -71,7 +84,8 @@ def answer(run: Path, decision_id: str, text: str) -> Union[dict, Refusal]:
             return Refusal("unknown_decision", {"decision_id": decision_id})
         if decision.get("status") == STATUS_ANSWERED:
             return Refusal("decision_answered", {"decision_id": decision_id})
-        decision.update({"status": STATUS_ANSWERED, "answer": text.strip(), "answered_at": now_text()})
+        decision.pop("needs", None)
+        decision.update({"decided_by": "owner", "status": STATUS_ANSWERED, "answer": text.strip(), "answered_at": now_text()})
         return copy.deepcopy(decision)
 
     return _change_decisions(run, record_answer)
@@ -113,6 +127,8 @@ def _render_entry(entry: dict) -> str:
     lines = [f"### {entry['id']} - {' '.join(str(entry.get('task_id') or NO_TASK_LABEL).split())}",
              f"Question: {_indented(entry.get('question'))}",
              f"Asked: {entry.get('created_at')}"]
+    if entry.get("decided_by"):
+        lines.append(f"Decided by: {entry['decided_by']}")
     if entry.get("context"):
         lines.append(f"Context: {_indented(entry['context'])}")
     if entry.get("status") == STATUS_ANSWERED:

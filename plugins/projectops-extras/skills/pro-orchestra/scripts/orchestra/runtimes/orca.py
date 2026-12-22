@@ -67,6 +67,7 @@ class OrcaRuntime:
     # Its remote servers are not used: workers on them have not been tried
     can_reach_machines = False
     can_start_from_outside = False
+    finds_machine_start = False
     # agents: provider > Orca agent id (adds to AGENT_BY_PROVIDER); models: short name > Orca model id (unmapped: no --model)
     default_settings = {"agents": {}, "models": {}}
     setting_answers: dict = {}

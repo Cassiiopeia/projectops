@@ -66,6 +66,7 @@ class PaseoRuntime:
     can_hand_to_open_worker = False
     can_reach_machines = True
     can_start_from_outside = True
+    finds_machine_start = True
     # models: short name > the id to use instead (empty: pass the short name); mode: session mode id (None: Paseo's default)
     default_settings = {"models": {}, "mode": None}
     setting_answers = {"mode": checked_identifier}

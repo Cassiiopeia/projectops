@@ -152,7 +152,7 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         f"ORCH below stands for: {cli_command()}{fallback_note}",
         f"1. First command, before anything else: ORCH claim {task_word} {run_flag} --role {role_word} "
         f"--agent-id {agent_reference}{_session_flag(placement)}{_placement_flags(placement)} {_ids_note(placement)}",
-        f"2. At every step: ORCH heartbeat {task_word}{later_run}{later_agent} (renews your lease).",
+        f"2. At every step: ORCH heartbeat {task_word}{later_run}{later_agent} --step '<next safe step>' (renews your lease, no secrets).",
         f"3. When done, write the summary (up to {effective.style.report_max_lines} lines) to a file and run: ORCH report {task_word}{later_run}"
         f"{later_agent} --summary-file <file> --path <result file> (one --path per file). "
         "Inline --summary text must be in single quotes: backticks and $ inside double quotes run commands.",

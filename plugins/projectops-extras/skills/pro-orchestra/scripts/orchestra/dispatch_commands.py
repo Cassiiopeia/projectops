@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
+from . import run_rules
 from . import accounts, assign, assign_choice, brief, caller_identity, flows, group_commands, ledger, reply_dispatch, roster, router, runtimes, seat, session_dispatch, unlimited, usage
 from .checkpoints import CHECKPOINTS_FOLDER_NAME
 from .defaults import LEAD_ROLE_NAME, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT
@@ -76,7 +77,7 @@ def cmd_dispatch(args) -> dict:
             gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"], is_on_other_machine=True)
             if gate_reasons:
                 return _gated_answer(context, {"task_id": task["id"], "kind": task["kind"], "machine": task["machine"]}, gate_reasons)
-            return reply_dispatch.machine_answer(context, task, args.role, _write_brief, args.allow_overlap)
+            return reply_dispatch.machine_answer(context, task, args.role, _write_brief, args.allow_overlap, args.workspaces_file)
         if args.session:
             return session_dispatch.assign(context, task, args.session, args.role, args.runtime, _write_brief, args.allow_overlap)
         # Dispatch always asks for a worker, so the work counts as large
@@ -93,7 +94,8 @@ def cmd_dispatch(args) -> dict:
             return _gated_answer(context, decision_fields, gate_reasons)
         # An open tab's account and model cannot be seen: an account list or a matching assign entry skips open tabs
         # An open tab runs on its own account, which usage-guard cannot see: work that needs another account's quota skips it
-        if (decision.mode == router.MODE_SESSION and worker_mode in (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS)
+        if (context.effective.get("workers.max_model") is None and decision.mode == router.MODE_SESSION
+                and worker_mode in (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS)
                 and not is_other_account and requested is None and not reply_dispatch.is_reply_task(task)
                 and not context.effective.get("workers.accounts_allowed")
                 and not context.effective.assignments.resolve(task["kind"], "worker").is_set):
@@ -380,6 +382,7 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
                                       context.project_info.key))
     if isinstance(worker_brief, Refusal):
         return refusal_answer(context, worker_brief)
+    worker_brief = run_rules.augment(context, task, worker_brief)
     brief_path = _write_brief(context, task["id"], worker_brief)
     env = {SESSION_ENV_RUN: context.run_id, SESSION_ENV_ROLE: role, SESSION_ENV_TASK: task["id"]}
     # Title starts with the assigned agent id, or role and task id when the worker reads its own
@@ -387,6 +390,9 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     title = brief.one_line(f"{title_prefix}: {task['title']}")
     # An unlimited profile's model is the agent's own id: it goes to the call unchanged
     model = placement.model_name if choice.is_unlimited else runtime.model_name_for(placement.model_name, runtime_settings)
+    limit = run_rules.model_limit(context.effective, model)
+    if limit:
+        return limit
     call = runtime.spawn_call(BRIEF_POINTER_TEMPLATE.format(path=brief_path), placement.agent_name, model,
                               str(repo_root), env, title, runtime_settings, brief_path=str(brief_path),
                               provider=choice.model.partition(":")[0], effort=choice.effort or context.effective.get("workers.effort"))
@@ -431,6 +437,7 @@ def _handed_answer(context: RunContext, task: dict, decision: router.Route, open
     worker_brief = brief.build(task, context.effective, context.run_id, role, brief.WorkerPlacement(
         runtime=runtime.name, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME, repo_root=repo_root, agent_id=agent_id,
         lead_agent_id=lead.agent_id if lead else None, allow_overlap=allow_overlap), context.project_info.key)
+    worker_brief = run_rules.augment(context, task, worker_brief)
     brief_path = _write_brief(context, task["id"], worker_brief)
     title = brief.one_line(f"{agent_id or role + ' ' + task['id']}: {task['title']}")
     call = runtime.handoff_call(str(brief_path), open_worker.ref, title)
@@ -486,6 +493,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     dispatch.add_argument("--task", dest="task_option", help="same as the task id argument (kept for older calls)")
     dispatch.add_argument("--runtime", help=f"runtime to use ({', '.join(runtimes.names())}); default: the first detected one that fits")
     dispatch.add_argument("--role", default=DEFAULT_WORKER_ROLE, help="role name of the worker (default: worker)")
+    dispatch.add_argument("--workspaces-file", help="JSON from the requested remote list_workspaces call")
     dispatch.add_argument("--session", help="give the task to this existing agent (its agent id), sending only what is new to it")
     dispatch.add_argument("--allow-overlap", action="store_true",
                           help="start even when files overlap a running task (the same as claim --allow-overlap; also with --session)")
