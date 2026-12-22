@@ -24,7 +24,9 @@ def worker_of(run: Path, owner_agent_id: str | None):
     if not owner_agent_id or owner_agent_id == holder.get("agent_id"):
         return None
     agent = roster.agent_by_id(run, owner_agent_id)
-    return None if agent is None or agent.role == LEAD_ROLE_NAME else agent
+    # An earlier lead's wait moves with the seat
+    earlier = {entry.get("agent_id") for entry in (roster.snapshot(run)["roles"].get(LEAD_ROLE_NAME) or {}).get("history", [])}
+    return None if agent is None or agent.role == LEAD_ROLE_NAME or owner_agent_id in earlier else agent
 
 
 def why_unreachable(run: Path, agent) -> str | None:

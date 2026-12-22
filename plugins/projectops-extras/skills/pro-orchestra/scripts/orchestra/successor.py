@@ -19,7 +19,7 @@ PROMPT_FILE_NAME = "successor_{who}.md"
 LIMIT_REASON = "usage limit"
 
 
-def choose(effective, agent: roster.AgentRef) -> Optional[tuple]:
+def choose(effective, agent: roster.AgentRef, only_alias: Optional[str] = None) -> Optional[tuple]:
     """(alias, provider, model, pick candidate) of the best account the succession policy and usage-guard allow, else None
     An account at the handoff point is never chosen, so two nearly empty accounts cannot pass work back and forth
     """
@@ -34,7 +34,8 @@ def choose(effective, agent: roster.AgentRef) -> Optional[tuple]:
     if not ranked and policy.when_exhausted_of(effective)[0] == policy.WHEN_EXHAUSTED_DOWNGRADE:
         ranked = policy.ranked_successors(policy.downgrade_targets(effective, lead), lead, profiles, effective, True,
                                      effective.get("workers.accounts_allowed"))
-    best = next((option for option in ranked if not option.profile.is_estimated), None)
+    best = next((option for option in ranked if not option.profile.is_estimated
+                 and only_alias in (None, option.profile.profile_alias)), None)
     if best is None:
         return None
     model = best.target.model
@@ -93,7 +94,7 @@ def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Op
 def _worker_model(effective, task: dict, provider: str) -> tuple:
     """(model name, None) of the dispatched worker, held to workers.max_model; (None, why not) when unknown"""
     cap = effective.get("workers.max_model")
-    recorded = task.get("worker_model") or (f"{provider}:{cap}" if cap else None)
+    recorded = task.get("worker_model") or task.get("model") or (f"{provider}:{cap}" if cap else None)
     if not recorded:
         return None, "the worker's model is not recorded and workers.max_model is not set"
     recorded_provider, _, name = recorded.rpartition(":")

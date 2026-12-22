@@ -17,9 +17,10 @@ LEAD_OWN_START_MINUTES = 10
 ACTION_BY_WATCHER = "watcher_handoff"
 
 
-def start(run: Path, root, effective, lead) -> Optional[tuple]:
+def start(run: Path, root, effective, lead, chosen: Optional[tuple] = None,
+          must_verify_account: bool = False) -> Optional[tuple]:
     """(alias, agent id or None, problem or None); None when nothing is to be done now"""
-    chosen = successor.choose(effective, lead)
+    chosen = chosen or successor.choose(effective, lead)
     if chosen is None:
         return None, None, "no allowed account has room"
     alias = chosen[0]
@@ -27,7 +28,8 @@ def start(run: Path, root, effective, lead) -> Optional[tuple]:
         holder = seat.holder_entry(run)
         if not holder or holder["agent_id"] != lead.agent_id or successor_claim.pending(run) or _is_lead_starting_one(run):
             return None
-        claim = {"term": seat.term_of(holder), "at": time.time(), "alias": alias, "agent_id": None}
+        claim = {"term": seat.term_of(holder), "at": time.time(), "alias": alias, "agent_id": None,
+                 "must_verify_account": must_verify_account}
         # Claim and named successor go in before the session opens, so its lead take is accepted and no second one starts
         successor_claim.save(run, claim)
         lead_state.set_state(run, lead_state.STATE_AWAITING_LEAD, ACTION_BY_WATCHER, alias, write_handoff(run))

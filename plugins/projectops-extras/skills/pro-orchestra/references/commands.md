@@ -54,5 +54,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Keep what only the lead knows | `lead note --kind decided\|promised\|watch\|waiting --text-file F` |
 | Messages to the lead not handled yet | `lead inbox`, then `lead inbox ack <id>...` |
 | Write `handoff.md` for a successor now | `handoff` |
+| Pass the lead to another account in one step (lead only) | `handover --dry-run` first, then `handover [--to ALIAS] [--wait-min 5]`: starts the successor with your model and returns once it holds the seat on that account, else you stay lead |
+| Move the task of a worker stopped at its limit | `handover --task tN [--to ALIAS] [--dry-run]`: no waiting for the lease; refused while the worker or a build of its runs |
 | Figures of a run, or two runs side by side | `metrics [--run R] [--compare R2] [--transcript F]` |
 | End the run: closed time, pointer cleared, figures, next steps | `close [--force] [--transcript F]` |

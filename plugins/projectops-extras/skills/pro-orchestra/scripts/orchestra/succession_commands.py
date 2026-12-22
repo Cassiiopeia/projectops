@@ -7,7 +7,7 @@ import argparse
 import os
 from typing import Optional
 
-from . import accounts, caller_identity, early_handover, inbox, journal, lead_state, ledger, messages, notes, package, presence, rearm, roster, runtimes, seat, start_records, succession, succession_policy, usage, watcher
+from . import accounts, caller_identity, early_handover, inbox, journal, lead_state, ledger, messages, notes, package, presence, rearm, roster, runtimes, seat, start_records, successor_claim, succession, succession_policy, usage, watcher
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -153,7 +153,12 @@ def cmd_lead_take(args) -> dict:
             return refusal_answer(context, refusal)
         # A successor the watcher started for another account than the one it runs on gives the term back
         started = start_records.started(agent_id)
-        if started and profile and profile != started["alias"]:
+        claim = successor_claim.pending(context.run) or {}
+        # A successor of `handover` takes the seat only when its real account is seen to be the target one
+        real = accounts.own()
+        is_unverified = claim.get("agent_id") == agent_id and claim.get("must_verify_account") and started and real != started["alias"]
+        if started and ((profile and profile != started["alias"]) or is_unverified):
+            profile = (real or "unknown") if is_unverified else profile
             start_records.forget_wrong(agent_id, profile)
             early_handover.cancel(context.run, agent_id)
             return refusal_answer(context, Refusal("wrong_account", {"expected": started["alias"], "real": profile}))
