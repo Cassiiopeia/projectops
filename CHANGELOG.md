@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.180.2  
-**Last updated:** 2026-12-22T14:30:08Z  
+**Current version:** 4.180.3  
+**Last updated:** 2026-12-22T14:40:27Z  
+
+---
+
+## [4.180.3] - 2026-12-22
+
+**PR:** #1864  
+
+## Summary by CodeRabbit
+
+## Release notes
+
+### Documentation
+- The first-install demo shows the one-card start, and the README says when projectops is not the right tool
 
 ---
 
