@@ -443,7 +443,8 @@ It **looks up and manages** GitHub issues/PRs/comments **independently**. Withou
 - When you want to list issues quickly or change their status
 - When adding a comment to a PR or changing labels
 - When you want to do GitHub work alone, without any other Skill
-- When you finish an issue: `finish-issue` swaps the status label and closes it in one call, and stops with `evidence_missing` until the result (a screenshot, log, test table or run link) is on the issue. `issue-proof` lists which "Done when" lines have their proof yet.
+- When you finish an issue: `finish-issue` swaps the status label and closes it in one call, and stops with `evidence_missing` until the result (a screenshot, log, test table or run link) is on the issue. `issue-proof` marks each "Done when" line proven, missing, deferred or moved; `finish-issue` refuses while a line is missing (`lines_missing`) and keeps the issue open while one is deferred, and `defer-line` moves a deferred line to a new linked follow-up issue.
+- When you pick up an issue from its number: `resume` reads its Status section (owner, branch, last step, next step, blockers), and `set-status` updates it at each milestone.
 - When you attach evidence: `upload-image` takes pictures and videos (mp4, mov, webm), and shows a video as a GIF preview that links to the file.
 
 ---

@@ -1,6 +1,8 @@
 """finish-issue: swap the status label and close in one command. Reports how far it got even if a step fails.
 
-With --outcome done it first checks the report comment and result evidence (common/evidence.py, per-repo level)."""
+With --outcome done it first checks the report comment and result evidence (common/evidence.py, per-repo level), and each
+"Done when" line: a missing line refuses (warn and block), a deferred line keeps the issue open at status: in progress,
+only proven or moved lines let it close. --post-result also posts the per-line result comment."""
 from __future__ import annotations
 
 from common.emit import emit
@@ -9,7 +11,7 @@ from common.gh_client import STATUS_LABEL_NAMES, GitHubAPIError
 from common.report_comment import REPORT_COMMENT_MARKER
 from common.visual_issue import review_visual_evidence, visual_warning
 from pro_github.issue_evidence import (
-    EVIDENCE_HINT, LOOKUP_ERRORS, RESULT_COMMENT_HINT, check_bodies, count_line_proofs, load_repo_evidence_settings, review_issue_lines,
+    DEFERRED_HINT, EVIDENCE_HINT, LOOKUP_ERRORS, RESULT_COMMENT_HINT, check_bodies, count_line_proofs, load_repo_evidence_settings, review_issue_lines,
 )
 from pro_github.registry import Command
 from pro_github.responses import missing_pat
@@ -27,6 +29,9 @@ _OUTCOMES = {
 # Label dropped together with the status swap: an issue whose status moves has been looked at
 _TRIAGE_LABEL = "needs triage"
 
+# Hidden line that marks the per-line result comment finish-issue posts
+LINE_RESULT_MARKER = "<!-- projectops:line-result -->"
+
 
 def cmd_finish_issue(args, api) -> int:
     pat = api.get_github_pat(args.owner, args.repo)
@@ -37,8 +42,17 @@ def cmd_finish_issue(args, api) -> int:
 
     # Completion review before any change (done only): evidence level block refuses while labels are untouched
     review = _review_completion(args, api, pat) if args.outcome == "done" else None
+    lines = review["done_when"]["states"] if review and review["done_when"] else None
+    if lines and lines["missing"]:
+        return _refuse_lines(args, review, lines)
     if review and review["is_blocked"]:
         return _refuse(args.number, review, steps)
+    # A deferred line keeps the issue open in a clear state: in progress, the lines and reasons named
+    is_kept_open = bool(lines and lines["deferred"])
+    if is_kept_open:
+        status_label, close_reason = _OUTCOMES["in-progress"]
+    if args.post_result and lines:
+        steps.append(_post_line_result(args, api, pat, review))
 
     try:
         current = api.get_issue_labels(args.owner, args.repo, args.number, pat)
@@ -67,9 +81,10 @@ def cmd_finish_issue(args, api) -> int:
 
     failed = [step["step"] for step in steps if not step["ok"]]
     warnings = review["warnings"] if review else []
+    progress = " > ".join(f"{s['step']} {'ok' if s['ok'] else 'failed'}" for s in steps)
     return emit({
         "ok": not failed,
-        "code": "finished" if not failed else "finished_partial",
+        "code": ("kept_open_deferred" if is_kept_open else "finished") + ("_partial" if failed else ""),
         "steps": steps,
         "failed_steps": failed,
         "warnings": warnings,
@@ -77,8 +92,11 @@ def cmd_finish_issue(args, api) -> int:
         "evidence": review["evidence"] if review else None,
         "done_when": review["done_when"] if review else None,
         "visual": review["visual"] if review else None,
-        "summary": (f"#{args.number} finish: " + " > ".join(f"{s['step']} {'ok' if s['ok'] else 'failed'}" for s in steps)),
+        "lines": lines,
+        "summary": (f"#{args.number} kept open, {len(lines['deferred'])} line(s) deferred: {'; '.join(lines['deferred'])}; "
+                    f"{progress}" if is_kept_open else f"#{args.number} finish: {progress}"),
         "next": (f"retry only the failed steps: {', '.join(failed)} (run finish-issue again or close-issue)" if failed
+                 else DEFERRED_HINT.format(owner=args.owner, repo=args.repo, number=args.number) if is_kept_open
                  else RESULT_COMMENT_HINT if review and review["done_when"] and (review["done_when"]["missing_proof"] or review["done_when"]["not_done"])
                  else "add what the warnings name (report with pro-report, result evidence as a comment) on this issue"
                  if warnings else None),
@@ -99,6 +117,45 @@ def _refuse(number: int, review: dict, steps: list) -> int:
     })
 
 
+def _refuse_lines(args, review: dict, lines: dict) -> int:
+    """A "Done when" line is missing (warn and block): nothing was changed; names every missing line"""
+    done_when = review["done_when"]
+    return emit({
+        "ok": False, "code": "lines_missing", "steps": [], "failed_steps": [], "lines": lines,
+        "missing_proof": done_when["missing_proof"] + done_when["not_done"],
+        "evidence_found": review["evidence"]["evidence_found"], "evidence": review["evidence"],
+        "done_when": done_when, "warnings": review["warnings"],
+        "summary": f"#{args.number} not closed: {len(lines['missing'])} line(s) missing: {'; '.join(lines['missing'])}",
+        "next": (f"{RESULT_COMMENT_HINT}; a line that cannot be proven now: mark it Deferred, or move it with "
+                 f"defer-line {args.owner} {args.repo} {args.number} --line N --reason \"...\"; then run finish-issue again"),
+    })
+
+
+def line_result_body(rows: list[dict]) -> str:
+    """Review rows > the per-line result comment: proven and moved ticked, deferred unticked with its reason"""
+    items = []
+    for row in rows:
+        if row["state"] == "moved":
+            items.append(f"- [x] {row['text']} — Moved to #{row['moved_to']}")
+        elif row["state"] == "deferred":
+            items.append(f"- [ ] {row['text']} — Deferred: {row['deferred_reason']}")
+        else:
+            items.append(f"- [{'x' if row['state'] == 'proven' else ' '}] {row['text']} — {row['state']}")
+    return "\n".join(["## Result (per line)", LINE_RESULT_MARKER, "", *items]) + "\n"
+
+
+def _post_line_result(args, api, pat: str, review: dict) -> dict:
+    """Post the per-line result comment unless the newest comment already says the same"""
+    body = line_result_body(review["done_when"]["lines"])
+    if review["comment_bodies"] and review["comment_bodies"][-1].strip() == body.strip():
+        return {"step": "result_comment", "ok": True, "skipped": "the newest comment is already this result"}
+    try:
+        posted = api.add_comment(args.owner, args.repo, args.number, body, pat)
+        return {"step": "result_comment", "ok": True, "url": posted.get("url")}
+    except LOOKUP_ERRORS as error:
+        return {"step": "result_comment", "ok": False, "code": f"github_api_{getattr(error, 'status_code', 'network')}", "detail": str(error)}
+
+
 def is_report_comment(body: str) -> bool:
     """Whether it is a pro-report comment: has the marker or both template headings (## 개요 · ## 변경 사항)"""
     body = body or ""
@@ -108,8 +165,8 @@ def is_report_comment(body: str) -> bool:
 def _review_completion(args, api, pat: str) -> dict:
     """Report and evidence check for --outcome done > {is_blocked, evidence, done_when, visual, warnings}
 
-    Report missing: warning only. Evidence or a named "Done when" proof missing: warning (warn), refusal (block),
-    not checked (off). A UI issue with no picture, GIF or recording: warning only at warn and block, never a refusal.
+    Report missing: warning only. Evidence missing: warning (warn), refusal (block), not checked (off). A missing
+    "Done when" line is refused by the caller at warn and block (its states). A UI issue with no picture, GIF or recording: warning only at warn and block, never a refusal.
     A failed lookup leaves the check undecided: warning, never a refusal
     """
     settings = (read_evidence_settings(None, LEVEL_OFF) if args.evidence_level == LEVEL_OFF
@@ -121,7 +178,8 @@ def _review_completion(args, api, pat: str) -> dict:
         warnings.append(f"could not read the issue comments to check the report and evidence: {error}")
         evidence = {"level": settings["level"], "kinds_checked": settings["kinds"], "evidence_found": [],
                     "is_missing": None, "origin": settings["origin"]}
-        return {"is_blocked": False, "evidence": evidence, "done_when": None, "visual": None, "warnings": warnings}
+        return {"is_blocked": False, "evidence": evidence, "done_when": None, "visual": None, "warnings": warnings,
+                "comment_bodies": []}
 
     comment_bodies = [comment.get("body", "") for comment in comments]
     if not any(is_report_comment(body) for body in comment_bodies):
@@ -143,14 +201,13 @@ def _review_completion(args, api, pat: str) -> dict:
     missing = done_when["missing_proof"] + done_when["not_done"] if done_when else []
     if done_when:
         warnings += done_when["hints"]
-        if missing and settings["level"] == LEVEL_WARN:
-            warnings.append(f"#{args.number} \"Done when\" lacks proof for {'; '.join(missing)}")
     # A UI issue without a picture, GIF or recording: recommendation at every level but off
     visual_line = visual_warning(args.number, visual) if visual else None
     if visual_line:
         warnings.append(visual_line)
     is_blocked = bool(evidence["is_missing"] or missing) and settings["level"] == LEVEL_BLOCK
-    return {"is_blocked": is_blocked, "evidence": evidence, "done_when": done_when, "visual": visual, "warnings": warnings}
+    return {"is_blocked": is_blocked, "evidence": evidence, "done_when": done_when, "visual": visual, "warnings": warnings,
+            "comment_bodies": comment_bodies}
 
 
 def _configure_finish_issue(parser) -> None:
@@ -161,6 +218,8 @@ def _configure_finish_issue(parser) -> None:
                         help="done: status: done + close / cancelled: status: cancelled + close / in-progress: label only")
     parser.add_argument("--evidence-level", choices=EVIDENCE_LEVELS, default=None,
                         help="override the repo evidence level (version.yml metadata.template.options.evidence) for this run")
+    parser.add_argument("--post-result", action="store_true",
+                        help="done only: post the per-line result comment (proven, deferred, moved) before the label and close")
 
 
 COMMANDS = [

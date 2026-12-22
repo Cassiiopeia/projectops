@@ -1,7 +1,9 @@
 """"Done when" section of an issue: parse the lines, match each named proof against the result comments
 
 Format: a "Done when" / "완료 조건" heading (any level), list lines ending with "(proof: screenshot, log)" /
-"(증거: 화면)". "(proof: none, reason)" waives one line. Rule text: skills/references/issue-driven-work.md
+"(증거: 화면)". "(proof: none, reason)" waives one line. A line may end with "— Moved to #N" (moved to a follow-up issue).
+A result comment may repeat a line with "— Deferred: <reason>" or "— Moved to #N" after it.
+Every line ends in one state: proven, missing, deferred or moved. Rule text: skills/references/issue-driven-work.md
 """
 from __future__ import annotations
 
@@ -25,6 +27,10 @@ _ANY_PROOF_PATTERN = re.compile(r"[(（]\s*(?:proof|증거)\s*[:：][^)）]*[)�
 _PROOF_PATTERN = re.compile(r"[(（]\s*(?:proof|증거)\s*[:：]\s*([^()（）]*(?:[(（][^()（）]*[)）][^()（）]*)*)[)）]\s*\.?\s*$",
                             re.IGNORECASE)
 _WAIVER_PATTERN = re.compile(r"^(?:none|없음)\b\s*(?:[,;:—–-]\s*(.*))?$", re.IGNORECASE)
+# Line markers: "Moved to #N" ends a body line or sits in a result comment item, "Deferred: <reason>" only in a result comment
+_MOVED_END_PATTERN = re.compile(r"\s*(?:[—–-]+\s*)?\bmoved to\s+#(\d+)\b\s*\.?\s*$", re.IGNORECASE)
+_MOVED_PATTERN = re.compile(r"\bmoved to\s+#(\d+)\b", re.IGNORECASE)
+_DEFERRED_PATTERN = re.compile(r"\bdeferred\s*[:：]\s*(\S.*?)\s*$", re.IGNORECASE)
 _RESULT_WORDS = re.compile(r"\b(?:results?|evidence|proofs?|verification|verified)\b|결과|증거|검증", re.IGNORECASE)
 # Automatic branch comment of the issue helper: its code blocks are never proof. It is recognized by a line of its own
 # outside code blocks: a hidden HTML comment with its marker or signature, or the visible guide line of older versions.
@@ -42,6 +48,9 @@ PROOF_WORDS = {
     "link": "link", "링크": "link", "number": "number", "수치": "number",
 }
 
+# Per-line states; proven and moved let an issue close, deferred keeps it open, missing refuses
+STATES = ("proven", "missing", "deferred", "moved")
+
 @dataclass
 class DoneLine:
     """One "Done when" line: text, known proof words, unknown words, waiver reason"""
@@ -50,6 +59,7 @@ class DoneLine:
     proofs: list[str] = field(default_factory=list)
     unknown_words: list[str] = field(default_factory=list)
     waived_reason: str | None = None
+    moved_to: int | None = None
 
 
 def _plain_title(text: str) -> str:
@@ -72,10 +82,13 @@ def _heading_at(lines: list[str], index: int) -> str | None:
 
 
 def _parse_line(text: str) -> DoneLine:
+    moved = _MOVED_END_PATTERN.search(text)
+    moved_to = int(moved.group(1)) if moved else None
+    text = text[:moved.start()].rstrip() if moved else text
     match = _PROOF_PATTERN.search(text)
     if not match:
-        return DoneLine(text=text)
-    line = DoneLine(text=text[:match.start()].strip())
+        return DoneLine(text=text, moved_to=moved_to)
+    line = DoneLine(text=text[:match.start()].strip(), moved_to=moved_to)
     value = match.group(1).strip()
     waiver = _WAIVER_PATTERN.match(value)
     if waiver:
@@ -108,6 +121,54 @@ def _visible_lines(body: str | None) -> list[str]:
     return visible
 
 
+def _visible_indices(lines: list[str]) -> list[int]:
+    """Indices of the raw lines outside fenced blocks and HTML comments (so an edit can find the line it read)"""
+    visible, fence, in_comment = [], None, False
+    for index, line in enumerate(lines):
+        if fence:
+            fence = None if line.strip().startswith(fence) else fence
+        elif in_comment:
+            in_comment = "-->" not in line
+        elif marker := re.match(r"^\s{0,3}(`{3,}|~{3,})", line):
+            fence = marker.group(1)[:3]
+        elif "<!--" in line and "-->" not in line.split("<!--", 1)[1]:
+            in_comment = True
+        else:
+            visible.append(index)
+    return visible
+
+
+def section_span(lines: list[str], is_title) -> tuple[int, int, int] | None:
+    """Raw lines > (heading index, first content index, end index) of the first section whose plain heading title
+    passes is_title. Lines inside fenced blocks or HTML comments are never headings; end is the next heading or the end
+    """
+    found = None
+    for index in _visible_indices(lines):
+        title = _heading_at(lines, index)
+        if title is None or (found and index < found[1]):
+            continue
+        if found:
+            return found[0], found[1], index
+        if is_title(_plain_title(title)):
+            is_setext = not _ATX_HEADING_PATTERN.match(lines[index]) and not _BOLD_LINE_PATTERN.match(lines[index])
+            found = (index, index + (2 if is_setext else 1))
+    return (found[0], found[1], len(lines)) if found else None
+
+
+def is_done_when_title(title: str) -> bool:
+    return any(name in title for name in SECTION_TITLES)
+
+
+def done_when_line_index(lines: list[str], text: str) -> int | None:
+    """Raw body lines > index of the "Done when" list item whose line text (without proof words and markers) is text"""
+    span = section_span(lines, is_done_when_title)
+    for index in [index for index in _visible_indices(lines) if span and span[1] <= index < span[2]]:
+        item = _LIST_ITEM_PATTERN.match(lines[index])
+        if item and item.group(1).strip() and _parse_line(item.group(1).strip()).text == text:
+            return index
+    return None
+
+
 def parse_done_when(body: str | None) -> list[DoneLine] | None:
     """Issue body > lines of the "Done when" section. None when there is no section"""
     visible = _visible_lines(body)
@@ -117,7 +178,7 @@ def parse_done_when(body: str | None) -> list[DoneLine] | None:
     for index in range(len(visible)):
         title = _heading_at(visible, index)
         if title is not None:
-            in_section = any(name in _plain_title(title) for name in SECTION_TITLES)
+            in_section = is_done_when_title(_plain_title(title))
             if in_section and items is None:
                 items = []
             continue
@@ -158,13 +219,15 @@ def _match_key(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().rstrip(".:").lower()
 
 
-def _ticks_of(lines: list[DoneLine], body: str) -> dict[int, bool]:
-    """Line number > ticked, for the checkbox items of one comment that repeat an issue line
+def _ticks_of(lines: list[DoneLine], body: str) -> tuple[dict[int, bool], dict[int, tuple]]:
+    """Line number > ticked, and line number > ("moved", N) | ("deferred", reason), for the checkbox items of one comment
+    that repeat an issue line
 
-    A repeated item may go on after the line text (a note about the proof)
+    A repeated item may go on after the line text (a note about the proof, or a marker)
     """
     keys = {number: _match_key(line.text) for number, line in enumerate(lines, start=1)}
     ticks: dict[int, bool] = {}
+    marks: dict[int, tuple] = {}
     for item in _visible_lines(body):
         match = _CHECKBOX_PATTERN.match(item)
         if not match:
@@ -174,31 +237,52 @@ def _ticks_of(lines: list[DoneLine], body: str) -> dict[int, bool]:
         for number in sorted(keys, key=lambda number: -len(keys[number])):
             if number not in ticks and keys[number] and repeated.startswith(keys[number]):
                 ticks[number] = match.group(1).lower() == "x"
+                moved, deferred = _MOVED_PATTERN.search(match.group(2)), _DEFERRED_PATTERN.search(match.group(2))
+                if moved:
+                    marks[number] = ("moved", int(moved.group(1)))
+                elif deferred:
+                    marks[number] = ("deferred", deferred.group(1))
                 break
-    return ticks
+    return ticks, marks
 
 
-def review_done_when(lines: list[DoneLine], comments: Iterable[dict], is_strict: bool = False) -> dict:
-    """Lines + comments [{url, body}], oldest first > per line links and status, missing proofs, unticked, hints
+def review_done_when(lines: list[DoneLine], comments: Iterable[dict], is_strict: bool = False,
+                     default_proofs: tuple = (), is_proof_waived: bool = False) -> dict:
+    """Lines + comments [{url, body}], oldest first > per line links, status and state, missing proofs, unticked, hints
 
     Named proof counts in result comments only; the same proof elsewhere is reported as seen, not counted.
-    A line that names no proof needs a tick. The newest result comment that repeats lines as checkboxes decides what is done: unticked is missing,
-    a line it does not repeat is missing when strict and a hint otherwise
+    A line that names no proof needs a tick, and also default_proofs when given (a UI issue wants a picture or video).
+    The newest result comment that repeats lines as checkboxes decides what is done: unticked is missing,
+    a line it does not repeat is missing when strict and a hint otherwise. A "Moved to #N" marker (body or that comment)
+    makes a line moved, a "Deferred: <reason>" marker in that comment makes it deferred; neither is counted as missing.
+    is_proof_waived ("Evidence: none — reason" on the issue) waives named proofs, never an unticked line
     """
     usable = [comment for comment in comments if comment.get("body") and not is_helper_comment(comment["body"])]
     results = [comment for comment in usable if is_result_comment(comment["body"])]
-    deciding, ticks = None, {}
+    deciding, ticks, marks = None, {}, {}
     for comment in reversed(results):
-        ticks = _ticks_of(lines, comment["body"])
+        ticks, marks = _ticks_of(lines, comment["body"])
         if ticks:
             deciding = comment.get("url")
             break
 
     rows, missing, unticked, hints = [], [], [], []
     for number, line in enumerate(lines, start=1):
-        row = {"line": number, "text": line.text, "proof": line.proofs, "links": [], "seen_not_counted": []}
+        proofs = line.proofs or ([] if line.waived_reason else list(default_proofs))
+        row = {"line": number, "text": line.text, "proof": proofs, "links": [], "seen_not_counted": []}
+        if proofs and not line.proofs:
+            row["proof_default"] = True
+        if line.unknown_words:
+            hints.append(f"line {number}: unknown proof word {', '.join(line.unknown_words)} "
+                         f"(known: {', '.join(sorted(set(PROOF_WORDS.values())))})")
+        mark = ("moved", line.moved_to) if line.moved_to else marks.get(number)
+        if mark:
+            row["status"] = row["state"] = mark[0]
+            row["moved_to" if mark[0] == "moved" else "deferred_reason"] = mark[1]
+            rows.append(row)
+            continue
         lacking = []
-        for name in line.proofs:
+        for name in proofs:
             links = [comment.get("url") for comment in results if has_proof(name, comment["body"])]
             row["links"] += [link for link in links if link not in row["links"]]
             if links:
@@ -209,7 +293,9 @@ def review_done_when(lines: list[DoneLine], comments: Iterable[dict], is_strict:
                          if comment not in results and has_proof(name, comment["body"])]
             row["seen_not_counted"] += [link for link in elsewhere if link not in row["seen_not_counted"]]
             why = " (seen, not counted: that comment has no result heading)" if elsewhere else ""
-            lacking.append(f"line {number}: {name}{why}")
+            lacking.append(f"line {number}: {_proof_label(name)}{why}")
+        if is_proof_waived:
+            lacking = []
 
         if ticks.get(number) is False:
             row["status"] = "missing"
@@ -228,12 +314,30 @@ def review_done_when(lines: list[DoneLine], comments: Iterable[dict], is_strict:
             # No named proof and no tick: evidence elsewhere on the issue says nothing about this line
             if row["status"] == "unchecked":
                 unticked.append(f"line {number}: no proof named and not ticked in a result comment")
+        # Not matched in the newest result comment still counts as proven when it names proofs and all are found
+        is_proven = row["status"] in ("found", "waived") or (row["status"] == "not_matched" and proofs and not lacking)
+        row["state"] = "proven" if is_proven else "missing"
         missing += lacking
-        if line.unknown_words:
-            hints.append(f"line {number}: unknown proof word {', '.join(line.unknown_words)} "
-                         f"(known: {', '.join(sorted(set(PROOF_WORDS.values())))})")
         rows.append(row)
-    return {"lines": rows, "missing_proof": missing, "not_done": unticked, "decided_by": deciding, "hints": hints}
+    return {"lines": rows, "missing_proof": missing, "not_done": unticked, "decided_by": deciding, "hints": hints,
+            "states": summarize_states(rows)}
+
+
+def _proof_label(name: str) -> str:
+    return "picture or video (UI line default)" if name == "visual" else name
+
+
+def summarize_states(rows: list[dict]) -> dict:
+    """Review rows > {proven, missing, deferred, moved}: "line N: text" entries, with the reason or follow-up issue"""
+    states: dict = {state: [] for state in STATES}
+    for row in rows:
+        entry = f"line {row['line']}: {row['text']}"
+        if row["state"] == "deferred":
+            entry += f" (deferred: {row['deferred_reason']})"
+        elif row["state"] == "moved":
+            entry += f" (moved to #{row['moved_to']})"
+        states[row["state"]].append(entry)
+    return states
 
 
 def infer_kind(title: str, labels: Iterable[str]) -> str | None:
