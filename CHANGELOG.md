@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.166.0  
-**Last updated:** 2026-12-22T04:08:13Z  
+**Current version:** 4.167.0  
+**Last updated:** 2026-12-22T04:09:58Z  
+
+---
+
+## [4.167.0] - 2026-12-22
+
+**PR:** #1730  
+
+**Improvements**
+- `web open` in pro-launch opens faster: about 0.15 to 0.29 seconds less on macOS (Windows not measured).
+
+**Documentation**
+- A short web quick guide covers ordinary web work, so the full browser guide is read only when needed.
 
 ---
 

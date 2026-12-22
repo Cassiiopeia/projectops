@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T04:08:13Z",
-    "currentVersion": "4.166.0",
+    "lastUpdated": "2026-12-22T04:09:58Z",
+    "currentVersion": "4.167.0",
     "projectType": "basic",
-    "totalReleases": 515,
+    "totalReleases": 516,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.167.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1730,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Improvements**\n  * `web open` in pro-launch opens faster: about 0.15 to 0.29 seconds less on macOS (Windows not measured).\n\n* **Documentation**\n  * A short web quick guide covers ordinary web work, so the full browser guide is read only when needed.",
+      "parsed_changes": {
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "`web open` in pro-launch opens faster: about 0.15 to 0.29 seconds less on macOS (Windows not measured)."
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "A short web quick guide covers ordinary web work, so the full browser guide is read only when needed."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.166.0",
       "project_type": "basic",
