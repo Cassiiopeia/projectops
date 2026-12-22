@@ -4,7 +4,8 @@ from __future__ import annotations
 import desktop_input
 
 from pro_launch.commands.desktop.common import masked, public_window, secret_text
-from pro_launch.commands.desktop.input_ops import (STALE_REASONS, before_digest, ensure_front, finish,
+from pro_launch.commands.desktop.input_ops import (STALE_REASONS, before_digest, close_only_keys_refusal,
+                                                   close_only_window_refusal, ensure_front, finish,
                                                    keys_target_refusal, press_node, resolve_ref, stale_failure)
 from pro_launch.registry import Action
 from pro_launch.runtime import desktop_state
@@ -19,7 +20,7 @@ def execute(args) -> int:
     if value is None:
         return out({"ok": False, "code": "text_required", "error": "Needs --text, --text-env or --cred"})
     window, node, failure = resolve_ref(be, args.ref)
-    failure = failure or ensure_front(be, window)
+    failure = failure or close_only_window_refusal(window) or ensure_front(be, window)
     if failure:
         return out(failure)
     if node.get("secret") and not is_secret:
@@ -44,14 +45,14 @@ def execute(args) -> int:
             return out(stale_failure(detail))
         if not ok:
             ok, detail, transport, failure = press_node(be, window, node)
-        failure = failure or (keys_target_refusal(be, window) if ok else None)
+        failure = failure or ((keys_target_refusal(be, window) or close_only_keys_refusal(be)) if ok else None)
         if failure:
             return out(failure)
         if ok:
             ok, detail = be.type_text(value)
             transport = "keys"
     if ok and args.submit and transport != "keys":
-        refusal = keys_target_refusal(be, window)
+        refusal = keys_target_refusal(be, window) or close_only_keys_refusal(be)
         if refusal:
             return out(refusal)
     if ok and args.submit:

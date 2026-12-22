@@ -5,7 +5,8 @@ import desktop_input
 from app_input import parse_ratio
 
 from pro_launch.commands.desktop.common import compare_region, pick_window, public_window
-from pro_launch.commands.desktop.input_ops import (STALE_REASONS, before_digest, ensure_front, finish,
+from pro_launch.commands.desktop.input_ops import (STALE_REASONS, before_digest, close_only_window_refusal,
+                                                   ensure_front, finish,
                                                    guarded_mouse_click, mutating_refusal, named_action_refusal,
                                                    press_node, resolve_ref, stale_failure)
 from pro_launch.runtime import desktop_state
@@ -53,8 +54,9 @@ def execute(args) -> int:
     window, node, failure = resolve_ref(be, args.ref)
     if failure:
         return out(failure)
-    refusal = (named_action_refusal(node, args.named_action, args.confirm_mutating) if args.named_action
-               else mutating_refusal(node, args.confirm_mutating))
+    refusal = (close_only_window_refusal(window, None if args.named_action else node)
+               or (named_action_refusal(node, args.named_action, args.confirm_mutating) if args.named_action
+                   else mutating_refusal(node, args.confirm_mutating)))
     failure = refusal or ensure_front(be, window)
     if failure:
         return out(failure)

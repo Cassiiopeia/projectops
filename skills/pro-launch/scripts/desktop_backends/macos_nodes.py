@@ -17,6 +17,17 @@ SECURITY_AGENT_OWNER = "SecurityAgent"
 LOGIN_WINDOW_OWNER = "loginwindow"
 SECURE_OWNERS = (SECURITY_AGENT_OWNER, LOGIN_WINDOW_OWNER)
 
+# Force Quit Applications: a loginwindow window that asks for nothing, so it does not lock the desktop.
+# Only the exact structure below counts, and only its close button may be pressed
+FORCE_QUIT_TITLES = ("force quit applications", "응용 프로그램 강제 종료")
+FORCE_QUIT_BUTTON_LABELS = ("force quit", "강제 종료")
+FORCE_QUIT_SUBROLE = "AXSystemDialog"
+CLOSE_BUTTON_SUBROLE = "AXCloseButton"
+TEXT_INPUT_ROLES = ("AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "AXSecureTextField")
+# Elements read to confirm the window; a longer app list is unconfirmed and stays blocked
+FORCE_QUIT_MAX_NODES = 2000
+FORCE_QUIT_MAX_DEPTH = 8
+
 # Secure prompt kinds — only KEYCHAIN can be unlocked, by --allow-keychain-prompt
 SECURE_PROMPT_KEYCHAIN = "keychain"
 SECURE_PROMPT_ADMIN = "admin_auth"
@@ -222,6 +233,29 @@ def readiness_from(session: dict | None, owners_on_screen: list[str], is_ax_trus
     return {"locked": bool(session.get("CGSSessionScreenIsLocked")),
             "secure_desktop": any(o in SECURE_OWNERS for o in owners_on_screen),
             "permissions": {"accessibility": bool(is_ax_trusted), "screen_recording": bool(is_capture_allowed)}}
+
+
+# ── Force Quit window ──
+
+def is_force_quit_window(shape: dict) -> bool:
+    """{owner, title, subrole, default_button, has_close_button, roles, is_complete} > is this really Force Quit.
+
+    roles: every role and subrole in the window. Anything unread (is_complete False) is not confirmed.
+    """
+    roles = shape.get("roles") or []
+    return (shape.get("owner") == LOGIN_WINDOW_OWNER
+            and (shape.get("title") or "").strip().lower() in FORCE_QUIT_TITLES
+            and shape.get("subrole") == FORCE_QUIT_SUBROLE
+            and (shape.get("default_button") or "").strip().lower() in FORCE_QUIT_BUTTON_LABELS
+            and bool(shape.get("has_close_button"))
+            and bool(shape.get("is_complete"))
+            and roles.count("AXTable") == 1
+            and not any(r in TEXT_INPUT_ROLES for r in roles))
+
+
+def is_only_close_only_windows(secure_window_numbers: list[int], confirmed_numbers: list[int]) -> bool:
+    """Is every secure-owner window on screen a confirmed Force Quit window. Nothing on screen is not a yes."""
+    return bool(secure_window_numbers) and all(n in confirmed_numbers for n in secure_window_numbers)
 
 
 # ── Secure prompts ──

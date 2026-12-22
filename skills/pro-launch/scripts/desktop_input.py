@@ -23,7 +23,7 @@ import sys
 
 # Fields kept per node — shape of an elements entry in the result JSON
 NODE_FIELDS = ("ref", "text", "id", "desc", "role", "clickable", "enabled", "secret",
-               "actions", "named_actions", "bounds", "center", "window", "mutating")
+               "actions", "named_actions", "bounds", "center", "window", "mutating", "close_button")
 # Kinds treated as pressable (UIA ControlType · AX role normalized to short lowercase names)
 CLICKABLE_ROLES = {"button", "checkbox", "radiobutton", "menuitem", "hyperlink", "link", "tabitem",
                    "listitem", "treeitem", "combobox", "splitbutton", "edit", "textfield", "cell"}
