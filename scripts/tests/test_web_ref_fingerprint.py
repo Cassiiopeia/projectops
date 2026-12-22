@@ -38,7 +38,10 @@ def test_icon_words_and_typed_values_are_not_a_change():
                                     {"ref": 2, "tag": "button", "text": "icon:close"},
                                     {"ref": 3, "tag": "input", "text": "old value"}])
     for ref, tag, text in ((1, "button", "delete Delete"), (2, "button", "close"), (3, "input", "new")):
-        assert ref_fingerprint_mismatch(state, SimpleNamespace(ref=ref), {"tag": tag, "text": text}) is None
+        info = {"tag": tag, "text": text, "icons": ["delete", "close"]}
+        assert ref_fingerprint_mismatch(state, SimpleNamespace(ref=ref), info) is None
+    longer = {"tag": "button", "text": "Delete account", "icons": []}
+    assert ref_fingerprint_mismatch(state, SimpleNamespace(ref=1), longer)["code"] == "ref_stale"
 
 
 def test_no_fingerprint_recorded_passes():
