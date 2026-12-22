@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.175.0  
-**Last updated:** 2026-12-22T10:53:40Z  
+**Current version:** 4.175.1  
+**Last updated:** 2026-12-22T10:56:33Z  
+
+---
+
+## [4.175.1] - 2026-12-22
+
+**PR:** #1816  
+
+**Bug fixes**
+- pro-orchestra: a worker successor keeps the worker model, thinking and labels; a limit that resets within 3 hours is waited for; nothing is started on a full disk (#1814)
 
 ---
 

@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T10:53:40Z",
-    "currentVersion": "4.175.0",
+    "lastUpdated": "2026-12-22T10:56:33Z",
+    "currentVersion": "4.175.1",
     "projectType": "basic",
-    "totalReleases": 534,
+    "totalReleases": 535,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.175.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1816,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * pro-orchestra: a worker successor keeps the worker model, thinking and labels; a limit that resets within 3 hours is waited for; nothing is started on a full disk (#1814)",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "pro-orchestra: a worker successor keeps the worker model, thinking and labels; a limit that resets within 3 hours is waited for; nothing is started on a full disk (#1814)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.175.0",
       "project_type": "basic",
