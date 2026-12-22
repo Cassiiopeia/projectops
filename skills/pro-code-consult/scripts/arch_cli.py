@@ -11,8 +11,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from arch import (assets, cochange, copies, deps, detect, diff_review, installer, ledger, rule_documents,  # noqa: E402
-                  scan)
+from arch import (assets, cochange, copies, deps, detect, diff_review, installer, ledger, personal_style,  # noqa: E402
+                  rule_documents, scan)
 from arch.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
                                  split_output_options)
 
@@ -82,7 +82,24 @@ def cmd_diff(args, root):
     if ledger.load_rules(root):
         check = ledger.check_rules(root)
         result["ledger_new_violations"] = [{"rule": r["id"], **n} for r in check["rules"] for n in r.get("new", [])]
+    rules = personal_style.comment_rules(root)["rules"]
+    if rules:
+        result["personal_comment_rules"] = rules
+        return {**result, "next": "Judge new comments by personal_comment_rules first, then the file and the repo style; "
+                                  "show the fix list and fix after approval (references/check.md)"}
     return {**result, "next": "Show the fix list to the user and fix after approval (references/check.md)"}
+
+
+def cmd_comment_rules(args, root):
+    found = personal_style.comment_rules(root)
+    if found["config_unreadable"]:
+        return {"ok": False, "code": "config_unreadable", "summary": "config.json is not valid JSON: personal comment rules not read",
+                "next": "Tell the user in one line and continue with the repo comment style"}
+    count = len(found["rules"])
+    return {**found, "order": personal_style.STYLE_ORDER, "save_command": personal_style.SAVE_COMMAND,
+            "summary": f"{count} personal comment rules for {found['project']}" if count
+            else "No personal comment rules: the repo comment style holds",
+            "next": "Apply them to every new comment before showing it (references/check.md)" if count else "Write new comments like the surrounding file and scan comment_style (conventions 7.2)"}
 
 
 def cmd_cochange(args, root):
@@ -165,6 +182,7 @@ def build_parser() -> JsonArgumentParser:
     for command in (cochange_command, copies_command):
         command.add_argument("--limit", type=int, default=WIDE_VIEW_LIST_LIMIT, help="Maximum list size")
         command.add_argument("--out", help="Also write the full result here (outside the repo only)")
+    add("comment-rules", cmd_comment_rules, "The user's own comment rules (orchestra style, ids comment-*) and the order they apply in")
     add("rule-docs", cmd_rule_docs, "Missing paths and prose-comment inducing text in rule documents")
     ledger_command = add("ledger", cmd_ledger, "Freeze list check, first freeze and cleanup")
     ledger_command.add_argument("action", choices=["check", "freeze", "tighten"])

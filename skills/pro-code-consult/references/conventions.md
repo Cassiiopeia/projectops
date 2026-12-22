@@ -169,6 +169,8 @@ It holds what the code cannot say by itself. Everything else belongs in names, c
 ### 7.2 Match the style the repo already uses
 - Use the repo's comment language, doc comment form (JSDoc, docstring, Javadoc, `///`) and typical length. `scan` reports them in `comment_style`.
 - Follow the surrounding file first, then the repo. Do not introduce a second style.
+- The user's own comment rules (pro-code-consult `comment-rules`) come before both: user's rules > surrounding file > repo > 7.7.
+  They shape new comments only; comments on code you did not touch stay as they are (7.6).
 - Only when the repo has no clear style (no `comment_style.by_language` entry), use 7.7.
 
 ### 7.3 Values and linked locations

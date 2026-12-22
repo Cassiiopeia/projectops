@@ -36,7 +36,7 @@ Run the existing tests at the end of each step. If they fail, revert only that s
 
 - Deletion first: deleting comes before new abstractions
 - No new dependencies (unless the user asks)
-- Fix only comments attached to code you changed. If a comment above describes old behavior or carries an issue number, fix it; leave comments on untouched code as they are. New comments follow the repo's comment style (conventions §7.2)
+- Fix only comments attached to code you changed. If a comment above describes old behavior or carries an issue number, fix it; leave comments on untouched code as they are. New comments follow the user's comment rules first, then the repo's comment style (conventions §7.2, `comment-rules PATH`); test each one as `check.md` step 2 says, and handle a correction as in `check.md` step 3.5
 
 ## 4. Compare (after fixing)
 
