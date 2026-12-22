@@ -18,7 +18,7 @@ from __future__ import annotations
 import datetime
 import re
 
-from common.done_when import is_helper_comment, section_span
+from common.done_when import _visible_indices, is_helper_comment, section_span
 
 # Field key > label written and the words read for it (lower case)
 FIELDS = {
@@ -38,8 +38,26 @@ def is_status_title(title: str) -> bool:
     return title == "status" or title.startswith("status ")
 
 
+def _field_lines(lines: list[str], span: tuple[int, int, int]) -> dict[str, int]:
+    """Field key > index of its line in the section (first one per field, code and comments skipped)"""
+    found: dict[str, int] = {}
+    for index in _visible_indices(lines):
+        match = _FIELD_LINE_PATTERN.match(lines[index]) if span[1] <= index < span[2] else None
+        key = _WORD_TO_FIELD.get(match.group(1).strip().lower()) if match else None
+        if key:
+            found.setdefault(key, index)
+    return found
+
+
 def _span(lines: list[str]):
-    return section_span(lines, is_status_title)
+    """The first "Status..." section that holds a field line, else one titled exactly "Status" ("Status codes" is not one)"""
+    offset = 0
+    while span := section_span(lines[offset:], is_status_title):
+        span = tuple(index + offset for index in span)
+        if _field_lines(lines, span):
+            return span
+        offset = span[2]
+    return section_span(lines, "status".__eq__)
 
 
 def parse_status(body: str | None) -> dict | None:
@@ -49,11 +67,8 @@ def parse_status(body: str | None) -> dict | None:
     if span is None:
         return None
     status = dict.fromkeys(FIELDS)
-    for line in lines[span[1]:span[2]]:
-        match = _FIELD_LINE_PATTERN.match(line)
-        key = _WORD_TO_FIELD.get(match.group(1).strip().lower()) if match else None
-        if key and status[key] is None:
-            status[key] = match.group(2) or None
+    for key, index in _field_lines(lines, span).items():
+        status[key] = _FIELD_LINE_PATTERN.match(lines[index]).group(2) or None
     return status
 
 
@@ -63,14 +78,19 @@ def render_status(status: dict) -> list[str]:
 
 
 def replace_status(body: str | None, status: dict) -> str:
-    """Body with its Status section replaced, or the section appended at the end"""
+    """Body with the field lines of its Status section rewritten (every other line stays), or the section appended"""
     text = (body or "").replace("\r\n", "\n")
     lines = text.split("\n")
     span = _span(lines)
     if span is None:
         return text.rstrip("\n") + ("\n\n" if text.strip() else "") + "\n".join(render_status(status)) + "\n"
-    tail = lines[span[2]:]
-    return "\n".join(lines[:span[0]] + render_status(status) + ([""] + tail if tail else [""]))
+    found = set(_field_lines(lines, span).values())
+    at = min(found, default=span[1])
+    kept = [line for index, line in enumerate(lines) if index not in found]
+    fields = render_status(status)[1:]
+    if not found and at < len(kept) and kept[at].strip():
+        fields.append("")
+    return "\n".join(kept[:at] + fields + kept[at:])
 
 
 def now_text() -> str:

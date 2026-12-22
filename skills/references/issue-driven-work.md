@@ -91,8 +91,8 @@ Any agent can pick an issue up from its number alone. The working agent keeps on
 - Updated: 2026-12-22T10:00:00Z
 ```
 
-- Write it with `set-status {owner} {repo} {number} [--agent A] [--branch B] [--last S] [--next S] [--blockers S] [--as-comment] [--dry-run]` at each milestone (start, each finished piece, a blocker, a hand-over). Fields not given keep their value; `Updated` is set for you. The default edits the issue body section (added at the end when missing); `--as-comment` posts it as a comment instead.
-- Read it with `resume {owner} {repo} {number}`: `status.{owner,branch,last_step,next_step,blockers}`, `source` (`body` or `comment`), `updated`. **The newest wins**: the newest comment with a Status heading wins over the body section unless the body's `Updated` time is later. `code: no_status` when there is none.
+- Write it with `set-status {owner} {repo} {number} [--agent A] [--branch B] [--last S] [--next S] [--blockers S] [--as-comment] [--dry-run]` at each milestone (start, each finished piece, a blocker, a hand-over). Fields not given keep their value; `Updated` is set for you. Only the field lines are rewritten; notes, checklists and tables in the section stay. The default edits the issue body section (added at the end when missing); `--as-comment` posts it as a comment instead.
+- Read it with `resume {owner} {repo} {number}`: `status.{owner,branch,last_step,next_step,blockers}`, `source` (`body` or `comment`), `updated`. **The newest wins**: the newest comment with a Status section (field lines, or a heading that is exactly `Status`) wins over the body section unless the body's `Updated` time is later. `code: no_status` when there is none.
 
 ## How skills split the work
 
