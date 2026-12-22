@@ -57,7 +57,7 @@ def machine_answer(context: RunContext, task: dict, role: str, write_brief, allo
     if limit:
         return limit
     worker_brief = run_rules.augment(context, task, worker_brief)
-    if not machine.start and machine.runtime == "paseo":
+    if not machine.start and runtime.finds_machine_start:
         resolved = resolve_workspace(machine, context.project_info.key, workspaces_file, runtime)
         if isinstance(resolved, dict):
             return resolved
