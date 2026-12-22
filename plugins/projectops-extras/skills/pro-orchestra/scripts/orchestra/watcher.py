@@ -24,11 +24,14 @@ TICK_SECONDS = 120
 IDLE_END_SECONDS = 24 * 3600
 WARN_PERCENT = 80
 WARN_MINUTES_LEFT = 30
+WORKER_RESUME_TEXT = "The usage limit has reset. Continue your task from your save point and report."
 ON_LIMIT_WAIT = "wait"
 ON_LIMIT_TELL = "tell"
 ON_LIMIT_SUCCESSOR = "successor"
 # Sessions the watcher may start by itself in a day; after that it only tells
 DISK_RECOVERED_FACTOR = 1.2
+# At most one worker is woken in this time: each wake grows memory, swap and disk use
+WAKE_GAP_SECONDS = 120
 DISK_LISTED = 5
 STARTS_PER_DAY = 4
 # A worker is waited for instead of replaced when its limit resets within this
@@ -168,6 +171,7 @@ def tick(run: Path) -> list:
     on_limit = effective.get("lead.on_limit")
 
     stopped: list = []
+    resumed: list = []                  # at most one worker woken by discovery per look, like the waiting list
     is_lead_stopped = False
 
     def at_limit(agent, who, verdict, task=None):
@@ -193,6 +197,9 @@ def tick(run: Path) -> list:
         if runtime is None or not runtime.is_separate_session or stops.is_stopped(run, task["id"], worker.agent_id):
             continue
         verdict = limit_signals.check(run, worker, root, read)
+        # Stopped by the limit earlier and never registered (older watcher, restart): found from its transcript
+        if on_limit != ON_LIMIT_TELL and not resumed and verdict.state == "working":
+            resumed = _wake_unregistered(run, task["id"], worker, root, verdict, effective)
         if verdict.state == "limited":
             done += at_limit(worker, task["id"], verdict, task)
         elif verdict.state == "unproven":
@@ -200,7 +207,7 @@ def tick(run: Path) -> list:
     done += _say_stopped_workers(run, stopped, is_lead_stopped)
     done += _say_disk_low(run, root, effective)
     done += say_all_over_limit(run)
-    return done + _wake_after_reset(run, read)
+    return done + resumed + _wake_after_reset(run, read, root, effective)
 
 
 def _say_disk_low(run: Path, root, effective) -> list:
@@ -291,7 +298,8 @@ def _near_limit(run: Path, lead, read: dict, effective) -> list:
 def _start_successor(run: Path, root, effective, agent, who: str, task) -> tuple:
     """(what was done, on_limit to fall back to) with the daily cap on sessions started without a person"""
     if _is_capped():
-        return f"No successor: {STARTS_PER_DAY} were already started today.", ON_LIMIT_TELL
+        # The cap counts new sessions; waking the stopped one after the reset starts none
+        return f"No successor: {STARTS_PER_DAY} were already started today.", ON_LIMIT_WAIT
     agent_id, alias, problem = successor.start(run, root, effective, agent, who, task)
     if agent_id is None:
         # Without room or an app, waiting for the reset is what is left
@@ -382,7 +390,7 @@ def _say_unproven(run: Path, agent, who: str, verdict) -> list:
     return done
 
 
-def _wake_after_reset(run: Path, read: dict) -> list:
+def _wake_after_reset(run: Path, read: dict, root, effective) -> list:
     """One stopped agent per tick, the lead first, and only when a fresh reading shows room again"""
     waiting = store.read_json(state_path(run), {}).get("waiting") or []
     for entry in sorted(waiting, key=lambda item: item["who"] != LEAD_ROLE_NAME):
@@ -391,14 +399,73 @@ def _wake_after_reset(run: Path, read: dict) -> list:
         if window is None or window["percent"] >= limit_signals.FULL_PERCENT:
             continue
         agent = roster.agent_by_id(run, entry["agent_id"])
+        transcript = None if agent is None else limit_signals.transcript_of(agent, store.root_of(run))
+        # A new turn after the limit error: the lead or the user woke it already
+        if transcript and not runtimes.limit_in_transcript(transcript):
+            _change_state(state_path(run), lambda state: state.update(waiting=[item for item in state.get("waiting", []) if item != entry]))
+            continue
+        is_worker = entry["who"] != LEAD_ROLE_NAME
+        if is_worker:
+            may_wake, told = _wake_gate(run, root, effective)
+            if not may_wake:
+                return told                 # the entry stays: looked at again next time
+            _change_state(state_path(run), lambda state: state.update(woke_at=time.time()))
+        if transcript:
+            _mark_said(run, _resume_key(entry["agent_id"], transcript))
         text = (f"The usage limit has reset. Continue where you stopped: run `lead check --run {run.name}`, then `lead inbox --run {run.name}`."
                 if entry["who"] == LEAD_ROLE_NAME else
-                "The usage limit has reset. Continue your task from your save point and report.")
+                WORKER_RESUME_TEXT)
         if agent is None or not _send(agent, text):
             notify(f"projectops run {run.name}: the limit has reset, but {entry['who']} could not be woken.")
         _change_state(state_path(run), lambda state: state.update(waiting=[item for item in state.get("waiting", []) if item != entry]))
         return [f"woke {entry['who']}"]
     return []
+
+
+def _wake_gate(run: Path, root, effective) -> tuple:
+    """(may one worker be woken now, what to tell the lead): no while the disk is low or one was just woken"""
+    minimum = effective.get("machine.min_free_disk_gb_to_wake")
+    free = machine.free_disk_gb(root or run)
+    state = store.read_json(state_path(run), {})
+    if isinstance(minimum, (int, float)) and minimum > 0 and free is not None and free < minimum:
+        if state.get("is_wake_held"):
+            return False, []
+        _change_state(state_path(run), lambda saved: saved.update(is_wake_held=True))
+        return False, _say_once(run, f"wake_held:{time.time()}", f"limit-stopped workers are not woken: {free:.1f} GB free, "
+                                f"needs {minimum:g} GB (machine.min_free_disk_gb_to_wake). Free disk space; it is tried again.")
+    if state.get("is_wake_held"):
+        _change_state(state_path(run), lambda saved: saved.pop("is_wake_held", None))
+    return time.time() - state.get("woke_at", 0) >= WAKE_GAP_SECONDS, []
+
+
+def _wake_unregistered(run: Path, task_id: str, worker, root, verdict, effective) -> list:
+    """A held task whose closed session ends at a usage-limit error although its account has room again"""
+    if verdict.window is None or verdict.window["percent"] >= limit_signals.FULL_PERCENT:
+        return []
+    transcript = limit_signals.transcript_of(worker, root)
+    if not transcript or not runtimes.limit_in_transcript(transcript):
+        return []
+    key = _resume_key(worker.agent_id, transcript)
+    if key in store.read_json(state_path(run), {}).get("said", []) or not limit_signals.is_stopped_running(worker):
+        return []
+    may_wake, told = _wake_gate(run, root, effective)
+    if not may_wake:
+        return told
+    _mark_said(run, key)
+    _change_state(state_path(run), lambda state: state.update(woke_at=time.time()))
+    if not _send(worker, WORKER_RESUME_TEXT):
+        notify(f"projectops run {run.name}: the limit has reset, but {task_id} could not be woken.")
+        return []
+    return [f"woke {task_id}"]
+
+
+def _resume_key(agent_id: str, transcript: Path) -> str:
+    """One wake per limit stop: the file stands still until the session takes its next turn"""
+    return f"resume:{agent_id}:{int(transcript.stat().st_mtime)}"
+
+
+def _mark_said(run: Path, key: str) -> None:
+    _change_state(state_path(run), lambda state: state.setdefault("said", []).append(key))
 
 
 # Saying it

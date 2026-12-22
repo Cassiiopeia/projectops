@@ -43,6 +43,7 @@ metadata:
 |---|---|---|
 | `spend` | `normal` | How fast quota is spent; own layers only. `generous`: review backlog 6. `saving`: 2 workers, backlog 2, ceiling `sonnet`, handoff 90 large and 85 small. Values set by hand win. When the user says to go all out or to save, run `setup --answer spend=generous` or `spend=saving` |
 | `machine.max_load_per_core`, `machine.min_free_disk_gb` | `2.0`, `5` | While another worker runs, a new one waits and the answer says why; `0` = off |
+| `machine.min_free_disk_gb_to_wake` | `10` | The watcher wakes no limit-stopped worker under this free space (the lead is told once), and at most one per 2 minutes; `0` = off |
 | `handoff_at` | none (by plan) | Pass the lead on at this percent of the lead's `five_hour` window, or on a usage-guard `stop` |
 | `handoff_at_by_plan` | `large: 95`, `small: 90` | Used while `handoff_at` is unset. Large: Claude Max, Team, Enterprise; Codex Pro, Team, Enterprise. An unreadable plan counts as small and is said |
 | `handoff_at_by_profile` | `{}` | Profile alias: its own percent, ahead of the two above |
