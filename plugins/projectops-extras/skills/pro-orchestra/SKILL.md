@@ -56,7 +56,7 @@ Heavy or long work that would bloat one agent's context: split it across a lead 
 
 ## Take over
 
-Any session becomes the lead with `lead take` (`--force` when the old lead is gone and asked for no successor). There is exactly one lead; each new one raises the term and an earlier lead is refused. `lead take` answers with `package`: read it first, tell the user you lead now, then `lead inbox` and `lead inbox ack <id>` for each message handled. Forcing out a lead that was active within its lease needs `--reason` and the user's word; make the `stop_call` of the answer. While leading, write what only you know as it happens: `lead note --kind decided|promised|watch|waiting --text-file <file>`. Details: `references/protocol.md` §Lead seat.
+To pass the lead on yourself, `handover` (`--dry-run` first) does it in one command. Any session becomes the lead with `lead take` (`--force` when the old lead is gone and asked for no successor). There is exactly one lead; each new one raises the term and an earlier lead is refused. `lead take` answers with `package`: read it first, tell the user you lead now, then `lead inbox` and `lead inbox ack <id>` for each message handled. Forcing out a lead that was active within its lease needs `--reason` and the user's word; make the `stop_call` of the answer. While leading, write what only you know as it happens: `lead note --kind decided|promised|watch|waiting --text-file <file>`. Details: `references/protocol.md` §Lead seat.
 
 ## Several runs and shared things
 

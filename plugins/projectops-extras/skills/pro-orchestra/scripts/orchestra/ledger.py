@@ -151,6 +151,7 @@ def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[s
                      "dispatched_at": None})
         _forget_attempt(task)
         task.pop("limit_stop", None)
+        task.pop("handed_to", None)
         task["metrics"] = {"started": now_text(), "ended": None}
         # Folder for the worker's partial results (a taken-over task keeps what the lost worker saved);
         # a folder that cannot be made does not undo the claim: the returned task carries CHECKPOINT_PROBLEM_KEY
@@ -361,6 +362,15 @@ def mark_interrupted(run: Path, task_id: str, resume: dict,
     outcome = _change_one_task(run, task_id, interrupt)
     _record_metric(run, metrics.EVENT_INTERRUPTED, outcome)
     return outcome
+
+
+def mark_handed(run: Path, task_id: str, agent_id: str) -> None:
+    """handover --task started this worker for it: no second one until it claims"""
+    def change(task: Task, tasks: list) -> Optional[Refusal]:
+        task["handed_to"] = agent_id
+        return None
+
+    _change_one_task(run, task_id, change)
 
 
 def mark_limit_stop(run: Path, task_id: str, profile: str, resets_at: Optional[float]) -> Union[Task, Refusal]:

@@ -130,7 +130,7 @@ def _is_silenced(record: dict) -> bool:
             or stops.is_stopped(run, task_id=record["task_id"], agent_id=record["owner_agent_id"]))
 
 
-def _send(command: list | None) -> bool:
+def send_command(command: list | None) -> bool:
     if command is None:
         return False
     try:
@@ -153,11 +153,11 @@ def wake_owner(record: dict, note: str | None = None, is_lead_only: bool = False
     if worker:
         why = wait_owner.why_unreachable(run, worker)
         if not why:
-            if _send(wait_owner.command_for(run, worker.agent_id, text)):
+            if send_command(wait_owner.command_for(run, worker.agent_id, text)):
                 return True
             why = "the message did not reach it"
         text = f"{text}. Its owner {worker.agent_id} was not woken: {why}"
-    if _send(wait_owner.lead_command(run, text)):
+    if send_command(wait_owner.lead_command(run, text)):
         return True
     if not inbox.text_refusal(text):
         inbox.add(run, "job", "report", record["task_id"], text)
@@ -249,7 +249,7 @@ def _cancel(run: Path, job_id: str | None, task_id: str | None, is_all_workers: 
 def _deliver(run: Path, words: str) -> None:
     """Wake the lead seated now; an undelivered message waits in the inbox"""
     text = f"workers: {words}. See orchestra_cli.py status"
-    if not _send(wait_owner.lead_command(run, text)) and not inbox.text_refusal(text):
+    if not send_command(wait_owner.lead_command(run, text)) and not inbox.text_refusal(text):
         inbox.add(run, "job", "report", None, text)
 
 
