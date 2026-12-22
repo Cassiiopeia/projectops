@@ -81,7 +81,9 @@ class HandoverTest(unittest.TestCase):
 
     def test_a_watcher_that_is_off_is_said(self):
         problems = watcher.readiness_problems(self.run_path, {"lead.on_limit": "successor", "lead.watch": "on"})
-        self.assertTrue(any("not watched" in line for line in problems))
+        # Windows 는 watcher 자체가 없어 사유 문구가 다름
+        expected = "does not run on Windows" if os.name == "nt" else "not watched"
+        self.assertTrue(any(expected in line for line in problems), problems)
 
 
 if __name__ == "__main__":
