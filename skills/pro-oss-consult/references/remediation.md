@@ -85,15 +85,20 @@ A flood of update PRs can start the moment it is merged. State **the update inte
 
 projectops ships an optional workflow (`PROJECT-COMMON-ISSUE-ASSIGNMENT`) that lets contributors take an issue themselves:
 a `/assign` comment on an open issue labeled `good first issue` or `help wanted` assigns the commenter, `/unassign` gives it back,
-a free-form claim ("can I take this?") gets a hint to use `/assign`, and once a day a claim older than 7 days with no open linked pull request
-is released with a comment. The repository owner and bots are never assigned. It runs on `GITHUB_TOKEN` and needs no secret.
+a free-form claim ("can I take this?") gets a hint to use `/assign`, and once a day a claim gets a reminder on day 5 and, with no open linked
+pull request, is released with a comment on day 7. Claims are limited per person, and blocked on `needs triage` · on-hold · feedback labels.
+Once a pull request exists, one waiting on its author with no commit or comment for 14 days is labeled `stale` and closed 7 days later,
+releasing the issue (never one waiting on review). A pull request that links a free issue its author did not claim assigns it to them;
+if the issue is taken or they are over the limit, it is labeled `needs issue assignment` and never closed for that.
+The repository owner and bots are never assigned. It runs on `GITHUB_TOKEN` and needs no secret; pull requests are read by the daily
+pass (no `pull_request_target`), so no pull request code is ever checked out.
 
 **Recommend it only when C4 has demand behind it**: open `good first issue` · `help wanted` issues that outside people comment on
 ("can I work on this", "I'm on it"), claims that the maintainer assigns by hand days later, or claimed issues that sat for weeks with no PR.
 A repo with no outside contributors gets nothing from it but a bot; leave it out there (same rule as GOVERNANCE).
 For a showcase or portfolio repo it is optional, and for some goals another model fits better: check `issue-claiming.md` first and
-state the model and the reason in the plan. Gaps of the projectops bot that the survey found (no per-person limit, no warning before release)
-are listed there; mention them only as notes, not as reasons to skip the bot.
+state the model and the reason in the plan. The survey's gaps of the projectops bot are all closed now (see `issue-claiming.md`); do not
+list them as notes.
 
 Before planning it:
 
@@ -101,7 +106,8 @@ Before planning it:
 2. **No other claim bot is installed.** Look through `.github/workflows/` for `/assign`, `/take` or `issue_comment` workflows that add assignees.
    Two bots answering the same comment confuse contributors. If one exists, suggest keeping one instead of adding.
 3. **CONTRIBUTING says how to claim.** Propose a diff (do not overwrite) adding one line: comment `/assign` on its own line to take an issue,
-   and an assignment with no linked pull request is released after 7 days.
+   and an assignment with no linked pull request is released after 7 days. If CONTRIBUTING says pull requests without a claim are closed,
+   note in the plan that the bot only labels them `needs issue assignment`; closing stays a maintainer rule.
 
 How to add it, on a new branch of a local clone, as with every file addition:
 

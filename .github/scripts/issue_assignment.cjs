@@ -1,4 +1,5 @@
-// Issue claiming: /assign · /unassign · free-form claim hint, per-person limits, daily reminder and release of old claims
+// Issue claiming: /assign · /unassign · free-form claim hint, per-person limits, daily reminder and release of old claims,
+// stale handling of claimed pull requests waiting on their author, and pull requests from people who did not claim
 // Called by PROJECT-COMMON-ISSUE-ASSIGNMENT.yaml (and this repository's template copy) via actions/github-script
 
 const fs = require("node:fs");
@@ -12,6 +13,8 @@ const DEFAULT_OPTIONS = {
   reminderDays: 5, // day of the reminder comment (0 = no reminder)
   newcomerLimit: 1, // open claims without a linked pull request, for someone with no merged pull request here (0 = no limit)
   contributorLimit: 2, // the same after their first merged pull request (0 = no limit)
+  prIdleDays: 14, // days a claimed pull request waiting on its author may sit with no commit or comment from them before it is labeled stale
+  prCloseDays: 7, // days after the stale label with still no author activity before the pull request is closed and the issue released
   pinLabel: "pinned", // issues with this label are never reminded or released
   blockingLabels: ["needs triage", "status: on hold", "status: feedback"], // issues with one of these cannot be claimed
 };
@@ -34,6 +37,18 @@ const BOT_MARKER = "<!-- projectops:issue-assignment -->";
 // Hidden per-person markers on reminder and release comments, read back from the timeline instead of an external store
 const reminderMarker = (login) => `<!-- projectops:issue-assignment:reminder @${login.toLowerCase()} -->`;
 const releaseMarker = (login) => `<!-- projectops:issue-assignment:released @${login.toLowerCase()} -->`;
+// Hidden markers on pull request comments: the stale notice, and one note per linked issue and reason a pull request waits
+const STALE_MARKER = "<!-- projectops:issue-assignment:stale -->";
+const waitingMarker = (issueNumber, reason) => `<!-- projectops:issue-assignment:waiting #${issueNumber} ${reason.toLowerCase()} -->`;
+// Labels the bot puts on pull requests
+const STALE_LABEL = "stale";
+const NEEDS_ASSIGNMENT_LABEL = "needs issue assignment";
+// Closing keywords GitHub links an issue with ("Fixes #N", "closes owner/repo#N", "resolves https://github.com/owner/repo/issues/N")
+const CLOSING_REFERENCE =
+  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?[ \t]+(?:([\w.-]+\/[\w.-]+)#|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/|#)(\d+)\b/gi;
+// Check run results that leave a pull request waiting on its author ("action_required" waits on a maintainer's approval)
+const FAILING_CONCLUSIONS = ["failure", "timed_out"];
+const FAILING_STATUSES = ["failure", "error"];
 // version.yml keys that name the branch pull requests go to (current name first, then the older name)
 const DEVELOPMENT_BRANCH_KEYS = ["development_branch", "deploy_branch"];
 
@@ -67,6 +82,8 @@ function readAssignmentOptions(versionYmlText) {
     reminderDays: count("reminder_days", DEFAULT_OPTIONS.reminderDays, 0),
     newcomerLimit: count("newcomer_limit", DEFAULT_OPTIONS.newcomerLimit, 0),
     contributorLimit: count("contributor_limit", DEFAULT_OPTIONS.contributorLimit, 0),
+    prIdleDays: count("pr_idle_days", DEFAULT_OPTIONS.prIdleDays, 1),
+    prCloseDays: count("pr_close_days", DEFAULT_OPTIONS.prCloseDays, 1),
     pinLabel: value("pin_label") !== null ? unquote(value("pin_label")).toLowerCase() : DEFAULT_OPTIONS.pinLabel,
     blockingLabels: [...DEFAULT_OPTIONS.blockingLabels],
   };
@@ -213,6 +230,67 @@ function releasedText(login, issueNumber, claimDays = CLAIM_EXPIRY_DAYS) {
   ].join("\n");
 }
 
+function releasedAfterClosedPullRequestText(login, issueNumber, pullNumber) {
+  return [
+    releaseMarker(login),
+    `@${login}, pull request #${pullNumber} for this issue was closed without being merged, so I've released the assignment and it is free to claim again.`,
+    `If you are still working on it, reopen the pull request or comment \`/assign\`. Thanks for your work!`,
+  ].join("\n");
+}
+
+function releasedAfterStaleText(login, pullNumber, closeDays) {
+  return [
+    releaseMarker(login),
+    `@${login}, pull request #${pullNumber} for this issue was closed after ${closeDays} more days as \`${STALE_LABEL}\`, so I've released the assignment and it is free to claim again.`,
+  ].join("\n");
+}
+
+const waitReasonText = { draft: "it is still a draft", changes: "changes were requested", checks: "checks are failing" };
+
+function staleText(login, reasons, idleDays, closeAt, issueNumbers) {
+  const issues = issueNumbers.map((number) => `#${number}`).join(", ");
+  return [
+    STALE_MARKER,
+    `@${login}, this pull request is waiting on you (${reasons.map((reason) => waitReasonText[reason]).join(", ")}) and has had no commit or comment from you for ${idleDays} days, so I've labeled it \`${STALE_LABEL}\`.`,
+    `It will be closed after **${utcText(closeAt)}** and ${issues} released, unless you push a commit or comment here. Need more time or help? A comment is enough.`,
+  ].join("\n");
+}
+
+function closedStaleText(login, closeDays, issueNumbers) {
+  const issues = issueNumbers.map((number) => `#${number}`).join(", ");
+  return `@${login}, this pull request was labeled \`${STALE_LABEL}\` ${closeDays} days ago with no commit or comment from you since, so I've closed it and released ${issues} for someone else to pick up. Thanks for your work! You can reopen it and claim the issue again while it is free.`;
+}
+
+function assignedFromPullRequestText(login, issueNumber) {
+  return `Thanks @${login}! #${issueNumber} had no assignee, so I've assigned it to you because this pull request links it. No \`/assign\` needed.`;
+}
+
+function waitingTakenText(login, issueNumber, assignees) {
+  const owners = assignees.map((name) => `@${name}`).join(", ");
+  return [
+    `Thanks for the pull request, @${login}! It links #${issueNumber}, which is claimed by ${owners}, so I've labeled it \`${NEEDS_ASSIGNMENT_LABEL}\` and left it open.`,
+    `If that claim is released, the issue is assigned to you and the label removed. A maintainer may also decide sooner.`,
+  ].join("\n");
+}
+
+function waitingOverLimitText(login, issueNumber, claims, limit) {
+  return [
+    `Thanks for the pull request, @${login}! It links #${issueNumber}, which is free, but you already hold ${claims.length} claimed issue${claims.length === 1 ? "" : "s"} with no linked pull request and the limit is ${limit}:`,
+    "",
+    ...claims.map((issue) => `- #${issue.number} ${issue.title}`),
+    "",
+    `I've labeled this pull request \`${NEEDS_ASSIGNMENT_LABEL}\`. Open a pull request for one of them (a draft is fine) or comment \`/unassign\` on one, and the daily pass assigns #${issueNumber} to you.`,
+  ].join("\n");
+}
+
+function waitingReleasedText(login, issueNumber, releases) {
+  return `@${login}, #${issueNumber} was released from you ${releases} times, so the bot no longer assigns it to you. I've labeled this pull request \`${NEEDS_ASSIGNMENT_LABEL}\`; a maintainer can assign the issue by hand.`;
+}
+
+function waitingNotAssignableText(login, issueNumber) {
+  return `Thanks @${login}! This pull request links #${issueNumber}, which is free, but GitHub did not let me assign it to you. Comment \`/assign\` on #${issueNumber} and the bot assigns it to you. Until then this pull request is labeled \`${NEEDS_ASSIGNMENT_LABEL}\`.`;
+}
+
 // When this person was last assigned (timeline 'assigned' events)
 function lastAssignedAt(timeline, login) {
   const times = timeline
@@ -221,10 +299,23 @@ function lastAssignedAt(timeline, login) {
   return times.length ? Math.max(...times) : null;
 }
 
-// Is an open pull request linked to this issue? (Fixes #N or a link > 'cross-referenced' event)
-function hasOpenLinkedPullRequest(timeline) {
-  return timeline.some((event) => event.event === "cross-referenced" && event.source && event.source.issue
-    && event.source.issue.pull_request && event.source.issue.state === "open");
+// Pull requests that link this issue ("Fixes #N" or a link > 'cross-referenced' event)
+const linkedPullRequests = (timeline) => timeline
+  .filter((event) => event.event === "cross-referenced" && event.source && event.source.issue && event.source.issue.pull_request)
+  .map((event) => event.source.issue);
+
+// Does a linked pull request keep the claim? Any open one, or a merged one by one of these assignees: the issue stays
+// open until a release when pull requests go to a development branch, and a merged fix must not lose its claim
+function hasOpenLinkedPullRequest(timeline, assignees = []) {
+  const holders = assignees.map((login) => login.toLowerCase());
+  return linkedPullRequests(timeline).some((pull) => pull.state === "open"
+    || (Boolean(pull.pull_request.merged_at) && Boolean(pull.user) && holders.includes(pull.user.login.toLowerCase())));
+}
+
+// This person's linked pull request that was closed without merge after they were assigned, or null
+function closedUnmergedPullRequest(timeline, login, since) {
+  return linkedPullRequests(timeline).find((pull) => pull.state === "closed" && !pull.pull_request.merged_at
+    && pull.user && pull.user.login.toLowerCase() === login.toLowerCase() && Date.parse(pull.closed_at) >= since) || null;
 }
 
 // The bot's own comments on the timeline that carry a marker (a marker pasted by a person does not count)
@@ -245,7 +336,7 @@ async function openClaimsWithoutPullRequest({ github, repository, login, issueNu
   for (const issue of assigned) {
     if (issue.pull_request || issue.number === issueNumber || !hasClaimableLabel(issue)) continue;
     const timeline = await github.paginate(github.rest.issues.listEventsForTimeline, { ...repository, issue_number: issue.number, per_page: 100 });
-    if (!hasOpenLinkedPullRequest(timeline)) claims.push(issue);
+    if (!hasOpenLinkedPullRequest(timeline, [login])) claims.push(issue);
   }
   return claims;
 }
@@ -262,8 +353,276 @@ async function hasMergedPullRequest({ github, repository, login, association }) 
   }
 }
 
+const sameLogin = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
+
+const timelineOf = (github, repository, number) =>
+  github.paginate(github.rest.issues.listEventsForTimeline, { ...repository, issue_number: number, per_page: 100 });
+
+const latest = (times) => times.filter(Number.isFinite).reduce((max, time) => Math.max(max, time), 0);
+
+// Pull request body > numbers of the issues in this repository it links with a closing keyword
+function linkedIssueNumbers(body, repository) {
+  const self = `${repository.owner}/${repository.repo}`.toLowerCase();
+  const numbers = new Set();
+  for (const match of (body || "").matchAll(CLOSING_REFERENCE)) {
+    const other = match[1] || match[2];
+    if (!other || other.toLowerCase() === self) numbers.add(Number(match[3]));
+  }
+  return [...numbers].sort((a, b) => a - b);
+}
+
+// The issues behind those numbers (a number that is a pull request or no longer exists links nothing)
+async function linkedIssues({ github, repository, pullRequest }) {
+  const issues = [];
+  for (const number of linkedIssueNumbers(pullRequest.body, repository)) {
+    try {
+      const { data } = await github.rest.issues.get({ ...repository, issue_number: number });
+      if (!data.pull_request) issues.push(data);
+    } catch (error) {
+      if (error.status !== 404 && error.status !== 410) throw error;
+    }
+  }
+  return issues;
+}
+
+// Every write of the pull request stage goes through here, so a dry run lists it without sending it
+function makeWriter({ github, repository, isDryRun = false }) {
+  const planned = [];
+  const run = async (what, call) => {
+    planned.push(what);
+    return isDryRun ? null : call();
+  };
+  const issue = (number) => ({ ...repository, issue_number: number });
+  return {
+    planned,
+    isDryRun,
+    comment: (number, text) => run(`comment #${number}`, () => comment(github, repository, number, text)),
+    addLabel: (number, name) => run(`label #${number} +${name}`, () => github.rest.issues.addLabels({ ...issue(number), labels: [name] })),
+    // A label someone removed a moment ago (404) is already gone
+    removeLabel: (number, name) => run(`label #${number} -${name}`, () => github.rest.issues.removeLabel({ ...issue(number), name })
+      .catch((error) => { if (error.status !== 404) throw error; })),
+    assign: (number, login) => run(`assign #${number} > ${login}`, () => github.rest.issues.addAssignees({ ...issue(number), assignees: [login] })),
+    unassign: (number, login) => run(`unassign #${number} < ${login}`, () => github.rest.issues.removeAssignees({ ...issue(number), assignees: [login] })),
+    close: (number) => run(`close #${number}`, () => github.rest.pulls.update({ ...repository, pull_number: number, state: "closed" })),
+  };
+}
+
 /**
- * One comment: /unassign > release own claim · taken > say who has it · blocking label > not ready ·
+ * Pull request from someone who did not claim a linked issue: free and within their limit > assign it to them ·
+ * claimed by someone else, over the limit, released from them twice or not assignable > `needs issue assignment`
+ * label and one note per issue and reason · nothing left waiting > the label comes off. Never closes anything.
+ * Owner, collaborators, members and bots are left alone, and so are pull requests that link no claimable issue.
+ */
+async function claimForPullRequest({ github, repository, pullRequest, options, writer, core }) {
+  const author = pullRequest.user;
+  if (!isAssignableUser(author, repository.owner) || EXEMPT_ASSOCIATIONS.includes(pullRequest.author_association)) return null;
+  const login = author.login;
+  const issues = (await linkedIssues({ github, repository, pullRequest }))
+    .filter((issue) => issue.state === "open" && hasClaimableLabel(issue) && !blockingLabelsOn(issue, options).length);
+  const waiting = [];
+  const assigned = [];
+  let limit = null;
+  for (const issue of issues) {
+    const assignees = (issue.assignees || []).map((user) => user.login);
+    if (assignees.some((name) => sameLogin(name, login))) continue;
+    if (assignees.length) {
+      waiting.push({ issue, reason: `taken @${assignees.join(" @")}`, text: waitingTakenText(login, issue.number, assignees) });
+      continue;
+    }
+    const releases = releaseCount(await timelineOf(github, repository, issue.number), login);
+    if (releases >= MAX_RELEASES_PER_ISSUE) {
+      waiting.push({ issue, reason: "released", text: waitingReleasedText(login, issue.number, releases) });
+      continue;
+    }
+    if (limit === null) {
+      const isContributor = await hasMergedPullRequest({ github, repository, login, association: pullRequest.author_association });
+      limit = isContributor ? options.contributorLimit : options.newcomerLimit;
+    }
+    const claims = limit > 0 ? await openClaimsWithoutPullRequest({ github, repository, login, issueNumber: issue.number }) : [];
+    if (limit > 0 && claims.length >= limit) {
+      waiting.push({ issue, reason: "over-limit", text: waitingOverLimitText(login, issue.number, claims, limit) });
+      continue;
+    }
+    // GitHub accepts only people it allows on the issue: confirm from the response (a dry run assumes it would)
+    const response = await writer.assign(issue.number, login);
+    if (response && !(response.data.assignees || []).some((user) => sameLogin(user.login, login))) {
+      waiting.push({ issue, reason: "not-assignable", text: waitingNotAssignableText(login, issue.number) });
+      continue;
+    }
+    assigned.push(issue.number);
+    await writer.comment(pullRequest.number, assignedFromPullRequestText(login, issue.number));
+  }
+  const hasLabel = labelNames(pullRequest).includes(NEEDS_ASSIGNMENT_LABEL);
+  if (waiting.length || hasLabel) {
+    const timeline = await timelineOf(github, repository, pullRequest.number);
+    if (waiting.length) {
+      if (!hasLabel) await writer.addLabel(pullRequest.number, NEEDS_ASSIGNMENT_LABEL);
+      for (const item of waiting) {
+        const marker = waitingMarker(item.issue.number, item.reason);
+        if (!botCommentsWith(timeline, marker).length) await writer.comment(pullRequest.number, `${marker}\n${item.text}`);
+      }
+    } else if (botCommentsWith(timeline, "<!-- projectops:issue-assignment:waiting ").length) {
+      // Only a label this bot explained comes off; a maintainer's own label stays
+      await writer.removeLabel(pullRequest.number, NEEDS_ASSIGNMENT_LABEL);
+    }
+  }
+  for (const number of assigned) core.info(`${writer.isDryRun ? "would assign" : "assigned"} from pull request: #${number} > ${login} (#${pullRequest.number})`);
+  for (const item of waiting) core.info(`waiting: #${pullRequest.number} on #${item.issue.number} (${item.reason})`);
+  return { assigned, waiting: waiting.map((item) => `#${pullRequest.number}>#${item.issue.number}:${item.reason}`) };
+}
+
+// What the pull request waits on its author for (still a draft · changes requested and review not asked again ·
+// failing checks) and when the latest of those began; no reasons = it waits on maintainers
+async function waitingOnAuthor({ github, repository, pullRequest, timeline, core }) {
+  const login = pullRequest.user.login;
+  const reasons = [];
+  const starts = [];
+  if (pullRequest.draft) {
+    reasons.push("draft");
+    starts.push(...timeline.filter((event) => event.event === "convert_to_draft").map((event) => Date.parse(event.created_at)));
+  }
+  const latestReview = new Map();
+  for (const event of timeline) {
+    if (event.event !== "reviewed" || !event.user || sameLogin(event.user.login, login)) continue;
+    if (["approved", "changes_requested", "dismissed"].includes((event.state || "").toLowerCase())) latestReview.set(event.user.login.toLowerCase(), event);
+  }
+  const requested = new Set((pullRequest.requested_reviewers || []).map((user) => user.login.toLowerCase()));
+  const changes = [...latestReview].filter(([name, event]) => event.state.toLowerCase() === "changes_requested" && !requested.has(name));
+  if (changes.length) {
+    reasons.push("changes");
+    starts.push(...changes.map(([, event]) => Date.parse(event.submitted_at)));
+  }
+  try {
+    const ref = { ...repository, ref: pullRequest.head.sha };
+    const runs = (await github.paginate(github.rest.checks.listForRef, { ...ref, per_page: 100 })).filter((run) => FAILING_CONCLUSIONS.includes(run.conclusion));
+    const { data } = await github.rest.repos.getCombinedStatusForRef(ref);
+    const statuses = (data.statuses || []).filter((status) => FAILING_STATUSES.includes(status.state));
+    if (runs.length || statuses.length) {
+      reasons.push("checks");
+      starts.push(...runs.map((run) => Date.parse(run.completed_at)), ...statuses.map((status) => Date.parse(status.updated_at)));
+    }
+  } catch (error) {
+    core.warning(`checks of #${pullRequest.number} could not be read (${error.status || error.message}); treated as passing`);
+  }
+  return { reasons, since: latest(starts) };
+}
+
+// Latest commit, comment, review, force push, reopen or ready-for-review by the author (a commit dated in the future is ignored)
+async function lastAuthorActivity({ github, repository, pullRequest, timeline, now }) {
+  const login = pullRequest.user.login;
+  const times = [Date.parse(pullRequest.created_at)];
+  for (const event of timeline) {
+    if (!sameLogin((event.user || event.actor || {}).login, login)) continue;
+    if (event.event === "reviewed") times.push(Date.parse(event.submitted_at));
+    else if (["commented", "head_ref_force_pushed", "reopened", "ready_for_review"].includes(event.event)) times.push(Date.parse(event.created_at));
+  }
+  const commits = await github.paginate(github.rest.pulls.listCommits, { ...repository, pull_number: pullRequest.number, per_page: 100 });
+  for (const commit of commits) {
+    if (![commit.author, commit.committer].some((user) => user && sameLogin(user.login, login))) continue;
+    const time = Date.parse(commit.commit.committer.date);
+    if (time <= now) times.push(time);
+  }
+  return latest(times);
+}
+
+const labelEventTimes = (timeline, kind) => timeline
+  .filter((event) => event.event === kind && event.label && event.label.name.toLowerCase() === STALE_LABEL)
+  .map((event) => Date.parse(event.created_at));
+
+/**
+ * Claimed pull request (its author holds a linked claimable issue that is not pinned): waiting on the author with no
+ * commit or comment from them for prIdleDays > `stale` label + notice with the closing time · prCloseDays more with
+ * still no author activity > close it and release the issue · author active again or no longer waiting on them > the
+ * label comes off and the clock restarts. A pull request waiting on maintainers never goes stale.
+ */
+async function reviewClaimedPullRequest({ github, repository, pullRequest, options, writer, core, now }) {
+  const author = pullRequest.user;
+  if (!isAssignableUser(author, repository.owner)) return null;
+  const login = author.login;
+  const claimed = (await linkedIssues({ github, repository, pullRequest })).filter((issue) => issue.state === "open"
+    && hasClaimableLabel(issue) && !isPinned(issue, options) && (issue.assignees || []).some((user) => sameLogin(user.login, login)));
+  if (!claimed.length) return null;
+  const numbers = claimed.map((issue) => issue.number);
+  const timeline = await timelineOf(github, repository, pullRequest.number);
+  const waiting = await waitingOnAuthor({ github, repository, pullRequest, timeline, core });
+  const activity = await lastAuthorActivity({ github, repository, pullRequest, timeline, now });
+  const key = `#${pullRequest.number}`;
+  if (labelNames(pullRequest).includes(STALE_LABEL)) {
+    const staleAt = latest(labelEventTimes(timeline, "labeled")) || latest(botCommentsWith(timeline, STALE_MARKER).map((event) => Date.parse(event.created_at))) || now;
+    if (!waiting.reasons.length || activity > staleAt) {
+      await writer.removeLabel(pullRequest.number, STALE_LABEL);
+      return { action: "unstaled", key };
+    }
+    if (now < staleAt + options.prCloseDays * MILLISECONDS_PER_DAY) return { action: "stale", key };
+    await writer.comment(pullRequest.number, closedStaleText(login, options.prCloseDays, numbers));
+    await writer.close(pullRequest.number);
+    for (const number of numbers) {
+      await writer.unassign(number, login);
+      await writer.comment(number, releasedAfterStaleText(login, pullRequest.number, options.prCloseDays));
+    }
+    return { action: "closed", key, released: numbers.map((number) => `#${number}:${login}`) };
+  }
+  if (!waiting.reasons.length) return { action: "waiting on maintainers", key };
+  const idleSince = Math.max(activity, waiting.since, latest(labelEventTimes(timeline, "unlabeled")));
+  if (now < idleSince + options.prIdleDays * MILLISECONDS_PER_DAY) return { action: "active", key };
+  await writer.addLabel(pullRequest.number, STALE_LABEL);
+  await writer.comment(pullRequest.number, staleText(login, waiting.reasons, options.prIdleDays, now + options.prCloseDays * MILLISECONDS_PER_DAY, numbers));
+  return { action: "staled", key: `${key} (${waiting.reasons.join(", ")})` };
+}
+
+// Daily pass over open pull requests: stale handling first, so an issue it frees goes to the oldest waiting pull request
+async function reviewPullRequests({ github, repository, core, isDryRun, now, options }) {
+  const writer = makeWriter({ github, repository, isDryRun });
+  const pulls = await github.paginate(github.rest.pulls.list, { ...repository, state: "open", sort: "created", direction: "asc", per_page: 100 });
+  const found = { staled: [], unstaled: [], closed: [], assigned: [], waiting: [] };
+  const released = [];
+  const open = [];
+  for (const pullRequest of pulls) {
+    const result = await reviewClaimedPullRequest({ github, repository, pullRequest, options, writer, core, now });
+    if (result && found[result.action]) found[result.action].push(result.key);
+    if (result && result.action === "closed") released.push(...result.released);
+    else open.push(pullRequest);
+  }
+  for (const pullRequest of open) {
+    const result = await claimForPullRequest({ github, repository, pullRequest, options, writer, core });
+    if (result) {
+      found.assigned.push(...result.assigned.map((number) => `#${number}>#${pullRequest.number}`));
+      found.waiting.push(...result.waiting);
+    }
+  }
+  const verb = (word) => (isDryRun ? `would ${word}` : word);
+  const line = (word, list) => `${word} ${list.length}${list.length ? ` (${list.join(", ")})` : ""}`;
+  core.info(`pull requests: ${[line(verb("mark stale"), found.staled), line(verb("unmark stale"), found.unstaled),
+    line(verb("close stale"), found.closed), line(verb("assign issues"), found.assigned), line("waiting for an issue", found.waiting)].join(" · ")}`);
+  return { released, planned: writer.planned };
+}
+
+// After a release by /unassign: the oldest pull request waiting for this issue gets it
+async function handOverToWaitingPullRequests({ github, repository, issueNumber, options, core }) {
+  const writer = makeWriter({ github, repository });
+  const labeled = await github.paginate(github.rest.issues.listForRepo,
+    { ...repository, state: "open", labels: NEEDS_ASSIGNMENT_LABEL, sort: "created", direction: "asc", per_page: 100 });
+  for (const pullRequest of labeled) {
+    if (!pullRequest.pull_request || !linkedIssueNumbers(pullRequest.body, repository).includes(issueNumber)) continue;
+    await claimForPullRequest({ github, repository, pullRequest, options, writer, core });
+  }
+}
+
+/**
+ * Comment on a pull request labeled `stale` by its author > the label comes off and the clock restarts
+ * (a push or review is seen by the daily pass before it decides to close)
+ */
+async function handlePullRequestComment({ github, context, core }) {
+  const { issue: pullRequest, comment: reply } = context.payload;
+  if (!pullRequest || !pullRequest.pull_request) return core.info("skip: not a pull request comment");
+  if (!sameLogin(reply.user && reply.user.login, pullRequest.user && pullRequest.user.login)) return core.info("skip: not the pull request author");
+  if (!labelNames(pullRequest).includes(STALE_LABEL)) return core.info(`skip: #${pullRequest.number} is not ${STALE_LABEL}`);
+  await makeWriter({ github, repository: context.repo }).removeLabel(pullRequest.number, STALE_LABEL);
+  core.info(`unmarked stale: #${pullRequest.number} (author comment)`);
+}
+
+/**
+ * One comment: /unassign > release own claim (and hand the issue to a pull request waiting for it) · taken > say who has it · blocking label > not ready ·
  * free-form claim > /assign hint · released twice > refuse · over the limit > list claims · /assign > assign + welcome
  */
 async function handleClaimComment({ github, context, core, workspace, now = Date.now() }) {
@@ -283,7 +642,8 @@ async function handleClaimComment({ github, context, core, workspace, now = Date
     if (!isMine) return core.info("skip: /unassign from someone not assigned");
     await github.rest.issues.removeAssignees({ ...repository, issue_number: issue.number, assignees: [login] });
     await comment(github, repository, issue.number, unassignedText(login));
-    return core.info(`unassigned: #${issue.number} < ${login}`);
+    core.info(`unassigned: #${issue.number} < ${login}`);
+    return handOverToWaitingPullRequests({ github, repository, issueNumber: issue.number, options, core });
   }
   if (isMine) return core.info("skip: already assigned to the commenter");
   if (assignees.length > 0) {
@@ -328,8 +688,10 @@ async function handleClaimComment({ github, context, core, workspace, now = Date
 }
 
 /**
- * Daily pass: labeled issues (not pinned) > assigned time per assignee, no open linked PR >
- * reminder day: one reminder comment · claim days: unassign + comment
+ * Daily pass: labeled issues (not pinned) > assigned time per assignee, no open or merged linked PR >
+ * their linked PR closed without merge since the assignment: unassign + comment ·
+ * reminder day: one reminder comment · claim days: unassign + comment.
+ * Then open pull requests: stale handling, and pull requests from people who did not claim (reviewPullRequests)
  */
 async function releaseStaleClaims({ github, context, core, isDryRun = false, now = Date.now(), workspace }) {
   const repository = context.repo;
@@ -344,13 +706,21 @@ async function releaseStaleClaims({ github, context, core, isDryRun = false, now
       seen.add(issue.number);
       if (isPinned(issue, options)) continue;
       const timeline = await github.paginate(github.rest.issues.listEventsForTimeline, { ...repository, issue_number: issue.number, per_page: 100 });
-      if (hasOpenLinkedPullRequest(timeline)) continue;
+      if (hasOpenLinkedPullRequest(timeline, issue.assignees.map((user) => user.login))) continue;
       for (const user of issue.assignees) {
         // Never touch issues the owner took
         if (!isAssignableUser(user, repository.owner)) continue;
         const assignedAt = lastAssignedAt(timeline, user.login);
         if (assignedAt === null) continue;
         const key = `#${issue.number}:${user.login}`;
+        const closedPull = closedUnmergedPullRequest(timeline, user.login, assignedAt);
+        if (closedPull) {
+          released.push(key);
+          if (isDryRun) continue;
+          await github.rest.issues.removeAssignees({ ...repository, issue_number: issue.number, assignees: [user.login] });
+          await comment(github, repository, issue.number, releasedAfterClosedPullRequestText(user.login, issue.number, closedPull.number));
+          continue;
+        }
         const releaseAt = assignedAt + options.claimDays * MILLISECONDS_PER_DAY;
         if (now >= releaseAt) {
           released.push(key);
@@ -368,10 +738,12 @@ async function releaseStaleClaims({ github, context, core, isDryRun = false, now
   }
   core.info(`${isDryRun ? "would remind" : "reminded"} ${reminded.length}: ${reminded.join(", ") || "none"}`);
   core.info(`${isDryRun ? "would release" : "released"} ${released.length}: ${released.join(", ") || "none"}`);
+  const pullRequests = await reviewPullRequests({ github, repository, core, isDryRun, now, options });
+  released.push(...pullRequests.released);
   return released;
 }
 
 module.exports = {
-  handleClaimComment, releaseStaleClaims, classifyComment, hasClaimableLabel, readDevelopmentBranch, resolvePullRequestBase,
-  repositoryLinks, readAssignmentOptions, CLAIM_EXPIRY_DAYS, DEFAULT_OPTIONS,
+  handleClaimComment, handlePullRequestComment, releaseStaleClaims, classifyComment, hasClaimableLabel, readDevelopmentBranch,
+  resolvePullRequestBase, repositoryLinks, readAssignmentOptions, linkedIssueNumbers, CLAIM_EXPIRY_DAYS, DEFAULT_OPTIONS,
 };
