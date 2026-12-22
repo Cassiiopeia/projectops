@@ -529,7 +529,7 @@ async function settlePaths({ io, settings, mode, existing, cwd }) {
   } else {
     for (const type of settings.types) if (type !== "basic" && !settings.paths.has(type)) settings.paths.set(type, existing?.paths.get(type) || ".");
   }
-  settings.resolvers = makeResolvers(cwd, settings.repoName, settings.paths);
+  settings.resolvers = makeResolvers(cwd, settings.repoName, settings.paths, settings.types);
 }
 
 // @wizard env plan questions (full/workflows only, not in update mode) and the update-mode bulk conflict decision

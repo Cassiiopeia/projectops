@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { stdin, stderr } from "node:process";
 import { PATHS } from "../core/paths.js";
 import { exists, listYamlFiles } from "../core/fsutil.js";
-import { parseWizardLine, resolveToken, resolveGlobalTokens, typedKey } from "../core/wizard-env.js";
+import { parseWizardLine, resolveToken, resolveGlobalTokens, typedKey, isPlaceholderDefault } from "../core/wizard-env.js";
 import { loadWizardPrompts, wfField, workflowDisplayName } from "../core/wizard-labels.js";
 import * as engine from "./readline-engine.js";
 import { t } from "../i18n/index.js";
@@ -69,7 +69,7 @@ export function collectAsks(tempDir, types = [], opts = {}) {
           //        would make users think "the literal gets written as is?".
           const typeDefault = resolveGlobalTokens(
             p.arg.startsWith("@") ? resolveToken(p.arg.slice(1), type, resolvers) : p.arg,
-            repoName,
+            resolvers.repo?.(type) || repoName,
           );
           if (!typeDefaults.has(typedKey(type, p.key))) fields.push({ type, key: p.key });
           typeDefaults.set(typedKey(type, p.key), typeDefault);
@@ -128,7 +128,8 @@ async function promptEach(io, prompts, asks, todoFields, values, log) {
     printFieldCard(prompts, field.key, info, i, tot, log);
     let input = await io.text({ message: t("envPlan.valuePrompt", { def }), defaultValue: def });
     if (input === CANCEL || input == null || input === "") input = def;
-    values.set(typedKey(field.type, field.key), input);
+    // A sample default confirmed with Enter is not a value: leave the token so verification reports it
+    if (!isPlaceholderDefault(input)) values.set(typedKey(field.type, field.key), input);
     const label = wfField(prompts, field.type, field.key, "label");
     log(`         → ${label} = ${input}`);
     log("");
