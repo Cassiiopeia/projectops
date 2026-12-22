@@ -1,7 +1,15 @@
 # Changelog
 
-**Current version:** 4.178.0  
-**Last updated:** 2026-12-22T13:17:46Z  
+**Current version:** 4.179.0  
+**Last updated:** 2026-12-22T13:49:09Z  
+
+---
+
+## [4.179.0] - 2026-12-22
+
+**PR:** #1844  
+
+**The README says how to remove projectops from a repository and from your computer.**
 
 ---
 

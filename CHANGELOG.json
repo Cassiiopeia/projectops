@@ -1,14 +1,31 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T13:17:46Z",
-    "currentVersion": "4.178.0",
+    "lastUpdated": "2026-12-22T13:49:09Z",
+    "currentVersion": "4.179.0",
     "projectType": "basic",
-    "totalReleases": 542,
+    "totalReleases": 543,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.179.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1844,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n### New features\n* See every skill setting on one screen (value, source, choices) and change it with `prefs set`; the entry skill does it when you ask in your own words.\n\n### Bug fixes\n* The installer no longer lists CodeRabbit when it was not installed, names the status labels it really creates, and tells a repository without `origin` to add it first.\n* The confirm card shows the PR comment choice and the repository language, and the language can be changed there.\n\n### Documentation\n* The README says how to remove projectops from a repository and from your computer.",
+      "parsed_changes": {
+        "the_readme_says_how_to_remove_projectops_from_a_repository_and_from_your_computer": {
+          "title": "The README says how to remove projectops from a repository and from your computer.",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.178.0",
       "project_type": "basic",
