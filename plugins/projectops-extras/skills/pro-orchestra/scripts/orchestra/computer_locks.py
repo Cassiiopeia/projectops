@@ -87,6 +87,27 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
     return granted
 
 
+def queue_up(name: str, holder: Holder) -> None:
+    """A `lock wait` refused before the lock was looked at (a pro-launch lease holds the device) keeps its place too"""
+    name = normalise_lock_name(name)
+    if not NAME_PATTERN.fullmatch(name):
+        return
+    with store.locked(_path()):
+        data = _read()
+        _look_in_queue(data.setdefault("queues", {}).setdefault(name, []), holder)
+        store.write_json(_path(), data)
+
+
+def queues() -> dict:
+    """{lock name: agent ids still waiting, first in line first}"""
+    with store.locked(_path()):
+        data = _read()
+    now = time.time()
+    waiting = {name: [entry["agent_id"] for entry in queue if now - entry["seen_at"] <= WAITER_FRESH_SECONDS]
+               for name, queue in data.get("queues", {}).items()}
+    return {name: agents for name, agents in sorted(waiting.items()) if agents}
+
+
 def release(name: str, run_id: str, agent_id: str, is_lead: bool):
     """The holder, or the lead of the holder's run > the freed record; anything else is refused. A free lock is not an error"""
     name = normalise_lock_name(name)
