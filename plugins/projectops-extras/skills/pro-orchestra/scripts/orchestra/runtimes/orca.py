@@ -162,6 +162,10 @@ class OrcaRuntime:
                             "--body", shlex.quote(text), "--json"])
         return bash_call(command, f"Send to Orca worker {agent_id}")
 
+    def without_finish_notice(self, call: dict) -> dict:
+        # 이 런타임은 전송 시 완료 알림을 예약하지 않는다.
+        return call
+
     def wake_command(self, agent_id: str, text: str) -> Optional[list]:
         """`orchestration send`: the Orca help says never to type into an agent's input"""
         cli = _installed_cli()
