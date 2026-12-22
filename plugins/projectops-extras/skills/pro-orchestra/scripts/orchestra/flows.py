@@ -58,14 +58,16 @@ def plan(effective, name: str, issue: Optional[str]) -> Union[list, Refusal]:
     return planned
 
 
-def add(run: Path, first: ledger.Task, planned: list, issue: Optional[str], kinds) -> Union[list, Refusal]:
+def add(run: Path, first: ledger.Task, planned: list, issue: Optional[str], kinds,
+        more_issues: Optional[list] = None) -> Union[list, Refusal]:
     """The follow-up tasks, each depending on the one before; only the last one needs the proof on the issue"""
     number = _ISSUE_NUMBER.search(issue or "")
     suffix = f" (#{number.group(1)})" if number else ""
     previous, added = first["id"], []
     for index, step in enumerate(planned):
         work = {"step": step["step"], "command": step["command"],
-                "issue": issue if index == len(planned) - 1 else None}
+                "issue": issue if index == len(planned) - 1 else None,
+                "more_issues": more_issues if index == len(planned) - 1 else None}
         # A step edits no file of its own: a path only this step has, so it never blocks another task's files
         scope = [f".git/flow/{first['id']}/{step['step']}"]
         outcome = ledger.add(run, f"{step['step']}: {first['title']}{suffix}", step["kind"], scope, [previous],
