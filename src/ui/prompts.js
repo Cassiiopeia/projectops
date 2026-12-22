@@ -4,6 +4,7 @@
 import * as engine from "./readline-engine.js";
 import { t } from "../i18n/index.js";
 import { VALID_TYPES } from "../core/project-types.js";
+import { REPO_LANGUAGES } from "../core/repo-language.js";
 
 export const CANCEL = engine.CANCEL;
 
@@ -46,6 +47,7 @@ export async function editMenu({ showOptional = false, axes = null } = {}) {
     { value: "type", label: t("edit.type") },
     { value: "version", label: t("edit.version") },
     { value: "branch", label: t("edit.branch") },
+    { value: "language", label: t("edit.language") },
   ];
   if (showOptional) {
     const hasDeploy = axes == null || axes.deploy.length > 0;
@@ -62,6 +64,15 @@ export async function editMenu({ showOptional = false, axes = null } = {}) {
   }
   options.push({ value: "done", label: t("edit.done") });
   return engine.select({ message: t("edit.prompt"), options });
+}
+
+// Language of issue/PR templates and bot messages written into the repository
+export async function selectRepoLanguage(current = "en") {
+  return engine.select({
+    message: t("edit.language"),
+    options: REPO_LANGUAGES.map((value) => ({ value, label: t(`language.name.${value}`) })),
+    initialValue: current,
+  });
 }
 
 // Type multiselect.

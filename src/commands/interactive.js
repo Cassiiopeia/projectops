@@ -33,7 +33,7 @@ import { runSkills } from "./skills.js";
 import * as prompts from "../ui/prompts.js";
 import { t, getLang, withLang } from "../i18n/index.js";
 import { resolveLabelStyle } from "../core/label-style.js";
-import { resolveRepoLanguage } from "../core/repo-language.js";
+import { resolveRepoLanguage, REPO_LANGUAGES } from "../core/repo-language.js";
 import { printSummary } from "../ui/summary.js";
 import { printCancelNotice } from "../ui/cancel-notice.js";
 import { listUnappliedBranchValues } from "../core/branch-report.js";
@@ -500,6 +500,9 @@ async function editSettings({ io, trace, settings, tempDir, cwd }) {
         if (/^\d+\.\d+\.\d+$/.test(typedVersion)) settings.version = typedVersion;
         else io.note?.(t("flow.badVersion"), t("flow.badVersionTitle"));
       }
+    } else if (what === "language") {
+      const picked = await io.selectRepoLanguage?.(settings.language);
+      if (!isCancel(picked) && REPO_LANGUAGES.includes(picked)) settings.language = picked;
     } else if (what === "branch") {
       const typedBranch = await io.askText(t("flow.askBranch"), settings.branch);
       if (!isCancel(typedBranch) && typedBranch) settings.branch = typedBranch;
@@ -647,7 +650,7 @@ function printFinishSummary({ io, trace, cwd, mode, settings, result, files, mig
   }
 }
 
-function summarize({ mode, types, version, branch, deployTarget, publishTargets, includeSecretBackup, showOptional, changelogProvider, codeReviewCoderabbit }) {
+function summarize({ mode, types, version, branch, deployTarget, publishTargets, includeSecretBackup, showOptional, changelogProvider, codeReviewCoderabbit, aiPrSummary, language }) {
   const lines = [
     `${t("sum.mode")}: ${modeLabel(mode)}`,
     `${t("sum.types")}: ${types.join(", ")}${types.length > 1 ? t("sum.multi") : ""}`,
@@ -660,7 +663,9 @@ function summarize({ mode, types, version, branch, deployTarget, publishTargets,
     lines.push(`${t("sum.secret")}: ${includeSecretBackup ? t("card.included") : t("card.excluded")}`);
     lines.push(`${t("sum.changelog")}: ${changelogProvider || "commit"}`);
     lines.push(`${t("sum.coderabbit")}: ${codeReviewCoderabbit ? t("sum.on") : t("sum.off")}`);
+    lines.push(`${t("sum.prSummary")}: ${aiPrSummary === false ? t("sum.off") : t("sum.on")}`);
   }
+  if (language) lines.push(`${t("sum.language")}: ${t(`language.name.${language}`)}`);
   return lines.join("\n");
 }
 

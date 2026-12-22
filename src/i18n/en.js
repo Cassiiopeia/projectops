@@ -52,6 +52,11 @@ export default {
   "edit.changelog": "Release notes (changelog) generator",
   "edit.releaseBranch": "Release source (development) branch",
   "edit.secret": "Include secret backup",
+  "edit.language": "Repository language (issue/PR templates, bot messages)",
+  "sum.prSummary": "PR change summary",
+  "sum.language": "Repository language",
+  "language.name.en": "English",
+  "language.name.ko": "Korean",
   "edit.done": "All correct, continue",
   "types.prompt": "Select project types (Space to toggle, Enter to confirm)",
 

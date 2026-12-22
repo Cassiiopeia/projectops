@@ -49,6 +49,11 @@ export default {
   "edit.changelog": "릴리스 노트(changelog) 생성기",
   "edit.releaseBranch": "릴리스 소스(개발) 브랜치",
   "edit.secret": "Secret 백업 포함 여부",
+  "edit.language": "저장소 언어 (이슈·PR 템플릿, 봇 메시지)",
+  "sum.prSummary": "PR 변경 요약",
+  "sum.language": "저장소 언어",
+  "language.name.en": "영어",
+  "language.name.ko": "한국어",
   "edit.done": "모두 맞음, 계속",
   "types.prompt": "프로젝트 타입을 선택하세요 (Space 토글, Enter 확정)",
 

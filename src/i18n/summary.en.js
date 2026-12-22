@@ -96,7 +96,7 @@ export default {
   "done.todo.coderabbit3": "Free for public repositories (3 reviews per hour)",
   "done.todo.labels": "(Recommended) Create the template labels",
   "done.todo.labels1": "Actions tab > PROJECT-SYNC-GITHUB-LABELS > Run workflow, once.",
-  "done.todo.labels2": "Without it the status labels (todo, in progress) do not exist and label automation is ignored.",
+  "done.todo.labels2": "Without it the status labels ({todo}, {doing}) do not exist and label automation is ignored.",
   "done.guide": "For details see:",
   "done.log.title": "Run record",
   "done.log.log": "Log",
