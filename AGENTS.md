@@ -48,7 +48,7 @@ The full rules are in Korean in `CLAUDE.md` and `docs/architecture/agent/`. This
 Rules that apply everywhere:
 
 - **Windows is verified only with code page 949 and a non-ASCII path.** Use `fsutil.copyPathSync`, never `fs.cpSync` (silent exit on non-ASCII paths in Node 22+). Give `subprocess.run(text=True)` an `encoding` or `errors="replace"` (Korean output turns `stdout` into `None`). Join commands in Windows instructions with `;`, not `&&` (PowerShell 5.1). Reproduce with `unset PYTHONUTF8 PYTHONIOENCODING`; `PYTHONUTF8=1` hides all of these.
-- **Only five guard checks are kept** (`test/rename-consistency.test.js`, `test/options-schema.test.js`, `scripts/tests/test_skill_docs.py`, `scripts/tests/test_korean_line_budget.py`, `.github/scripts/test/test_workflow_permissions.py`). Verify your change with a scratch test or by running it, then delete the scratch test.
+- **Keep fewer than 50 committed tests**, only five kinds: money, user data deletion or overwrite, login and privacy, a repeat of a past major incident, one or two structure guards. Verify your change with a scratch test or by running it, then delete the scratch test.
 - **Branches have three meanings.** The default (deploy) branch is `default_branch` (`main`). The development (release source) branch is `development_branch` (`develop`; the old key `deploy_branch` is read for compatibility and written alongside). The optional deploy trigger branch is `metadata.template.options.deploy_trigger_branch`. Do not call the development branch "the deploy branch".
 - **Closing issues:** when work is done, set the status label to `status: done` and close the issue with `github_cli.py finish-issue`. `set-labels` replaces every label on the issue.
 

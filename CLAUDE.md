@@ -199,22 +199,26 @@ Skills keep files outside the repo in four folders under `~/.projectops` (or `PR
 - **Build every path with the path module**: `scripts/common/projectops_paths.py` (Python) or `src/core/projectops-paths.js` (JS). Never write `~/.projectops/...` or `".projectops"` in a script; the rule `no-hand-built-projectops-home` fails CI. CLIs that cannot import `scripts/common` get a generated copy through `scripts/sync_extras.py`.
 - Old top-level folders (`launch/`, `image/`, `tmp/`, ...) move on the first run after the update; the map and the per-file guide are in [`docs/en/home-folder-layout.md`](docs/en/home-folder-layout.md).
 
-### ⚠️ Keep only the 5 watch tests (agent must read)
+### ⚠️ Keep fewer than 50 tests (agent must read)
 
-The tests AI piled up task after task (about 250 files, 30k lines) were removed, and **only watch checks that confirm promises scattered across several files still agree** were kept.
-They catch only what people miss by eye, and they are small and fast.
+Committed tests stay **below 50 declarations**, only five kinds: money, user data deletion or overwrite, login and privacy, a repeat of a past major incident, one or two structure guards. Wording, mapping and mock-only tests do not belong.
 
 | File | What it guards |
 |---|---|
-| `test/rename-consistency.test.js` | Skill count and list are the same across folders ↔ manifests ↔ README and CLAUDE.md |
-| `test/options-schema.test.js` | CLI flags and `version.yml` options match the canonical source (`src/core/options-schema.js`) |
-| `scripts/tests/test_skill_docs.py` | Skill descriptions are short (300 characters) and in English |
+| `test/rename-consistency.test.js` | Skill count and list agree; the external bot signature still matches |
+| `test/options-schema.test.js` | CLI flags, `version.yml` options, project type registry and generated blocks match their sources |
+| `test/interactive-flow.test.js` | Cancel writes nothing; hand-edited workflows are asked about before overwriting |
+| `scripts/tests/test_skill_docs.py` | Skill descriptions, frontmatter, reference paths, UTF-8 calls |
 | `scripts/tests/test_korean_line_budget.py` | Korean lines on English surfaces do not grow (section below) |
+| `scripts/tests/test_release_workflow_trigger.py` | No `pull_request_target`; fork PRs cannot start a release |
+| `scripts/tests/test_web_profile_account.py` | A browser task uses only the requested account |
+| `scripts/tests/test_desktop_force_quit.py` | A locked desktop is not treated as free |
+| `.github/scripts/test/test_store_review.py` | Store review replace, queue and hold decisions |
 | `.github/scripts/test/test_workflow_permissions.py` | Every workflow declares `permissions:` |
 
 - **Do not commit new test files.** Verify implementations with throwaway tests in a scratch folder or by running things directly, then delete them.
 - Add another watch check only after discussing it with the user, and only when there was "a real incident where people missed promises across several files drifting apart".
-- `PROJECT-TEMPLATE-CI`: on develop, one ubuntu runner runs the 5 above + wizard consistency (`check-consistency.py`) + CLI smoke; on main, CLI smoke runs on 3 OSes (macOS bash 3.2 and Windows `.cmd` differences, #415 · #418).
+- `PROJECT-TEMPLATE-CI`: on develop, one ubuntu runner runs the tests above + wizard consistency (`check-consistency.py`) + CLI smoke; on main, CLI smoke runs on 3 OSes (macOS bash 3.2 and Windows `.cmd` differences, #415 · #418).
 
 ---
 

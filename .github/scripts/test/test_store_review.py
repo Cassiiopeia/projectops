@@ -29,29 +29,6 @@ def test_decision(policy, versions, version, submits, expected):
     assert review.decide(policy, versions, version, submits)["action"] == expected
 
 
-@pytest.mark.parametrize("event", ["workflow_dispatch", "push"])
-def test_release_label_without_pat(monkeypatch, tmp_path, event):
-    env = tmp_path / "env"
-    for key, value in {"GITHUB_EVENT_NAME": event, "GITHUB_SHA": "a" * 40, "GITHUB_TOKEN": "test",
-                       "GITHUB_ENV": str(env), "GITHUB_REF_NAME": "deploy", "INPUT_STORE_REVIEW": "default"}.items():
-        monkeypatch.setenv(key, value)
-    monkeypatch.setattr(review, "_github_call", lambda *args: [
-        {"merged_at": "now", "base": {"ref": "main"}, "labels": [{"name": "store-review: replace"}]},
-        {"merged_at": "now", "base": {"ref": "deploy"}, "labels": [{"name": "store-review: hold"}]}])
-    assert review.main(["resolve", "--platform", "ios", "--version-file", str(tmp_path / "absent")]) == 0
-    assert "STORE_REVIEW_POLICY=hold" in env.read_text()
-    assert "STORE_REPLACE_IN_REVIEW=false" in env.read_text()
-
-
-def test_old_fastfile_warning(monkeypatch, tmp_path):
-    summary = tmp_path / "summary"
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    monkeypatch.setenv("DEPLOY_MODE", "store_submit")
-    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "outputs"))
-    review.main(["report", "--result-file", str(tmp_path / "missing")])
-    assert "Fastfile" in summary.read_text()
-
-
 @pytest.mark.parametrize("changed", ["newer", "retag", "review", "removed", "unchanged"])
 def test_queue_revalidation(monkeypatch, tmp_path, changed):
     monkeypatch.setattr(review, "is_deploy_ancestor", lambda sha: True)
@@ -106,28 +83,3 @@ def test_skip_untrusted_tags_without_deletion(monkeypatch, tmp_path, capsys, tru
         assert [e["version"] for e in deleted] == ["2.0"]
     else:
         assert "due=false" in Path("out").read_text()
-
-
-def test_label_fallback_visible(monkeypatch, tmp_path, capsys):
-    monkeypatch.chdir(tmp_path)
-    for key, value in {"GITHUB_EVENT_NAME": "push", "GITHUB_ENV": "env", "GITHUB_STEP_SUMMARY": "summary",
-                       "GITHUB_TOKEN": "", "INPUT_STORE_REVIEW": "default"}.items():
-        monkeypatch.setenv(key, value)
-    review.main(["resolve", "--platform", "ios"])
-    assert "::notice::" in capsys.readouterr().out
-    assert "repository policy" in Path("summary").read_text()
-
-
-@pytest.mark.parametrize("old", [True, False])
-def test_prepare_compatibility(monkeypatch, tmp_path, capsys, old):
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("APP_ROOT", ".")
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", "summary")
-    monkeypatch.setenv("GITHUB_OUTPUT", "out")
-    fastfile = Path("ios/fastlane/Fastfile")
-    fastfile.parent.mkdir(parents=True)
-    fastfile.write_text('if decision["action"] == "submit"' if old else 'if ["submit", "prepare"].include?(decision["action"])')
-    Path("result").write_text('{"action":"prepare"}')
-    review.main(["report", "--result-file", "result"])
-    assert ("::warning::" in capsys.readouterr().out) == old
-    assert ("regenerate the Fastfile" in Path("summary").read_text()) == old

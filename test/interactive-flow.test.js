@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync, statSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync, statSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,32 +50,6 @@ function newTargetRepo() {
   return cwd;
 }
 
-const EDIT_THEN_INSTALL = ["intro", "selectMode", "note", "confirmProjectMenu", "editMenu", "askText", "editMenu", "note",
-  "confirmProjectMenu", "askYesNo", "summary", "outro"];
-
-for (const mode of ["version", "workflows", "full"]) {
-  test(`interactive ${mode}: edit the version, confirm, install`, async () => {
-    const cwd = newTargetRepo();
-    try {
-      const result = await runWizard(mode, { cwd });
-      assert.equal(result.exitCode, 0);
-      assert.deepEqual(result.questions, EDIT_THEN_INSTALL);
-      if (mode !== "workflows") assert.match(readFileSync(join(cwd, "version.yml"), "utf8"), /^version: "?1\.2\.3"?/m);
-      assert.equal(existsSync(join(cwd, ".github", "workflows")), mode !== "version");
-      if (process.env.PRINT_TREE_HASH) console.log(`TREE ${mode} ${result.files.length} ${result.treeHash}`);
-    } finally { rmSync(cwd, { recursive: true, force: true }); }
-  });
-}
-
-test("interactive issues: templates only, no question", async () => {
-  const cwd = newTargetRepo();
-  try {
-    const result = await runWizard("issues", { cwd });
-    assert.deepEqual(result.questions, ["intro", "selectMode", "summary", "outro"]);
-    assert.ok(result.files.some((file) => file.startsWith(".github/ISSUE_TEMPLATE/")));
-    if (process.env.PRINT_TREE_HASH) console.log(`TREE issues ${result.files.length} ${result.treeHash}`);
-  } finally { rmSync(cwd, { recursive: true, force: true }); }
-});
 
 test("interactive: cancel at the mode question writes nothing", async () => {
   const cwd = newTargetRepo();
@@ -97,17 +71,6 @@ test("interactive: cancel at the confirm menu writes nothing", async () => {
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 });
 
-test("interactive update: re-runs the saved full install without the confirm menu", async () => {
-  const cwd = newTargetRepo();
-  try {
-    await runWizard("full", { cwd });
-    const result = await runWizard("update", { cwd });
-    assert.equal(result.exitCode, 0);
-    assert.ok(!result.questions.includes("confirmProjectMenu"));
-    assert.deepEqual(result.questions.slice(0, 2), ["intro", "selectMode"]);
-    if (process.env.PRINT_TREE_HASH) console.log(`TREE update ${result.files.length} ${result.treeHash} ${result.questions.join(",")}`);
-  } finally { rmSync(cwd, { recursive: true, force: true }); }
-});
 
 // Hand-edited workflow files (every installed one): the conflict decision paths that the plain runs never reach
 function editInstalledWorkflows(cwd) {
@@ -131,18 +94,3 @@ for (const yesNoAnswer of [true, false]) {
   });
 }
 
-for (const choice of ["skip", "backup", "template"]) {
-  test(`interactive workflows: edited workflow asks the per-type choice (${choice})`, async () => {
-    const cwd = newTargetRepo();
-    try {
-      await runWizard("workflows", { cwd });
-      editInstalledWorkflows(cwd);
-      const asked = [];
-      const engineIo = { select: async ({ message }) => { asked.push(message); return choice; } };
-      const result = await runWizard("workflows", { cwd, engineIo });
-      assert.equal(result.exitCode, 0);
-      assert.ok(asked.length >= 1);
-      if (process.env.PRINT_TREE_HASH) console.log(`TREE type-conflict-${choice} ${asked.length} ${result.files.length} ${result.treeHash}`);
-    } finally { rmSync(cwd, { recursive: true, force: true }); }
-  });
-}
