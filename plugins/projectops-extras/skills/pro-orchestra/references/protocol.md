@@ -41,7 +41,7 @@ message, counts it, logs one line (first 200 characters) and returns the runtime
 - `--to ROLE` finds the owner of the task when `--task` names a task that role owns, else the holder of the role: the lead,
   or a child registered with `agent register --role ROLE` (it holds the role from the moment it is registered).
 - No kind, or a short follow-up with no status change since the last message, is an acknowledgement and is refused (`ack_not_sent`).
-- A reply to a `report` or `answer` is refused (`no_reply_expected`) unless the task's status changed since.
+- A reply to a `report` or `answer` is refused (`no_reply_expected`) unless the task's status changed since. An `order` is not a reply and passes (an acknowledgement-length one is still refused).
 - **Loop guard**: more than `loop_guard.max_messages_without_status_change` (4) messages for one task and pair without a status
   change stop further sends (`loop_guard`) and open the decision "stuck in back-and-forth" with the last two messages.
   The user's answer lets messages flow again.

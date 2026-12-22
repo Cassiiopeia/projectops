@@ -200,7 +200,11 @@ def _admit(run: Path, message: _Message, task: Optional[dict], max_messages: int
 
 
 def _reply_refusal(message: _Message, recent: list, has_status_changed: bool) -> Optional[Refusal]:
-    """A report or an answer gets no reply, unless the task's status changed since (then it is new work)"""
+    """A report or an answer gets no reply, unless the task's status changed since (then it is new work)
+    An order is never a reply: the lead instructs a worker that keeps running after its report (short ones stay acknowledgements)
+    """
+    if message.kind == KIND_ORDER:
+        return None
     last = recent[-1] if recent else None
     if (last and not has_status_changed and last.get("kind") in NO_REPLY_KINDS
             and last.get("receiver") == message.sender_role):
