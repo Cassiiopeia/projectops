@@ -33,7 +33,7 @@ MARKDOWN_HEADER = (
 
 def add(run: Path, task_id: Optional[str], question: str, context: str, dedupe_key: Optional[str] = None) -> str:
     """New open decision d<N> (task_id None: about the whole run); an open one with the same task, question and dedupe_key is reused
-    dedupe_key tells apart decisions that share task and question (the loop guard passes the pair); blank question: ValueError
+    dedupe_key tells apart decisions that share task and question (e.g. the two roles concerned); blank question: ValueError
     """
     if not isinstance(question, str) or not question.strip():
         raise ValueError("a decision needs a question")

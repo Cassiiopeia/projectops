@@ -80,6 +80,7 @@
     "ready": "{kind} for {task_id} ({sender} > {receiver}) is ready: make the call to send it on {runtime}.",
     "ready_without_task": "{kind} ({sender} > {receiver}) is ready: make the call to send it on {runtime}.",
     "runtime_ref_hint": "No runtime id is recorded for {agent_id}, so the call uses the orchestra id. If the runtime knows this agent by another id (the one its own tool returned), put that id in the call; agent register --runtime-ref saves it.",
+    "long_exchange": "{task_id}: {count} messages with no status change. Sent; check that you are not going round.",
     "log_failed": "The message log could not be written ({problem}); the message itself is counted."
   },
   "decision": {
@@ -234,7 +235,7 @@
     "task_required": "A message of kind {kind} needs --task; only a handoff may go without one.",
     "receiver_has_no_runtime": "No runtime is recorded for {agent_id}, so the send call cannot be built.",
     "no_reply_expected": "Not sent: a message of kind {answering_kind} on {task_id} gets no reply. Act on it instead (verify, fail, next order).",
-    "loop_guard": "{task_id} had {messages} messages without a status change. Sending stops; decision {decision_id} asks the user.",
+    "repeated_message": "Not sent: the same text on {task_id} was already sent. Say what is new and send again (--kind question always gets through).",
     "bad_question": "A decision needs a question.",
     "unknown_decision": "No decision {decision_id} in this run.",
     "decision_answered": "Decision {decision_id} is already answered.",
