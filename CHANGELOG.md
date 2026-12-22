@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.167.5  
-**Last updated:** 2026-12-22T06:04:08Z  
+**Current version:** 4.167.6  
+**Last updated:** 2026-12-22T06:27:04Z  
+
+---
+
+## [4.167.6] - 2026-12-22
+
+**PR:** #1757  
+
+**Bug fixes**
+- Install and update no longer delete or overwrite your own files, older backups, or gitignore lines, and unchecked deploy workflows stay unchecked
+- The issue claim bot no longer closes pull requests that wait on maintainers, closes only after its own warning, and leaves team members alone
+- `store set` writes only the setting you asked for, so personal auto-submit defaults are not added to a repository without notice
+- Updating an issue's status or umbrella table keeps the text you wrote
+- An issue no longer closes when its "Done when" lines are split under sub-headings or cannot be read
+- Capturing requests again no longer files duplicate issues, and a missing child number is reported as a failure
 
 ---
 

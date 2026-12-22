@@ -1,14 +1,38 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T06:04:08Z",
-    "currentVersion": "4.167.5",
+    "lastUpdated": "2026-12-22T06:27:04Z",
+    "currentVersion": "4.167.6",
     "projectType": "basic",
-    "totalReleases": 521,
+    "totalReleases": 522,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.167.6",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1757,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Install and update no longer delete or overwrite your own files, older backups, or gitignore lines, and unchecked deploy workflows stay unchecked\n  * The issue claim bot no longer closes pull requests that wait on maintainers, closes only after its own warning, and leaves team members alone\n  * `store set` writes only the setting you asked for, so personal auto-submit defaults are not added to a repository without notice\n  * Updating an issue's status or umbrella table keeps the text you wrote\n  * An issue no longer closes when its \"Done when\" lines are split under sub-headings or cannot be read\n  * Capturing requests again no longer files duplicate issues, and a missing child number is reported as a failure",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Install and update no longer delete or overwrite your own files, older backups, or gitignore lines, and unchecked deploy workflows stay unchecked",
+            "The issue claim bot no longer closes pull requests that wait on maintainers, closes only after its own warning, and leaves team members alone",
+            "`store set` writes only the setting you asked for, so personal auto-submit defaults are not added to a repository without notice",
+            "Updating an issue's status or umbrella table keeps the text you wrote",
+            "An issue no longer closes when its \"Done when\" lines are split under sub-headings or cannot be read",
+            "Capturing requests again no longer files duplicate issues, and a missing child number is reported as a failure"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.167.5",
       "project_type": "basic",
