@@ -685,6 +685,7 @@ function printFinishSummary({ io, trace, cwd, mode, settings, result, files, mig
     legacyLeftover: migrationsResult?.confirmPending ?? [],         // Notice for old and new generations running together
     notInstalled: result?.workflows?.notInstalled ?? [],            // Notice for workflows not installed
     branchSynced: result?.workflows?.branchSynced ?? [],            // Kept files applied (branch-only diff)
+    isServerDeployMissing: result?.workflows?.isServerDeployMissing === true,
     unappliedBranches, defaultBranch: settings.branch,              // Typed branch values not applied
     semverAutoNewlyOn: settings.semverAutoNewlyOn,
     storeLocalesHint: settings.storeLocalesHint,                    // Multi-language store notice

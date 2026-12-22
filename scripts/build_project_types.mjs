@@ -67,11 +67,11 @@ function renderDetectionRows() {
 }
 
 // Setup guide wizard lines: one per wizard, tagged with its type so the installer keeps only the repo's types
-// (filterSetupGuideByTypes in src/core/copy/simple.js). Links point at the Korean docs because the guide is Korean
-function renderSetupWizardLines() {
+// (filterSetupGuideByTypes in src/core/copy/simple.js). docsPrefix picks the docs language ("" English, "ko/")
+function renderSetupWizardLines(docsPrefix = "") {
   const lines = PROJECT_TYPES.flatMap((type) => (type.setup_wizards ?? []).map((wizard) =>
     `- **${wizard.label}**: [${code(wizard.web_page)}](${wizard.web_page}) · ` +
-    `[guide](https://cassiiopeia.github.io/projectops/ko/${wizard.guide}) <!-- type:${type.id} -->`));
+    `[guide](https://cassiiopeia.github.io/projectops/${docsPrefix}${wizard.guide}) <!-- type:${type.id} -->`));
   return `\n${lines.join("\n")}\n`;
 }
 
@@ -86,6 +86,7 @@ const DOCUMENT_BLOCKS = [
   { path: "docs/VERSION-CONTROL.md", blocks: { "version-files": () => renderTable(renderVersionFileRows()) } },
   { path: "skills/references/project-detection.md", blocks: { detection: () => renderTable(renderDetectionRows()) } },
   { path: "PROJECTOPS-SETUP-GUIDE.md", blocks: { "setup-wizards": () => renderSetupWizardLines() } },
+  { path: ".github/i18n/PROJECTOPS-SETUP-GUIDE.ko.md", blocks: { "setup-wizards": () => renderSetupWizardLines("ko/") } },
 ];
 
 // Replace one named block (error if its markers are missing)
