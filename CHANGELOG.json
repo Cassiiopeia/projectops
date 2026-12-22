@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T15:09:45Z",
-    "currentVersion": "4.181.1",
+    "lastUpdated": "2026-12-22T15:17:11Z",
+    "currentVersion": "4.181.2",
     "projectType": "basic",
-    "totalReleases": 552,
+    "totalReleases": 553,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.181.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1873,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Orchestra: a worker's question or report is no longer refused after a few messages, so it always reaches the lead. A long exchange is delivered with one line telling the lead. Only the same text sent again is refused.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Orchestra: a worker's question or report is no longer refused after a few messages, so it always reaches the lead. A long exchange is delivered with one line telling the lead. Only the same text sent again is refused."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.181.1",
       "project_type": "basic",

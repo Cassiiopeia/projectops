@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.181.1  
-**Last updated:** 2026-12-22T15:09:45Z  
+**Current version:** 4.181.2  
+**Last updated:** 2026-12-22T15:17:11Z  
+
+---
+
+## [4.181.2] - 2026-12-22
+
+**PR:** #1873  
+
+**Bug fixes**
+- Orchestra: a worker's question or report is no longer refused after a few messages, so it always reaches the lead. A long exchange is delivered with one line telling the lead. Only the same text sent again is refused.
 
 ---
 
