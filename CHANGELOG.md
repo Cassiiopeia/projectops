@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.165.0  
-**Last updated:** 2026-12-22T03:42:55Z  
+**Current version:** 4.166.0  
+**Last updated:** 2026-12-22T04:08:13Z  
+
+---
+
+## [4.166.0] - 2026-12-22
+
+**PR:** #1729  
+
+**New features**
+- The setup wizard now asks which deploy workflows to install, offers SSH authentication as a list, checks port and JDK numbers, names the project type in repeated questions, and lists optional AI secrets apart from required ones.
+
+**Documentation**
+- The CLI pages list the `options` mode (Korean) and `--issue-comment-language`.
+
+**Other**
+- Removed an unused message key.
 
 ---
 
