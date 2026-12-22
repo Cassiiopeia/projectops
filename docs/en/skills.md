@@ -530,7 +530,48 @@ It manages Skill files in three modes: **create (CREATE), review (REVIEW), and i
 
 ## Make it yours
 
-Skills write in your style. Put your preferences in `~/.projectops/config/config.json`; nothing is asked on first run, and empty settings mean each skill's default.
+Skills write in your style and start with the defaults below; nothing is asked on first run. To see or change anything, just say it ("show my settings", "commit without asking", "write in Korean"). The agent uses:
+
+```bash
+python3 ~/.projectops/bin/projectops_cli.py prefs show                      # every setting: now, from where, can be
+python3 ~/.projectops/bin/projectops_cli.py prefs set github.commit.auto_approve true [--repo owner/repo]
+python3 ~/.projectops/bin/projectops_cli.py prefs unset github.commit.auto_approve
+```
+
+<!-- generated: settings -->
+| Setting | Default | Can be | What it changes |
+|---|---|---|---|
+| `preferences.language` | - | any text | Language the skills write in (ko, en, ...) |
+| `preferences.tone` | - | any text | Tone of issues, reports and reviews |
+| `preferences.rules` | - | a comma list | Writing rules every skill follows |
+| `github.commit.auto_approve` | off | true or false | Commit without asking first |
+| `github.issue.auto_approve` | off | true or false | Create issues without asking first |
+| `github.changelog_deploy.auto_approve` | off | true or false | Open release PRs without asking first |
+| `github.default_assignee` | - | any text | GitHub user assigned to new issues |
+| `output.root` | docs/projectops | any text | Folder for reports and documents |
+| `image.priority` | - | a comma list of: codex, antigravity, claude-vector | Image tools to try, first one first |
+| `image.require_subscription` | on | true or false | Refuse a paid Codex API key for images |
+| `skill-bug.auto_report` | on | true or false | Report suspected projectops bugs automatically (extras) |
+| `ui-design.destination` | - | one of: issue, html, markdown | Where a design request goes |
+| `ui-design.designer` | - | any text | Designer's GitHub ID or name |
+| `ui-design.auto_approve` | off | true or false | Skip the confirmation before posting |
+| `ui-design.default_fidelity` | html | one of: html, render, capture | Fidelity to start from when the request does not say |
+| `ui-design.devices` | phone, tablet, desktop | a comma list of: phone, tablet, desktop | Device frames offered in the viewer |
+| `ui-design.themes` | light, dark | a comma list of: light, dark | Themes offered in the viewer |
+| `ui-design.motion_format` | gif | one of: gif, frames | How motion is shared on an issue |
+| `ui-design.idle_timeout_minutes` | 240 | a whole number of at least 1 | Stop the server after this idle time |
+| `presentation.language` | - | any text | Spoken language for new decks (ko, en, ...); unset = the preferences language, else en |
+| `presentation.time_limit_seconds` | - | a whole number of at least 1 | Talk length for new decks |
+| `presentation.deck_root` | - | any text | Folder for new decks (relative to the repo or absolute); unset = get-output-path |
+| `presentation.export_formats` | pdf, pptx | a comma list of: pdf, pptx | What export makes when no format flag is given |
+| `presentation.pptx_converter` | auto | one of: auto, builtin, dom-to-pptx | PPT converter: auto = dom-to-pptx only when a slide has styles the built-in one cannot map |
+| `presentation.whisper_model` | small | one of: tiny, base, small, medium | faster-whisper model when a recording has no captions |
+| `presentation.seed_user_memory` | on | true or false | Start new decks from ~/.projectops/work/presentation/memory.md (directions for all talks) |
+| `presentation.auto_open` | off | true or false | Open the practice page in the browser on start |
+| `presentation.idle_timeout_minutes` | 120 | a whole number of at least 1 | Stop the server after this idle time |
+<!-- /generated: settings -->
+
+Everything is stored in `~/.projectops/config/config.json`; you can also edit it by hand:
 
 ```json
 {
