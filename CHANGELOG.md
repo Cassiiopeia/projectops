@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.164.0  
-**Last updated:** 2026-12-22T03:19:10Z  
+**Current version:** 4.164.1  
+**Last updated:** 2026-12-22T03:38:19Z  
+
+---
+
+## [4.164.1] - 2026-12-22
+
+**PR:** #1720  
+
+**Bug fixes**
+- Installing several server types in one repository now gives each its own service name, so they no longer replace each other's containers
+- Confirming the sample domain during setup no longer writes it into your files
 
 ---
 
