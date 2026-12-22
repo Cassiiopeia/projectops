@@ -1,7 +1,7 @@
 # Contributing to projectops
 
 Thanks for helping out. This guide is short on purpose: it covers what you need to get a change from idea to merged PR.
-A Korean version is in [docs/i18n/CONTRIBUTING.ko.md](docs/i18n/CONTRIBUTING.ko.md).
+A Korean version is in [docs/i18n/CONTRIBUTING.ko.md](docs/i18n/CONTRIBUTING.ko.md). A Japanese version is in [docs/i18n/CONTRIBUTING.ja.md](docs/i18n/CONTRIBUTING.ja.md). A Simplified Chinese version is in [docs/i18n/CONTRIBUTING.zh-CN.md](docs/i18n/CONTRIBUTING.zh-CN.md).
 
 This project follows the [Code of Conduct](CODE_OF_CONDUCT.md). By taking part you agree to it.
 
@@ -81,7 +81,7 @@ node /path/to/projectops/src/bin/projectops.js --lang en
 
 ## Translations
 
-New languages are added by adding files, not code. See [docs/TRANSLATING.md](docs/TRANSLATING.md).
+New languages are added by adding files, not code. See [docs/en/translating.md](docs/en/translating.md).
 
 ## Contributing from a fork
 
@@ -121,7 +121,7 @@ Before you open a PR:
 
 - [ ] There is an issue that describes the change, and the PR links to it.
 - [ ] Checks pass locally and you ran the change itself. Do not commit new tests.
-- [ ] User-facing text is in English and goes through `src/i18n/` (CLI) or the English-first docs. Korean goes in the `ko` catalog. Messages that workflows and scripts post into users' repositories go through `.github/scripts/i18n/` (see [docs/TRANSLATING.md](docs/TRANSLATING.md)).
+- [ ] User-facing text is in English and goes through `src/i18n/` (CLI) or the English-first docs. Korean goes in the `ko` catalog. Messages that workflows and scripts post into users' repositories go through `.github/scripts/i18n/` (see [docs/en/translating.md](docs/en/translating.md)).
 - [ ] If you changed a shared workflow, you changed both copies: `.github/workflows/` and `.github/workflows/project-types/common/`.
 - [ ] Workflows declare `permissions:`, and new ones have `workflow_dispatch` and `concurrency`.
 
