@@ -101,12 +101,15 @@ assignment confirmed from the API response). Since the claim-stage update it als
 - ~~pin label~~ — closed: `pinned` issues are never reminded or released (takanome `📌 Pinned`, Kubernetes `lifecycle/frozen`)
 - ~~claims on issues that are not ready~~ — closed: `needs triage`, `status: on hold`, `status: feedback` block `/assign` (pandas)
 - ~~unlimited claim-and-drop~~ — closed: after two releases on the same issue the bot no longer assigns that person there
+- ~~stale handling once a PR exists~~ — closed: a claimed PR waiting on its author (draft, changes requested, failing
+  checks) with no author commit or comment for 14 days is labeled `stale` and closed 7 days later, releasing the issue;
+  a PR waiting on review never goes stale; a PR closed without merge releases the issue at the next daily pass (pandas)
+- ~~handling of pull requests from someone not assigned~~ — closed: a PR that links a free claimable issue assigns it to
+  the PR author within their limit; otherwise it is labeled `needs issue assignment`, never closed, and gets the issue
+  once the other claim is released (pandas `Needs Issue Assignment`, Mozilla BugBot, Open Library; The Odin Project
+  rejected auto-closing because it also blocked real small fixes)
 
-Compared with pandas it still has no:
-
-- **stale handling once a PR exists** (pandas marks a PR waiting on its author stale after 14 idle days and closes it 7 days later)
-- **handling of pull requests from someone not assigned** (pandas labels them `Needs Issue Assignment` and asks for `/take`
-  instead of closing; The Odin Project rejected auto-closing because it also blocked real small fixes)
+No gap from the survey is left open. Do not suggest these again either.
 
 These are suggestions for the repo owner to weigh, not defects of the audited repo. Do not lower its score for them.
 

@@ -20,13 +20,14 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "List the assignments the daily pass would release, without changing anything"
+        description: "List what the daily pass would release, mark stale, close or assign, without changing anything"
         required: false
         default: true
         type: boolean
 
 permissions:
   issues: write
+  pull-requests: write
   contents: read
 
 # One pass per issue at a time, so two quick claims on the same issue are handled in order.
@@ -55,9 +56,39 @@ jobs:
             const { handleClaimComment } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/issue_assignment.cjs`);
             await handleClaimComment({ github, context, core });
 
+  pull-request-comment:
+    # The author of a stale pull request commented: the label comes off at once. No pull request event triggers
+    # this workflow (pull_request_target is blocked by default in public repositories), so pushes, reviews, new pull
+    # requests and closed ones are handled by the daily pass. This runs from the default branch and never checks out
+    # pull request code.
+    if: >-
+      github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+      github.event.comment.user.login == github.event.issue.user.login && contains(github.event.issue.labels.*.name, 'stale')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts/issue_assignment.cjs
+          sparse-checkout-cone-mode: false
+      - name: Remove stale on author comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { handlePullRequestComment } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/issue_assignment.cjs`);
+            await handlePullRequestComment({ github, context, core });
+
   release-stale:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # The pull request pass also reads check results to tell a pull request waiting on its author
+    permissions:
+      issues: write
+      pull-requests: write
+      contents: read
+      checks: read
+      statuses: read
     steps:
       - uses: actions/checkout@v5
         with:
