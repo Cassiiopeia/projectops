@@ -100,6 +100,9 @@ export function collectRequiredSecrets(workflowsDir, filenames = []) {
   return new Map([...out.entries()].sort(([a], [b]) => a.localeCompare(b)));
 }
 
+// Optional keys that polish release notes with AI: workflows name them, but nothing requires them
+export const AI_KEY_NAMES = ["GEMINI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GROQ_API_KEY", "MISTRAL_API_KEY", "MODEL_API_KEY"];
+
 // Entry point run once right after install. Finds the workflow folder under targetRoot.
 // Returns { unresolved: [...], secrets: Map, ok: boolean }
 export function verifyInstall(targetRoot = ".", filenames = []) {

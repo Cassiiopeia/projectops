@@ -70,6 +70,7 @@ export default {
   "done.verify.more": "… 외 {count}건",
   "done.secrets.title": "등록이 필요한 GitHub Secret ({count}개)",
   "done.secrets.more": "{list} 외 {count}개",
+  "done.secrets.optional": "선택 사항 (AI 릴리스 노트): {list}",
   "done.secrets.hint": "등록 전까지 해당 워크플로우는 실패합니다. 쓰지 않는 워크플로우라면 무시해도 됩니다.",
   "done.todo.title": "다음 작업을 확인해주세요:",
   "done.todo.pat": "(선택) GitHub Personal Access Token 설정",

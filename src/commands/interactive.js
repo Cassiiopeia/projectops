@@ -20,6 +20,8 @@ import { askAllOptionalWorkflows, OPTION_AXES, applicableTargets } from "../core
 import { createRunTrace, MIGRATION_DIR, yieldToSignals } from "../core/run-trace.js";
 import { appendGuideEntry } from "../core/migration-guide.js";
 import { promptEnvPlan } from "../ui/env-plan.js";
+import { serverDeployEnabled } from "../core/workflow-groups.js";
+import { pickDeployWorkflows } from "../ui/deploy-workflow-pick.js";
 import { listWorkflowConflicts } from "../core/copy/workflows.js";
 import { extractEnvValues, typedKey } from "../core/wizard-env.js";
 import { createContext, VALID_TYPES } from "../context.js";
@@ -539,9 +541,15 @@ async function askInstallQuestions({ io, trace, settings, mode, isUpdateRun, exi
   let envValues = new Map(), envUseDefaults = true;
   // Skipped in update mode — new files get defaults; replaced files carry over existing values via carryover below.
   if (settings.isShowingOptional && !isUpdateRun) {
+    // First install only: a saved exclusion list is the user's earlier answer
+    if (!settings.init.excludedWorkflows?.length && serverDeployEnabled(settings.deployTarget)) {
+      const excluded = await pickDeployWorkflows({ tempDir, types: settings.types, targetRoot: cwd, io: io.engineIo ?? null, realTty: settings.isRealTty });
+      if (excluded.length) settings.init.excludedWorkflows = excluded;
+    }
     const plan = await promptEnvPlan({
       tempDir, types: settings.types, io: io.engineIo ?? null, force: false,
       resolvers: settings.resolvers, deployTarget: settings.deployTarget, publishTargets: settings.publishTargets, targetRoot: cwd, repoName: settings.repoName,
+      excludedWorkflows: settings.init.excludedWorkflows ?? [],
     });
     envValues = plan.values;
     envUseDefaults = plan.useDefaults;

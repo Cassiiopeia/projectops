@@ -16,7 +16,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { PATHS } from "../core/paths.js";
 import { parseExisting, readDevelopmentBranch } from "../core/version-yml.js";
-import { verifyInstall } from "../core/verify.js";
+import { verifyInstall, AI_KEY_NAMES } from "../core/verify.js";
 import { readBaseline } from "../core/baseline.js";
 import { detectRepoName, detectDefaultBranch, isValidBranchName } from "../core/detect-fs.js";
 import { layoutBranches, releaseLayoutLine, LAYOUT_A } from "../core/release-layout.js";
@@ -67,7 +67,6 @@ const AI_KEY_LABELS = {
   MISTRAL_API_KEY: () => "Mistral",
   MODEL_API_KEY: () => t("doctor.air.legacy"),   // old name, read only for backward compatibility
 };
-const AI_KEY_NAMES = Object.keys(AI_KEY_LABELS);
 
 // version.yml branch keys and workflow `branches:` entries whose value is not a usable branch name > [{ file, line, text }]
 const BRANCH_KEY_LINE_RE = /^\s*(default_branch|development_branch|deploy_branch|deploy_trigger_branch|release_branch):\s*"?([^"#]*?)"?\s*(#.*)?$/;

@@ -70,6 +70,7 @@ export default {
   "done.verify.more": "... and {count} more",
   "done.secrets.title": "GitHub Secrets to register ({count})",
   "done.secrets.more": "{list} and {count} more",
+  "done.secrets.optional": "Optional (AI release notes): {list}",
   "done.secrets.hint": "Until they are registered the workflows fail. Ignore the ones for workflows you do not use.",
   "done.todo.title": "Please check the following:",
   "done.todo.pat": "(Optional) Set up a GitHub Personal Access Token",

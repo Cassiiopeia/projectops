@@ -64,10 +64,10 @@ VOLUME_CONTAINER_PATH:
 
 SSH_AUTH_METHOD:
   label: "SSH authentication method"
-  help: "How the deploy server is accessed. Enter one of the two exactly."
+  help: "How the deploy server is accessed."
   example: "password or key"
   label_ko: "SSH 인증 방식"
-  help_ko: "배포 서버 접속 방식입니다. 둘 중 하나를 그대로 입력하세요."
+  help_ko: "배포 서버 접속 방식입니다."
   example_ko: "password 또는 key"
 
 # workflow filename (partial match) -> human readable short name
