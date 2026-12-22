@@ -73,6 +73,9 @@ When two rows match, the more specific one wins; GitHub work always goes through
 - **Blocked by an OS dialog, permission prompt or app setting**: try `pro-desktop-control` yourself, say what failed, only then ask the user,
   and only for a password, biometrics or a missing Accessibility grant (`../references/common-rules.md`).
 - **Settings**: one file, `~/.projectops/config/config.json`. Read it directly; never search the plugin cache for it.
+- **"Show my settings" / "change a setting"**: `projectops_cli.py prefs show` and show its `table` as it is; change with
+  `prefs set <key> <value>` (`--repo owner/repo` for one repository), back to the default with `prefs unset <key>`.
+  Do not ask the user for key names: match what they say to a row.
 - **Repo rules win**: the repo's `CLAUDE.md` or `AGENTS.md` overrides skill defaults.
 - **Code you write** follows the repo's style, including its comment style: no issue numbers, history or
   conversation leftovers in comments (`pro-code-consult` conventions §7).

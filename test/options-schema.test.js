@@ -80,6 +80,7 @@ test("generated project type copies and doc blocks are current", () => {
 test("generated skill routing tables and skill counts are current", () => {
   // Throws (exit 1) when a skill folder has no catalog entry, or a routing table or count phrase is stale
   execFileSync("node", ["scripts/build_skill_catalog.mjs", "--check"], { encoding: "utf8", stdio: "pipe" });
+  execFileSync(process.platform === "win32" ? "python" : "python3", ["scripts/build_settings_reference.py", "--check"], { encoding: "utf8", stdio: "pipe" });
 });
 
 test("every registry version handler exists in version_manager.py", () => {

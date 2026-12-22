@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 # Stable entry point content revision: overwrite only when higher than the installed one (+1 when this file, SKILL_CLIS or EXTRAS_SKILL_CLIS changes, otherwise new skills get bad_args)
-RESOLVER_REVISION = 16
+RESOLVER_REVISION = 17
 STABLE_ENTRYPOINT_NAME = "projectops_cli.py"
 STABLE_ENTRYPOINT_MODE = 0o755
 SKILLS_ROOT_ENV = "PROJECTOPS_SKILLS_ROOT"
@@ -49,6 +49,8 @@ SKILL_CLIS = {
     "image": ("pro-image", "image_cli.py"),
     "code-consult": ("pro-code-consult", "arch_cli.py"),
     "skill-creator": ("pro-skill-creator", "skill_cli.py"),
+    # Settings are shared by every skill: the CLI lives in the root scripts folder, found from the pro-github one
+    "prefs": ("pro-github", "../../../scripts/prefs_cli.py"),
 }
 # Optional projectops-extras plugin: same shape; checkout plugins/projectops-extras/skills, cache */projectops-extras/<version>
 EXTRAS_SKILL_CLIS = {
