@@ -14,9 +14,10 @@ path (no log text). At `--timeout-min` it says the job is still running and leav
 it. A wake-up that cannot be delivered stays in `lead inbox`; a stopped job or a closed run wakes nobody.
 `wait --list` and `wait --status <id>` show jobs.
 
-To wait for one worker, `wait --worker tN` starts the same kind of job on that task instead of a command: it wakes you
-once, when the task leaves `todo`, `claimed` and `running` (reported, designed, failed, ...) or the worker's runtime lists
-it as ended, and names the task's status. Other workers' messages are not part of it.
+To wait for workers, `wait --worker tN` (repeatable) or `wait --workers` adds them to the run's one watcher. It wakes
+whoever leads only on a report, failure, stall, unclaimed dispatch or ended worker, each event once, events close
+together in one message, and never because time passed. `wait --cancel <job>`, `wait --cancel --task tN` or
+`wait --cancel --all-workers` end waits silently.
 
 | Your session | How to wait |
 |---|---|

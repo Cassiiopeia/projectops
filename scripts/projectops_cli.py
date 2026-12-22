@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 # Stable entry point content revision: overwrite only when higher than the installed one (+1 when this file, SKILL_CLIS or EXTRAS_SKILL_CLIS changes, otherwise new skills get bad_args)
-RESOLVER_REVISION = 15
+RESOLVER_REVISION = 16
 STABLE_ENTRYPOINT_NAME = "projectops_cli.py"
 STABLE_ENTRYPOINT_MODE = 0o755
 SKILLS_ROOT_ENV = "PROJECTOPS_SKILLS_ROOT"
@@ -337,7 +337,12 @@ def main(arguments: list) -> int:
     if scripts_dir is None:
         print(scripts_not_found_message(skill))
         return 1
-    return subprocess.call([sys.executable, str(scripts_dir / skill_cli(skill)[1]), *arguments[1:]])
+    command = [sys.executable, str(scripts_dir / skill_cli(skill)[1]), *arguments[1:]]
+    if sys.platform != "win32":
+        # Replace this process: one Python per call instead of two (Windows would return before the child ends)
+        sys.stdout.flush()
+        os.execv(sys.executable, command)
+    return subprocess.call(command)
 
 
 if __name__ == "__main__":
