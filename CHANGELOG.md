@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.175.4  
-**Last updated:** 2026-12-22T12:32:09Z  
+**Current version:** 4.175.5  
+**Last updated:** 2026-12-22T12:42:34Z  
+
+---
+
+## [4.175.5] - 2026-12-22
+
+**PR:** #1828  
+
+**Bug fixes**
+- Orchestra: taking over the lead no longer fails when workers are still running.
 
 ---
 
