@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 # Stable entry point content revision: overwrite only when higher than the installed one (+1 when this file, SKILL_CLIS or EXTRAS_SKILL_CLIS changes, otherwise new skills get bad_args)
-RESOLVER_REVISION = 14
+RESOLVER_REVISION = 15
 STABLE_ENTRYPOINT_NAME = "projectops_cli.py"
 STABLE_ENTRYPOINT_MODE = 0o755
 SKILLS_ROOT_ENV = "PROJECTOPS_SKILLS_ROOT"
@@ -70,7 +70,8 @@ _OMP_CACHE_ROOT_PARTS = (".omp", "plugins", "cache", "plugins")
 _OMP_PLUGIN_CACHE_PREFIX = "projectops-marketplace___"
 _UNVERSIONED_BASES = (".cursor/skills", ".copilot/skills", ".gemini/extensions", ".pi/agent/git")
 _UNVERSIONED_WALK_MAX_DEPTH = 6
-_SEMVER_PATTERN = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)")
+# Whole folder name: a half-written update folder (4.167.3.tmp~741b6e92) is not a version
+_SEMVER_PATTERN = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$")
 _REVISION_PATTERN = re.compile(r"^RESOLVER_REVISION = (\d+)", re.MULTILINE)
 
 
@@ -287,7 +288,8 @@ def find_newer_resolver(cwd=None, home=None, environment=None):
     if cwd:
         candidates.extend(parent / "scripts" / STABLE_ENTRYPOINT_NAME for parent in (cwd.resolve(), *cwd.resolve().parents))
     for cache_root in versioned_cache_roots(home, environment):
-        candidates.extend(cache_root.glob(f"*/{CORE_PLUGIN_NAME}/*/scripts/{STABLE_ENTRYPOINT_NAME}"))
+        candidates.extend(path for path in cache_root.glob(f"*/{CORE_PLUGIN_NAME}/*/scripts/{STABLE_ENTRYPOINT_NAME}")
+                          if parse_version(path.parents[1].name))
         omp_prefix = f"{_OMP_PLUGIN_CACHE_PREFIX}{CORE_PLUGIN_NAME}___"
         candidates.extend(cache_root.glob(f"{omp_prefix}*/scripts/{STABLE_ENTRYPOINT_NAME}"))
     newest, newest_revision = None, RESOLVER_REVISION
