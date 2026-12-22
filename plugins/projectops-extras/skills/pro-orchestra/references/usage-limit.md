@@ -10,7 +10,7 @@ With a `PROJECTOPS_HOME` of its own (tests, trials) a run is watched only after 
 | It sees | It does |
 |---|---|
 | The lead's account at 80%, or full within 30 minutes at this speed | tells the lead once: no new worker there, save points |
-| The lead's five-hour window at `handoff_at` | `lead.on_limit=successor`: starts the successor now, while the old lead still has room; otherwise tells the lead once to run `lead check` and hand over |
+| The lead's five-hour window at its handoff point (`config.md`: by plan or profile), or nearly full at this speed | `lead.on_limit=successor`: starts the successor now, while the old lead still has room; otherwise tells the lead once to run `lead check` and hand over |
 | The lead or a worker at its limit, proven | `lead.on_limit`: `tell` (default: inbox, system notification, the sentence to paste), `wait` (wakes it after the reset, one per look) or `successor` (starts a new session in its place) |
 
 Proof, one of: (A) the transcript ends at the usage-limit error and the window is full; (B) the window is full, the

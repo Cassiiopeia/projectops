@@ -28,11 +28,10 @@ def choose(effective, agent: roster.AgentRef) -> Optional[tuple]:
         return None
     profiles = usage.with_go_models(profiles, picks)
     lead = policy.lead_of(effective, agent.profile, profiles, None)
-    handoff_at = effective.get("handoff_at")
-    ranked = policy.ranked_successors(policy.policy_targets(effective, lead), lead, profiles, handoff_at, True,
+    ranked = policy.ranked_successors(policy.policy_targets(effective, lead), lead, profiles, effective, True,
                                      effective.get("workers.accounts_allowed"))
     if not ranked and policy.when_exhausted_of(effective)[0] == policy.WHEN_EXHAUSTED_DOWNGRADE:
-        ranked = policy.ranked_successors(policy.downgrade_targets(effective, lead), lead, profiles, handoff_at, True,
+        ranked = policy.ranked_successors(policy.downgrade_targets(effective, lead), lead, profiles, effective, True,
                                      effective.get("workers.accounts_allowed"))
     best = next((option for option in ranked if not option.profile.is_estimated), None)
     if best is None:

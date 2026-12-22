@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from . import (accounts, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, succession, usage,
-               runtimes, seat, stops, store, successor, successor_claim, early_handover)
+               runtimes, seat, stops, store, successor, successor_claim, early_handover, handoff_points)
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import HOME_FOLDER_NAME, projectops_home
 
@@ -176,7 +176,7 @@ def tick(run: Path) -> list:
         else:
             _change_state(state_path(run), lambda state: state.update(stopped_why=None))
             done += _hand_over(run, lead, read, on_limit, effective, root) or (
-                [] if successor_claim.pending(run) else _near_limit(run, lead, read, _handoff_at(effective)))
+                [] if successor_claim.pending(run) else _near_limit(run, lead, read, effective))
     for task in ledger.list_tasks(run):
         if task.get("status") not in ledger.HELD_STATUSES or not task.get("agent_id") or task.get("machine"):
             continue
@@ -209,8 +209,9 @@ def say_over_limit(run: Path, task: dict) -> list:
     return _say_once(run, f"minutes:{task['id']}:{task['minutes']:g}", text)
 
 
-def _handoff_at(effective) -> float:
-    return succession.handoff_at_of(effective)[0]
+def _handoff_at(effective, alias: str, read: dict) -> float:
+    provider, plan = read.get("plans", {}).get(alias, (None, None))
+    return handoff_points.point_of(effective, alias, provider, plan)[0]
 
 
 def _hand_over(run: Path, lead, read: dict, on_limit: str, effective, root) -> list:
@@ -219,7 +220,8 @@ def _hand_over(run: Path, lead, read: dict, on_limit: str, effective, root) -> l
         return []
     window = next((item for item in read["profiles"].get(lead.profile or "", [])
                    if item["name"] == usage.FIVE_HOUR_WINDOW_NAME), None)
-    if window is None or window["percent"] < _handoff_at(effective) or successor_claim.pending(run) or _is_capped():
+    if window is None or successor_claim.pending(run) or _is_capped() or not handoff_points.is_due(
+            effective, window["percent"], window["minutes_left"], _handoff_at(effective, lead.profile, read)):
         return []
     outcome = early_handover.start(run, root, effective, lead)
     if outcome is None:
@@ -249,14 +251,14 @@ def _count_start() -> None:
     _change_state(process_path(), lambda state: state.update(starts=[*_recent_starts(), time.time()]))
 
 
-def _near_limit(run: Path, lead, read: dict, handoff_at: float) -> list:
+def _near_limit(run: Path, lead, read: dict, effective) -> list:
     """Say it once per window: at the warning line, and again at the handover line"""
     window = limit_signals.fullest(read["profiles"].get(lead.profile or "", []))
     # Full: no room left to hand over, and a message would only start a turn that fails; the proof decides
     if window is None or window["percent"] >= limit_signals.FULL_PERCENT:
         return []
     left = window["minutes_left"]
-    if window["percent"] >= handoff_at:
+    if handoff_points.is_due(effective, window["percent"], left, _handoff_at(effective, lead.profile or "", read)):
         line, order = "handover", f"Run `lead check --run {run.name}` now and hand over while there is room."
     elif window["percent"] >= WARN_PERCENT or (left is not None and left <= WARN_MINUTES_LEFT):
         line, order = "warning", "Start no new worker on this account and bring workers that can wait to a save point."

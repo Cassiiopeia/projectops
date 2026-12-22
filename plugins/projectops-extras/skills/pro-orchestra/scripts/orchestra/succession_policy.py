@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
+from . import handoff_points
 from .config import Effective
 from .defaults import DEFAULTS, TIER_ORDER
 from .usage import ProfileUsage
@@ -197,9 +198,9 @@ def five_hour_used_percent(profile: ProfileUsage) -> Optional[float]:
     return window.used_percent if window is not None else None
 
 
-def ranked_successors(targets: Sequence[Target], lead: Lead, profiles: Sequence[ProfileUsage], handoff_at: float,
+def ranked_successors(targets: Sequence[Target], lead: Lead, profiles: Sequence[ProfileUsage], effective,
                       has_model_data: bool, limit: Optional[list] = None) -> list:
-    """Profiles other than the lead's that serve a target and are still below the handoff point (it would hand over again at once)
+    """Profiles other than the lead's that serve a target and are still below their own handoff point (they would hand over at once)
     Order: the more preferred target first, then known use before unknown, then the most room, then alias
     """
     options = []
@@ -209,7 +210,8 @@ def ranked_successors(targets: Sequence[Target], lead: Lead, profiles: Sequence[
         target_position = next((position for position, target in enumerate(targets)
                                 if serves(profile, target, has_model_data)), None)
         used_percent = five_hour_used_percent(profile)
-        if target_position is None or (used_percent is not None and used_percent >= handoff_at):
+        point = handoff_points.point_of(effective, profile.profile_alias, profile.provider, profile.plan)[0]
+        if target_position is None or (used_percent is not None and used_percent >= point):
             continue
         options.append((target_position, used_percent is None, used_percent or 0, profile.profile_alias,
                         Successor(profile, targets[target_position], used_percent)))
