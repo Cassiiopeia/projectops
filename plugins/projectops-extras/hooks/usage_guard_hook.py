@@ -141,6 +141,9 @@ def check_send_loop(payload: dict, now: float | None = None) -> dict | None:
     agent_id = str((payload.get("tool_input") or {}).get("agentId") or "").strip()
     if not agent_id:
         return None
+    # 같은 호출을 두 hook(플러그인 + 남은 수동 등록)이 받으면 한 번만 셈
+    if is_already_counted(str(payload.get("tool_use_id") or "")):
+        return None
     now = time.time() if now is None else now
     record = send_record_path(str(payload.get("session_id") or ""), agent_id)
     recent = [sent_at for sent_at in read_send_times(record) if now - sent_at < SEND_WINDOW_SECONDS]
@@ -152,6 +155,20 @@ def check_send_loop(payload: dict, now: float | None = None) -> dict | None:
                     f"Sending opens again in {wait_seconds}s.")
     write_send_times(record, [*recent, now])
     return None
+
+
+def is_already_counted(tool_use_id: str) -> bool:
+    """First hook to create the marker counts the send; hooks run side by side, so the create is exclusive"""
+    if not tool_use_id:
+        return False
+    digest = hashlib.sha256(tool_use_id.encode("utf-8")).hexdigest()[:32]
+    marker = temp_dir(SKILL_NAME) / SEND_LOG_FOLDER_NAME / "counted" / digest
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        marker.touch(exist_ok=False)
+    except FileExistsError:
+        return True
+    return False
 
 
 def send_record_path(session_id: str, agent_id: str) -> Path:
