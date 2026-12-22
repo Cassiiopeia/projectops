@@ -137,7 +137,7 @@ After changing that file, run `node scripts/build_options_reference.mjs` to refr
 | `--nexus`, `--no-nexus` |  |  | (deprecated) Use --publish nexus. Also implies --deploy none. |
 | `--npm-publish`, `--no-npm-publish` |  |  | (deprecated) Use --publish npm. |
 | `--deploy-trigger-branch NAME` | `metadata.template.options.deploy_trigger_branch` |  | (deprecated) Use --release-branch. Still accepted with one deprecation line; when both are given and differ, --release-branch wins with a warning. |
-| `--deploy-branch NAME` | `metadata.development_branch` |  | (deprecated) Use --development-branch. Still accepted with one deprecation line; when both are given and differ, --development-branch wins with a warning. --deploy-branch <default branch> --deploy-trigger-branch deploy gives the same files as --release-branch deploy. |
+| `--deploy-branch NAME` | `metadata.development_branch` |  | (deprecated) Use --development-branch. Still accepted with one deprecation line; when both are given and differ, --development-branch wins with a warning. --deploy-branch &lt;default branch> --deploy-trigger-branch deploy gives the same files as --release-branch deploy. |
 
 ### `version.yml` keys
 

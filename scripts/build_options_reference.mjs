@@ -16,9 +16,10 @@ const targetDocPaths = ["docs/en/cli.md", "docs/CLI.md"];
 const blockStartMarker = "<!-- generated: options -->";
 const blockEndMarker = "<!-- /generated -->";
 
-// Clean a table cell (escape pipes, drop newlines)
+// Clean a table cell (escape pipes, drop newlines). A bare "<" in prose (e.g. "<default branch>")
+// is parsed as an HTML tag by the docs renderer and breaks the build, so escape it as an entity.
 function toTableCell(text) {
-  return String(text ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
+  return String(text ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ").replace(/</g, "&lt;");
 }
 
 function toCodeList(values) {
