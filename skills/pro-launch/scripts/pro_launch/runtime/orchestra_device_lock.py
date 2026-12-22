@@ -34,6 +34,13 @@ def bridge_lock() -> Iterator[None]:
         raise device_ledger.LedgerBusyError(str(error)) from error
 
 
+def renew_own_lock(*device_keys: str | None) -> None:
+    """This session drives the device: its own lock lease moves on. Never stops the device command when it cannot"""
+    keys = [key for key in device_keys if key and key not in UNNAMED_DEVICE_IDS]
+    with contextlib.suppress(OSError, device_lock_bridge.BridgeLockBusy):
+        device_lock_bridge.renew_orchestra_lock(locks_path(), keys, session_ids())
+
+
 def check_device_lock(*device_keys: str | None) -> dict | None:
     """Warning dict (code device_busy) when another session's live orchestra lock holds the device, else None.
 

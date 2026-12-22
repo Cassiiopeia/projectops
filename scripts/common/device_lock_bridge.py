@@ -122,6 +122,30 @@ def blocking_orchestra_lock(locks_path: Path, device_keys: Iterable[str], ids: I
     return None
 
 
+def renew_orchestra_lock(locks_path: Path, device_keys: Iterable[str], ids: Iterable[str]) -> None:
+    """pro-launch side: the caller drives a device > its own orchestra lock on it (or a lock named simulator / emulator) is renewed"""
+    caller, keys, path = set(ids), [key for key in device_keys if key], Path(locks_path)
+    if not caller or not path.is_file():
+        return
+    with _ledger_file_lock(path):
+        data = _read_json(path)
+        is_changed = False
+        for name, record in data.get("locks", {}).items():
+            if not caller & {record.get("agent_id"), *(record.get("session_ids") or [])}:
+                continue
+            if not (name in ("simulator", "emulator") or any(lock_names_device(name, key) for key in keys)):
+                continue
+            minutes = record.get("minutes") or LAUNCH_LEASE_IDLE_SECONDS / 60
+            end = datetime.fromtimestamp(time.time() + minutes * 60, timezone.utc).isoformat(timespec="seconds")
+            if end > str(record.get("lease_until")):
+                record["lease_until"] = end
+                is_changed = True
+        if is_changed:
+            temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+            temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            os.replace(temporary, path)
+
+
 def blocking_launch_lease(ledger_path: Path, lock_name: str, ids: Iterable[str],
                           is_process_alive: Callable[[int], bool]) -> Optional[dict]:
     """orchestra side: the live pro-launch lease of another session on the device this lock name stands for > its summary, else None
