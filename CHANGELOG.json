@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T06:30:25Z",
-    "currentVersion": "4.168.0",
+    "lastUpdated": "2026-12-22T09:27:58Z",
+    "currentVersion": "4.168.1",
     "projectType": "basic",
-    "totalReleases": 523,
+    "totalReleases": 524,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.168.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1765,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The macOS Force Quit Applications window no longer blocks every desktop click as a secure prompt. On that window only the close button can be pressed. Login, administrator and keychain windows are handled as before.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The macOS Force Quit Applications window no longer blocks every desktop click as a secure prompt. On that window only the close button can be pressed. Login, administrator and keychain windows are handled as before."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.168.0",
       "project_type": "basic",

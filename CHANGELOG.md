@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.168.0  
-**Last updated:** 2026-12-22T06:30:25Z  
+**Current version:** 4.168.1  
+**Last updated:** 2026-12-22T09:27:58Z  
+
+---
+
+## [4.168.1] - 2026-12-22
+
+**PR:** #1765  
+
+**Bug fixes**
+- The macOS Force Quit Applications window no longer blocks every desktop click as a secure prompt. On that window only the close button can be pressed. Login, administrator and keychain windows are handled as before.
 
 ---
 
