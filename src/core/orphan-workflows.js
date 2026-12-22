@@ -2,10 +2,10 @@
 // by a type change and neutralizes them as .bak (same approach as the legacy migration).
 // Safety rule: only exact file name matches against the template inventory — no prefix matching
 // (avoids hitting user custom workflows). common/ is not a type, so it is skipped in the loop.
-import { existsSync, renameSync, rmSync, readdirSync } from "node:fs";
+import { existsSync, renameSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { PATHS } from "./paths.js";
-import { exists, listYamlFiles } from "./fsutil.js";
+import { exists, listYamlFiles, reserveBackupPath } from "./fsutil.js";
 import { commonOptionalGroups, SERVER_DEPLOY_DIR } from "./workflow-groups.js";
 
 // Template inventory of project-types/<type>/ — direct children + server-deploy/ + publish/*/ (same scope as the copy engine)
@@ -76,9 +76,7 @@ export function applyOrphanCleanup(targetRoot, orphans) {
   for (const { filename } of orphans) {
     try {
       const src = join(workflowsDir, filename);
-      const bak = `${src}.bak`;
-      if (existsSync(bak)) rmSync(bak, { force: true }); // Windows rename fails when the target exists
-      renameSync(src, bak);
+      renameSync(src, reserveBackupPath(src));
       results.push({ filename, action: "bak" });
     } catch (err) {
       results.push({ filename, action: "error", error: err.message });

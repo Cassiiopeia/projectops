@@ -1,9 +1,9 @@
 // Copy .coderabbit.yaml (force path).
 // SP2-B implements only the force/non-interactive path. The interactive overwrite/skip menu is SP2-C.
 import { join } from "node:path";
-import { exists, copyFileSync } from "../fsutil.js";
+import { exists, readText, copyFileSync, reserveBackupPath } from "../fsutil.js";
 
-// Returns 'skip-disabled' | 'skip-no-src' | 'copied-new' | 'overwritten-backup' | 'skip-non-tty'
+// Returns 'skip-disabled' | 'skip-no-src' | 'skip-unchanged' | 'copied-new' | 'overwritten-backup' | 'skip-non-tty'
 // opts: { force, tty, enabled }  — SP2-B verification uses the force:true path.
 // enabled=false (CodeRabbit not used) does not copy the file at all.
 // enabled unset (undefined) keeps the old behavior (copy) — backward compat for old callers.
@@ -14,8 +14,9 @@ export function copyCoderabbit(tempDir, { force = false, tty = false, enabled } 
   const dst = join(targetRoot, ".coderabbit.yaml");
 
   if (exists(dst)) {
+    if (readText(dst) === readText(src)) return "skip-unchanged";
     if (force) {
-      copyFileSync(dst, dst + ".bak"); // Back up, then overwrite
+      copyFileSync(dst, reserveBackupPath(dst)); // Back up, then overwrite
       copyFileSync(src, dst);
       return "overwritten-backup";
     }

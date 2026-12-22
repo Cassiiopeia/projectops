@@ -12,6 +12,7 @@ import { addVersionSectionToReadme } from "../core/copy/readme.js";
 import { applyLabelStyle } from "../core/label-style.js";
 import { copyScripts, copyConfigFolder, copySetupGuide } from "../core/copy/simple.js";
 import { ensureGitignore } from "../core/copy/gitignore.js";
+import { guardUserTemplates } from "../core/user-templates.js";
 import { toTemplateOptions } from "../core/resolve-options.js";
 
 export function runVersion(context, tempDir, targetRoot = ".") {
@@ -41,9 +42,13 @@ export function runVersion(context, tempDir, targetRoot = ".") {
     })));
   addVersionSectionToReadme(version, targetRoot, context.language);
   copyScripts(tempDir, targetRoot);
+  // The label list the user changed is put back after the last step that rewrites it
+  const userTemplates = guardUserTemplates(tempDir, targetRoot, { templateVersion, now });
   copyConfigFolder(tempDir, targetRoot);
   applyLabelStyle(targetRoot, labelStyle);
+  const keptTemplates = userTemplates.finish();
   ensureGitignore(targetRoot);
   copySetupGuide(tempDir, targetRoot, types);
   installAgentGuide(targetRoot, templateVersion);
+  return { keptTemplates };
 }

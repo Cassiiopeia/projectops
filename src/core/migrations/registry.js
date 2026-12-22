@@ -167,7 +167,8 @@ export const MIGRATIONS = [
   { id: "root-setup-guide-v1", category: "root-file", tier: "safe",
     file: "SETUP-GUIDE.md", replacedBy: "PROJECTOPS-SETUP-GUIDE.md",
     since: "2.x", reasonKey: "migrate.reason.guideOld",
-    contentMarker: "SUH" }, // Generic file name, so owned only when the content has the template marker
+    // Generic file name, so owned only when it holds a command line of the old template guide
+    contentMarker: "cp -r suh-github-template/.github ./" },
 
   // ── legacy-dir / ask — old-name output folders (moved, keeping user documents) ────────
   { id: "dir-docs-suh-template", category: "legacy-dir", tier: "ask",

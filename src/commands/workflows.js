@@ -10,6 +10,8 @@ import { copyScripts, copyConfigFolder, copySetupGuide } from "../core/copy/simp
 import { copyUtilModules } from "../core/copy/util.js";
 import { convertLegacySingularType, mergeDeployValues, commentsFor, upsertBranchKeys } from "../core/version-yml.js";
 import { installAgentGuide } from "../core/agent-guide.js";
+import { guardUserTemplates } from "../core/user-templates.js";
+import { recordExcludedWorkflows } from "../core/exclusion-record.js";
 import { verifyInstall } from "../core/verify.js";
 
 export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
@@ -36,8 +38,13 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   const isBranchRecorded = writeBranchKeys(vy, context, hooks.trace);
 
   copyScripts(tempDir, targetRoot);
+  // The label list the user changed is put back after the last step that rewrites it
+  const userTemplates = guardUserTemplates(tempDir, targetRoot, context);
   copyConfigFolder(tempDir, targetRoot);
   applyLabelStyle(targetRoot, labelStyle); // Aligns workflows (QA bot) and label definitions to the same style
+  const keptTemplates = userTemplates.finish();
+  for (const kept of keptTemplates) hooks.trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming });
+  recordExcludedWorkflows(targetRoot, context);
   for (const t of types) copyUtilModules(tempDir, t, { force }, targetRoot);
   copySetupGuide(tempDir, targetRoot, types);
   installAgentGuide(targetRoot, context.templateVersion);
@@ -59,7 +66,7 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
     hooks.trace?.event("verify", "required-key", name, { workflows: users });
   }
 
-  return { workflows: wf, verification, isBranchRecorded };
+  return { workflows: wf, verification, isBranchRecorded, keptTemplates };
 }
 
 /**

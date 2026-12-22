@@ -1,7 +1,8 @@
 // workflow category rule — neutralize old template workflows in .github/workflows/ as .bak.
 // GitHub Actions runs only .yaml/.yml, so a .bak rename = instant neutralization + restorable.
-import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
+import { reserveBackupPath } from "../../fsutil.js";
 import { EXTRACTORS } from "./settings-extractors.js";
 
 const WF_DIR = join(".github", "workflows");
@@ -29,9 +30,7 @@ export function apply(targetRoot, entry) {
     catch (error) { carried = []; carryFailed = error?.message || String(error); }
   }
   const src = target(targetRoot, entry);
-  const bak = `${src}.bak`;
-  if (existsSync(bak)) rmSync(bak, { force: true }); // Windows rename fails when the target exists
-  renameSync(src, bak);
+  renameSync(src, reserveBackupPath(src));
   const result = { action: "bak", from: entry.file, to: `${entry.file}.bak` };
   if (carried.length > 0) result.carried = carried;
   if (carryFailed) result.carryFailed = carryFailed;
