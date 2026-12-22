@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.175.1  
-**Last updated:** 2026-12-22T10:56:33Z  
+**Current version:** 4.175.2  
+**Last updated:** 2026-12-22T11:11:04Z  
+
+---
+
+## [4.175.2] - 2026-12-22
+
+**PR:** #1819  
+
+**Bug fixes**
+- Orchestra: a computer lock is no longer stuck with a worker that stopped; the next taker gets it, and a stopped worker cannot take one.
+- Orchestra: handing a task to an already running session now checks that session's real model against the model cap.
+
+**New features**
+- Orchestra: `lock wait` queues for a lock and returns when it is your turn.
 
 ---
 
