@@ -98,6 +98,10 @@ class ClaudeCodeRuntime:
     def send_call(self, agent_id: str, text: str) -> dict:
         return tool_call("SendMessage", {"to": agent_id, "message": text, "summary": text.splitlines()[0][:80] if text else ""})
 
+    def without_finish_notice(self, call: dict) -> dict:
+        # 이 런타임은 전송 시 완료 알림을 예약하지 않는다.
+        return call
+
     def wake_command(self, agent_id: str, text: str) -> Optional[list]:
         """Only its own harness wakes it: nothing outside can message a session"""
         return None
