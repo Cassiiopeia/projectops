@@ -2,45 +2,22 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Optional
 
-from .config import config_path
 
 I18N_FOLDER = Path(__file__).resolve().parent / "i18n"
 SUPPORTED_LANGUAGES = ("en", "ko")
 DEFAULT_LANGUAGE = "en"
-# POSIX order: the first one that is set decides, even when it is C or en_US
-LOCALE_ENVIRONMENT_NAMES = ("LC_ALL", "LC_MESSAGES", "LANG")
 
 
 def language(cli_value: Optional[str]) -> str:
-    """--lang > preferences.language in config.json > first set of LC_ALL / LC_MESSAGES / LANG > en"""
-    if cli_value:
-        return _to_supported(cli_value)
-    configured = _configured_language()
-    if configured:
-        return _to_supported(configured)
-    for name in LOCALE_ENVIRONMENT_NAMES:
-        value = os.environ.get(name, "")
-        if value:
-            return _to_supported(value)
-    return DEFAULT_LANGUAGE
+    """--lang, else English: agents read the answers, and English costs about a quarter fewer tokens than Korean"""
+    return _to_supported(cli_value) if cli_value else DEFAULT_LANGUAGE
 
 
 def _to_supported(value: str) -> str:
     return "ko" if value.lower().startswith("ko") else DEFAULT_LANGUAGE
-
-
-def _configured_language() -> Optional[str]:
-    try:
-        whole = json.loads(config_path().read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
-        return None
-    preferences = whole.get("preferences") if isinstance(whole, dict) else None
-    configured = preferences.get("language") if isinstance(preferences, dict) else None
-    return configured if isinstance(configured, str) and configured else None
 
 
 class Strings:

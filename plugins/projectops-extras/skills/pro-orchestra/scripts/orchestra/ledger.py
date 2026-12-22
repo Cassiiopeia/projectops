@@ -183,7 +183,7 @@ def heartbeat(run: Path, task_id: str, lease_minutes: float,
         if step and step.strip():
             task["last_step"] = step.strip()
         task_clock.beat(task, lease_minutes)
-        task.update({"status": STATUS_RUNNING, "lease_until": lease_end_text(lease_minutes)})
+        task.update({"status": STATUS_RUNNING, "lease_until": lease_end_text(lease_minutes), "last_seen": now_text()})
         return None
 
     return _change_one_task(run, task_id, renew)
