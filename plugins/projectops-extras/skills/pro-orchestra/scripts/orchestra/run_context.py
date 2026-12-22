@@ -123,7 +123,7 @@ REFUSAL_NEXT_STEPS = {
     "worker_mode_mismatch": "change workers.mode (setup --answer workers.mode=auto), or drop --long / --needs-other-account",
     "bad_text_file": "write the text to a non-empty UTF-8 file of at most 64 KB and pass its path",
     "no_runtime_profile": "map that profile to an agent of the runtime (usage-guard agent_map), or name another runtime",
-    "ack_not_sent": "do not acknowledge: act instead (verify, next order, report); a real message names its kind and carries the content",
+    "ack_not_sent": "do not acknowledge: act instead (verify, next order, report); a real message names its kind and carries the content; something to ask: --kind question, never refused for length",
     "bad_message_kind": "use one of the kinds in details.kinds",
     "bad_text": "pass the message text with --text-file <file> (or --text '<text>' in single quotes)",
     "send_to_self": "name another role in --to",
@@ -134,8 +134,8 @@ REFUSAL_NEXT_STEPS = {
                                "--kind <kind> --runtime <runtime>",
     "no_reply_expected": "do not reply to a report or an answer: act on it (verify, fail, next order); "
                          "a question for the user goes to orchestra_cli.py decide add",
-    "loop_guard": "stop sending on this task; orchestra_cli.py decide list shows the question for the user; "
-                  "a status change (verify, fail, interrupt) or the user's answer lets messages flow again",
+    "repeated_message": "the receiver already has that text: add what is new and send again; anything you still need from the lead: "
+                        "send --kind question",
     "bad_question": "pass the question with --question-file <file> (or --question '<text>' in single quotes)",
     "unknown_decision": "orchestra_cli.py decide list --all shows the decision ids",
     "decision_answered": "that decision already has an answer; open a new one with orchestra_cli.py decide add",

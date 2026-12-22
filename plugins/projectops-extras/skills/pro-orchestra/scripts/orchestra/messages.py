@@ -1,15 +1,16 @@
-"""Messages between sessions: kind and direction rules, reply and acknowledgement checks, loop guard, message log
+"""Messages between sessions: kind and direction rules, reply, acknowledgement and repeat checks, message log
 prepare checks and counts a message under the messages.json lock, then returns the runtime's send call (nothing is sent here)
-Lock order: ledger and roster (each released first), then messages, inside it a short ledger read and decisions
+Lock order: ledger and roster (each released first), then messages, inside it a short ledger read
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from . import decisions, inbox, lead_state, ledger, machines, roster, runtimes, stops, store
+from . import inbox, lead_state, ledger, machines, roster, runtimes, stops, store
 from .brief import one_line
 from .defaults import DEFAULTS, LEAD_ROLE_NAME
 from .leases import now_text
@@ -37,11 +38,10 @@ REPLY_RULES = {
 NO_REPLY_KINDS = (KIND_REPORT, KIND_ANSWER, KIND_HANDOFF)
 # A shorter text with no status change since the last message on the task is an acknowledgement ("got it")
 MIN_TEXT_CHARACTERS_WITHOUT_STATUS_CHANGE = 20
-# Longest message body kept in the log and in a decision
+# Longest message body kept in the log
 BODY_MAX_CHARACTERS = 200
-# Messages of a pair kept for the decision text when the loop guard stops them
-RECENT_MESSAGES_KEPT = 2
-LOOP_GUARD_QUESTION = "stuck in back-and-forth"
+# Texts of a pair remembered since the last status change, to tell a repeat
+SENT_TEXTS_KEPT = 20
 STATE_FILE_NAME = "messages.json"
 LOG_FILE_NAME = "messages.jsonl"
 # A pair is unordered: lead and worker talking to each other count together
@@ -69,8 +69,9 @@ def prepare(run: Path, sender_role: str, receiver_role: str, kind: Optional[str]
             max_messages_without_status_change: int = DEFAULTS["loop_guard"]["max_messages_without_status_change"]
             ) -> Union[dict, Refusal]:
     """Check a message > count and log it > the runtime's send call
-    Answer: call, kind, task_id, receiver_agent_id, runtime, the two runtime_ref flags, messages_since_status_change, log_problem
-    A refusal sends and counts nothing, except loop_guard, which opens a decision
+    Answer: call, kind, task_id, receiver_agent_id, runtime, the two runtime_ref flags, messages_since_status_change,
+    is_long_exchange (more messages than usual with no status change: sent all the same, the lead is told), log_problem
+    A refusal sends and counts nothing
     A message to the lead is kept in the inbox; while the lead changes there is no call (is_held), the next lead reads it
     """
     run = Path(run)
@@ -97,7 +98,7 @@ def prepare(run: Path, sender_role: str, receiver_role: str, kind: Optional[str]
     call_arguments = machines.call_arguments(task) if is_task_worker else {}
     if call_arguments is None:
         return machines.unknown_refusal(task["machine"])
-    admitted = _admit(run, message, task, max_messages_without_status_change)
+    admitted = _admit(run, message, task)
     if isinstance(admitted, Refusal):
         return admitted
     target = receiver.runtime_ref or receiver.agent_id
@@ -106,14 +107,19 @@ def prepare(run: Path, sender_role: str, receiver_role: str, kind: Optional[str]
     # Held, not lost: nothing is delivered while the lead changes, and nothing wakes a stopped agent
     is_held = bool(state) and state["state"] == lead_state.STATE_AWAITING_LEAD or (
         stops.is_stopped(run, task_id=task_id, agent_id=receiver.agent_id) and not is_to_lead)
-    call = None if is_held else runtime.send_call(target, _with_header(message), **call_arguments)
+    is_long_exchange = (admitted["count"] or 0) > max_messages_without_status_change
+    sent_text = _with_header(message)
+    if is_long_exchange and is_to_lead:
+        sent_text += (f"\n\n(note: message {admitted['count']} between you and {sender_role} on {task_id} with no status change; "
+                      "check that the two of you are not going round)")
+    call = None if is_held else runtime.send_call(target, sent_text, **call_arguments)
     if call and is_to_lead:
         call = runtime.without_finish_notice(call)
     return {"call": call, "inbox_id": inbox_id, "is_held": is_held, "kind": kind, "task_id": task_id,
             "receiver_agent_id": receiver.agent_id, "runtime": runtime.name,
             "is_runtime_ref_used": bool(receiver.runtime_ref),
             "is_runtime_ref_hint_needed": not receiver.runtime_ref and not runtime.is_agent_id_runtime_ref,
-            "messages_since_status_change": admitted["count"], "log_problem": admitted["log_problem"]}
+            "messages_since_status_change": admitted["count"], "is_long_exchange": is_long_exchange, "log_problem": admitted["log_problem"]}
 
 
 # Request checks
@@ -162,8 +168,8 @@ def _runtime_refusal(receiver: _Receiver) -> Refusal:
 
 # Counting under the lock
 
-def _admit(run: Path, message: _Message, task: Optional[dict], max_messages: int) -> Union[dict, Refusal]:
-    """Reply rule, acknowledgement check and loop guard against the counters > count the message and log it
+def _admit(run: Path, message: _Message, task: Optional[dict]) -> Union[dict, Refusal]:
+    """Reply rule, acknowledgement check and repeat check > count the message and log it. No count ever stops a message
     A handoff without a task has no counters: it is only logged
     """
     if task is None:
@@ -178,34 +184,32 @@ def _admit(run: Path, message: _Message, task: Optional[dict], max_messages: int
         task_state = _object_at(_object_at(state, "tasks", state_path), message.task_id, state_path)
         pair = _object_at(task_state, _pair_key(message), state_path)
         signature = _status_signature(current_task)
-        recent = _list_at(pair, "recent", state_path)
-        has_earlier_message = bool(recent)
-        has_status_changed = has_earlier_message and pair.get("signature") != signature
-        if has_status_changed or _is_guard_decision_answered(run, pair):
-            pair["count"] = 0
-            pair["guard_decision_id"] = None
-        refusal = (_reply_refusal(message, recent, has_status_changed)
-                   or _acknowledgement_refusal(message, has_earlier_message, has_status_changed))
+        last = pair.get("last")
+        has_status_changed = last is not None and pair.get("signature") != signature
+        if has_status_changed:
+            pair.update({"count": 0, "sent": []})
+        sent = pair.get("sent", [])
+        text_key = _text_key(message)
+        refusal = (_reply_refusal(message, last, has_status_changed)
+                   or _acknowledgement_refusal(message, last is not None, has_status_changed)
+                   or (Refusal("repeated_message", {"task_id": message.task_id}) if text_key in sent else None))
         if refusal:
             return refusal
-        count = pair.get("count", 0)
-        if count >= max_messages:
-            return _stop_for_loop(run, state, state_path, pair, message, current_task.get("status"), count)
-        entry = {"sender": message.sender_role, "receiver": message.receiver_role, "kind": message.kind,
-                 "body": _body_of(message.text)}
-        pair.update({"signature": signature, "count": count + 1, "recent": (recent + [entry])[-RECENT_MESSAGES_KEPT:]})
+        count = pair.get("count", 0) + 1
+        pair.update({"signature": signature, "count": count, "sent": (sent + [text_key])[-SENT_TEXTS_KEPT:],
+                     "last": {"receiver": message.receiver_role, "kind": message.kind}})
         store.write_json(state_path, state)
         # Inside the lock so the log keeps the order of the counters
-        return {"count": count + 1, "log_problem": _append_to_log(run, message)}
+        return {"count": count, "log_problem": _append_to_log(run, message)}
 
 
-def _reply_refusal(message: _Message, recent: list, has_status_changed: bool) -> Optional[Refusal]:
-    """A report or an answer gets no reply, unless the task's status changed since (then it is new work)
+def _reply_refusal(message: _Message, last: Optional[dict], has_status_changed: bool) -> Optional[Refusal]:
+    """The lead does not reply to a report, unless the task's status changed since (then it is new work)
     An order is never a reply: the lead instructs a worker that keeps running after its report (short ones stay acknowledgements)
+    A worker's question or report always reaches the lead
     """
-    if message.kind == KIND_ORDER:
+    if message.kind == KIND_ORDER or message.receiver_role == LEAD_ROLE_NAME:
         return None
-    last = recent[-1] if recent else None
     if (last and not has_status_changed and last.get("kind") in NO_REPLY_KINDS
             and last.get("receiver") == message.sender_role):
         return Refusal("no_reply_expected", {"task_id": message.task_id, "answering_kind": last["kind"]})
@@ -213,37 +217,19 @@ def _reply_refusal(message: _Message, recent: list, has_status_changed: bool) ->
 
 
 def _acknowledgement_refusal(message: _Message, has_earlier_message: bool, has_status_changed: bool) -> Optional[Refusal]:
-    """A short follow-up with no status change since the last message is an acknowledgement; a first message never is"""
+    """A short follow-up with no status change since the last message is an acknowledgement; a first message and a question never are"""
     length = len(message.text.strip())
-    if has_earlier_message and not has_status_changed and length < MIN_TEXT_CHARACTERS_WITHOUT_STATUS_CHANGE:
+    if (message.kind != KIND_QUESTION and has_earlier_message and not has_status_changed
+            and length < MIN_TEXT_CHARACTERS_WITHOUT_STATUS_CHANGE):
         return Refusal("ack_not_sent", {"problem": f"{length} characters and no status change",
                                         "min_characters": MIN_TEXT_CHARACTERS_WITHOUT_STATUS_CHANGE})
     return None
 
 
-def _stop_for_loop(run: Path, state: dict, state_path: Path, pair: dict, message: _Message, status: Optional[str],
-                   count: int) -> Refusal:
-    """Open (or reuse) the decision "stuck in back-and-forth" with the last two messages, remember it, refuse"""
-    context = _loop_context(message, status, count, pair["recent"])
-    # An open decision of the same task, question and pair is reused, so repeated attempts open no second one
-    decision_id = decisions.add(run, message.task_id, LOOP_GUARD_QUESTION, context, _pair_key(message))
-    pair["guard_decision_id"] = decision_id
-    store.write_json(state_path, state)
-    return Refusal("loop_guard", {"task_id": message.task_id, "decision_id": decision_id, "messages": count})
-
-
-def _loop_context(message: _Message, status: Optional[str], count: int, recent: list) -> str:
-    lines = [f"{count} messages between {message.sender_role} and {message.receiver_role} on {message.task_id} "
-             f"without a status change (still {status}). Last {len(recent)}:"]
-    lines += [f"- {entry['sender']} > {entry['receiver']} ({entry['kind']}): {entry['body']}" for entry in recent]
-    return "\n".join(lines)
-
-
-def _is_guard_decision_answered(run: Path, pair: dict) -> bool:
-    """The user answered the loop-guard decision: messages on this task flow again"""
-    decision_id = pair.get("guard_decision_id")
-    decision = decisions.find(run, decision_id) if decision_id else None
-    return decision is not None and decision.get("status") == decisions.STATUS_ANSWERED
+def _text_key(message: _Message) -> str:
+    """Same sender, kind and words (spacing and case aside) = the same message"""
+    words = " ".join(message.text.split()).casefold()
+    return hashlib.sha256(f"{message.sender_role}|{message.kind}|{words}".encode("utf-8")).hexdigest()
 
 
 def _status_signature(task: dict) -> str:
@@ -263,13 +249,6 @@ def _object_at(parent: dict, key: str, state_path: Path) -> dict:
     return child
 
 
-def _list_at(parent: dict, key: str, state_path: Path) -> list:
-    value = parent.setdefault(key, [])
-    if not isinstance(value, list) or not all(isinstance(entry, dict) for entry in value):
-        raise store.StoreError(f"{state_path} does not hold a list of objects under '{key}'")
-    return value
-
-
 # Message text and log
 
 def _with_header(message: _Message) -> str:
@@ -279,7 +258,7 @@ def _with_header(message: _Message) -> str:
 
 
 def _body_of(text: str) -> str:
-    """One line of at most BODY_MAX_CHARACTERS for the log and a decision"""
+    """One line of at most BODY_MAX_CHARACTERS for the log"""
     return one_line(text, BODY_MAX_CHARACTERS)
 
 

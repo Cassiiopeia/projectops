@@ -61,7 +61,7 @@ metadata:
 | `max_workers` | `null` | Optional hard cap; by default parallelism is limited by overlap, usage, memory and the review backlog |
 | `review_backlog` | `3` | Reported, unreviewed tasks that pause new dispatch |
 | `review.light_max_lines` | `150` | Changed lines up to which the lead reviews a green diff itself |
-| `loop_guard.max_messages_without_status_change` | `4` | Messages per task and pair before sends stop |
+| `loop_guard.max_messages_without_status_change` | `4` | Messages per task and pair, with no status change, before the lead is told (nothing is stopped) |
 | `retry.other_model_after_failures` · `retry.stop_after_failures` | `2` · `3` | Failures before advising another model, and before stopping the task |
 | `expiring_first_minutes` | `60` | Spend a window that resets within this many minutes before it is lost |
 | `expiring_min_room_percent` | `10` | ... but only while it still has this many points of room |

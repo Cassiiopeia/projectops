@@ -1,4 +1,4 @@
-"""Send command of orchestra_cli: check a message against the reply rules and the loop guard, answer with the call that sends it
+"""Send command of orchestra_cli: check a message against the reply and repeat rules, answer with the call that sends it
 Runs against the current run (or --run); messages.py decides and refuses, nothing is sent here
 """
 from __future__ import annotations
@@ -10,7 +10,6 @@ from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 from .text_input import add_text_source, text_or_file
 
-LOOP_GUARD_CODE = "loop_guard"
 
 
 def cmd_send(args) -> dict:
@@ -26,17 +25,10 @@ def cmd_send(args) -> dict:
             context.run, args.sender_role, args.receiver_role, args.kind, args.task_id, text,
             context.effective.get("loop_guard.max_messages_without_status_change"))
         if isinstance(outcome, Refusal):
-            return _refused_answer(context, outcome)
+            return refusal_answer(context, outcome)
         return _ready_answer(context, outcome, args.sender_role, args.receiver_role)
 
     return in_run(args, execute)
-
-
-def _refused_answer(context: RunContext, refusal: Refusal) -> dict:
-    answer = refusal_answer(context, refusal)
-    if refusal.code == LOOP_GUARD_CODE:
-        answer["decision_id"] = refusal.details["decision_id"]
-    return answer
 
 
 def _ready_answer(context: RunContext, outcome: dict, sender_role: str, receiver_role: str) -> dict:
@@ -55,8 +47,11 @@ def _ready_answer(context: RunContext, outcome: dict, sender_role: str, receiver
               else f"make the call (call.tool with call.input); reply rule of {kind}: {messages.REPLY_RULES[kind]}"}
     if outcome["is_runtime_ref_hint_needed"]:
         answer["hint"] = context.texts.text("message.runtime_ref_hint", agent_id=outcome["receiver_agent_id"])
+    if outcome["is_long_exchange"] and sender_role == messages.LEAD_ROLE_NAME:
+        answer["warnings"] = [context.texts.text("message.long_exchange", task_id=task_id,
+                                                 count=outcome["messages_since_status_change"])]
     if outcome["log_problem"]:
-        answer["warnings"] = [context.texts.text("message.log_failed", problem=outcome["log_problem"])]
+        answer["warnings"] = answer.get("warnings", []) + [context.texts.text("message.log_failed", problem=outcome["log_problem"])]
     return answer
 
 
