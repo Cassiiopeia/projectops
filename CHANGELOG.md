@@ -1,7 +1,15 @@
 # Changelog
 
-**Current version:** 4.164.1  
-**Last updated:** 2026-12-22T03:38:19Z  
+**Current version:** 4.165.0  
+**Last updated:** 2026-12-22T03:42:55Z  
+
+---
+
+## [4.165.0] - 2026-12-22
+
+**PR:** #1723  
+
+**--**
 
 ---
 
