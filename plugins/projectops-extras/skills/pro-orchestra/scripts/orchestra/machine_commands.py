@@ -173,7 +173,7 @@ def _saved_answer(args, texts: strings.Strings, runtime: Runtime, ref: str, know
         steps = runtime.connect_steps(machine.os)
         return _step_answer(texts, args.name, STEP_ONLINE, machine=machine, connect=steps, problem=row["problem"], params=steps)
     missing = [flag for flag, value in (("os", machine.os), ("agent", machine.worker.get("agent")),
-                                        ("model", machine.worker.get("model")), ("start", machine.start)) if not value]
+                                        ("model", machine.worker.get("model")), ("start", machine.start or machine.runtime == "paseo")) if not value]
     if missing:
         return _step_answer(texts, args.name, STEP_DETAILS, machine=machine, missing=missing,
                             calls=runtime.discovery_calls(ref), params={"missing": ", ".join(missing)})

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from . import run_rules
 from . import accounts, brief, ledger, roster, runtimes, style
 from .defaults import LEAD_ROLE_NAME
 from .refusal import Refusal
@@ -26,6 +27,9 @@ def assign(context: RunContext, task: dict, session_ref: str, role: str, runtime
     agent_id, entry = resolve_agent(context, session_ref)
     if entry and entry.get("role") == LEAD_ROLE_NAME:
         return refusal_answer(context, Refusal("role_held", {"role": LEAD_ROLE_NAME, "agent_id": agent_id}))
+    limit = run_rules.model_limit(context.effective, (entry or {}).get("model"))
+    if limit:
+        return limit
     role = (entry or {}).get("role") or role
     profile = (entry or {}).get("profile")
     if profile and (refusal := accounts.refusal(context.effective, profile)):
@@ -50,7 +54,8 @@ def assign(context: RunContext, task: dict, session_ref: str, role: str, runtime
             "id": agent_id, "kind": "session", "role": role, "runtime": runtime.name, "runtime_ref": target})
         if isinstance(registered, Refusal):
             return refusal_answer(context, registered)
-    path = write_brief(context, task["id"], _new_to_session(context, claimed, agent_id, is_known=entry is not None))
+    text = _new_to_session(context, claimed, agent_id, is_known=entry is not None)
+    path = write_brief(context, task["id"], run_rules.augment(context, claimed, text))
     message = SESSION_MESSAGE_TEMPLATE.format(task_id=task["id"], path=path)
     return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "task_id": task["id"],
             "role": role, "agent_id": agent_id, "runtime": runtime.name, "brief_path": str(path),

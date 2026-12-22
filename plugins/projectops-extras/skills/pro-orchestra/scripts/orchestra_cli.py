@@ -272,6 +272,8 @@ def build_parser() -> argparse.ArgumentParser:
     router_commands.register(commands_parser, common)
     dispatch_commands.register(commands_parser, common)
     message_commands.register(commands_parser, common)
+    from orchestra import run_rules
+    run_rules.register(commands_parser, common)
     decision_commands.register(commands_parser, common)
     succession_commands.register(commands_parser, common)
     reap_commands.register(commands_parser, common)

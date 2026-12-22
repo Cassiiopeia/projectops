@@ -3,8 +3,12 @@ usage-guard reads only the accounts of this computer, so the answer says that th
 """
 from __future__ import annotations
 
+import json
+from dataclasses import replace
+from pathlib import Path
 from typing import Optional, Union
 
+from . import run_rules
 from . import brief, git_source, ledger, machines, reply_brief, router, runtimes
 from .refusal import Refusal
 from .run_context import RunContext, refusal_answer
@@ -35,7 +39,8 @@ def recording_steps(task_id: str, role: str, runtime: Runtime, model: str, agent
             f"{task_id} --reply-file <file>")
 
 
-def machine_answer(context: RunContext, task: dict, role: str, write_brief, allow_overlap: bool = False) -> dict:
+def machine_answer(context: RunContext, task: dict, role: str, write_brief, allow_overlap: bool = False,
+                   workspaces_file=None) -> dict:
     """The call that starts the task's worker on its machine, or why that machine cannot take it now
     write_brief(context, task id, text) > path (dispatch keeps every brief in the same place)
     """
@@ -48,6 +53,15 @@ def machine_answer(context: RunContext, task: dict, role: str, write_brief, allo
         return refusal_answer(context, worker_brief)
     runtime = runtimes.get(machine.runtime)
     agent, model = machine.worker["agent"], machine.worker["model"]
+    limit = run_rules.model_limit(context.effective, model)
+    if limit:
+        return limit
+    worker_brief = run_rules.augment(context, task, worker_brief)
+    if not machine.start and machine.runtime == "paseo":
+        resolved = resolve_workspace(machine, context.project_info.key, workspaces_file, runtime)
+        if isinstance(resolved, dict):
+            return resolved
+        machine = replace(machine, start=resolved)
     title = brief.one_line(f"{role} {task['id']} ({machine.name}): {task['title']}")
     env = {SESSION_ENV_RUN: context.run_id, SESSION_ENV_ROLE: role, SESSION_ENV_TASK: task["id"]}
     settings = {PERMISSIONS_SETTING: context.effective.get(f"workers.{PERMISSIONS_SETTING}")}
@@ -67,6 +81,31 @@ def machine_answer(context: RunContext, task: dict, role: str, write_brief, allo
             "summary": context.texts.text("dispatch.started_on_machine", task_id=task["id"], kind=task["kind"], machine=machine.name,
                                           agent=agent, model=model, brief_path=brief_path),
             "next": recording_steps(task["id"], role, runtime, f"{agent}/{model}", allow_overlap=allow_overlap)}
+
+
+def resolve_workspace(machine, project, source, runtime):
+    """Resolve a unique workspace from the remote MCP result before recording dispatch."""
+    folder = machine.repos.get(project)
+    if not source:
+        call = runtime.discovery_calls(machine.ref)["starts"]
+        call["note"] = "Return the workspace list as JSON for automatic matching. Do not start an agent yet."
+        if folder:
+            call["input"]["cwd"] = folder
+        return {"ok": True, "code": "workspace_lookup", "action": "lookup", "call": call,
+                "summary": "Resolve the remote workspace before spawning",
+                "next": "save the returned JSON and repeat dispatch with --workspaces-file PATH. Do not claim yet."}
+    try:
+        data = json.loads(Path(source).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = []
+    rows = data.get("workspaces", []) if isinstance(data, dict) else data
+    # 원격 경로가 여러 개면 첫 결과를 임의로 고르지 않는다.
+    matches = [row["workspaceId"] for row in (rows if isinstance(rows, list) else [])
+               if isinstance(row, dict) and isinstance(row.get("workspaceId"), str) and row["workspaceId"]
+               and row.get("serverId", machine.ref) == machine.ref and (not folder or row.get("cwd") == folder)]
+    if len(matches) == 1:
+        return matches[0]
+    return {"ok": False, "code": "workspace_ambiguous", "summary": "No unique workspace. Set machine add --repo or --start."}
 
 
 def _machine_refusal(machine: machines.Machine) -> Optional[Refusal]:

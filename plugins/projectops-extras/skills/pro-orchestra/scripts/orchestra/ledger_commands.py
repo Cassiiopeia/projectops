@@ -133,7 +133,7 @@ def _caller_agent_id(args, context: RunContext):
 def cmd_heartbeat(args) -> dict:
     def execute(context: RunContext) -> dict:
         lease_minutes = context.lease_minutes(args.lease_minutes)
-        outcome = ledger.heartbeat(context.run, args.task_id, lease_minutes, _caller_agent_id(args, context))
+        outcome = ledger.heartbeat(context.run, args.task_id, lease_minutes, _caller_agent_id(args, context), args.step)
         if not isinstance(outcome, ledger.Refusal) and outcome.get("agent_id"):
             # The agent's own roster lease (agent register) lives as long as its task lease
             roster.refresh_agent_lease(context.run, outcome["agent_id"], lease_end_text(lease_minutes))
@@ -366,6 +366,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     heartbeat = commands_parser.add_parser("heartbeat", parents=[common, run_option, agent_option],
                                            help="renew a task lease")
     heartbeat.add_argument("task_id")
+    heartbeat.add_argument("--step", help="next safe step if this worker is interrupted")
     heartbeat.add_argument("--lease-minutes", type=float, help=lease_help)
     heartbeat.set_defaults(handler=cmd_heartbeat)
 
