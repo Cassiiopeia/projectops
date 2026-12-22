@@ -32,6 +32,18 @@ const NEW_FILE_CONTENT =
   "# Claude AI Settings\n" +
   "/.claude/settings.local.json\n";
 
+// Ignore file a folder of ours carries: created from `content`, else only its missing lines are appended
+export function ensureIgnoreLines(file, content) {
+  if (!existsSync(file)) {
+    writeFileSync(file, content);
+    return;
+  }
+  const current = readFileSync(file, "utf8");
+  const missing = content.split("\n").filter((line) => line && !entryExists(line, current));
+  if (missing.length === 0) return;
+  writeFileSync(file, `${current}${current && !current.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n`);
+}
+
 // Returns {created, added:[...]}
 export function ensureGitignore(targetRoot = ".") {
   const p = join(targetRoot, ".gitignore");

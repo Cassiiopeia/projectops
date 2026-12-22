@@ -5,7 +5,7 @@
 import { join, basename } from "node:path";
 import { existsSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { PATHS } from "../paths.js";
-import { exists, copyFileSync, listYamlFiles } from "../fsutil.js";
+import { exists, copyFileSync, listYamlFiles, reserveBackupPath } from "../fsutil.js";
 import { isUnchanged, substituteEnv, resolveGlobalTokens, extractEnvValues } from "../wizard-env.js";
 import { isUserModified, readBaseline, writeBaseline, sha256 } from "../baseline.js";
 import { substituteBranches } from "../branch-sub.js";
@@ -279,7 +279,7 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
       trace?.event("copy", "upstream-updated", filename, { group, reason: "baseline-match" });
       return;
     }
-    renameSync(dst, dst + ".bak");
+    renameSync(dst, reserveBackupPath(dst));
     copyFileSync(src, dst);
     counters.optionalCopied++;
     counters.copied++;
@@ -323,7 +323,7 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
         // Cannot decide (no reference point = existing integrated repo). common's old contract is "always update to latest",
         // so skipping here would leave existing repos without updates forever. Keep the contract but leave a way
         // back — a .bak before overwriting. (even common/deploy left a .bak, only the main body did not)
-        renameSync(dst, dst + ".bak");
+        renameSync(dst, reserveBackupPath(dst));
         copyFileSync(join(commonDir, filename), dst);
         counters.copied++;
         counters.copiedFiles.push(filename);
@@ -454,7 +454,7 @@ function applyDecision(decision, srcDir, workflowsDir, filename, counters, trace
   // Only branch names differ: apply the configured branches instead of keeping the old ones (.bak kept)
   if (decision !== "backup" && decision !== "template" && counters.isBranchOnly?.(srcDir, filename, type)) {
     carry?.(filename, readFileSync(dst, "utf8"));
-    renameSync(dst, dst + ".bak");
+    renameSync(dst, reserveBackupPath(dst));
     copyFileSync(src, dst);
     counters.copied++;
     counters.copiedFiles?.push(filename);
@@ -466,7 +466,7 @@ function applyDecision(decision, srcDir, workflowsDir, filename, counters, trace
   }
   if (decision === "backup") {
     // Backup and replace: back up the existing file as .bak, then replace with the new version
-    renameSync(dst, dst + ".bak");
+    renameSync(dst, reserveBackupPath(dst));
     copyFileSync(src, dst);
     counters.copied++;
     counters.copiedFiles?.push(filename);

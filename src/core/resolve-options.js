@@ -12,6 +12,7 @@ import { DEFAULT_CODE_REVIEW_CODERABBIT } from "./constants.js";
 import { resolveLabelStyle } from "./label-style.js";
 import { resolveRepoLanguage } from "./repo-language.js";
 import { resolveReleaseLayout } from "./release-layout.js";
+import { readExcludedWorkflows } from "./exclusion-record.js";
 
 // File that marks Projects sync as on when already installed
 export const PROJECTS_SYNC_WORKFLOW = ".github/workflows/PROJECT-COMMON-PROJECTS-SYNC-MANAGER.yaml";
@@ -80,7 +81,7 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
     semverAuto: stored.semverAuto ?? true,
     // Values the wizard does not ask about keep only the saved value (full regeneration drops anything not passed)
     appRelease: stored.appRelease ?? null,
-    excludedWorkflows: stored.excludedWorkflows ?? null,
+    excludedWorkflows: readExcludedWorkflows(cwd, existing),
     storeLocales: stored.storeLocales ?? null,
     storeLocalesIos: stored.storeLocalesIos ?? null,
     storeLocalesPlay: stored.storeLocalesPlay ?? null,

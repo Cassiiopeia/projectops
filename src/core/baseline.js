@@ -58,6 +58,8 @@ export function writeBaseline(targetRoot, { templateVersion, installedAt, entrie
     files,
     // Written by user-templates.js, carried over here
     ...(previous?.templates && { templates: previous.templates }),
+    // Written by exclusion-record.js, carried over here
+    ...(previous?.excludedWorkflows && { excludedWorkflows: previous.excludedWorkflows }),
   };
   writeText(join(targetRoot, BASELINE_PATH), JSON.stringify(out, null, 2) + "\n");
   return out;

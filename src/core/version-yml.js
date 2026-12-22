@@ -602,16 +602,35 @@ function keyBlocks(lines, indent, isOwned) {
 
 // If a chunk written back is broken YAML, the whole version.yml breaks — and no workflow can read the version.
 // Check only what is possible without dependencies: matching brackets/braces, unclosed quotes. Drop it when in doubt (file integrity before preservation).
+// A quote or bracket opens only where a value starts: inside a plain value (don't, a ] b) it is ordinary text.
 function looksWellFormed(block) {
-  const text = block.split("\n").map((l) => l.replace(/\s#.*$/, "")).join("\n");   // Leave trailing comments out of the pair check
   const stack = [];
   const pairs = { "]": "[", "}": "{" };
   let quote = null;
-  for (const ch of text) {
-    if (quote) { if (ch === quote) quote = null; continue; }
-    if (ch === '"' || ch === "'") { quote = ch; continue; }
-    if (ch === "[" || ch === "{") stack.push(ch);
-    else if (ch === "]" || ch === "}") { if (stack.pop() !== pairs[ch]) return false; }
+  let blockScalarIndent = -1; // Indent of the line that opened a | or > block, -1 outside
+  for (const line of block.split("\n")) {
+    if (blockScalarIndent >= 0) {
+      if (!line.trim() || line.search(/\S/) > blockScalarIndent) continue;
+      blockScalarIndent = -1;
+    }
+    let isValueStart = true;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quote) {
+        if (ch === "\\" && quote === '"') i++;
+        else if (ch === "'" && quote === "'" && line[i + 1] === "'") i++;
+        else if (ch === quote) quote = null;
+        continue;
+      }
+      if (/\s/.test(ch)) continue;
+      if (ch === "#" && (i === 0 || /\s/.test(line[i - 1]))) break;
+      if (isValueStart && (ch === '"' || ch === "'")) quote = ch;
+      else if (isValueStart && (ch === "[" || ch === "{")) stack.push(ch);
+      else if (stack.length && (ch === "]" || ch === "}")) { if (stack.pop() !== pairs[ch]) return false; }
+      else if (isValueStart && /^[|>][-+\d]*\s*(#.*)?$/.test(line.slice(i))) { blockScalarIndent = line.search(/\S/); break; }
+      const isSeparator = (ch === ":" || ch === "-") && /^(\s|$)/.test(line.slice(i + 1));
+      isValueStart = isSeparator || (stack.length > 0 && "[{,:".includes(ch));
+    }
   }
   return !quote && stack.length === 0;
 }

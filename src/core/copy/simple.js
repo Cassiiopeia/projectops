@@ -3,6 +3,7 @@ import { join, basename } from "node:path";
 import { chmodSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { PATHS } from "../paths.js";
 import { exists, copyFileSync, copyDirSync, writeText } from "../fsutil.js";
+import { ensureIgnoreLines } from "./gitignore.js";
 import { collectReferencedScripts } from "./script-references.js";
 
 // iOS Fastfile template: source (Flutter wizard) > generated copy under .github/scripts (read by expo_app.py)
@@ -107,7 +108,7 @@ export function copyScripts(tempDir, targetRoot = ".") {
   }
   // The scripts folder carries its own ignore rule (same pattern as logs/ and incoming/, root .gitignore untouched):
   // running the scripts writes __pycache__ next to them, which commit steps staging everything would pick up
-  writeText(join(targetRoot, PATHS.scriptsDir, ".gitignore"), SCRIPTS_GITIGNORE);
+  ensureIgnoreLines(join(targetRoot, PATHS.scriptsDir, ".gitignore"), SCRIPTS_GITIGNORE);
   return copied;
 }
 

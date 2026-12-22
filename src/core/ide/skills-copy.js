@@ -11,8 +11,14 @@ import { TEMPLATE_REPO_WEB_URL } from "../paths.js";
 // skills/ is copied whole, so without filtering here they pile up in the user's home.
 export const SKIP_IN_COPY = new Set(["conftest.py", "pytest.ini"]);
 export const TEST_PATH = /(^|[\\/])(tests?|__pycache__)([\\/]|$)/;
-// Our skill prefixes: pro- current, suh- old name
-const OWNED_SKILL_NAME = /^(pro|suh)-/;
+// Every skill name shipped before the meta file listed installed skills: the only old names an install without that list removes
+const UNLISTED_INSTALL_SKILL_NAMES = [
+  ..."agent-test analyze build changelog-deploy code-consult commit design design-analyze design-brief desktop-control document figma figma-verify flutter-e2e github image implement init-worktree issue launch note oss-consult plan pm ppt presentation refactor refactor-analyze report review skill-creator spring-test ssh synology-expose test testcase troubleshoot ui-design"
+    .split(" ").map((name) => `pro-${name}`),
+  ..."analyze build changelog-deploy changelogfix commit deploy design design-analyze document figma github implement init-worktree issue plan ppt refactor refactor-analyze report review skill-creator spring-test ssh synology-expose test testcase troubleshoot"
+    .split(" ").map((name) => `suh-${name}`),
+  "using-projectops",
+];
 // Shared Python package marker: scripts/common/__init__.py
 const SHARED_SCRIPTS_MARKER = join("common", "__init__.py");
 export const SHARED_SCRIPTS_DIR_NAME = "scripts";
@@ -38,13 +44,21 @@ export function resolveScriptsSrc(ctx = {}, skillsSrc = "") {
   return "";
 }
 
-// Meta file > {installed, version, sharedScripts} (corrupt meta counts as installed)
+// Meta file > {installed, version, sharedScripts, skills} (corrupt meta counts as installed; skills null = not listed)
 export function readSkillsMeta(metaFile) {
-  if (!existsSync(metaFile)) return { installed: false, version: null, sharedScripts: [] };
+  if (!existsSync(metaFile)) return { installed: false, version: null, sharedScripts: [], skills: null };
   try {
     const meta = JSON.parse(readFileSync(metaFile, "utf8"));
-    return { installed: true, version: meta.version || null, sharedScripts: Array.isArray(meta.sharedScripts) ? meta.sharedScripts : [] };
-  } catch { return { installed: true, version: null, sharedScripts: [] }; }
+    return { installed: true, version: meta.version || null, sharedScripts: Array.isArray(meta.sharedScripts) ? meta.sharedScripts : [],
+      skills: Array.isArray(meta.skills) ? meta.skills : null };
+  } catch { return { installed: true, version: null, sharedScripts: [], skills: null }; }
+}
+
+// Entry names this installer put into the install root: none without a meta file, the shipped names when it lists none
+function recordedSkillNames(metaFile) {
+  const { installed, skills } = readSkillsMeta(metaFile);
+  if (!installed) return new Set();
+  return new Set(skills ?? UNLISTED_INSTALL_SKILL_NAMES);
 }
 
 // Copy top-level source entries (tests and conftest excluded). The filter uses paths relative to the source —
@@ -63,24 +77,25 @@ function copyEntriesWithoutTests(src, dest, skipNames = new Set()) {
 }
 
 /**
- * Copy skills: source > dest (tests excluded) > remove our skills that vanished from the source
- * Returns the list of obsolete skill names. Copy failures are thrown (the caller logs and returns false).
+ * Copy skills: source > dest (tests excluded) > remove recorded skills that vanished from the source
+ * Returns {copiedNames, obsoleteNames, keptNames (obsolete but not deletable)}. Copy failures are thrown (the caller logs and returns false).
  */
 export function copySkillsTree(src, dest, metaFileName) {
-  copyEntriesWithoutTests(src, dest);
+  const recordedNames = recordedSkillNames(join(dest, metaFileName));
+  const copiedNames = copyEntriesWithoutTests(src, dest);
   // The copy is an overlay, so overwriting alone leaves **obsolete skills on users' computers forever**, still picked up.
-  // Others' skills are filtered out by prefix and left untouched.
+  // Only recorded names are removed: a folder the user made stays, whatever its prefix.
   const srcNames = new Set(readdirSync(src));
   const obsoleteNames = [];
+  const keptNames = [];
   for (const name of readdirSync(dest)) {
-    if (srcNames.has(name) || name === metaFileName) continue;
-    if (!OWNED_SKILL_NAME.test(name)) continue;
+    if (srcNames.has(name) || name === metaFileName || !recordedNames.has(name)) continue;
     try {
       rmSync(join(dest, name), { recursive: true, force: true });
       obsoleteNames.push(name);
-    } catch { /* ignore — keep installing even if it cannot be deleted */ }
+    } catch { keptNames.push(name); /* keep installing even if it cannot be deleted */ }
   }
-  return obsoleteNames;
+  return { copiedNames, obsoleteNames, keptNames };
 }
 
 // Replace-copy the shared Python: remove last install's entries > copy runtime entries only (so obsolete modules and old dev files do not linger). Returns copied entry names
@@ -106,22 +121,23 @@ function removeNamedEntries(dir, names) {
 export function installHomeSkills({ skillsSrc, scriptsSrc, skillsDest, metaFileName, templateVersion }) {
   const metaFile = join(skillsDest, metaFileName);
   const previousSharedScripts = readSkillsMeta(metaFile).sharedScripts;
-  const obsoleteNames = copySkillsTree(skillsSrc, skillsDest, metaFileName);
+  const { copiedNames, obsoleteNames, keptNames } = copySkillsTree(skillsSrc, skillsDest, metaFileName);
   const scriptsDest = join(dirname(skillsDest), SHARED_SCRIPTS_DIR_NAME);
   const sharedScripts = scriptsSrc ? replaceSharedScripts(scriptsSrc, scriptsDest, previousSharedScripts) : previousSharedScripts;
-  writeSkillsMeta(skillsDest, metaFileName, templateVersion, { sharedScripts });
+  writeSkillsMeta(skillsDest, metaFileName, templateVersion, { sharedScripts, skills: [...copiedNames, ...keptNames] });
   return { obsoleteNames, hasSharedScripts: !!scriptsSrc };
 }
 
-// Entries considered installed here by projectops: source folder names ∪ pro-/suh- prefixes ∪ meta file
-// Folders without the prefix (others' skills like somansa-tools) are excluded → kept
+// Entries projectops installed here: recorded names + meta file (an install without a list also owns the source names)
+// A folder the user made is not listed, so it is kept
 export function ownedEntries(dir, ctx, metaFileName) {
   if (!existsSync(dir)) return [];
-  let srcNames = new Set();
-  const src = resolveSkillsSrc(ctx);
-  if (src && existsSync(src)) srcNames = new Set(readdirSync(src));
-  // Obsolete skills are not in the source, so srcNames does not catch them.
-  return readdirSync(dir).filter((name) => srcNames.has(name) || OWNED_SKILL_NAME.test(name) || name === metaFileName);
+  const metaFile = join(dir, metaFileName);
+  const ownedNames = recordedSkillNames(metaFile);
+  const { installed, skills } = readSkillsMeta(metaFile);
+  const src = installed && !skills ? resolveSkillsSrc(ctx) : "";
+  if (src) for (const name of readdirSync(src)) ownedNames.add(name);
+  return readdirSync(dir).filter((name) => ownedNames.has(name) || name === metaFileName);
 }
 
 // Delete only our entries (including shared Python listed in meta) > delete the folder too if empty. Failures are thrown.

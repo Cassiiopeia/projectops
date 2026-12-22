@@ -1,7 +1,7 @@
 // Shared filesystem utilities (byte copy that keeps LF). Text is copied as is to keep the original line endings.
 import {
   copyFileSync as copyFileBytes, existsSync, lstatSync, readFileSync, readlinkSync, symlinkSync,
-  writeFileSync, mkdirSync, readdirSync, rmSync,
+  writeFileSync, mkdirSync, readdirSync, rmSync, renameSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -11,6 +11,17 @@ export const readText = (p) => readFileSync(p, "utf8");
 export function writeText(p, s) {
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, s);
+}
+
+// <file>.bak, freed for a new backup: an older one moves to .bak.N, so no backup is ever overwritten
+export function reserveBackupPath(file) {
+  const backup = `${file}.bak`;
+  if (existsSync(backup)) {
+    let number = 1;
+    while (existsSync(`${backup}.${number}`)) number++;
+    renameSync(backup, `${backup}.${number}`);
+  }
+  return backup;
 }
 
 // Copy a single file (creates parent directories, byte for byte)
