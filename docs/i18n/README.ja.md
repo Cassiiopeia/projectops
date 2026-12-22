@@ -151,6 +151,8 @@ npx projectops --mode skills
 
 一部だけが必要なら、より小さなツールのほうが合うかもしれません（[全体の比較](https://cassiiopeia.github.io/projectops/compare)、英語）。
 
+コードが GitHub にない、GitHub Actions を使えない、またはリリース PR を毎回手でマージしたい場合には向きません（リリース PR は自動でマージされます）。
+
 | | projectops | release-please | semantic-release | changesets |
 |---|---|---|---|---|
 | バージョンの決め方 | コミットタイトル | Conventional Commits | Conventional Commits | changeset ファイル |

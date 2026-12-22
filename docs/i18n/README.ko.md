@@ -151,6 +151,8 @@ npx projectops --mode skills
 
 이 중 한 조각만 필요하다면 더 작은 도구가 나을 수 있습니다 ([전체 비교](https://cassiiopeia.github.io/projectops/ko/compare)).
 
+코드가 GitHub에 없거나 GitHub Actions를 쓸 수 없는 경우, 또는 릴리스 PR을 매번 직접 머지하고 싶은 경우에는 맞지 않습니다 (릴리스 PR은 스스로 머지됩니다).
+
 | | projectops | release-please | semantic-release | changesets |
 |---|---|---|---|---|
 | 버전 결정 기준 | 커밋 제목 | Conventional Commits | Conventional Commits | changeset 파일 |

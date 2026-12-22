@@ -15,7 +15,7 @@ docs/recording/record_cli.sh en
 docs/recording/record_cli.sh ko
 ```
 
-The script builds a sample Spring project in a temporary folder and runs `npx projectops` (mapped to this working tree) with `PROJECTOPS_LANG` set, so the system language never leaks into the recording. The interactive wizard takes every default answer.
+The script builds a sample Spring project in a temporary folder and runs `npx projectops` (mapped to this working tree) with `PROJECTOPS_LANG` set, so the system language never leaks into the recording. The interactive wizard is started from its card with one Enter, inside a throwaway `HOME`.
 
 ## GitHub GIFs (`feature-issue`, `feature-pr-summary`, `feature-release`)
 

@@ -38,6 +38,11 @@ create_sample_project() {
 }
 
 create_sample_project "$WORK_DIR/wizard/demo-app"
+# A Dockerfile shows the deploy value the card detects and the file it came from
+printf 'FROM eclipse-temurin:21-jre\n' > "$WORK_DIR/wizard/demo-app/Dockerfile"
+git -C "$WORK_DIR/wizard/demo-app" add Dockerfile
+git -C "$WORK_DIR/wizard/demo-app" -c user.name=demo -c user.email=demo@example.com commit -qm "add Dockerfile"
+mkdir -p "$WORK_DIR/home"
 # Local bare remote so the wizard's develop push question succeeds (no network needed)
 # (remote folder name = repo name > service name default comes out as demo-app)
 git init -q --bare "$WORK_DIR/wizard/remote/demo-app.git"

@@ -151,6 +151,8 @@ npx projectops --mode skills
 
 如果你只需要其中一部分，更小的工具可能更合适（[完整对比](https://cassiiopeia.github.io/projectops/compare)，英文）。
 
+如果代码不在 GitHub 上、无法使用 GitHub Actions，或希望每个发布 PR 都手动合并，本工具并不适合（发布 PR 会自动合并）。
+
 | | projectops | release-please | semantic-release | changesets |
 |---|---|---|---|---|
 | 版本依据 | 提交标题 | Conventional Commits | Conventional Commits | changeset 文件 |
