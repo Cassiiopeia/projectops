@@ -1,7 +1,15 @@
 # Changelog
 
-**Current version:** 4.163.0  
-**Last updated:** 2026-12-22T02:47:56Z  
+**Current version:** 4.163.1  
+**Last updated:** 2026-12-22T03:09:26Z  
+
+---
+
+## [4.163.1] - 2026-12-22
+
+**PR:** #1714  
+
+**Docs site: the generated options table escapes `<`, so the docs build passes again.**
 
 ---
 

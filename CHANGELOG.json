@@ -1,14 +1,31 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T02:47:56Z",
-    "currentVersion": "4.163.0",
+    "lastUpdated": "2026-12-22T03:09:26Z",
+    "currentVersion": "4.163.1",
     "projectType": "basic",
-    "totalReleases": 510,
+    "totalReleases": 511,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.163.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1714,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**New features**\n- pro-launch: `web profile mark --account` records which account a profile is signed in to, and `web open --need login:@` picks only that profile.\n\n**Bug fixes**\n- pro-launch: a `--ref` action stops with `ref_stale` when the number now points at a different element, instead of pressing it.\n- pro-launch: a saved credential without an `account` value now says to type the identifier with `--text` or to store it once.\n- Installer: `npx projectops` shows a status line while the template downloads instead of a blank screen.\n- Docs site: the generated options table escapes `<`, so the docs build passes again.",
+      "parsed_changes": {
+        "docs_site__the_generated_options_table_escapes______so_the_docs_build_passes_again": {
+          "title": "Docs site: the generated options table escapes `<`, so the docs build passes again.",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.163.0",
       "project_type": "basic",
