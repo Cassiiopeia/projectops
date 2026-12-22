@@ -176,6 +176,7 @@ npx projectops --mode skills
 ```bash
 git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
 git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
+rm -rf .github/.projectops   # git 未跟踪的运行日志
 ```
 
 同时删除 README 中的 `AUTO-VERSION-SECTION` 区块；不需要的话也删除 `.github/` 里的 Issue、PR、Discussion 模板。已注册的 GitHub Secret 和创建的分支会一直保留，直到你手动删除。
@@ -183,6 +184,7 @@ git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
 从电脑中删除（`~/.projectops` 保存着你的设置和 GitHub 令牌）：
 
 ```bash
+npx projectops --mode skills   # 选择删除：Cursor、Codex 等其他工具
 claude plugin uninstall projectops@projectops-marketplace
 claude plugin uninstall projectops-extras@projectops-marketplace   # 仅在已安装时
 claude plugin marketplace remove projectops-marketplace

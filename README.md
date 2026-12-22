@@ -175,6 +175,7 @@ From a repository (check `git status` first; delete only what you do not use, `.
 ```bash
 git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
 git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
+rm -rf .github/.projectops   # run logs git does not track
 ```
 
 Also remove the `AUTO-VERSION-SECTION` block from your README, and the issue, PR and discussion templates in `.github/` if you do not want them. GitHub Secrets and branches you created stay until you delete them.
@@ -182,6 +183,7 @@ Also remove the `AUTO-VERSION-SECTION` block from your README, and the issue, PR
 From your computer (`~/.projectops` holds your settings and GitHub token):
 
 ```bash
+npx projectops --mode skills   # choose Remove: Cursor, Codex and other tools
 claude plugin uninstall projectops@projectops-marketplace
 claude plugin uninstall projectops-extras@projectops-marketplace   # only if installed
 claude plugin marketplace remove projectops-marketplace

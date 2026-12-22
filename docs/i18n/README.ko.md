@@ -176,6 +176,7 @@ npx projectops --mode skills
 ```bash
 git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
 git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
+rm -rf .github/.projectops   # git이 추적하지 않는 실행 로그
 ```
 
 README 의 `AUTO-VERSION-SECTION` 블록과, 필요 없으면 `.github/` 의 이슈·PR·Discussion 템플릿도 지우세요. 등록한 GitHub Secret 과 만든 브랜치는 직접 지우기 전까지 남습니다.
@@ -183,6 +184,7 @@ README 의 `AUTO-VERSION-SECTION` 블록과, 필요 없으면 `.github/` 의 이
 컴퓨터에서 (`~/.projectops` 에는 설정과 GitHub 토큰이 들어 있습니다):
 
 ```bash
+npx projectops --mode skills   # 제거 선택: Cursor, Codex 등 다른 도구
 claude plugin uninstall projectops@projectops-marketplace
 claude plugin uninstall projectops-extras@projectops-marketplace   # 설치한 경우만
 claude plugin marketplace remove projectops-marketplace

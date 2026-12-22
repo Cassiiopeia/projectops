@@ -176,6 +176,7 @@ npx projectops --mode skills
 ```bash
 git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
 git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
+rm -rf .github/.projectops   # git が追跡しない実行ログ
 ```
 
 README の `AUTO-VERSION-SECTION` ブロックと、不要なら `.github/` の Issue・PR・Discussion テンプレートも削除します。登録した GitHub Secret と作成したブランチは自分で削除するまで残ります。
@@ -183,6 +184,7 @@ README の `AUTO-VERSION-SECTION` ブロックと、不要なら `.github/` の 
 コンピューターから（`~/.projectops` には設定と GitHub トークンがあります）:
 
 ```bash
+npx projectops --mode skills   # 削除を選択：Cursor、Codex などほかのツール
 claude plugin uninstall projectops@projectops-marketplace
 claude plugin uninstall projectops-extras@projectops-marketplace   # インストールした場合のみ
 claude plugin marketplace remove projectops-marketplace
