@@ -19,7 +19,13 @@
       "auto_approve": false
     },
     "changelog_deploy": {
-      "auto_approve": false
+      "auto_approve": false,
+      "store_defaults": {
+        "_comment": "Personal store release defaults (same shape as .github/config/store-deploy.json). Recorded only in repos with no store setting (store_deploy_config.py adopt); a repo's own file wins.",
+        "ios": { "deploy_mode": "store_submit", "auto_submit_on_push": true },
+        "android": { "deploy_mode": "store_only", "promote_closed_testing": true, "release_after_approval": "auto" },
+        "whats_new": { "fixed": true }
+      }
     },
     "repos": [
       {

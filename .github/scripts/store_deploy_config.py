@@ -17,18 +17,25 @@ applied, and this setting even decides automatic production review submission.
 
 Config (.github/config/store-deploy.json — a file the wizard does not overwrite):
   {
-    "android": { "deploy_mode": "store_only", "production_rollout": "1.0" },
+    "android": { "deploy_mode": "store_only", "production_rollout": "1.0", "promote_open_testing": false,
+                 "release_after_approval": "auto" },
     "ios":     { "deploy_mode": "store_only" }
   }
 
 Usage (workflow step):
   python3 .github/scripts/store_deploy_config.py resolve --platform android
-  -> writes the applied values to $GITHUB_ENV. Env: INPUT_DEPLOY_MODE (manual run input, wins over the file when it is a real choice)
+  -> writes the applied values to $GITHUB_ENV. Env: INPUT_DEPLOY_MODE, INPUT_PROMOTE_TO_CLOSED_TESTING,
+     INPUT_PROMOTE_TO_OPEN_TESTING, INPUT_STORE_RELEASE_MODE (manual run inputs, each wins over the file when it is a real choice)
+  resolve reads only the repo file. A personal default in the projectops user config reaches a deploy only after
+  `adopt --apply` (or a `set --apply` in a repo with no store setting) records it in the repo file.
 
 Switchboard for people and agents (store_deploy_switchboard.py, same file name prefix, same folder):
   store_deploy_config.py show  [--platform ios] [--variable IOS_DEPLOY_MODE=store_submit] [--json]
   store_deploy_config.py check [--json]            -> exit 1 when something would override the file
   store_deploy_config.py set ios deploy_mode store_submit [--apply]   -> prints the change, writes only with --apply
+  store_deploy_config.py set android track closed [--apply]           -> plain-word tracks, rollout (10%) and release mode
+  store_deploy_config.py adopt [--apply]   -> records the personal store default in a repo that has no store setting yet
+  store_deploy_config.py set --personal ios deploy_mode store_submit [--apply]   -> changes the personal default instead
 
 automatic deploys skip the review stage (#816):
   Google Play merges new changes arriving during review into that review and reviews again (measured 2026-10-10 on EarLocAlert).
@@ -64,6 +71,8 @@ NO_MANUAL_CHOICE = "default"
 DEFAULT_FIXED_WHATS_NEW = "Improved features and fixed bugs."
 # Play release notes limit (characters); App Store allows more, so the smaller one holds for both
 WHATS_NEW_MAX_CHARACTERS = 500
+# Who releases production after Play approval (STORE_RELEASE_MODE): auto = goes live when approved, manual = a person starts the rollout
+RELEASE_AFTER_APPROVAL_VALUES = ("auto", "manual")
 
 
 class ConfigError(Exception):
@@ -91,7 +100,8 @@ def manual_choice(value: str | None) -> str:
 
 
 def resolve(data: dict | None, platform: str, input_deploy_mode: str = "",
-            input_promote_closed: str = "") -> dict:
+            input_promote_closed: str = "", input_promote_open: str = "",
+            input_store_release_mode: str = "") -> dict:
     """Decide values to apply from the file. Returns {env var name: value} (empty dict if nothing to apply)."""
     if not data or platform not in PLATFORMS:
         return {}
@@ -123,16 +133,29 @@ def resolve(data: dict | None, platform: str, input_deploy_mode: str = "",
             raise ConfigError(f"android.production_rollout value '{rollout}' must be a number greater than 0 and at most 1.0 (e.g. 1.0, 0.1)")
         out["PRODUCTION_ROLLOUT"] = str(rollout).strip()
 
-    for key in ("auto_submit_on_push", "promote_closed_testing"):
+    for key in ("auto_submit_on_push", "promote_closed_testing", "promote_open_testing"):
         v = section.get(key)
         if v is not None and not isinstance(v, bool):
             raise ConfigError(f"{platform}.{key} must be true or false (got: {v!r})")
-    if section.get("promote_closed_testing") is not None:
+    for key, env_name, run_input in (("promote_closed_testing", "PROMOTE_TO_CLOSED_TESTING", input_promote_closed),
+                                     ("promote_open_testing", "PROMOTE_TO_OPEN_TESTING", input_promote_open)):
+        if section.get(key) is None:
+            continue
         if platform != "android":
-            raise ConfigError("promote_closed_testing is for android only")
+            raise ConfigError(f"{key} is for android only")
         # Choosing true/false in a manual run wins for that run only (default or empty lets the file win)
-        if (input_promote_closed or "").strip() not in ("true", "false"):
-            out["PROMOTE_TO_CLOSED_TESTING"] = "true" if section["promote_closed_testing"] else "false"
+        if (run_input or "").strip() not in ("true", "false"):
+            out[env_name] = "true" if section[key] else "false"
+    release = section.get("release_after_approval")
+    if release is not None:
+        if platform != "android":
+            raise ConfigError("release_after_approval in store-deploy.json is read by the Android workflow only; for iOS use "
+                              "the repo variable STORE_RELEASE_MODE or the store_release_mode input of a manual run")
+        if release not in RELEASE_AFTER_APPROVAL_VALUES:
+            raise ConfigError(f"android.release_after_approval value {release!r} must be auto (goes live when approved) "
+                              "or manual (a person starts the rollout in Play Console)")
+        if not manual_choice(input_store_release_mode):
+            out["STORE_RELEASE_MODE"] = release
     hours = section.get("review_cooldown_hours")
     if hours is not None:
         if platform != "android":
@@ -280,7 +303,9 @@ def main(argv=None) -> int:
     try:
         data = load(a.file)
         values = resolve(data, a.platform, os.environ.get("INPUT_DEPLOY_MODE", ""),
-                         os.environ.get("INPUT_PROMOTE_TO_CLOSED_TESTING", ""))
+                         os.environ.get("INPUT_PROMOTE_TO_CLOSED_TESTING", ""),
+                         os.environ.get("INPUT_PROMOTE_TO_OPEN_TESTING", ""),
+                         os.environ.get("INPUT_STORE_RELEASE_MODE", ""))
     except ConfigError as e:
         print(f"::error title=store-deploy.json config error::{e}")
         print(f"❌ {e}", file=sys.stderr)
