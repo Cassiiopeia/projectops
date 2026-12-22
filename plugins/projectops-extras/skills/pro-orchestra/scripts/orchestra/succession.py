@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence, Union
 
-from . import handover_metrics, handover_rules, lead_state, roster, runtimes, seat, succession_policy as policy, usage
+from . import handoff_points, handover_metrics, handover_rules, lead_state, limit_signals, roster, runtimes, seat, succession_policy as policy, successor_claim, usage
 from .config import Effective
 from .defaults import DEFAULTS, LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -23,6 +23,8 @@ ACTION_HANDOFF = "handoff"
 ACTION_SAVE_AND_WAIT = "save_and_wait"
 ACTION_REFRESH = "refresh"
 ACTION_MANUAL_HANDOFF = "manual_handoff"
+# The watcher opened the successor already: the lead starts none
+ACTION_SUCCESSOR_STARTED = "successor_started"
 # Why the lead hands over: its five_hour use reached handoff_at, usage-guard says stop for its model, or its context is large
 TRIGGER_USAGE = "usage"
 TRIGGER_USAGE_GUARD_STOP = "usage_guard_stop"
@@ -106,14 +108,23 @@ def lead_check(run: Path, effective: Effective, lead_profile: Optional[str], pro
     """
     run = Path(run)
     lead = policy.lead_of(effective, lead_profile, profiles, lead_model)
-    handoff_at, handoff_at_note = _handoff_at(effective)
+    profile = lead.profile
+    handoff_at, handoff_at_note = handoff_points.point_of(
+        effective, lead.alias, lead.provider, profile.plan if profile else None)
     notes = [note for note in (handoff_at_note, policy.policy_of(effective)[1], policy.when_exhausted_of(effective)[1],
                                policy.unknown_model_note(effective, lead)) if note]
     current_mode = _mode_for(len(policy.allowed_profiles(effective, profiles, lead)))
     used_percent = policy.five_hour_used_percent(lead.profile) if lead.profile else None
     situation = _Situation(run, effective, lead, tuple(profiles), current_mode, handoff_at, has_model_data, used_percent, tuple(notes),
                            repo_root)
+    claim = successor_claim.pending(run)
+    if claim:
+        return Check(ACTION_SUCCESSOR_STARTED, current_mode, TRIGGER_USAGE, "the watcher started the successor",
+                     claim["alias"], lead_used_percent=used_percent, notes=tuple(notes))
     trigger = _usage_trigger(lead, handoff_at, used_percent, has_model_data)
+    if not trigger and used_percent is not None and handoff_points.is_due(
+            effective, used_percent, limit_signals.saved_minutes_left(lead.alias), handoff_at):
+        trigger = TRIGGER_USAGE
     if trigger:
         return _check_for_usage(situation, trigger)
     refresh_text = refresh_reason(effective, lead_turns, transcript_bytes)
@@ -125,15 +136,6 @@ def lead_check(run: Path, effective: Effective, lead_profile: Optional[str], pro
         notes.append("the lead's usage is not readable, so the handoff point was not checked")
     return Check(ACTION_CONTINUE, current_mode, reason="below the handoff point", lead_used_percent=used_percent,
                  notes=tuple(notes))
-
-
-def _handoff_at(effective: Effective) -> tuple:
-    """(percent, note): the setting when it is a number above 0 and at most 100, else the default and a note"""
-    value = effective.get("handoff_at")
-    if _is_number(value) and 0 < value <= PERCENT_FULL:
-        return value, None
-    default = DEFAULTS["handoff_at"]
-    return default, f"handoff_at '{value}' is not a number above 0 and at most {PERCENT_FULL}, so {default} applies"
 
 
 def _usage_trigger(lead: policy.Lead, handoff_at: float, used_percent: Optional[float], has_model_data: bool) -> Optional[str]:
@@ -185,13 +187,13 @@ def _usage_reason(situation: _Situation, trigger: str) -> str:
 def _choose_successor(situation: _Situation) -> Optional[tuple]:
     """(Successor, is_downgrade): the best profile under the policy; with when_exhausted downgrade, one for a lower model in lead.allow"""
     lead, effective = situation.lead, situation.effective
-    ranked = policy.ranked_successors(policy.policy_targets(effective, lead), lead, situation.profiles, situation.handoff_at,
+    ranked = policy.ranked_successors(policy.policy_targets(effective, lead), lead, situation.profiles, effective,
                                       situation.has_model_data)
     if ranked:
         return ranked[0], False
     if policy.when_exhausted_of(effective)[0] != policy.WHEN_EXHAUSTED_DOWNGRADE:
         return None
-    lower = policy.ranked_successors(policy.downgrade_targets(effective, lead), lead, situation.profiles, situation.handoff_at,
+    lower = policy.ranked_successors(policy.downgrade_targets(effective, lead), lead, situation.profiles, effective,
                                      situation.has_model_data)
     return (lower[0], True) if lower else None
 

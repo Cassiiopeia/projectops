@@ -97,6 +97,9 @@ class OrcaRuntime:
         names = agent_names_in(pick_candidate, PICK_AGENTS_KEY)
         return names[0] if names else ""
 
+    def session_model(self, ref: str) -> Optional[str]:
+        return None
+
     def model_name_for(self, model: str, settings: dict) -> str:
         """The Orca model id runtimes.orca.models maps the short name to; "" leaves the model to the agent's own default
         Orca takes opaque provider ids, and a free login (Antigravity) may not offer a choice at all

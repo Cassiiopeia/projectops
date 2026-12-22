@@ -139,12 +139,21 @@ def _paseo_provider_folder(name: str) -> str | None:
     entry = entries.get(name) if isinstance(entries, dict) else None
     entry = entry if isinstance(entry, dict) else {}
     base_provider = str(entry.get("extends") or name)
-    env_name = PASEO_FOLDER_ENV.get(base_provider)
-    folder = (entry.get("env") or {}).get(env_name) if env_name and isinstance(entry.get("env"), dict) else None
+    defaults = {"claude": Path.home() / ".claude", "codex": Path.home() / ".codex"}
+    folder = _paseo_folder_env(entry, base_provider)
     if folder:
         return str(folder)
-    defaults = {"claude": Path.home() / ".claude", "codex": Path.home() / ".codex"}
+    # "" pins the default folder of the base CLI (the folder path itself as a value loses the login)
+    if folder is not None:
+        return str(defaults[base_provider]) if base_provider in defaults else None
     return str(defaults[name]) if name in defaults else None
+
+
+def _paseo_folder_env(entry: dict, base_provider: str) -> str | None:
+    """The folder variable the provider entry sets, "" included; None when it sets none"""
+    env_name = PASEO_FOLDER_ENV.get(base_provider)
+    env = entry.get("env")
+    return env.get(env_name) if env_name and isinstance(env, dict) else None
 
 
 def agents_for_profile(profile: Profile, section: dict) -> dict[str, list[str]]:
@@ -166,7 +175,13 @@ def agents_for_profile(profile: Profile, section: dict) -> dict[str, list[str]]:
     for builtin in ("claude", "codex"):
         if builtin not in paseo_names:
             paseo_names.append(builtin)
-    for name in paseo_names:
+    # A provider that sets no folder variable inherits whatever the Paseo daemon had, so pinned ones come first
+    def is_inheriting(name: str) -> bool:
+        entry = entries.get(name) if isinstance(entries, dict) else None
+        entry = entry if isinstance(entry, dict) else {}
+        return _paseo_folder_env(entry, str(entry.get("extends") or name)) is None
+
+    for name in sorted(paseo_names, key=is_inheriting):
         folder = normalize_path(_paseo_provider_folder(name))
         if folder and folder == profile.identity:
             found.setdefault("paseo", [])

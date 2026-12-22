@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (assign_commands, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, run_lookup,  # noqa: E402
+from orchestra import (assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, run_lookup,  # noqa: E402
                        init_commands, lead_state, ledger_commands, review_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands, wait_commands, watch_commands, watcher, find_commands, restore_commands,
@@ -63,7 +63,7 @@ def emit(payload: dict, is_brief: bool = False) -> int:
         return 0
     if is_brief:
         payload = _brief(payload)
-    sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str) + "\n")
+    sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str, separators=(",", ":")) + "\n")
     sys.stdout.flush()
     return 0
 
@@ -107,23 +107,43 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
     task_rows = [_task_row(task) for task in saved_tasks if isinstance(task, dict)]
     role_rows = [_role_row(name, entry) for name, entry in saved_roles.items() if isinstance(entry, dict)]
     task_counts = _count_by_status(task_rows)
-    # A long run has hundreds of closed tasks: their rows would be most of the answer
-    shown_rows = task_rows if is_all else [row for row in task_rows if row["status"] not in CLOSED_TASK_STATUSES]
-    hidden_count = len(task_rows) - len(shown_rows)
     lead_row = next((row for row in role_rows if row["role"] == LEAD_ROLE_NAME), None)
     handover = lead_state.read_state(run)
+    unstarted = run_ledger.unstarted_tasks(run)
     summary_lines = [_lead_line(texts, lead_row), *_handover_lines(texts, handover), *_other_roles_lines(texts, role_rows),
-                     _task_counts_line(texts, task_counts)]
-    # A portfolio run: one line per listed project, its own project runs are left alone and only named
+                     _task_counts_line(texts, task_counts), *([batch_dispatch.unstarted_line(unstarted)] if unstarted else [])]
+    # A portfolio run: one line per listed project; their own project runs are left alone and only named
     project_rows = _portfolio_rows(run_meta)
-    summary_lines += [texts.text("status.project_line", project=row["project"], runs=", ".join(row["open_runs"]) or "-")
-                      for row in project_rows]
+    project_lines = [texts.text("status.project_line", project=row["project"], runs=", ".join(row["open_runs"]) or "-")
+                     for row in project_rows]
+    summary_lines += project_lines
+    project_field = {"projects": project_rows} if project_rows else {}
+    other_run = context.other_run.label if context.other_run else None
+    if not is_all:
+        # What the next step needs: each open task's id, status, holder and last sign of life
+        return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "lead": lead_row,
+                **({"succession": handover} if handover else {}), "task_counts": task_counts, **project_field,
+                "tasks": [_open_task_row(task) for task in saved_tasks
+                          if isinstance(task, dict) and task.get("status") not in CLOSED_TASK_STATUSES],
+                **({"unstarted": unstarted} if unstarted else {}), **({"other_run": other_run} if other_run else {}),
+                "unhandled_messages": len(inbox.unhandled(run)),
+                "summary": "\n".join([_lead_line(texts, lead_row), *_handover_lines(texts, handover),
+                                      _task_counts_line(texts, task_counts),
+                                      *([batch_dispatch.unstarted_line(unstarted)] if unstarted else []), *project_lines]),
+                "next": "status --all adds closed tasks, titles, roles and a table"}
+
     return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
-            **({"projects": project_rows} if project_rows else {}), "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": shown_rows,
-            "closed_tasks_hidden": hidden_count,
-            "table_markdown": _table_markdown(role_rows, shown_rows),
-            "name": run_meta.get("name"), "other_run": context.other_run.label if context.other_run else None, "unhandled_messages": len(inbox.unhandled(run)),
-            "summary": "\n".join(summary_lines), "next": "status --all lists the closed tasks too" if hidden_count else None}
+            "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows, **project_field,
+            "unstarted": unstarted,
+            "table_markdown": _table_markdown(role_rows, task_rows),
+            "name": run_meta.get("name"), "other_run": other_run, "unhandled_messages": len(inbox.unhandled(run)),
+            "summary": "\n".join(summary_lines), "next": None}
+
+
+def _open_task_row(task: dict) -> dict:
+    metrics = task.get("metrics") or {}
+    return {"id": task.get("id"), "status": task.get("status"), "agent_id": task.get("agent_id"),
+            "last_activity": task.get("last_seen") or metrics.get("ended") or metrics.get("started")}
 
 
 def _task_row(task: dict) -> dict:
@@ -267,7 +287,7 @@ def _effective_summary(texts: strings.Strings, project_key: str, key_rows: list)
 def build_parser() -> argparse.ArgumentParser:
     parser = JsonArgumentParser(prog="orchestra_cli.py", description=__doc__)
     common = JsonArgumentParser(add_help=False)
-    common.add_argument("--lang", help="ko or en for human text (default: config preferences.language, then OS locale)")
+    common.add_argument("--lang", help="ko or en for the text in answers (default: en)")
     common.add_argument("--brief", action="store_true", help="keep only summary keys")
     commands_parser = parser.add_subparsers(dest="command", required=True, parser_class=JsonArgumentParser)
 
@@ -275,8 +295,8 @@ def build_parser() -> argparse.ArgumentParser:
     init_commands.register(commands_parser, common)
 
     run_option = run_context.run_option_parser()
-    status = commands_parser.add_parser("status", parents=[common, run_option], help="current lead, task counts, roles and tasks")
-    status.add_argument("--all", dest="is_all", action="store_true", help="also list verified and cancelled tasks")
+    status = commands_parser.add_parser("status", parents=[common, run_option], help="current lead, task counts and open tasks")
+    status.add_argument("--all", dest="is_all", action="store_true", help="everything: closed tasks, titles, roles and a table")
     status.set_defaults(handler=cmd_status)
 
     effective = commands_parser.add_parser("effective", parents=[common, run_option],
@@ -295,6 +315,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_rules.register(commands_parser, common)
     decision_commands.register(commands_parser, common)
     succession_commands.register(commands_parser, common)
+    handover_commands.register(commands_parser, common)
     reap_commands.register(commands_parser, common)
     metrics_commands.register(commands_parser, common)
     close_commands.register(commands_parser, common)

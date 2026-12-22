@@ -1,14 +1,351 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T09:49:43Z",
-    "currentVersion": "4.170.0",
+    "lastUpdated": "2026-12-22T12:51:20Z",
+    "currentVersion": "4.177.0",
     "projectType": "basic",
-    "totalReleases": 526,
+    "totalReleases": 541,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.177.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1832,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Orchestra: answers are shorter (compact English JSON), and `status` shows only open tasks unless `--all` is given.",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Orchestra: answers are shorter (compact English JSON), and `status` shows only open tasks unless `--all` is given."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.176.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1830,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Orchestra: `handover` passes the lead, or a stopped worker's task, to another account in one command, with a dry run.",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Orchestra: `handover` passes the lead, or a stopped worker's task, to another account in one command, with a dry run."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.175.5",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1828,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Orchestra: taking over the lead no longer fails when workers are still running.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Orchestra: taking over the lead no longer fails when workers are still running."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.175.4",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1825,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Orchestra: a finished wait wakes the agent that started it, not only the lead.\n  * Orchestra: releasing a device lock also returns that agent's device lease, and leased devices are shown.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Orchestra: a finished wait wakes the agent that started it, not only the lead.",
+            "Orchestra: releasing a device lock also returns that agent's device lease, and leased devices are shown."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.175.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1822,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Disk cleanup: totals count only the space that really comes back, and `--roots` stays inside the folder given.\n  * Disk cleanup: worktrees of running orchestra tasks are kept, and a folder without repositories is reported.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Disk cleanup: totals count only the space that really comes back, and `--roots` stays inside the folder given.",
+            "Disk cleanup: worktrees of running orchestra tasks are kept, and a folder without repositories is reported."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.175.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1819,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Orchestra: a computer lock is no longer stuck with a worker that stopped; the next taker gets it, and a stopped worker cannot take one.\n  * Orchestra: handing a task to an already running session now checks that session's real model against the model cap.\n\n* **New features**\n  * Orchestra: `lock wait` queues for a lock and returns when it is your turn.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Orchestra: a computer lock is no longer stuck with a worker that stopped; the next taker gets it, and a stopped worker cannot take one.",
+            "Orchestra: handing a task to an already running session now checks that session's real model against the model cap."
+          ]
+        },
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Orchestra: `lock wait` queues for a lock and returns when it is your turn."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.175.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1816,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * pro-orchestra: a worker successor keeps the worker model, thinking and labels; a limit that resets within 3 hours is waited for; nothing is started on a full disk (#1814)",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "pro-orchestra: a worker successor keeps the worker model, thinking and labels; a limit that resets within 3 hours is waited for; nothing is started on a full disk (#1814)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.175.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1813,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Improvements**\n  * pro-orchestra: one watcher per run wakes the lead only when there is something to act on, with no time notices (#1781)\n  * pro-orchestra: `wait --cancel` ends waits silently and jobs whose process is gone are no longer shown as running (#1781)",
+      "parsed_changes": {
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "pro-orchestra: one watcher per run wakes the lead only when there is something to act on, with no time notices (#1781)",
+            "pro-orchestra: `wait --cancel` ends waits silently and jobs whose process is gone are no longer shown as running (#1781)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.174.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1811,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * pro-orchestra: `close-task` ends an old task no report will come for (#1809)",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "pro-orchestra: `close-task` ends an old task no report will come for (#1809)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.173.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1808,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * pro-orchestra: one message when the free disk drops below the limit, with the build output of verified tasks that can go and a `clean-builds` command; `verify` names it too (#1806)\n\n* **Improvements**\n  * Committed tests cut to the guards that matter (#1804)",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "pro-orchestra: one message when the free disk drops below the limit, with the build output of verified tasks that can go and a `clean-builds` command; `verify` names it too (#1806)"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Committed tests cut to the guards that matter (#1804)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.172.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1803,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * pro-orchestra: a dispatched worker or successor that comes up on another account is refused and not counted against the daily cap; providers that pin the account are preferred (#1797)\n\n* **Improvements**\n  * pro-orchestra: one usage-limit message per account with all stopped tasks (#1798)",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "pro-orchestra: a dispatched worker or successor that comes up on another account is refused and not counted against the daily cap; providers that pin the account are preferred (#1797)"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "pro-orchestra: one usage-limit message per account with all stopped tasks (#1798)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.172.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1801,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * `skill-creator check` gates skill size: it fails on a SKILL.md over the hard limit, a grown allow list, a long description or a broken reference link, and warns on the target and growth\n  * `skill-creator install-ci --repo ` adds that check as a GitHub workflow to another repo with skills\n\n* **Improvements**\n  * `web click` returns as soon as the changed screen is quiet instead of always waiting 800 ms",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "`skill-creator check` gates skill size: it fails on a SKILL.md over the hard limit, a grown allow list, a long description or a broken reference link, and warns on the target and growth",
+            "`skill-creator install-ci --repo <path>` adds that check as a GitHub workflow to another repo with skills"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "`web click` returns as soon as the changed screen is quiet instead of always waiting 800 ms"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.172.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1796,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * pro-orchestra: the handoff point now follows the plan size (95% large, 90% small), can be set per profile, and hands over early when the window fills too fast (#1784)\n  * pro-orchestra: workers stopped by a usage limit are marked in the ledger, and reap names the dispatch once the account is free (#1403)\n  * pro-orchestra: one spend level (generous, normal, saving) with load and disk gates (#1785)\n\n* **Bug fixes**\n  * The watcher-off test now expects the Windows message, so CI passes and the npm package publishes again (#1766)",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "pro-orchestra: the handoff point now follows the plan size (95% large, 90% small), can be set per profile, and hands over early when the window fills too fast (#1784)",
+            "pro-orchestra: workers stopped by a usage limit are marked in the ledger, and reap names the dispatch once the account is free (#1403)",
+            "pro-orchestra: one spend level (generous, normal, saving) with load and disk gates (#1785)"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The watcher-off test now expects the Windows message, so CI passes and the npm package publishes again (#1766)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.171.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1788,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* Bug fixes\n  * The installer no longer asks for a GitHub username while detecting the project\n  * The non-interactive message names the skills and doctor modes",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The installer no longer asks for a GitHub username while detecting the project",
+            "The non-interactive message names the skills and doctor modes"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.171.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1780,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * When the lead of an orchestrated run nears its usage limit, a successor can now be started on another account by itself, while the old lead still has room\n  * Several tasks can be handed to workers with one request, and tasks that no worker ever picked up are listed\n\n* **Improvements**\n  * A new lead is woken when running workers finish, without setting up each wait again\n  * You are now warned when an automatic handover could not happen\n\n* **Documentation**\n  * Added which platforms can hand a run over, and what still stands in the way of moving it to another computer",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "When the lead of an orchestrated run nears its usage limit, a successor can now be started on another account by itself, while the old lead still has room",
+            "Several tasks can be handed to workers with one request, and tasks that no worker ever picked up are listed"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "A new lead is woken when running workers finish, without setting up each wait again",
+            "You are now warned when an automatic handover could not happen"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Added which platforms can hand a run over, and what still stands in the way of moving it to another computer"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.170.0",
       "project_type": "basic",

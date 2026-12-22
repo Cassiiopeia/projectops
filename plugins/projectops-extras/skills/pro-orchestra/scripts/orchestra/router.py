@@ -24,6 +24,8 @@ ESTIMATE_LARGE = "large"
 ESTIMATES = (ESTIMATE_SMALL, ESTIMATE_LARGE)
 # Dispatch gates (why a worker must not start now)
 GATE_MEMORY_LOW = "memory_low"
+GATE_LOAD_HIGH = "load_high"
+GATE_DISK_LOW = "disk_low"
 GATE_REVIEW_BACKLOG = "review_backlog"
 GATE_MAX_WORKERS = "max_workers"
 # The lead is at a save point or waits for its successor to take over (lead check records it)
@@ -371,6 +373,9 @@ def gates(run: Path, effective: Effective, kind: str, except_task_id: Optional[s
     # The worker uses the other machine's memory
     if not is_on_other_machine and _is_memory_low(effective, kind):
         reasons.append(GATE_MEMORY_LOW)
+    # Held only while another worker runs, so a busy machine slows the run down and never stops it
+    if not is_on_other_machine and any(task_counts.get(status, 0) for status in ledger.ACTIVE_STATUSES):
+        reasons += _machine_strain(effective, run)
     # A review works the backlog off, so the backlog never holds one back
     if kind not in REVIEW_KINDS and _is_review_backlog_full(effective, task_counts):
         reasons.append(GATE_REVIEW_BACKLOG)
@@ -387,6 +392,19 @@ def _is_memory_low(effective: Effective, kind: str) -> bool:
         return False
     free_mb = machine.free_memory_mb()
     return free_mb is not None and free_mb < required_mb
+
+
+def _machine_strain(effective: Effective, run: Path) -> list:
+    reasons = []
+    max_load = effective.get("machine.max_load_per_core")
+    load = machine.load_per_core()
+    if _is_number(max_load) and max_load > 0 and load is not None and load > max_load:
+        reasons.append(GATE_LOAD_HIGH)
+    min_disk = effective.get("machine.min_free_disk_gb")
+    free_gb = machine.free_disk_gb(run)
+    if _is_number(min_disk) and min_disk > 0 and free_gb is not None and free_gb < min_disk:
+        reasons.append(GATE_DISK_LOW)
+    return reasons
 
 
 def _is_review_backlog_full(effective: Effective, task_counts: dict) -> bool:

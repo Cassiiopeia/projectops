@@ -61,6 +61,7 @@ class ProfileUsage:
     windows: tuple = ()
     is_estimated: bool = False
     go_models: frozenset = frozenset()
+    plan: Optional[str] = None
 
     @property
     def is_usable(self) -> bool:
@@ -194,7 +195,8 @@ def _profile_usage_from_row(row) -> Optional[ProfileUsage]:
         provider=str(row.get("provider") or ""),
         status=str(row.get("status") or ""),
         windows=tuple(window for window in (_window_usage_from_entry(entry) for entry in windows) if window),
-        is_estimated=bool(row.get("estimated") or row.get("stale")))
+        is_estimated=bool(row.get("estimated") or row.get("stale")),
+        plan=row.get("plan") if isinstance(row.get("plan"), str) else None)
 
 
 def _window_usage_from_entry(entry) -> Optional[WindowUsage]:

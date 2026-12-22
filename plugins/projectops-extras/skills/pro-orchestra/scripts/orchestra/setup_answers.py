@@ -10,6 +10,7 @@ from . import agent_folders, runtimes, unlimited
 from .defaults import DEFAULTS, TIER_ORDER, WORKER_MODES
 from .refusal import Refusal
 from .runtimes.base import PERMISSION_CHOICES, checked_identifier
+from .spend import SPEND_LEVELS
 from .succession_policy import POLICIES
 
 ANSWER_RUNTIME = "runtimes.preferred"
@@ -17,6 +18,7 @@ ANSWER_WORKER_MODE = "workers.mode"
 ANSWER_PERMISSIONS = "workers.permissions"
 ANSWER_WORKER_EFFORT = "workers.effort"
 ANSWER_WORKER_MAX_MODEL = "workers.max_model"
+ANSWER_SPEND = "spend"
 ANSWER_SUCCESSION = "lead.succession"
 ANSWER_ALLOW = "lead.allow"
 ANSWER_ON_LIMIT = "lead.on_limit"
@@ -33,7 +35,7 @@ TIER_ANSWER_PREFIX = "tiers."
 # Runtime settings (runtimes.<name>.<key>) are answered too; each adapter checks its own values
 RUNTIME_SETTING_CHECKERS = runtimes.setting_answer_ids()
 KNOWN_ANSWER_IDS = (ANSWER_RUNTIME, ANSWER_WORKER_MODE, ANSWER_PERMISSIONS, ANSWER_WORKER_EFFORT,
-                    ANSWER_WORKER_MAX_MODEL, *RUNTIME_SETTING_CHECKERS,
+                    ANSWER_WORKER_MAX_MODEL, ANSWER_SPEND, *RUNTIME_SETTING_CHECKERS,
                     ANSWER_SUCCESSION, ANSWER_ALLOW, ANSWER_ON_LIMIT, ANSWER_APP_FLOW, ANSWER_UNLIMITED,
                     *(f"{TIER_ANSWER_PREFIX}{tier}" for tier in reversed(TIER_ORDER)))
 # provider:model, no spaces or commas (the model part may hold colons)
@@ -97,6 +99,8 @@ def _checked_value(answer_id: str, text: str) -> tuple:
         return checked_identifier(text)
     if answer_id in RUNTIME_SETTING_CHECKERS:
         return RUNTIME_SETTING_CHECKERS[answer_id](text)
+    if answer_id == ANSWER_SPEND:
+        return (text, None) if text in SPEND_LEVELS else (None, f"use one of {', '.join(SPEND_LEVELS)}")
     if answer_id == ANSWER_SUCCESSION:
         return (text, None) if text in POLICIES else (None, f"use one of {', '.join(POLICIES)}")
     if answer_id == ANSWER_APP_FLOW:

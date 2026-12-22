@@ -52,7 +52,7 @@ export default {
   "edit.done": "모두 맞음, 계속",
   "types.prompt": "프로젝트 타입을 선택하세요 (Space 토글, Enter 확정)",
 
-  "cli.nonTty": "대화형 입력이 불가능한 환경입니다. --mode <full|version|workflows|issues> 와 --force 를 지정하세요.",
+  "cli.nonTty": "대화형 입력이 불가능한 환경입니다. --mode <full|version|workflows|issues> 와 --force 를 지정하거나, --mode skills(에이전트 스킬만) 또는 --mode doctor(읽기 전용 점검)를 쓰세요.",
   "cli.needForce": "비대화형 환경에서는 --force 옵션이 필요합니다.",
   "cli.langInvalid": "--lang 값은 {values} 중 하나여야 합니다 (입력: '{value}')",
   "cli.langSource.flag": "--lang",

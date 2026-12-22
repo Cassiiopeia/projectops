@@ -45,11 +45,11 @@ def _command_step(context: RunContext, task: dict) -> dict:
             "next": "no worker is needed: you are woken when it fails or when the next step needs one"}
 
 
-def cmd_dispatch(args) -> dict:
+def dispatch_one(args) -> dict:
     """Task > route > worker mode > gates > open idle tab, or runtime, profile and model > brief > the call to make
     The ledger keeps the reason
     """
-    task_id = args.task_id or args.task_option
+    task_id = args.task_id
     if not task_id:
         return {"ok": False, "code": "bad_args", "summary": "dispatch needs the id of the task to start a worker for",
                 "next": "orchestra_cli.py dispatch <task id>"}
@@ -401,7 +401,8 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     place = f"on {choice.profile} with {choice.model}" if choice.profile else f"with {choice.model} on the lead's account"
     route_reason = f"{decision.reason}; {runtime.name} {place} ({choice.reason})"
     recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy(),
-                                          placed={"worker_profile": choice.profile, "worker_model": choice.model},
+                                          placed={"worker_profile": choice.profile, "worker_model": choice.model,
+                                                  "worker_effort": choice.effort or context.effective.get("workers.effort")},
                                           allow_overlap=allow_overlap)
     if isinstance(recorded, Refusal):
         return refusal_answer(context, recorded)
@@ -488,10 +489,11 @@ def _write_brief(context: RunContext, task_id: str, worker_brief: str) -> Path:
 
 def register(commands_parser, common: argparse.ArgumentParser) -> None:
     """Add dispatch to the CLI parser (common holds --lang and --brief)"""
+    from . import batch_dispatch  # imported here: batch_dispatch uses dispatch_one of this module
     run_option = run_option_parser()
     dispatch = commands_parser.add_parser("dispatch", parents=[common, run_option],
                                           help="start a worker for a task: runtime, profile, model, brief and the call to make")
-    dispatch.add_argument("task_id", nargs="?", help="id of the task to start a worker for")
+    dispatch.add_argument("task_ids", nargs="*", metavar="task_id", help="ids of the tasks to start workers for")
     dispatch.add_argument("--task", dest="task_option", help="same as the task id argument (kept for older calls)")
     dispatch.add_argument("--runtime", help=f"runtime to use ({', '.join(runtimes.names())}); default: the first detected one that fits")
     dispatch.add_argument("--role", default=DEFAULT_WORKER_ROLE, help="role name of the worker (default: worker)")
@@ -508,4 +510,4 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     dispatch.add_argument("--model", help="model of the worker on --profile (e.g. gpt-5.5); default: the kind's tier model there")
     dispatch.add_argument("--successor-profile",
                           help="profile alias of the next lead; kept away from workers while reserve.lead is on")
-    dispatch.set_defaults(handler=cmd_dispatch, lead_only=seat.always)
+    dispatch.set_defaults(handler=batch_dispatch.cmd_dispatch, lead_only=seat.always)

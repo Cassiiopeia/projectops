@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import ledger, observations, orphans, reaper, seat
+from . import ledger, limit_stops, observations, orphans, reaper, seat
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 from .text_input import add_text_source, text_or_file
@@ -48,8 +48,12 @@ def _plan_answer(context: RunContext) -> dict:
         rows.append(row)
     answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "phase": "plan",
               "checks": rows}
+    marked = limit_stops.rows(context.run)
+    if marked:
+        answer["limit_stopped"] = marked
     if not rows:
-        return {**answer, "summary": texts.text("reap.nothing_expired"), "next": None}
+        return {**answer, "summary": texts.text("reap.nothing_expired"),
+                "next": limit_stops.next_step(marked) if marked else None}
     lines = [texts.text("reap.plan", count=len(rows))]
     lines += [texts.text("reap.plan_row", agent_id=row["agent_id"], runtime=row["runtime"] or "?",
                          task_ids=", ".join(row["task_ids"]) or "-") for row in rows]
@@ -66,9 +70,16 @@ def _applied_answer(context: RunContext, results: list) -> dict:
                 for row in results if row["action"] == orphans.ACTION_KEPT_ORPHAN]
     if warnings:
         answer["warnings"] = warnings
+    marked = limit_stops.rows(context.run)
+    if marked:
+        answer["limit_stopped"] = marked
     if not results:
-        return {**answer, "summary": texts.text("reap.nothing_applied"), "next": None}
-    return {**answer, "summary": texts.text("reap.applied", **counts), "next": _next_step_after(results, counts)}
+        return {**answer, "summary": texts.text("reap.nothing_applied"),
+                "next": limit_stops.next_step(marked) if marked else None}
+    steps = _next_step_after(results, counts)
+    if marked:
+        steps = f"{limit_stops.next_step(marked)}; {steps}"
+    return {**answer, "summary": texts.text("reap.applied", **counts), "next": steps}
 
 
 def _next_step_after(results: list, counts: dict) -> str:

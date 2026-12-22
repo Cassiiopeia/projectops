@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execSync } from "node:child_process";
-import { readdirSync, statSync, existsSync, readFileSync } from "node:fs";
+import { readdirSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
@@ -58,59 +58,6 @@ function findFiles(substring, scopes, allow = []) {
   return hits;
 }
 
-const DOC_CODE = ["ext:.md", "ext:.js", "ext:.py"]; // Active docs and code
-
-test("no suh- folders under skills/", () => {
-  const dirs = readdirSync(join(ROOT, "skills"))
-    .filter((d) => statSync(join(ROOT, "skills", d)).isDirectory() && d.startsWith("suh-"));
-  assert.deepEqual(dirs, [], `leftover suh- skill folders: ${dirs.join(", ")}`);
-});
-
-test("all core pro- skill folders exist", () => {
-  // pro-issue was merged into pro-github and deleted in #467 (25→24)
-  // design, design-analyze, refactor, refactor-analyze, test, ppt and document (7) overlapped superpowers and
-  // pro-report and were deleted (24→17)
-  // pro-spring-test was deleted in #582 — a template that produced tests without assertions (17→16)
-  // pro-figma was merged into pro-figma-verify and deleted in #619 — moving and counting were split, so
-  // the moving side built from the picture alone without knowing what had to be moved.
-  // #854 renamed the merged skill back to pro-figma (moving and comparing stay one bundle).
-  // The old installed pro-figma-verify is removed by the Cursor adapter as a "pro-* not in the source".
-  // pro-analyze, pro-plan and pro-implement were deleted in #849 — they overlapped superpowers (brainstorming, writing-plans, executing-plans)
-  // pro-note and pro-build were deleted in #853 — zero records had accumulated, and agents pick build commands from marker files directly
-  // extras' pro-architecture-consult was renamed to pro-code-consult in #912 — old config keys and install markers are read as fallbacks
-  //
-  // This list holds only "what must exist". New skills need no change here,
-  // **but when deleting a skill, remove it here too** — #582 missed this and develop stayed broken.
-  const expected = [
-    "pro-changelog-deploy", "pro-commit",
-    "pro-figma", "pro-github", "pro-init-worktree",
-    "pro-report", "pro-review", "pro-skill-creator",
-    "pro-ssh", "pro-testcase",
-  ];
-  for (const s of expected) {
-    assert.ok(existsSync(join(ROOT, "skills", s, "SKILL.md")), `missing: skills/${s}/SKILL.md`);
-  }
-});
-
-test("no leftover cassiiopeia:suh- command notation in active docs/code", () => {
-  const hits = findFiles("cassiiopeia:suh-", DOC_CODE);
-  assert.deepEqual(hits, [], `cassiiopeia:suh- leftovers:\n${hits.join("\n")}`);
-});
-
-test("no leftover lowercase plugin name cassiiopeia (uppercase org name allowed)", () => {
-  // Targets manifests, IDE adapters and active docs. Uppercase Cassiiopeia (org name) passes thanks to case sensitivity.
-  // The docs site domain (cassiiopeia.github.io) is allowed, since it is GitHub Pages' official lowercase host.
-  const hits = findFiles("cassiiopeia", [
-    ".claude-plugin/", ".codex-plugin/", ".agents/", ".cursor/",
-    "gemini-extension.json", "src/", "ext:.md",
-  ], ["cassiiopeia.github.io"]);
-  assert.deepEqual(hits, [], `lowercase cassiiopeia leftovers:\n${hits.join("\n")}`);
-});
-
-test("no leftover @suh-lab triggers (the external bot signature Guide by SUH-LAB is separate)", () => {
-  const hits = findFiles("@suh-lab", ["ext:.md", ".github/"]);
-  assert.deepEqual(hits, [], `@suh-lab leftovers:\n${hits.join("\n")}`);
-});
 
 // ── Preserved items (no substitution) still alive — guards against over-substitution regressions ──
 

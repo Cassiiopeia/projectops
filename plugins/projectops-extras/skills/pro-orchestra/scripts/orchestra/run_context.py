@@ -23,6 +23,13 @@ REFUSAL_NEXT_STEPS = {
     "proof_unreadable": "check that the pro-github skill works (projectops_cli.py github issue-proof), then verify again",
     "not_lead": "orchestra_cli.py lead take (only the lead gives this command; --force when the lead is gone and asked for no "
                 "successor). A lead whose session has no id of its own passes --term with the number lead take printed",
+    "wrong_account": "stop here and tell the lead. The app provider used does not set its config folder, so it took the "
+                     "daemon's; for the default account use a provider whose env sets CLAUDE_CONFIG_DIR to \"\" (empty, never "
+                     "the folder path)",
+    "lock_queued": "orchestra_cli.py lock wait <name> as a background command",
+    "lock_taker_stopped": "this agent is marked as stopped at its usage limit; it takes no lock until the limit resets",
+    "task_still_held": "orchestra_cli.py stop <task> first, then close-task; or wait until its lease ends",
+    "already_closed": "orchestra_cli.py status",
     "not_lead_anymore": "stop acting as lead; only when the user asks you to lead again: orchestra_cli.py lead take --force",
     "lead_alive": "the lead was active a moment ago: tell the user who and since when (details), and only on their word run "
                   "lead take --force --reason '<why>'",

@@ -9,7 +9,7 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "plugins/projectops-extras/skill
 def test_a_window_emptying_in_minutes_warns_the_lead(tmp_path, monkeypatch):
     monkeypatch.setenv("PROJECTOPS_HOME", str(tmp_path / "home"))
     monkeypatch.syspath_prepend(str(SCRIPTS))
-    from orchestra import limit_signals, roster, store, usage, watcher
+    from orchestra import config, limit_signals, project, roster, store, usage, watcher
 
     # Recorded history: 20% ten minutes ago, 75% now (5.5% a minute, far below the 80% line)
     def usage_at(percent):
@@ -30,5 +30,5 @@ def test_a_window_emptying_in_minutes_warns_the_lead(tmp_path, monkeypatch):
     lead = roster.set_role(run, "lead", "lead-agent", "paseo", "claude:.claude-b", None)
     told = []
     monkeypatch.setattr(watcher, "_say_once", lambda run_, key, text, **options: told.append(text) or [text])
-    watcher._near_limit(run, lead, read)
+    watcher._near_limit(run, lead, read, config.load(project.detect(tmp_path)))
     assert told and told[0].startswith("usage warning:") and "full in about 5 min" in told[0], told

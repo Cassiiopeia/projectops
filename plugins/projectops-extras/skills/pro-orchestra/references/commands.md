@@ -12,17 +12,18 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Detect runtimes and profiles, ask only what is open, write settings | `setup [--answer id=value ...] [--apply --yes] [--project --yes]` |
 | Every setting with the layer it came from | `effective [--run R]` |
 | Start a run and become its lead | `init --goal G --session "${CODEX_SESSION_ID:-${PI_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}" [--agent-id A] [--runtime R] [--profile P] [--transcript F] [--repo PATH]` (`--repo`: the git repository the run works in when you run from another folder; `repo_not_git` otherwise) |
-| Current lead, task counts, roles, open tasks (works from any session; `--all` adds verified and cancelled ones) | `status [--run R] [--all]` |
+| Lead, task counts, open tasks as id · status · holder · last activity (works from any session); `--all` adds closed tasks, titles, roles and a table. Answers are one-line compact JSON in English (`--lang ko` for Korean) | `status [--run R] [--all]` |
 | Accounts this run may use (the user decides; a saved machine name works too) | `accounts [--set a,b \| --clear]` |
 | Add a task | `add --title T --kind K [--scope PATH ...] [--depends-on tN ...]` |
 | Inline or worker, which profile and model, may dispatch start | `route --kind K --estimate small\|large [--long] [--needs-other-account]` |
 | Connect another computer, or continue its setup | `machine add <name> [--os O] [--ref R \| --new] [--link-from clipboard\|stdin --yes] [--agent A --model M --effort E --start S]` |
 | Which machines can take work now | `machine list` / `machine check <name>` / `machine remove <name>` |
 | Ask a worker on another machine to stop | `machine stop tN` |
-| Hold something that exists once on this computer | `lock take NAME [--minutes N] [--holder-observed gone\|idle]` / `lock release NAME` / `lock list` (every run's locks, `--run` ignored) |
+| Hold something that exists once on this computer | `lock take NAME [--minutes N] [--holder-observed gone\|idle]` / `lock wait NAME` (returns once it is yours, in order) / `lock release NAME` / `lock list` (every run's locks, `--run` ignored) |
 | A task on another machine, or one check on several | `add ... --machine <name> [--branch B]` / `add ... --on mac,here\|all --check NAME=COMMAND ... [--commit REV] [--order-file F]` |
 | Results of one check side by side | `compare g1` |
 | Start a worker: brief, runtime call, route reason | `dispatch tN [--runtime R] [--role ROLE] [--long] [--needs-other-account] [--profile ALIAS [--model NAME]]` (`--profile` names the account: brief and call are written for it, refused outside the allowed accounts or when usage-guard says stop; an unlimited profile's alias works too, on its own model and tiers; `--model` needs `--profile`) |
+| Start several workers: one call each; refused and never-claimed tasks are listed | `dispatch t1 t2 t3` (`status` also names tasks dispatched 5 min ago that nobody claimed) |
 | Give a task to an existing session (claimed for it; make the returned send call) | `dispatch tN --session <agent id>` |
 | Worker takes a task | `claim tN --role ROLE --agent-id A --session S [--runtime R] [--profile P] [--model M]` |
 | Renew a lease | `heartbeat tN --agent-id A` |
@@ -53,5 +54,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Keep what only the lead knows | `lead note --kind decided\|promised\|watch\|waiting --text-file F` |
 | Messages to the lead not handled yet | `lead inbox`, then `lead inbox ack <id>...` |
 | Write `handoff.md` for a successor now | `handoff` |
+| Pass the lead to another account in one step (lead only) | `handover --dry-run` first, then `handover [--to ALIAS] [--wait-min 5]`: starts the successor with your model and returns once it holds the seat on that account, else you stay lead |
+| Move the task of a worker stopped at its limit | `handover --task tN [--to ALIAS] [--dry-run]`: no waiting for the lease; refused while the worker or a build of its runs |
 | Figures of a run, or two runs side by side | `metrics [--run R] [--compare R2] [--transcript F]` |
 | End the run: closed time, pointer cleared, figures, next steps | `close [--force] [--transcript F]` |

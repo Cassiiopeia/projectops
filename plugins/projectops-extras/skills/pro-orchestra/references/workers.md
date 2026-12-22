@@ -62,13 +62,15 @@ Without it: the run that knows your session, else this project's only open run. 
 list, and nothing is done. `find` lists every run that is not closed, including old and damaged ones.
 
 Things that exist once on the computer (phone, signed-in browser or messenger, one repository's release, a heavy build):
-`lock take <name>` before using it, `lock release <name>` after. `lock_held` names who has it: wait. A closed run's locks
+`lock take <name>` before using it, `lock release <name>` after. `lock_held` names who has it: `lock wait <name>` as a background command (queued in order; returns when yours). A holder that can never give it back (limit stop, interrupted) loses it at the next take; a build it left running keeps it until it ends. A closed run's locks
 are free; a lock past its lease passes on only after its holder was seen gone or idle. Tell a worker that needs one in its order.
 Names are lowercased (`galaxy-R39M207PJ0T` is `galaxy-r39m207pj0t`). A real phone, emulator or simulator is `device:<serial>`
 (AVD name or UDID for the others): pro-launch and `lock take` read each other's record, so a device held in one is refused
 in the other. pro-launch answers `device_busy` (who, until when) to `app install` and every other action that changes the
 device while another session's lock is live (also to a caller with no session id variable: export `LAUNCH_SESSION=<agent id>`);
-`lock take` answers `device_leased` while another session's pro-launch lease is live. Check and write of both records run under
+`lock take` answers `device_leased` while another session's pro-launch lease is live. `lock release device:<serial>` also
+gives back the holder's own pro-launch lease (kept while a build of its runs, or when it changed device settings), and
+`lock list` shows a device that has no lock but a lease. Check and write of both records run under
 one machine-wide lock (`work/launch/_machine/device-bridge.lock`), so two holders cannot get in together; when it cannot be taken
 the answer is a refusal (`device_check_busy`), never a pass. The worker brief (line 7) tells every worker: lock first, build +
 `app install` or `device preflight` before `flutter run`, and never overwrite a store app (own package id).

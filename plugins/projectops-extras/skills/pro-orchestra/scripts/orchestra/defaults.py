@@ -18,8 +18,15 @@ WORKER_MODE_SUBAGENT = "subagent"
 WORKER_MODES = (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT)
 
 DEFAULTS = {
-    # Pass the lead role on at this share of the five_hour usage window (%)
-    "handoff_at": 90,
+    # How fast quota is spent: generous | normal | saving (spend.py)
+    "spend": "normal",
+    # Pass the lead role on at this share of the five_hour usage window (%); None = by plan size
+    "handoff_at": None,
+    "handoff_at_by_plan": {"large": 95, "small": 90},
+    # Profile alias > its own share
+    "handoff_at_by_profile": {},
+    # Also pass it on when the window would be full within this many minutes at the current speed; 0 = off
+    "handoff_minutes_left": 15,
     # Share of the lead's profile kept away from workers (%); None = no reserve
     "reserve": {"lead": None},
     # succession: same-model | same-provider | allow-list; when_exhausted: wait | downgrade
@@ -93,5 +100,9 @@ DEFAULTS = {
             "verify": 1500,
             "ops": 0,
         },
+        # A new worker waits while others run and this machine is this loaded or this full; 0 = off
+        "max_load_per_core": 2.0,
+        "min_free_disk_gb": 5,
+        "min_free_disk_gb_to_wake": 10,
     },
 }

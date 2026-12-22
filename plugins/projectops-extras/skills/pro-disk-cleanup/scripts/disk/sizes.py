@@ -1,8 +1,10 @@
 """Size measurement: free space, folder size (virtual mounts and other volumes excluded)"""
 from __future__ import annotations
 
+import ctypes
 import os
 import shutil
+import sys
 import time
 from pathlib import Path
 
@@ -86,6 +88,69 @@ def _walk_bytes(path: Path, max_seconds: int) -> tuple[int, bool]:
         except OSError:
             continue  # unreadable folders are not counted
     return total, False
+
+
+def freeable_bytes(path: Path, max_seconds: int = FOLDER_MEASURE_SECONDS) -> tuple[int, bool]:
+    """What deleting the folder gives back > (bytes, partially counted). Blocks shared with files outside it are left out:
+    APFS clones (macOS) and hard links whose other names are elsewhere. Linux reflinks cannot be told apart
+    """
+    deadline = time.monotonic() + max_seconds
+    total = 0
+    links: dict[tuple, list] = {}
+    pending = [str(path)]
+    while pending:
+        if time.monotonic() > deadline:
+            return total, True
+        try:
+            with os.scandir(pending.pop()) as entries:
+                for entry in entries:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            if not (shell.IS_WINDOWS and is_other_volume(Path(entry.path))):
+                                pending.append(entry.path)
+                            continue
+                        info = os.lstat(entry.path)
+                    except OSError:
+                        continue  # no permission or file gone
+                    size = _private_size(entry.path, info)
+                    if info.st_nlink > 1:
+                        # [names not seen yet, bytes]: counted once every name turned out to be inside
+                        seen = links.setdefault((info.st_dev, info.st_ino), [info.st_nlink, size])
+                        seen[0] -= 1
+                    else:
+                        total += size
+        except OSError:
+            continue  # unreadable folders are not counted
+    return total + sum(size for left, size in links.values() if left <= 0), False
+
+
+def _private_size(path: str, info: os.stat_result) -> int:
+    allocated = getattr(info, "st_blocks", None)
+    allocated = info.st_size if allocated is None else allocated * 512
+    if sys.platform != "darwin":
+        return allocated
+    private = _apfs_private_size(path)
+    return allocated if private is None else min(private, allocated)
+
+
+class _AttributeList(ctypes.Structure):
+    _fields_ = [("bitmapcount", ctypes.c_ushort), ("reserved", ctypes.c_uint16), ("common", ctypes.c_uint32),
+                ("volume", ctypes.c_uint32), ("directory", ctypes.c_uint32), ("file", ctypes.c_uint32),
+                ("fork", ctypes.c_uint32)]
+
+
+# <sys/attr.h>: five attribute groups, ATTR_CMNEXT_PRIVATESIZE, FSOPT_NOFOLLOW | FSOPT_ATTR_CMN_EXTENDED
+_PRIVATE_SIZE_REQUEST = _AttributeList(5, 0, 0, 0, 0, 0, 0x8)
+_PRIVATE_SIZE_OPTIONS = 0x1 | 0x20
+
+
+def _apfs_private_size(path: str) -> int | None:
+    """Bytes of this file no other file shares (getattrlist); None when the volume cannot say"""
+    answer = ctypes.create_string_buffer(32)
+    failed = ctypes.CDLL(None).getattrlist(os.fsencode(path), ctypes.byref(_PRIVATE_SIZE_REQUEST), answer,
+                                           len(answer), _PRIVATE_SIZE_OPTIONS)
+    # Answer: 4 bytes of length, then the 8 byte size
+    return None if failed else int.from_bytes(answer.raw[4:12], sys.byteorder)
 
 
 def newest_touch_seconds(path: Path, should_include_access: bool = True) -> float | None:

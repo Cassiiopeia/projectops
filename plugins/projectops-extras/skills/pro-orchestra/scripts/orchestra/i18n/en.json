@@ -36,6 +36,7 @@
     "checkpoint_failed": "Task {task_id} is claimed, but its checkpoint folder could not be created ({problem}). Create checkpoints/{task_id}/ in the run folder by hand before saving partial results.",
     "heartbeat": "Task {task_id} lease renewed until {lease_until}.",
     "reported": "Task {task_id} reported; the lead verifies it next.",
+    "task_closed": "Task {task_id} closed.",
     "verified": "Task {task_id} verified.",
     "unknown_run": "No run {run_id} in {project}.",
     "failed": {
@@ -57,6 +58,8 @@
     "paused": "Dispatch is paused: {reasons}.",
     "gate": {
       "memory_low": "free memory is below what this kind needs",
+      "load_high": "the machine load per core is above machine.max_load_per_core",
+      "disk_low": "free disk space is below machine.min_free_disk_gb",
       "review_backlog": "reported tasks wait for the lead's review",
       "max_workers": "the worker cap is reached",
       "lead_handover": "the lead is saving its state or handing the run over"
@@ -95,6 +98,7 @@
     "continue": "The lead continues ({mode} mode): {reason}.",
     "handoff": "Pass the lead to {successor} on {model}: {reason}.",
     "refresh": "Refresh the lead on {successor}: {reason}.",
+    "successor_started": "A successor is already starting on {successor}: {reason}. Start no other one.",
     "manual_handoff": "Pass the lead to {successor}: {reason}. No runtime here can open a session, so open one yourself.",
     "save_and_wait": "Save point: {reason}. Start no new worker, then run the wait.",
     "downgrade": "No profile serves the lead's model with room, so the lead moves down to {model} on {successor}.",
@@ -235,6 +239,11 @@
     "unknown_decision": "No decision {decision_id} in this run.",
     "decision_answered": "Decision {decision_id} is already answered.",
     "bad_decision_text": "An answer needs text.",
+    "task_still_held": "{task_id} is still held by {agent_id} until {lease_until}.",
+    "already_closed": "{task_id} is already closed ({status}).",
+    "lock_queued": "{name} is free for the one first in line ({next_agent}).",
+    "lock_taker_stopped": "{agent_id} is stopped at its usage limit and takes no lock.",
+    "wrong_account": "This session runs on {real}, but it was started for {expected}.",
     "not_successor": "{agent_id} cannot take the lead: {problem}.",
     "resume_not_allowed": "The handover pause ({state}) stays: only the current lead can end it, or anyone once its wait time has passed (wait time: {resume_after}).",
     "bad_observed": "The observations cannot be used: {problem}.",
@@ -399,6 +408,7 @@
   "lock": {
     "taken": "{name} is yours until {until}.",
     "released": "{name} is free again.",
+    "leased_row": "{device}: no lock, but leased through pro-launch by session {session} (last used {used})",
     "was_free": "{name} was not held.",
     "row": "{name}: {run}, {agent}, until {until}",
     "stale_mark": "stale",

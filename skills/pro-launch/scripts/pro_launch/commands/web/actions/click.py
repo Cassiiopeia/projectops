@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 from pro_launch.commands.web.screen_changes import READ_ONLY_IF_NEEDED, describe_changes, read_visible_text
+from pro_launch.commands.web.post_click_wait import RequestWatch, wait_for_screen_to_settle
 from pro_launch.commands.web.session import safe_title, settle
 from pro_launch.commands.web.frames import child_frames
 from pro_launch.commands.web.element import (is_timeout_error, locate_target, not_actionable_failure,
@@ -271,11 +272,14 @@ def _web_click(page, args, state: dict) -> dict:
     before_fingerprint = read_page_fingerprint(page)
     before_frames_fingerprint = read_frames_fingerprint(page)
     before_text = read_visible_text(page)
+    request_watch = RequestWatch(page)
     recovery, failure = click_with_cover_recovery(page, el, args, info)
     if failure:
+        request_watch.close()
         return failure
     refusal = dom_click_if_input_dropped(el, args, recovery)
     if refusal:
+        request_watch.close()
         return refusal
     outcome_seconds = outcome_wait_seconds(args)
     waited = None
@@ -292,8 +296,10 @@ def _web_click(page, args, state: dict) -> dict:
                 page.wait_for_load_state("domcontentloaded", timeout=3000)
             except Exception:
                 pass  # A late load signal is fine; fall through to the short wait below
-            page.wait_for_timeout(800)
+            wait_for_screen_to_settle(page, lambda: (page.url, read_page_fingerprint(page)),
+                                      (before_url, before_fingerprint), request_watch)
     except Exception:
+        request_watch.close()
         if is_input_dropped(recovery):
             return input_not_delivered_failure(page, args, info)
         return {"ok": False, "code": "expect_not_met", "action": "click", "clicked": info,
@@ -302,6 +308,7 @@ def _web_click(page, args, state: dict) -> dict:
                 "url": page.url, "title": safe_title(page),
                 "error": f"Clicked, but the expected {'URL' if waited == 'url' else 'text'} did not appear within {outcome_seconds}s",
                 "next": "web text  # read the current screen; if the wrong thing was clicked, pick again with web find"}
+    request_watch.close()
     settle(page, state, outcome_seconds)
     after_url, after_title = page.url, safe_title(page)
     changed = after_url != before_url or after_title != before_title

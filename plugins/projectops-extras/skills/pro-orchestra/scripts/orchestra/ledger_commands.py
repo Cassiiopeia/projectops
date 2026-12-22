@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import (accounts, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review,
+from . import (statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
                roster, runtimes, seat, verify_proof, watcher)
 from .leases import lease_end_text
 from .refusal import Refusal
@@ -90,6 +90,9 @@ def cmd_claim(args) -> dict:
     """Worker takes a task (one winner when several claim at once); files and dependencies are checked"""
     def execute(context: RunContext) -> dict:
         profile, model, correction = _real_account(context, args)
+        mismatch = _dispatched_elsewhere(context, args, profile)
+        if mismatch:
+            return refusal_answer(context, mismatch)
         refusal = accounts.refusal(context.effective, profile)
         if refusal:
             return refusal_answer(context, refusal)
@@ -125,6 +128,21 @@ def _real_account(context: RunContext, args) -> tuple:
     model = args.model if not args.model or ":" not in args.model or args.model.startswith(f"{provider}:") else None
     note = context.texts.text("ledger.account_corrected", real=real, said=args.profile or "-") if args.profile else None
     return real, model, note
+
+
+def _dispatched_elsewhere(context: RunContext, args, real_profile):
+    """A dispatched worker that came up on another account than the one it was started for stops here
+    A watcher successor comes up for its own provider: not counted for the cap, that provider is not picked again
+    """
+    started = start_records.started(args.agent_id)
+    if started and real_profile and real_profile != started["alias"]:
+        start_records.forget_wrong(args.agent_id, real_profile)
+    task = next((item for item in ledger.list_tasks(context.run) if item["id"] == args.task_id), None)
+    expected = started["alias"] if started else (task or {}).get("worker_profile")
+    is_dispatched = bool(started) or (bool((task or {}).get("dispatched_at")) and expected == args.profile)
+    if not is_dispatched or not real_profile or real_profile == expected:
+        return None
+    return Refusal("wrong_account", {"task_id": args.task_id, "expected": expected, "real": real_profile})
 
 
 def _caller_agent_id(args, context: RunContext):
@@ -239,6 +257,21 @@ def _next_after_reply(task: dict, reply: dict) -> str:
     return "check the findings in the code, then orchestra_cli.py verify {task_id} (the job is done also when outcome is failed)" + following
 
 
+def cmd_close_task(args) -> dict:
+    """Lead closes an old task that nothing will report"""
+    def execute(context: RunContext) -> dict:
+        reason = text_or_file(args.reason, args.reason_file)
+        refusal = reason if isinstance(reason, Refusal) else journal.text_refusal(reason, notes.NOTE_MAX_CHARACTERS)
+        if refusal:
+            return refusal_answer(context, refusal)
+        outcome = ledger.close_task(context.run, args.task_id, args.closed_as, reason.strip(),
+                                    caller_identity.known_agent_id(context.run), args.taken_by)
+        _end_idle_agent_lease(context, outcome)
+        return _task_answer(context, outcome, "ledger.task_closed", "orchestra_cli.py status")
+
+    return in_run(args, execute)
+
+
 def cmd_verify(args) -> dict:
     def execute(context: RunContext) -> dict:
         # Asked outside the ledger lock: the check reads GitHub
@@ -264,6 +297,11 @@ def cmd_verify(args) -> dict:
             if started:
                 answer["started"] = started
                 answer["next"] = "nothing to wait for: you are woken when a step fails or needs a worker"
+        if not isinstance(outcome, Refusal):
+            builds = build_outputs.removable(context.run, args.task_id)
+            if builds:
+                answer["build_outputs"] = builds
+                warnings.append(f"{len(builds)} build folder(s) of this task can go: clean-builds --run {context.run_id} --apply")
         if warnings and not isinstance(outcome, Refusal):
             answer["warnings"] = warnings
         return answer
@@ -396,6 +434,16 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     verify.add_argument("--seen", help="one line: what you looked at in the reported files")
     verify.add_argument("--allow-identical", help="why two reported pictures may be the same")
     verify.set_defaults(handler=cmd_verify, lead_only=seat.always)
+
+    close_task = commands_parser.add_parser("close-task", parents=[common, run_option],
+                                            help="end an old task no report will come for (lead)")
+    close_task.add_argument("task_id")
+    close_task.add_argument("--as", dest="closed_as", required=True, choices=statuses.CLOSED_AS)
+    close_reason = close_task.add_mutually_exclusive_group(required=True)
+    close_reason.add_argument("--reason", help="why (shell characters in it run: prefer --reason-file)")
+    close_reason.add_argument("--reason-file", help="file holding the reason text")
+    close_task.add_argument("--by", dest="taken_by", help="the task that took the result over")
+    close_task.set_defaults(handler=cmd_close_task, lead_only=seat.always)
 
     fail = commands_parser.add_parser("fail", parents=[common, run_option, agent_option],
                                       help="record a failed attempt and get the retry advice")

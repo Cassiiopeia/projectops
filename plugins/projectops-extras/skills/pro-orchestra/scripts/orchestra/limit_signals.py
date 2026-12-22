@@ -47,7 +47,8 @@ def reading(is_forced: bool = False) -> dict:
         except usage.UsageGuardError:
             return {"at": time.time(), "profiles": {}}
         fresh = {"at": time.time(), "profiles": {row.profile_alias: _windows(row, saved) for row in rows
-                                                if row.status == usage.STATUS_OK and not row.is_estimated}}
+                                                if row.status == usage.STATUS_OK and not row.is_estimated},
+                 "plans": {row.profile_alias: [row.provider, row.plan] for row in rows if row.plan}}
         store.write_json(path, fresh, 0o600)
         return fresh
 
@@ -73,6 +74,15 @@ def _ttl(saved: dict) -> int:
                   or (window["minutes_left"] is not None and window["minutes_left"] <= NEAR_MINUTES_LEFT)
                   for windows in saved.get("profiles", {}).values() for window in windows)
     return NEAR_TTL_SECONDS if is_near else FAR_TTL_SECONDS
+
+
+def saved_minutes_left(alias: Optional[str]) -> Optional[float]:
+    """Minutes until the profile's five_hour window is full, from the watcher's last reading while it is fresh"""
+    saved = store.read_json(reading_path(), {})
+    if time.time() - saved.get("at", 0) >= FAR_TTL_SECONDS:
+        return None
+    return next((window["minutes_left"] for window in saved.get("profiles", {}).get(alias or "", [])
+                 if window["name"] == usage.FIVE_HOUR_WINDOW_NAME), None)
 
 
 def fullest(windows: list) -> Optional[dict]:
@@ -107,9 +117,9 @@ def check(run: Path, agent: roster.AgentRef, repo_root, read: dict) -> Verdict:
         return Verdict("working", window=window)
     if has_error:
         return Verdict("limited", "A", window)
-    if transcript is None and _is_stopped_running(agent) and not _has_live_job(run, agent):
+    if transcript is None and is_stopped_running(agent) and not _has_live_job(run, agent):
         return Verdict("unproven", window=window)
-    if _is_quiet(run, agent, transcript) and _is_stopped_running(agent) and not _has_live_job(run, agent):
+    if _is_quiet(run, agent, transcript) and is_stopped_running(agent) and not _has_live_job(run, agent):
         return Verdict("limited", "B", window)
     return Verdict("working", window=window)
 
@@ -119,7 +129,7 @@ def _is_quiet(run: Path, agent: roster.AgentRef, transcript: Optional[Path]) -> 
     return bool(transcript) and time.time() - transcript.stat().st_mtime >= QUIET_MINUTES * 60
 
 
-def _is_stopped_running(agent: roster.AgentRef) -> bool:
+def is_stopped_running(agent: roster.AgentRef) -> bool:
     runtime = runtimes.get(agent.runtime or "")
     return runtime is not None and runtime.is_running(agent.runtime_ref or agent.agent_id) is False
 

@@ -92,6 +92,12 @@ class PaseoRuntime:
         names = agent_names_in(pick_candidate, PICK_AGENTS_KEY)
         return names[0] if names else None
 
+    def session_model(self, ref: str) -> Optional[str]:
+        cli = paseo_hosts.cli_path()
+        answer = _cli_answer([cli, "inspect", ref, "--json"]) if cli else None
+        model = answer.get("Model") if isinstance(answer, dict) else None
+        return model if isinstance(model, str) and model else None
+
     def model_name_for(self, model: str, settings: dict) -> str:
         """The short name (opus, sonnet), or the id runtimes.paseo.models maps it to (Paseo lists full ids)"""
         models = settings.get("models")
@@ -224,6 +230,9 @@ class PaseoRuntime:
         mode = settings.get("mode") or _bypass_mode(settings, agent_name.split("-")[0])
         flags = ["run", "--no-wait", "--json", "--title", title[:TITLE_MAX_CHARACTERS], "--provider", f"{agent_name}/{model}",
                  "--workspace", workspace, *(["--mode", mode] if mode else [])]
+        flags += ["--thinking", settings["thinking"]] if settings.get("thinking") else []
+        for name, value in (settings.get("labels") or {}).items():
+            flags += ["--label", f"{name}={value}"]
         # The new session must see the same runs
         home = os.environ.get(HOME_OVERRIDE_ENV)
         flags += ["--env", f"{HOME_OVERRIDE_ENV}={home}"] if home else []

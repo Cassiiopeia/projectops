@@ -10,8 +10,12 @@ With a `PROJECTOPS_HOME` of its own (tests, trials) a run is watched only after 
 | It sees | It does |
 |---|---|
 | The lead's account at 80%, or full within 30 minutes at this speed | tells the lead once: no new worker there, save points |
-| The lead's account at 90% | tells the lead once to run `lead check` and hand over |
+| The lead's five-hour window at its handoff point (`config.md`: by plan or profile), or nearly full at this speed | `lead.on_limit=successor`: starts the successor now, while the old lead still has room; otherwise tells the lead once to run `lead check` and hand over |
 | The lead or a worker at its limit, proven | `lead.on_limit`: `tell` (default: inbox, system notification, the sentence to paste), `wait` (wakes it after the reset, one per look) or `successor` (starts a new session in its place) |
+
+A worker stopped by a limit is marked in the ledger (`limit_stop`), so it is not taken for a crash. With `tell` its task is
+also set to `interrupted`; `reap` then lists it under `limit_stopped` and, once usage-guard says go for that account, names
+`dispatch <id> --profile <alias>`. Run `reap` at `lead take`, after a wake-up and after `usage-guard wait` returns.
 
 Proof, one of: (A) the transcript ends at the usage-limit error and the window is full; (B) the window is full, the
 transcript has been quiet for 10 minutes, the runtime says nothing is running and no job of that agent is alive. Silence
@@ -20,10 +24,15 @@ All runs share one usage reading, renewed every 10 minutes, every 2 when an acco
 A full window with a silent session whose transcript cannot be read (a Codex session) is not proof: you are told, nothing
 is started. `handoff.md` is written again by code after every change of the run.
 
+At the handoff point there is one successor per lead term: it is recorded before the session opens, `lead check` then
+answers `successor_started`, a `lead check` that already asked for a successor gets 10 minutes to open it first, and a
+successor that has not run `lead take` within 30 minutes counts as lost. `lead take`, `lead check`, `init` and `setup`
+warn when nothing would pass the lead on (watcher off, no app to start one, account unknown, no account with room).
+
 With `successor` (ask the user first: it starts a session on another account by itself), the account is one the
 succession policy and usage-guard allow and that is below the handoff point; the new session gets three lines and the
 path of a file with the rest. A worker's task is marked interrupted and keeps its branch and worktree. One start per
-limit, two a day, then `tell`; no account with room or no app that can start one means `wait`. Today only Paseo can.
+limit, four a day, then `tell`; no account with room or no app that can start one means `wait`. Today only Paseo can.
 
 `find` lists every open run on this computer: goal, project, lead, app and account, why it stands still and the way
 back. A session that opens in such a project is told in one line.

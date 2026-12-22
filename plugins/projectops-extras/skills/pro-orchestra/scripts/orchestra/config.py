@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterator, Optional
 
-from . import assign, config_backup, store, style, version_block
+from . import assign, config_backup, spend, store, style, version_block
 from .defaults import DEFAULTS
 from .project import ProjectInfo
 from .runtimes.base import IDENTIFIER_PATTERN, PERMISSIONS_BYPASS, PERMISSIONS_SETTING
@@ -101,7 +101,9 @@ def load(info: ProjectInfo) -> Effective:
     personal_layer = projects.get(info.key) if isinstance(projects, dict) else None
     project_layer = _read_project_layer(info)
     project_layer.pop(MACHINES_KEY, None)
-    layers = (DEFAULTS, _user_layer_of(section), _tightening_only(project_layer), personal_layer if isinstance(personal_layer, dict) else {})
+    own_layers = (_user_layer_of(section), personal_layer if isinstance(personal_layer, dict) else {})
+    defaults = deep_merge(DEFAULTS, spend.preset_of(own_layers))
+    layers = (defaults, own_layers[0], _tightening_only(project_layer), own_layers[1])
     work_style = style.merge([(LAYER_USER, layers[1].get(style.STYLE_KEY)), (LAYER_PERSONAL, layers[3].get(style.STYLE_KEY))],
                              project_layer.get(style.STYLE_KEY))
     assignments = assign.merge([layers[1], layers[3]], project_layer)
@@ -118,7 +120,7 @@ def _tightening_only(project_layer: dict) -> dict:
     """The shared layer may make worker settings stricter, never undo a user's choice: bypass and the account list are dropped
     Flow commands and unlimited profiles are dropped too: a cloned repo must not name command lines or agents this computer runs
     """
-    project_layer = {key: value for key, value in project_layer.items() if key not in ("flow_commands", "unlimited_profiles")}
+    project_layer = {key: value for key, value in project_layer.items() if key not in ("flow_commands", "unlimited_profiles", "spend")}
     workers = project_layer.get("workers")
     if not isinstance(workers, dict):
         return project_layer

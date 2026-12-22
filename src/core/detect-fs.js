@@ -8,15 +8,16 @@ import { parseExisting, convertLegacySingularType } from "./version-yml.js";
 import { VALID_TYPES } from "../context.js";
 import { PROJECT_TYPES } from "./project-types.js";
 import { serviceName } from "./wizard-env.js";
+import { nonInteractiveGitEnv } from "./git-branch.js";
 
 const hasFile = (root) => (rel) => existsSync(join(root, rel));
 const readFile = (root) => (rel) => {
   try { return readFileSync(join(root, rel), "utf8"); } catch { return null; }
 };
 
-function gitOut(root, args) {
+function gitOut(root, args, env) {
   try {
-    return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env }).trim();
   } catch { return ""; }
 }
 
@@ -115,7 +116,8 @@ export const isValidBranchName = (name) => Boolean(name) && !INVALID_BRANCH_NAME
 export function detectDefaultBranch(root) {
   let b = gitOut(root, ["symbolic-ref", "refs/remotes/origin/HEAD"]);
   if (b) return b.replace(/^refs\/remotes\/origin\//, "");
-  const show = gitOut(root, ["remote", "show", "origin"]);
+  // 감지용 원격 조회는 아이디·비밀번호를 묻지 않음: 읽지 못하면 현재 브랜치로
+  const show = gitOut(root, ["remote", "show", "origin"], nonInteractiveGitEnv());
   const m = show.match(/HEAD branch:\s*(\S+)/);
   if (m && isValidBranchName(m[1])) return m[1];
   // Local repo without origin — the current HEAD branch is the best guess (fixable in the interactive edit menu)

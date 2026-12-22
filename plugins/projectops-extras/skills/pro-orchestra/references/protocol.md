@@ -63,7 +63,7 @@ Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root
 4. If you cannot finish, write the reason to a file and run: ORCH fail <task> --reason-file <file> [Orca: after report or fail send Orca's worker_done once, with its task and dispatch ids]
 5. Your reply is up to 10 lines plus file paths; anything larger goes into a file, never into the reply.
 6. Touch only the task's scope: <scope>. Start no separate agent session; in-process sub-agents are fine.
-7. Devices (emulator, simulator, browser) only through pro-launch. A real phone or simulator another task may use: first ORCH lock take device:<serial in lowercase> (lock_held: wait, never share), release it when done. On a phone: flutter build apk, then pro-launch app install (it refuses a store app); flutter run or adb install only after pro-launch device preflight --device <serial> --package <your build's own id> answers ok. Never overwrite, downgrade or uninstall an app installed from a store: give your build its own package id (flavor or applicationIdSuffix).
+7. Devices (emulator, simulator, browser) only through pro-launch. A real phone or simulator another task may use: first ORCH lock take device:<serial in lowercase> (lock_held: ORCH lock wait device:<serial> as a background command; no polling script, never share), release it when done. On a phone: flutter build apk, then pro-launch app install (it refuses a store app); flutter run or adb install only after pro-launch device preflight --device <serial> --package <your build's own id> answers ok. Never overwrite, downgrade or uninstall an app installed from a store: give your build its own package id (flavor or applicationIdSuffix).
 8. Never run these commands: <forbid setting, or "none set by the project">.
 9. A job with several items or over about 10 minutes: save each item's result under checkpoints/<task>/ as you go, and resume from the last saved item if you are restarted.
 10. Messages go only to the lead, through ORCH send ... (kinds and reply rules as above).
@@ -187,7 +187,7 @@ Run `lead check` at each lead step. The CLI counts usable profiles and works in 
 | single | one usable profile | save point: stop new dispatch, `handoff.md` written, workers reach a checkpoint, then the returned `wait_command` (usage-guard `wait`) sleeps to the reset |
 | multi | two or more | the lead passes to the successor under `lead.succession` (`same-model`, `same-provider`, `allow-list`) with the most room; when none has room, `lead.when_exhausted`: `wait` or `downgrade` |
 
-The handoff point is `handoff_at` (90) percent of the five-hour window or a usage-guard `stop`, because a turn already in
+The handoff point is a percent of the five-hour window (`config.md`: per profile, `handoff_at`, or by plan, 95 large and 90 small) or a usage-guard `stop`, because a turn already in
 flight cannot be stopped at 100%. A lead whose context is large (`refresh_after.turns` or `.bytes`) hands over to a fresh
 session on its own profile the same way (`refresh`), instead of compacting.
 
@@ -196,10 +196,12 @@ session on its own profile the same way (`refresh`), instead of compacting.
 | `continue` | Nothing; run `lead check` again at the next step |
 | `handoff` / `refresh` | Start a session on `successor` (the runtime's own agent name is in `successor_agent_name`) with `message` as its first prompt, in the permission mode `workers.permissions` asks for (SKILL.md "Worker permissions"), then stop leading; dispatch stays paused until its `lead take` |
 | `manual_handoff` | No runtime here can open a session: tell the user to open one on `successor` and give it `message`; the run waits |
+| `successor_started` | The watcher already opened the successor: open none, start no worker, stop leading once it takes over |
 | `save_and_wait` | Start no new worker, let workers reach a checkpoint, run `wait_command` in the background, then `lead check` again. Inside Orca the answer also carries `resume_command` (see below) |
 
 The successor's `message` names the repo folder to work in and passes `--run` to every command, so it works from any folder.
-The successor runs `lead take` first: it updates the roster, prints the handoff and the fixed notice for the user, which it
+The successor runs `lead take` first: it arms a wait for every live worker with a session of its own (`waits_armed`, or
+`waits_manual` commands to run when nothing can message the new lead), updates the roster, prints the handoff and the fixed notice for the user, which it
 tells the user before anything else: `The lead is now <session> (<profile>).` Sends nothing back to the old lead.
 `status` (or `status --run <run>` from another folder) shows the current lead. If `lead check` cannot run (usage-guard down) while dispatch is paused,
 **Waking the lead after the reset (Orca).** `wait_command` only helps while the session is alive. When the lead runs inside an Orca

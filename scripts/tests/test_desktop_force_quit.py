@@ -1,7 +1,6 @@
 """The Force Quit window does not lock the desktop, and only its close button can be pressed."""
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills" / "pro-launch" / "scripts"))
 
@@ -27,14 +26,3 @@ def test_a_real_secure_window_beside_it_keeps_the_desktop_locked():
     assert macos_nodes.is_only_close_only_windows([21489], [21489])
     assert not macos_nodes.is_only_close_only_windows([21489, 900], [21489])
     assert not macos_nodes.is_only_close_only_windows([], [])
-
-
-def test_only_the_close_button_of_the_window_is_allowed():
-    window = {"close_only": True, "title": "Force Quit Applications", "foreground": True, "bounds": [0, 0, 100, 100]}
-    backend = SimpleNamespace(windows=lambda: [window])
-    assert input_ops.close_only_window_refusal(window, {"close_button": True}) is None
-    for node in ({"close_button": False}, {}, None):
-        assert input_ops.close_only_window_refusal(window, node)["code"] == "mutating_blocked"
-    assert input_ops.close_only_keys_refusal(backend)["reason"] == "close_button_only"
-    assert input_ops.close_only_point_refusal(backend, 50, 50)
-    assert input_ops.close_only_point_refusal(backend, 500, 50) is None

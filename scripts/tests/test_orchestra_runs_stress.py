@@ -97,7 +97,7 @@ def test_two_project_leads_and_a_portfolio_lead_stay_apart(tmp_path):
     assert sent["ok"], sent
     cli(home, second, "b1", "stop", "--all", "--run", leads["b1"][1]["name"])
     for agent, (folder, run) in leads.items():
-        status = cli(home, folder, agent, "status", "--run", run["name"])
+        status = cli(home, folder, agent, "status", "--all", "--run", run["name"])
         assert [task["title"] for task in status["tasks"]] == [f"job of {agent}"]
         messages = (home / "work/orchestra" / f"demo-{folder.name}" / "runs" / run["run_id"] / "messages.json")
         text = messages.read_text(encoding="utf-8") if messages.is_file() else ""

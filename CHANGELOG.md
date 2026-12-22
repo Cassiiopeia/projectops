@@ -1,7 +1,173 @@
 # Changelog
 
-**Current version:** 4.170.0  
-**Last updated:** 2026-12-22T09:49:43Z  
+**Current version:** 4.177.0  
+**Last updated:** 2026-12-22T12:51:20Z  
+
+---
+
+## [4.177.0] - 2026-12-22
+
+**PR:** #1832  
+
+**New features**
+- Orchestra: answers are shorter (compact English JSON), and `status` shows only open tasks unless `--all` is given.
+
+---
+
+## [4.176.0] - 2026-12-22
+
+**PR:** #1830  
+
+**New features**
+- Orchestra: `handover` passes the lead, or a stopped worker's task, to another account in one command, with a dry run.
+
+---
+
+## [4.175.5] - 2026-12-22
+
+**PR:** #1828  
+
+**Bug fixes**
+- Orchestra: taking over the lead no longer fails when workers are still running.
+
+---
+
+## [4.175.4] - 2026-12-22
+
+**PR:** #1825  
+
+**Bug fixes**
+- Orchestra: a finished wait wakes the agent that started it, not only the lead.
+- Orchestra: releasing a device lock also returns that agent's device lease, and leased devices are shown.
+
+---
+
+## [4.175.3] - 2026-12-22
+
+**PR:** #1822  
+
+**Bug fixes**
+- Disk cleanup: totals count only the space that really comes back, and `--roots` stays inside the folder given.
+- Disk cleanup: worktrees of running orchestra tasks are kept, and a folder without repositories is reported.
+
+---
+
+## [4.175.2] - 2026-12-22
+
+**PR:** #1819  
+
+**Bug fixes**
+- Orchestra: a computer lock is no longer stuck with a worker that stopped; the next taker gets it, and a stopped worker cannot take one.
+- Orchestra: handing a task to an already running session now checks that session's real model against the model cap.
+
+**New features**
+- Orchestra: `lock wait` queues for a lock and returns when it is your turn.
+
+---
+
+## [4.175.1] - 2026-12-22
+
+**PR:** #1816  
+
+**Bug fixes**
+- pro-orchestra: a worker successor keeps the worker model, thinking and labels; a limit that resets within 3 hours is waited for; nothing is started on a full disk (#1814)
+
+---
+
+## [4.175.0] - 2026-12-22
+
+**PR:** #1813  
+
+**Improvements**
+- pro-orchestra: one watcher per run wakes the lead only when there is something to act on, with no time notices (#1781)
+- pro-orchestra: `wait --cancel` ends waits silently and jobs whose process is gone are no longer shown as running (#1781)
+
+---
+
+## [4.174.0] - 2026-12-22
+
+**PR:** #1811  
+
+**New features**
+- pro-orchestra: `close-task` ends an old task no report will come for (#1809)
+
+---
+
+## [4.173.0] - 2026-12-22
+
+**PR:** #1808  
+
+**New features**
+- pro-orchestra: one message when the free disk drops below the limit, with the build output of verified tasks that can go and a `clean-builds` command; `verify` names it too (#1806)
+
+**Improvements**
+- Committed tests cut to the guards that matter (#1804)
+
+---
+
+## [4.172.2] - 2026-12-22
+
+**PR:** #1803  
+
+**Bug fixes**
+- pro-orchestra: a dispatched worker or successor that comes up on another account is refused and not counted against the daily cap; providers that pin the account are preferred (#1797)
+
+**Improvements**
+- pro-orchestra: one usage-limit message per account with all stopped tasks (#1798)
+
+---
+
+## [4.172.1] - 2026-12-22
+
+**PR:** #1801  
+
+**New features**
+- `skill-creator check` gates skill size: it fails on a SKILL.md over the hard limit, a grown allow list, a long description or a broken reference link, and warns on the target and growth
+- `skill-creator install-ci --repo <path>` adds that check as a GitHub workflow to another repo with skills
+
+**Improvements**
+- `web click` returns as soon as the changed screen is quiet instead of always waiting 800 ms
+
+---
+
+## [4.172.0] - 2026-12-22
+
+**PR:** #1796  
+
+**New features**
+- pro-orchestra: the handoff point now follows the plan size (95% large, 90% small), can be set per profile, and hands over early when the window fills too fast (#1784)
+- pro-orchestra: workers stopped by a usage limit are marked in the ledger, and reap names the dispatch once the account is free (#1403)
+- pro-orchestra: one spend level (generous, normal, saving) with load and disk gates (#1785)
+
+**Bug fixes**
+- The watcher-off test now expects the Windows message, so CI passes and the npm package publishes again (#1766)
+
+---
+
+## [4.171.1] - 2026-12-22
+
+**PR:** #1788  
+
+**Bug fixes**
+- The installer no longer asks for a GitHub username while detecting the project
+- The non-interactive message names the skills and doctor modes
+
+---
+
+## [4.171.0] - 2026-12-22
+
+**PR:** #1780  
+
+**New features**
+- When the lead of an orchestrated run nears its usage limit, a successor can now be started on another account by itself, while the old lead still has room
+- Several tasks can be handed to workers with one request, and tasks that no worker ever picked up are listed
+
+**Improvements**
+- A new lead is woken when running workers finish, without setting up each wait again
+- You are now warned when an automatic handover could not happen
+
+**Documentation**
+- Added which platforms can hand a run over, and what still stands in the way of moving it to another computer
 
 ---
 

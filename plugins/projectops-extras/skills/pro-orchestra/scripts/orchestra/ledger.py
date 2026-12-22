@@ -17,7 +17,7 @@ from .refusal import Refusal
 from .scopes import is_valid_scope
 from . import task_clock
 from .statuses import (HELD_STATUSES, STATUS_DESIGNED, STATUS_SPLIT, ACTIVE_STATUSES, ATTEMPT_COUNTED_STATUSES, CLAIMABLE_STATUSES, FAILABLE_STATUSES, INTERRUPTIBLE_STATUSES,
-                       STATUS_CANCELLED, STATUS_CLAIMED, STATUS_FAILED, STATUS_INTERRUPTED, STATUS_REPORTED, STATUS_RUNNING, STATUS_TODO,
+                       STATUS_CANCELLED, CLOSED_DONE, STATUS_CLAIMED, STATUS_FAILED, STATUS_INTERRUPTED, STATUS_REPORTED, STATUS_RUNNING, STATUS_TODO,
                        STATUS_VERIFIED)
 
 # A task is a plain dict (the ledger.json record); a request the ledger declines is a Refusal
@@ -150,6 +150,8 @@ def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[s
                      "profile": profile, "model": model, "lease_until": lease_end_text(lease_minutes),
                      "dispatched_at": None})
         _forget_attempt(task)
+        task.pop("limit_stop", None)
+        task.pop("handed_to", None)
         task["metrics"] = {"started": now_text(), "ended": None}
         # Folder for the worker's partial results (a taken-over task keeps what the lost worker saved);
         # a folder that cannot be made does not undo the claim: the returned task carries CHECKPOINT_PROBLEM_KEY
@@ -181,7 +183,7 @@ def heartbeat(run: Path, task_id: str, lease_minutes: float,
         if step and step.strip():
             task["last_step"] = step.strip()
         task_clock.beat(task, lease_minutes)
-        task.update({"status": STATUS_RUNNING, "lease_until": lease_end_text(lease_minutes)})
+        task.update({"status": STATUS_RUNNING, "lease_until": lease_end_text(lease_minutes), "last_seen": now_text()})
         return None
 
     return _change_one_task(run, task_id, renew)
@@ -287,6 +289,28 @@ def verify(run: Path, task_id: str, proof: Optional[dict] = None) -> Union[Task,
     return outcome
 
 
+def close_task(run: Path, task_id: str, closed_as: str, reason: str, closed_by: Optional[str],
+               taken_by: Optional[str] = None) -> Union[Task, Refusal]:
+    """Lead ends a task no report will come for: done > verified, superseded or cancelled > cancelled
+    A task whose worker still holds a live lease is refused (stop it first)
+    """
+    def close(task: Task, tasks: list) -> Optional[Refusal]:
+        if task["status"] in (STATUS_VERIFIED, STATUS_CANCELLED):
+            return _wrong_status_refusal("already_closed", task)
+        if task["status"] in ACTIVE_STATUSES and task.get("lease_until") and not has_passed(task["lease_until"]):
+            return Refusal("task_still_held", {"task_id": task["id"], "agent_id": task.get("agent_id"),
+                                               "lease_until": task["lease_until"]})
+        if taken_by and not any(other.get("id") == taken_by and other is not task for other in tasks):
+            return Refusal("unknown_task", {"task_id": taken_by})
+        task["closed"] = {"as": closed_as, "reason": reason, "closed_by": closed_by, "taken_by": taken_by,
+                          "from_status": task["status"], "at": now_text()}
+        task["status"] = STATUS_VERIFIED if closed_as == CLOSED_DONE else STATUS_CANCELLED
+        task["lease_until"] = None
+        return None
+
+    return _change_one_task(run, task_id, close)
+
+
 def fail(run: Path, task_id: str, reason: str, retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY,
          agent_id: Optional[str] = None) -> Union[dict, Refusal]:
     """A failed attempt: attempts + 1, {time, reason} appended to result.failures > advice with the whole list
@@ -340,6 +364,24 @@ def mark_interrupted(run: Path, task_id: str, resume: dict,
     return outcome
 
 
+def mark_handed(run: Path, task_id: str, agent_id: str) -> None:
+    """handover --task started this worker for it: no second one until it claims"""
+    def change(task: Task, tasks: list) -> Optional[Refusal]:
+        task["handed_to"] = agent_id
+        return None
+
+    _change_one_task(run, task_id, change)
+
+
+def mark_limit_stop(run: Path, task_id: str, profile: str, resets_at: Optional[float]) -> Union[Task, Refusal]:
+    """Note that the task stands because its worker's account is full (not a crash); a new claim clears it"""
+    def note(task: Task, tasks: list) -> Optional[Refusal]:
+        task["limit_stop"] = {"profile": profile, "resets_at": resets_at, "time": now_text()}
+        return None
+
+    return _change_one_task(run, task_id, note)
+
+
 def extend_expired_lease(run: Path, task_id: str, lease_minutes: float) -> Union[Task, Refusal]:
     """The reaper found the worker alive: an expired lease of a held task is renewed, the status stays as it is
     A lease that is not expired (the worker's own heartbeat came first) is left alone
@@ -391,6 +433,17 @@ def record_route_reason(run: Path, task_id: str, reason: str,
         return None
 
     return _change_one_task(run, task_id, keep_reason)
+
+
+# A dispatched task still unclaimed after this long counts as not started
+UNSTARTED_MINUTES = 5
+
+
+def unstarted_tasks(run: Path) -> list:
+    """Ids of tasks a dispatch was made for that no worker claimed (claim clears dispatched_at)"""
+    return [task["id"] for task in list_tasks(run)
+            if task["status"] in CLAIMABLE_STATUSES and task.get("dispatched_at")
+            and not is_within_minutes(task["dispatched_at"], UNSTARTED_MINUTES)]
 
 
 def run_closed_refusal(run: Path) -> Optional[Refusal]:
