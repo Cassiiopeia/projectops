@@ -169,6 +169,26 @@ npx projectops --mode skills
 
 支持的类型：<!-- generated: project-types:types-list -->`flutter`、`spring`、`python`、`react`、`react-native`、`react-native-expo`、`node`、`basic`<!-- /generated -->（`react` 含 Next.js）。`@projectops server build`、`@projectops build app` 等评论命令：[PR Preview](https://cassiiopeia.github.io/projectops/pr-preview)、[Flutter 构建](https://cassiiopeia.github.io/projectops/flutter-test-build-trigger)、[Issue 自动化](https://cassiiopeia.github.io/projectops/issue-automation)。
 
+## 卸载
+
+从仓库中删除（先查看 `git status`；`.github/scripts` 和 `.github/config` 里如有自己的文件请保留）：
+
+```bash
+git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
+git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
+```
+
+同时删除 README 中的 `AUTO-VERSION-SECTION` 区块；不需要的话也删除 `.github/` 里的 Issue、PR、Discussion 模板。已注册的 GitHub Secret 和创建的分支会一直保留，直到你手动删除。
+
+从电脑中删除（`~/.projectops` 保存着你的设置和 GitHub 令牌）：
+
+```bash
+claude plugin uninstall projectops@projectops-marketplace
+claude plugin uninstall projectops-extras@projectops-marketplace   # 仅在已安装时
+claude plugin marketplace remove projectops-marketplace
+rm -rf ~/.projectops
+```
+
 ## 社区
 
 - **第一次贡献？** 选一个 [`good first issue`](https://github.com/Cassiiopeia/projectops/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)，单独一行评论 `/assign`，机器人会把它分配给你 7 天。

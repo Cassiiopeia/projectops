@@ -168,6 +168,26 @@ If you only need one piece of this, a smaller tool may suit you better ([full co
 
 Supported types: <!-- generated: project-types:types-list -->`flutter`, `spring`, `python`, `react`, `react-native`, `react-native-expo`, `node`, `basic`<!-- /generated --> (`react` includes Next.js). Comment commands such as `@projectops server build` and `@projectops build app`: [PR Preview](https://cassiiopeia.github.io/projectops/pr-preview), [Flutter builds](https://cassiiopeia.github.io/projectops/flutter-test-build-trigger), [Issue automation](https://cassiiopeia.github.io/projectops/issue-automation).
 
+## Remove it
+
+From a repository (check `git status` first; delete only what you do not use, `.github/scripts` and `.github/config` may hold your own files):
+
+```bash
+git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
+git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
+```
+
+Also remove the `AUTO-VERSION-SECTION` block from your README, and the issue, PR and discussion templates in `.github/` if you do not want them. GitHub Secrets and branches you created stay until you delete them.
+
+From your computer (`~/.projectops` holds your settings and GitHub token):
+
+```bash
+claude plugin uninstall projectops@projectops-marketplace
+claude plugin uninstall projectops-extras@projectops-marketplace   # only if installed
+claude plugin marketplace remove projectops-marketplace
+rm -rf ~/.projectops
+```
+
 ## Community
 
 - **First contribution?** Pick a [`good first issue`](https://github.com/Cassiiopeia/projectops/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and comment `/assign` on its own line; a bot assigns it to you for 7 days.
