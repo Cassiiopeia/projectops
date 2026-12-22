@@ -32,6 +32,15 @@ def test_text_change_is_caught():
     assert failure and failure["code"] == "ref_stale"
 
 
+def test_icon_words_and_typed_values_are_not_a_change():
+    state = {}
+    record_ref_fingerprints(state, [{"ref": 1, "tag": "button", "text": "Delete"},
+                                    {"ref": 2, "tag": "button", "text": "icon:close"},
+                                    {"ref": 3, "tag": "input", "text": "old value"}])
+    for ref, tag, text in ((1, "button", "delete Delete"), (2, "button", "close"), (3, "input", "new")):
+        assert ref_fingerprint_mismatch(state, SimpleNamespace(ref=ref), {"tag": tag, "text": text}) is None
+
+
 def test_no_fingerprint_recorded_passes():
     assert ref_fingerprint_mismatch({}, SimpleNamespace(ref=1), {"tag": "input", "text": ""}) is None
 
