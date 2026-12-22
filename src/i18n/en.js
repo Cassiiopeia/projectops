@@ -113,7 +113,6 @@ export default {
   "flow.doneSkills": "AI skills installed.",
   "flow.doneIssues": "Issue and PR templates installed.",
   "flow.title.update": "Update, using saved settings",
-  "flow.title.summary": "Summary",
   "flow.askVersion": "New version (e.g. 1.0.0)",
   "flow.askBranch": "Default branch",
   "flow.badVersion": "Invalid version format (use x.y.z). Keeping the current value.",
