@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.180.1  
-**Last updated:** 2026-12-22T14:22:13Z  
+**Current version:** 4.180.2  
+**Last updated:** 2026-12-22T14:30:08Z  
+
+---
+
+## [4.180.2] - 2026-12-22
+
+**PR:** #1861  
+
+## Summary by CodeRabbit
+
+## Release notes
+
+### Bug fixes
+- Asking to show or change settings, including the commit language, now reaches the projectops settings
 
 ---
 
