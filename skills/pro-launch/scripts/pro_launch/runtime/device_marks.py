@@ -69,7 +69,7 @@ def _entry(ledger: dict, key: str) -> dict:
     return ledger["devices"].setdefault(key, {"leases": [], "settings": []})
 
 
-def add_mark(dev_id: str, kind: str, name: str, note: str | None = None) -> dict:
+def add_mark(dev_id: str, kind: str, name: str, note: str | None = None, account: str | None = None) -> dict:
     """Record a mark (same kind·name updates — first record time kept). Without an origin, it is added as adopted."""
     key, now = resolve_instance_key(dev_id), time.time()
 
@@ -81,7 +81,9 @@ def add_mark(dev_id: str, kind: str, name: str, note: str | None = None) -> dict
         if found is None:
             found = {"kind": kind, "name": name, "recorded_at": now}
             marks.append(found)
-        found.update({"note": note or found.get("note"), "recorded_by_session": session_identity(), "verified_at": now})
+        found.update({"note": note or found.get("note"),
+                      "account": account or found.get("account"),
+                      "recorded_by_session": session_identity(), "verified_at": now})
         # Once a prepared state exists it is no longer a new phone
         entry.pop("is_pristine", None)
         return dict(found)

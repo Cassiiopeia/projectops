@@ -233,6 +233,8 @@ def _save_tab_mark(state_f, state: dict) -> None:
     if not fresh.get("cdp"):
         return
     fresh["tab_marks"] = {**(fresh.get("tab_marks") or {}), **(state.get("tab_marks") or {})}
+    if state.get("ref_fingerprints"):
+        fresh["ref_fingerprints"] = state["ref_fingerprints"]
     fresh[REPORTED_POPUPS_KEY] = {**(fresh.get(REPORTED_POPUPS_KEY) or {}), **(state.get(REPORTED_POPUPS_KEY) or {})}
     write_state(state_f, fresh)
 
