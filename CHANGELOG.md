@@ -1,7 +1,24 @@
 # Changelog
 
-**Current version:** 4.170.0  
-**Last updated:** 2026-12-22T09:49:43Z  
+**Current version:** 4.171.0  
+**Last updated:** 2026-12-22T10:04:53Z  
+
+---
+
+## [4.171.0] - 2026-12-22
+
+**PR:** #1780  
+
+**New features**
+- When the lead of an orchestrated run nears its usage limit, a successor can now be started on another account by itself, while the old lead still has room
+- Several tasks can be handed to workers with one request, and tasks that no worker ever picked up are listed
+
+**Improvements**
+- A new lead is woken when running workers finish, without setting up each wait again
+- You are now warned when an automatic handover could not happen
+
+**Documentation**
+- Added which platforms can hand a run over, and what still stands in the way of moving it to another computer
 
 ---
 

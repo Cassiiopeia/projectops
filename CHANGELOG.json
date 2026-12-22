@@ -1,14 +1,47 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T09:49:43Z",
-    "currentVersion": "4.170.0",
+    "lastUpdated": "2026-12-22T10:04:53Z",
+    "currentVersion": "4.171.0",
     "projectType": "basic",
-    "totalReleases": 526,
+    "totalReleases": 527,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.171.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1780,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * When the lead of an orchestrated run nears its usage limit, a successor can now be started on another account by itself, while the old lead still has room\n  * Several tasks can be handed to workers with one request, and tasks that no worker ever picked up are listed\n\n* **Improvements**\n  * A new lead is woken when running workers finish, without setting up each wait again\n  * You are now warned when an automatic handover could not happen\n\n* **Documentation**\n  * Added which platforms can hand a run over, and what still stands in the way of moving it to another computer",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "When the lead of an orchestrated run nears its usage limit, a successor can now be started on another account by itself, while the old lead still has room",
+            "Several tasks can be handed to workers with one request, and tasks that no worker ever picked up are listed"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "A new lead is woken when running workers finish, without setting up each wait again",
+            "You are now warned when an automatic handover could not happen"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Added which platforms can hand a run over, and what still stands in the way of moving it to another computer"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.170.0",
       "project_type": "basic",
