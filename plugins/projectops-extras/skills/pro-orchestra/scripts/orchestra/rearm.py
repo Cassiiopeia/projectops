@@ -1,7 +1,7 @@
 """At lead take: the workers still running go on the run's watcher, which wakes whoever leads now"""
 from __future__ import annotations
 
-from . import ledger, roster, runtimes, wait_commands, worker_watch
+from . import ledger, roster, runtimes, wait_commands, wait_owner, worker_watch
 from .brief import cli_command
 from .run_context import RunContext
 from .shell_words import quoted
@@ -12,7 +12,7 @@ def waits_for(context: RunContext) -> dict:
     tasks = [task["id"] for task in ledger.list_tasks(context.run) if _has_separate_worker(context, task)]
     if not tasks:
         return {"waits_armed": [], "waits_manual": []}
-    if wait_commands.lead_wake_command(context.run, "probe") is None:
+    if wait_owner.lead_command(context.run, "probe") is None:
         return {"waits_armed": [], "waits_manual": [
             f"{cli_command()} wait {' '.join(f'--worker {quoted(task_id)}' for task_id in tasks)} --here "
             f"--run {quoted(context.run_id)}"]}
