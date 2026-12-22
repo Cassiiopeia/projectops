@@ -1,12 +1,14 @@
-"""issue-proof: the "Done when" lines of an issue with the comments that prove them. Read-only (finish-issue's check)."""
+"""issue-proof: the "Done when" lines of an issue, each proven, missing, deferred or moved, with the comments that prove them.
+Read-only (finish-issue's check)."""
 from __future__ import annotations
 
 from common.emit import emit
 from common.evidence import EVIDENCE_LEVELS, LEVEL_BLOCK, LEVEL_OFF, read_evidence_settings
+from common.done_when import STATES
 from common.gh_client import GitHubAPIError
 from common.visual_issue import review_visual_evidence, visual_warning
 from pro_github.issue_evidence import (
-    EVIDENCE_HINT, RESULT_COMMENT_HINT, check_bodies, count_line_proofs, load_repo_evidence_settings, review_issue_lines,
+    DEFERRED_HINT, EVIDENCE_HINT, RESULT_COMMENT_HINT, check_bodies, count_line_proofs, load_repo_evidence_settings, review_issue_lines,
 )
 from pro_github.registry import Command
 from pro_github.responses import api_error, missing_pat
@@ -28,19 +30,46 @@ def cmd_issue_proof(args, api) -> int:
     evidence = check_bodies([comment.get("body", "") for comment in comments], settings)
     count_line_proofs(evidence, done_when)
     missing = done_when["missing_proof"] + done_when["not_done"] if done_when else []
-    is_proven = not (evidence["is_missing"] or missing)
+    states = done_when["states"] if done_when else None
+    # A line can be missing without a missing_proof or not_done entry (not matched in the newest result comment, warn)
+    missing += [entry for entry in (states or {}).get("missing", []) if not _is_listed(entry, missing)]
+    deferred = (states or {}).get("deferred", [])
+    is_proven = not (evidence["is_missing"] or missing or deferred)
     # A UI issue without a picture, GIF or recording is a warning here, never part of is_proven
     visual_line = visual_warning(args.number, visual) if visual else None
-    code = "proven" if is_proven else "proof_missing"
+    code = "proven" if is_proven else "proof_missing" if missing or evidence["is_missing"] else "lines_deferred"
     return emit({
         # ok is false only where finish-issue would refuse, so a caller can gate on it
-        "ok": is_proven or settings["level"] != LEVEL_BLOCK,
+        "ok": is_proven or code == "lines_deferred" or not _is_refused(settings["level"], evidence, missing, states),
         "code": code, "is_proven": is_proven, "level": settings["level"], "missing_proof": missing,
-        "evidence_found": evidence["evidence_found"], "done_when": done_when, "visual": visual,
+        "lines": states, "evidence_found": evidence["evidence_found"], "done_when": done_when, "visual": visual,
         "warnings": settings["warnings"] + ([visual_line] if visual_line else []),
-        "summary": (f"#{args.number} {code}" + (f": {'; '.join(missing)}" if missing else "")),
-        "next": None if is_proven else (RESULT_COMMENT_HINT if missing else EVIDENCE_HINT),
+        "summary": _summary(args.number, code, states, missing),
+        "next": (None if is_proven else RESULT_COMMENT_HINT if missing
+                 else EVIDENCE_HINT if evidence["is_missing"]
+                 else DEFERRED_HINT.format(owner=args.owner, repo=args.repo, number=args.number)),
     })
+
+
+def _is_listed(entry: str, missing: list[str]) -> bool:
+    """Whether a "line N: text" state entry already has a missing_proof or not_done entry for the same line"""
+    prefix = entry.split(":", 1)[0] + ":"
+    return any(item.startswith(prefix) for item in missing)
+
+
+def _is_refused(level: str, evidence: dict, missing: list[str], states: dict | None) -> bool:
+    """Whether finish-issue would refuse: a missing line at warn or block, no result evidence at block"""
+    if level == LEVEL_OFF:
+        return False
+    return bool(states and states["missing"]) or (level == LEVEL_BLOCK and bool(evidence["is_missing"] or missing))
+
+
+def _summary(number: int, code: str, states: dict | None, missing: list[str]) -> str:
+    if not states:
+        return f"#{number} {code}" + (f": {'; '.join(missing)}" if missing else "")
+    counts = ", ".join(f"{len(states[state])} {state}" for state in STATES if states[state])
+    named = "; ".join(states["missing"] + states["deferred"])
+    return f"#{number} {code} ({counts or 'no lines'})" + (f": {named}" if named else "")
 
 
 def _configure_issue_proof(parser) -> None:

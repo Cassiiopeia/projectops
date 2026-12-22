@@ -1,6 +1,7 @@
 // Completion summary, printed to stderr after an install.
 // ctx: { mode, types:[], version, counters:{ workflows, workflowFiles, utilModules }, ... }
 // All wording lives in src/i18n/summary.*.js so the screen follows the display language.
+import { AI_KEY_NAMES } from "../core/verify.js";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { WORKFLOW_COMMON_PREFIX, TEMPLATE_REPO_WEB_URL } from "../core/paths.js";
@@ -294,21 +295,31 @@ function printLinksAndVerification({ err, ctx, YELLOW, CYAN, NC }) {
     }
     err("");
 
-    // Secrets needed by the installed workflows only.
-    const secrets = verification.secrets;
-    if (secrets && secrets.size > 0) {
-      err(`${CYAN}🔑 ${t("done.secrets.title", { count: secrets.size })}${NC}`);
-      err("   → Repository Settings > Secrets and variables > Actions");
-      err("");
-      for (const [name, users] of secrets) {
-        const where = users.length > 2 ? t("done.secrets.more", { list: users.slice(0, 2).join(", "), count: users.length - 2 }) : users.join(", ");
-        err(`   ${name}`);
-        err(`     └ ${where}`);
-      }
-      err("");
-      err(`   💡 ${t("done.secrets.hint")}`);
-      err("");
+    printSecrets({ err, secrets: verification.secrets, CYAN, NC });
+  }
+}
+
+// Secrets needed by the installed workflows only; optional AI keys are listed apart, on one line
+function printSecrets({ err, secrets, CYAN, NC }) {
+  if (!secrets || secrets.size === 0) return;
+  const required = [...secrets].filter(([name]) => !AI_KEY_NAMES.includes(name));
+  const optional = [...secrets.keys()].filter((name) => AI_KEY_NAMES.includes(name));
+  if (required.length > 0) {
+    err(`${CYAN}🔑 ${t("done.secrets.title", { count: required.length })}${NC}`);
+    err("   → Repository Settings > Secrets and variables > Actions");
+    err("");
+    for (const [name, users] of required) {
+      const where = users.length > 2 ? t("done.secrets.more", { list: users.slice(0, 2).join(", "), count: users.length - 2 }) : users.join(", ");
+      err(`   ${name}`);
+      err(`     └ ${where}`);
     }
+    err("");
+    err(`   💡 ${t("done.secrets.hint")}`);
+    err("");
+  }
+  if (optional.length > 0) {
+    err(`   ${t("done.secrets.optional", { list: optional.join(", ") })}`);
+    err("");
   }
 }
 
