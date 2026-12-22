@@ -24,19 +24,20 @@ snake_case.sh / snake_case.py
 | File | Trigger | Function |
 |--------|--------|------|
 | `PROJECT-TEMPLATE-INITIALIZER` | Repo creation | Template initialization (one-time) |
-| `PROJECT-TEMPLATE-PLUGIN-VERSION-SYNC` | Push to main | Plugin manifest version sync (**this repo only**) |
+| `PROJECT-TEMPLATE-PLUGIN-VERSION-SYNC` | Push to main · PROJECT-VERSION-CONTROL finished on main (`workflow_run`) | Plugin manifest version sync (**this repo only**) |
 | `PROJECT-TEMPLATE-CI` | Push/PR on develop and main | Tests — fast lane / wide lane (**this repo only**, see the section below) |
 | `PROJECT-TEMPLATE-NPM-PUBLISH` | Push to main | Publishes the `projectops` npm package after every CI job on the same commit passes (**this repo only**) |
-| `PROJECT-TEMPLATE-ISSUE-ASSIGNMENT` | Issue comment · daily · manual | Claim comments such as `/assign` on `good first issue` / `help wanted` issues > assign, and release after 7 days without a linked PR (**this repo only**, #1155) |
-| `PROJECT-COMMON-VERSION-CONTROL` | Direct push to main (safety net) | Patch bump on pushes other than release merges |
+| `PROJECT-TEMPLATE-ISSUE-ASSIGNMENT` | Issue comment · daily · manual | This repo's copy of `PROJECT-COMMON-ISSUE-ASSIGNMENT` (**this repo only**; same jobs, keep the two in step) |
+| `PROJECT-COMMON-VERSION-CONTROL` | Direct push to main (safety net) | Bump on pushes other than release merges. After a bump it wakes the push follow-ups of the same branch (`dispatch_downstream.py dispatch --skip-woken-by PROJECT-VERSION-CONTROL`) and, when it runs on a deploy branch, carries the bump back to the default branch (cherry-pick, else a PR) |
 | `PROJECT-COMMON-RELEASE-CHANGELOG` | PR to main (develop→main) | Version finalization (semver bump — #546) + AI changelog + automerge |
-| `PROJECT-COMMON-README-VERSION-UPDATE` | Push to main | README version sync |
+| `PROJECT-COMMON-README-VERSION-UPDATE` | Push to main · PROJECT-VERSION-CONTROL finished on main (`workflow_run`) | README version sync (the second trigger reads the version after a safety-net bump). On a deploy branch the README commit is also cherry-picked onto the default branch |
 | `PROJECT-COMMON-SUH-ISSUE-HELPER` | Issue creation | Branch name/commit suggestion (internal py — `issue_helper.py`, brought in-house in #478) |
 | `PROJECT-COMMON-QA-ISSUE-CREATION-BOT` | @projectops mention | Automatic QA issue creation |
 | `PROJECT-COMMON-SYNC-ISSUE-LABELS` | Label file change | GitHub label sync |
 | `PROJECT-COMMON-TEMPLATE-UTIL-VERSION-SYNC` | version.json change | Util HTML version sync (copied only to repos with util modules — #491) |
 | `PROJECT-COMMON-PROJECTS-SYNC-MANAGER` | Issue label change | Issue Label → Projects Status sync (optional — `common/projects-sync/`, `--projects-sync`, #716) |
 | `PROJECT-COMMON-AI-PR-SUMMARY` | Work PR opened/updated | Change summary comment (optional — `common/pr-summary/`, #566) |
+| `PROJECT-COMMON-ISSUE-ASSIGNMENT` | Issue comment · daily · manual | `/assign` on `good first issue` / `help wanted` issues > assign the commenter (refused on a blocking label, over the per-person limit of claims without a linked PR — 1 before the first merged PR, 2 after, owner · collaborators · members exempt — or after two releases on that issue, counted from the bot's own release comments), `/unassign` > release, daily pass: one reminder on day 5, release on day 7 of claims with no open or merged linked PR, release of a claim whose PR was closed without merge, `pinned` issues skipped. PR stage: a claimed PR waiting on its author (draft, changes requested and review not asked again, failing checks) with no author commit or comment for 14 days > `stale` label + comment, 7 more idle days > PR closed and issue released, author push · comment · review > label removed and clock restarted (a comment at once, the rest at the daily pass); a PR waiting on review never goes stale. PR without a claim (`Fixes #N` on a free claimable issue, author not owner · collaborator · member · bot): at the daily pass, within the limit > issue assigned to the PR author, otherwise (taken, over the limit, released twice, not assignable) > `needs issue assignment` label + one comment, never closed, and the oldest waiting PR gets the issue once it is free (daily pass, or at once on `/unassign`). State lives in hidden markers in the bot's own comments and in label events. No pull request event triggers it (`pull_request_target` is blocked by default in public repositories and kept out by `test_release_workflow_trigger.py`; `pull_request` gets a read-only token on forks), so PR code is never checked out; `GITHUB_TOKEN` with issues and pull-requests write, the daily job also checks and statuses read; days, limits and labels from the optional `issue_assignment_*` keys in `version.yml` (optional — `common/issue-assignment/`, `--issue-assignment`). Logic in `.github/scripts/issue_assignment.cjs`, copied by name in `copy/simple.js` because the copy guard reads only `.py`/`.sh` |
 
 ### ⚠️ Fastlane lanes called by workflows must exist (#601 — agent must read)
 
@@ -68,6 +69,31 @@ fi
 > **as far as automatic review submission (`submit_for_review`)**. If you rely on the default, the moment the Fastfile default
 > changes, test builds get submitted for app review — an irreversible kind of incident.
 > Test paths set `export DEPLOY_MODE="store_only"` explicitly.
+
+> **🔴 A store workflow choice input defaults to `default`, never to a real mode.** An automatic release wakes the deploy workflow
+> through `dispatch_downstream.py` with no inputs, and GitHub fills every input with its default. A real default such as `store_only`
+> counts as a manual choice and beats `.github/config/store-deploy.json` (`ios.deploy_mode: store_submit` never submitted).
+> Inputs: `deploy_mode`, `promote_to_closed_testing`, `promote_to_open_testing`, `store_release_mode`, `store_review`; the env expression
+> is `(github.event.inputs.X != 'default' && github.event.inputs.X) || vars.… || '<default>'`, and the config step reads it through
+> `store_deploy_config.py` `manual_choice`. After touching one, run `python3 .github/scripts/store_deploy_config.py check` in a repo that has the file.
+> A file key whose run input can override it needs that input passed to the resolve step as `INPUT_<NAME>` (Android: `INPUT_DEPLOY_MODE`,
+> `INPUT_PROMOTE_TO_CLOSED_TESTING`, `INPUT_PROMOTE_TO_OPEN_TESTING`, `INPUT_STORE_RELEASE_MODE`); `check` fails when one is missing.
+> `resolve` reads only the repo file: a personal default (`github.changelog_deploy.store_defaults`) reaches a deploy only after `adopt --apply` records it.
+
+### Release gate marker in store workflows
+
+`version.yml` `metadata.template.options.release_gate.workflow` names a repo-local reusable workflow that must pass before a store
+release. `uses:` cannot take a path from a variable, so the installer writes the gate in: `src/core/release-gate.js` replaces the
+`  # @release-gate` line under `jobs:` with the `release-gate` (calls the workflow, `secrets: inherit`) and `release-gate-bypass`
+(repository variable `RELEASE_GATE_BYPASS_REASON`, reason to the run summary) jobs, makes the job below the marker wait for them,
+and gives every job further down an explicit `!cancelled() && needs.<direct>.result == 'success'` condition (one of the two gate
+jobs is always skipped, and a skipped job up the chain must not decide the release). It runs inside `substituteBranches`, so the
+install, the unchanged check and the incoming copy render it the same way. Without the key the marker stays a comment.
+
+- Marked today: Flutter `ANDROID-PLAYSTORE-CICD` and `IOS-TESTFLIGHT`, Expo `ANDROID-PLAYSTORE-CICD` and `IOS-TESTFLIGHT`
+  (`# @release-gate when: <expr>` limits the gate to release builds). Firebase, self-hosted APK and test builds are not gated.
+- The marker sits right above the first job. That job must have no `needs:` and a one-line `if:` (or none); jobs below it need one-line `if:`s.
+- A new store upload workflow gets the marker too, and the doc sections in `flutter-cicd-overview.md` / `react-native-expo-cicd.md` (both languages) list it.
 
 ### ⚠️ Both layers of build flags must move together (#603 — agent must read)
 
@@ -178,6 +204,12 @@ Regression guard: `.github/scripts/test/test_workflow_permissions.py` checks **e
 - **No EAS and no committed native files.** `expo prebuild` regenerates `android/` and `ios/` on every run, so nothing the
   workflows need may live there: Android signing goes through `-Pandroid.injected.signing.*`, and the iOS ExportOptions,
   Fastfile (`deploy` lane) and Gemfile are written on the runner by `.github/scripts/expo_app.py ios-signing`.
+  **The RN Fastfile is not a copy: it is the Flutter wizard template (`testflight-wizard/templates/Fastfile.ios.template`), single source (#1631).**
+  RN-only repos have no `.github/util/flutter`, so `copyScripts` writes a generated copy to `.github/scripts/ios_fastlane/`; edit the template only.
+  Deploy mode (`DEPLOY_MODE`, `STORE_RELEASE_MODE`, `IOS_DEPLOY_MODE`) uses the Flutter iOS workflow's names; `mode: test` builds stay at TestFlight.
+  **A version in review follows `.github/scripts/store_review.py` (#1644)** — policy `auto|replace|queue|hold` (run input `store_review` > `store-review: replace|hold` label on the merged release PR > `version.yml` `store.review_policy`),
+  decision rules, and the queue (git tags `store-queue/ios/<version>/<build>` + scheduled `PROJECT-*-IOS-STORE-QUEUE`). The Fastfile calls `store_review.py decide`; it never re-implements the rules.
+  The skill copy `skills/pro-changelog-deploy/scripts/store_review.py` is generated by `scripts/sync_extras.py`: edit only `.github/scripts/store_review.py`.
   Committed native folders (no prebuild) are built as they are.
 - **Shared logic lives in `expo_app.py`** (package manager, resolved app config, version into app.json, iOS workspace and
   Info.plist build variables). Do not re-implement these steps in YAML. The iOS archive, number and upload rules stay in
@@ -239,14 +271,14 @@ The deploy/publish axes **may not apply at all, depending on the type.** The `ax
 | `PROJECT-SPRING-GITHUB-PACKAGES-PUBLISH` | GitHub Packages library publish | spring/publish/github-packages/ |
 
 > **When you add a new deploy workflow, add its file name to the type's `deploy_trigger_workflows` in `src/core/project-types.json` (#1114, #1244; `DEPLOY_TRIGGER_WORKFLOWS` in `src/core/branch-sub.js` is built from it, plus the type-independent Vercel workflow). The options schema test fails if a listed file does not exist.** This covers only workflows that deploy on push (store, server, package publish, Vercel).
-> In repos using `deploy_trigger_branch`, a file missing from this table deploys from the default branch, so deployment runs in the wrong place even though the deploy branch was split off. Do not add common workflows such as version bump, README version, release notes or issue closing (they follow the default branch).
-> **main + deploy layout** (development branch = default branch, `deploy_trigger_branch` set): there is no separate development branch, so releases are PRs from the default branch into the deploy branch. `RELEASE_LANDING_WORKFLOWS` in `src/core/branch-sub.js` (RELEASE-CHANGELOG base, VERSION-CONTROL, README-VERSION-UPDATE) then moves to the deploy branch, including their `github.event.repository.default_branch || 'main'` checkout target. Issue closing stays on the default branch. `detect-release-context` reports this as `release_shape: deploy_branch` with the workflows a deploy push runs.
+> In repos using `deploy_trigger_branch`, a file missing from this table deploys from the default branch, so deployment runs in the wrong place even though the deploy branch was split off. Do not add common workflows such as version bump, README version, release notes or issue closing (they follow the release landing rule below, not this table).
+> **Layout A, default branch + deploy branch** (the default for a new install; development branch = default branch, `release_branch` / `deploy_trigger_branch` set to another branch, `deploy` unless chosen): there is no separate development branch, so releases are PRs from the default branch into the deploy branch, and the installer creates the deploy branch instead of `develop` once the workflows are on the default branch. `RELEASE_LANDING_WORKFLOWS` in `src/core/branch-sub.js` (RELEASE-CHANGELOG base, VERSION-CONTROL, README-VERSION-UPDATE, CLOSE-ISSUES-ON-RELEASE) then moves to the deploy branch, including their `github.event.repository.default_branch || 'main'` checkout target. A bare `github.event.repository.default_branch` (no fallback) is never substituted: the version and README flow-back steps use it to write back to the default branch. **Layout B** (`release_branch` equal to the default branch) is the develop > default branch flow this repo uses. Existing installs keep the layout stored in `version.yml`; the resolution lives in `src/core/release-layout.js`. `detect-release-context` reports this as `release_shape: deploy_branch` with the workflows a deploy push runs.
 >
 > **The CI minutes saver option (`ci_minutes_saver`, #1114) rewrites workflows through the file-name table in `src/core/ci-minutes-sub.js`.** When you add a new CI workflow, decide whether it goes in the table. A rewrite applies only when the pattern matches exactly, so if you change the shape of the `on:` block or the `ENABLE_IOS` line of a workflow in the table, update the table's rewrite too (otherwise the option silently does nothing).
 >
 > Server deploy workflows (SIMPLE/NONSTOP-*/PR-PREVIEW) are grouped in `server-deploy/` and **included only when `deploy=docker-ssh`** (the whole folder is excluded for `vercel`/`none`). Publish workflows live in `<type>/publish/<target>/`, and copying is decided by **the set of selected publish targets** (the type is only the file location, not a gate).
 >
-> **Extension rule (agent must read)**: put a new "server deploy" workflow file only into **that type's `<type>/server-deploy/`** (excluded automatically when deploy≠docker-ssh). Currently two types have `server-deploy/`: `spring` and `python`. **Never put it directly under the type folder, because then it is copied even with `--deploy none`** (python really fell into this trap and was corrected in #521). Put a new publish target in `<type>/publish/<target>/` and add the value to the wizard's question list. Type-independent deploy targets (Vercel, etc.) go in `common/deploy/<target>/`.
+> **Extension rule (agent must read)**: put a new "server deploy" workflow file only into **that type's `<type>/server-deploy/`** (excluded automatically when deploy≠docker-ssh). Currently three types have `server-deploy/`: `spring`, `python` and `react`. **Never put it directly under the type folder, because then it is copied even with `--deploy none`** (python really fell into this trap and was corrected in #521). Put a new publish target in `<type>/publish/<target>/` and add the value to the wizard's question list. Type-independent deploy targets (Vercel, etc.) go in `common/deploy/<target>/`.
 >
 > **⚠️ When renaming/deleting a workflow (agent must read, #470)**: you must add the old name to `src/core/migrations/registry.js` — it is the only path by which a wizard update automatically neutralizes (.bak) the old file in existing integrated repos (all legacy migrations are managed in this single registry). Choose the tier by real harm: `safe` (pure rename — real harm from duplicate runs when both exist) / `confirm` (may be a deploy pipeline — notice only, no automatic action). Putting a name from the current deploy set into the registry neutralizes a live workflow, so before adding, check that the current templates have no file with the same name. If the old file may hold user custom settings, give the registry entry a `settingsExtractor` so they are migrated to version.yml automatically right before neutralizing (`rules/settings-extractors.js`; the #478 issue helper is the model example).
 > Note: **orphan workflows left behind by deselecting a type** are detected dynamically by `src/core/orphan-workflows.js`, not the registry (#487) — the registry is for renames and retirements only, and orphan cleanup compares against the template inventory (exact file-name match). Interactive mode neutralizes to .bak after confirmation; non-interactive mode only prints a notice.
@@ -265,6 +297,7 @@ The deploy/publish axes **may not apply at all, depending on the type.** The `ax
 | `PROJECT-COMMON-VERCEL-DEPLOY` | Vercel production deploy (React/Next, etc.) | common/deploy/vercel/ | `--deploy vercel` |
 | `PROJECT-COMMON-SECRET-FILE-UPLOAD` | GitHub Secret → server (SSH) upload | common/secret-backup/ | `--secret-backup` |
 | `PROJECT-COMMON-AI-PR-SUMMARY` | Change summary comment on work PRs | common/pr-summary/ | Chosen in the PR comment question |
+| `PROJECT-COMMON-ISSUE-ASSIGNMENT` | `/assign` issue claiming for contributors | common/issue-assignment/ | `--issue-assignment` (off for new installs, kept if installed) |
 
 > Vercel needs the `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` secrets.
 
@@ -278,10 +311,12 @@ The deploy/publish axes **may not apply at all, depending on the type.** The `ax
 > Uses the same SSH+Docker engine as Spring. The two deploy workflows live in `server-deploy/`, so they are included only when `deploy=docker-ssh` (moved from the type root to `server-deploy/` in #521; before that, a bug copied them even with `--deploy none`).
 
 #### React (including Next.js)
-| File | Purpose |
-|--------|------|
-| `PROJECT-REACT-CI` | Build check (includes .next/cache caching) |
-| `PROJECT-REACT-CICD` | Docker build and deploy (includes the Next.js SSR option) |
+| File | Purpose | Location |
+|--------|------|------|
+| `PROJECT-REACT-CI` | Build check (includes .next/cache caching) | Base |
+| `PROJECT-REACT-CICD` | Docker build and deploy (includes the Next.js SSR option) | react/server-deploy/ |
+
+> `PROJECT-REACT-CICD` is included only when `deploy=docker-ssh`. The wizard asks its `DEPLOY_PORT` per type like the server types; the optional `PROJECT_DEPLOY_PORT` secret wins over the wizard value, so installs that already use the secret keep their port. An install made before the move with `deploy=vercel` or `none` keeps the file but no longer receives updates.
 
 > The `next` type was absorbed into `react` in v4.1.0 (PROJECT-NEXT-* workflows deleted).
 
@@ -350,6 +385,8 @@ EOF
 | `main` | PR (develop→main) | CHANGELOG-CONTROL (version finalization + automerge) |
 | `main` | push (release merge) | README-UPDATE, PLUGIN-SYNC, NPM-PUBLISH, CICD |
 | `main` | push (direct) | VERSION-CONTROL safety net (+CICD — not a recommended path) |
+
+This table is this repo's layout B. In layout A (the default for new installs) read `main` as the deploy branch and `develop` as the default branch: work PRs go to the default branch, the release PR goes from the default branch into the deploy branch, and the deploy-branch rows run there.
 
 ## Issue/PR templates
 

@@ -14,6 +14,7 @@ import { parseTemplateOptions, inferIntent } from "./version-yml.js";
 import { branchStatus, createBranch, pushBranch } from "./git-branch.js";
 import { DEPLOY_TARGETS, PUBLISH_TARGETS, CHANGELOG_PROVIDERS, DEFAULT_CODE_REVIEW_CODERABBIT } from "./constants.js";
 import { PROJECT_TYPES } from "./project-types.js";
+import { DEFAULT_RELEASE_BRANCH, DEFAULT_DEVELOPMENT_BRANCH, layoutBranches, releaseLayoutLine } from "./release-layout.js";
 
 // Check the development (release) branch exists + offer to create it — interactive only.
 // If missing locally and missing (or unknown) on the remote, offer to create it from the default branch, then ask whether to push.
@@ -132,27 +133,46 @@ async function askOptionalWorkflow({ dir, icon, short, desc, current, force, tty
 }
 
 /**
- * Deploy (trigger) branch question: explain the 3 branches > typed value > existence check (create only if asked)
- * Default = current value, else the default branch. Answering the default branch means no separate deploy branch ("").
- * Returns { deployTriggerBranch, deployTriggerBranchReady }
+ * Release layout question: which branch deploys. One answer decides the layout:
+ *   another branch (default deploy)  > layout A: work on the default branch, release PR default > that branch
+ *   the default branch itself        > layout B: a development branch (default develop) is asked and checked
+ * A default branch named deploy can only be layout B, so that is said instead of asked.
+ * The layout A deploy branch is created after the install (its release workflow must be on the default branch first).
+ * Returns { deployBranch, deployTriggerBranch, releaseBranch, deployBranchReady, deployBranchCreated }
  */
-async function askDeployTriggerBranch({ targetRoot, defaultBranch, current, io, say }) {
-  say("");
-  say(msg("options.deployBranch.intro"));
-  say(msg("options.deployBranch.roles", { base: defaultBranch }));
-  say(msg("options.deployBranch.why", { base: defaultBranch }));
-  const ans = await io.text({ message: msg("options.deployBranch.prompt"), initialValue: current || defaultBranch });
-  const typed = (typeof ans === "string" && !isCancel(ans) && ans.trim()) ? ans.trim() : (current || defaultBranch);
-  if (typed === defaultBranch) {
-    say(msg("options.deployBranch.chosenDefault", { base: defaultBranch }));
-    return { deployTriggerBranch: "", deployTriggerBranchReady: null };
+async function askReleaseLayout({ targetRoot, defaultBranch, current, isExisting, io, say }) {
+  const db = defaultBranch;
+  let release = db;
+  if (db === DEFAULT_RELEASE_BRANCH) {
+    say("");
+    say(msg("options.release.defaultIsDeploy", { base: db }));
+  } else {
+    const stored = current.releaseBranch || current.deployTriggerBranch || "";
+    const initial = stored || (isExisting || current.deployBranch ? db : DEFAULT_RELEASE_BRANCH);
+    say("");
+    say(msg("options.release.intro"));
+    say(msg("options.release.layoutA", { base: db, release: DEFAULT_RELEASE_BRANCH }));
+    say(msg("options.release.layoutB", { base: db }));
+    const ans = await io.text({ message: msg("options.release.prompt", { base: db }), initialValue: initial });
+    release = (typeof ans === "string" && !isCancel(ans) && ans.trim()) ? ans.trim() : initial;
   }
-  say(msg("options.deployBranch.chosen", { value: typed }));
-  const br = await ensureDeployBranch({
-    targetRoot, deployBranch: typed, defaultBranch, io, say,
-    missingMessageKey: "options.deployBranch.missing", createInitialValue: false, pushInitialValue: false,
-  });
-  return { deployTriggerBranch: typed, deployTriggerBranchReady: br.ready };
+  if (release !== db) {
+    say(`   ${releaseLayoutLine(layoutBranches({ defaultBranch: db, deployBranch: db, deployTriggerBranch: release }))}`);
+    return { deployBranch: db, deployTriggerBranch: release, releaseBranch: release, deployBranchReady: null, deployBranchCreated: null };
+  }
+  say("");
+  say(msg("options.devBranch.intro"));
+  say(msg("options.devBranch.detected", { base: db }));
+  say(msg("options.devBranch.hint"));
+  const currentDevelopment = current.deployBranch && current.deployBranch !== db ? current.deployBranch : DEFAULT_DEVELOPMENT_BRANCH;
+  const ans = await io.text({ message: msg("options.devBranch.prompt"), initialValue: currentDevelopment });
+  const typed = (typeof ans === "string" && !isCancel(ans) && ans.trim()) ? ans.trim() : currentDevelopment;
+  const development = typed === db ? DEFAULT_DEVELOPMENT_BRANCH : typed;
+  say(msg("options.devBranch.chosen", { value: development }));
+  say(`   ${releaseLayoutLine(layoutBranches({ defaultBranch: db, deployBranch: development }))}`);
+  // Check the branch exists + offer to create it — otherwise the release pipeline sits idle silently
+  const br = await ensureDeployBranch({ targetRoot, deployBranch: development, defaultBranch: db, io, say });
+  return { deployBranch: development, deployTriggerBranch: "", releaseBranch: db, deployBranchReady: br.ready, deployBranchCreated: br.created };
 }
 
 // Axis keys of the option questions (edit scope unit) — the edit menu re-asks one axis at a time.
@@ -168,10 +188,11 @@ const INTENT_ASKS_PUBLISH = { library: true, both: true, manual: true, app: fals
 // current: { deploy: string|null, publish: string[]|null, secretBackup: bool|null } — explicit CLI values
 // scope: null means all axes (initial integration, re-ask all). A Set/array limits forceAsk to those axes (edit menu isolation).
 //        Axes outside the scope keep current/saved values even with forceAsk and are not asked again.
-// Returns { deploy, publish, secretBackup, codeReviewCoderabbit, aiPrSummary, changelogProvider, changelogBaseUrl, deployBranch, deployTriggerBranch }
+// isExisting: an existing install; its release layout question defaults to what it has (never flipped)
+// Returns { deploy, publish, secretBackup, codeReviewCoderabbit, aiPrSummary, changelogProvider, changelogBaseUrl, deployBranch, deployTriggerBranch, releaseBranch }
 export async function askAllOptionalWorkflows({
   tempDir, types = [], current = {}, targetRoot = ".",
-  force = false, tty = true, io = {}, forceAsk = false, defaultBranch = "", scope = null,
+  force = false, tty = true, io = {}, forceAsk = false, defaultBranch = "", scope = null, isExisting = false,
 }) {
   const say = io.log || ((m) => process.stderr.write(`${m}\n`));
   // Per-axis re-ask: forced only with global forceAsk and when scope is absent or includes that axis.
@@ -188,7 +209,7 @@ export async function askAllOptionalWorkflows({
   let deployBranchReady = null; // Whether the branch was confirmed/created in this run (null = not checked)
   let deployBranchCreated = null; // Whether the wizard created it in this run (for the guide record)
   let deployTriggerBranch = current.deployTriggerBranch ?? null; // Deploy branch ("" = the default branch)
-  let deployTriggerBranchReady = null; // Same meaning as deployBranchReady
+  let releaseBranch = current.releaseBranch ?? null; // metadata.release_branch (null = keep the resolved value)
   let intent = current.intent ?? null; // Project nature (app/library/both/none/manual)
 
   // Type combinations with both axes empty (basic alone, or a mobile app like flutter alone) have neither server deploy
@@ -224,6 +245,7 @@ export async function askAllOptionalWorkflows({
       // Reuse the saved development branch
       if (deployBranch === null && saved.deployBranch != null) deployBranch = saved.deployBranch;
       if (deployTriggerBranch === null && saved.deployTriggerBranch != null) deployTriggerBranch = saved.deployTriggerBranch;
+      if (releaseBranch === null && saved.releaseBranch != null) releaseBranch = saved.releaseBranch;
       // Reuse the saved intent — if missing, infer it from saved deploy/publish (compat with old version.yml)
       if (intent === null) intent = saved.intent ?? inferIntent(saved.deploy, saved.publish);
     }
@@ -409,30 +431,18 @@ export async function askAllOptionalWorkflows({
     changelogBaseUrl = "";
   }
 
-  // ── Release source (development) branch (version.yml development_branch) ──
-  //    This is the head of the release PR (development → default), the branch that collects work and goes up to the default branch.
-  //    Not a "deploy branch" — deploys run on the default branch side.
+  // ── Release layout: which branch deploys (version.yml release_branch, development_branch) ──
+  //    Layout A: default branch > deploy branch, no development branch. Layout B: development > default branch.
   if (ask("release-branch") || deployBranch === null) {
     if (force || !tty || typeof io.text !== "function") {
       // Do not make up a value when we could not ask — if empty, nothing is recorded and skills fall back to develop.
       deployBranch = deployBranch ?? "";
     } else {
-      const base = defaultBranch || "main"; // Default branch detected via git (dynamic notice)
-      say("");
-      say(msg("options.devBranch.intro"));
-      say(msg("options.devBranch.detected", { base }));
-      say(msg("options.devBranch.hint"));
-      const ans = await io.text({ message: msg("options.devBranch.prompt"), initialValue: deployBranch ?? "develop" });
-      deployBranch = (typeof ans === "string" && !isCancel(ans) && ans.trim()) ? ans.trim() : (deployBranch ?? "develop");
-      say(msg("options.devBranch.chosen", { value: deployBranch }));
-      // Check the branch exists + offer to create it — otherwise the release pipeline sits idle silently
-      // Pass the result (ready) to the finish summary so an already created/confirmed branch is not re-requested
-      const br = await ensureDeployBranch({ targetRoot, deployBranch, defaultBranch, io, say });
-      deployBranchReady = br.ready;
-      deployBranchCreated = br.created;
-      // Deploy branch right after the development branch — typed by the user, never created without asking
-      ({ deployTriggerBranch, deployTriggerBranchReady } = await askDeployTriggerBranch({
-        targetRoot, defaultBranch: base, current: deployTriggerBranch, io, say }));
+      const answer = await askReleaseLayout({
+        targetRoot, defaultBranch: defaultBranch || "main", isExisting, io, say,
+        current: { deployBranch, deployTriggerBranch, releaseBranch },
+      });
+      ({ deployBranch, deployTriggerBranch, releaseBranch, deployBranchReady, deployBranchCreated } = answer);
     }
   }
 
@@ -459,7 +469,7 @@ export async function askAllOptionalWorkflows({
     deployBranchReady, // true = confirmed/created, false = declined/failed, null = not checked
     deployBranchCreated, // true = created by the wizard in this run, null = not checked
     deployTriggerBranch: deployTriggerBranch ?? "", // "" = deploys run on the default branch
-    deployTriggerBranchReady, // null = not asked or not checked
+    releaseBranch, // null = not asked (the caller keeps its resolved value)
 
     // intent — settled value first, else inferred from the final deploy/publish (fixes basic and non-interactive paths)
     intent: intent ?? inferIntent(finalDeploy, finalPublish) ?? "manual",

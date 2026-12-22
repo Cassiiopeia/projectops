@@ -32,8 +32,14 @@ MODEL_BLOCK_KINDS = ("model_only", "model_deny")
 # Send loop: at most this many messages from one session to one agent inside the window
 SEND_LIMIT_PER_WINDOW = 6
 SEND_WINDOW_SECONDS = 600
+# Running-turn check: a "not stopped" answer is reused this long per session (usage readings renew every 2-10 min)
+RUNNING_TURN_CACHE_SECONDS = 30
+RUNNING_TURN_CACHE_FOLDER_NAME = "running-turn"
 SKILL_NAME = "usage-guard"
 SEND_LOG_FOLDER_NAME = "paseo-sends"
+REMOTE_NOTICE_FOLDER_NAME = "remote-notices"
+# Paseo keeps this computer's server id in this file of its home folder
+PASEO_SERVER_ID_FILE_NAME = "server-id"
 # Skill scripts: plugin layout (hooks/../skills/...), then the local tool copy
 SCRIPTS_CANDIDATES = (Path(__file__).resolve().parent.parent / "skills" / "pro-usage-guard" / "scripts",
                       Path(__file__).resolve().parent.parent / "scripts",
@@ -52,7 +58,9 @@ def main(stdin_text: str) -> int:
             tool_name = payload.get("tool_name")
             if not tool_name or not is_enforced():
                 return 0
-            if tool_name in NEW_WORK_TOOLS:
+            if tool_name in NEW_WORK_TOOLS and is_for_other_computer(payload):
+                response = unknown_limit_notice(payload)
+            elif tool_name in NEW_WORK_TOOLS:
                 response = build_response(payload)
             elif tool_name == PASEO_SEND_TOOL:
                 response = check_send_loop(payload)
@@ -61,7 +69,7 @@ def main(stdin_text: str) -> int:
     except Exception:  # noqa: BLE001 - a hook bug must not block the user's work
         return 0
     if response:
-        print(json.dumps(response, ensure_ascii=False))
+        print(json.dumps(response))
     return 0
 
 
@@ -98,6 +106,34 @@ def target_agent_name(payload: dict) -> str | None:
     tool_input = payload.get("tool_input") or {}
     provider = str(tool_input.get("provider") or "").split("/", 1)[0].strip()
     return provider or None
+
+
+def is_for_other_computer(payload: dict) -> bool:
+    """A Paseo call for another server: its sign-ins are its own. Without this computer's id the call counts as local"""
+    server_id = str((payload.get("tool_input") or {}).get("serverId") or "").strip()
+    if not server_id:
+        return False
+    home = Path(os.environ.get("PASEO_HOME") or Path.home() / ".paseo").expanduser()
+    try:
+        own_id = (home / PASEO_SERVER_ID_FILE_NAME).read_text(encoding="utf-8").strip()
+    except OSError:
+        return False
+    return bool(own_id) and server_id != own_id
+
+
+def unknown_limit_notice(payload: dict) -> dict | None:
+    """Say once per session and server that the limit there is not known. No permission decision"""
+    server_id = str(payload["tool_input"]["serverId"]).strip()
+    digest = hashlib.sha256(f"{payload.get('session_id') or ''}\n{server_id}".encode("utf-8")).hexdigest()[:32]
+    marker = temp_dir(SKILL_NAME) / REMOTE_NOTICE_FOLDER_NAME / digest
+    if marker.exists():
+        return None
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.touch()
+    return {"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "additionalContext": "[pro-usage-guard] This agent starts on another computer: the usage limit there is not "
+                             "known and was not checked."}}
 
 
 def check_send_loop(payload: dict, now: float | None = None) -> dict | None:
@@ -205,12 +241,42 @@ def stop_reason(result: dict) -> str:
 
 def check_running_turn(payload: dict) -> dict | None:
     """Tool call inside a turn > deny only on a definite stop for this session; unreadable usage never blocks here"""
+    cache_file = _running_turn_cache_file(payload)
+    if _is_recent_go(cache_file):
+        return None
     result, _section, _error = _run_check(payload, RUNNING_TURN_BUDGET_SECONDS)
     if result is None or result.get("verdict") != "stop" or result.get("agent"):
+        _mark_go(cache_file)
         return None
     reason = stop_reason(result)
     return deny(reason + " This profile is over its usage rule: stop calling tools, end this turn now and write a short "
                          "handoff in text (what is done, what is left). Do not retry, wait or loop.")
+
+
+def _running_turn_cache_file(payload: dict) -> Path | None:
+    session_id = str(payload.get("session_id") or "")
+    if not session_id:
+        return None
+    digest = hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:16]
+    return temp_dir(SKILL_NAME) / RUNNING_TURN_CACHE_FOLDER_NAME / digest
+
+
+def _is_recent_go(cache_file: Path | None) -> bool:
+    """Same session answered "not stopped" within the cache window > skip the check (~100 ms per tool call)"""
+    try:
+        return cache_file is not None and time.time() - cache_file.stat().st_mtime < RUNNING_TURN_CACHE_SECONDS
+    except OSError:
+        return False
+
+
+def _mark_go(cache_file: Path | None) -> None:
+    if cache_file is None:
+        return
+    try:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        cache_file.touch()
+    except OSError:
+        pass
 
 
 def handle_user_prompt(payload: dict) -> dict | None:
@@ -277,4 +343,4 @@ def block_prompt(reason: str) -> dict:
     return {"decision": "block", "reason": reason}
 
 if __name__ == "__main__":
-    sys.exit(main(sys.stdin.read()))
+    sys.exit(main(sys.stdin.buffer.read().decode("utf-8")))

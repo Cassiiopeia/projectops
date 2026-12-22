@@ -30,7 +30,8 @@ export function copyPathSync(src, dst, filter) {
   } else if (stat.isDirectory()) {
     mkdirSync(dst, { recursive: true });
     for (const name of readdirSync(src)) copyPathSync(join(src, name), join(dst, name), filter);
-  } else {
+  } else if (stat.isFile()) {
+    // sockets and pipes (a tool daemon inside the checkout) cannot be copied
     copyFileSync(src, dst);
   }
 }

@@ -26,7 +26,7 @@ LOCK_RETRY_SECONDS = 0.05
 WAIT_RECORD_KEEP_SECONDS = 60 * 60
 
 # A device entry is kept if any of these exist (lease · settings record · powered-on mark · prepared state · origin · temporary device record)
-KEPT_ENTRY_FIELDS = ("leases", "settings", "pool_booted_at", "marks", "origin", "temporary")
+KEPT_ENTRY_FIELDS = ("leases", "settings", "pool_booted_at", "marks", "origin", "temporary", "installed")
 
 ResultType = TypeVar("ResultType")
 

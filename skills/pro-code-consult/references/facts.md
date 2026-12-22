@@ -17,7 +17,7 @@
 
 ## Reading order (scan)
 
-1. **Look at `excluded` first.** Code the repo does not own is already left out: `tooling` (installed files such as `.github/` and `.claude/` — fix them in the upstream repo. Copies of other repos, such as `.template_download_temp/` or a subfolder with its own `.git`, also land here), `generated` (generated-file header markers, gen-l10n), `vendored` (`vendor/`, static JS with a version header, shadcn ui). A `.github/` with its own tests is owned by this repo and stays in the audit (evidence in `owned_tooling`: test count and examples). If something you should look at is mixed in, such as a hand-edited shadcn component, re-run with `scan PATH --all` (items get an `origin` tag and are added to `counts`).
+1. **Look at `excluded` first.** Code the repo does not own is already left out: `tooling` (installed files such as `.github/` and `.claude/` — fix them in the upstream repo. Copies of other repos, such as `.template_download_temp/` or a subfolder with its own `.git`, also land here), `generated` (generated-file header markers, gen-l10n, and byte-identical copies of one file when the repo has a `sync*` script: the shortest path stays, the copies are listed with their original in `reasons`), `vendored` (`vendor/`, static JS with a version header, shadcn ui). A `.github/` with its own tests is owned by this repo and stays in the audit (evidence in `owned_tooling`: test count and examples). If something you should look at is mixed in, such as a hand-edited shadcn component, re-run with `scan PATH --all` (items get an `origin` tag and are added to `counts`).
 2. **`counts` covers production code only** (plus the included origins with `--all`). Test code is in `test_counts`. Items tagged `origin: "test"` come after production items. Give test names and constants lower priority.
 3. **Open items in `review_order` order**: behavior risk > common code and single source > structure > comments > names and tokens. A category with many hits is not necessarily the big problem (3 catches that do not rethrow come before 150 long comments).
 4. **Group causes with `hotspots`.** When many categories pile up in one file, that one file is the cause (a candidate for splitting).
@@ -115,6 +115,6 @@ The CLI collects facts with regexes. There are no facts for the items below, so 
 
 ## diff · ledger · conventions
 
-- diff: see the table in `check.md`. New files are excluded from the stale-comment and rewritten-comment checks
+- diff: see the table in `check.md`. New files are excluded from the stale-comment and rewritten-comment checks. `personal_comment_rules` is present only when the user saved comment rules
 - ledger `check`: per rule, `new` (new violations — fix the code), `fixed` (fixed — remove from the list with `tighten`), `verdict`. `freeze` refuses with `allow_exists` when an `.allow` exists (there is no command that adds lines to the list)
 - conventions: `same` · `outdated` (the source changed) · `locally_modified` (the project changed it — respect it as that project's rules) · `missing`

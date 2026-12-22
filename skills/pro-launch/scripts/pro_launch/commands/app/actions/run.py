@@ -162,14 +162,13 @@ def _run_step_by_step(be, dev_id: str, steps: list[dict], secrets: dict[int, str
 def _run_steps_in_order(be, dev_id: str, steps: list[dict], secrets: dict[int, str], ime_mode: str,
                         input_method_stack: ExitStack) -> tuple[bool, list[dict], str]:
     results: list[dict] = []
-    is_input_method_ready = False
+    ime_report: dict | None = None
     for index, step in enumerate(steps):
         started = time.monotonic()
-        if step["kind"] == "type" and not is_input_method_ready:
-            input_method_stack.enter_context(
+        if step["kind"] == "type" and ime_report is None:
+            ime_report = input_method_stack.enter_context(
                 android_ime.ascii_input_method(android_ime.android_shell(be, dev_id), ime_mode, dev_id))
-            is_input_method_ready = True
-        is_success, detail, verification = _android_step(be, dev_id, step, secrets.get(index))
+        is_success, detail, verification = _android_step(be, dev_id, step, secrets.get(index), ime_report or {})
         results.append({"status": "completed" if is_success else "failed",
                         "elapsed_seconds": round(time.monotonic() - started, 1),
                         **({"verification": verification["verification"]} if verification else {})})
@@ -182,14 +181,14 @@ def _run_steps_in_order(be, dev_id: str, steps: list[dict], secrets: dict[int, s
     return True, results, ""
 
 
-def _android_step(be, dev_id: str, step: dict, value: str | None) -> tuple[bool, str, dict]:
+def _android_step(be, dev_id: str, step: dict, value: str | None, ime_report: dict | None = None) -> tuple[bool, str, dict]:
     """One step > (success, reason, field check result for type steps)."""
     if step["kind"] == "type":
         # Treat every step file value as secret — put no visible characters in the check result
         is_success, detail, verification = android_ime.type_and_verify(be, dev_id, value, True, step["submit"])
         if detail == "typed_text_mismatch":
             detail = (f"typed_text_mismatch: the field text differs from the typed value (expected {verification['expected_length']} chars, "
-                      f"visible {verification['visible_length']}) — clear the field and run again with --ime ascii")
+                      f"visible {verification['visible_length']}) — {android_ime.next_after_mismatch(ime_report or {})}")
         return is_success, detail, verification
     return (*_android_non_type_step(be, dev_id, step), {})
 

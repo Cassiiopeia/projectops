@@ -480,7 +480,7 @@ registerWizardMessages(
     "step8.fileInfoPlist": "<code class=\"text-slate-400\">ios/Runner/Info.plist</code> — 암호화 설정(ITSAppUsesNonExemptEncryption)",
     "step8.modifiedFilesTitle": "수정되는 기존 파일:",
     "step8.fileExportOptions": "<code class=\"text-slate-400\">ios/ExportOptions.plist</code> — IPA 익스포트 설정",
-    "step8.fileFastfile": "<code class=\"text-slate-400\">ios/fastlane/Fastfile</code> — TestFlight 업로드 lane",
+    "step8.fileFastfile": "<code class=\"text-slate-400\">ios/fastlane/Fastfile</code> — TestFlight 업로드 lane. 기존 위저드(#1645) 사용 시 store_prepare를 실행하기 전에 Fastfile을 다시 생성하세요.",
     "step8.fileGemfile": "<code class=\"text-slate-400\">ios/Gemfile</code> — Fastlane 의존성",
     "step8.newFilesTitle": "새로 생성되는 파일:",
     "step8.whatIsFastlane": "🚀 <strong>Fastlane이란?</strong> iOS 빌드 & 배포를 자동화하는 도구입니다. GitHub Actions에서 사용합니다.",

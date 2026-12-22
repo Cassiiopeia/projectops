@@ -151,7 +151,7 @@ def cmd_render(args) -> int:
             saved = json.loads(base_f.read_text(encoding="utf-8"))
             if saved.get("root") == str(root):
                 before, baseline_from = saved.get("status"), "snapshot"
-        except (OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError):  # unreadable snapshot: fall back to the live git status below
             pass
     if before is None:
         before = _git_status(root)
@@ -250,7 +250,7 @@ def _take_baseline(root: Path) -> dict:
         try:
             if json.loads(f.read_text(encoding="utf-8")).get("root") == str(root):
                 return {"from": "snapshot", "path": str(f)}
-        except (OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError):  # unreadable snapshot: try the next one, then the live git status
             pass
     status = _git_status(root)
     if status is None:

@@ -38,6 +38,9 @@ PROBE_COMMAND = ("settings get secure default_input_method; echo @@; "
                  "ime list -s -a; echo @@; ime list -s")
 # Language in the subtype line (format varies by version: mSubtypeLocale=ko_KR, languageTag=ko-KR, etc.)
 SUBTYPE_LANGUAGE_PATTERN = re.compile(r"(?:locale|languagetag)\s*[=:]\s*([a-z]{2})(?:[_-]|\b)", re.IGNORECASE)
+# Fallback that needs no IME install: the on-screen keyboard keys are tapped one by one (app tap --at works on any device)
+KEYPAD_TAP_FALLBACK = ("tap the on-screen keyboard keys one by one with app tap --at <x>,<y> "
+                       "(key positions as ratios read from app shot; digits and the dot key on a number pad)")
 # Time for the input field to reattach to the new IME after switching (seconds)
 SWITCH_SETTLE_SECONDS = 0.6
 # Field re-read: maximum wait for uiautomator dump (seconds)
@@ -132,6 +135,9 @@ def ascii_input_method(shell, mode: str, dev_id: str | None = None):
         # Do not switch if the value to restore is unknown (never leave someone else's device settings changed)
         target, reason = None, "default_input_method_unknown"
     report.update(default=state["default"] or None, reason=reason)
+    if state["installed"]:
+        # The as-is IME --ime ascii would use (None: none installed). Absent when the IME list could not be read
+        report["ascii_input_method"] = next((ime for ime in ASCII_INPUT_METHODS if ime in state["installed"]), None)
     if not target:
         yield report
         return
@@ -153,6 +159,25 @@ def ascii_input_method(shell, mode: str, dev_id: str | None = None):
         report["restored"] = restored == state["default"] if restored else None
         if report["restored"]:
             _forget_ime_change(dev_id)
+
+
+def next_after_mismatch(report: dict) -> str:
+    """Next step after typed_text_mismatch, from the IME report: --ime ascii only where it can switch"""
+    if report.get("switched_to"):
+        return ("Still different after switching to an as-is IME, so the keyboard is not the cause: check with app tree "
+                "that the focused field is the right one and whether the app reformats the value, or " + KEYPAD_TAP_FALLBACK)
+    if report.get("reason") == "already_ascii":
+        return ("The keyboard already types as is, so --ime ascii changes nothing: check with app tree that the focused field "
+                "is the right one and whether the app reformats the value, or " + KEYPAD_TAP_FALLBACK)
+    if report.get("reason") == "default_input_method_unknown":
+        return ("--ime ascii will not switch either: the current IME could not be read, so it could not be restored. "
+                f"Clear the field, then {KEYPAD_TAP_FALLBACK}")
+    if report.get("reason") == "no_ascii_input_method_installed" or (
+            "ascii_input_method" in report and not report["ascii_input_method"]):
+        return ("--ime ascii cannot help: no Maestro IME or ADBKeyboard is installed on this device. "
+                f"Clear the field, then {KEYPAD_TAP_FALLBACK}")
+    return ("Clear the field, then type again with --ime ascii "
+            "(switches to Maestro IME · ADBKeyboard only while typing, then restores)")
 
 
 def focused_field(xml_text: str) -> dict | None:

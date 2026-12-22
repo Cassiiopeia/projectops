@@ -7,6 +7,7 @@
 | Start a new project | Click **Use this template** on GitHub (initialized automatically within a minute) |
 | Integrate into an existing project | `npx projectops` |
 | Install Agent Skills only | `npx projectops --mode skills` |
+| Use the Skills in the Claude app (claude.ai, desktop) | Add the marketplace `Cassiiopeia/projectops` at [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces) ([steps](./skills.md#claude-app-claude-ai-desktop-mobile-and-cowork)) |
 | Diagnose the integration state and repository settings | `npx projectops --mode doctor` (read-only) |
 
 Requires Node.js 20.12 or later. Non-interactive example: `npx projectops --mode full --type spring,react --force`
@@ -102,6 +103,8 @@ gemini extensions install https://github.com/Cassiiopeia/projectops
 # Full install menu for Cursor and others
 npx projectops --mode skills
 ```
+
+**In the Claude app (claude.ai or the desktop app), no terminal needed:** open [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces), select **Add > Add marketplace > Add from a repository**, enter `Cassiiopeia/projectops`, turn on **Sync automatically** and add `projectops` (and `projectops-extras` if you want it). The phone app has no such menu, so do this once in a browser. Not **Add custom connector**: that dialog is for MCP servers. [Full steps](./skills.md#claude-app-claude-ai-desktop-mobile-and-cowork).
 
 Install methods per tool and the list of Skills are in the [Agent Skills guide](./skills.md).
 

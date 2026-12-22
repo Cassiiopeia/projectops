@@ -9,6 +9,12 @@ projectops skills (`pro-*`) run the GitHub work cycle: issue > worktree > commit
 plus tools for running apps, making images and keeping AI-written code maintainable.
 Design, planning and implementation are not here; use `superpowers` (brainstorming > writing-plans > executing-plans).
 
+**Issue-driven work** (details: `../references/issue-driven-work.md`):
+- Every piece of work has an issue before it starts; chat is not a record.
+- The issue says why, what, the state, the evidence and what is left.
+- The issue names its proof ("Done when"); done means that proof is on the issue; say what you did not check.
+- Work that waits for a person carries `status: feedback` and one line `Decision needed: <question>`.
+
 Talk to the user in the user's language (or the configured `language` preference).
 
 ## When to use
@@ -34,7 +40,7 @@ When two rows match, the more specific one wins; GitHub work always goes through
 | Review code | `pro-review` |
 | Run the app / server / browser and look for bugs end to end | `pro-agent-test` |
 | Launch an emulator, simulator, browser or server and capture it | `pro-launch` |
-| Drive an installer wizard, OS dialog or desktop app on this computer's screen (not a web page or emulator) | `pro-desktop-control` |
+| Drive an installer wizard, OS dialog, permission prompt, app menu or desktop app setting on this computer's screen (not a web page or emulator) | `pro-desktop-control` |
 | Compare an implementation with a Figma design | `pro-figma` |
 | Show UI mockups to compare and pick, or request a design | `pro-ui-design` |
 | Make an image asset (background, character, icon, illustration, item) in the project's own style, or compare styles | `pro-image` |
@@ -45,7 +51,6 @@ When two rows match, the more specific one wins; GitHub work always goes through
 | Run commands on a remote server over SSH | `pro-ssh` |
 | Audit or refactor AI-written code, check comments and names before committing, install coding conventions | `pro-code-consult` |
 | Create, review or improve a skill | `pro-skill-creator` |
-| Manage your own LinkedIn: posts, comments, replies, awards, certifications, profile photo | `pro-linkedin` (optional `projectops-extras` plugin) |
 | Expose a Synology service on a domain | `pro-synology-expose` (optional `projectops-extras` plugin) |
 | Report a suspected projectops skill bug from any session | `pro-skill-bug` (optional `projectops-extras` plugin) |
 | Find and clear reclaimable disk space safely | `pro-disk-cleanup` (optional `projectops-extras` plugin) |
@@ -65,6 +70,8 @@ When two rows match, the more specific one wins; GitHub work always goes through
   Output is JSON: read `ok`, branch on `code`, follow `next`. Do not parse prose or guess keys.
 - **Approval gates**: commits, issue and PR creation, pushes, deletions and changes to external accounts need the
   user's yes (`../references/common-rules.md`). Status label moves in the work pipeline do not.
+- **Blocked by an OS dialog, permission prompt or app setting**: try `pro-desktop-control` yourself, say what failed, only then ask the user,
+  and only for a password, biometrics or a missing Accessibility grant (`../references/common-rules.md`).
 - **Settings**: one file, `~/.projectops/config/config.json`. Read it directly; never search the plugin cache for it.
 - **Repo rules win**: the repo's `CLAUDE.md` or `AGENTS.md` overrides skill defaults.
 - **Code you write** follows the repo's style, including its comment style: no issue numbers, history or

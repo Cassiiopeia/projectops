@@ -12,5 +12,5 @@ if (!templateDir) {
 
 const { run } = await import(pathToFileURL(join(repoRoot, "src", "index.js")).href);
 const exitCode = await run(projectopsArgs, { cwd: process.cwd(), source: { type: "local", path: templateDir } });
-// Same exit handling as bin/projectops.js (prevents truncated piped output)
+// Same exit handling as src/bin/projectops.js (prevents truncated piped output)
 process.stdout.write("", () => process.exit(exitCode));

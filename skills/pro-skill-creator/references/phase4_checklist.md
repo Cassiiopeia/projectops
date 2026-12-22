@@ -2,7 +2,7 @@
 
 Shared by CREATE mode Phase 4 and REVIEW mode Phase 2.
 
-**Mandatory procedure**: **always re-read the file you just wrote with the `Read` tool** and fill in the 8 checks below one line each. "I just wrote it, so I know without looking" is not allowed.
+Fill in the 8 checks below one line each, against the file as written.
 
 ## Checklist
 
@@ -23,14 +23,15 @@ On top of the 8 principles, REVIEW mode also checks the 4 items below.
 
 | # | Criterion | PASS condition | Fix on violation |
 |---|------|-----------|-------------|
-| a | Lean prompt | Are there decorative sentences or duplicate MUSTs that could go without changing results? | Delete |
+| a | Lean prompt | Are there decorative sentences, shouted words or forced self-checks that could go without changing results? (`harness_guide.md`) | Delete |
 | b | Explain the why | Do "do not" rules come with a reason? | Attach one line `(reason: ~)` |
-| c | Progressive disclosure | SKILL.md ≤ 500 lines? If over, is it split into references/? | Split |
+| c | Size | `SKILL.md` ≤ 5,000 tokens (target 2,500) and ≤ 500 lines, safety rules first, one "read X if Y" line per reference? Limits and proof: `size_rule.md` | Move rare branches to references/ |
 | d | Bundle repeated work | Is repeated logic moved into scripts/? | Extract into a script |
+| e | Judgment left to the model | No scripted reasoning order, forced delegation or "repeat until" loops; real gates (deploy, delete, publish, secrets) kept with their reason? | Cut the scaffolding, keep the gate |
 
 ## If even one item FAILs
 
-Fix SKILL.md immediately and check again. Repeat until there are 0 violations. Never declare "roughly fine" to the user.
+Fix it in SKILL.md and say what changed. If a row is a judgment call, tell the user which way you went and why.
 
 ## Special cases
 

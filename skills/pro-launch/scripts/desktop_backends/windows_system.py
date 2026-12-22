@@ -55,7 +55,7 @@ def enable_dpi_awareness() -> None:
     """Per-Monitor DPI Aware v2 — UIA coordinates·SendInput·capture all line up in physical pixels. Ignored if already on."""
     try:
         user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
-    except (AttributeError, OSError):
+    except (AttributeError, OSError):  # API missing or DPI mode already set by the host process
         pass
 
 

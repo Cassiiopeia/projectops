@@ -56,6 +56,8 @@ UI_AUTOMATION_FAILURE_MARKERS = ("Killed", "UiAutomation", "TimeoutException", "
 # Output when there is no focused window (screen off · locked · switching, seen right after reboot) — wake and retry usually clears it
 NO_FOCUSED_WINDOW_MARKER = "null root node"
 NO_FOCUSED_WINDOW_ATTEMPT_COUNT = 3
+# `wm size; wm density` lines: "Physical size: 1080x2280", and "Override size: 1536x2048" only while an override is set
+DISPLAY_LINE = re.compile(r"^(Physical|Override) (size|density): (\S+)", re.MULTILINE)
 
 
 # ── Shared pure functions (tested without a device) ─────────────────────────────────
@@ -69,6 +71,12 @@ def parse_ratio(raw: str | None) -> tuple[float, float] | None:
     except ValueError:
         return None
     return (x, y) if 0 <= x <= 1 and 0 <= y <= 1 else None
+
+
+def parse_display_override(output: str) -> dict | None:
+    """`wm size; wm density` output > {physical_size, override_size, physical_density, override_density}. None when nothing is overridden."""
+    values = {f"{kind.lower()}_{what}": value for kind, what, value in DISPLAY_LINE.findall(output or "")}
+    return values if any(key.startswith("override_") for key in values) else None
 
 
 def make_node(text: str, id_: str, desc: str, clickable: bool, bounds: str) -> dict | None:
@@ -185,6 +193,10 @@ class Backend:
         """{code, reason} when the device system is not ready for input. None when unknown."""
         return None
 
+    def display_override(self, dev: str) -> dict | None:
+        """Display size/density override (Android `wm size` · `wm density`). None when there is none or the platform has no such thing."""
+        return None
+
     def tap_xy(self, dev: str, x: int, y: int) -> tuple[bool, str]:
         raise NotImplementedError
 
@@ -263,7 +275,7 @@ class AndroidBackend(Backend):
         """Wake the screen + unlock (cannot unlock a password lock — failures are ignored)."""
         try:
             self._adb(dev, "shell", "input keyevent WAKEUP; wm dismiss-keyguard", timeout=10)
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired:  # wake and unlock are best effort; a timeout leaves the screen as it was
             pass
 
     def system_readiness_failure(self, dev: str) -> dict | None:
@@ -276,6 +288,14 @@ class AndroidBackend(Backend):
             return {"code": "android_system_not_ready",
                     "reason": "Android system is (re)starting — the boot animation is showing or the window service is missing"}
         return None
+
+    def display_override(self, dev: str) -> dict | None:
+        """The dump can lose elements while an override is set, so tree and not_found report it. None when unset or unreadable."""
+        try:
+            probe = self._adb(dev, "shell", "wm size; wm density", timeout=10).stdout
+        except subprocess.TimeoutExpired:
+            return None
+        return parse_display_override(probe)
 
     def _dump_failure(self, dev: str, output: str) -> dict:
         """Classify dump failure: system restarting (boot animation) > UiAutomation attach failure > other."""

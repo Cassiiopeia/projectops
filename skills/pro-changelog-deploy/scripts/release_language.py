@@ -24,6 +24,8 @@ CATALOG_HEADING_KEYS = {"heading": "release_notes.heading", "feat": "release_not
 NO_VERSION_YML_LANGUAGE = "en"
 NO_LANGUAGE_KEY_LANGUAGE = "ko"
 STORE_LOCALE_KEYS = ("store_locales", "store_locales_ios", "store_locales_play")
+# Switchboard file whose whats_new.fixed pins the store text (store_deploy_config.py resolve turns it into STORE_WHATS_NEW_OVERRIDE)
+STORE_DEPLOY_CONFIG_NAME = "store-deploy.json"
 # Fixed store text in workflow env: STORE_WHATS_NEW_OVERRIDE: "..."
 FIXED_WHATS_NEW_PATTERN = re.compile(r"^\s+STORE_WHATS_NEW_OVERRIDE:\s*[\"'](.*)[\"']\s*(?:#.*)?$", re.M)
 
@@ -79,9 +81,11 @@ def _language_of(locale: str) -> str:
 
 
 def _fixed_whats_new(project_root: Path) -> list[dict]:
-    """Fixed store text in workflow env (empty values excluded) > [{workflow, text}]"""
+    """Fixed store text in store-deploy.json (whats_new.fixed) and in workflow env (empty values excluded) > [{workflow, text}]
+    A config text of None means the default sentence of store_deploy_config.py applies
+    """
+    found = _fixed_whats_new_in_config(project_root)
     workflow_dir = project_root / ".github" / "workflows"
-    found = []
     for workflow_file in sorted(workflow_dir.glob("*.y*ml")) if workflow_dir.is_dir() else []:
         try:
             text = workflow_file.read_text(encoding="utf-8", errors="replace")
@@ -91,6 +95,19 @@ def _fixed_whats_new(project_root: Path) -> list[dict]:
             if matched.group(1).strip():
                 found.append({"workflow": workflow_file.name, "text": matched.group(1).strip()})
     return found
+
+
+def _fixed_whats_new_in_config(project_root: Path) -> list[dict]:
+    """whats_new.fixed in .github/config/store-deploy.json > [{workflow: file name, text: its text or None for the default}]"""
+    try:
+        config = json.loads((project_root / ".github" / "config" / STORE_DEPLOY_CONFIG_NAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    section = config.get("whats_new") if isinstance(config, dict) else None
+    if not isinstance(section, dict) or section.get("fixed") is not True:
+        return []
+    text = section.get("text")
+    return [{"workflow": STORE_DEPLOY_CONFIG_NAME, "text": text.strip() if isinstance(text, str) and text.strip() else None}]
 
 
 def collect_store_languages(project_root: Path, notes_language: str) -> dict:

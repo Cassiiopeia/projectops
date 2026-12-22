@@ -40,6 +40,11 @@
   margin, where share gone = 1 - time left / window length (5 h or 7 days). Free again when time catches up.
 - `ask_on_orchestration` (default true): ask once per conversation before orchestration whether to apply the rules.
 - No `days` = every day. No `from`/`to` = all day. `to` earlier than `from` = past midnight (the day is the start day).
+- `until` (`YYYY-MM-DD`, `rules add --until`): the last local day the rule applies, in the `timezone` option. From the
+  midnight that ends that day the rule is expired: `check` and `pick` skip it (even mid-span for an overnight span), and
+  `rules list` marks it `expired: true` with "(expired <date>)" in its text. Expired rules stay in the config until
+  `rules remove --index N`. While in force, a block's `free_at` is never later than that midnight. `rules add` refuses a
+  date already past. No `until` = no end.
 - `timezone` (IANA name) decides weekdays and clock times; unset = this computer's zone.
 - Unset `on_unknown` = `stop`, unset `reset_soon_minutes` = 30. `reset_soon_minutes_by_window` overrides it per window (a window not listed keeps the default).
 - `model_rules[]`: `{action: "only"|"deny"|"prefer", model, profiles[], days?, from?, to?}`. Uses the same weekday/clock window semantics as `rules`.
@@ -56,7 +61,7 @@
 0. If `--model` is given, evaluate active `model_rules` (`deny`, then `only`). When blocked, stop immediately with `kind` `model_deny` or `model_only` and zero usage API calls.
 1. Read the profile's usage now.
    "When usage cannot be read right now") and the steps below run on it; with none, `verdict: unknown`,
-   `action` = `on_lookup_error` (default go). Any other non-`ok` status (login expired, missing, no source) >
+   `action` = `on_lookup_error` (default go). `renews_on_start` with no earlier reading > `unknown` with `action` = go. Any other non-`ok` status (login expired, missing, no source) >
    `verdict: unknown`, `action` = `on_unknown`, with the status and `error_hint`.
 3. A profile-wide window (`scope: account`: `five_hour`, `seven_day`, Codex primary/secondary, Cursor plan total, ...)
    at 100% or more > `stop`, free when it resets (no reset-soon exception: it is the real limit). Claude extra usage

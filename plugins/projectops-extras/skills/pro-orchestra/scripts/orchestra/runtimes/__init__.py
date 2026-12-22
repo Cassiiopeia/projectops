@@ -8,6 +8,7 @@ import os
 from typing import Optional
 
 from . import claude_code, orca, paseo
+from .account_signs import session_account
 from .base import Runtime
 from .claude_code import SESSION_ID_ENV
 
@@ -19,6 +20,10 @@ SETTINGS_KEY_PREFIX = "runtimes"
 # Codex and omp set these in their shells: the same id their hooks receive as the session id
 CODEX_SESSION_ID_ENV = "CODEX_SESSION_ID"
 PI_SESSION_ID_ENV = "PI_SESSION_ID"
+# Codex sets this thread id in some shells without CODEX_SESSION_ID: it only tells the caller apart (device locks), it never binds a session
+CODEX_THREAD_ID_ENV = "CODEX_THREAD_ID"
+# 다른 셸에서 상속된 세션 ID로 무관한 프로세스를 종료하지 않도록 기존 두 변수만 허용한다.
+PROCESS_ID_ENVS = (paseo.AGENT_ID_ENV, CODEX_SESSION_ID_ENV)
 # Session id variables of the agent tools a worker can be, first set wins (a tool's shell may inherit another's variable)
 SESSION_ID_ENVS = (CODEX_SESSION_ID_ENV, PI_SESSION_ID_ENV, SESSION_ID_ENV)
 
@@ -39,6 +44,33 @@ def session_runtime_names() -> list:
 def detected() -> list:
     """Runtimes usable on this machine, in registry order"""
     return [runtime for runtime in _REGISTERED if runtime.detect()]
+
+
+def starting_from_outside() -> Optional[Runtime]:
+    """A runtime usable here that can open a session from a plain process"""
+    return next((runtime for runtime in _REGISTERED if runtime.can_start_from_outside and runtime.detect()), None)
+
+
+def reaching_machines() -> list:
+    """Runtimes that can run a worker on another machine, set up here or not"""
+    return [runtime for runtime in _REGISTERED if runtime.can_reach_machines]
+
+
+def send_target(tool_name: str, tool_input: dict) -> Optional[str]:
+    """The worker a tool call sends to, in any registered runtime"""
+    targets = (runtime.send_target(tool_name, tool_input) for runtime in _REGISTERED)
+    return next((target for target in targets if target), None)
+
+
+def wake_command(runtime_name: str, agent_id: str, text: str) -> Optional[list]:
+    """Command line that messages that agent from a plain process, or None"""
+    runtime = RUNTIMES.get(runtime_name)
+    return runtime.wake_command(agent_id, text) if runtime else None
+
+
+def limit_in_transcript(path) -> bool:
+    """The session's transcript ends at a usage-limit error"""
+    return claude_code.limit_in_transcript(path)
 
 
 # Calling process
@@ -79,6 +111,11 @@ def session_id_reference() -> str:
     for name in reversed(SESSION_ID_ENVS[:-1]):
         reference = f"${{{name}:-{reference}}}"
     return f'"{reference}"'
+
+
+def caller_id_env_names() -> tuple:
+    """Every environment variable that can hold the caller's id: agent id variables of the runtimes, session id variables"""
+    return (*agent_id_env_names(), *SESSION_ID_ENVS, CODEX_THREAD_ID_ENV)
 
 
 def session_id_env_text() -> str:

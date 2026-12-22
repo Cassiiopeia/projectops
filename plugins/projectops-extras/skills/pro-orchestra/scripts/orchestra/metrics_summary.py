@@ -28,7 +28,7 @@ SECONDS_PER_MINUTE = 60
 
 def summarize(events: list) -> dict:
     """{event_count, tasks, groups, totals}: groups hold count, wall minutes, attempts and interruptions per kind/runtime/profile
-    tasks counts the tasks that were claimed; wall time runs from a task's first claim to its verify, else to its last report
+    tasks counts the claimed tasks (metrics.summary replaces it with the ledger's count); wall time runs from a task's first claim to its verify, else to its last report
     """
     task_rows = task_rows_of(events)
     groups = _groups(task_rows)

@@ -1,0 +1,133 @@
+"""Has a session stopped at its usage limit? Only proof counts: silence alone never does, and an unreadable usage is unknown
+
+Proof A: the last thing in the transcript is the limit error, and the account's window is full.
+Proof B (no such record): the window is full, nothing was written for QUIET_MINUTES, the runtime says the agent is not
+running, and no job of that agent is still alive.
+"""
+from __future__ import annotations
+
+import dataclasses
+import time
+from pathlib import Path
+from typing import Optional
+
+from . import detached, roster, runtimes, session_transcript, store, usage
+from .projectops_paths import work_dir
+
+FULL_PERCENT = 100
+# Near the line a shared reading is renewed this often, far from it less often (seconds)
+NEAR_TTL_SECONDS = 120
+FAR_TTL_SECONDS = 600
+NEAR_PERCENT = 70
+NEAR_MINUTES_LEFT = 60
+QUIET_MINUTES = 10
+READING_FILE_NAME = "usage_reading.json"
+# Windows that stop the whole account
+ACCOUNT_SCOPES = (None, "account")
+
+
+# Usage, one reading shared by every run's watcher
+
+def reading_path() -> Path:
+    return work_dir("orchestra") / READING_FILE_NAME
+
+
+def reading(is_forced: bool = False) -> dict:
+    """{"at": epoch, "profiles": {alias: [{name, percent, resets_at, minutes_left}]}}; an unknown profile is left out
+    minutes_left: until the window is full at the speed since the reading before, None when it is not growing
+    """
+    path = reading_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with store.locked(path):
+        saved = store.read_json(path, {})
+        if not is_forced and saved and time.time() - saved.get("at", 0) < _ttl(saved):
+            return saved
+        try:
+            rows = usage.status()
+        except usage.UsageGuardError:
+            return {"at": time.time(), "profiles": {}}
+        fresh = {"at": time.time(), "profiles": {row.profile_alias: _windows(row, saved) for row in rows
+                                                if row.status == usage.STATUS_OK and not row.is_estimated}}
+        store.write_json(path, fresh, 0o600)
+        return fresh
+
+
+def _windows(row: usage.ProfileUsage, before: dict) -> list:
+    now = time.time()
+    previous = {window["name"]: window for window in before.get("profiles", {}).get(row.profile_alias, [])}
+    windows = []
+    for window in row.windows:
+        if window.scope not in ACCOUNT_SCOPES or window.used_percent is None:
+            continue
+        old = previous.get(window.name)
+        minutes = (now - before.get("at", now)) / 60
+        speed = (window.used_percent - old["percent"]) / minutes if old and minutes > 0 else 0
+        windows.append({"name": window.name, "percent": window.used_percent,
+                        "resets_at": None if window.resets_in_minutes is None else now + window.resets_in_minutes * 60,
+                        "minutes_left": (FULL_PERCENT - window.used_percent) / speed if speed > 0 else None})
+    return windows
+
+
+def _ttl(saved: dict) -> int:
+    is_near = any(window["percent"] >= NEAR_PERCENT
+                  or (window["minutes_left"] is not None and window["minutes_left"] <= NEAR_MINUTES_LEFT)
+                  for windows in saved.get("profiles", {}).values() for window in windows)
+    return NEAR_TTL_SECONDS if is_near else FAR_TTL_SECONDS
+
+
+def fullest(windows: list) -> Optional[dict]:
+    return max(windows, key=lambda window: window["percent"], default=None)
+
+
+# Proof for one agent
+
+@dataclasses.dataclass(frozen=True)
+class Verdict:
+    """state: limited | working | unknown | unproven (full and silent, no transcript to prove it); proof: A | B"""
+    state: str
+    proof: Optional[str] = None
+    window: Optional[dict] = None
+
+
+def transcript_of(agent: roster.AgentRef, repo_root) -> Optional[Path]:
+    found = agent.transcript or session_transcript.find_transcript(agent.session_id, agent.profile, repo_root)
+    return Path(found) if found and Path(found).is_file() else None
+
+
+def check(run: Path, agent: roster.AgentRef, repo_root, read: dict) -> Verdict:
+    """One agent against the shared reading; a full window is read again before it is believed"""
+    transcript = transcript_of(agent, repo_root)
+    has_error = bool(transcript) and runtimes.limit_in_transcript(transcript)
+    window = fullest(read["profiles"].get(agent.profile or "", []))
+    if has_error and (window is None or window["percent"] < FULL_PERCENT):
+        window = fullest(reading(is_forced=True)["profiles"].get(agent.profile or "", []))
+    if window is None:
+        return Verdict("unknown")
+    if window["percent"] < FULL_PERCENT:
+        return Verdict("working", window=window)
+    if has_error:
+        return Verdict("limited", "A", window)
+    if transcript is None and _is_stopped_running(agent) and not _has_live_job(run, agent):
+        return Verdict("unproven", window=window)
+    if _is_quiet(run, agent, transcript) and _is_stopped_running(agent) and not _has_live_job(run, agent):
+        return Verdict("limited", "B", window)
+    return Verdict("working", window=window)
+
+
+def _is_quiet(run: Path, agent: roster.AgentRef, transcript: Optional[Path]) -> bool:
+    """A transcript that has not grown; without one nothing is proven"""
+    return bool(transcript) and time.time() - transcript.stat().st_mtime >= QUIET_MINUTES * 60
+
+
+def _is_stopped_running(agent: roster.AgentRef) -> bool:
+    runtime = runtimes.get(agent.runtime or "")
+    return runtime is not None and runtime.is_running(agent.runtime_ref or agent.agent_id) is False
+
+
+def _has_live_job(run: Path, agent: roster.AgentRef) -> bool:
+    for path in (run / "jobs").glob("*.json"):
+        job = store.read_json(path, {})
+        if (job.get("owner_agent_id") == agent.agent_id and job.get("status") == "running" and job.get("pid")
+                and detached.process_start(job["pid"]) == job.get("pid_started_at")):
+            return True
+    return False

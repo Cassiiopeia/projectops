@@ -34,7 +34,7 @@ Pick from the **5 axes** in `../../references/design-states.md` (data · input �
 
 ## 3. Capture: with pro-launch
 
-**Rendering is a way to stage states; evidence for "this is how the app is now" is the real device.** ⚠️
+**Rendering is a way to stage states; evidence for "this is how the app is now" is the real device.**
 
 Claims written from widget renders alone differed from the real device in 7 places. The render harness does not draw the modal scrim, fake
 failure objects look different from real failures, fake providers skip the offline-first path and automatic retries,

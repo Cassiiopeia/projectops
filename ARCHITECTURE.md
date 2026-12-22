@@ -15,7 +15,7 @@ Anything you add at the repository root has to answer one question: *does a user
 ## Execution flow of `npx projectops`
 
 ```
-bin/projectops.js
+src/bin/projectops.js
   └─ src/index.js            parse args, resolve language, route to a mode
        ├─ core/assets.js     acquire the template (git clone, or a local path in tests)
        ├─ core/detect*.js    detect project types, version, default branch
@@ -35,7 +35,7 @@ bin/projectops.js
 
 | Path | What it is | Ships to user projects |
 |---|---|---|
-| `src/`, `bin/`, `test/` | The npx wizard and its tests | No |
+| `src/`, `test/` | The npx wizard and its tests (entry point `src/bin/projectops.js`; the repo keeps no top-level `bin/`, because the Claude app and Cowork refuse a plugin that has one) | No |
 | `.github/workflows/` | Workflows. `PROJECT-COMMON-*` are the shared set; `PROJECT-TEMPLATE-*` run only here | Common only |
 | `.github/workflows/project-types/<type>/` | Per-type workflows (`flutter`, `spring`, `react`, `node`, `python`, `common`) | By selection |
 | `.github/scripts/` | Python/shell helpers the workflows call (`version_manager`, `changelog_manager`, `issue_helper`, ...) | Yes |
@@ -86,7 +86,7 @@ file and the build commands. Example: adding `go`.
    script logic in `.github/scripts/` added to `copyScripts` (`src/core/copy/simple.js`), branch-name guide lines in
    `issue_helper.py` (`GUIDE_LINES`), CI minutes rewrites (`src/core/ci-minutes-sub.js`), a docs page in both languages.
 6. **Verify:** `npm test` (registry check and generated blocks), then install into a sample repo from the working tree
-   (copy the tree into `.template_download_temp/` of the sample, then `node <repo>/bin/projectops.js --mode full --force`),
+   (copy the tree into `.template_download_temp/` of the sample, then `node <repo>/src/bin/projectops.js --mode full --force`),
    with and without `--type`, also as a monorepo subfolder. Do not commit new tests.
 
 ## How to add a CLI flag
@@ -145,8 +145,9 @@ runtime touches only this list.
 | 1 | `runtimes/<name>.py` | One adapter that fills the contract in `runtimes/base.py`: detection (`detect`, `is_caller`), the calls the lead makes (`spawn_call`, `send_call`, `status_call`, `stop_call`, optional `handoff_call` and `open_workers` for open sessions), how a worker gets its id (`is_agent_id_assigned_by_dispatch`, `is_agent_id_runtime_ref`, `caller_agent_id_env`) and `is_spawn_call` for the hook. The CLI returns calls and never makes them; a read-only lookup with a timeout is the only command an adapter may run | — |
 | 2 | `runtimes/__init__.py` | One entry in `_REGISTERED`. The order is the preference when nothing is configured | — |
 | 3 | The same adapter | Settings go in `default_settings` and setup answers in `setting_answers` (`runtimes.<name>.<key>`); they reach the defaults and the setup parser on their own | — |
-| 4 | `plugins/projectops-extras/hooks/hooks.json` | Only if the runtime opens sessions through a new MCP tool: add the tool to the `orchestra_hook.py` matcher (Bash commands are already seen) | — |
-| 5 | `SKILL.md`, `references/config.md`, `docs/en/skills.md`, `docs/SKILLS.md` | A row in the SKILL.md runtime table, its settings, and the "Where a task runs" row of both skill guides | — |
+| 4 | The same adapter | Only if it can start workers on another computer: `can_reach_machines = True`, the optional machine arguments of the four calls, and the machine members of the contract (`machines`, `connect_steps`, `link_ref`, `register_machine`, `forget_call`, `discovery_calls`). Registering a computer is the one change an adapter makes itself, because a returned call would show the pairing link | — |
+| 5 | `plugins/projectops-extras/hooks/hooks.json` | Only if the runtime opens sessions through a new MCP tool: add the tool to the `orchestra_hook.py` matcher (Bash commands are already seen) | — |
+| 6 | `SKILL.md`, `references/config.md`, `docs/en/skills.md`, `docs/SKILLS.md` | A row in the SKILL.md runtime table, its settings, and the "Where a task runs" row of both skill guides | — |
 
 A runtime name, environment variable or tool name written outside `runtimes/` fails CI through
 `docs/architecture/rules/no-runtime-name-outside-runtimes.rule`. Verify with a real run: `init`, `add`, `dispatch`, make the

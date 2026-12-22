@@ -1,7 +1,461 @@
 # Changelog
 
-**Current version:** 4.138.0  
-**Last updated:** 2026-12-13T15:27:31Z  
+**Current version:** 4.165.0  
+**Last updated:** 2026-12-22T03:42:55Z  
+
+---
+
+## [4.165.0] - 2026-12-22
+
+**PR:** #1723  
+
+**--**
+
+---
+
+## [4.164.1] - 2026-12-22
+
+**PR:** #1720  
+
+**Bug fixes**
+- Installing several server types in one repository now gives each its own service name, so they no longer replace each other's containers
+- Confirming the sample domain during setup no longer writes it into your files
+
+---
+
+## [4.164.0] - 2026-12-22
+
+**PR:** #1716  
+
+**New features**
+- `/assign` bot: a claimed pull request that waits on its author (changes requested, failing checks or still a draft) with no author activity for 14 days gets a `stale` label and a comment, and is closed 7 days later with the issue released. A pull request waiting on review never goes stale. An author comment or push removes `stale`.
+- `/assign` bot: a pull request from someone who did not claim the linked issue gets the issue when it is free; otherwise it gets a `needs issue assignment` label and a comment, and the issue once it is released. The bot never closes a pull request only for a missing claim.
+- `/assign` bot: a claimed pull request closed without merge releases the issue at the next daily pass.
+- New optional settings `issue_assignment_pr_idle_days` (14) and `issue_assignment_pr_close_days` (7).
+
+**Bug fixes**
+- `/assign` bot: a claim whose pull request is already merged into the development branch is no longer released on day 7 or counted against the limit.
+
+---
+
+## [4.163.1] - 2026-12-22
+
+**PR:** #1714  
+
+**Docs site: the generated options table escapes `<`, so the docs build passes again.**
+
+---
+
+## [4.163.0] - 2026-12-22
+
+**PR:** #1713  
+
+**New features**
+- `/assign` bot: per-person claim limits (1 open claim without a linked PR for a newcomer, 2 after a first merged PR; owner, members and collaborators exempt), with a reply that lists the person's current claims.
+- `/assign` bot: issues with a blocking label (`needs triage`, `status: on hold`, `status: feedback`) cannot be claimed, and `pinned` issues are never reminded or released.
+- `/assign` bot: the welcome comment gives the exact release date (UTC), a reminder comes on day 5, and after two releases on the same issue the same person can no longer claim it again by themselves.
+- New optional settings `issue_assignment_claim_days`, `issue_assignment_reminder_days`, `issue_assignment_newcomer_limit`, `issue_assignment_contributor_limit`, `issue_assignment_pin_label` and `issue_assignment_blocking_labels`.
+
+---
+
+## [4.162.0] - 2026-12-22
+
+**PR:** #1711  
+
+**New features**
+- pro-code-consult reads your personal comment rules (`orchestra style` rules whose id starts with `comment-`) ahead of the repo's comment style, and `diff` flags a new comment that only restates the line below it. A correction can be saved once as a rule.
+- pro-orchestra: the lead enforces worker model limits and carries run rules, decisions and recovery steps across dispatch.
+
+**Bug fixes**
+- pro-orchestra: `send` no longer fails for Claude Code leads when no finish notification comes back.
+- pro-orchestra: machine checks ask the runtime whether it finds a machine's start, instead of naming Paseo, so the architecture rule passes again.
+
+---
+
+## [4.161.0] - 2026-12-22
+
+**PR:** #1705  
+
+**New features**
+- pro-github `update-repo` can now change a repository's About text: `--description`, `--homepage` and `--topics`. It shows a before/after dry run first and changes nothing without `--confirm`. An empty value clears a field.
+
+---
+
+## [4.160.0] - 2026-12-21
+
+**PR:** #1699  
+
+**New features**
+- Deploy questions are asked per project type
+- Web deploy port is now asked in setup
+
+---
+
+## [4.159.0] - 2026-12-21
+
+**PR:** #1697  
+
+**New features**
+- New installs now release from the default branch into a deploy branch, with no `develop` unless the default branch itself deploys
+- New `--release-branch` and `--development-branch` options, with the old option names still working and showing a deprecation notice
+- The doctor command now reports which release layout a repo uses
+
+**Bug fixes**
+- The `GITHUB_PAT` environment variable is now actually read by the GitHub skill, as the docs already said
+- On macOS, the installer now follows the system language instead of always showing English when the terminal sets no locale
+
+**Improvements**
+- Version bumps on the default branch now trigger follow-up steps and flow back to the development branch
+- README updates now land on the default branch, and issues are closed when the deploy branch releases
+
+---
+
+## [4.158.1] - 2026-12-20
+
+**PR:** #1689  
+
+**Improvements**
+- Removed the little-used project overview skill; issue status and missing evidence stay covered by the GitHub skill
+
+---
+
+## [4.158.0] - 2026-12-20
+
+**PR:** #1686  
+
+**New features**
+- Skill meter: one command shows each skill's size, shouted lines, forced self-checks and unreachable references, with adjustable thresholds
+
+**Improvements**
+- Thirteen of the largest skills are lighter to load; rare details moved to their reference files
+- Skill docs speak plainly: shouted words and warning icons removed, real safety gates kept with their reason
+- Skill creator now guides toward lean skills: judgment left to the model, no forced self-check loops
+- Code and open-source consulting start from the intent and prefer removing work over adding it
+- Usage guard adds less delay to every tool call
+
+**Documentation**
+- New lean-harness guide for writing and reviewing skills
+
+---
+
+## [4.149.3] - 2026-12-17
+
+**PR:** #1629  
+
+**Documentation**
+- Codex: how plugins update, and the one hook approval for the advanced features
+
+---
+
+## [4.149.2] - 2026-12-17
+
+**PR:** #1627  
+
+**Bug Fixes**
+- pro-orchestra --brief output keeps the names in lists
+
+---
+
+## [4.149.1] - 2026-12-17
+
+**PR:** #1624  
+
+**Bug Fixes**
+- Korean --help is fully Korean, thanks @iannini25
+
+**Improvements**
+- pro-linkedin moved out of projectops-extras to its own package: https://github.com/Cassiiopeia/pro-linkedin
+
+---
+
+## [4.149.0] - 2026-12-17
+
+**PR:** #1619  
+
+**New Features**
+- pro-orchestra metrics shows how many turns the lead took while each flow step ran
+
+---
+
+## [4.148.1] - 2026-12-17
+
+**PR:** #1617  
+
+**Bug Fixes**
+- pro-usage-guard no longer stops a signed-in Claude profile that was not used for a few hours
+- pro-usage-guard says an Antigravity account needs verifying instead of a parse error
+
+---
+
+## [4.148.0] - 2026-12-17
+
+**PR:** #1612  
+
+**New Features**
+- pro-orchestra flows add release, test build, E2E and proof steps that nobody has to wait for
+- pro-orchestra can hand a task to a session that already knows it
+
+**Bug Fixes**
+- Agents on another computer are no longer refused because of this computer's usage limit
+
+**Improvements**
+- Starting a worker no longer writes its order twice
+- pro-orchestra and pro-brain load far less text
+- pro-skill-creator also judges a skill by its token cost
+
+---
+
+## [4.147.0] - 2026-12-17
+
+**PR:** #1598  
+
+**New Features**
+- pro-launch drives a physical iPhone: install, launch, logs, screenshots and files for your own QA builds (macOS)
+- A borrowed iPhone serves one session at a time, and apps already on it are never overwritten
+
+**Improvements**
+- pro-changelog-deploy loads less text; rare cases moved to references
+
+---
+
+## [4.146.0] - 2026-12-17
+
+**PR:** #1597  
+
+**Features**
+- Clean up the launch folder: browser caches and old captures are listed, sign-ins are never touched
+- Clean up old orchestration runs from a list you approve
+- Disk cleanup now uses the same launch folder rules
+
+---
+
+## [4.145.2] - 2026-12-17
+
+**PR:** #1596  
+
+**Bug fixes**
+- The orchestra lead warning shows the real agent id and command
+- The worker route reason no longer names a sub-agent when a separate session starts
+- A failed app recording no longer suggests a desktop permission fix
+- Setup no longer fails on a checkout that holds a tool socket file
+
+---
+
+## [4.145.1] - 2026-12-17
+
+**PR:** #1594  
+
+**Bug fixes**
+- A run can be limited to chosen accounts, and no step moves to another one
+- The ledger records the account a worker really runs on
+- A worker message to the lead no longer wakes the worker again and again
+- Split parts, design-first notes and time limit notices behave as expected
+
+---
+
+## [4.145.0] - 2026-12-17
+
+**PR:** #1592  
+
+**New features**
+- A lead can send work back with numbered points that the worker answers one by one
+- Design-first tasks wait for approval before code changes
+- Time limits per task, with a choice to extend or split it
+- Accepting work checks that reported files exist and pictures differ
+
+---
+
+## [4.144.2] - 2026-12-17
+
+**PR:** #1590  
+
+**Bug fixes**
+- Taking over no longer wakes a lead that is not running
+- A stop check shows the ended helpers of a stopped worker as stopped
+
+---
+
+## [4.144.1] - 2026-12-17
+
+**PR:** #1587  
+
+**Bug fixes**
+- A worker can record the folder it works in
+
+---
+
+## [4.144.0] - 2026-12-17
+
+**PR:** #1585  
+
+**New features**
+- A task linked to an issue is accepted only when the issue holds its proof
+
+**Bug fixes**
+- An issue is no longer called proven while its done-when lines are unchecked
+
+---
+
+## [4.143.0] - 2026-12-17
+
+**PR:** #1583  
+
+**Bug fixes**
+- One usage watcher per computer profile; it ends on its own
+- No message is sent to a lead whose usage window is full
+- Run summaries count tasks nobody has started yet
+
+---
+
+## [4.142.0] - 2026-12-16
+
+**PR:** #1579  
+
+**New features**
+- Orchestra: one setting says which account and model do each kind of work
+- Orchestra: work style rules and gates go into every worker brief
+- Orchestra: run a lead per project side by side, with locks for shared things
+- Orchestra: any session can take over as lead, across Paseo, Orca and accounts
+- Orchestra: stop and resume a whole worker tree
+- Orchestra: the lead never waits in the foreground
+- Orchestra: runs are watched for usage limits and a successor can start
+- Issues say what proves them and close when that proof is there
+- Web commands can use Ego Lite
+
+**Bug fixes**
+- Updates keep issue templates and labels you changed
+- Running or dead browser profiles are judged correctly before a folder move
+- Bug reports keep masking address queries and page text
+
+**Improvements**
+- Skills load less text
+
+---
+
+## [4.141.3] - 2026-12-16
+
+**PR:** #1535  
+
+**Bug fixes**
+- The DOM click refuses disabled buttons instead of reporting success
+- A timed-out web page names active route rules or a service worker
+
+---
+
+## [4.141.2] - 2026-12-16
+
+**PR:** #1526  
+
+**Bug fixes**
+- Disk cleanup no longer treats its own command as a process using a worktree
+- Removing one publish target keeps the other stored targets
+- Codex installs made before the rename repair themselves
+- App recording says when another process already holds the simulator
+- Web click failures say why and offer the DOM click
+- Web open failures tell a stuck browser from an unreachable site
+- Bug reports and orchestration find omp and pi sessions
+
+---
+
+## [4.141.1] - 2026-12-15
+
+**PR:** #1508  
+
+**New features**
+- `pro-pm` answers "what is open and what next" in the repo you are in, lists open issues that have not started, and says how to choose the next step
+
+**Bug fixes**
+- `pro-launch`: closing the browser no longer deletes the state file when its process id is unreadable
+- `pro-launch`: failed route overrides, the stealth script, ffmpeg poster/gif and console reads now report why
+
+**Improvements**
+- The interactive installer is split into smaller steps with the same behavior
+- Every silent error handler in `pro-launch` states why it is safe
+
+---
+
+## [4.141.0] - 2026-12-15
+
+**PR:** #1500  
+
+**New features**
+- New `pro-pm` skill: see running work, what waits for a person, what is done and what lacks evidence across several repos
+- Principle document for issue-driven work: every task has an issue and the evidence lives there
+- Option to bump a version on a direct push without creating a tag that has no release
+
+**Bug fixes**
+- Code consulting counts files copied by sync scripts once instead of several times
+
+**Improvements**
+- The installer's interactive and finish screens are split into smaller steps with the same behavior
+
+---
+
+## [4.140.1] - 2026-12-15
+
+**PR:** #1485  
+
+**Bug fixes**
+- Argument errors now respect `--lang` and `PROJECTOPS_LANG`
+- The `--deploy-trigger-branch` error names the right flag, and three more argument errors use the message catalog
+- `--help` no longer splits the `--language` entry and now lists `--no-nexus` and `--no-npm-publish`
+
+**Documentation**
+- The docs indexes link Getting started, CLI, Harness patterns and React Native Expo CI/CD
+
+**Other**
+- This repository's issue helper comment now follows the language of the issue
+
+---
+
+## [4.140.0] - 2026-12-15
+
+**PR:** #1475  
+
+**New features**
+- Add projectops as a plugin in the Claude app and Cowork.
+- Offer /assign issue claiming to any repository (opt-in).
+- Choose the language of the issue helper comment.
+
+**Documentation**
+- New roadmap with good first issues for first contributors.
+- How to add the projectops marketplace in the Claude app.
+
+---
+
+## [4.139.1] - 2026-12-14
+
+**PR:** #1460  
+
+**Bug fixes**
+- Run Codex hooks on Windows without sh.
+- Read Korean prompts correctly in hooks.
+- Verify Codex plugin installs and updates.
+
+**Documentation**
+- Show both Codex plugin install commands.
+
+---
+
+## [4.139.0] - 2026-12-13
+
+**PR:** #1449  
+
+**New features**
+- pro-orchestra can start workers on other computers (Paseo): connect, list, check and remove a machine, run one check on every platform and compare the results
+- Remote workers follow the workers.permissions setting and carry the same safety rules as local ones
+
+**Bug fixes**
+- Agents blocked by an OS dialog, permission prompt or app setting now try pro-desktop-control first, say what failed, and only then ask
+- desktop find and tree no longer reuse ref numbers, so an old ref answers ref_stale instead of hitting another element
+- macOS: the app menu bar (File, View, Window...) is now read by desktop find and tree
+
+**Improvements**
+- CI architecture check now names the file and line of each failing rule and how to fix it
+- Docs site: Vite raised to 6.4.6 (Dependabot alert)
+
+**Documentation**
+- CONTRIBUTING setup uses a virtual environment (pip is blocked on macOS Homebrew Python); PR checklist no longer asks for new tests; new feature request form
 
 ---
 

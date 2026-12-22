@@ -8,6 +8,13 @@
 # For normal releases (develop->main PR), RELEASE-CHANGELOG bumps before merging,
 # and that merge push includes a version.yml change, so the guard skips this workflow.
 #
+# [follow-ups] The bump commit is pushed with GITHUB_TOKEN, which starts no workflow. So after the bump this
+# workflow wakes the follow-ups of this branch itself (README version, release, publish, deploy, issue closing)
+# through dispatch_downstream.py, and they read the new version in the same run. Workflows that already
+# follow this one through workflow_run are left to that trigger.
+# [flow back] When this branch is not the repository default branch (a separate deploy branch), the bump is
+# also brought to the default branch, so the next release PR neither conflicts on version.yml nor goes backwards.
+#
 # [semver] With options.semver_auto on (a missing key counts as on), regardless of a development branch,
 # major/minor/patch is decided from commit subjects in the push range — same rule as the release PR path (RELEASE-CHANGELOG) (#805, #815).
 # Always patch only when semver_auto: false is set explicitly.
@@ -42,6 +49,8 @@ on:
 
 permissions:
   contents: write
+  actions: write         # wake the follow-up workflows (workflow_dispatch)
+  pull-requests: write   # flow-back PR when the bump cannot be pushed to the default branch
 
 # The commit step stages the whole working tree: keep Python from writing __pycache__/*.pyc there (#1288)
 env:
@@ -74,7 +83,12 @@ jobs:
           # version.yml also holds settings (options.*, metadata.template.*), so pushes changing only settings
           # and projectops update PRs were mistaken for releases and lost their version/tag.
           RELEASE_MERGE=false
-          if git diff --name-only $RANGE 2>/dev/null | grep -qx "version.yml"; then
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            # Branch creation (e.g. the deploy branch made from the default branch): no new code landed, the
+            # version already on these commits is the one to release, so it is not bumped again
+            echo "ℹ️ Branch created from existing commits, keeping version $(grep -m1 -E '^version:' version.yml 2>/dev/null || true)"
+            RELEASE_MERGE=true
+          elif git diff --name-only $RANGE 2>/dev/null | grep -qx "version.yml"; then
             BASE="${RANGE%%..*}"
             OLD_V=$(git show "$BASE:version.yml" 2>/dev/null | grep -m1 -E '^version:' || true)
             NEW_V=$(grep -m1 -E '^version:' version.yml 2>/dev/null || true)
@@ -88,10 +102,10 @@ jobs:
           echo "range=$RANGE" >> $GITHUB_OUTPUT
           if [ "$RELEASE_MERGE" = "true" ]; then
             echo "is_release_merge=true" >> $GITHUB_OUTPUT
-            echo "✅ Release merge detected (version value changed), skipping the bump"
+            echo "✅ Release merge (version value changed) or new branch, skipping the bump"
           else
             echo "is_release_merge=false" >> $GITHUB_OUTPUT
-            echo "⚠️ Direct push to main detected, running the safety-net bump"
+            echo "⚠️ Direct push to ${GITHUB_REF_NAME} detected, running the safety-net bump"
           fi
 
       - name: Make version scripts executable
@@ -168,6 +182,7 @@ jobs:
           fi
 
       - name: Check and commit changes
+        id: commit
         if: steps.release_guard.outputs.is_release_merge != 'true'
         run: |
           echo "📝 Configuring Git and checking changes..."
@@ -201,6 +216,7 @@ jobs:
 
                 if git push; then
                   PUSH_SUCCESS=true
+                  echo "pushed=true" >> "$GITHUB_OUTPUT"
                   echo "✅ Version update committed"
                   break
                 else
@@ -228,6 +244,7 @@ jobs:
           fi
 
       - name: Create Git tag
+        id: git_tag
         if: steps.release_guard.outputs.is_release_merge != 'true'
         run: |
           NEW_VERSION="${{ steps.version.outputs.new_version }}"
@@ -240,6 +257,15 @@ jobs:
           if ! printf '%s' "$NEW_VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+'; then
             echo "::error::Release version is not semver: '$NEW_VERSION'"
             exit 1
+          fi
+
+          # options.safety_net_tag: false = bump and commit the version but push no tag (missing key = true).
+          # A tag pushed with GITHUB_TOKEN starts no workflow, so a repo whose release assets are built after the release PR gets a tag with no assets.
+          SAFETY_NET_TAG=$(python3 .github/scripts/version_manager.py get-option safety_net_tag true 2>/dev/null || echo "true")
+          if [ "$SAFETY_NET_TAG" = "false" ]; then
+            echo "ℹ️ safety_net_tag is false, version bumped without a Git tag"
+            echo "tag_summary=none (safety_net_tag: false)" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
           TAG_NAME="v$NEW_VERSION"
@@ -264,6 +290,59 @@ jobs:
             echo "::error::Tag $TAG_NAME is not on the remote, the release is missing."
             exit 1
           fi
+          echo "tag_summary=$TAG_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Wake the follow-up workflows
+        # Same run, new version: README version, release, publish, deploy and issue closing of this branch
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+        run: |
+          python3 .github/scripts/dispatch_downstream.py dispatch \
+            --repo "${{ github.repository }}" \
+            --branch "$RELEASE_BRANCH" \
+            --skip-woken-by "PROJECT-VERSION-CONTROL"
+
+      - name: Bring the bump back to the default branch
+        # Only when this branch is a separate deploy branch. A cherry-pick that does not apply, or a push the
+        # branch rules refuse, becomes a PR into the default branch instead. Nothing is force-pushed.
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+          REPO_DEFAULT: ${{ github.event.repository.default_branch }}
+          NEW_VERSION: ${{ steps.version.outputs.new_version }}
+        run: |
+          if [ -z "$REPO_DEFAULT" ]; then
+            REPO_DEFAULT=$(gh api "repos/${{ github.repository }}" --jq .default_branch 2>/dev/null || true)
+          fi
+          if [ -z "$REPO_DEFAULT" ] || [ "$REPO_DEFAULT" = "$RELEASE_BRANCH" ]; then
+            echo "ℹ️ The bump is on the default branch itself, nothing to bring back"
+            exit 0
+          fi
+          BUMP_SHA=$(git rev-parse HEAD)
+          git fetch origin "$REPO_DEFAULT"
+          git checkout -B version-flowback "origin/$REPO_DEFAULT"
+          HEAD_REF="$RELEASE_BRANCH"
+          if git cherry-pick -x "$BUMP_SHA"; then
+            if git push origin "HEAD:$REPO_DEFAULT"; then
+              echo "✅ v$NEW_VERSION brought back to $REPO_DEFAULT"
+              exit 0
+            fi
+            if git push origin "HEAD:refs/heads/version-flowback/v$NEW_VERSION"; then
+              HEAD_REF="version-flowback/v$NEW_VERSION"
+            fi
+          else
+            git cherry-pick --abort 2>/dev/null || true
+          fi
+          TITLE="Bring v$NEW_VERSION back to $REPO_DEFAULT"
+          BODY="The version went up on $RELEASE_BRANCH outside a release PR. Merge this so $REPO_DEFAULT has the same version before the next release PR."
+          if gh pr create --repo "${{ github.repository }}" --base "$REPO_DEFAULT" --head "$HEAD_REF" --title "$TITLE" --body "$BODY"; then
+            echo "ℹ️ Opened a PR to bring v$NEW_VERSION back to $REPO_DEFAULT"
+          else
+            echo "::warning::Could not bring v$NEW_VERSION back to $REPO_DEFAULT. Merge $RELEASE_BRANCH into $REPO_DEFAULT before the next release."
+          fi
 
       - name: Version update summary
         if: always()
@@ -275,7 +354,7 @@ jobs:
           echo "  📦 Project type: ${{ steps.project_info.outputs.project_type }}"
           echo "  📌 Previous version: ${{ steps.current_version.outputs.current_version }}"
           echo "  🆙 New version: ${{ steps.version.outputs.new_version }}"
-          echo "  🔖 Git tag: v${{ steps.version.outputs.new_version }}"
+          echo "  🔖 Git tag: ${{ steps.git_tag.outputs.tag_summary || 'not created' }}"
           echo "  📝 Commit: ${{ github.sha }}"
           echo "  🌿 Branch: $GITHUB_REF_NAME"
           echo "  🕐 Time: $(date '+%Y-%m-%d %H:%M:%S UTC')"

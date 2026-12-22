@@ -30,6 +30,7 @@
     "weekend": "주말"
   },
   "status": {
+    "renews_on_start": "로그인됨, 아직 못 읽음",
     "ok": "정상",
     "stale_token": "로그인 만료",
     "missing_scope": "로그인 권한 부족",
@@ -41,6 +42,8 @@
     "network": "네트워크 오류"
   },
   "hints": {
+    "renews_on_start": "로그인되어 있습니다. {tool}을(를) 다음에 시작하면 사용량을 읽을 수 있습니다: {command}",
+    "verify_account": "이 계정은 사용량을 읽을 수 없습니다. {tool}이(가) 계정 확인을 요구합니다. {command}를 한 번 실행해 안내를 따르세요.",
     "sign_in": "이 프로필로 {tool}에 로그인해 주세요: {command}",
     "open_tool": "이 프로필로 {tool}를 한 번 열어 로그인을 갱신해 주세요: {command}",
     "sign_in_again": "이 프로필로 {tool}에 다시 로그인해 주세요(/login): {command}",
@@ -59,6 +62,8 @@
     "span": "{from}~{to}",
     "pace_text": "{days} {span} {window} 페이스 +{margin}%p",
     "reset_day_suffix": "(초기화 당일 제외)",
+    "until_suffix": "({date}까지)",
+    "expired_suffix": "({date} 만료)",
     "none": "규칙 없음 (실제 한도 100%만 막음)"
   },
   "model_rule": {
@@ -68,6 +73,7 @@
     "none": "모델 규칙 없음"
   },
   "check": {
+    "renews_on_start": "{profile}: go. 로그인되어 있고, 사용량은 다음 시작 뒤에 읽힙니다.",
     "go": "{profile}: 진행 가능. {headroom}",
     "headroom": "가장 적게 남은 여유 {room}% ({window}).",
     "stop_rule": "{profile}: {rule} 규칙에 걸림 (지금 {used}%).",

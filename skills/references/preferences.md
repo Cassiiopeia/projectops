@@ -60,6 +60,9 @@ the snippet then prints the "not found" line and the skill runs with defaults.
 ## How to apply them
 
 - `language`, `tone`, `rules` shape the sentences you write. They never change what the skill does.
+- Rules for comments written into code are not stored here: they are `orchestra style` rules whose id starts with
+  `comment-` (`style add --id comment-...`, `--projects owner/repo` for one repo). pro-code-consult reads them with
+  `comment-rules`, ahead of the surrounding file and the repo's comment style.
 - `examples` are a style reference. Match their voice and length, do not paste them.
 - If a repo-level team rule exists (for example a `commit_template` in `version.yml`), the team format wins; your tone still applies inside it.
 - If `ignored` is not empty, tell the user in one line which keys were ignored.

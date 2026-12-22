@@ -30,6 +30,7 @@
     "weekend": "weekends"
   },
   "status": {
+    "renews_on_start": "signed in, not read yet",
     "ok": "ok",
     "stale_token": "login expired",
     "missing_scope": "login lacks scope",
@@ -41,6 +42,8 @@
     "network": "network error"
   },
   "hints": {
+    "renews_on_start": "Signed in; usage can be read after the next start of {tool}: {command}",
+    "verify_account": "Usage is not supported for this account: {tool} asks to verify it. Run {command} once and follow it.",
     "sign_in": "Sign in to {tool} on this profile: {command}",
     "open_tool": "Open {tool} once on this profile so it refreshes its login: {command}",
     "sign_in_again": "Sign in to {tool} again on this profile (/login): {command}",
@@ -59,6 +62,8 @@
     "span": "{from}-{to}",
     "pace_text": "{days} {span} {window} pace +{margin} pts",
     "reset_day_suffix": "(not on the reset day)",
+    "until_suffix": "(until {date})",
+    "expired_suffix": "(expired {date})",
     "none": "no rules (only the real 100% limit stops a profile)"
   },
   "model_rule": {
@@ -68,6 +73,7 @@
     "none": "no model rules"
   },
   "check": {
+    "renews_on_start": "{profile}: go. Signed in; usage can be read after the next start.",
     "go": "{profile}: go. {headroom}",
     "headroom": "Smallest room left: {room}% ({window}).",
     "stop_rule": "{profile}: stopped by the rule {rule} (now {used}%).",

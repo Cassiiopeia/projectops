@@ -21,7 +21,7 @@ from pro_launch.runtime.output import attach_known_fix, emit_shaped
 
 # Order shown in help. Commands not listed here follow by name (registration itself is independent of this table)
 HELP_ORDER = ("doctor", "detect", "devices", "device", "app", "web", "render", "http", "access", "db",
-              "logs", "cred", "local", "ssh", "shrink", "mask", "redact", "recall", "learn", "tidy", "forget", "session-check",
+              "logs", "cred", "local", "ssh", "shrink", "mask", "redact", "recall", "learn", "tidy", "forget", "session-check", "clean",
               "kb", "journal", "harness", "get-output-path")
 
 

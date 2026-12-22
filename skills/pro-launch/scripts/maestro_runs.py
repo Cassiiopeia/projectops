@@ -172,7 +172,7 @@ def _read_lock(path: Path) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # unreadable or invalid summary file: use the fallback below
         pass
     with contextlib.suppress(OSError):
         if time.time() - path.stat().st_mtime < LOCK_FRESH_EMPTY_SECONDS:
@@ -236,7 +236,7 @@ def folder_started_at(folder: Path) -> float | None:
     """Folder name (local time) > epoch seconds. Folder mtime if the name format differs (stat only, contents not read)."""
     try:
         return dt.datetime.strptime(folder.name, FOLDER_NAME_FORMAT).timestamp()
-    except ValueError:
+    except ValueError:  # folder name is not a timestamp: fall back to the folder mtime below
         pass
     try:
         return folder.stat().st_mtime

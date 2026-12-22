@@ -36,6 +36,8 @@ SIGNED_OUT_PHRASES = ("not logged into antigravity", "not logged in", "not signe
                       "unauthenticated", "run agy login", "please sign in", "please log in",
                       "sign in to antigravity", "no credentials", "authentication required")
 INTERACTIVE_SIGN_IN = "Authentication required. Please visit the URL"
+# agy prints the account check with a one-time sign-in link: the wording is matched, the output is never kept
+NOT_ELIGIBLE_PHRASE = "not eligible for antigravity"
 AGY_ERROR_PREFIX = "AGY_ERROR:"
 
 
@@ -139,6 +141,9 @@ def _classify_error(ref, alias, output: str, code) -> shape.UsageSnapshot:
             return shape.failed(ref, alias, shape.STATUS_RATE_LIMITED, "rate_limited", detail="HTTP 429")
         if isinstance(number, int) and 500 <= number < 600:
             return shape.failed(ref, alias, shape.STATUS_SERVER, "retry_later", detail=f"HTTP {number}")
+    if NOT_ELIGIBLE_PHRASE in output.lower():
+        return shape.failed(ref, alias, shape.STATUS_UNSUPPORTED, "verify_account", detail="account not eligible",
+                            tool=LABEL, command=COMMAND)
     if any(phrase in output.lower() for phrase in SIGNED_OUT_PHRASES):
         return shape.failed(ref, alias, shape.STATUS_NO_CREDENTIAL, "sign_in", tool=LABEL, command=COMMAND)
     exit_detail = f" (exit {code})" if code not in (0, None) else ""

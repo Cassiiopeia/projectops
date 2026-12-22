@@ -343,10 +343,11 @@
 - Symptom: You typed an English ID with app type, but the field contains Korean jamo
 - Cause: adb input text sends key events, so the Gboard Korean layout composes them. The result differs even for ASCII values
 - Fix:
-  1. launch_cli.py app type --ime ascii --text <value> (switches to the Maestro IME while typing, then restores)
-  2. Manual: adb shell ime set dev.mobile.maestro/.input.MaestroInputMethodService, type, then restore the original IME
-  3. The IME is a device-wide setting. If another session uses the device, ask first
-- Refs: #926 · verified 2026-10-18
+  1. If ime.ascii_input_method names an installed IME: launch_cli.py app type --ime ascii --text-env <VAR> (switches to it while typing, then restores)
+  2. If it is null (no Maestro IME or ADBKeyboard): tap the on-screen keyboard keys one by one with app tap --at <x>,<y> (ratios from app shot)
+  3. Manual: adb shell ime set dev.mobile.maestro/.input.MaestroInputMethodService, type, then restore the original IME
+  4. The IME is a device-wide setting. If another session uses the device, ask first
+- Refs: #926, #1659 · verified 2026-10-18
 - See also: `android-non-ascii-text`
 
 ### `android-maestro-driver-start-timeout` — maestro_driver_timeout — Maestro Android driver did not start in time

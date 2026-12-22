@@ -1,6 +1,6 @@
 {
   "name": "projectops",
-  "version": "4.137.1",
+  "version": "4.164.1",
   "description": "One npx install for GitHub release automation: semantic versioning, changelogs, release PRs, CI/CD workflows and AI agent skills",
   "keywords": [
     "github-actions",
@@ -41,13 +41,12 @@
     "test": "node --test"
   },
   "bin": {
-    "projectops": "bin/projectops.js"
+    "projectops": "src/bin/projectops.js"
   },
   "engines": {
     "node": ">=20.12"
   },
   "files": [
-    "bin/",
     "src/"
   ],
   "pi": {

@@ -78,7 +78,7 @@ npx projectops --deploy docker-ssh --publish nexus,npm
 
 | Choice | Workflows included | Source location |
 |------|-------------------|----------|
-| `--deploy docker-ssh` | The server deployment set of each type (Spring: SIMPLE/NONSTOP-TRAEFIK/NONSTOP-NGINX/PR-PREVIEW, Python: SIMPLE-CICD/PR-PREVIEW) | `project-types/<type>/server-deploy/` |
+| `--deploy docker-ssh` | The server deployment set of each type (Spring: SIMPLE/NONSTOP-TRAEFIK/NONSTOP-NGINX/PR-PREVIEW, Python: SIMPLE-CICD/PR-PREVIEW, React: CICD) | `project-types/<type>/server-deploy/` |
 | `--deploy vercel` | `PROJECT-COMMON-VERCEL-DEPLOY` (needs the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID secrets) | `project-types/common/deploy/vercel/` |
 | `--deploy none` | Server deployment workflows are left out | - |
 | `--publish nexus` | `PROJECT-SPRING-NEXUS-CI` / `-NEXUS-PUBLISH` | `project-types/spring/publish/nexus/` |
@@ -138,12 +138,12 @@ When you integrate or update in `full`/`workflows` mode, the wizard **automatica
 
 ### What is detected (v4.3.x snapshot)
 
-The single source for the full list is `src/core/migrations/registry.js` (55 entries in total). Summary:
+The single source for the full list is `src/core/migrations/registry.js` (56 entries in total). Summary:
 
 | Category | Count | Contents |
 |------|-----|------|
 | **workflow / safe** | 18 | First-generation renames (`PROJECT-VERSION-CONTROL`, etc.), old release workflow names (`PROJECT-AUTO-CHANGELOG-CONTROL`, `PROJECT-COMMON-AUTO-CHANGELOG-CONTROL` → `PROJECT-COMMON-RELEASE-CHANGELOG`), rebranding renames (`PROJECT-FLUTTER-SUH-LAB-APP-BUILD-TRIGGER` → `PROJECT-FLUTTER-PROJECTOPS-APP-BUILD-TRIGGER`), removal of the next type (`PROJECT-NEXT-CI`/`-CICD` → `PROJECT-REACT-*`), CI with the old extension (.yml), and more |
-| **workflow / confirm** | 22 | Seven SYNOLOGY-generation deployments, first-generation Spring/Python/Android/iOS deployments, the AUTO-FILE-UPLOAD family, the old Nexus publish family, and more. All of them "may be a live deployment", so they are only reported |
+| **workflow / confirm** | 23 | Seven SYNOLOGY-generation deployments, first-generation Spring/Python/Android/iOS deployments, the AUTO-FILE-UPLOAD family, the old Nexus publish family, and more. All of them "may be a live deployment", so they are only reported |
 | **util-file / safe** | 12 | Retired files inside `.github/util/` modules (for example, the Flutter wizard scripts consolidated into Python). Copying util is an overlay that does not delete old files, so the registry is the only cleanup path |
 | **root-file / safe** | 2 | `SUH-DEVOPS-TEMPLATE-SETUP-GUIDE.md`, `SETUP-GUIDE.md` → `PROJECTOPS-SETUP-GUIDE.md` (leftovers of the old setup guide) |
 | **legacy-dir / ask** | 1 | `docs/suh-template/` → `docs/projectops/` (old name of the skill output folder; moved so user documents are kept) |
@@ -185,6 +185,14 @@ git diff --no-index .github/workflows/<file> .github/.projectops/incoming/<file>
 - No copy is created in `.github/workflows/` (GitHub would run any file there as a real workflow).
 - Move only the changes you need into your workflow by hand. If saving the copy fails, the wizard only leaves a warning and finishes normally.
 - The skipped files and diff line counts are also recorded in the run records (the log and the `PROJECTOPS-MIGRATION-GUIDE.md` checklist).
+
+## Issue templates and the label list you changed are kept (#1557)
+
+The same rule covers `.github/ISSUE_TEMPLATE/`, `.github/DISCUSSION_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` and `.github/config/issue-labels.yml`, in `full` and `issues` modes.
+
+- A file that differs from what the wizard installed last time, or from every version the template ever shipped, is left as it is. The new template copy goes to `.github/.projectops/incoming/` (same path without `.github/`), and the final screen lists the file with a compare command.
+- A file you never changed updates as before.
+- Contributors: after changing one of these files and releasing, run `node scripts/build_shipped_templates.mjs` so repositories without a baseline still recognise the old copy.
 
 ### Contributor guideline: renaming or deleting a workflow
 

@@ -1,5 +1,7 @@
-"""PreToolUse hook (Agent, session-opening MCP tools, Bash): pro-orchestra lineage and the worker depth rule
+"""PreToolUse hook (Agent, session-opening MCP tools, Bash): pro-orchestra lineage, the worker depth rule and the lead's
+no-waiting rule; after a Bash call: note a slow foreground call of the lead; at session start: say when a run stands still
 Silent unless the project has a current run and the calling session is bound in its roster (any failure is silent too)
+A replaced lead may neither open a session nor send to the run's agents
 Then: a call that opens an agent session (any runtime's is_spawn_call) from a worker is denied; Agent from a worker and
 background Bash are recorded as its children
 The matcher in hooks.json lists the tools: a runtime that opens sessions through a new MCP tool adds it there
@@ -7,9 +9,12 @@ Input: Claude Code and Codex call it from hooks.json; omp through hooks/pre/orch
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -25,11 +30,19 @@ CURRENT_FILE_NAME = "current.json"
 LEAD_ROLE_NAME = "lead"
 # Seconds to wait for the roster lock: the hook budget is 5 seconds, and a busy roster is skipped, not waited for
 LOCK_TIMEOUT_SECONDS = 1
+AFTER_CALL_EVENTS = ("PostToolUse", "PostToolUseFailure")
+# A call shorter than this is never worth looking the run up for
+SHORTEST_SLOW_CALL_SECONDS = 1
+SLOW_CALLS_FILE_NAME = "slow_calls.jsonl"
+# One marker per run and session: the direct-send hint is said once
+SEND_HINT_FOLDER_NAME = "send-hints"
 # Longest label of a registered child (the start of the Agent description or of the background command)
 LABEL_MAX_CHARACTERS = 120
 SKILL_SCRIPTS_FOLDER = ("skills", "pro-orchestra", "scripts")
 SKILL_PACKAGE_NAME = "orchestra"
 TOOL_COPY_FOLDER_NAME = "pro-orchestra"
+# What a stopped worker may still run: one orchestra report or fail, or one git command that only saves
+SAVE_OR_REPORT_PATTERN = re.compile(r"^[^;&|\n`$]*(?:orchestra(?:_cli\.py)?['\"]?\s+(?:report|fail)\b|git\s+(?:status|diff|add|commit)\b)[^;&|\n`$]*$")
 
 
 def main(stdin_text: str) -> int:
@@ -47,6 +60,11 @@ def build_response(payload: dict) -> dict | None:
     tool_name = payload.get("tool_name")
     tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     session_id = str(payload.get("session_id") or "").strip()
+    event = payload.get("hook_event_name")
+    if event == "SessionStart":
+        return note_stopped_run(payload)
+    if event in AFTER_CALL_EVENTS:
+        return note_slow_call(event, payload, tool_name, tool_input, session_id)
     # Cheap exits first: this runs on every Bash call (a foreground command can still open a session in a CLI runtime)
     if not isinstance(tool_name, str) or not session_id or not has_any_current_run():
         return None
@@ -54,11 +72,16 @@ def build_response(payload: dict) -> dict | None:
     if scripts is None:
         return None
     sys.path.insert(0, str(scripts))
-    from orchestra import project, runtimes  # noqa: E402 - path set above
+    from orchestra import project, runtimes, wait_guard  # noqa: E402 - path set above
 
     is_session_spawn = runtimes.is_session_spawn(tool_name, tool_input)
+    send_target = runtimes.send_target(tool_name, tool_input)
     is_background_job = tool_name == BASH_TOOL and tool_input.get("run_in_background") is True
-    if not is_session_spawn and tool_name != AGENT_TOOL and not is_background_job:
+    # Cheap text check first: only a command that could keep a lead busy needs the run looked up
+    may_keep_busy = wait_guard.may_block(tool_name, tool_input)
+    has_stop_flag = has_any_stop_flag()
+    if not (has_stop_flag or is_session_spawn or send_target or is_background_job or may_keep_busy
+            or tool_name == AGENT_TOOL):
         return None
 
     # Current run of this project binding the session, else another project's current run that binds it
@@ -72,6 +95,24 @@ def build_response(payload: dict) -> dict | None:
     # started with --agent may carry it)
     subagent_id = text_field(payload, "agent_id")
     is_worker = caller.role != LEAD_ROLE_NAME or bool(subagent_id)
+    if has_stop_flag:
+        stopped = deny_stopped(run, caller.agent_id, is_worker, is_session_spawn or tool_name == AGENT_TOOL,
+                               tool_name, tool_input)
+        if stopped:
+            return stopped
+    if may_keep_busy and not subagent_id:
+        busy = deny_busy_lead(project_info, run, {session_id, caller.agent_id}, tool_name, tool_input)
+        if busy:
+            return busy
+    # A foreground call only the guard looked at ends here
+    if not (is_session_spawn or send_target or is_background_job or tool_name == AGENT_TOOL):
+        return None
+    if is_session_spawn or send_target:
+        replaced = deny_former_lead(run, {session_id, caller.agent_id}, send_target)
+        if replaced:
+            return replaced
+        if send_target and not is_background_job:
+            return None if is_worker else direct_send_hint(run, send_target, session_id)
     if is_session_spawn:
         return deny_worker_session(project_info) if is_worker else None
     # The lead's own Agent workers are recorded by dispatch and their claim; only a worker's sub-agents are new
@@ -82,35 +123,102 @@ def build_response(payload: dict) -> dict | None:
     return None
 
 
-def find_bound_run(project_info, session_id: str):
-    """(project, run, caller) of the current run whose roster binds the session, or None
-    The working folder's project first (the usual case); a worker started outside the repo is found in another project's run
-    """
-    from orchestra import roster, store
+def deny_busy_lead(project_info, run: Path, caller_ids: set, tool_name: str, tool_input: dict) -> dict | None:
+    """The seated lead is refused foreground waiting and long commands, so the user can always reach it"""
+    from orchestra import wait_guard
 
-    cwd_run = current_run_of(project_info.key)
-    caller = roster.resolve_session(cwd_run, session_id, LOCK_TIMEOUT_SECONDS) if cwd_run else None
-    if caller is not None:
-        return project_info, cwd_run, caller
-    for project_key in store.project_keys_with_current_run():
-        if project_key == project_info.key:
-            continue
-        # A busy or broken run of another project is skipped, not waited for
+    seconds = lead_wait_limit(project_info, run, caller_ids)
+    if seconds is None:
+        return None
+    reason = wait_guard.refusal(tool_name, tool_input, seconds)
+    return deny(reason) if reason else None
+
+
+def lead_wait_limit(project_info, run: Path, caller_ids: set) -> float | None:
+    """lead.foreground_seconds when the caller holds the lead seat and the guard is on, else None"""
+    from orchestra import config, seat
+
+    holder = seat.holder_entry(run)
+    if holder is None or not caller_ids & {holder.get("agent_id"), holder.get("session_id")}:
+        return None
+    effective = config.load(project_info)
+    if effective.get("lead.wait_guard") == "off":
+        return None
+    return float(effective.get("lead.foreground_seconds", 20))
+
+
+def note_stopped_run(payload: dict) -> dict | None:
+    """One line for a session that opens in a project whose run stands still at a usage limit"""
+    if not has_any_current_run():
+        return None
+    scripts = find_skill_scripts()
+    if scripts is None:
+        return None
+    sys.path.insert(0, str(scripts))
+    from orchestra import project, store, watcher
+
+    run = current_run_of(project.detect(Path(str(payload.get("cwd") or os.getcwd()))).key)
+    why = store.read_json(watcher.state_path(run), {}).get("stopped_why") if run else None
+    if not why:
+        return None
+    return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": (
+        f"[pro-orchestra] A run of this project stands still: {why} (orchestra_cli.py find shows the way back)")}}
+
+
+def note_slow_call(event: str, payload: dict, tool_name, tool_input: dict, session_id: str) -> dict | None:
+    """A foreground call of the lead that no rule knew but took long: log it and tell the lead once, after the fact"""
+    duration = payload.get("duration_ms")
+    if (tool_name != BASH_TOOL or tool_input.get("run_in_background") is True or not session_id
+            or not isinstance(duration, (int, float)) or duration / 1000 < SHORTEST_SLOW_CALL_SECONDS
+            or text_field(payload, "agent_id") or not has_any_current_run()):
+        return None
+    scripts = find_skill_scripts()
+    if scripts is None:
+        return None
+    sys.path.insert(0, str(scripts))
+    from orchestra import project
+
+    bound = find_bound_run(project.detect(Path(str(payload.get("cwd") or os.getcwd()))), session_id)
+    if bound is None:
+        return None
+    project_info, run, caller = bound
+    limit = lead_wait_limit(project_info, run, {session_id, caller.agent_id})
+    seconds = round(duration / 1000)
+    if limit is None or seconds <= limit:
+        return None
+    log_slow_call(run, seconds)
+    return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": (
+        f"That call took {seconds} s and the user could not reach you meanwhile. Next time run it as a job that wakes "
+        "you: orchestra_cli.py wait --for \"<command>\"")}}
+
+
+def log_slow_call(run: Path, seconds: int) -> None:
+    """When and how long, never the command (it may hold secrets)"""
+    from projectops_paths import prepare_log_dir
+
+    path = prepare_log_dir(SKILL_FOLDER_NAME) / SLOW_CALLS_FILE_NAME
+    line = json.dumps({"at": int(time.time()), "seconds": seconds, "run": run.name})
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600), "a", encoding="utf-8") as log:
+        log.write(line + "\n")
+
+
+def find_bound_run(project_info, session_id: str):
+    """(project, run, caller) of the open run whose roster binds the session, or None
+    Runs of the working folder's project are asked first; a worker started outside the repo is found in another project's run
+    """
+    from orchestra import roster, run_lookup, store
+
+    records = sorted(run_lookup.open_runs(), key=lambda record: record.project != project_info.key)
+    for record in records:
+        # A busy or broken run is skipped, not waited for
         try:
-            run = current_run_of(project_key)
-            caller = roster.resolve_session(run, session_id, LOCK_TIMEOUT_SECONDS) if run else None
+            caller = roster.resolve_session(record.path, session_id, LOCK_TIMEOUT_SECONDS)
         except (store.LockTimeoutError, store.StoreError, OSError, ValueError):
             continue
         if caller is not None:
-            return project_info_of(project_key, run, project_info), run, caller
+            info = project_info if record.project == project_info.key else project_info_of(record.project, record.path, project_info)
+            return info, record.path, caller
     return None
-
-
-def current_run_of(project_key: str) -> Path | None:
-    from orchestra import store
-
-    run_id = store.current_run_id(project_key)
-    return store.run_dir(project_key, run_id) if run_id else None
 
 
 def project_info_of(project_key: str, run: Path, fallback):
@@ -121,6 +229,71 @@ def project_info_of(project_key: str, run: Path, fallback):
     detected = project.detect(recorded_root) if recorded_root else None
     return project.ProjectInfo(key=project_key, root=detected.root if detected else fallback.root,
                                version_yml=detected.version_yml if detected else None)
+
+
+def deny_stopped(run: Path, agent_id: str, is_worker: bool, is_new_agent: bool, tool_name: str,
+                 tool_input: dict) -> dict | None:
+    """A stopped agent does nothing more but save and report; in a stopped run nobody starts an agent
+    Cooperative in a runtime without this hook
+    """
+    from orchestra import stops
+
+    if stops.read(run)["run"] and is_new_agent:
+        return deny("this run is stopped: no new agents until orchestra_cli.py resume --all")
+    if not is_worker or not stops.is_stopped(run, agent_id=agent_id):
+        return None
+    command = str(tool_input.get("command") or "") if tool_name == BASH_TOOL else ""
+    if SAVE_OR_REPORT_PATTERN.match(command):
+        return None
+    return deny("the lead stopped this work: start nothing and change nothing; report what you have, then end your turn")
+
+
+def has_any_stop_flag() -> bool:
+    """Cheap look before the run is bound: any stop.json under the orchestra work folder"""
+    from orchestra import store
+
+    base = store.work_dir(store.SKILL_FOLDER_NAME, should_migrate=False)
+    return any(base.glob(f"*/{store.RUNS_FOLDER_NAME}/*/stop.json"))
+
+
+def direct_send_hint(run: Path, target: str, session_id: str) -> dict | None:
+    """The lead messages an agent that holds no task of its open run: say once how to put the order on the ledger"""
+    from orchestra import ledger, roster, statuses
+    from projectops_paths import temp_dir
+
+    digest = hashlib.sha256(f"{run}\n{session_id}".encode("utf-8")).hexdigest()[:32]
+    marker = temp_dir(SKILL_FOLDER_NAME) / SEND_HINT_FOLDER_NAME / digest
+    if marker.exists():
+        return None
+    holders = {task.get("agent_id") for task in ledger.list_tasks(run) if task.get("status") in statuses.HELD_STATUSES}
+    agents = roster.snapshot(run)["agents"]
+    names = [name for agent_id in holders if agent_id
+             for name in (agent_id, (agents.get(agent_id) or {}).get("runtime_ref")) if name]
+    # A runtime accepts a unique prefix of an id
+    if any(name.startswith(target) for name in names):
+        return None
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.touch()
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": (
+        "[pro-orchestra] A run is open and this agent holds none of its tasks. If this is an order, record it: "
+        f"orchestra_cli.py dispatch <task> --session {target} (add the task first).")}}
+
+
+def deny_former_lead(run: Path, caller_ids: set, target: str | None) -> dict | None:
+    """A replaced lead opens no session and gives the run's workers no order; its other work is left alone"""
+    from orchestra import roster, seat
+
+    holder = seat.holder_entry(run)
+    if not seat.is_former(holder, caller_ids):
+        return None
+    if target is not None:
+        workers = {agent_id: entry for agent_id, entry in roster.snapshot(run)["agents"].items()
+                   if agent_id != holder["agent_id"]}
+        names = [name for agent_id, entry in workers.items() for name in (agent_id, entry.get("runtime_ref")) if name]
+        # A runtime accepts a unique prefix of an id
+        if not any(name.startswith(target) or name == f"dispatch:{target}" for name in names):
+            return None
+    return deny(f"you are no longer the lead of this run, {holder['agent_id']} is: give no more orders")
 
 
 def deny_worker_session(project_info) -> dict | None:

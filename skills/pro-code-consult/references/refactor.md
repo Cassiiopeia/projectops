@@ -10,6 +10,7 @@ Show the 8 steps of `proposal-template.md` and **stop.** Do not change files bef
 
 - Fill step 1 (repeated pattern) from `scan`, `deps` and `assets` results plus `file:line` in the source. Count how many places and how they differ
 - If it is not the 3rd copy (2 places or fewer), do not propose extracting it — except brand assets, config values and legal text, which get a single source even at 2 places
+- Sketch 2–3 ways to fix it and propose the one that **removes the most work**, not the one closest to today's code
 - The name table follows `conventions.md` §2. Fix abbreviations, booleans without `is`, and meaningless names together
 
 ## 1.5 Look wide (before the proposal is final)
@@ -35,11 +36,11 @@ Run the existing tests at the end of each step. If they fail, revert only that s
 
 - Deletion first: deleting comes before new abstractions
 - No new dependencies (unless the user asks)
-- Fix only comments attached to code you changed. If a comment above describes old behavior or carries an issue number, fix it; leave comments on untouched code as they are. New comments follow the repo's comment style (conventions §7.2)
+- Fix only comments attached to code you changed. If a comment above describes old behavior or carries an issue number, fix it; leave comments on untouched code as they are. New comments follow the user's comment rules first, then the repo's comment style (conventions §7.2, `comment-rules PATH`); test each one as `check.md` step 2 says, and handle a correction as in `check.md` step 3.5
 
 ## 4. Compare (after fixing)
 
-Capture again under **the same conditions** as step 2. If a screen or response differs, show the user whether it is an intended difference; if not, revert.
+Capture again under **the same conditions** as step 2, and count owned lines before → after. If a screen or response differs, show the user whether it is an intended difference; if not, revert.
 Do not call it done just because the tests pass.
 
 ## 5. Seal

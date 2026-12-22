@@ -10,6 +10,7 @@ import urllib.parse
 
 from common import gh_client as client
 from common.github_rest.transport import _API_BASE, GitHubAPIError
+from common.upload_record import record_upload
 
 
 # The upload endpoint GitHub uses for issue attachments **needs a browser session and cannot be used with a PAT.**
@@ -106,6 +107,7 @@ def upload_evidence_image(
     name = client._asset_name(src.name, prefix)
 
     used_tag, asset = _upload_with_rollover(owner, repo, pat, tag, name, data, ctype)
+    record_upload(data, f"{owner}/{repo}")
 
     url = asset["browser_download_url"]
     renderable = src.suffix.lower() in _RENDERABLE

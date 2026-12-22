@@ -177,9 +177,13 @@ npx projectops로 통합 시 자동 안내되지만, 수동으로도 설치할 �
 | IDE | 설치 방법 | 사용 예시 |
 |-----|----------|----------|
 | **Claude Code** | 플러그인 마켓플레이스 (CLI) | `/pro-github`, `/pro-review` |
-| **Cursor** | `.cursor/skills/` 폴더 복사 | Skills 패널에서 선택 |
+| **Claude 앱 (claude.ai·데스크톱)** | 브라우저에서 https://claude.ai/customize/plugins > Add > Add marketplace > `Cassiiopeia/projectops` | 대화에서 스킬 이름으로 요청 |
+| **Cursor** | `npx projectops --mode skills` 로 `~/.cursor/skills/` 에 복사 | Skills 패널에서 선택 |
+| **GitHub Copilot** | `npx projectops --mode skills` 로 `~/.copilot/skills/` 에 복사 | Copilot 채팅에서 스킬 이름으로 요청 |
 | **Gemini CLI** | `gemini extensions install` | extension 명령 |
-| **Codex CLI** | `codex plugin marketplace add` | `/plugins`에서 확인 |
+| **Codex CLI** | `codex plugin marketplace add Cassiiopeia/projectops` 후 `codex plugin add projectops@projectops` | `codex plugin list`에서 확인 |
+| **omp (oh-my-pi)** | `omp plugin marketplace add Cassiiopeia/projectops` 후 `omp plugin install projectops@projectops-marketplace` | `/pro-github`, `/pro-review` |
+| **PI** | `npx projectops --mode skills` 에서 PI 선택 | 스킬 이름으로 요청 |
 
 ### Claude Code
 
@@ -191,7 +195,7 @@ claude plugin install projectops@projectops-marketplace --scope user
 
 ### Cursor
 
-`npx projectops` 실행 시 Cursor 설치를 선택하면 자동으로 `skills/` → `.cursor/skills/`로 복사됩니다.
+`npx projectops --mode skills` 에서 Cursor를 고르면 `skills/` → `~/.cursor/skills/`로 복사됩니다. Cursor는 항상 홈 폴더에 설치되고 프로젝트 범위는 없습니다.
 
 ---
 
@@ -307,9 +311,9 @@ npx projectops \
   - Python: `pyproject.toml`
 
 #### develop → main 릴리스 PR 생성 시
-- ✅ CodeRabbit AI 자동 코드 리뷰
 - ✅ 체인지로그 자동 생성 (`CHANGELOG.json`, `CHANGELOG.md`)
-- ✅ PR 자동 머지 (리뷰 통과 시)
+- ✅ PR 자동 머지 (리뷰를 기다리지 않음)
+- CodeRabbit 리뷰는 기본으로 꺼져 있습니다. `--coderabbit` 로 켜면 PR 본문의 CodeRabbit 요약을 릴리스 노트에 쓰지만, 기다리지는 않습니다.
 
 ---
 
@@ -376,9 +380,8 @@ git push origin feature/test-changelog
 ```
 
 **예상 결과**:
-1. CodeRabbit AI 자동 리뷰
-2. `CHANGELOG.json`, `CHANGELOG.md` 자동 생성
-3. PR 자동 머지 (리뷰 통과 시)
+1. `CHANGELOG.json`, `CHANGELOG.md` 자동 생성
+2. PR 자동 머지 (리뷰를 기다리지 않음)
 
 ---
 

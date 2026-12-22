@@ -12,12 +12,16 @@ COPIES = [
     ("skills/references/sensitive-info.md", "skills/references/sensitive-info.md"),   # pro-brain self-review before saving a note
     ("skills/references/script-invocation.md", "skills/references/script-invocation.md"),   # fixed entry point + extras fallback block
     ("hooks/run_python.sh", "hooks/run_python.sh"),
+    ("hooks/run_python.ps1", "hooks/run_python.ps1"),
     ("scripts/common/redact.py", "skills/pro-skill-bug/scripts/bug/redact.py"),   # redaction rules original (extras cannot use common)
     ("scripts/common/proc.py", "skills/pro-remote-link/scripts/tunnel/proc.py"),  # original of the per-OS process liveness check
     ("scripts/common/proc.py", "skills/pro-brain/scripts/brain/proc.py"),  # PGLite owner-lock liveness (a signal-0 probe kills on Windows)
     ("scripts/common/credentials.py", "skills/pro-brain/scripts/brain/credentials.py"),  # credential store accessor (team brain token)
     ("scripts/common/credentials.py", "skills/pro-gbrain/scripts/gbrain_ops/credentials.py"),  # provisioner admin key by credential name
     # projectops home layout (config / work / log / OS temp): every extras package that touches the home
+    ("scripts/common/reclaim.py", "skills/pro-orchestra/scripts/orchestra/reclaim.py"),
+    ("scripts/common/device_lock_bridge.py", "skills/pro-orchestra/scripts/orchestra/device_lock_bridge.py"),   # device lock name rule + pro-launch lease reader
+    ("scripts/common/proc.py", "skills/pro-orchestra/scripts/orchestra/proc.py"),   # OS-safe pid liveness for the pro-launch lease check
     ("scripts/common/projectops_paths.py", "hooks/projectops_paths.py"),
     ("scripts/common/projectops_paths.py", "skills/pro-skill-bug/scripts/bug/projectops_paths.py"),
     ("scripts/common/projectops_paths.py", "skills/pro-remote-link/scripts/tunnel/projectops_paths.py"),
@@ -34,8 +38,6 @@ COPIES = [
     ("scripts/common/json_arguments.py", "skills/pro-orchestra/scripts/orchestra/json_arguments.py"),
     ("scripts/common/json_arguments.py", "skills/pro-disk-cleanup/scripts/disk/json_arguments.py"),
     ("scripts/common/json_arguments.py", "skills/pro-remote-link/scripts/tunnel/json_arguments.py"),
-    ("scripts/common/json_arguments.py", "skills/pro-linkedin/scripts/linkedin_ops/json_arguments.py"),
-    ("scripts/common/projectops_paths.py", "skills/pro-linkedin/scripts/linkedin_ops/projectops_paths.py"),
     # Claude Code profile discovery: original lives in pro-brain, pro-gbrain wires the same profiles
     ("plugins/projectops-extras/skills/pro-brain/scripts/brain/claude_profiles.py",
      "skills/pro-gbrain/scripts/gbrain_ops/claude_profiles.py"),
@@ -45,7 +47,10 @@ COPIES = [
 CORE_COPIES = [
     ("scripts/common/projectops_paths.py", "skills/pro-image/scripts/pro_image/projectops_paths.py"),
     ("scripts/common/json_arguments.py", "skills/pro-code-consult/scripts/arch/json_arguments.py"),
+    ("scripts/common/projectops_paths.py", "skills/pro-code-consult/scripts/arch/projectops_paths.py"),   # config.json for personal comment rules
     ("scripts/common/json_arguments.py", "skills/pro-image/scripts/pro_image/json_arguments.py"),
+    # Store review policy rules: the original is a workflow script (installed into app repos), the skill CLI reuses the same pure rules
+    (".github/scripts/store_review.py", "skills/pro-changelog-deploy/scripts/store_review.py"),
 ]
 
 if __name__ == "__main__":

@@ -53,6 +53,23 @@ export function isPlaceholderDefault(value) {
   return /(^|\.)example\.(com|org|net)$/i.test(String(value || "").trim());
 }
 
+// Key of a per-type entry in the env values Map. A type's own entry wins over the shared KEY entry, so the same
+// KEY can hold a different answer per project type (each type's workflow gets its own deploy port, for example).
+export function typedKey(type, key) {
+  return `${type}|${key}`;
+}
+
+// Types whose deploy workflows name the container, image and volume after PROJECT_NAME alone
+// (react adds its own suffix, so it cannot collide)
+const SERVICE_NAMED_TYPES = ["spring", "python"];
+
+// Default service name of one type: the first server type keeps the repository name,
+// every later one gets a "-<type>" suffix so a monorepo never deploys two types into one container
+export function serviceName(repoName, type, types = []) {
+  const named = types.filter((t) => SERVICE_NAMED_TYPES.includes(t));
+  return named.indexOf(type) > 0 && repoName ? `${repoName}-${type}` : repoName;
+}
+
 // resolver — value computation is delegated to injected resolvers (keeps it pure).
 // resolvers: { repo, "spring-app-yml-dir"(type), "spring-app-yml-path"(type), "flutter-root", "expo-root" }
 export function resolveToken(name, type, resolvers = {}) {
@@ -71,7 +88,7 @@ export function resolveGlobalTokens(s, repoName = "") {
 // content: original workflow text. Returns: substituted text.
 // opts:
 //   type          - project type (for resolvers and value lookup)
-//   values        - Map<key,value>: user choices for ask keys (default = arg or resolver when missing)
+//   values        - Map<key|"type|key", value>: user choices for ask keys, a type's own entry first (default = arg or resolver when missing)
 //   useDefaults   - when true, ask keys also use defaults (WF_USE_DEFAULTS=true, the premise of the unchanged comparison)
 //   resolvers     - for resolveToken
 //   repoName      - value for __PROJECT_NAME__/__APP_ARTIFACT_NAME__
@@ -80,6 +97,8 @@ export function resolveGlobalTokens(s, repoName = "") {
 export function substituteEnv(content, opts = {}) {
   const { type = "", values = new Map(), useDefaults = true, resolvers = {}, repoName = "", projectPath = ".", collectAsks = null, collectSubs = null } = opts;
   if (!content.includes("@wizard")) return content;
+  // Type-aware name for __PROJECT_NAME__ and __APP_ARTIFACT_NAME__ (same value as the @repo default)
+  const typeRepoName = resolvers.repo?.(type) || repoName;
 
   // CRLF safe: split off EOLs, parse and substitute on LF, then restore the original EOL style.
   // (A JS regex `.` does not match \r, so `(.*)$` marker parsing fails on CRLF.)
@@ -93,26 +112,26 @@ export function substituteEnv(content, opts = {}) {
       val = resolveToken(p.arg, type, resolvers);
     } else { // ask
       let def = p.arg.startsWith("@") ? resolveToken(p.arg.slice(1), type, resolvers) : p.arg;
-      const chosen = values.get(p.key);
+      const chosen = values.get(typedKey(type, p.key)) ?? values.get(p.key);
       if (chosen != null && chosen !== "" && !useDefaults) val = chosen;
       else if (isPlaceholderDefault(def)) continue; // Sample values are not written — token and marker stay
       else val = def;
       // Collect ask keys only (auto is not saved). For the deploy block.
       // The file body goes through the global token substitution below, so collected values get the same substitution
       //        to keep the version.yml deploy block byte-identical to the installed copy.
-      if (collectAsks) collectAsks.set(p.key, resolveGlobalTokens(val, repoName));
+      if (collectAsks) collectAsks.set(p.key, resolveGlobalTokens(val, typeRepoName));
     }
     // Trace — record before/after values (after resolves global tokens too, matching the final file)
     if (Array.isArray(collectSubs) && val !== "" && val != null) {
       const before = (lines[i].match(/:\s*"([^"]*)"/) || [])[1] ?? "";
-      collectSubs.push({ key: p.key, action: p.action, before, after: resolveGlobalTokens(val, repoName) });
+      collectSubs.push({ key: p.key, action: p.action, before, after: resolveGlobalTokens(val, typeRepoName) });
     }
     lines[i] = setEnvLine(lines[i], p.key, val);
   }
   let out = lines.join(usesCRLF ? "\r\n" : "\n");
 
   // Leftover global tokens
-  out = resolveGlobalTokens(out, repoName);
+  out = resolveGlobalTokens(out, typeRepoName);
 
   // paths-anchor: when the path is not '.', replace the whole comment line with a paths line
   if (PATHS_ANCHOR_RE.test(out) && projectPath && projectPath !== ".") {

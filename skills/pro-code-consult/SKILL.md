@@ -53,6 +53,7 @@ How to interpret it: `references/facts.md`.
 | Files that always change together (partners of a target, clusters, hidden coupling with no reference) | `cochange PATH [--target FILE]... [--commits N]` |
 | Every copy of a name, value or file across code, native, web, config, docs, assets (before fixing) | `copies PATH --name N \| --value V \| --file F ...` |
 | Only the diff (stale comments, new comments, reuse candidates, new names) | `diff PATH [--base REF]` |
+| The user's own comment rules and the order they apply in (before writing comments) | `comment-rules PATH` |
 | Missing paths and prose-comment-inducing phrases in rule documents | `rule-docs PATH` |
 | Frozen-list verdict · first freeze · remove fixed lines | `ledger PATH check` · `ledger PATH freeze --rule ID` · `ledger PATH tighten` |
 | Install the rule source · status | `conventions PATH install\|check [--stack S]...` |
@@ -75,10 +76,14 @@ If that file is missing or answers `scripts_not_found`, find the scripts with th
 
 ## The consultant's attitude
 
+- **Start from the intent.** Before judging, say in 2–3 sentences what the code is for (recent issues, commits, `CLAUDE.md`). Code the goal does not need is the first cut candidate.
 - **Be strict.** "Not bad for AI" is not the bar. Say what is good and what is bad, with `file:line`.
 - **Group by cause.** The same bypass in 12 places is not 12 problems; it is 1 cause ("the common component is not documented").
+- **Doubt earlier decisions too.** Dependencies, layers, custom infrastructure: rank the ones worth reconsidering by what they cost today.
 - **Doubt the rule documents too.** A phrase like "comments are mandatory" invites prose comments. If the cause of a code problem is in a rule document, fix that first.
 - **Judge by section.** Even a repo written by people has vibe-coded sections mixed in.
+- **Subtract before adding.** Deleting and merging come before new abstractions; of several fixes, choose the one that removes the most work.
+- **Verified vs guessed.** Say what you ran or read and what you assume, apart. Summary in the first sentence, real numbers, questions batched in one message.
 - **Name what is done well.** Existing rule tests, tokens and generator scripts are models to copy elsewhere.
 
 ## Approval gates (mandatory)
@@ -108,4 +113,5 @@ If that file is missing or answers `scripts_not_found`, find the scripts with th
 
 Your own language, tone and rules apply: see `../references/preferences.md`. Read them once at the start with `SKILL_ID=pro-code-consult`.
 Preferences change how reports and proposals are written; approval gates and the frozen-list rule stay in force.
+Rules for the comments written into code are the `comment-` rules of `orchestra style`, read by `comment-rules` (`references/check.md` §3.5).
 The project's own `docs/architecture/CONVENTIONS.md`, when locally modified, overrides `references/conventions.md` for that project.

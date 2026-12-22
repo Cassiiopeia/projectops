@@ -253,3 +253,74 @@ def test_descriptions_short_and_english():
         if not d or len(d) > 300 or re.search(r"[가-힣]", d):
             bad.append(f"{p.parent.name}: {len(d)}")
     assert bad == []
+
+
+# Account plugin rules from https://claude.com/docs/plugins/platform-support: the Claude app and Cowork
+# refuse a plugin with a top-level bin/ directory, and cap a plugin at 5,000 files and 200 MB.
+_ACCOUNT_PLUGIN_ROOTS = ("", "plugins/projectops-extras")
+_ACCOUNT_PLUGIN_MAX_FILES = 5000
+_ACCOUNT_PLUGIN_MAX_BYTES = 200 * 1024 * 1024
+_SKILL_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+def _tracked_files(prefix):
+    out = subprocess.run(["git", "ls-files", "-z", "--", prefix or "."], cwd=ROOT, capture_output=True,
+                         encoding="utf-8", errors="replace", check=True).stdout
+    return [p for p in out.split("\0") if p]
+
+
+def test_plugins_install_on_claude_app_and_cowork():
+    """Both plugins stay installable from Customize > Plugins: no top-level bin/, within the file and size caps."""
+    problems = []
+    for prefix in _ACCOUNT_PLUGIN_ROOTS:
+        files = _tracked_files(prefix)
+        rel = [p[len(prefix) + 1:] if prefix else p for p in files]
+        label = prefix or "projectops"
+        if any(p.startswith("bin/") for p in rel):
+            problems.append(f"{label}: top-level bin/ makes the Claude app and Cowork refuse the plugin")
+        if len(files) > _ACCOUNT_PLUGIN_MAX_FILES:
+            problems.append(f"{label}: {len(files)} files > {_ACCOUNT_PLUGIN_MAX_FILES}")
+        size = sum((ROOT / p).stat().st_size for p in files if (ROOT / p).is_file())
+        if size > _ACCOUNT_PLUGIN_MAX_BYTES:
+            problems.append(f"{label}: {size} bytes > {_ACCOUNT_PLUGIN_MAX_BYTES}")
+    assert problems == []
+
+
+def test_skill_frontmatter_meets_account_skill_rules():
+    """Folder name equals `name` (lowercase, digits, hyphens, up to 64) and the description is at most 1,024 characters."""
+    bad = []
+    for p in [*sorted((ROOT / "skills").glob("*/SKILL.md")),
+              *sorted((ROOT / "plugins").glob("*/skills/*/SKILL.md"))]:
+        m = re.search(r"^name:[ \t]*(.*)$", p.read_text(encoding="utf-8"), re.MULTILINE)
+        name = m.group(1).strip().strip("\"'") if m else ""
+        if name != p.parent.name or len(name) > 64 or not _SKILL_NAME.match(name):
+            bad.append(f"{p.parent.name}: name {name!r}")
+        if not _frontmatter_description(p) or len(_frontmatter_description(p)) > 1024:
+            bad.append(f"{p.parent.name}: description")
+    assert bad == []
+
+
+ORCHESTRA_SKILL = ROOT / "plugins" / "projectops-extras" / "skills" / "pro-orchestra"
+
+
+def test_orchestra_skill_names_every_command_and_setting():
+    """pro-orchestra: the CLI's commands and settings and the skill text name the same things (#1511)"""
+    scripts = str(ORCHESTRA_SKILL / "scripts")
+    sys.path.insert(0, scripts)
+    try:
+        import orchestra_cli
+        from orchestra.defaults import DEFAULTS
+        parser = orchestra_cli.build_parser()
+    finally:
+        sys.path.remove(scripts)
+    commands = set(next(action for action in parser._actions if isinstance(action.choices, dict)).choices)
+    skill = (ORCHESTRA_SKILL / "SKILL.md").read_text(encoding="utf-8")
+    documents = skill + "".join(path.read_text(encoding="utf-8") for path in (ORCHESTRA_SKILL / "references").glob("*.md"))
+    unnamed = sorted(command for command in commands if not re.search(r"`(?:orchestra_cli\.py )?%s\b" % command, documents))
+    assert not unnamed, f"commands the skill never names: {unnamed}"
+    table = (ORCHESTRA_SKILL / "references" / "commands.md").read_text(encoding="utf-8")
+    named = set(re.findall(r"^\|[^\n]*?\| `([a-z-]+)", table, re.MULTILINE))
+    assert not named - commands, f"the command table names commands that do not exist: {sorted(named - commands)}"
+    config_doc = (ORCHESTRA_SKILL / "references" / "config.md").read_text(encoding="utf-8")
+    missing = sorted(key for key in DEFAULTS if not re.search(r"`%s\b" % key, config_doc))
+    assert not missing, f"settings references/config.md does not document: {missing}"

@@ -22,6 +22,8 @@ Without 2) there is no way to wake it. Instead of skipping silently, print the n
 Usage:
   python3 dispatch_downstream.py scan --branch main
   GITHUB_TOKEN=... python3 dispatch_downstream.py dispatch --repo owner/name --branch main
+  GITHUB_TOKEN=... python3 dispatch_downstream.py dispatch --repo owner/name --branch deploy \
+      --skip-woken-by PROJECT-VERSION-CONTROL   (after a safety-net bump)
 """
 
 from __future__ import annotations
@@ -117,6 +119,7 @@ def parse_triggers(text: str, branch: str) -> dict:
 
     return {
         "workflow_dispatch": has_dispatch,
+        "workflow_run_of": _workflow_run_sources(lines),
         "push_branches": push_branches,
         "on_push_branch": branch in push_branches,
         # branches: present but value unreadable — report as unreachable so it does not drop silently
@@ -124,8 +127,43 @@ def parse_triggers(text: str, branch: str) -> dict:
     }
 
 
-def scan(branch: str, workflows_dir: Path = WORKFLOWS_DIR) -> dict:
-    """Scan installed workflows and split them into wake targets and unwakeable ones."""
+def _workflow_run_sources(lines: list[str]) -> list[str]:
+    """Workflow names listed under on.workflow_run.workflows (inline ["A"] or "- A" lines)."""
+    names: list[str] = []
+    in_run = False
+    in_list = False
+    for line in lines:
+        if re.match(r"^\s{2}workflow_run:", line):
+            in_run = True
+            continue
+        if in_run and (re.match(r"^\s{0,2}[a-zA-Z_]+:", line) or re.match(r"^[a-zA-Z_]", line)):
+            in_run = False
+        if not in_run:
+            continue
+        if in_list:
+            item = re.match(r"^\s+-\s*[\"']?([^\"'#]+?)[\"']?\s*(#.*)?$", line)
+            if item:
+                names.append(item.group(1).strip())
+                continue
+            if line.strip():
+                in_list = False
+        key = re.match(r"^\s+workflows:\s*(.*?)\s*$", line)
+        if not key:
+            continue
+        inline = re.match(r"^\[(.*?)\]", key.group(1))
+        if inline:
+            names += [n.strip().strip("\"'") for n in inline.group(1).split(",") if n.strip()]
+        elif key.group(1) == "":
+            in_list = True
+    return names
+
+
+def scan(branch: str, workflows_dir: Path = WORKFLOWS_DIR, skip_woken_by: str = "") -> dict:
+    """Scan installed workflows and split them into wake targets and unwakeable ones.
+
+    skip_woken_by: a workflow name; workflows that already follow it through workflow_run wake themselves
+    when it finishes, so dispatching them as well would run them twice.
+    """
     targets, unreachable = [], []
     if workflows_dir.is_dir():
         for path in sorted(workflows_dir.iterdir()):
@@ -145,6 +183,8 @@ def scan(branch: str, workflows_dir: Path = WORKFLOWS_DIR) -> dict:
                 unreachable.append(path.name)
                 continue
             if not info["on_push_branch"]:
+                continue
+            if skip_woken_by and skip_woken_by in info["workflow_run_of"]:
                 continue
             (targets if info["workflow_dispatch"] else unreachable).append(path.name)
     return {"targets": targets, "unreachable": unreachable}
@@ -212,7 +252,7 @@ def _log(out: dict) -> None:
 
 
 def cmd_scan(args) -> int:
-    result = scan(args.branch)
+    result = scan(args.branch, skip_woken_by=args.skip_woken_by)
     result["ok"] = True
     result["summary"] = f"{len(result['targets'])} to trigger / {len(result['unreachable'])} cannot be triggered"
     result["next"] = "dispatch" if result["targets"] else None
@@ -222,7 +262,7 @@ def cmd_scan(args) -> int:
 
 def cmd_dispatch(args) -> int:
     token = os.environ.get("GITHUB_TOKEN", "")
-    found = scan(args.branch)
+    found = scan(args.branch, skip_woken_by=args.skip_woken_by)
     dispatched, failed = [], []
 
     if not token:
@@ -260,10 +300,12 @@ def main(argv=None) -> int:
 
     p_scan = sub.add_parser("scan", help="find follow-up workflows to wake (no network)")
     p_scan.add_argument("--branch", required=True, help="base branch (e.g. main)")
+    p_scan.add_argument("--skip-woken-by", default="", help="leave out workflows that follow this workflow through workflow_run")
 
     p_dispatch = sub.add_parser("dispatch", help="scan, then trigger workflow_dispatch")
     p_dispatch.add_argument("--repo", required=True, help="owner/name")
     p_dispatch.add_argument("--branch", required=True, help="base branch (e.g. main)")
+    p_dispatch.add_argument("--skip-woken-by", default="", help="leave out workflows that follow this workflow through workflow_run")
 
     args = parser.parse_args(argv)
     if args.command == "scan":

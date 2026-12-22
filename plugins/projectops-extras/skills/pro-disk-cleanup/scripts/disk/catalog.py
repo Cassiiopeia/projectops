@@ -138,7 +138,7 @@ def _editor_and_device_caches() -> list[Location]:
         Location("projectops-temp", "projectops scratch in the OS temp folder", temp_root(), TIER_SAFE, "aged",
                  note="Drafts, prompts, one-off captures, image candidates"),
         Location("projectops-browser", "pro-launch browser caches (logins kept)", work_dir("launch", should_migrate=False),
-                 TIER_SAFE, "browser", note="Size includes login profiles; `browser` shows the cache part",
+                 TIER_DECIDE, "browser", note="Size includes login profiles; `browser` lists what pro-launch would offer",
                  is_whole_folder_reclaimable=False),
         Location("projectops-work", "Files projectops features keep (state, harnesses, envs, backups)", work_root(),
                  TIER_DECIDE, "info", note="Deleting breaks the owning feature or loses its data; remove one skill folder at a time"),

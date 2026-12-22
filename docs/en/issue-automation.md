@@ -52,9 +52,7 @@ When an issue is created, it posts a comment with a recommended branch name and 
 
 ```markdown
 <!-- Guide by SUH-LAB (marker for old workflow versions, not visible on screen) -->
-
-Guide by ProjectOps
----
+<!-- Guide by ProjectOps -->
 
 ### Branch
 ```
@@ -70,6 +68,8 @@ Add login feature : feat : {description of the change} https://github.com/user/r
 ```bash
 git checkout -b 20260112_#145_add_login_feature
 ```
+
+<sub>Branch name by <a href="https://github.com/Cassiiopeia/projectops">ProjectOps</a></sub>
 ```
 
 ### Branch name rule
@@ -93,7 +93,9 @@ on:
 ```
 
 **Customization**: `version.yml` → `metadata.template.options.issue_helper`
-(branch_prefix / max_branch_length / timezone / commit_template / commit_type_map / comment_marker / guide_signature / show_guide. Defaults apply if the section is missing. The default `guide_signature` is `Guide by ProjectOps`.)
+(branch_prefix / max_branch_length / timezone / commit_template / commit_type_map / comment_marker / guide_signature / show_guide / show_credit. Defaults apply if the section is missing. The comment ends with a small credit line; `show_credit: false` removes it, and a `guide_signature` of your own replaces its text.)
+
+Comment language: `npx projectops --mode version --force --issue-comment-language auto` writes the comment in the language of each issue (`repo` = default, `auto`, `en`, `ko`).
 
 ---
 

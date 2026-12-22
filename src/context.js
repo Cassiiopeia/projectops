@@ -18,6 +18,7 @@ export function createContext(overrides = {}) {
     publishTargets: null,    // subset of ['nexus','npm','github-packages']
     includeSecretBackup: null,
     projectsSync: null,  // Whether to include Projects board sync. null = unset (new false / already-installed repos keep it)
+    issueAssignment: null, // Whether to include /assign issue claiming. null = unset (new false / already-installed repos keep it)
     aiPrSummary: null,   // Whether to include the AI change summary workflow
     // changelog provider axis (null = unset)
     changelogProvider: null, // 'commit' (default) | 'coderabbit' | 'openai' | 'gemini' | 'claude' | 'ollama' | 'commit'
@@ -25,10 +26,12 @@ export function createContext(overrides = {}) {
     codeReviewCoderabbit: null,
     deployBranch: "",        // Release PR head branch. Empty = metadata.development_branch not written
     deployTriggerBranch: "", // Branch whose push runs the deploy. Empty = same as the default branch (workflows as is)
+    releaseBranch: "",       // metadata.release_branch to record. Empty = no key (existing install kept as installed)
     ciMinutesSaver: false,   // CI minutes saver substitution. false = workflows as is
     intent: null,            // Project nature (app/library/both/none/manual). null = unset (inferred)
     semverAuto: null,        // Automatic semver bump. null = unset → true for new and existing. Only an explicit false turns it off
     closeOnRelease: null,    // Close done issues on release. null = unset (new true / no key in existing repos)
+    issueCommentLanguage: null, // Issue helper comment language: repo | auto | en | ko. null = unset (repo)
     language: null,          // Repo text language. null = unset (new en / existing repos ko)
     labelStyle: null,        // Status label style. null = unset (new en / existing repos ko)
     excludedWorkflows: null, // Workflow file names not to install. null = none

@@ -1,0 +1,40 @@
+name: ✨ Feature request (projectops)
+description: Suggest a new option, skill or workflow for projectops itself
+labels: ["status: todo", "type: feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Say what you are trying to do first; the solution can come second.
+        For a bug, use **Installer / CLI bug** or **Skill bug** instead. A small docs fix or typo can go straight to a pull request (see CONTRIBUTING).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like projectops to do?
+      description: A command, an option or a short example of the result you expect.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part is it about?
+      options:
+        - Installer / wizard
+        - Workflows (GitHub Actions)
+        - Skills (pro-* commands)
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Would you like to build it?
+      options:
+        - label: I would open the pull request myself (a maintainer will say first whether the idea fits)

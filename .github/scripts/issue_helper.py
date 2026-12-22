@@ -10,14 +10,15 @@ Replaces the old external action (Cassiiopeia/github-issue-helper@deploy). stdli
      - PROJECT-FLUTTER-PROJECTOPS-APP-BUILD-TRIGGER.yaml : /#(\\d+)/
      - PROJECT-REACT-NATIVE-EXPO-PROJECTOPS-APP-BUILD-TRIGGER.yaml : same (same body as the Flutter trigger)
      - scripts/common/issue_number.py             : \\d{8}_(\\d+)_ (worktree)
-  2. The `### 브랜치` heading + code block in the comment body, and the signature line
+  2. The `### 브랜치` heading + code block in the comment body, and the signature text
      - PROJECT-FLUTTER-PROJECTOPS-APP-BUILD-TRIGGER.yaml, PROJECT-REACT-NATIVE-EXPO-PROJECTOPS-APP-BUILD-TRIGGER.yaml
        : /### 브랜치\\s*```\\s*([\\s\\S]*?)\\s*```/ (old versions keep running in user repos)
-     - The signature comes from config (guide_signature, default `Guide by ProjectOps`).
-       Old consumers look for the old text `Guide by SUH-LAB` with includes, so
-       the old marker always stays as one invisible HTML comment line (LEGACY_SIGNATURE).
+     - Installed consumers look for `Guide by ProjectOps` or `Guide by SUH-LAB` with includes, so
+       both always stay as invisible HTML comment lines. What people see is the small credit line
+       at the end (show_credit; guide_signature replaces its text).
 
 Config: version.yml metadata.template.options.issue_helper (all defaults when missing).
+Comment language: metadata.template.options.issue_comment_language (see resolve_comment_language).
 """
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import github_api
-from i18n.contracts import BRANCH_HEADING, LEGACY_COMMENT, LEGACY_SIGNATURE  # contract strings that are never translated
+from i18n.contracts import BRANCH_HEADING, LEGACY_COMMENT, SIGNATURE_COMMENT  # contract strings that are never translated
 from i18n.messages import resolve_language, t
 
 # ── Default config (when version.yml has no issue_helper section) ─────────────────
@@ -43,10 +44,11 @@ DEFAULT_CONFIG = {
     "comment_marker": "<!-- SUH-ISSUE-HELPER -->",
     "guide_signature": "Guide by ProjectOps",
     "show_guide": True,
+    "show_credit": True,
 }
 
-# The old signature (LEGACY_SIGNATURE) has its source in i18n/contracts.py. Old consumer workflows (app build trigger,
-# PR preview) look for this text in comments, so it stays only as an invisible HTML comment.
+# Both signatures have their source in i18n/contracts.py. Installed consumer workflows (app build trigger,
+# PR preview) search comments for them, so they stay as invisible HTML comments.
 
 # Title tag -> commit type (based on the title tags of the 4 issue templates). Config commit_type_map is merged in.
 # Always knows both Korean and English tags: must work regardless of the template language (options.language),
@@ -207,7 +209,7 @@ def load_config(repo_root: str = ".") -> dict:
                 cfg[key] = int(_unquote(raw))
             except ValueError:
                 pass  # invalid value keeps the default
-        elif key == "show_guide":
+        elif key in ("show_guide", "show_credit"):
             cfg[key] = _unquote(raw).lower() != "false"
         elif key in ("branch_prefix", "timezone", "commit_template", "comment_marker", "guide_signature"):
             cfg[key] = _unquote(raw)
@@ -227,6 +229,29 @@ GUIDE_LINES = [
 
 _GUIDE_ALWAYS = ["issue_helper.guide.skills"]
 
+PROJECT_URL = "https://github.com/Cassiiopeia/projectops"
+# Guide lines that mean the repo really builds the app from a branch
+_APP_BUILD_KEYS = {"issue_helper.guide.app_build", "issue_helper.guide.test_apk",
+                   "issue_helper.guide.test_testflight"}
+
+
+def active_guide_keys(workflows_dir: Path) -> list:
+    """Message keys of the installed branch-dependent workflows, one per key."""
+    return list(dict.fromkeys(key for fname, key in GUIDE_LINES if (workflows_dir / fname).exists()))
+
+
+def build_credit(cfg: dict, workflows_dir: Path, lang: str) -> str:
+    """Small last line naming the sender; empty when show_credit is off."""
+    if not cfg.get("show_credit", True):
+        return ""
+    custom = cfg.get("guide_signature")
+    if custom and custom != DEFAULT_CONFIG["guide_signature"]:
+        return f"<sub>{custom}</sub>"
+    link = f'<a href="{PROJECT_URL}">ProjectOps</a>'
+    has_app_build = bool(_APP_BUILD_KEYS & set(active_guide_keys(workflows_dir)))
+    key = "issue_helper.credit.branch_and_app_build" if has_app_build else "issue_helper.credit.branch"
+    return f"<sub>{t(key, lang, link=link)}</sub>"
+
 
 def effective_commit_template(cfg: dict, lang: str) -> str:
     """Commit template. Uses a language-specific placeholder only when it is the untouched default (#790).
@@ -243,9 +268,7 @@ def effective_commit_template(cfg: dict, lang: str) -> str:
 def build_guide(workflows_dir: Path, lang: str | None = None) -> str:
     """Collapsible (details) guide body. Lists dependent features if the repo has them, else one recommended line."""
     lang = lang or resolve_language()
-    # One line per key even when several workflows share it (Flutter and Expo triggers)
-    active = list(dict.fromkeys(key for fname, key in GUIDE_LINES if (workflows_dir / fname).exists()))
-    items = "\n".join(f"- {t(key, lang)}" for key in active + _GUIDE_ALWAYS)
+    items = "\n".join(f"- {t(key, lang)}" for key in active_guide_keys(workflows_dir) + _GUIDE_ALWAYS)
     return (
         "<details>\n"
         f"<summary>{t('issue_helper.guide.summary', lang)}</summary>\n\n"
@@ -256,25 +279,69 @@ def build_guide(workflows_dir: Path, lang: str | None = None) -> str:
     )
 
 
-def build_comment_body(cfg: dict, branch_name: str, commit_message: str, guide: str, lang: str | None = None) -> str:
-    """Fixed contract 2: keep the ### 브랜치 code block structure + signature (configurable; old signature kept as a hidden comment)."""
+_COMMENT_LANGUAGE_RE = re.compile(r"""^\s+issue_comment_language:\s*["']?([A-Za-z]+)""", re.M)
+_HANGUL_RE = re.compile("[\uac00-\ud7a3\u3131-\u318e]")
+_LETTER_RE = re.compile(r"[^\W\d_]")
+
+
+def comment_language_option(repo_root: str = ".") -> str:
+    """repo (default: the repository language) | auto (the language of the issue) | en | ko."""
+    try:
+        text = (Path(repo_root) / "version.yml").read_text(encoding="utf-8")
+    except OSError:
+        return "repo"
+    m = _COMMENT_LANGUAGE_RE.search(text)
+    value = m.group(1).lower() if m else "repo"
+    return value if value in ("auto", "en", "ko") else "repo"
+
+
+def detect_issue_language(issue: dict) -> str | None:
+    """ko if the title has Hangul, en if it has other letters; the body decides for a title without letters.
+
+    [tags] are dropped first: they come from the template language, not from the writer.
+    """
+    for text in (_TAG.sub("", issue.get("title") or ""), issue.get("body") or ""):
+        if _HANGUL_RE.search(text):
+            return "ko"
+        if _LETTER_RE.search(text):
+            return "en"
+    return None
+
+
+def resolve_comment_language(option: str, issue: dict) -> str:
+    if option == "auto":
+        return detect_issue_language(issue) or resolve_language()
+    return resolve_language() if option == "repo" else option
+
+
+def build_branch_block(branch_name: str, lang: str, translate_heading: bool) -> str:
+    """Branch heading + code block. A translated heading keeps the contract block in a hidden comment (old consumers)."""
+    contract = f"{BRANCH_HEADING}\n```\n{branch_name}\n```\n"
+    if not translate_heading or lang == "ko":
+        return contract
+    return (
+        f"<!--\n{contract}-->\n\n"
+        f"### {t('issue_helper.heading.branch', lang)}\n"
+        f"```\n{branch_name}\n```\n"
+    )
+
+
+def build_comment_body(cfg: dict, branch_name: str, commit_message: str, guide: str, lang: str | None = None,
+                       translate_heading: bool = False, credit: str = "") -> str:
+    """Fixed contract 2: the ### 브랜치 code block + hidden signatures old consumers search; the visible credit goes last."""
     marker = cfg["comment_marker"]
-    signature = cfg.get("guide_signature") or DEFAULT_CONFIG["guide_signature"]
     guide_block = f"\n{guide}\n" if (cfg.get("show_guide", True) and guide) else ""
-    # Even with a changed signature, keep one invisible line with the old text old consumers look for
-    # ⚠️ A comment right below the signature breaks `signature\n---` (heading rendering), so it goes above
-    legacy = "" if LEGACY_SIGNATURE in signature else f"{LEGACY_COMMENT}\n\n"
+    credit_block = f"\n{credit}\n" if credit else ""
     lang = lang or resolve_language()
     return (
         f"{marker}\n\n"
-        f"{legacy}"
-        f"{signature}\n"
-        "---\n\n"
-        f"{BRANCH_HEADING}\n"
-        f"```\n{branch_name}\n```\n\n"
+        f"{LEGACY_COMMENT}\n"
+        f"{SIGNATURE_COMMENT}\n\n"
+        f"{build_branch_block(branch_name, lang, translate_heading)}\n"
         f"### {t('issue_helper.heading.commit', lang)}\n"
         f"```\n{commit_message}\n```\n"
-        f"{guide_block}\n"
+        f"{guide_block}"
+        f"{credit_block}\n"
         f"{marker}"
     )
 
@@ -297,7 +364,7 @@ def today_yyyymmdd(tz_name: str) -> str:
         return datetime.now(timezone.utc).strftime("%Y%m%d")
 
 
-def prepare_comment(payload: dict, cfg: dict, workflows_dir: Path, date_yyyymmdd: str):
+def prepare_comment(payload: dict, cfg: dict, workflows_dir: Path, date_yyyymmdd: str, language_option: str = "repo"):
     """Payload -> (branch name, commit message, comment body). No network — a testable unit."""
     issue = payload["issue"]
     raw_title = issue["title"]
@@ -318,9 +385,11 @@ def prepare_comment(payload: dict, cfg: dict, workflows_dir: Path, date_yyyymmdd
         "labels": ", ".join(l["name"] for l in issue.get("labels", [])),
         "assignees": ", ".join(a["login"] for a in issue.get("assignees", [])),
     }
-    lang = resolve_language()  # decide once and use the same language for the whole comment
+    lang = resolve_comment_language(language_option, issue)  # one language for the whole comment
     commit_message = render_commit_message(effective_commit_template(cfg, lang), ctx)
-    body = build_comment_body(cfg, branch, commit_message, build_guide(workflows_dir, lang), lang)
+    body = build_comment_body(cfg, branch, commit_message, build_guide(workflows_dir, lang), lang,
+                              translate_heading=language_option != "repo",
+                              credit=build_credit(cfg, workflows_dir, lang))
     return branch, commit_message, body
 
 
@@ -368,7 +437,7 @@ def main() -> int:
 
     cfg = load_config(".")
     branch, commit_message, body = prepare_comment(
-        payload, cfg, Path(".github") / "workflows", today_yyyymmdd(cfg["timezone"]))
+        payload, cfg, Path(".github") / "workflows", today_yyyymmdd(cfg["timezone"]), comment_language_option("."))
 
     owner = payload["repository"]["owner"]["login"]
     repo = payload["repository"]["name"]

@@ -24,16 +24,42 @@ claude plugin install projectops@projectops-marketplace --scope user
 
 After installing, type `/pro-` in Claude Code and the list of available Skills autocompletes.
 
+### Claude app (claude.ai, desktop, mobile) and Cowork
+
+Add projectops to your Claude account as a plugin and the same Skills load in chat (web, desktop, mobile), in Cowork and in Claude Code. No terminal is needed. You add it once, in a browser or the desktop app.
+
+1. Open [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces) in a browser. In the desktop app, open **Customize > Plugins** ([claude.ai/customize/plugins](https://claude.ai/customize/plugins) is the same page).
+2. Select **Add > Add marketplace > Add from a repository** and enter `Cassiiopeia/projectops` (the full URL `https://github.com/Cassiiopeia/projectops` works too).
+3. Turn on **Sync automatically** for the marketplace, so each release reaches your account by itself. **Check for updates** pulls one now.
+4. Add `projectops` (the 19 core Skills) and, if you want them, `projectops-extras` (9 optional Skills).
+
+Things that trip people up:
+
+- **The phone app has no menu for this.** Open claude.ai in your phone's browser, or use a computer, once. After that the Skills are on your account and work in chat on the phone too.
+- **Not "Add custom connector".** That dialog takes the URL of an MCP server, so `Cassiiopeia/projectops` fails there with an https error. A marketplace goes under **Plugins > Add > Add marketplace**.
+- **"This plugin contains components that run code".** Both plugins ship hooks (`projectops`: `/pro-launch` releases borrowed devices when a session ends and blocks raw device create and delete commands; `projectops-extras`: the usage guard, orchestra and skill-bug watch hooks). Hooks and agents run only in Cowork and Claude Code, on your own computer; web chat skips them. Add the plugin only if you trust the source, as with any marketplace you add yourself.
+- **Team and Enterprise plans.** An Owner decides whether members may add their own marketplaces. If the dialog refuses the repository, ask an Owner to allow it.
+
+An account plugin also syncs into Claude Code at the next session. If you already installed it from the CLI and a Skill shows up twice, turn one copy off.
+
+In chat a Skill runs in the code execution sandbox with only its own folder. Steps that call `~/.projectops/bin/projectops_cli.py`, read a repository on your computer or use your saved GitHub token do not run there. The table below is for chat. Cowork loads the same plugin and its hooks, but has not been checked Skill by Skill.
+
+| In chat | Skills |
+|---|---|
+| Work as is (no scripts) | `using-projectops`, `pro-skill-creator`, `pro-synology-expose`, `pro-project-blueprint` (you give the details in the conversation instead of the config file) |
+| Writing and judgment only (saving files and CLI steps need Claude Code) | `pro-review`, `pro-testcase`, `pro-report`, `pro-code-consult`, `pro-oss-consult`, `pro-presentation` |
+| Need Claude Code on your computer | `pro-github`, `pro-commit`, `pro-changelog-deploy`, `pro-init-worktree`, `pro-launch`, `pro-agent-test`, `pro-desktop-control`, `pro-figma`, `pro-image`, `pro-ui-design`, `pro-ssh`, and from extras `pro-brain`, `pro-gbrain`, `pro-disk-cleanup`, `pro-usage-guard`, `pro-orchestra`, `pro-remote-link`, `pro-skill-bug` |
+
 ### Cursor
 
-With the `skills` mode of `npx projectops`, `skills/` is copied to the Cursor path.
+Cursor has no plugin marketplace. With the `skills` mode of `npx projectops`, `skills/` is copied to `~/.cursor/skills/` and the shared Python the skill CLIs use to `~/.cursor/scripts/`.
 
 ```bash
 # same on macOS / Linux / Windows
 npx projectops --mode skills
 ```
 
-In the interactive menu, choose `Agent Skill 설치` (install Agent Skill), then pick the Cursor scope.
+In the interactive menu this is `AI skills only (Claude, Cursor, Gemini, Codex, Copilot, PI, omp)`, and `--mode skills` skips that menu. Then pick Cursor among the tools found. There is no project scope: Cursor always gets the copy in your home folder.
 
 ### GitHub Copilot
 
@@ -69,12 +95,11 @@ After installing, Gemini reads `GEMINI.md` according to `contextFileName` in the
 
 Codex registers this repository as a plugin marketplace source. It is not listed in the official OpenAI marketplace; instead, you add a GitHub repo you trust yourself as a marketplace source.
 
-**Method 1 (default):** Register the plugin marketplace
-
-macOS / Linux:
+**Method 1 (default):** Register the marketplace and install core
 
 ```bash
 codex plugin marketplace add Cassiiopeia/projectops
+codex plugin add projectops@projectops
 ```
 
 Wizard install:
@@ -83,13 +108,16 @@ Wizard install:
 npx projectops --mode skills
 ```
 
-The wizard registers the Codex marketplace. After registering, check the `projectops` entry in `/plugins`.
+Registration alone leaves both plugins uninstalled. The wizard installs core and offers extras separately. Check with `codex plugin list`. Skip the add command for disabled plugins to keep them disabled.
 
 Update:
 
 ```bash
 codex plugin marketplace upgrade projectops
+codex plugin list
 ```
+
+The upgrade also updates the installed plugins, and Codex does it by itself when its app server starts.
 
 **Method 2 (fallback):** Activate immediately with git clone + symlink
 
@@ -160,7 +188,7 @@ When you are not sure which Skill to use, point the agent at `using-projectops`.
 By purpose, they fall into four groups:
 
 - **Analysis** (1) — Only read code and never modify it. Return plans, reviews, or diagnoses.
-- **Implementation** (9) — Actually modify or create files.
+- **Implementation** (10) — Actually modify or create files.
 - **Development cycle automation** (4) — Do commits, deploys, GitHub work, and server checks for you.
 - **Document/artifact generation** (4) — Do not touch code; generate `.md` files or reports.
 
@@ -188,7 +216,7 @@ It reviews code from **six angles: security, performance, bugs, quality, archite
 
 ---
 
-## 🔧 Implementation Skills (9)
+## 🔧 Implementation Skills (10)
 
 They actually modify files. Use them when you want the work to be carried out.
 
@@ -235,6 +263,7 @@ It **diagnoses a GitHub repo as an open source project**. It first determines th
 What it changed: descriptions were cut to short English triggers, a guard test now checks every core skill's docs, and `pro-commit` follows your team's `version.yml` commit template.
 
 ---
+
 
 ### `/pro-init-worktree`
 
@@ -299,7 +328,6 @@ Turns AI-written code into **code a person can maintain for a year**. It audits 
 **What it returns**: an audit report grouped by cause + a refactoring proposal
 
 **When to use it?**
-- "This code feels like a mess, look over the whole thing"
 - Checking comments, names and duplicates in what you just wrote, before committing
 - Installing your coding conventions and rule tests in a new project
 
@@ -415,6 +443,8 @@ It **looks up and manages** GitHub issues/PRs/comments **independently**. Withou
 - When you want to list issues quickly or change their status
 - When adding a comment to a PR or changing labels
 - When you want to do GitHub work alone, without any other Skill
+- When you finish an issue: `finish-issue` swaps the status label and closes it in one call, and stops with `evidence_missing` until the result (a screenshot, log, test table or run link) is on the issue. `issue-proof` lists which "Done when" lines have their proof yet.
+- When you attach evidence: `upload-image` takes pictures and videos (mp4, mov, webm), and shows a video as a GIF preview that links to the file.
 
 ---
 
@@ -517,7 +547,7 @@ Skills write in your style. Put your preferences in `~/.projectops/config/config
 
 ## Advanced features (optional plugin)
 
-`/pro-synology-expose` (a guide for exposing a Synology NAS service on an external domain), `/pro-skill-bug` (report a projectops skill bug) `/pro-disk-cleanup` (free disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a project the owner's way) `/pro-brain` (a knowledge note per issue, written to the repo or your brains), `/pro-gbrain` (attach a repo to GBrain in one command), `/pro-usage-guard` (usage limits per profile and a go/stop answer from your rules) `/pro-orchestra` (one lead and many workers across accounts and tools) and `/pro-linkedin` (your own LinkedIn by conversation) are not in the core plugin. They live in the optional `projectops-extras` plugin. (`/pro-code-consult` moved to the core plugin.)
+`/pro-synology-expose` (a guide for exposing a Synology NAS service on an external domain), `/pro-skill-bug` (report a projectops skill bug) `/pro-disk-cleanup` (free disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a project the owner's way) `/pro-brain` (a knowledge note per issue, written to the repo or your brains), `/pro-gbrain` (attach a repo to GBrain in one command), `/pro-usage-guard` (usage limits per profile and a go/stop answer from your rules) `/pro-orchestra` (one lead and many workers across accounts and tools) are not in the core plugin. They live in the optional `projectops-extras` plugin. (`/pro-code-consult` moved to the core plugin.)
 
 `npx projectops` asks once, after it installs the skills, whether to add the advanced features (default no). When they are already installed in one tool on the machine, it offers to install them in the other tools you chose (default yes). To install them by hand:
 
@@ -530,7 +560,7 @@ codex plugin add projectops-extras@projectops
 omp plugin install projectops-extras@projectops-marketplace --scope user
 ```
 
-Cursor, Gemini CLI and pi have no extras install path. `npx projectops` removes the skill on its next sync. To keep it, copy both `plugins/projectops-extras/skills/<skill folder>` and `plugins/projectops-extras/skills/references/` from this repository by hand.
+Cursor, GitHub Copilot, Gemini CLI and pi have no extras install path. `npx projectops` removes the skill on its next sync. To keep it, copy both `plugins/projectops-extras/skills/<skill folder>` and `plugins/projectops-extras/skills/references/` from this repository by hand.
 
 The preferences reader (`prefs_cli.py`) ships with the core plugin. With extras alone, skills cannot find it and run with default preferences. Install the core plugin as well to use your preferences.
 
@@ -573,28 +603,7 @@ Every deleting command only prints a plan unless it gets `--yes`. A worktree is 
 
 ---
 
-### `/pro-linkedin`
-
-**What does it do?**
-**Manages your own LinkedIn by conversation**: posts, comments and replies to replies, adding and editing awards and certifications, changing the profile photo, and reading your own entries and comments. **You sign in yourself** in a pro-launch browser window and the session stays in that browser profile. No password, cookie or token is read or stored.
-
-> **Warning:** LinkedIn's User Agreement (8.2) forbids automated access and posting. The account can be restricted and the risk is yours. The skill sends one confirmed action at a time, at low frequency.
-
-**Safeguards**
-- The exact content is shown (`preview`) and the final button is pressed only after your yes. A changed value changes the confirmation code.
-- `fill` only fills the form. `submit` reads the fields back and presses nothing if they differ from what you approved.
-- If the result cannot be confirmed it is never sent again; you check the site.
-- At least 120 seconds between submits and 10 a day by default; this cannot be turned off.
-
-**Verification status**
-The logic was run end to end against local test pages shaped like LinkedIn. It has not been run on the real site with this skill yet (award add and edit follow addresses and steps that worked once by another method). On the first real use of an action, check the filled screen before sending; if a label differs, keep the working one with `override`.
-
-**What changes**: the one LinkedIn item you approved, and the `linkedin` section of `~/.projectops/config/config.json`
-**Returns**: preview, a capture of the filled form, the outcome
-
-**When to use it**
-- "Post this on LinkedIn", "reply to that reply"
-- "Add this award", "fix my certification", "change my profile photo"
+LinkedIn work moved to the separate [pro-linkedin](https://github.com/Cassiiopeia/pro-linkedin) package.
 
 ---
 
@@ -631,6 +640,7 @@ It **splits heavy work between one lead agent and several short-lived workers, a
 | Which account and model | the kind sets a tier (design, UI design and review: top; implement, investigate, verify: mid; ops: low); `pro-usage-guard` says which profiles may take work, a window about to reset is spent first |
 | Whether to start another worker now | file overlap with a running task, free memory, the lead's review backlog, a lead handover in progress |
 | Who is alive | workers renew a lease with `heartbeat`; `reap` asks the runtime about expired ones, resumes a lost worker's task from its transcript, worktree and checkpoints, and adopts or stops orphans |
+| What another computer does | `machine add` connects a Mac, Windows or Linux computer from nothing, one question at a time; `add --on mac,here` runs the same checks on the same commit everywhere and `compare` shows one table. A computer that did not answer is never counted as passed |
 | When the lead passes the baton | at 90% of its five-hour window (or a usage stop) it writes `handoff.md` and hands over to the next account under your policy; with one account it saves state and waits for the reset |
 
 Run state lives in `~/.projectops/work/orchestra/<project>/` (task ledger, roster by role name, `decisions.md` for questions only you can answer, `handoff.md`), so a new session finds it with `status`. Messages between sessions have kinds with fixed reply rules and a loop guard, so agents do not ping-pong. `metrics --compare` shows two runs side by side. The first run asks only what it cannot detect (`setup`, one question at a time with a recommended answer); the lead policy for the team is written to `version.yml` only after your yes, and never holds account names. The CLI never starts a session or calls an MCP tool: `dispatch` and `send` return the exact call and the agent makes it. A PreToolUse hook in `projectops-extras` records sub-agents and background jobs under their parent and denies workers opening agent sessions; it stays silent when no run is current.
@@ -641,6 +651,7 @@ Run state lives in `~/.projectops/work/orchestra/<project>/` (task ledger, roste
 **When to use it**
 - "Split this across agents", "run workers on my other account", "orchestrate this plan"
 - "Keep going when this account runs out", "who is the lead now?"
+- "Connect my Mac too", "test this on Mac and Windows"
 
 ---
 

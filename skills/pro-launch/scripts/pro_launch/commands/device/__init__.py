@@ -5,12 +5,14 @@ lifecycle(create·clone·erase·delete·mark·unmark·adopt·records) · gc(gc) 
 """
 from __future__ import annotations
 
-from pro_launch.commands.device import acquire, benchmark, bindings, boot, claims, gc, lifecycle, pool, settings, text_size
+from pro_launch.commands.device import (acquire, benchmark, bindings, boot, claims, gc, lifecycle, pool, preflight, settings,
+                                        text_size)
 from pro_launch.commands.device.action_options import OPTIONS_BY_ACTION, unused_options, unused_options_failure
 from pro_launch.registry import Command
 from pro_launch.runtime.context import project_root
 from pro_launch.runtime.device_boot import WINDOW_MODES
 from pro_launch.runtime.device_gate import gate_device_use
+from pro_launch.runtime.iphone import devicectl
 from pro_launch.runtime.output import out
 
 # device <action> → handler
@@ -23,7 +25,7 @@ _RUNNERS = {"list": bindings.run_binding_action, "bind": bindings.run_binding_ac
             "records": lifecycle.run_records, "gc": gc.run_gc, "benchmark": benchmark.run_benchmark,
             "boot": boot.run_boot, "reboot": boot.run_reboot,
             "locale": settings.run_locale, "appearance": settings.run_appearance,
-            "text-size": text_size.run_text_size}
+            "text-size": text_size.run_text_size, "preflight": preflight.run_preflight}
 
 
 # device <action> → device use declaration (registry.DEVICE_USES). none means the action decides ownership itself
@@ -32,17 +34,25 @@ DEVICE_USE_BY_ACTION = {"list": "none", "bind": "none", "unbind": "none", "show"
                         "create": "none", "clone": "none", "erase": "none", "delete": "none", "mark": "none", "unmark": "none",
                         "adopt": "none", "records": "none", "gc": "none", "benchmark": "none",
                         "boot": "none", "reboot": "none",
-                        "locale": "mutate", "appearance": "mutate", "text-size": "mutate"}
+                        "locale": "mutate", "appearance": "mutate", "text-size": "mutate", "preflight": "mutate"}
 
 
 # device option dest > default (filled by configure_device) — finds options an action does not read
 DEVICE_OPTION_DEFAULTS: dict = {}
 
 
+# Device actions that accept a physical iPhone
+PHONE_ACTIONS = ("acquire", "release", "records", "list", "show")
+
+
 def cmd_device(args) -> int:
     unused = unused_options(args.action, vars(args), DEVICE_OPTION_DEFAULTS)
     if unused:
         return out(unused_options_failure(args.action, unused))
+    if args.action not in PHONE_ACTIONS and devicectl.is_iphone(args.device):
+        return out({"ok": False, "code": "ios_physical_unsupported", "action": args.action, "device": args.device,
+                    "error": "a physical iPhone is only borrowed and returned",
+                    "next": "device acquire · device release · device records"})
     refusal = gate_device_use(DEVICE_USE_BY_ACTION[args.action], args.device, str(project_root(args)), args.yes)
     if refusal is not None:
         return refusal
@@ -63,7 +73,7 @@ def configure_device(p) -> None:
     p.add_argument("--role", default=None, help="bind·unbind: role key. Must match a key in the scenario's roles")
     p.add_argument("--serial", default=None, help="bind: device serial (shown by device list)")
     p.add_argument("--note", default=None, help="bind: human-readable note. Added to env.sh as a comment")
-    p.add_argument("--package", default=None, help="list: package name to check the installed build against")
+    p.add_argument("--package", default=None, help="list: package name to check the installed build against · preflight: the package id the build will have")
     p.add_argument("--run-dir", default=None, help="list·bind: run folder to write env.sh into. Defaults to $RUN_DIR")
     p.add_argument("--window", choices=WINDOW_MODES, default=None,
                    help="boot·reboot: headless (no window, default) · small (scale 0.4) · normal (default size). Does not affect capture size")
@@ -111,6 +121,6 @@ COMMANDS = [
     Command(name="device",
             help="Borrow and return devices (acquire·release·shutdown), create, clone and delete them (create·clone·erase·delete·gc), "
                  "record prepared state (mark·unmark·adopt·records), bind roles (list·bind), claim (claim), boot (boot·reboot), "
-                 "and change language, appearance and text size (locale·appearance·text-size)",
+                 "change language, appearance and text size (locale·appearance·text-size), and check a phone before flutter run or adb install (preflight)",
             run=cmd_device, configure=configure_device),
 ]

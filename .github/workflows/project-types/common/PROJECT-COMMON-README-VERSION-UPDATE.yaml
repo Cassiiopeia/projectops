@@ -8,10 +8,15 @@
 #
 # ===================================================================
 # How it works:
-# 1. Triggered on a push to main
+# 1. Triggered on a push to main, and again when PROJECT-VERSION-CONTROL finishes on main (workflow_run)
+#    On a direct push or squash merge, VERSION-CONTROL bumps version.yml after the push with a [skip ci] commit,
+#    so the push run alone reads the number before the bump and the README trails by one release.
+#    The second run reads main's HEAD after the bump; each run commits only when README.md changes.
 # 2. Extracts the latest version info via version_manager.sh
 # 3. Updates the version info in README.md
 # 4. Commits and pushes the change
+# 5. With a separate deploy branch (this workflow then runs on it), the same README commit is also
+#    carried to the repository default branch, whose README is the one GitHub shows
 #
 # ⚠️ Guidelines for the version line in README.md:
 #
@@ -49,8 +54,17 @@ env:
 on:
   push:
     branches: ["main"]
+  # Safety-net flow (direct push / squash merge): read the version again once VERSION-CONTROL has bumped it.
+  workflow_run:
+    workflows: ["PROJECT-VERSION-CONTROL"]
+    types: [completed]
+    branches: ["main"]
   # A release without a PAT fires no push trigger (#551), so the release workflow wakes this directly.
   workflow_dispatch:
+
+concurrency:
+  group: readme-version-update
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -182,10 +196,21 @@ jobs:
             VERSION_HEADING=$(python3 .github/scripts/i18n/messages.py get readme.version_heading 2>/dev/null) \
               || VERSION_HEADING="최신 버전"
 
-            # Check whether the file starts with a heading and add after it
-            if grep -q "^# " README.md; then
-              # Add after the first heading
-              sed -i '/^# /a\\n<!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->\n## '"$VERSION_HEADING"' : '"$VERSION_TEXT" README.md
+            # Line of the first level-1 heading outside fenced code blocks; a "# " shell comment
+            # inside a ``` or ~~~ fence is not a heading. Empty when there is none.
+            FIRST_HEADING_LINE=$(awk '
+              {
+                if (match($0, /^ ? ? ?(```|~~~)/)) {
+                  marker = substr($0, RSTART + RLENGTH - 3, 3)
+                  if (fence == "") { fence = marker; next }
+                  if (marker == fence) { fence = ""; next }
+                }
+                if (fence == "" && /^# /) { print NR; exit }
+              }' README.md)
+
+            if [ -n "$FIRST_HEADING_LINE" ]; then
+              # Add once, after the first heading only
+              sed -i "${FIRST_HEADING_LINE}"'a\\n<!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->\n## '"$VERSION_HEADING"' : '"$VERSION_TEXT" README.md
             else
               # Add at the top of the file
               sed -i '1i\<!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->\n## '"$VERSION_HEADING"' : '"$VERSION_TEXT"'\n' README.md
@@ -259,7 +284,16 @@ jobs:
             echo "✅ Version info updated: $VERSION_TEXT"
           fi
 
+          # Only the first marker is kept up to date; extra copies (left by older versions of this
+          # workflow, sometimes inside code blocks) are reported so they can be removed by hand.
+          MARKER_COUNT=$(grep -c "AUTO-VERSION-SECTION" README.md || true)
+          if [ "${MARKER_COUNT:-0}" -gt 1 ]; then
+            MARKER_LINES=$(grep -n "AUTO-VERSION-SECTION" README.md | cut -d: -f1 | paste -sd, -)
+            echo "::warning file=README.md::README.md has more than one AUTO-VERSION-SECTION block (lines $MARKER_LINES). Only the first is updated; remove the others by hand."
+          fi
+
       - name: Commit and push changes
+        id: readme_commit
         run: |
           DEFAULT_BRANCH="${{ github.event.repository.default_branch || 'main' }}"
           # Without README.md, git add dies with a pathspec error (128) (#726)
@@ -288,6 +322,7 @@ jobs:
 
               if git push origin HEAD:$DEFAULT_BRANCH; then
                 PUSH_SUCCESS=true
+                echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
                 echo "✅ README.md version info updated"
                 break
               else
@@ -310,3 +345,32 @@ jobs:
               exit 1
             fi
           fi
+
+      - name: Update the default branch too
+        # With a separate deploy branch this workflow runs there, but GitHub shows the README of the repository
+        # default branch. The same README commit is carried over; nothing happens when both are the same branch.
+        if: steps.readme_commit.outputs.commit != ''
+        env:
+          RELEASE_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+          REPO_DEFAULT: ${{ github.event.repository.default_branch }}
+          README_COMMIT: ${{ steps.readme_commit.outputs.commit }}
+        run: |
+          if [ -z "$REPO_DEFAULT" ] || [ "$REPO_DEFAULT" = "$RELEASE_BRANCH" ]; then
+            echo "ℹ️ README is on the default branch already"
+            exit 0
+          fi
+          for ATTEMPT in 1 2 3; do
+            git fetch origin "$REPO_DEFAULT"
+            git checkout -B readme-default "origin/$REPO_DEFAULT"
+            if ! git cherry-pick -x "$README_COMMIT"; then
+              git cherry-pick --abort 2>/dev/null || true
+              echo "::warning file=README.md::The README version line on $REPO_DEFAULT differs from $RELEASE_BRANCH, so it was not updated there. Update it by hand or merge $RELEASE_BRANCH into $REPO_DEFAULT."
+              exit 0
+            fi
+            if git push origin "HEAD:$REPO_DEFAULT"; then
+              echo "✅ README.md version info updated on $REPO_DEFAULT"
+              exit 0
+            fi
+            echo "⚠️ Push to $REPO_DEFAULT failed (attempt $ATTEMPT), retrying..."
+          done
+          echo "::warning::Could not push the README version to $REPO_DEFAULT."

@@ -1,0 +1,57 @@
+# All commands
+
+Read when you need a command or flag not named in SKILL.md.
+
+Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/orchestra_cli.py <command> ... --lang ko`.
+The table lists the main commands and flags; run `<command> --help` for all flags (`--run`, `--lease-minutes`, ...).
+
+| You want | Command |
+|---|---|
+| Who would get a kind of work now (`orchestra.assign`: account, model, ceiling) | `assign test --kind K [--role R]` |
+| Store how the user wants work done; rules and gates go into briefs | `style add\|list\|remove\|gate\|import` |
+| Detect runtimes and profiles, ask only what is open, write settings | `setup [--answer id=value ...] [--apply --yes] [--project --yes]` |
+| Every setting with the layer it came from | `effective [--run R]` |
+| Start a run and become its lead | `init --goal G --session "${CODEX_SESSION_ID:-${PI_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}" [--agent-id A] [--runtime R] [--profile P] [--transcript F] [--repo PATH]` (`--repo`: the git repository the run works in when you run from another folder; `repo_not_git` otherwise) |
+| Current lead, task counts, roles, tasks (works from any session) | `status [--run R]` |
+| Accounts this run may use (the user decides; a saved machine name works too) | `accounts [--set a,b \| --clear]` |
+| Add a task | `add --title T --kind K [--scope PATH ...] [--depends-on tN ...]` |
+| Inline or worker, which profile and model, may dispatch start | `route --kind K --estimate small\|large [--long] [--needs-other-account]` |
+| Connect another computer, or continue its setup | `machine add <name> [--os O] [--ref R \| --new] [--link-from clipboard\|stdin --yes] [--agent A --model M --effort E --start S]` |
+| Which machines can take work now | `machine list` / `machine check <name>` / `machine remove <name>` |
+| Ask a worker on another machine to stop | `machine stop tN` |
+| Hold something that exists once on this computer | `lock take NAME [--minutes N] [--holder-observed gone\|idle]` / `lock release NAME` / `lock list` (every run's locks, `--run` ignored) |
+| A task on another machine, or one check on several | `add ... --machine <name> [--branch B]` / `add ... --on mac,here\|all --check NAME=COMMAND ... [--commit REV] [--order-file F]` |
+| Results of one check side by side | `compare g1` |
+| Start a worker: brief, runtime call, route reason | `dispatch tN [--runtime R] [--role ROLE] [--long] [--needs-other-account] [--profile ALIAS [--model NAME]]` (`--profile` names the account: brief and call are written for it, refused outside the allowed accounts or when usage-guard says stop; an unlimited profile's alias works too, on its own model and tiers; `--model` needs `--profile`) |
+| Give a task to an existing session (claimed for it; make the returned send call) | `dispatch tN --session <agent id>` |
+| Worker takes a task | `claim tN --role ROLE --agent-id A --session S [--runtime R] [--profile P] [--model M]` |
+| Renew a lease | `heartbeat tN --agent-id A` |
+| Hand in a result | `report tN --agent-id A --summary-file F [--path P ...]` |
+| Record the final reply of a worker on another machine or in a group | `report tN --reply-file F` |
+| Accept a reported task (lead) | `verify tN --seen "one line" [--allow-identical "why"]`; a task added with `add --issue <URL\|number>` needs its proof on that issue first (a UI issue with no picture, GIF or video only adds a `visual_evidence_recommended` warning) |
+| Send a report or design back, approve a design (lead) | `return tN --points-file F` / `approve tN` |
+| Hand in a design, or a report after `return` (worker) | `report tN --design-file F` / `report tN --summary-file F --answers-file F` |
+| Time limit of a task; more time, or cut it (lead) | `add ... --minutes M` / `extend tN --minutes M` / `split tN --tasks-file F` |
+| Record a failed attempt and get the retry advice | `fail tN --agent-id A --reason-file F` |
+| Message to another session (returns the call that sends it) | `send --from ROLE --to ROLE --kind order\|report\|question\|answer\|handoff --task tN --text-file F` |
+| Question for the user, their answer, open ones | `decide add --question-file F [--task tN]` / `decide answer dN --text-file F` / `decide list [--all]` |
+| Which agent holds a role, or owns a session | `whois --role lead` / `whois --session S` |
+| Record a sub-agent, session or job under its parent | `agent register --parent P --id I --kind subagent\|session\|job [--role ROLE] [--runtime-ref R] [--worktree W] [--session S]` |
+| Expired leases: status calls to make, then act on the answers | `reap` / `reap --observed-file F` |
+| Run a long command without waiting for it | `wait --for "<command>" [--task tN] [--kill-after M] [--here]` / `wait --list` / `wait --status J` |
+| Be woken once when one worker reports, fails or ends | `wait --worker tN [--here]` |
+| Is it time to pass the lead on, refresh, or save and wait | `lead check [--turns N] [--transcript F] [--profile P] [--model M]` |
+| A run file is damaged (`store_unreadable`) | `restore` shows what the copy lacks; `restore --yes` only on the user's word |
+| Stop a worker and everything below it, or the run | `stop <task>` / `stop --agent <id>` / `stop --all`, then `stop --verify`; `resume` with the same target, then `send` the next order. Report `still_running` and `unknown` as they are |
+| Become the lead (first command of a successor) | `lead take [--agent-id A] [--session S] [--profile P] [--force]` |
+| End a handover pause when `lead check` cannot | `lead resume` |
+| Every open run on this computer, and the way back | `find` |
+| List what closed runs no longer need (nothing is removed) | `gc [--closed-issue N ...]` |
+| Remove that list, only after the user read it and said yes; never add `--yes` on your own | `gc --apply --yes --list F` |
+| Keep a run for good | `keep <run> [--remove]` |
+| The usage-limit watcher of the run | `watch` / `watch --off` / `watch --on` / `watch --once` |
+| Keep what only the lead knows | `lead note --kind decided\|promised\|watch\|waiting --text-file F` |
+| Messages to the lead not handled yet | `lead inbox`, then `lead inbox ack <id>...` |
+| Write `handoff.md` for a successor now | `handoff` |
+| Figures of a run, or two runs side by side | `metrics [--run R] [--compare R2] [--transcript F]` |
+| End the run: closed time, pointer cleared, figures, next steps | `close [--force] [--transcript F]` |

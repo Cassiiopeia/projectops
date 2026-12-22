@@ -28,16 +28,19 @@ projectops provides deployment workflows built on the pattern "connect over SSH 
 
 ## Deploying multiple project types
 
-When one repository holds several types (for example a Spring backend plus a Python AI service) and several CICD workflows are installed together, they all deploy to the same server. To avoid resource conflicts, set each workflow's env to **different values**.
+When one repository holds several types (for example a Spring backend, a Python AI service and a React web app) and several CICD workflows are installed together, they all deploy to the same server. To avoid resource conflicts, each workflow needs **different values**.
 
-- Separate `PROJECT_NAME`, `CONTAINER_NAME` and `DEPLOY_PORT` (or `PROJECT_DEPLOY_PORT`) per type in each workflow.
+- The setup wizard asks the deploy questions **once per installed type**, each with that type's own default (Spring `8080`, Python `8000`, React `3000`). Press Enter to keep a default, or type a different value for that type only.
+- Separate `PROJECT_NAME`, `CONTAINER_NAME` and `DEPLOY_PORT` per type in each workflow.
+- The React deploy workflow asks `DEPLOY_PORT` too. The optional `PROJECT_DEPLOY_PORT` secret still works and **wins over the wizard value** when it is set, so installs that already use the secret keep their port.
+- The React deploy workflow is installed only with `--deploy docker-ssh`. A repo that installed it earlier with `--deploy vercel` or `none` keeps the file, but it is no longer updated: delete it by hand if you do not want the Docker deploy.
 - You cannot deploy two containers on the same port of the same server (`port is already allocated`).
-- Example: split the ports, such as `8096` for the Spring backend and `8092` for the Python AI service.
+- Example: split the ports, such as `8096` for the Spring backend, `8092` for the Python AI service and `3000` for the web app.
 
-| Item | Spring backend | Python AI |
-|------|--------------|-----------|
-| `PROJECT_NAME` | `myapp-back` | `myapp-ai` |
-| `DEPLOY_PORT` | `8096` | `8092` |
+| Item | Spring backend | Python AI | React web |
+|------|--------------|-----------|-----------|
+| `PROJECT_NAME` | `myapp-back` | `myapp-ai` | `myapp-web` |
+| `DEPLOY_PORT` | `8096` | `8092` | `3000` |
 
 > With multiple types, the CI workflows (`*-CI.yaml`) all fire on a single develop push. Comment out the trigger or delete the file for any type whose CI you do not need. For type and path settings, see the [NPX wizard guide](./npx-wizard.md).
 

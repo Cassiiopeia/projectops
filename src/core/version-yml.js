@@ -4,11 +4,13 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { DEPLOY_TARGETS, LABEL_STYLES } from "./constants.js";
 import { REPO_LANGUAGES } from "./repo-language.js";
+import { ISSUE_COMMENT_LANGUAGES } from "./constants.js";
 import { PROJECT_TYPES } from "./project-types.js";
 
 // Match patterns built from the value lists — adding a language or style to a list makes the parser read it automatically.
 // (Hardcoding languages in the pattern means a newly saved language is unreadable on the next update and reverts to ko.)
 const alt = (values) => values.map((v) => v.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")).join("|");
+const ISSUE_COMMENT_LANGUAGE_RE = new RegExp(`^\\s+issue_comment_language:\\s*["']?(${alt(ISSUE_COMMENT_LANGUAGES)})["']?`);
 const LANGUAGE_RE = new RegExp(`^\\s+language:\\s*["']?(${alt(REPO_LANGUAGES)})["']?`);
 const DEPLOY_TRIGGER_BRANCH_RE = /^\s+deploy_trigger_branch:\s*["']?([A-Za-z0-9._\/-]+)["']?/;
 const CI_MINUTES_SAVER_RE = /^\s+ci_minutes_saver:\s*["']?(true|false)["']?/;
@@ -103,10 +105,13 @@ const COMMENTS = {
     intent: "project kind (app/library/both/none/manual), drives the deploy questions",
     semverAuto: "decide the version bump from commit titles (false means always patch)",
     projectsSync: "include the GitHub Projects status sync workflow",
+    issueAssignment: "include the /assign issue claiming workflow for contributors",
     closeOnRelease: "close issues labelled done when a release is merged (false or missing means do not close)",
     language: "issue/PR template language (en | ko)",
+    issueCommentLanguage: "language of the issue helper comment (repo | auto = the issue's own | en | ko)",
     labelStyle: "status label style (en: status: todo / ko: Korean names)",
     deployTriggerBranch: "branch whose push runs the deploy workflows (missing = the default branch)",
+    releaseBranch: "branch that deploys; equal to default_branch = development branch flow",
     ciMinutesSaver: "install CI workflows in their Actions-minutes-saving form (missing = off)",
     appRelease: "whether releases go through App Store / Play Store review",
     deploy: "deploy settings remembered by the wizard (non-sensitive, safe to edit by hand)",
@@ -123,10 +128,13 @@ const COMMENTS = {
     intent: "프로젝트 성격(app/library/both/none/manual) — 배포 질문 유도 기준",
     semverAuto: "커밋 제목으로 버전 승격 폭 결정 (false면 항상 patch)",
     projectsSync: "GitHub Projects 상태 동기화 워크플로우 포함 여부",
+    issueAssignment: "기여자 /assign 이슈 담당 워크플로우 포함 여부",
     closeOnRelease: "릴리스 머지 때 완료 라벨 이슈를 닫는다 (false/미기재면 닫지 않음)",
     language: "이슈/PR 템플릿 언어 (en | ko)",
+    issueCommentLanguage: "이슈 도우미 댓글 언어 (repo | auto = 이슈에 쓴 언어 | en | ko)",
     labelStyle: "상태 라벨 표기 (en: status: todo / ko: 작업전)",
     deployTriggerBranch: "branch whose push runs the deploy workflows (missing = the default branch)",
+    releaseBranch: "branch that deploys; equal to default_branch = development branch flow",
     ciMinutesSaver: "install CI workflows in their Actions-minutes-saving form (missing = off)",
     appRelease: "앱스토어·플레이스토어 심사로 이어지는 배포인가",
     deploy: "마법사가 기억하는 배포 설정 (비민감 / 직접 수정 가능)",
@@ -151,6 +159,19 @@ export function resolveUpdatedBy(existingContent = "", cwd = ".") {
   return m && m[1] ? m[1] : "template_integrator";
 }
 
+// Lines that only record when and by whom version.yml was last written
+const STAMP_KEYS = ["last_updated", "last_updated_by", "integration_date", "integrated_date", "last_update_date"];
+const STAMP_LINE = new RegExp(`^([ \\t]+(?:${STAMP_KEYS.join("|")}):[ \\t]*)"[^"]*"`, "gm");
+const withoutStamps = (text) => String(text).replace(STAMP_LINE, '$1""');
+
+// The content to write: the existing file when the fresh one differs only in its stamp lines and the run
+// changed no other file (filesChanged), so running the same install twice leaves the tree clean.
+// Anything else changed > the fresh content with new stamps.
+export function keepStampsIfUnchanged(existingContent, freshContent, { filesChanged = false } = {}) {
+  if (filesChanged || !existingContent) return freshContent;
+  return withoutStamps(existingContent) === withoutStamps(freshContent) ? existingContent : freshContent;
+}
+
 // State-machine parse of metadata.template.options.
 // Returns (deploy/publish axes): { deploy: string|null, publish: string[]|null, secretBackup: bool|null }
 //   deploy: 'docker-ssh'|'vercel'|'none', publish: subset of ['nexus','npm','github-packages']. null = not set.
@@ -162,10 +183,12 @@ export function resolveUpdatedBy(existingContent = "", cwd = ".") {
 // (options-ask.js imports this function — defined here (version-yml) to avoid a circular import.)
 export function parseTemplateOptions(content) {
   const out = { deploy: null, publish: null, secretBackup: null,
-                changelogProvider: null, changelogBaseUrl: null, codeReviewCoderabbit: null, aiPrSummary: null, projectsSync: null,
-                deployBranch: null, deployTriggerBranch: null, ciMinutesSaver: null, intent: null, semverAuto: null, appRelease: null, labelStyle: null, closeOnRelease: null, language: null, excludedWorkflows: null, storeLocales: null, storeLocalesIos: null, storeLocalesPlay: null };
+                changelogProvider: null, changelogBaseUrl: null, codeReviewCoderabbit: null, aiPrSummary: null, projectsSync: null, issueAssignment: null,
+                deployBranch: null, deployTriggerBranch: null, releaseBranch: null, ciMinutesSaver: null, intent: null, semverAuto: null, appRelease: null, labelStyle: null, closeOnRelease: null, language: null, issueCommentLanguage: null, excludedWorkflows: null, storeLocales: null, storeLocalesIos: null, storeLocalesPlay: null, releaseGateWorkflow: null };
   // The development branch sits directly under metadata — outside template.options, so scanned separately.
   out.deployBranch = readDevelopmentBranch(content);
+  // The deploy branch sits directly under metadata too (options.deploy_trigger_branch is its old name)
+  out.releaseBranch = readReleaseBranch(content);
   let legacyNexus = null;
   let legacyNpm = null;
   let legacySynology = null;
@@ -175,10 +198,33 @@ export function parseTemplateOptions(content) {
   let inOptions = false;
   let inCodeReview = false;
   let inChangelog = false;
+  // Indent of the release_gate: header while inside its block, -1 outside
+  let releaseGateIndent = -1;
+  // Scalar value without quotes or a trailing comment
+  const scalar = (s) => { const m = String(s).trim().match(/^["']([^"']*)["']|^([^\s#]+)/); return m ? (m[1] ?? m[2]) : ""; };
   for (const line of String(content || "").split("\n")) {
     if (/^\s*template:/.test(line)) { inTemplate = true; continue; }
     if (inTemplate && /^\s+options:/.test(line)) { inOptions = true; continue; }
     if (inTemplate && inOptions) {
+      // Release gate — a block the user writes and updates keep verbatim: release_gate: { workflow: <file> } or the block form.
+      // Read here only so the workflow copy can write the gate into the store workflows.
+      const gateHeader = line.match(/^(\s+)release_gate:\s*(.*)$/);
+      if (gateHeader) {
+        const inline = gateHeader[2].match(/^\{\s*workflow:\s*([^,}]+?)\s*[,}]/);
+        if (inline) out.releaseGateWorkflow = scalar(inline[1]);
+        releaseGateIndent = inline ? -1 : gateHeader[1].length;
+        continue;
+      }
+      if (releaseGateIndent >= 0) {
+        const indent = line.match(/^\s*/)[0].length;
+        const isContent = line.trim() && !line.trim().startsWith("#");
+        if (!isContent || indent > releaseGateIndent) {
+          const wm = line.match(/^\s+workflow:\s*(.*)$/);
+          if (wm) out.releaseGateWorkflow = scalar(wm[1]);
+          continue;
+        }
+        releaseGateIndent = -1;
+      }
       // Detect nested block headers (one level under options) — code_review / changelog
       if (/^\s+code_review:\s*$/.test(line)) { inCodeReview = true; inChangelog = false; continue; }
       if (/^\s+changelog:\s*$/.test(line)) { inChangelog = true; inCodeReview = false; continue; }
@@ -243,6 +289,12 @@ export function parseTemplateOptions(content) {
         out.language = m[1];
         continue;
       }
+      // Issue helper comment language. Unset = the repository language.
+      m = line.match(ISSUE_COMMENT_LANGUAGE_RE);
+      if (m) {
+        out.issueCommentLanguage = m[1];
+        continue;
+      }
       // Status label style — en (English standard) | ko (legacy Korean). Unset signals an "existing integrated repo", which the caller reads as ko.
       m = line.match(LABEL_STYLE_RE);
       if (m) {
@@ -265,6 +317,12 @@ export function parseTemplateOptions(content) {
       m = line.match(/^\s+projects_sync:\s*["']?(true|false)["']?/);
       if (m) {
         out.projectsSync = m[1] === "true";
+        continue;
+      }
+      // Issue claiming (/assign). null (unset) is read by the caller as "keep if already installed, else exclude".
+      m = line.match(/^\s+issue_assignment:\s*["']?(true|false)["']?/);
+      if (m) {
+        out.issueAssignment = m[1] === "true";
         continue;
       }
       // Close done issues on release. null (unset) signals an "existing integrated repo" — the workflow does nothing.
@@ -386,14 +444,25 @@ export function readDevelopmentBranch(content) {
   return null;
 }
 
+// metadata.release_branch: the branch that deploys. null when the key is missing.
+export function readReleaseBranch(content) {
+  for (const l of String(content || "").split("\n")) {
+    if (l.startsWith("#")) continue;
+    const m = l.match(/^ {2}release_branch:\s*["']?([A-Za-z0-9._\/-]+)["']?/);
+    if (m) return m[1];
+  }
+  return null;
+}
+
 /**
  * Branch keys in an existing version.yml: development_branch + deploy_branch, deploy_trigger_branch
  * For modes that do not regenerate version.yml (workflows), so flags and the wizard give the same file as full mode
  * deployBranch     : "" = leave as is
  * deployTriggerBranch : "" = remove the key (deploys follow the default branch), otherwise set
+ * releaseBranch    : metadata.release_branch, "" = remove the key, otherwise set
  * Returns the new content (unchanged when nothing applies)
  */
-export function upsertBranchKeys(content, { deployBranch = "", deployTriggerBranch = "", language = null } = {}) {
+export function upsertBranchKeys(content, { deployBranch = "", deployTriggerBranch = "", releaseBranch = "", language = null } = {}) {
   const C = commentsFor(language === "ko" ? "ko" : "en");
   const eol = String(content).includes("\r\n") ? "\r\n" : "\n";
   const lines = String(content).split(/\r?\n/);
@@ -415,6 +484,20 @@ export function upsertBranchKeys(content, { deployBranch = "", deployTriggerBran
       if (legacyIndex < 0) missing.push(legacyLine);
       if (anchorIndex >= 0) lines.splice(anchorIndex + 1, 0, ...missing);
     }
+  }
+
+  // metadata.release_branch, after the development branch keys (else after default_branch)
+  const releaseIndex = findLine(/^ {2}release_branch:/);
+  if (releaseBranch) {
+    const releaseLine = `  release_branch: "${releaseBranch}"   # ${C.releaseBranch}`;
+    if (releaseIndex >= 0) lines[releaseIndex] = releaseLine;
+    else {
+      const anchors = [/^ {2}deploy_branch:/, /^ {2}development_branch:/, /^ {2}default_branch:/, /^metadata:/];
+      const anchorIndex = anchors.map(findLine).find((i) => i >= 0) ?? -1;
+      if (anchorIndex >= 0) lines.splice(anchorIndex + 1, 0, releaseLine);
+    }
+  } else if (releaseIndex >= 0) {
+    lines.splice(releaseIndex, 1);
   }
 
   // metadata.template.options.deploy_trigger_branch
@@ -494,8 +577,8 @@ const OWNED_TOP = new Set(["version", "version_code", "project_types", "project_
 // Keys under metadata.template.options that the generator writes itself. Only keys not listed here are kept.
 // Must match the 6-space keys buildVersionYml writes — a missing one gets written twice on every re-run.
 // nexus · npm_publish · synology are old keys — the parser rewrites them in the new form (publish · secret_backup), so keeping them would double-record.
-export const OWNED_OPTION_KEYS = new Set(["intent", "deploy", "publish", "secret_backup", "semver_auto", "projects_sync", "close_on_release",
-  "language", "label_style", "deploy_trigger_branch", "ci_minutes_saver", "app_release", "excluded_workflows", "store_locales", "store_locales_ios", "store_locales_play",
+export const OWNED_OPTION_KEYS = new Set(["intent", "deploy", "publish", "secret_backup", "semver_auto", "projects_sync", "issue_assignment", "close_on_release",
+  "language", "label_style", "issue_comment_language", "deploy_trigger_branch", "ci_minutes_saver", "app_release", "excluded_workflows", "store_locales", "store_locales_ios", "store_locales_play",
   "code_review", "changelog",
   "nexus", "npm_publish", "synology"]);
 
@@ -636,6 +719,8 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
     out += `  development_branch: "${deployBranch}"\n`;
     out += `  deploy_branch: "${deployBranch}"   # ${C.legacyDeployBranch}\n`;
   }
+  // The branch that deploys. Written when chosen or for a new install; an existing install without it stays as it is.
+  if (templateOptions?.releaseBranch) out += `  release_branch: "${templateOptions.releaseBranch}"   # ${C.releaseBranch}\n`;
   out += `  integrated_from: "projectops"\n`;
   out += `  integration_date: "${today}"\n`;
 
@@ -643,7 +728,7 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
   if (templateOptions) {
     const { templateVersion = "unknown", deployTarget = "docker-ssh", publishTargets = [], includeSecretBackup = false, optionsDate = today,
             changelogProvider = "commit", changelogBaseUrl = "", codeReviewCoderabbit = true, aiPrSummary = true, intent = null, mode = null,
-            semverAuto = true, appRelease = null, labelStyle = null, deployTriggerBranch = "", ciMinutesSaver = false, closeOnRelease = null, projectsSync = null, language = null, excludedWorkflows = null, storeLocales = null, storeLocalesIos = null, storeLocalesPlay = null } = templateOptions;
+            semverAuto = true, appRelease = null, labelStyle = null, deployTriggerBranch = "", ciMinutesSaver = false, closeOnRelease = null, projectsSync = null, issueAssignment = null, language = null, issueCommentLanguage = null, excludedWorkflows = null, storeLocales = null, storeLocalesIos = null, storeLocalesPlay = null } = templateOptions;
     const publishJson = `[${publishTargets.map((t) => `"${t}"`).join(",")}]`;
     // intent (project nature) — if unset, inferred from deploy/publish and recorded (skips the intro question on re-integration)
     const intentVal = intent || inferIntent(deployTarget, publishTargets) || "manual";
@@ -663,6 +748,8 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
     out += `      semver_auto: ${semverAuto}   # ${C.semverAuto}\n`;
     // Projects board sync — no key written when unset.
     if (projectsSync !== null) out += `      projects_sync: ${projectsSync}   # ${C.projectsSync}\n`;
+    // Issue claiming — no key written when unset.
+    if (issueAssignment !== null) out += `      issue_assignment: ${issueAssignment}   # ${C.issueAssignment}\n`;
     // Close done issues on release — no key written when unset (existing repos keep current behavior).
     if (closeOnRelease !== null) out += `      close_on_release: ${closeOnRelease}   # ${C.closeOnRelease}\n`;
     // Status label style — no key written when unset (existing repos unchanged).
@@ -674,6 +761,8 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
     if (storeLocalesIos && storeLocalesIos.length) out += `      store_locales_ios: [${storeLocalesIos.map((l) => `"${l}"`).join(", ")}]   # App Store: ${C.storeLocalesStore}\n`;
     if (storeLocalesPlay && storeLocalesPlay.length) out += `      store_locales_play: [${storeLocalesPlay.map((l) => `"${l}"`).join(", ")}]   # Play: ${C.storeLocalesStore}\n`;
     if (language) out += `      language: ${language}   # ${C.language}\n`;
+    // Written only when it differs from the default (repo)
+    if (issueCommentLanguage && issueCommentLanguage !== "repo") out += `      issue_comment_language: ${issueCommentLanguage}   # ${C.issueCommentLanguage}\n`;
     if (labelStyle) out += `      label_style: ${labelStyle}   # ${C.labelStyle}\n`;
     // Deploy trigger branch — no key written when unset (existing repos unchanged).
     if (deployTriggerBranch) out += `      deploy_trigger_branch: "${deployTriggerBranch}"   # ${C.deployTriggerBranch}\n`;

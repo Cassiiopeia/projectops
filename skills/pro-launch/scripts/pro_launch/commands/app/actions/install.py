@@ -7,7 +7,8 @@ from pathlib import Path
 from pro_launch.commands.app.app_control import resolve_target
 from pro_launch.registry import Action
 from pro_launch.runtime.android_device import host_pressure_fields, install_apk
-from pro_launch.runtime.output import out
+from pro_launch.runtime.output import add_response_fields, out
+from pro_launch.runtime.store_app_guard import check_store_overwrite
 
 # Maximum wait for one simctl install (seconds)
 IOS_INSTALL_TIMEOUT_SECONDS = 300
@@ -62,6 +63,14 @@ def _app_install(args) -> int:
         expected = "an .apk file" if platform == "android" else "an .app folder (simulator build — an .ipa is for real devices and cannot be installed)"
         return _invalid_path("install_path_invalid", f"{platform} installs {expected}: {build_path}",
                              "Use the output of flutter build apk --debug / xcodebuild -sdk iphonesimulator")
+    # Android: an app a store installed under the same package id is never replaced, and an unreadable check stops the install too (--yes only when the user says so)
+    if platform == "android":
+        overwrite = check_store_overwrite(dev_id, build_path.resolve())
+        if overwrite and getattr(args, "yes", False):
+            add_response_fields({"store_check_bypassed": overwrite})
+        elif overwrite:
+            return out({"ok": False, "device": dev_id, "path": str(build_path), "error": overwrite["message"],
+                        **{key: overwrite[key] for key in ("code", "package", "installer", "next") if key in overwrite}})
     result = install_apk(dev_id, build_path.resolve()) if platform == "android" else \
         _install_ios(dev_id, build_path.resolve())
     common = {"action": "install", "platform": platform, "device": dev_id, "path": str(build_path)}

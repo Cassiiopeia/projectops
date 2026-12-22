@@ -17,8 +17,12 @@ finds a run from any folder, since run ids are unique across projects. Every wri
 atomically, so several sessions can call the CLI at once. Never edit these files by hand; `status` shows the live state.
 
 Task statuses: `todo` > `claimed` > `running` > `reported` > `verified`; also `failed`, `interrupted`, `cancelled`.
-A task whose `depends_on` are not all `verified` cannot be claimed. `claim` refuses a task whose `--scope` overlaps a
-running one unless `--allow-overlap`.
+A task whose `depends_on` are not all `verified` cannot be claimed; a `review` or `ui-review` task needs them `reported` or `verified`. `claim` refuses a task whose `--scope` overlaps a
+running one unless `--allow-overlap` (`dispatch` takes it too, also with `--session`; the worker's claim then carries it). Never in the way:
+a task that only reads a fixed commit (a group member, or `--machine` without `--branch`), a `verify` task, a task of the same agent,
+and a task of an agent that registered another worktree (`agent register --worktree`) than the one holding the files.
+
+Workers on another machine and members of a group get another brief and answer with a JSON block: `machines.md`.
 
 ## Messages
 
@@ -45,25 +49,28 @@ message, counts it, logs one line (first 200 characters) and returns the runtime
 
 ## Worker preamble
 
-`dispatch` writes the brief to the OS temp folder and passes it as the worker's prompt. The preamble is 14 lines (the cap is
-15); `ORCH` is the quoted Python and `orchestra_cli.py` path, `<…>` is filled by dispatch, and every value is shell-quoted
+`dispatch` writes the brief to the OS temp folder and passes it as the worker's prompt. The preamble is 15 lines (the cap is
+15); `ORCH` is the Python path plus the fixed entry `projectops_cli.py orchestra` (a checkout: the
+`orchestra_cli.py` path), a worker with its own session is found by it after `claim` (sub-agents keep `--run` and `--agent-id`
+on every line), `<…>` is filled by dispatch, and every value is shell-quoted
 (role names are letters, digits, `-` and `_` only):
 
 ```text
-Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root> (a worktree of it is fine). ORCH below stands for: <python> <orchestra_cli.py>
+Orchestra run <run>: you are the <role>, your task is <task>. Work in <repo root> (a worktree of it is fine). ORCH below stands for: <python> <entry> orchestra No session id? Add --run <run> --agent-id "$PASEO_AGENT_ID" to the later commands.
 1. First command, before anything else: ORCH claim <task> --run <run> --role <role> --agent-id "$PASEO_AGENT_ID" --session "${CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}" --runtime <runtime> --profile <profile> --model <model>
-2. At every step: ORCH heartbeat <task> --run <run> --agent-id "$PASEO_AGENT_ID" (renews your lease).
-3. When done, write the summary (up to 10 lines) to a file and run: ORCH report <task> --run <run> --agent-id "$PASEO_AGENT_ID" --summary-file <file> --path <result file>
-4. If you cannot finish, write the reason to a file and run: ORCH fail <task> --run <run> --agent-id "$PASEO_AGENT_ID" --reason-file <file>
+2. At every step: ORCH heartbeat <task> (renews your lease).
+3. When done, write the summary (up to 10 lines) to a file and run: ORCH report <task> --summary-file <file> --path <result file>
+4. If you cannot finish, write the reason to a file and run: ORCH fail <task> --reason-file <file> [Orca: after report or fail send Orca's worker_done once, with its task and dispatch ids]
 5. Your reply is up to 10 lines plus file paths; anything larger goes into a file, never into the reply.
 6. Touch only the task's scope: <scope>. Start no separate agent session; in-process sub-agents are fine.
-7. Devices (emulator, simulator, browser) only through pro-launch leases.
+7. Devices (emulator, simulator, browser) only through pro-launch. A real phone or simulator another task may use: first ORCH lock take device:<serial in lowercase> (lock_held: wait, never share), release it when done. On a phone: flutter build apk, then pro-launch app install (it refuses a store app); flutter run or adb install only after pro-launch device preflight --device <serial> --package <your build's own id> answers ok. Never overwrite, downgrade or uninstall an app installed from a store: give your build its own package id (flavor or applicationIdSuffix).
 8. Never run these commands: <forbid setting, or "none set by the project">.
 9. A job with several items or over about 10 minutes: save each item's result under checkpoints/<task>/ as you go, and resume from the last saved item if you are restarted.
 10. Messages go only to the lead, through ORCH send ... (kinds and reply rules as above).
-11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.
-12. If you work in a worktree, record it right after claiming: ORCH agent register --run <run> --parent <lead agent id> --id "$PASEO_AGENT_ID" --kind session --worktree <path>
+11. Never send an acknowledgement ("got it"). A question for the user goes to the lead (--kind question), who records it with decide add; never edit run files by hand.
+12. If you work in a worktree, record it right after claiming: ORCH agent register --parent <lead agent id> --id "$PASEO_AGENT_ID" --kind session --worktree <path>
 13. No permission prompt may stop you, so hold these yourself: no force push, reset --hard, checkout . or git clean; delete only what your task created; never print or send secrets or personal data; publish, message, release or buy nothing the order does not ask for; never close a browser or process you did not start; when unsure, report and stop.
+14. An OS dialog, permission prompt or app setting in your way: try pro-desktop-control yourself first, say what failed, only then ask, and only for a password, biometrics or a missing Accessibility grant.
 ```
 
 Then the order (title, kind, scope, verified dependencies, the resume record of a lost worker, the last two failure reasons)
@@ -77,6 +84,15 @@ and `--kind session` for a worker in its own session; the parent is
 the lead's agent id (dispatch fills it, or tells the worker to look it up with `whois --role lead`). A takeover after a loss
 starts in the recorded worktree.
 
+## Handing a task over
+
+- A worker on this computer gets a one-line prompt that names its brief file; make the call as returned and do not paste
+  the brief into it. A worker on another machine gets the text itself.
+- `dispatch tN --session <agent id>`: an existing session that knows the subject takes the task. The task is claimed for it
+  and the returned send call names a file with only what is new to it.
+- A message sent straight to an agent that holds no task of the open run draws one hint from the hook: put the order on
+  the ledger with `add` and `dispatch --session`.
+
 ## Routing
 
 `route` and `dispatch` decide in code and write the reason to the ledger (`route_reason`):
@@ -84,7 +100,8 @@ starts in the recorded worktree.
 1. Inline or worker: small and short is `inline`; large is an in-process sub-agent; `--long` or `--needs-other-account` is a separate agent session.
 2. Gates before any dispatch (`gated`): free memory below `machine.min_free_mb` for the kind, reported tasks waiting for
    review (`review_backlog`), `max_workers` reached, the lead saving state or handing over.
-3. Profile: usage-guard rows filtered by `go` for the model > minus the lead reserve (when `reserve.lead` is on) > a
+3. Profile: a configured unlimited profile that serves the kind's tier comes first, without asking usage-guard
+   (`config.md` §Unlimited profiles). Otherwise usage-guard rows filtered by `go` for the model > minus the lead reserve (when `reserve.lead` is on) > a
    window that resets within `expiring_first_minutes` and still has `expiring_min_room_percent` of room first > cheapest
    tier that fits the kind > lowest pace.
 4. A sub-agent runs on the lead's account, so only its model is chosen.
@@ -117,11 +134,49 @@ model in the returned `call.input` before you make the call.
   and `fail` end the agent's own lease once it holds no other claimed or running task, so a finished worker is never reaped.
   Sub-agents and background jobs recorded by the hook carry no lease: they end with their parent.
 - `reap` is two-phase. No answers: it lists each expired agent with its runtime's status call and changes nothing. You make the
-  calls and run `reap --observed-file F` with `{"<agent id>": "alive" | "gone"}`. `alive` renews the lease; `gone` marks its
+  calls and run `reap --observed-file F` with `{"<agent id>": "alive" | "gone" | "unreachable"}`. `alive` renews the lease; `unreachable` (its machine did not answer) keeps the task; `gone` marks its
   tasks `interrupted` with a resume record (transcript, found by its session id when none was recorded; worktree, `git diff`
   reference, checkpoint folder) so the next worker
   continues instead of restarting. Live children of a gone parent are adopted by the lead or stopped (`reap.orphans`: `adopt` | `stop`).
 - Jobs with several items save each result under `checkpoints/<task-id>/` and resume from the last saved item.
+
+## Lead seat
+
+`roles.lead` holds the holder, the earlier holders and the term (+1 for every new holder). Lead commands and `lead take`
+run under one seat lock, so neither happens in the middle of the other.
+
+A lead command needs proof: the caller's agent id or session id (from its environment) is the holder's, or `--term` is the
+current term (for a session without any id). Otherwise the answer is `not_lead`, or `not_lead_anymore` for an earlier lead.
+A run without a seated lead is not checked.
+
+| Who | Commands |
+|---|---|
+| Lead only | `lead note`, `lead inbox ack`, `add`, `dispatch`, `verify`, `send --from lead`, `decide answer`, `lead check`, `close`, `reap --observed[-file]`, `machine stop` |
+| Lead or the worker concerned | `fail` (the task's own agent), `agent register` (a parent registers its own children) |
+| Anyone | `status`, `effective`, `whois`, `route`, `compare`, `metrics`, `decide list`, `decide add`, `claim`, `heartbeat`, `report`, `send` to the lead, `handoff`, `lead take`, `setup`, `machine add/list/check/remove` |
+
+The hook also denies a replaced lead a new agent session and a send to one of the run's agents (Paseo MCP and CLI, Orca CLI).
+
+Forcing out a holder seen within `lease_minutes` (every lead command renews it) needs `--reason`, else `lead_alive`; the
+reason is kept in the roster and the answer carries `stop_call` for the replaced lead.
+
+## Notes, inbox and take-over package
+
+`notes.json` (`lead note`) and `inbox.json` are readable by the user only; an entry is short and refused when it looks like
+it holds a secret, an address or a phone number. Every worker message to the lead is kept in the inbox, and while the lead
+changes (`awaiting_lead`) there is no call: the next lead reads it there. Reading does not close a message, only
+`lead inbox ack` does. `lead take` answers with `package`, at most 40 lines made from the files: what waits for the user,
+workers, promises and watch-outs, unhandled messages, the next three steps, each with its age.
+
+## When a worker of another app has to be reached
+
+Send, status, stop and (Paseo) start come back as `paseo` / `orca` shell commands to run as they are; a Paseo worker
+started this way sits at the top level of the app, and a new Orca worker needs a lead inside Orca.
+
+## Paseo capabilities
+
+`scripts/orchestra/runtimes/paseo_capabilities.json` lists every Paseo tool and command with its class (`built_in`,
+`handed_on`, `left_out`); `wired` says whether orchestra already makes that call.
 
 ## Lead handoff
 
@@ -159,3 +214,16 @@ The precheck is one command line run by Orca's shell: a Python path with spaces 
 
 `lead resume` ends the pause (the lead any time, anyone after the recorded wait time). `lead take --force` takes over when
 the lead is gone.
+
+## Stop
+
+`stop <task>` / `stop --agent <id>` / `stop --all` reaches the worker, the agents the roster or Paseo shows under it,
+and their jobs. Order: flag (the hook lets a stopped agent only save and report) > sessions ended deepest first (Paseo:
+`stop` then `archive`; Orca: `worker-stop` for a supervised worker, a terminal tab is never closed) > `git status` and
+unpushed commits written down, nothing committed > recorded job groups and processes whose environment names a stopped
+agent > check. `still_running` and `unknown` are never reported as stopped. `resume` lowers the flag; a `send` brings an
+archived Paseo worker back in the same conversation.
+
+Limits: an in-process sub-agent cannot be ended alone, only its session; without the hook the flag is cooperative;
+a `nohup` process of an OS binary (`sh`, `sleep`) hides its environment on macOS and is not found; Orca sessions are not
+listed, so their git state is not read and they stay `unknown`.

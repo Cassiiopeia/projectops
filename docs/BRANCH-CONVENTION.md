@@ -28,8 +28,8 @@
 `### 브랜치` 제목 + 코드블록 구조는 불변이다.
 구버전 BUILD-TRIGGER가 사용자 레포에서 계속 실행되므로 하위호환이 필수다.
 
-서명 문구(기본 `Guide by ProjectOps`)는 `issue_helper.guide_signature` 설정으로 바꿀 수 있다. 구버전 소비자가 옛 문구 `Guide by SUH-LAB`를 찾기 때문에
-댓글에는 눈에 보이지 않는 HTML 주석으로 옛 표식을 항상 한 줄 남긴다. 소비자를 새로 만들 때는 두 문구를 모두 허용한다.
+설치된 소비자는 댓글에서 `Guide by ProjectOps` 또는 `Guide by SUH-LAB` 를 찾으므로 댓글에는 두 문구가 항상 숨김 HTML 주석으로 남는다.
+화면에 보이는 것은 끝의 작은 출처 줄이다(`issue_helper.show_credit`, `guide_signature` 는 그 줄의 문구를 대신한다). 새 소비자는 두 문구를 모두 받는다.
 
 ## 확장 규칙 (agent 필독)
 

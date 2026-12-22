@@ -28,7 +28,7 @@ GATE_NEXT_STEPS = {
 def cmd_route(args) -> dict:
     """Inline or worker > for a worker: gates, then the profile and model usage-guard allows"""
     def execute(context: RunContext) -> dict:
-        refusal = router.kind_refusal(context.effective, args.kind)
+        refusal = router.kind_refusal(context.effective, args.kind) or router.unlimited_refusal(context.effective)
         if refusal:
             return refusal_answer(context, refusal)
         decision = router.route(context.effective, args.kind, args.estimate, args.is_long, args.needs_other_account)
@@ -49,14 +49,22 @@ def cmd_route(args) -> dict:
 
 
 def _choose(context: RunContext, kind: str, mode: str, successor_profile: Optional[str]):
-    """Sub-agent: only a model, on the lead's account; own session: the best profile and model across accounts"""
+    """Sub-agent: only a model, on the lead's account; own session: an unlimited profile that serves the kind, else the best
+    profile and model across accounts
+    """
     lead_profile = _lead_profile(context.run)
     if mode == router.MODE_SUBAGENT:
         # With no lead profile there is no account to ask usage-guard about
         candidates = usage.status_with_go(router.model_names_for_kind(context.effective, kind)) if lead_profile else []
         return router.choose_subagent_model(context.effective, kind, candidates, lead_profile, successor_profile)
+    unlimited_choice, unlimited_skipped = router.choose_unlimited(context.effective, kind)
+    if unlimited_choice:
+        return unlimited_choice
     candidates = usage.status_with_go(router.model_names_for_kind(context.effective, kind))
-    return router.choose_profile(context.effective, kind, candidates, lead_profile, successor_profile)
+    choice = router.choose_profile(context.effective, kind, candidates, lead_profile, successor_profile)
+    if unlimited_skipped and isinstance(choice, Refusal) and choice.code == "no_usable_profile":
+        return Refusal(choice.code, {**choice.details, "skipped": [*unlimited_skipped, *choice.details["skipped"]]})
+    return choice
 
 
 def _lead_profile(run: Path) -> Optional[str]:

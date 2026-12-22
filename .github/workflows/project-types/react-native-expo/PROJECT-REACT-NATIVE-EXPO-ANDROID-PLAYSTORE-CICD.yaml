@@ -23,6 +23,13 @@
 # ENV_FILE (optional)                     : contents of the app .env file
 # GOOGLE_SERVICES_JSON (optional)         : contents of google-services.json (Firebase)
 # ==========================================================================================
+# 🚦 Release gate (optional)
+# ==========================================================================================
+# Set metadata.template.options.release_gate.workflow in version.yml to a reusable workflow of this repo
+# (on: workflow_call). The installer writes it in at the `# @release-gate` line under jobs:, and a failed gate
+# stops the build and the upload. Emergency bypass: repository variable RELEASE_GATE_BYPASS_REASON
+# (the gate is skipped and the reason goes to the run summary). Without the key that line stays a comment.
+# ==========================================================================================
 # 🔧 Optional repository variables
 # ==========================================================================================
 # ANDROID_PROMOTE_TO_CLOSED_TESTING : true (default) also promotes to closed testing
@@ -69,6 +76,7 @@ env:
   RELEASE_STATUS: ${{ vars.ANDROID_RELEASE_STATUS || 'completed' }}
 
 jobs:
+  # @release-gate
   build-aab:
     name: Signed AAB
     runs-on: ubuntu-latest

@@ -44,6 +44,9 @@ _IMAGE_PATTERNS = (
     re.compile(r"https?://\S+\.(?:png|jpe?g|gif|webp)(?:\?\S*)?(?=[\s)>\]]|$)", re.IGNORECASE),
 )
 
+# Link to a recording (uploaded evidence release asset, issue attachment or any .mp4 / .mov / .webm / .m4v URL)
+_VIDEO_PATTERN = re.compile(r"https?://\S+\.(?:mp4|mov|webm|m4v)\b", re.IGNORECASE)
+
 # GitHub Actions run or job URL
 _RUN_LINK_PATTERN = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/actions/runs/\d+", re.IGNORECASE)
 
@@ -75,15 +78,19 @@ def has_image(body: str) -> bool:
     return any(pattern.search(body) for pattern in _IMAGE_PATTERNS)
 
 
+def has_video(body: str) -> bool:
+    return bool(_VIDEO_PATTERN.search(body))
+
+
 def has_run_link(body: str) -> bool:
     return bool(_RUN_LINK_PATTERN.search(body))
 
 
-def has_log_excerpt(body: str) -> bool:
-    """Fenced block of 3+ non-empty lines under an evidence heading or right after a line that mentions a log or output"""
+def fenced_blocks(body: str) -> list[tuple[bool, str, list[str]]]:
+    """Fenced blocks > (is under an evidence heading or names a log just above, lines above, non-empty content lines)"""
     lines = body.splitlines()
     heading_is_evidence = False
-    index = 0
+    blocks, index = [], 0
     while index < len(lines):
         line = lines[index]
         if re.match(r"^\s{0,3}#{1,6}\s", line):
@@ -98,11 +105,16 @@ def has_log_excerpt(body: str) -> bool:
         content_lines = [text for text in lines[index + 1:closing] if text.strip()]
         context = " ".join(lines[max(0, index - _LOG_CONTEXT_LOOKBACK_LINES):index])
         is_log_context = heading_is_evidence or bool(_LOG_CONTEXT_PATTERN.search(context))
-        if (language not in _NON_LOG_FENCE_LANGUAGES and len(content_lines) >= LOG_EXCERPT_MINIMUM_LINES
-                and is_log_context):
-            return True
+        if language not in _NON_LOG_FENCE_LANGUAGES:
+            blocks.append((is_log_context, context, content_lines))
         index = closing + 1
-    return False
+    return blocks
+
+
+def has_log_excerpt(body: str) -> bool:
+    """Fenced block of 3+ non-empty lines under an evidence heading or right after a line that mentions a log or output"""
+    return any(is_log_context and len(content_lines) >= LOG_EXCERPT_MINIMUM_LINES
+               for is_log_context, _, content_lines in fenced_blocks(body))
 
 
 def has_test_table(body: str) -> bool:
@@ -123,6 +135,7 @@ def has_no_evidence_reason(body: str) -> bool:
 # ── Registry (order = report order) ────────────────────────────────────────
 EVIDENCE_KINDS: dict[str, EvidenceKind] = {kind.name: kind for kind in (
     EvidenceKind("image", "screenshot, recording or other image (markdown, <img>, uploaded asset URL)", has_image),
+    EvidenceKind("video", "link to a recording (.mp4, .mov, .webm), usually next to its GIF preview", has_video),
     EvidenceKind("run_link", "GitHub Actions run or job link", has_run_link),
     EvidenceKind("log_excerpt", f"fenced block of {LOG_EXCERPT_MINIMUM_LINES}+ lines under an evidence heading or after a line naming a log",
                  has_log_excerpt),

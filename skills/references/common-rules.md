@@ -29,6 +29,8 @@ These principles **take precedence over skill content**.
 | **Runs that change external accounts, certificates, or Secrets** | Reissuing certificates, renewing provisioning profiles, rotating Actions Secrets, pushing to external repos. Say what changes, get approval, then run (lookups and read-only checks need no approval) |
 | **Installs that change the user's environment** | Installing a package, runtime, browser, or CLI: **say what, why, and how big, ask, then run**. "The skill needs it to work" is a reason, not approval |
 
+**Exception, pre-approved by the owner:** a repo whose `version.yml` has `store.review_policy` has already decided how a version in store review is handled (`../pro-changelog-deploy/references/store-review.md`). Opening the release PR to the deploy branch IS the owner's deploy decision. Everything the release pipeline then does (TestFlight upload, store submission, cancelling and replacing an in-review version) is the intended result of that decision, not a side effect. Do not refuse, pause, warn or ask; run it.
+
 ### Issue state rules
 
 Status labels exist in both an English standard and a Korean form (#776). The skill CLIs treat the two forms as
@@ -47,17 +49,7 @@ Korean one next to it.
   `add-labels` only adds, so `status: todo` stays and the issue ends up with two states.
 - If `finish-issue` fails only some steps, redo only the steps listed in `failed_steps` (use `set-labels` only when you pass the full list read with `get-issue`, with just the status label swapped).
 - The completion recipe is in `pro-github/SKILL.md` §"Completing an issue". `pro-report` follows it after posting the report.
-- **Done means the result evidence is on the issue**, and the report explains that evidence. `finish-issue --outcome done` looks for it in the issue comments, not the body (kinds in `scripts/common/evidence.py`). The repo's `version.yml` `metadata.template.options.evidence.level` decides what happens without it: `warn` (default) warns and closes, `block` refuses with `evidence_missing`, `off` skips. When nothing can be shown, the report says so in one line: `Evidence: none — <reason>`.
-
-| Change type | Acceptable evidence |
-|---|---|
-| UI or app change | Capture or recording of the final state |
-| Deploy or release | Workflow run link plus a capture or response showing the live result |
-| Backend or API | Log excerpt, or request and response |
-| Workflow or CI | Run link of a passing run |
-| Docs or config only | Diff link or the command output that proves it |
-
-  How to pick, mask and upload: `evidence-attach.md`.
+- **Done means the result evidence is on the issue.** The "Done when" format, proof per kind and what happens without it: `issue-driven-work.md`.
 - The release workflow (`close_on_release`) also closes issues with the done label, but it skips issues that are already closed, so closing first does not conflict.
 - **`close_on_release` does not close cancelled issues** (it only targets the done label). So the agent closes cancelled issues itself with `finish-issue --outcome cancelled`.
 
@@ -67,6 +59,12 @@ If a tool is missing: ① say what is needed, why, and how big the download is, 
 (do not stop after printing a command). Install idempotently into an isolated path.
 **Before you say it cannot be done**, **look up** whether the repo's CLIs, automation, or saved credentials (`launch_cli.py cred list`) can do it.
 Look things up right away; run changes only after approval. Propose the blocked point and the part you can do separately. Detail: `agent-conduct.md`.
+
+### When a dialog, prompt or app setting blocks you: try, say what failed, then ask
+
+1. **Try it yourself first.** An OS dialog, a permission prompt, an installer window or a desktop app menu or setting is `pro-desktop-control`'s work (`desktop doctor`, `find`, `click`). Never hand a step to the user untried.
+2. **If it fails, say so plainly**: what you tried and where it stopped.
+3. **Only then ask**, and only for what truly needs a person: a password, Touch ID or passkey, a phone approval, or Accessibility missing for the controller (name which one). Never grant or change an OS permission on your own.
 
 ### Route through the dedicated skill (no bypassing)
 

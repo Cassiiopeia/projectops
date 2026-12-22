@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-PLUGIN_ROOT = Path(os.environ.get("CLAUDE_PLUGIN_ROOT") or Path(__file__).resolve().parents[1])
+PLUGIN_ROOT = Path(os.environ.get("PLUGIN_ROOT") or os.environ.get("CLAUDE_PLUGIN_ROOT") or Path(__file__).resolve().parents[1])
 LAUNCH_CLI = PLUGIN_ROOT / "skills" / "pro-launch" / "scripts" / "launch_cli.py"
 LAUNCH_SCRIPTS = LAUNCH_CLI.parent
 RELEASE_TIMEOUT_SECONDS = 25
@@ -82,4 +82,4 @@ def main(stdin_text: str, environ: dict) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.stdin.read() if not sys.stdin.isatty() else "", dict(os.environ)))
+    sys.exit(main(sys.stdin.buffer.read().decode("utf-8") if not sys.stdin.isatty() else "", dict(os.environ)))

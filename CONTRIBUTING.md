@@ -19,10 +19,24 @@ a release-note provider, a language, a skill), read [ARCHITECTURE.md](ARCHITECTU
   OS, and the run log (see below) for installer problems.
 - **Ask a question**: use [Discussions](https://github.com/Cassiiopeia/projectops/discussions) rather than an issue.
 - **Fix something small**: look for issues labeled `good first issue` or `help wanted`.
+- **See what is planned**: [ROADMAP.md](ROADMAP.md).
 - **Claim an issue before you start**: comment `/assign` on its own line on a `good first issue` or `help wanted` issue and
-  a bot assigns it to you (`/unassign` gives it back), so two people do not fix the same thing. If no pull request is linked within 7 days, the
-  assignment is released and the issue is free again.
+  a bot assigns it to you (`/unassign` gives it back), so two people do not fix the same thing. The bot's reply names the
+  release time (UTC): if no pull request is linked by then (7 days; a draft pull request counts), the assignment is
+  released and the issue is free again. You get one reminder on day 5.
   Open your pull request against `develop` and write `Fixes #<number>` in its description.
+  - You can hold **1** claim without a linked pull request until your first pull request here is merged, then **2**.
+    Over the limit, the bot lists your claims; open a pull request for one or `/unassign` one first.
+  - Issues labeled `needs triage`, `status: on hold` or `status: feedback` are not ready and cannot be claimed.
+  - After the bot has released the same issue from you twice, it no longer assigns it to you; ask a maintainer instead.
+  - Once your pull request is open, the claim stays while it waits on review. If it waits on you (a draft, changes
+    requested, or failing checks) and you push no commit and post no comment for 14 days, the bot labels it `stale`;
+    7 more quiet days and it closes the pull request and releases the issue. A comment removes the label at once, a
+    push at the next daily pass. A pull request closed without merge releases the issue at the next daily pass.
+  - Opened a pull request without claiming first? If it says `Fixes #<number>` for a free `good first issue` or
+    `help wanted` issue and you are within your limit, the bot assigns the issue to you at its next daily pass. If the
+    issue is taken or you are over the limit, the pull request is labeled `needs issue assignment` and stays open; it
+    gets the issue once the other claim is released. The bot never closes a pull request for a missing claim.
 - **Anything bigger** (new project type, new workflow, behavior change): open an issue first and wait for a maintainer
   to confirm the direction before you write code.
 
@@ -34,10 +48,14 @@ You need Node.js 20.12 or newer, Python 3.12 (for the script and skill tests) an
 git clone https://github.com/<you>/projectops.git
 cd projectops
 git remote add upstream https://github.com/Cassiiopeia/projectops.git
-python3 -m pip install pytest pyyaml
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install pytest pyyaml
 ```
 
-On Windows, use `python` instead of `python3`; `python3` can be the Microsoft Store stub.
+A virtual environment is needed on macOS with Homebrew Python and on recent Linux distributions: a plain `pip install` stops with "externally-managed-environment" (PEP 668).
+On Windows, use `python` instead of `python3` (`python3` can be the Microsoft Store stub) and activate with `.venv\Scripts\activate`.
+Open a new terminal later? Run the `activate` line again before the checks.
 
 The project has no runtime npm dependencies, so there is nothing else to install.
 
@@ -58,7 +76,7 @@ To try the installer on a scratch project:
 
 ```bash
 mkdir /tmp/try && cd /tmp/try && git init
-node /path/to/projectops/bin/projectops.js --lang en
+node /path/to/projectops/src/bin/projectops.js --lang en
 ```
 
 ## Translations
@@ -131,7 +149,8 @@ AI tools are welcome. You are responsible for what you submit:
 - Say so in the PR description if an agent wrote a significant part of the change.
 - Keep PRs focused. Large generated refactors without a prior issue will be closed.
 - Automated PRs are closed without review when the issue was not claimed with `/assign`, when they change files the
-  issue does not ask about, or when the description claims checks that were not run.
+  issue does not ask about, or when the description claims checks that were not run. This is a maintainer rule: the
+  claim bot itself only labels a pull request without a claim and never closes it for that.
 
 ## Reporting problems with the installer
 

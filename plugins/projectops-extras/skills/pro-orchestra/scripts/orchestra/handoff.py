@@ -7,16 +7,18 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from . import decisions, ledger, messages, roster, store
+from . import inbox, decisions, groups, ledger, messages, notes, roster, store
 from .brief import one_line
 from .leases import now_text
 from .projectops_paths import log_dir
 
 HANDOFF_FILE_NAME = "handoff.md"
+# Its changes are the watcher's own bookkeeping, nothing a successor reads
+WATCHER_FILE_NAME = "watcher.json"
 # Messages listed from the log (newest last)
 RECENT_MESSAGES_SHOWN = 10
 # Tasks in these statuses need nothing more from the lead
-CLOSED_STATUSES = (ledger.STATUS_VERIFIED, ledger.STATUS_CANCELLED)
+CLOSED_STATUSES = (ledger.STATUS_VERIFIED, ledger.STATUS_CANCELLED, ledger.STATUS_SPLIT)
 NONE_TEXT = "None."
 # Longest text of one value (title, question, summary) in the file
 VALUE_MAX_CHARACTERS = 200
@@ -30,6 +32,17 @@ def write_handoff(run: Path) -> Path:
     return path
 
 
+def renew_if_changed(run: Path) -> bool:
+    """Write handoff.md again when something of the run changed after it, so it is never older than the last event"""
+    run = Path(run)
+    path = run / HANDOFF_FILE_NAME
+    changed = max((item.stat().st_mtime_ns for item in run.glob("*.json") if item.name != WATCHER_FILE_NAME), default=0)
+    if path.is_file() and path.stat().st_mtime_ns >= changed:
+        return False
+    write_handoff(run)
+    return True
+
+
 # Rendering
 
 def _render(run: Path) -> str:
@@ -39,6 +52,11 @@ def _render(run: Path) -> str:
         _section("Goal", [_goal_of(run)]),
         _section("Open tasks", _task_lines(tasks), _closed_task_line(tasks)),
         _section("Open decisions", _decision_lines(run)),
+        _section("Notes of the leads", [f"- [{note.get('kind')}] {one_line(note.get('text'))} ({note.get('time')})"
+                                        for note in notes.all_notes(run)]),
+        _section("Messages nobody handled", [f"- {entry['id']} {entry.get('from')} {entry.get('kind')}: "
+                                             f"{one_line(entry.get('text'), VALUE_MAX_CHARACTERS)}"
+                                             for entry in inbox.unhandled(run)]),
         _section("Roster", _roster_lines(run)),
         _section(f"Last {RECENT_MESSAGES_SHOWN} messages", _message_lines(run)),
     ]
@@ -66,6 +84,8 @@ def _task_line(task: dict) -> str:
     if task.get("agent_id"):
         owner = ", ".join(one_line(value) for value in (task.get("agent_id"), task.get("runtime"), task.get("profile")) if value)
         parts.append(f"owner {task.get('owner_role') or 'worker'} ({owner})")
+    if task.get("machine") or groups.group_id_of(task):
+        parts.append(f"on {groups.machine_name(task)}" + (f", group {groups.group_id_of(task)}" if groups.group_id_of(task) else ""))
     parts.append("scope " + ", ".join(one_line(entry) for entry in task.get("scope") or []))
     resume = {key: value for key, value in (task.get("resume") or {}).items() if value}
     if resume:

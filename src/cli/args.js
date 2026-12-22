@@ -5,7 +5,7 @@ import { VALID_TYPES } from "../context.js";
 import { SUPPORTED_LANGS, t } from "../i18n/index.js";
 import { REPO_LANGUAGES } from "../core/repo-language.js";
 
-import { DEPLOY_TARGETS, PUBLISH_TARGETS, INTENT_VALUES, LABEL_STYLES } from "../core/constants.js";
+import { DEPLOY_TARGETS, PUBLISH_TARGETS, INTENT_VALUES, LABEL_STYLES, ISSUE_COMMENT_LANGUAGES } from "../core/constants.js";
 
 // core/constants.js owns the value lists. Re-exported here so existing import paths keep working.
 export { DEPLOY_TARGETS, PUBLISH_TARGETS, INTENT_VALUES };
@@ -19,6 +19,21 @@ const BRANCH_RE = /^[\p{L}\p{N}][\p{L}\p{N}._/-]*$/u;
 export const MODE_VALUES = ["full", "version", "workflows", "issues", "skills", "doctor", "options", "interactive"];
 
 // argv (process.argv.slice(2)) → parse result. Throws on error (caller exits 1).
+// Without an explicit list yet, remember the removal instead of turning "not given" into "publish nothing"
+function removePublishTarget(result, target) {
+  if (result.publishTargets === null) result.publishRemovals.push(target);
+  else result.publishTargets = result.publishTargets.filter((t) => t !== target);
+}
+
+// Branch value of a branch flag. It is inserted as is into workflow yaml and shell, so only safe names pass.
+function readBranchValue(args, errorKey) {
+  const v = (args.shift() ?? "").trim();
+  if (v && (!BRANCH_RE.test(v) || v.includes("..") || v.endsWith("/") || v.endsWith(".lock"))) {
+    throw new CliError(t(errorKey, { v }));
+  }
+  return v;
+}
+
 export function parseArgs(argv) {
   const result = {
     mode: "interactive",
@@ -27,8 +42,13 @@ export function parseArgs(argv) {
     primaryType: "",
     deployTarget: null,      // Deploy axis: docker-ssh|vercel|none, null = unset
     publishTargets: null,    // Publish axis: target array, null = unset
-    deployBranch: "",        // Release PR head branch: --deploy-branch, empty = not given
-    deployTriggerBranch: "", // Branch that triggers deploy workflows: --deploy-trigger-branch, empty = default branch
+    publishRemovals: [],     // --no-nexus, --no-npm-publish without --publish: taken out of the stored list
+    releaseBranch: "",       // Deploy branch: --release-branch, empty = not given (stored value, else layout A with deploy)
+    developmentBranch: "",   // Development branch, layout B only: --development-branch, empty = not given
+    deployBranch: "",        // Old name of --development-branch: --deploy-branch, empty = not given
+    deployTriggerBranch: "", // Old name of --release-branch: --deploy-trigger-branch, empty = not given
+    noCreateBranch: false,   // --no-create-branch: never create the deploy or development branch
+    issueCommentLanguage: null, // --issue-comment-language repo|auto|en|ko
     language: null,          // Repo text language: --language en|ko (differs from the screen language --lang)
     labelStyle: null,        // Status label style: --label-style en|ko
     intent: null,            // Project nature: --intent app|library|both|none|manual, null = unset (inferred)
@@ -36,6 +56,7 @@ export function parseArgs(argv) {
     aiPrSummary: null,   // Whether to include the AI change summary workflow
     codeReviewCoderabbit: null, // --coderabbit: whether to install the CodeRabbit code review config (.coderabbit.yaml) (null = not given → saved value, else off)
     projectsSync: null,  // Whether to include the Projects board sync workflow (null = not given)
+    issueAssignment: null, // Whether to include the /assign issue claiming workflow (null = not given)
     ciMinutesSaver: null, // CI minutes saver substitution (null = not given → saved value, else off)
     json: false,         // --json: machine-readable output (--mode options)
     removeLegacy: false, // Also move old-generation deploy workflows (confirm tier) aside as .bak
@@ -121,27 +142,36 @@ export function parseArgs(argv) {
           if (!targets.includes(pt)) targets.push(pt);
         }
         result.publishTargets = targets;
+        result.publishRemovals = [];
+        break;
+      }
+      case "--release-branch": {
+        // Deploy branch. Equal to the default branch = development branch flow (layout B).
+        const v = readBranchValue(args, "args.releaseBranch");
+        if (v) result.releaseBranch = v;
+        break;
+      }
+      case "--development-branch": {
+        // Development branch, layout B only. Goes into workflow yaml and shell, so only safe branch names.
+        const v = readBranchValue(args, "args.developmentBranch");
+        if (v) result.developmentBranch = v;
         break;
       }
       case "--deploy-branch": {
-        // Release PR head branch. Separate from default_branch.
-        const v = (args.shift() ?? "").trim();
-        // Inserted as is into workflow yaml and shell, so only safe branch names are allowed
-        if (v && (!BRANCH_RE.test(v) || v.includes("..") || v.endsWith("/") || v.endsWith(".lock"))) {
-          throw new CliError(t("args.deployBranch", { v }));
-        }
+        // Old name of --development-branch
+        process.stderr.write(t("args.deployBranchDeprecated") + "\n");
+        const v = readBranchValue(args, "args.deployBranch");
         if (v) result.deployBranch = v;
         break;
       }
       case "--deploy-trigger-branch": {
-        // Branch whose push runs the deploy. Used only when split from the default branch. Goes into workflow yaml as is, so same check as --deploy-branch.
-        const v = (args.shift() ?? "").trim();
-        if (v && (!BRANCH_RE.test(v) || v.includes("..") || v.endsWith("/") || v.endsWith(".lock"))) {
-          throw new CliError(t("args.deployBranch", { v }));
-        }
+        // Old name of --release-branch
+        process.stderr.write(t("args.deployTriggerBranchDeprecated") + "\n");
+        const v = readBranchValue(args, "args.deployTriggerBranch");
         if (v) result.deployTriggerBranch = v;
         break;
       }
+      case "--no-create-branch": result.noCreateBranch = true; break;
       case "--intent": {
         // Project nature. If not given, inferred from --deploy/--publish.
         const v = (args.shift() ?? "").trim();
@@ -156,16 +186,25 @@ export function parseArgs(argv) {
         // Differs from the screen language (--lang): this is the language of templates written into the user repo.
         const v = (args.shift() ?? "").trim();
         if (!LANGUAGE_VALUES.includes(v)) {
-          throw new CliError(`--language must be one of ${LANGUAGE_VALUES.join(" | ")}: '${v}'`);
+          throw new CliError(t("args.language", { values: LANGUAGE_VALUES.join(" | "), v }));
         }
         result.language = v;
         break;
       }
+      case "--issue-comment-language": {
+        const v = (args.shift() ?? "").trim();
+        if (!ISSUE_COMMENT_LANGUAGES.includes(v)) {
+          throw new CliError(t("args.issueCommentLanguage", { values: ISSUE_COMMENT_LANGUAGES.join(" | "), v }));
+        }
+        result.issueCommentLanguage = v;
+        break;
+      }
+
       case "--label-style": {
         // Status label style. If not given, saved version.yml value → (new en / existing ko).
         const v = (args.shift() ?? "").trim();
         if (!LABEL_STYLE_VALUES.includes(v)) {
-          throw new CliError(`--label-style must be one of ${LABEL_STYLE_VALUES.join(" | ")}: '${v}'`);
+          throw new CliError(t("args.labelStyle", { values: LABEL_STYLE_VALUES.join(" | "), v }));
         }
         result.labelStyle = v;
         break;
@@ -174,10 +213,11 @@ export function parseArgs(argv) {
       case "--nexus":
         process.stderr.write(t("args.nexusDeprecated") + "\n");
         result.publishTargets = [...new Set([...(result.publishTargets ?? []), "nexus"])];
+        result.publishRemovals = result.publishRemovals.filter((t) => t !== "nexus");
         if (result.deployTarget === null) result.deployTarget = "none";
         break;
       case "--no-nexus":
-        result.publishTargets = (result.publishTargets ?? []).filter((t) => t !== "nexus");
+        removePublishTarget(result, "nexus");
         break;
       case "--secret-backup": result.includeSecretBackup = true; break;
       case "--no-secret-backup": result.includeSecretBackup = false; break;
@@ -188,6 +228,8 @@ export function parseArgs(argv) {
       case "--no-ai-summary": result.aiPrSummary = false; break;
       case "--projects-sync": result.projectsSync = true; break;
       case "--no-projects-sync": result.projectsSync = false; break;
+      case "--issue-assignment": result.issueAssignment = true; break;
+      case "--no-issue-assignment": result.issueAssignment = false; break;
       case "--ci-minutes-saver": result.ciMinutesSaver = true; break;
       case "--no-ci-minutes-saver": result.ciMinutesSaver = false; break;
       case "--remove-legacy": result.removeLegacy = true; break;
@@ -196,9 +238,10 @@ export function parseArgs(argv) {
       case "--npm-publish":
         process.stderr.write(t("args.npmPublishDeprecated") + "\n");
         result.publishTargets = [...new Set([...(result.publishTargets ?? []), "npm"])];
+        result.publishRemovals = result.publishRemovals.filter((t) => t !== "npm");
         break;
       case "--no-npm-publish":
-        result.publishTargets = (result.publishTargets ?? []).filter((t) => t !== "npm");
+        removePublishTarget(result, "npm");
         break;
       case "--paths": result.pathsCsv = args.shift() ?? ""; break;
       case "-h": case "--help": result.help = true; break;

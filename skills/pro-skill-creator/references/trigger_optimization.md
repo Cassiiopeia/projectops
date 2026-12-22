@@ -51,7 +51,7 @@ If `claude -p` is blocked on the in-house network, this loop does not run. Use t
 ## Description writing tips (without quantitative optimization)
 
 1. **Quote example trigger utterances directly** — "show me the MR changed files", "make a skill"
-2. **Write in English by default, and add the users' own language** — e.g. a Korean team types mostly Korean but uses English technical terms, so include both
+2. **Write in English by default; add the users' own language only if a trigger test shows the English one misses** — each added phrase costs tokens in every session
 3. **Include concrete topics/project aliases** — CM, query server, systemdashboard, etc.
 4. **Use "pushy" wording** — "always invoke", "when the user mentions X, Y, or Z". Too modest and it never gets invoked.
-5. **Not too long** — ~200~300 characters. Too long lowers the signal-to-noise ratio.
+5. **Not too long** — about 300 characters at most. Too long lowers the signal-to-noise ratio.

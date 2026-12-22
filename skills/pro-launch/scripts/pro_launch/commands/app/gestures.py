@@ -24,6 +24,9 @@ OVERLOADED_DRIVER_STARTUP_TIMEOUT_MILLISECONDS = 180000
 REPORTED_MEMORY_PRESSURES = ("high", "critical")
 # Recommend a session when an iOS action without a persistent session takes longer than this (seconds; about 1s with a session)
 SLOW_IOS_WITHOUT_SESSION_SECONDS = 15
+# Under a wm size/density override the Android dump can miss elements near the screen edges that app shot still shows
+DISPLAY_OVERRIDE_ADVICE = ("Display override is on (wm size/density): elements can be missing from this list. Compare with app shot and "
+                           "tap the missing ones with --at ratios, or ask whoever set the override to reset it (wm size reset, wm density reset)")
 # session_fallback meaning there is no session at all (other reasons mean a session exists but could not be used — do not ask to start it again)
 SESSION_MISSING_FALLBACKS = ("session_gone",)
 
@@ -236,14 +239,22 @@ def auto_record_backend(be) -> None:
             pass
 
 
+def display_override_fields(be, dev_id: str | None) -> dict:
+    """{display_override} when an Android wm size/density override is on, else {} (one adb call)."""
+    override = be.display_override(dev_id)
+    return {"display_override": override} if override else {}
+
+
 def not_found_response(be, dev_id, field: str, value: str, nodes: list[dict] | None, args=None) -> int:
     """When not found, so guesses are not repeated: screen language, values actually on screen (wording from both text and desc), closest selector."""
     if nodes is None:
         nodes = be.nodes(dev_id) or []
     suggestion = node_match.did_you_mean(nodes, value)
+    override_fields = display_override_fields(be, dev_id)
+    next_step = "app tap again with a value from candidates (text in the screen language as is)"
     return out(with_session_advice({"ok": False, "code": "not_found", "device": dev_id,
                 "error": f"No element with {field}={value!r} (checked text and desc, incl. doubled labels and partial matches)",
                 "locale": be.locale(dev_id), "candidates": node_match.candidate_values(nodes, field),
-                **({"did_you_mean": suggestion} if suggestion else {}), **session_fields(be),
+                **({"did_you_mean": suggestion} if suggestion else {}), **session_fields(be), **override_fields,
                 "elapsed_seconds": elapsed_seconds(args),
-                "next": "app tap again with a value from candidates (text in the screen language as is)"}, be, dev_id, args))
+                "next": f"{next_step}; {DISPLAY_OVERRIDE_ADVICE}" if override_fields else next_step}, be, dev_id, args))

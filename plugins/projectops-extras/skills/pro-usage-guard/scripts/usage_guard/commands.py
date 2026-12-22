@@ -262,7 +262,8 @@ def _fact_view(item: dict, now: datetime, context: Context) -> dict:
     return view
 
 
-def rule_text(rule: dict, strings: timefmt.Strings) -> str:
+def rule_text(rule: dict, strings: timefmt.Strings, now: datetime | None = None, zone=None) -> str:
+    """Rule in words; with now and zone, a rule past its until day reads as expired"""
     days = rule.get("days")
     if not days or len(days) == 7:
         days_text = strings.text("days.all")
@@ -281,6 +282,9 @@ def rule_text(rule: dict, strings: timefmt.Strings) -> str:
         text = strings.text("rule.text", days=days_text, span=span, window=window, cap=rule["cap"])
     if rule.get("exempt_on_reset_day"):
         text += " " + strings.text("rule.reset_day_suffix")
+    if rule.get("until"):
+        is_expired = now is not None and zone is not None and rules.is_expired(rule, now, zone)
+        text += " " + strings.text("rule.expired_suffix" if is_expired else "rule.until_suffix", date=rule["until"])
     return " ".join(text.split())
 
 
@@ -304,6 +308,8 @@ def _check_summary(alias, verdict, view, blocking, ignored, free_local, strings)
                                   used=f"{first['used_percent']:g}")]
         if free_local:
             parts.append(strings.text("check.free_at", when=free_local))
+    elif verdict["reason"] == "renews_on_start":
+        parts = [strings.text("check.renews_on_start", profile=alias)]
     elif verdict["reason"] == "window_missing":
         parts = [strings.text("check.unknown_window", profile=alias, window=verdict["missing"][0]["window"],
                               action=verdict["action"])]

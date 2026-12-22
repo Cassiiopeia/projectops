@@ -16,6 +16,13 @@
 # GOOGLE_SERVICES_JSON: Firebase google-services.json
 # GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64: Play Console service account (base64)
 # ===================================================================
+# 🚦 Release gate (optional)
+# ===================================================================
+# Set metadata.template.options.release_gate.workflow in version.yml to a reusable workflow of this repo
+# (on: workflow_call). The installer writes it in at the `# @release-gate` line under jobs:, and a failed gate
+# stops the build and the upload. Emergency bypass: repository variable RELEASE_GATE_BYPASS_REASON
+# (the gate is skipped and the reason goes to the run summary). Without the key that line stays a comment.
+# ===================================================================
 
 name: PROJECT-FLUTTER-ANDROID-PLAYSTORE-INTERNAL-CICD
 # A manual run records the chosen mode in the run name — push deploys use this name to tell "whether production was submitted recently" (#816).
@@ -26,18 +33,20 @@ on:
     branches: ["main"]
   workflow_dispatch:
     inputs:
+      # default = no choice made here: store-deploy.json, then repo variable ANDROID_DEPLOY_MODE, then store_only (an automatic release wakes this workflow with no inputs, and GitHub fills each input's default)
       deploy_mode:
-        description: "Deploy mode (store_only = up to internal / store_prepare = production draft / store_submit = submit for review automatically)"
+        description: "Deploy mode: default = store-deploy.json, then repo variable ANDROID_DEPLOY_MODE, then store_only / store_only = up to internal / store_prepare = production draft / store_submit = submit for review automatically"
         required: false
-        default: "store_only"
+        default: "default"
         type: choice
         options:
+          - default
           - store_only
           - store_prepare
           - store_submit
-      # Changes the release mode for this run only. default = repo variable STORE_RELEASE_MODE → auto (#1125)
+      # Changes the release mode for this run only. default = store-deploy.json, then repo variable STORE_RELEASE_MODE, then auto
       store_release_mode:
-        description: "Release after review (store_submit only): auto = goes live when approved / manual = production stays a draft and a person starts the rollout in Play Console. default = repo variable STORE_RELEASE_MODE, then auto"
+        description: "Release after review (store_submit only): auto = goes live when approved / manual = production stays a draft and a person starts the rollout in Play Console. default = store-deploy.json android.release_after_approval, then repo variable STORE_RELEASE_MODE, then auto"
         required: false
         default: "default"
         type: choice
@@ -56,7 +65,7 @@ on:
           - "true"
           - "false"
       promote_to_open_testing:
-        description: "Also upload to the open testing (beta) track. default = repo variable ANDROID_PROMOTE_TO_OPEN_TESTING, then false"
+        description: "Also upload to the open testing (beta) track. default = store-deploy.json, then repo variable ANDROID_PROMOTE_TO_OPEN_TESTING, then false"
         required: false
         default: "default"
         type: choice
@@ -70,6 +79,16 @@ on:
         required: false
         default: false
         type: boolean
+      # Android supports only hold: Play replaces the previous review with the new release by itself (#1644)
+      store_review:
+        description: "Production review, this run only: default = release PR label, then version.yml store.review_policy / hold = do not go past internal testing in this run (store_prepare and store_submit become store_only)"
+        required: false
+        default: "default"
+        type: choice
+        options:
+          - default
+          - auto
+          - hold
       whats_new_override:
         description: "Use this as the Play release notes for this run only (empty = follow the env STORE_WHATS_NEW_OVERRIDE rule)"
         required: false
@@ -82,6 +101,8 @@ permissions:
   contents: read
   # Find recent manual production submissions (store_deploy_config.py review-guard, #816)
   actions: read
+  # Read the labels of the merged release PR (per-release store review choice, #1644)
+  pull-requests: read
 
 # ============================================
 # 🔧 Per-project settings (edit the values below)
@@ -111,8 +132,8 @@ env:
   # Change repo variables in Settings → Secrets and variables → Actions → Variables.
   # Why a repo variable and not code: in an emergency, automatic submission must be switchable off at once without a deploy (set store_only).
   # Leave it empty (store_only) while you have no production access — production stages would fail every time.
-  # A value chosen in a manual run (workflow_dispatch) wins. Intermediate tracks are handled by the PROMOTE_* switches below.
-  DEPLOY_MODE: ${{ github.event.inputs.deploy_mode || vars.ANDROID_DEPLOY_MODE || 'store_only' }}
+  # A value chosen in a manual run (workflow_dispatch) wins; default means no choice. Intermediate tracks are handled by the PROMOTE_* switches below.
+  DEPLOY_MODE: ${{ (github.event.inputs.deploy_mode != 'default' && github.event.inputs.deploy_mode) || vars.ANDROID_DEPLOY_MODE || 'store_only' }}
   # Override for the store 'What's new' text — the 'Release notes' field in Play Console.
   #   With a value → that text is used every time regardless of version.
   #   ""(empty string) → no override; the matching version entry from CHANGELOG.json is used.
@@ -140,13 +161,15 @@ env:
   # Raising the fraction after a staged rollout is not automated — a person raises it in Play Console Production > Release management,
   # and halts the rollout on the same screen if something goes wrong. Change it with the repo variable ANDROID_PRODUCTION_ROLLOUT.
   PRODUCTION_ROLLOUT: ${{ vars.ANDROID_PRODUCTION_ROLLOUT || '1.0' }}
-  # Release mode (#1125) — who releases after review passes in store_submit. Priority: manual run input > repo variable > auto
+  # Release mode — who releases after review passes in store_submit.
+  # Priority: manual run input > store-deploy.json android.release_after_approval (the resolve step) > repo variable > auto
   #   auto   : production promoted as completed → released as soon as review passes (default, current behavior)
   #   manual : production promoted as draft → a person presses 'Start rollout' in the console (the Play API has no "review only, hold" state)
   # The repo variable STORE_RELEASE_MODE is shared with iOS (PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml).
   STORE_RELEASE_MODE: ${{ (github.event.inputs.store_release_mode != 'default' && github.event.inputs.store_release_mode) || vars.STORE_RELEASE_MODE || 'auto' }}
 
 jobs:
+  # @release-gate
   prepare-build:
     name: Prepare environment
     runs-on: ubuntu-latest
@@ -736,7 +759,18 @@ jobs:
           INPUT_DEPLOY_MODE: ${{ github.event.inputs.deploy_mode }}
           # Only a manual run choosing true/false wins over the file (default and push let the file win, #1005)
           INPUT_PROMOTE_TO_CLOSED_TESTING: ${{ github.event.inputs.promote_to_closed_testing }}
+          INPUT_PROMOTE_TO_OPEN_TESTING: ${{ github.event.inputs.promote_to_open_testing }}
+          INPUT_STORE_RELEASE_MODE: ${{ github.event.inputs.store_release_mode }}
         run: python3 .github/scripts/store_deploy_config.py resolve --platform android
+
+      # Store review policy (#1644): only hold matters on Android (it lowers store_prepare/store_submit to store_only for this run).
+      # run input > store-review label on the merged release PR > version.yml store.review_policy > auto
+      - name: Resolve store review policy
+        working-directory: ${{ github.workspace }}
+        env:
+          INPUT_STORE_REVIEW: ${{ github.event.inputs.store_review }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/store_review.py resolve --platform android
 
       # Keep closed/open promotions from restarting a manually submitted production review in progress (#816).
       # Applies to manual runs too — only runs with force_promote_during_review on skip it (#1005).
@@ -775,6 +809,13 @@ jobs:
           mkdir -p android/fastlane
           cp android/fastlane/Fastfile.playstore android/fastlane/Fastfile
           echo "✅ Fastfile copied (Fastfile.playstore → Fastfile)"
+
+          # store-deploy.json can set the release mode to manual after the preflight in prepare-build ran,
+          # so check again here: a Fastfile that never reads it would still release production when approved.
+          if [ "$STORE_RELEASE_MODE" = "manual" ] && ! grep -q "STORE_RELEASE_MODE" android/fastlane/Fastfile.playstore; then
+            echo "::error title=Fastfile does not read STORE_RELEASE_MODE::Release mode is manual, but android/fastlane/Fastfile.playstore never reads STORE_RELEASE_MODE, so production would still go live when approved. Regenerate it with .github/util/flutter/playstore-wizard, or set the release mode back to auto."
+            exit 1
+          fi
 
           # If the Fastfile does not read a value the workflow passes, the setting is silently ignored (#766).
           # This really happened with a hand-edited Fastfile, so when a non-default value is passed

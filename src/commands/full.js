@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { writeText } from "../core/fsutil.js";
 import { PATHS } from "../core/paths.js";
 import { installAgentGuide } from "../core/agent-guide.js";
-import { buildVersionYml, mergeDeployValues, resolveUpdatedBy, customYml } from "../core/version-yml.js";
+import { buildVersionYml, mergeDeployValues, resolveUpdatedBy, customYml, keepStampsIfUnchanged } from "../core/version-yml.js";
 import { markerForType } from "../core/detect.js";
 import { addVersionSectionToReadme } from "../core/copy/readme.js";
 import { copyWorkflows } from "../core/copy/workflows.js";
@@ -19,6 +19,7 @@ import { copyCoderabbit } from "../core/copy/coderabbit.js";
 import { ensureGitignore } from "../core/copy/gitignore.js";
 import { applyLabelStyle } from "../core/label-style.js";
 import { applyRepoLanguage } from "../core/repo-language.js";
+import { guardUserTemplates } from "../core/user-templates.js";
 import { t } from "../i18n/index.js";
 import { verifyInstall } from "../core/verify.js";
 import { toTemplateOptions } from "../core/resolve-options.js";
@@ -47,15 +48,18 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
     wfCounters.deployValues || new Map()); // Map<type, Map<key,value>
 
   // 1. Generate version.yml (full regeneration — metadata → deploy → template order)
-  step("write-version-yml", () => writeText(join(targetRoot, PATHS.versionFile),
+  //    The stamps (last_updated and the dates) move only when something else in it changed or workflows were written.
+  const previousYml = existsSync(vyFile) ? readFileSync(vyFile, "utf8") : "";
+  const filesChanged = (wfCounters.copiedFiles?.length ?? 0) > 0 || (wfCounters.templateAdded ?? 0) > 0;
+  step("write-version-yml", () => writeText(join(targetRoot, PATHS.versionFile), keepStampsIfUnchanged(previousYml,
     buildVersionYml({
       version, types, paths, pathMarkers, branch, deployBranch, versionCode, now, today,
       deployValues,
       // Keep keys the generator does not know (issue_helper, etc.) — version.yml is rewritten every time, so otherwise they vanish on every update
       ...customYml(vyFile),
-      updatedBy: resolveUpdatedBy(existsSync(vyFile) ? readFileSync(vyFile, "utf8") : "", targetRoot),
+      updatedBy: resolveUpdatedBy(previousYml, targetRoot),
       templateOptions: toTemplateOptions(context, { mode: "full", optionsDate: today }),
-    })), { version, versionCode });
+    }), { filesChanged })), { version, versionCode, filesChanged });
 
   // 2. README version section
   step("update-readme", () => addVersionSectionToReadme(version, targetRoot, language), { version });
@@ -63,6 +67,8 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
   // 5. scripts / config
   //    Areas outside workflows are recorded too — so the log alone shows "were my scripts updated".
   step("copy-scripts", () => copyScripts(tempDir, targetRoot));
+  // Templates and the label list the user changed are put back after the last step that rewrites them
+  const userTemplates = guardUserTemplates(tempDir, targetRoot, { templateVersion, now });
   step("copy-config", () => copyConfigFolder(tempDir, targetRoot));
 
   // 6. util (per type)
@@ -94,6 +100,9 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
   // Status label style — the template source is English, so Korean repos rename back after copying is done.
   step("apply-label-style", () => applyLabelStyle(targetRoot, labelStyle), { labelStyle });
 
+  const keptTemplates = step("keep-user-templates", () => userTemplates.finish());
+  for (const kept of keptTemplates) hooks.trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming });
+
   // 9. Post-install verification — rereads the final result written to disk.
   //    Substitution happens scattered per file and auto tokens depend on resolver results,
   //    so looking at the final content is the only way to see what will actually deploy.
@@ -113,5 +122,5 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
     hooks.trace?.event("verify", "required-key", name, { workflows: users });
   }
 
-  return { workflows: wfCounters, verification };
+  return { workflows: wfCounters, verification, keptTemplates };
 }

@@ -78,7 +78,7 @@ npx projectops --deploy docker-ssh --publish nexus,npm
 
 | 선택 | 포함되는 워크플로우 | 원본 위치 |
 |------|-------------------|----------|
-| `--deploy docker-ssh` | 각 타입의 서버 배포 세트 (Spring: SIMPLE/NONSTOP-TRAEFIK/NONSTOP-NGINX/PR-PREVIEW, Python: SIMPLE-CICD/PR-PREVIEW) | `project-types/<type>/server-deploy/` |
+| `--deploy docker-ssh` | 각 타입의 서버 배포 세트 (Spring: SIMPLE/NONSTOP-TRAEFIK/NONSTOP-NGINX/PR-PREVIEW, Python: SIMPLE-CICD/PR-PREVIEW, React: CICD) | `project-types/<type>/server-deploy/` |
 | `--deploy vercel` | `PROJECT-COMMON-VERCEL-DEPLOY` (VERCEL_TOKEN·VERCEL_ORG_ID·VERCEL_PROJECT_ID secret 필요) | `project-types/common/deploy/vercel/` |
 | `--deploy none` | 서버 배포 워크플로우 제외 | - |
 | `--publish nexus` | `PROJECT-SPRING-NEXUS-CI` / `-NEXUS-PUBLISH` | `project-types/spring/publish/nexus/` |
@@ -138,12 +138,12 @@ npx projectops --paths "flutter=app,react=client"
 
 ### 감지 대상 (v4.3.x 스냅샷)
 
-전체 목록의 SSOT는 `src/core/migrations/registry.js`입니다 (총 55항목). 요약:
+전체 목록의 SSOT는 `src/core/migrations/registry.js`입니다 (총 56항목). 요약:
 
 | 분류 | 수 | 내용 |
 |------|-----|------|
 | **workflow / safe** | 18 | 1세대 리네임(`PROJECT-VERSION-CONTROL` 등), 구명칭 릴리스 워크플로우(`PROJECT-AUTO-CHANGELOG-CONTROL`·`PROJECT-COMMON-AUTO-CHANGELOG-CONTROL` → `PROJECT-COMMON-RELEASE-CHANGELOG`), 리브랜딩 리네임(`PROJECT-FLUTTER-SUH-LAB-APP-BUILD-TRIGGER` → `PROJECT-FLUTTER-PROJECTOPS-APP-BUILD-TRIGGER`), next 타입 폐지(`PROJECT-NEXT-CI`/`-CICD` → `PROJECT-REACT-*`), 구 확장자(.yml) CI 등 |
-| **workflow / confirm** | 22 | SYNOLOGY 세대 배포 7종, 1세대 Spring/Python/Android/iOS 배포, AUTO-FILE-UPLOAD 계열, 구 Nexus publish 계열 등 — 전부 "현역 배포일 수 있음"이라 안내만 |
+| **workflow / confirm** | 23 | SYNOLOGY 세대 배포 7종, 1세대 Spring/Python/Android/iOS 배포, AUTO-FILE-UPLOAD 계열, 구 Nexus publish 계열 등 — 전부 "현역 배포일 수 있음"이라 안내만 |
 | **util-file / safe** | 12 | `.github/util/` 모듈 안의 폐기 파일 (Flutter 마법사 스크립트 Python 단일화 등). util 복사는 overlay라 구 파일을 지우지 않으므로 registry가 유일한 정리 경로 |
 | **root-file / safe** | 2 | `SUH-DEVOPS-TEMPLATE-SETUP-GUIDE.md`·`SETUP-GUIDE.md` → `PROJECTOPS-SETUP-GUIDE.md` (구 설치 가이드 잔재) |
 | **legacy-dir / ask** | 1 | `docs/suh-template/` → `docs/projectops/` (스킬 산출물 폴더 구명칭 — 사용자 문서 보존 이동) |
@@ -185,6 +185,13 @@ git diff --no-index .github/workflows/<파일> .github/.projectops/incoming/<파
 - `.github/workflows/`에는 사본을 만들지 않습니다(그 자리의 파일은 GitHub이 실제 워크플로로 실행하기 때문입니다).
 - 필요한 변경만 워크플로에 직접 옮겨 반영하세요. 사본 저장에 실패해도 마법사는 경고만 남기고 정상 종료합니다.
 - 건너뛴 파일과 diff 줄 수는 실행 기록(로그, `PROJECTOPS-MIGRATION-GUIDE.md` 체크리스트)에도 남습니다.
+
+## 고친 이슈 템플릿과 라벨 목록은 유지합니다 (#1557)
+
+`full`·`issues` 모드에서 `.github/ISSUE_TEMPLATE/`, `.github/DISCUSSION_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/config/issue-labels.yml` 에도 같은 규칙을 씁니다.
+
+- 지난번에 설치한 내용(또는 지금까지 배포한 모든 판)과 다른 파일은 그대로 두고, 새 판은 `.github/.projectops/incoming/` 에 저장한 뒤 완료 화면에 비교 명령과 함께 표시합니다.
+- 고치지 않은 파일은 전처럼 갱신됩니다.
 
 ### 기여자 가이드라인 — 워크플로우를 리네임/삭제할 때
 

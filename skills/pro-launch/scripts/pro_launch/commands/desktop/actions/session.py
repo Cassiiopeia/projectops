@@ -15,6 +15,9 @@ START_WARNING = ("This session will now use this computer's keyboard and mouse. 
 # Environments without key-input detection — announce that only the mouse is watched
 START_WARNING_MOUSE_ONLY = ("This session will now use this computer's keyboard and mouse. "
                             "Moving the mouse pauses it (typing is not detected here).")
+# --ignore-user-input: the user asked for it, so the start warning says that their input will not pause the work
+START_WARNING_IGNORING = ("This session will now use this computer's keyboard and mouse, "
+                          "and keeps going even while you or a connected device send input.")
 
 
 def keyboard_check() -> dict:
@@ -29,7 +32,7 @@ def keyboard_check() -> dict:
 def execute(args) -> int:
     try:
         if args.op == "start":
-            got, record = desktop_state.start_session(args.purpose)
+            got, record = desktop_state.start_session(args.purpose, is_ignoring_user_input=args.ignore_user_input)
             if not got:
                 return out({"ok": False, "code": "desktop_busy", "holder": record.get("session"),
                             "purpose": record.get("purpose"),
@@ -37,6 +40,8 @@ def execute(args) -> int:
                             "next": "desktop session status  # wait, or ask the user"})
             check = keyboard_check()
             warning = START_WARNING if check["is_available"] else START_WARNING_MOUSE_ONLY
+            if args.ignore_user_input:
+                warning = START_WARNING_IGNORING
             return out({"ok": True, "code": "ok", "session": record, "warning": warning,
                         "tell_user": warning, "keyboard_check": check, "idle_expiry_minutes": desktop_state.SESSION_IDLE_SECONDS // 60,
                         "summary": "Input session started", "next": "desktop find --text \"<button text>\""})
@@ -49,8 +54,14 @@ def execute(args) -> int:
             if not desktop_state.my_session():
                 return out({"ok": False, "code": "desktop_session_required",
                             "error": "This session holds no input session", "next": "desktop session start"})
-            desktop_state.touch_session(paused=False, paused_by=None, last_cursor=None)
-            return out({"ok": True, "code": "ok", "summary": "Input session resumed", "next": None})
+            changes = {"paused": False, "paused_by": None, "last_cursor": None}
+            if args.ignore_user_input:
+                changes["ignore_user_input"] = True
+            desktop_state.touch_session(**changes)
+            ignoring = bool(args.ignore_user_input or (desktop_state.my_session() or {}).get("ignore_user_input"))
+            return out({"ok": True, "code": "ok", "ignore_user_input": ignoring,
+                        "summary": "Input session resumed" + (", user input no longer pauses it" if ignoring else ""),
+                        "next": None})
         holder = desktop_state.current_holder()
         return out({"ok": True, "code": "ok", "held_by_me": bool(desktop_state.my_session()),
                     "holder": holder, "summary": f"held by {holder['session']}" if holder else "free", "next": None})
@@ -61,6 +72,9 @@ def execute(args) -> int:
 def configure(p) -> None:
     p.add_argument("op", choices=("start", "stop", "status", "resume"))
     p.add_argument("--purpose", default=None, help="start: why (shown to other sessions), e.g. \"#985 installer\"")
+    p.add_argument("--ignore-user-input", action="store_true",
+                   help="start · resume: keep going while the user or a device (a gamepad) sends input; "
+                        "only when the user asked for it. Ends with the session")
 
 
 ACTION = Action(name="session", needs="nothing", run=execute, configure=configure, options=(), device_use="none",

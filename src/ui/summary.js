@@ -5,24 +5,51 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { WORKFLOW_COMMON_PREFIX, TEMPLATE_REPO_WEB_URL } from "../core/paths.js";
 import { t } from "../i18n/index.js";
+import { LAYOUT_A } from "../core/release-layout.js";
 
 const SEPARATOR = "────────────────────────────────────────";
 
-export function printSummary(ctx, targetRoot = ".", write = null) {
-  const { mode, types = [], version = "", counters = {} } = ctx || {};
-  const deployBranchName = ctx?.deployBranch || "develop";
-  const deployBranchReady = ctx?.deployBranchReady === true; // the wizard confirmed or created it in this run
-  const err = (s = "") => (write ? write(`${s}\n`) : process.stderr.write(`${s}\n`));
-  // Colors only on a TTY.
+// What the section functions share: the output writer, colors and the install facts of this run
+// (colors only on a TTY; none when a writer is injected)
+function createView(ctx, targetRoot, write) {
   const isTty = write ? false : !!process.stderr.isTTY;
-  const BOLD = isTty ? "\u001b[1m" : "";
-  const YELLOW = isTty ? "\x1b[1;33m" : "";
-  const CYAN = isTty ? "\x1b[0;36m" : "";
-  const NC = isTty ? "\x1b[0m" : "";
-  const utilModulesCopied = counters.utilModules ?? 0;
-  // Without a README the version section is skipped, so do not claim it was added or auto-updated.
-  const hasReadme = existsSync(join(targetRoot, "README.md"));
+  return {
+    ctx,
+    targetRoot,
+    mode: ctx?.mode,
+    types: ctx?.types ?? [],
+    version: ctx?.version ?? "",
+    counters: ctx?.counters ?? {},
+    deployBranchName: ctx?.deployBranch || "develop",
+    err: (s = "") => (write ? write(`${s}\n`) : process.stderr.write(`${s}\n`)),
+    BOLD: isTty ? "\u001b[1m" : "",
+    YELLOW: isTty ? "\x1b[1;33m" : "",
+    CYAN: isTty ? "\x1b[0;36m" : "",
+    NC: isTty ? "\x1b[0m" : "",
+    utilModulesCopied: (ctx?.counters ?? {}).utilModules ?? 0,
+    // Without a README the version section is skipped, so do not claim it was added or auto-updated.
+    hasReadme: existsSync(join(targetRoot, "README.md")),
+  };
+}
 
+export function printSummary(ctx, targetRoot = ".", write = null) {
+  const view = createView(ctx, targetRoot, write);
+  printTitleAndFeatures(view);
+  // Skills mode adds no files or workflows, so the screen ends here.
+  if (view.mode === "skills") {
+    printTemplateRepoOnly(view);
+    return;
+  }
+  printAddedFiles(view);
+  printWorkflowNotices(view);
+  printScriptsAndUtilModules(view);
+  printTypeTips(view);
+  printLinksAndVerification(view);
+  printTodoSteps(view);
+  printGuideAndRunRecord(view);
+}
+
+function printTitleAndFeatures({ err, mode, hasReadme, utilModulesCopied }) {
   err("");
   err(SEPARATOR);
   err("");
@@ -61,17 +88,17 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
       err(`  ✅ ${t("done.feat.skills")}`);
       break;
   }
+}
 
-  // Skills mode adds no files or workflows, so the screen ends here.
-  if (mode === "skills") {
+function printTemplateRepoOnly({ err }) {
     err("");
     err(`  📖 TEMPLATE REPO: ${TEMPLATE_REPO_WEB_URL}`);
     err("");
     err(SEPARATOR);
     err("");
-    return;
-  }
+}
 
+function printAddedFiles({ err, types, version, counters, hasReadme }) {
   err("");
   err(t("done.addedFiles"));
   err(`  📄 ${t("done.versionYml", { version, types: types.join(",") })}`);
@@ -91,7 +118,10 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
   } else {
     err(`  📦 ${t("done.noneInstalled")}`);
   }
+}
 
+// Notices about files the install kept, replaced or left out, each only when it applies
+function printWorkflowNotices({ err, ctx, YELLOW, CYAN, NC }) {
   // Workflows the user modified are kept as-is: say what differs and how to merge.
   const kept = ctx?.skippedConflicts ?? [];
   if (kept.length > 0) {
@@ -108,6 +138,17 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
     if (kept.some((k) => k.incoming)) {
       err(`     💡 ${t("done.keptHint1")}`);
       err(`        ${t("done.keptHint2")}`);
+    }
+  }
+
+  // Templates and the label list the user changed stay; ours is next to them in incoming/
+  const keptTemplates = ctx?.keptTemplates ?? [];
+  if (keptTemplates.length > 0) {
+    err("");
+    err(`  ${YELLOW}✋ ${t("done.keptTemplatesTitle", { count: keptTemplates.length })}${NC}`);
+    for (const k of keptTemplates) {
+      err(`     📝 ${k.path}`);
+      err(`        git diff --no-index ${k.path} ${k.incoming}`);
     }
   }
 
@@ -174,7 +215,9 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
     }
     err(`     ${t("done.legacyHint")}`);
   }
+}
 
+function printScriptsAndUtilModules({ err, types, targetRoot, utilModulesCopied }) {
   err("");
   err("  🔧 .github/scripts/");
   err("     ├─ version_manager.sh");
@@ -194,7 +237,9 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
     }
     err("");
   }
+}
 
+function printTypeTips({ err, types, utilModulesCopied }) {
   if (types.includes("spring")) {
     err(`  💡 ${t("done.spring.title")}`);
     err(`     • ${t("done.spring.1")}`);
@@ -222,7 +267,9 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
     err(`  ⚠️  ${t("done.reactNativeBare")}`);
     err("");
   }
+}
 
+function printLinksAndVerification({ err, ctx, YELLOW, CYAN, NC }) {
   err(`  📖 TEMPLATE REPO: ${TEMPLATE_REPO_WEB_URL}`);
   err(`  📚 ${t("done.workflowGuide")}`);
 
@@ -263,11 +310,34 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
       err("");
     }
   }
+}
 
+// Step 2 of layout A: the deploy branch (no development branch exists in this layout)
+function printReleaseBranchStep(err, ctx) {
+  const result = ctx.releaseBranchResult;
+  const vars = { branch: ctx.releaseBranch, base: ctx.defaultBranch || "main", reason: result?.reason ?? "", command: result?.manualCommand ?? "" };
+  const keyByStatus = { created: "release.branchCreated", skipped: "release.branchExists", waits: "release.branchWaitsForWorkflows",
+    failed: "release.branchFailed", "not-requested": "release.branchNotRequested" };
+  const key = keyByStatus[result?.status];
+  if (!key) {
+    err(`  2️⃣  ${t("release.branchWaitsForWorkflows", { ...vars, command: `git fetch origin ${vars.base}; git push origin origin/${vars.base}:refs/heads/${vars.branch}` })}`);
+    return;
+  }
+  const isDone = result.status === "created" || result.status === "skipped";
+  err(`  2️⃣  ${isDone ? "✅ " : ""}${t(key, vars)}`);
+}
+
+function printTodoSteps({ err, ctx, deployBranchName, BOLD, YELLOW, CYAN, NC }) {
+  const deployBranchReady = ctx?.deployBranchReady === true; // the wizard confirmed or created it in this run
   err(SEPARATOR);
   err("");
   err(`${YELLOW}⚠️  ${t("done.todo.title")}${NC}`);
   err("");
+  // The release layout in one line with the real branch names
+  if (ctx?.releaseLine) {
+    err(`  🌿 ${ctx.releaseLine}`);
+    err("");
+  }
   // A PAT is optional: releases complete without it, it only makes follow-up automation smoother.
   err(`  1️⃣  ${t("done.todo.pat")}`);
   err(`     → ${t("done.todo.pat1")}`);
@@ -277,7 +347,9 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
   err("");
   // Do not re-instruct a task the wizard already did.
   const branchResult = ctx?.developmentBranchResult ?? null; // --create-development-branch outcome
-  if (branchResult?.status === "created") {
+  if (ctx?.layout === LAYOUT_A) {
+    printReleaseBranchStep(err, ctx);
+  } else if (branchResult?.status === "created") {
     err(`  2️⃣  ✅ ${t("done.todo.branchCreated", { branch: deployBranchName, base: branchResult.base || "HEAD" })}`);
   } else if (branchResult?.status === "skipped") {
     err(`  2️⃣  ✅ ${t("done.todo.branchExists", { branch: deployBranchName })}`);
@@ -329,6 +401,9 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
   err("");
   step++;
   err(SEPARATOR);
+}
+
+function printGuideAndRunRecord({ err, ctx, CYAN, NC }) {
   err("");
   err(`${CYAN}📖 ${t("done.guide")}${NC}`);
   err("   → PROJECTOPS-SETUP-GUIDE.md");

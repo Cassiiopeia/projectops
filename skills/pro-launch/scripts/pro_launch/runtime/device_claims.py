@@ -12,13 +12,15 @@ import uuid
 
 from common import config as common_config
 
-from pro_launch.runtime import agent_hosts, device_ledger
+from pro_launch.runtime import agent_hosts, device_ledger, orchestra_device_lock
 from pro_launch.runtime.session_identity import ANONYMOUS_SESSION, session_identity
 
 # Ownership counts as released after this much idle time since last use (30 min, overridden by launch.devices.lease_idle_minutes)
 CLAIM_IDLE_EXPIRY_SECONDS = 30 * 60
 # Name-only device selectors — cannot tell who holds them, so not recorded
 UNNAMED_DEVICE_IDS = ("booted",)
+# Leases of this backend outlive the idle limit while their owner process lives
+PHONE_LOCK_BACKEND = "physical_ios"
 
 # In-process cache: running id > ledger key · this process's agent host
 _KEY_BY_INSTANCE: dict[str, str] = {}
@@ -74,10 +76,18 @@ class _HostProbe:
 
 def is_lease_live(lease: dict, now: float | None = None, probe: _HostProbe | None = None) -> bool:
     """False if the host is dead, otherwise True only when the last use is within the idle limit."""
-    if (probe or _HostProbe()).is_alive(lease.get("host")) is False:
+    is_alive = (probe or _HostProbe()).is_alive(lease.get("host"))
+    if is_alive is False:
         return False
+    # A borrowed iPhone is never taken from a living owner, even past its end time (the refusal reports it)
+    if is_alive and lease.get("backend") == PHONE_LOCK_BACKEND:
+        return True
+    return not is_lease_expired(lease, now)
+
+
+def is_lease_expired(lease: dict, now: float | None = None) -> bool:
     last_used = lease.get("last_used") or lease.get("acquired_at") or 0
-    return ((now or time.time()) - float(last_used)) < lease_idle_seconds()
+    return ((now or time.time()) - float(last_used)) >= lease_idle_seconds()
 
 
 def is_own_lease(lease: dict) -> bool:
@@ -97,9 +107,12 @@ def _is_recordable(dev_id: str | None) -> bool:
 def lease_view(key: str, lease: dict, entry: dict, now: float, probe: _HostProbe) -> dict:
     """Ownership summary for responses (settings record only lists that session's keys)."""
     return {"device": lease.get("instance") or key, "key": key, "lease_id": lease.get("lease_id"),
-            "session": lease.get("session"), "project_root": lease.get("project_root"),
+            "session": lease.get("session"), "backend": lease.get("backend"),
+            "project_root": lease.get("project_root"),
             "purpose": lease.get("purpose"), "claimed_at": lease.get("acquired_at"),
             "last_used": lease.get("last_used"),
+            "ends_at": float(lease.get("last_used") or now) + lease_idle_seconds(),
+            "is_expired": is_lease_expired(lease, now),
             "idle_seconds": round(now - float(lease.get("last_used") or now)),
             "is_live": is_lease_live(lease, now, probe), "host_alive": probe.is_alive(lease.get("host")),
             "is_booted_by_lease": bool(lease.get("is_booted_by_lease")),
@@ -150,9 +163,10 @@ def check_device_owner(dev_id: str | None) -> dict | None:
             continue
         view = lease_view(key, lease, entry, now, probe)
         purpose = f", {view['purpose']}" if view["purpose"] else ""
+        expired = ", past its end time but its owner process is still running" if view["is_expired"] else ""
         return {"code": "device_owned_by_other", **view,
                 "message": (f"device is used by another session ({view['session']}, {view['project_root']}{purpose}) "
-                            f"(last used {view['idle_seconds']}s ago)"),
+                            f"(last used {view['idle_seconds']}s ago{expired})"),
                 "next": "this may overwrite that session's work — ask the user or use another device (device list shows the owner)"}
     return None
 
@@ -163,12 +177,18 @@ def owner_warning_fields(dev_id: str | None) -> dict:
     return {"device_owned_by_other": warning} if warning else {}
 
 
+def check_orchestra_lock(dev_id: str | None) -> dict | None:
+    """Warning dict (device_busy) when another session holds the device through an orchestra lock, else None"""
+    return orchestra_device_lock.check_device_lock(dev_id, resolve_instance_key(dev_id) if dev_id else None)
+
+
 def _new_lease(instance: str, project_root: str | None, purpose: str | None, is_booted_by_lease: bool,
                is_auto_claimed: bool, backend: str | None, now: float) -> dict:
+    # idle_limit_seconds: the limit in force when written, so the orchestra side counts the same minutes (launch.devices.lease_idle_minutes)
     return {"lease_id": uuid.uuid4().hex[:12], "session": session_identity(), "host": current_host(),
             "project_root": project_root, "purpose": purpose, "instance": instance, "backend": backend,
-            "acquired_at": now, "last_used": now, "is_booted_by_lease": is_booted_by_lease,
-            "is_auto_claimed": is_auto_claimed}
+            "acquired_at": now, "last_used": now, "idle_limit_seconds": lease_idle_seconds(),
+            "is_booted_by_lease": is_booted_by_lease, "is_auto_claimed": is_auto_claimed}
 
 
 def claim_device(dev_id: str, project_root: str | None, is_auto_claimed: bool = False,
@@ -178,6 +198,7 @@ def claim_device(dev_id: str, project_root: str | None, is_auto_claimed: bool = 
 
     Settings records of a taken-over lease carry over to this session — so values to restore are not lost.
     is_free_required: recheck live leases of others inside the lock; if any, do not take it and return None (concurrent acquire race).
+    Also None when another session's orchestra lock holds the device (checked under the lock shared with `lock take`).
     Otherwise the caller first decides via check_device_owner whether taking over another's live ownership is allowed.
     """
     now = time.time()
@@ -203,6 +224,7 @@ def claim_device(dev_id: str, project_root: str | None, is_auto_claimed: bool = 
             entry["leases"].append(own)
         else:
             own["last_used"] = now
+            own["idle_limit_seconds"] = lease_idle_seconds()
             own["backend"] = backend or own.get("backend")
             own["project_root"] = project_root or own.get("project_root")
             own["purpose"] = purpose or own.get("purpose")
@@ -211,17 +233,24 @@ def claim_device(dev_id: str, project_root: str | None, is_auto_claimed: bool = 
             own["is_auto_claimed"] = bool(own.get("is_auto_claimed")) and is_auto_claimed
         return {"owner": lease_view(key, own, entry, now, probe), "previous_owner": previous_view, "lease": dict(own)}
 
-    return device_ledger.update_ledger(mutate)
+    # Orchestra lock check and lease write in one step under the shared lock (lock take checks leases under it too)
+    with orchestra_device_lock.bridge_lock():
+        if check_orchestra_lock(dev_id):
+            return None   # a lock of another session exists: no lease is written
+        return device_ledger.update_ledger(mutate)
 
 
-def touch_device(dev_id: str | None, project_root: str | None) -> None:
-    """Update last use of the touched device. If ownerless or released, this session takes it automatically. Others' live ownership is untouched."""
+def touch_device(dev_id: str | None, project_root: str | None) -> bool:
+    """Update last use of the touched device. If ownerless or released, this session takes it automatically. Others' live ownership is untouched.
+
+    False when no lease was written: a lock of another session blocks it, or the record could not be written (the caller checks the lock again).
+    """
     if not _is_recordable(dev_id) or check_device_owner(dev_id):
-        return
+        return True
     try:
-        claim_device(dev_id, project_root, is_auto_claimed=True)
+        return claim_device(dev_id, project_root, is_auto_claimed=True) is not None
     except (OSError, device_ledger.LedgerBusyError):
-        pass   # a record failure does not change the action result
+        return False
 
 
 def release_device(dev_id: str, lease_id: str | None = None) -> dict | None:

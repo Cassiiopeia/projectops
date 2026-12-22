@@ -48,14 +48,16 @@ export async function runSkills(opts = {}) {
 
   // Non-interactive: run apply (install/update) in order on every detected (= manageable) adapter.
   // With installedOnly, installed adapters only (update mode — IDEs not installed are left alone).
+  let exitCode = 0;
   if (!opts.interactive) {
     for (const { adapter, status } of rows) {
       if (opts.installedOnly && !status.installed) continue;
-      safe(() => adapter.apply(io, ctx), false);
+      const ok = safe(() => adapter.apply(io, ctx), false);
+      if (!ok && !status.cliMissing) exitCode = 1;
       // Each adapter runs synchronously (spawnSync, file copies): let a Ctrl+C stop the run before the next one
       await yieldToSignals();
     }
-    return 0;
+    return exitCode;
   }
 
   // Interactive: choose action → IDE multiselect → run.
@@ -84,11 +86,12 @@ export async function runSkills(opts = {}) {
     if (!selected.has(adapter.id)) continue;
     io.log("");
     io.log(t(action === "apply" ? "skills.header.apply" : "skills.header.remove", { label: adapter.label }));
-    safe(() => (action === "apply" ? adapter.apply(io, ctx) : adapter.remove(io, ctx)), false);
+    const ok = safe(() => (action === "apply" ? adapter.apply(io, ctx) : adapter.remove(io, ctx)), false);
+    if (!ok) { selected.delete(adapter.id); exitCode = 1; }
     await yieldToSignals();
   }
-  if (action === "apply") await offerExtras(io, ui, rows, selected);
-  return 0;
+  if (action === "apply" && await offerExtras(io, ui, rows, selected)) exitCode = 1;
+  return exitCode;
 }
 
 // Advanced features (extras plugin) after an install: only for chosen IDEs that offer it and do not have it yet
@@ -112,12 +115,15 @@ async function offerExtras(io, ui, rows, selected) {
     for (const { adapter } of missing) io.log(`  ${adapter.label}: ${adapter.extras.command}`);
     return;
   }
+  let failed = false;
   for (const { adapter } of missing) {
     io.log(t("skills.extras.header", { label: adapter.label }));
     const isInstalled = safe(() => adapter.extras.install(io), false);
+    if (!isInstalled) failed = true;
     io.log(isInstalled ? t("skills.extras.installed") : t("skills.extras.failed", { command: adapter.extras.command }));
     await yieldToSignals();
   }
+  return failed;
 }
 
 function safe(fn, fallback) { try { return fn(); } catch { return fallback; } }

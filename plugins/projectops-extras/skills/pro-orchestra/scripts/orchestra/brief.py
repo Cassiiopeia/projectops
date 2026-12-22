@@ -9,12 +9,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from . import runtimes
-from .caller_identity import session_id_env_text
+from . import points, runtimes, style
 from .config import Effective
+from .projectops_paths import bin_dir
 from .shell_words import quoted
 
 PREAMBLE_MAX_LINES = 15
+# runs/<run-id>/files/: what workers write for themselves
+FILES_FOLDER_NAME = "files"
+# The fixed entry point under the projectops home, and the folders that mark an installed plugin
+ENTRY_FILE_NAME = "projectops_cli.py"
+INSTALLED_PATH_PARTS = {"plugins", "cache"}
+# A brief above this size is named in the dispatch answer
+BRIEF_WARNING_BYTES = 6 * 1024
 # orchestra_cli.py sits one folder above this package
 CLI_SCRIPT_PATH = Path(__file__).resolve().parents[1] / "orchestra_cli.py"
 # Task kind > skills the worker should use for it
@@ -29,10 +36,26 @@ FAILURES_SHOWN = 2
 BRIEF_VALUE_MAX_CHARACTERS = 300
 NO_FORBIDDEN_COMMANDS_TEXT = "none set by the project"
 # Holds whether or not the worker is asked for permission: with workers.permissions=bypass nothing else stops these
-SAFETY_LINE = ("13. No permission prompt may stop you, so hold these yourself: no force push, reset --hard, checkout . or "
+# Body shared with the brief of a worker on another machine (reply_brief.py)
+SAFETY_TEXT = ("No permission prompt may stop you, so hold these yourself: no force push, reset --hard, checkout . or "
                "git clean; delete only what your task created; never print or send secrets or personal data; publish, "
                "message, release or buy nothing the order does not ask for; never close a browser or process you did not "
                "start; when unsure, report and stop.")
+SAFETY_LINE = f"13. {SAFETY_TEXT}"
+
+
+def device_rule_text(command_flags: str) -> str:
+    """Devices: pro-launch only, a real phone or simulator by lock first (the lock name = pro-launch's device key), a store app never overwritten
+    command_flags: the --run/--agent-id flags the lock command needs ('' when the worker's environment tells them)
+    """
+    return ("Devices (emulator, simulator, browser) only through pro-launch. A real phone or simulator another task may use: first "
+            f"ORCH lock take device:<serial in lowercase>{command_flags} (lock_held: wait, never share), release it when done. "
+            "On a phone: flutter build apk, then pro-launch app install (it refuses a store app); flutter run or adb install only after "
+            "pro-launch device preflight --device <serial> --package <your build's own id> answers ok. Never overwrite, downgrade or "
+            "uninstall an app installed from a store: give your build its own package id (flavor or applicationIdSuffix).")
+# Blocked by a dialog: the same order as skills/references/common-rules.md
+DIALOG_LINE = ("14. An OS dialog, permission prompt or app setting in your way: try pro-desktop-control yourself first, say what "
+               "failed, only then ask, and only for a password, biometrics or a missing Accessibility grant.")
 # A worker in its own agent session reads its ids from the environment: the runtime's agent id variable, the session id
 OWN_SESSION_ID_REFERENCE = runtimes.session_id_reference()
 # Roster kind of the worker when it records its worktree (agent register --kind): own session or in-process sub-agent
@@ -53,10 +76,17 @@ class WorkerPlacement:
     repo_root: Optional[Path] = None
     agent_id: Optional[str] = None
     lead_agent_id: Optional[str] = None
+    hint: Optional[str] = None  # the assign entry's note for this tool or model
+    allow_overlap: bool = False  # the lead allowed sharing files with a running task: the worker's claim says so
 
 
 def cli_command() -> str:
-    """Command prefix that runs orchestra_cli.py with the Python that runs this one (paths quoted: they may hold spaces)"""
+    """Command prefix of the worker's CLI (paths quoted: they may hold spaces)
+    An installed plugin is reached through the fixed short entry, which runs the newest version; a checkout keeps its own path
+    """
+    entry = bin_dir() / ENTRY_FILE_NAME
+    if INSTALLED_PATH_PARTS <= set(CLI_SCRIPT_PATH.parts) and entry.is_file():
+        return f"{quoted(sys.executable)} {quoted(str(entry))} orchestra"
     return f"{quoted(sys.executable)} {quoted(str(CLI_SCRIPT_PATH))}"
 
 
@@ -82,12 +112,21 @@ def forbidden_commands(effective: Effective) -> tuple:
     return commands, f"{ignored_count} entries are not text" if ignored_count else None
 
 
-def build(task: dict, effective: Effective, run_id: str, role: str, placement: WorkerPlacement = WorkerPlacement()) -> str:
-    """Preamble > blank line > the order (title, kind, scope, dependencies, earlier attempts) > skill hints"""
-    sections = ["\n".join(preamble_lines(task, effective, run_id, role, placement)), "\n".join(_order_lines(task))]
+def build(task: dict, effective: Effective, run_id: str, role: str, placement: WorkerPlacement = WorkerPlacement(),
+          project_key: str = "") -> str:
+    """Preamble > blank line > the order (title, kind, scope, dependencies, earlier attempts) > skill hints > work style"""
+    sections = ["\n".join(preamble_lines(task, effective, run_id, role, placement)), "\n".join(order_lines(task))]
+    rules = _review_lines(task, effective.style)
+    if rules:
+        sections.append("\n".join(rules))
     skills = _skill_lines(task["kind"])
     if skills:
         sections.append("\n".join(skills))
+    if placement.hint:
+        sections.append(f"For this work: {one_line(placement.hint)}")
+    work_style = style.brief_lines(effective.style, task["kind"], project_key)
+    if work_style:
+        sections.append("\n".join(work_style))
     return "\n\n".join(sections) + "\n"
 
 
@@ -101,32 +140,52 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
     # Shell words: every value is quoted, the environment references stay double-quoted so the shell expands them
     agent_reference = quoted(placement.agent_id) if placement.agent_id else _own_agent_id_reference(placement)
     task_word, run_flag, role_word = quoted(task_id), f"--run {quoted(run_id)}", quoted(role)
+    # A worker with its own session is found by it after claim: later commands name neither run nor agent
+    is_found_by_session = _has_own_session(placement)
+    later_run = "" if is_found_by_session else f" {run_flag}"
+    later_agent = "" if is_found_by_session else f" --agent-id {agent_reference}"
+    fallback_note = (f" No session id? Add {run_flag} --agent-id {agent_reference} to the later commands."
+                     if is_found_by_session else "")
     workplace = f"Work in {placement.repo_root}" if placement.repo_root else "Work inside this repo"
     return [
         f"Orchestra run {run_id}: you are the {role}, your task is {task_id}. {workplace} (a worktree of it is fine). "
-        f"ORCH below stands for: {cli_command()}",
+        f"ORCH below stands for: {cli_command()}{fallback_note}",
         f"1. First command, before anything else: ORCH claim {task_word} {run_flag} --role {role_word} "
         f"--agent-id {agent_reference}{_session_flag(placement)}{_placement_flags(placement)} {_ids_note(placement)}",
-        f"2. At every step: ORCH heartbeat {task_word} {run_flag} --agent-id {agent_reference} (renews your lease).",
-        f"3. When done, write the summary (up to 10 lines) to a file and run: ORCH report {task_word} {run_flag} "
-        f"--agent-id {agent_reference} --summary-file <file> --path <result file> (one --path per file). "
+        f"2. At every step: ORCH heartbeat {task_word}{later_run}{later_agent} --step '<next safe step>' (renews your lease, no secrets).",
+        f"3. When done, write the summary (up to {effective.style.report_max_lines} lines) to a file and run: ORCH report {task_word}{later_run}"
+        f"{later_agent} --summary-file <file> --path <result file> (one --path per file). "
         "Inline --summary text must be in single quotes: backticks and $ inside double quotes run commands.",
-        f"4. If you cannot finish, write the reason to a file and run: ORCH fail {task_word} {run_flag} "
-        f"--agent-id {agent_reference} --reason-file <file> (--reason follows the same quoting rule).",
-        "5. Your reply is up to 10 lines plus file paths; anything larger goes into a file, never into the reply.",
+        f"4. If you cannot finish, write the reason to a file and run: ORCH fail {task_word}{later_run}"
+        f"{later_agent} --reason-file <file> (--reason follows the same quoting rule).{_report_bridge(placement)}",
+        f"5. Your reply is up to {effective.style.report_max_lines} lines plus file paths; anything larger goes into a file, never into the reply.{_files_note(placement)}",
         f"6. Touch only the task's scope: {', '.join(one_line(entry) for entry in task['scope'])}. "
         "Start no separate agent session; in-process sub-agents are fine.",
-        "7. Devices (emulator, simulator, browser) only through pro-launch leases.",
+        f"7. {device_rule_text(f'{later_run}{later_agent}')}",
         f"8. Never run these commands: {forbidden_text}.",
         f"9. A job with several items or over about 10 minutes: save each item's result under {checkpoint_place} "
         "as you go, and resume from the last saved item if you are restarted.",
-        f"10. Messages go only to the lead, through ORCH send {run_flag} --from {role_word} --to lead --kind <kind> "
+        f"10. Messages go only to the lead, through ORCH send{later_run} --from {role_word} --to lead --kind <kind> "
         f"--task {task_word} --text-file <file> (then make the call it returns). Kinds: order (lead to you: answer with one "
         "report or one question), question (you to lead: one answer comes back), report and answer (nothing comes back).",
-        '11. Never send an acknowledgement ("got it"); questions for the user go to decisions.md, not into chat.',
+        '11. Never send an acknowledgement ("got it"). A question for the user goes to the lead (--kind question), who records '
+        "it with decide add; never edit run files by hand.",
         _worktree_line(run_id, agent_reference, placement),
         SAFETY_LINE,
+        DIALOG_LINE,
     ]
+
+
+def _report_bridge(placement: WorkerPlacement) -> str:
+    """What the worker's runtime needs after report or fail to wake the lead ('' when the report alone does)"""
+    runtime = runtimes.get(placement.runtime) if placement.runtime else None
+    bridge = runtime.report_bridge() if runtime else None
+    return f" {bridge}" if bridge else ""
+
+
+def _files_note(placement: WorkerPlacement) -> str:
+    """The run's folder for a worker's own files, so they are removed with the run"""
+    return f" Write your own files under {placement.checkpoint_dir.parent / FILES_FOLDER_NAME}/." if placement.checkpoint_dir else ""
 
 
 def _worktree_line(run_id: str, agent_reference: str, placement: WorkerPlacement) -> str:
@@ -135,8 +194,9 @@ def _worktree_line(run_id: str, agent_reference: str, placement: WorkerPlacement
     is_own_session = runtime.is_separate_session if runtime else not placement.agent_id
     kind = OWN_SESSION_KIND if is_own_session else SUBAGENT_KIND
     run_flag = f"--run {quoted(run_id)}"
+    later_run = "" if _has_own_session(placement) else f" {run_flag}"
     parent = quoted(placement.lead_agent_id) if placement.lead_agent_id else f"<lead agent id from: ORCH whois {run_flag} --role lead>"
-    return (f"12. If you work in a worktree, record it right after claiming: ORCH agent register {run_flag} "
+    return (f"12. If you work in a worktree, record it right after claiming: ORCH agent register{later_run} "
             f"--parent {parent} --id {agent_reference} --kind {kind} --worktree <path>")
 
 
@@ -154,8 +214,7 @@ def _has_own_session(placement: WorkerPlacement) -> bool:
 def _ids_note(placement: WorkerPlacement) -> str:
     if placement.agent_id:
         return f"(your agent id {placement.agent_id} is assigned: use it as given)"
-    return (f"(agent id = the value of {_own_agent_id_env(placement)}, session id = the value of {session_id_env_text()}; "
-            "when one is empty, use the id your own runtime shows for it, or ask the lead before claiming)")
+    return "(an id variable is empty: use the id your runtime shows, or ask the lead before claiming)"
 
 
 def _own_agent_id_reference(placement: WorkerPlacement) -> str:
@@ -165,29 +224,30 @@ def _own_agent_id_reference(placement: WorkerPlacement) -> str:
     return f'"${name}"' if name else runtimes.session_id_reference()
 
 
-def _own_agent_id_env(placement: WorkerPlacement) -> str:
-    """$<variable> the worker's runtime puts its agent id in (the session id variables when it has none)"""
-    runtime = runtimes.get(placement.runtime) if placement.runtime else None
-    name = runtime.caller_agent_id_env if runtime else None
-    return f"${name}" if name else session_id_env_text()
-
-
 def _placement_flags(placement: WorkerPlacement) -> str:
     flags = [f"--{name} {quoted(value)}" for name, value in (("runtime", placement.runtime), ("profile", placement.profile),
                                                      ("model", placement.model)) if value]
+    if placement.allow_overlap:
+        flags.append("--allow-overlap")
     return "".join(f" {flag}" for flag in flags)
 
 
-def _order_lines(task: dict) -> list:
+def order_lines(task: dict) -> list:
     lines = [f"Order: {one_line(task['title'])}",
              f"Kind: {task['kind']}. Scope: {', '.join(one_line(entry) for entry in task['scope'])}."]
     if task.get("depends_on"):
         lines.append(f"Already verified: {', '.join(one_line(entry) for entry in task['depends_on'])}.")
+    if task.get("order"):
+        lines += ["", task["order"], ""]
     lines += _resume_lines(task.get("resume"))
+    return lines + failure_lines(task)
+
+
+def failure_lines(task: dict) -> list:
+    """The newest failure reasons of earlier attempts, for a worker that tries again"""
     failures = ((task.get("result") or {}).get("failures") or [])[-FAILURES_SHOWN:]
-    lines += [f"Earlier attempt failed ({one_line(failure.get('time'))}): {one_line(failure.get('reason'))}"
-              for failure in failures if isinstance(failure, dict)]
-    return lines
+    return [f"Earlier attempt failed ({one_line(failure.get('time'))}): {one_line(failure.get('reason'))}"
+            for failure in failures if isinstance(failure, dict)]
 
 
 def _resume_lines(resume) -> list:
@@ -197,6 +257,24 @@ def _resume_lines(resume) -> list:
         return []
     return ["Continue from the earlier worker, do not start over: "
             + ", ".join(f"{key} {one_line(value)}" for key, value in kept.items()) + "."]
+
+
+def _review_lines(task: dict, work_style) -> list:
+    """What the lead's decisions on this task mean for the worker"""
+    lines = []
+    if task.get("design", {}).get("approved_at"):
+        lines += ["Approved design:", *[f"- {one_line(line)}" for line in task["design"]["lines"]]]
+    elif task["kind"] in [*work_style.design_first, *work_style.shared_design_first]:
+        lines.append("Design first: before changing anything run ORCH report with --design-file <file> (at most 20 lines), "
+                     "then wait until the lead approves it or sends points.")
+    waiting = points.open_points(task)
+    if waiting:
+        lines.append("Points the lead has not accepted yet (answer the unanswered ones with --answers-file, "
+                     "'1: done' or '1: not done - why'):")
+        lines += [f"- {point['n']}: {one_line(point['text'])} ({one_line(point.get('answer') or 'unanswered')})" for point in waiting]
+    if task.get("minutes"):
+        lines.append(f"Time limit: {task['minutes']:g} minutes. Past it the lead decides whether you go on.")
+    return lines
 
 
 def _skill_lines(kind: str) -> list:

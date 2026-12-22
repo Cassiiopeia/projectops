@@ -1,0 +1,37 @@
+{
+  "_about": "Lean-harness meter for skill docs (harness_guide.md). Edit values here to tune it; a personal copy can be passed with --rules.",
+  "skill_md_target_chars": 10000,
+  "skill_md_hard_chars": 20000,
+  "skill_md_max_lines": 500,
+  "description_max_chars": 300,
+  "chars_per_token": 4,
+  "shout_pattern": "\\b(MUST|NEVER|ALWAYS|CRITICAL|IMPORTANT|MANDATORY|DO NOT|ABSOLUTELY)\\b|⚠️|🔒|❗",
+  "forced_pattern": "(?i)never skip|repeat until|double-check|re-read (the|what) you (just )?wrote|verify with a sub-?agent|mandatory (check|verification|review)",
+  "allowed": [
+    {
+      "pattern": "❗\\[[^]]+\\]",
+      "why": "issue title tag convention"
+    },
+    {
+      "pattern": "🔒 Security|⚠️ Major|Critical/Major/Minor",
+      "why": "review severity and category icons in output templates"
+    },
+    {
+      "pattern": "^\\s*grep -rnE",
+      "why": "the counting command itself"
+    },
+    {
+      "pattern": "\\| (✅|⚠️|❌) ",
+      "why": "status symbols in tables next to ✅ and ❌"
+    },
+    {
+      "pattern": "\"repeat until\" loops",
+      "why": "review rows that name the pattern to cut"
+    }
+  ],
+  "skip_files": [
+    "harness_guide.md",
+    "size_rule.md",
+    "anti_patterns.md"
+  ]
+}

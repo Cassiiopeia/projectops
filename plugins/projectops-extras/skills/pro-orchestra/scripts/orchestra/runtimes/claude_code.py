@@ -3,6 +3,7 @@ The sub-agent shares the lead's account, so the profile and the folder are not p
 """
 from __future__ import annotations
 
+import json
 import os
 from typing import Optional
 
@@ -20,6 +21,26 @@ AGENT_SUBAGENT_TYPE = "general-purpose"
 DESCRIPTION_MAX_CHARACTERS = 60
 
 
+# Enough to hold the last records of a transcript
+TRANSCRIPT_TAIL_BYTES = 65536
+
+
+def limit_in_transcript(path) -> bool:
+    """The last user or assistant record is the API's usage-limit error: nothing was answered after it"""
+    with open(path, "rb") as transcript:
+        transcript.seek(0, os.SEEK_END)
+        transcript.seek(max(0, transcript.tell() - TRANSCRIPT_TAIL_BYTES))
+        lines = transcript.read().decode("utf-8", errors="replace").splitlines()
+    for line in reversed(lines):
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if record.get("type") in ("user", "assistant") and not record.get("isSidechain"):
+            return bool(record.get("isApiErrorMessage")) and record.get("error") == "rate_limit"
+    return False
+
+
 class ClaudeCodeRuntime:
     name = "claude-code"
     is_separate_session = False
@@ -27,6 +48,9 @@ class ClaudeCodeRuntime:
     is_agent_id_runtime_ref = False
     caller_agent_id_env = None
     can_hand_to_open_worker = False
+    can_reach_machines = False
+    can_start_from_outside = False
+    finds_machine_start = False
     default_settings: dict = {}
     setting_answers: dict = {}
 
@@ -39,6 +63,13 @@ class ClaudeCodeRuntime:
     def can_run(self, provider: str) -> bool:
         return provider == SUPPORTED_PROVIDER
 
+    def can_run_unlimited(self, agent: str) -> bool:
+        """A sub-agent runs on the lead's own account and model"""
+        return False
+
+    def report_bridge(self) -> Optional[str]:
+        return None
+
     def agent_name_for(self, pick_candidate: dict, profile_alias: str) -> Optional[str]:
         """A sub-agent has no account of its own: the alias, when the lead's is known, is only recorded"""
         return profile_alias or ""
@@ -48,15 +79,16 @@ class ClaudeCodeRuntime:
         return model
 
     def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
-                   brief_path: str = "", provider: str = "") -> dict:
+                   brief_path: str = "", provider: str = "", effort: Optional[str] = None) -> dict:
         # The Agent tool takes no account, folder or environment: the brief carries run id and role
         note = None
         if settings.get(PERMISSIONS_SETTING) == PERMISSIONS_BYPASS:
             note = ("a sub-agent runs with this session's permission mode: if this session asks for approval, "
                     "start the lead with --dangerously-skip-permissions or use a runtime that opens its own session")
+        effort_input = {"effort": effort} if effort else {}
         return tool_call(AGENT_TOOL_NAME, {
             "description": title[:DESCRIPTION_MAX_CHARACTERS], "prompt": brief, "model": model,
-            "run_in_background": True, "subagent_type": AGENT_SUBAGENT_TYPE}, note=note)
+            "run_in_background": True, "subagent_type": AGENT_SUBAGENT_TYPE, **effort_input}, note=note)
 
     def handoff_call(self, brief_path: str, worker_ref: str, title: str) -> Optional[dict]:
         return None
@@ -67,11 +99,34 @@ class ClaudeCodeRuntime:
     def send_call(self, agent_id: str, text: str) -> dict:
         return tool_call("SendMessage", {"to": agent_id, "message": text, "summary": text.splitlines()[0][:80] if text else ""})
 
+    def without_finish_notice(self, call: dict) -> dict:
+        # 이 런타임은 전송 시 완료 알림을 예약하지 않는다.
+        return call
+
+    def wake_command(self, agent_id: str, text: str) -> Optional[list]:
+        """Only its own harness wakes it: nothing outside can message a session"""
+        return None
+
     def status_call(self, agent_id: str) -> dict:
         return tool_call("ListAgents", {}, note=f"alive while {agent_id} is listed; a finished sub-agent reports on its own")
 
     def stop_call(self, agent_id: str) -> dict:
         return tool_call("TaskStop", {"task_id": agent_id})
+
+    def send_target(self, tool_name: str, tool_input: dict) -> Optional[str]:
+        return None
+
+    def live_states(self) -> Optional[dict]:
+        return None
+
+    def is_running(self, agent_id: str) -> Optional[bool]:
+        return None
+
+    def session_rows(self) -> Optional[dict]:
+        return None
+
+    def end_session(self, agent_id: str) -> bool:
+        return False
 
     def is_spawn_call(self, tool_name: str, tool_input: dict) -> bool:
         """An in-process sub-agent is no separate session: the hook records it as a child instead"""

@@ -29,7 +29,7 @@ features:
     details: Commit titles decide major/minor/patch, and release notes are generated automatically. It finishes even without an AI key.
     link: /version-control
   - title: Agent Skills
-    details: /pro-* Skills for Claude Code, Cursor, Gemini CLI and Codex CLI create issues, commits and reports.
+    details: /pro-* Skills for Claude Code, the Claude app, Cursor, Gemini CLI, Codex CLI, GitHub Copilot and omp create issues, commits and reports.
     link: /skills
   - title: npx wizard
     details: Integrate and update the workflows in an existing project with a single npx projectops command.

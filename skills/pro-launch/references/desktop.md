@@ -60,8 +60,12 @@ that ignore a direct value.
 Refs come from the last `tree` or `find` **of this session**, stored per session. A CLI call is a new process, so the element is found again by
 its path in the window's tree and checked by kind and name before it is pressed. If they differ, the result is `ref_stale` instead of a wrong press.
 
-**Every `find` or `tree` renumbers.** A ref you kept from an earlier `find` now points at whatever the latest `find` numbered —
-if you looked something else up in between (for example, reading a status label), `find` the button again right before you press it.
+**Refs never repeat within a session.** Each `find` or `tree` continues after the last number it handed out, so a ref kept from an earlier
+`find` is answered with `ref_stale` instead of pressing or typing into another element. Use the refs of the latest result only, and `find`
+again right before you press if you looked something else up in between.
+
+**The accessible name can differ from the visible label** (a button shown as "Set up connection" may be named "Set up new trusted publisher
+connection"). When a text search finds nothing, search a shorter word, add `--role button`, or read `tree` and look at `desc`.
 
 ## The input session
 
@@ -72,6 +76,8 @@ if you looked something else up in between (for example, reading a status label)
 | One input session per computer (`desktop_busy`) | Two agents on one mouse fight each other |
 | Expires after 10 minutes without input; the session-end hook runs `desktop session stop` | A session that left without stopping must not hold the mouse |
 | The user moved the mouse or typed → `user_interrupted` (`input_detected`: `mouse` · `keyboard` · `keyboard_or_mouse`), session paused | Never type into what the user is doing. Ask, then `desktop session resume` |
+| Input that never pauses while the cursor stays still → `user_interrupted` with `input_detected: continuous` | Usually a device (a drifting gamepad, a stuck key), not a person. Ask; after a yes, `desktop session resume --ignore-user-input` |
+| The user says to go on while they (or a device) keep sending input → `desktop session resume --ignore-user-input` (or `session start --ignore-user-input`) | Their word is the override. The session then stops pausing on user input until it stops or expires. Never set it without their yes |
 | Keys typed into the terminal or app running this agent are not a takeover | Answering "yes" to an approval question must not pause the session |
 
 **How typing is detected.** Before every `click` · `type` · `press` · `focus`, the OS clock of the last user input is compared with this
@@ -168,6 +174,11 @@ and checks the result. Keys are refused (`focus_failed`) for a system window tha
 turns it on (`AXEnhancedUserInterface` / `AXManualAccessibility`) and reads again. Pages are deep — pass `--max-nodes 1500 --depth 60`.
 If the page belongs to a `pro-launch web` session, use `web` instead.
 
+**App menus (macOS)**: the menu bar of the app that owns the window (File, View, Window...) is read together with the window and its
+top-level items come back as `menuitem`. Their sub-items exist only while the menu is open, and pressing a menu with `invoke` shows it for
+a moment only, so a deep item (Chrome: View > Developer > Allow JavaScript from Apple Events) is **not reliably reachable**. Say so plainly
+and ask the user for that one step, or use the app's own switch when it has one; do not guess a way around it.
+
 **Captures** come out at point resolution (half the pixels on Retina); text stays readable.
 
 ### Apple Account two-factor on this Mac
@@ -198,7 +209,7 @@ timeout 20 osascript -e 'tell application "Terminal" to do script "env -u CLAUDE
 | `desktop_deps_missing` | Ask the user, then `desktop setup` (Windows: mss · comtypes, macOS: mss · pyobjc — into the shared venv) |
 | `permission_missing` (macOS) | The host app (`host_app` in `desktop doctor`: Terminal, Paseo, Cursor…) needs **both** Accessibility and Screen Recording — `click` fails without Screen Recording. Only a person can grant it: relay `ask_user`, then reopen that app |
 | `desktop_session_required` · `desktop_busy` | `desktop session start` · another session holds the keyboard and mouse — wait or ask |
-| `user_interrupted` | The user moved the mouse or typed (`input_detected`). Stop, ask, and `desktop session resume` only after they agree |
+| `user_interrupted` | The user moved the mouse or typed (`input_detected`). Stop, ask, and `desktop session resume` only after they agree. `continuous`: input never paused (a gamepad or stuck key); after their yes, `desktop session resume --ignore-user-input` |
 | `needs_user` · `screen_locked` · `elevated_window` | UAC / sign-in prompt · locked screen · an administrator window. Only a person can answer — relay `ask_user` |
 | `secure_prompt_not_keychain` | `--allow-keychain-prompt` was set but the prompt is not a keychain-access prompt (`secure_prompt`: `admin_auth` · `login_window` · `lock_screen` · `unknown`, plus `reason`). Person only — relay `ask_user` |
 | `mutating_blocked` | Relay `ask_user`; after approval, the `next` command |

@@ -1,12 +1,14 @@
 {
   "init": {
+    "watcher_started": "A small watcher (no model) now looks for usage limits of this run; switch it off with orchestra_cli.py watch --off.",
     "started": "Run {run_id} started for {project}.",
     "goal": "Goal: {goal}",
     "lead_registered": "Lead: {agent_id} on {runtime} ({profile}), session {session_id}.",
     "identity_missing": "--runtime, --profile and --transcript were ignored: name yourself with --session or --agent-id to be registered as the lead.",
     "transcript_not_found": "No transcript was found for session {session_id}; pass --transcript <file> so metrics can count the lead's turns.",
     "previous_run_open": "Run {run_id} was still current and is left open; orchestra_cli.py close --run {run_id} ends it.",
-    "hook_blind": "{agent_id} is registered as the lead without a session, so the lineage hook cannot tell which session is the lead; pass it too: orchestra_cli.py init --agent-id {agent_id} --session \"${CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}\"."
+    "hook_blind": "{agent_id} is registered as the lead without a session, so the lineage hook cannot tell which session is the lead; pass it too: orchestra_cli.py init --agent-id {agent_id} --session \"${{CODEX_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}\".",
+    "no_style_rules": "No rules on how you want work done yet: orchestra_cli.py style add --text \"<rule in English>\" --text-user \"<your words>\" puts one into every worker's order."
   },
   "status": {
     "no_run": "No run for {project} yet.",
@@ -26,8 +28,10 @@
     "alias_in_project": "version.yml holds profile aliases ({keys}); it is shared in git, so move them to the user or personal layer."
   },
   "ledger": {
+    "account_corrected": "Recorded account {real}: that is what this session runs on, not {said}.",
     "added": "Task {task_id} added: {title}.",
     "claimed": "Task {task_id} claimed by {owner_role} ({agent_id}), lease until {lease_until}.",
+    "uncommitted": "There are uncommitted changes here: the workers test commit {commit}, without them.",
     "checkpoint_failed": "Task {task_id} is claimed, but its checkpoint folder could not be created ({problem}). Create checkpoints/{task_id}/ in the run folder by hand before saving partial results.",
     "heartbeat": "Task {task_id} lease renewed until {lease_until}.",
     "reported": "Task {task_id} reported; the lead verifies it next.",
@@ -37,7 +41,8 @@
       "retry_same": "Task {task_id} failed (attempt {attempts}); retry it on the same model.",
       "retry_other_model": "Task {task_id} failed (attempt {attempts}); retry it on another model.",
       "stop_and_ask": "Task {task_id} failed {attempts} times; stop it and ask the user."
-    }
+    },
+    "not_cleaned_up": "The worker of {task_id} did not confirm that it deleted its temporary folder."
   },
   "roster": {
     "whois_role": "Role {role}: {agent_id} on {runtime} ({profile}), session {session_id}.",
@@ -60,9 +65,14 @@
     "started": "Task {task_id} ({kind}): start a {runtime} worker on {profile} with {model}; its brief is in {brief_path}.",
     "started_on_lead_account": "Task {task_id} ({kind}): start a {runtime} worker with {model} on the lead's account; its brief is in {brief_path}.",
     "forbid_ignored": "Setting forbid is ignored in part: {problem}.",
-    "handed_to_open_worker": "{task_id} ({kind}) goes to the open {runtime} tab {worker}; it keeps its own account and model. Brief: {brief_path}"
+    "handed_to_session": "Task {task_id} goes to the existing session {session}; it is claimed for it.",
+    "handed_to_open_worker": "{task_id} ({kind}) goes to the open {runtime} tab {worker}; it keeps its own account and model. Brief: {brief_path}",
+    "started_on_machine": "Task {task_id} ({kind}): start a worker on {machine} as {agent} with {model}; its brief is in {brief_path}.",
+    "other_machine_usage": "How much usage {agent} on {machine} has left cannot be read from here.",
+    "brief_large": "The brief is {bytes} bytes (over 6 KB): narrow rules with applies_to"
   },
   "message": {
+    "held": "The lead is changing: the message is kept in the inbox of the next lead.",
     "ready": "{kind} for {task_id} ({sender} > {receiver}) is ready: make the call to send it on {runtime}.",
     "ready_without_task": "{kind} ({sender} > {receiver}) is ready: make the call to send it on {runtime}.",
     "runtime_ref_hint": "No runtime id is recorded for {agent_id}, so the call uses the orchestra id. If the runtime knows this agent by another id (the one its own tool returned), put that id in the call; agent register --runtime-ref saves it.",
@@ -77,6 +87,10 @@
     "none_all": "No decisions yet."
   },
   "succession": {
+    "noted": "Note {note_id} kept ({kind}).",
+    "inbox": "{count} unhandled messages.",
+    "inbox_handled": "{count} marked handled.",
+    "stop_message": "Stop now: you are no longer the lead of orchestra run {run_id}, {agent_id} is. Give no more orders. Reason: {reason}",
     "continue": "The lead continues ({mode} mode): {reason}.",
     "handoff": "Pass the lead to {successor} on {model}: {reason}.",
     "refresh": "Refresh the lead on {successor}: {reason}.",
@@ -99,7 +113,7 @@
     "plan": "{count} agent(s) have an expired lease. Ask each runtime whether the agent still lives.",
     "plan_row": "- {agent_id} ({runtime}), tasks: {task_ids}",
     "no_runtime": "No runtime is recorded for {agent_id}: look at it by hand and pass alive or gone.",
-    "applied": "Reaped: {interrupted} task(s) interrupted, {renewed} agent(s) renewed, {adopted} orphan(s) adopted, {stop_orphan} orphan(s) to stop, {kept_orphan} orphan(s) kept, {ended_with_parent} child(ren) ended with their parent, {skipped} skipped.",
+    "applied": "Reaped: {interrupted} task(s) interrupted, {renewed} agent(s) renewed, {adopted} orphan(s) adopted, {stop_orphan} orphan(s) to stop, {kept_orphan} orphan(s) kept, {ended_with_parent} child(ren) ended with their parent, {skipped} skipped, {unreachable} not reachable.",
     "nothing_applied": "Nothing to do: no observation was given, and no orphan needs a decision.",
     "orphan_kept_no_lead": "Orphan {agent_id} stays under its gone parent {parent}: the run has no lead to adopt it.",
     "orphan_kept_cannot_move": "Orphan {agent_id} stays under its gone parent {parent}: moving it under the lead was not possible."
@@ -133,9 +147,33 @@
       "lead_bash_calls": "Lead Bash calls",
       "output_tokens": "Output tokens",
       "cache_read_tokens": "Cache-read tokens"
-    }
+    },
+    "flow_step": "{task} {step}: {minutes} min, lead turns while it ran: {lead_turns}"
   },
   "refusal": {
+    "account_not_allowed": "Account {account} is not allowed in this run (only {accounts}).",
+    "accounts_exhausted": "No account this run may use ({accounts}) can take the work now.",
+    "account_unknown_on_machine": "This run is limited to {accounts}; {machine} is not in the list and its account cannot be read from here.",
+    "bad_points": "The points file has no usable numbered lines.",
+    "not_returnable": "Task {task_id} is {status}: nothing to send back.",
+    "dependants_started": "Task {task_id} is verified and {dependants} already started on it: it cannot be sent back.",
+    "return_unsupported": "Task {task_id} runs on another machine and cannot be sent back.",
+    "stop_and_decide": "Task {task_id} already came back {rounds} times. Decide how to go on.",
+    "answers_required": "Task {task_id}: points {unanswered} have no answer.",
+    "design_first": "Task {task_id}: the design has to be approved first.",
+    "bad_design": "A design is 1 to {max_lines} lines; this one has {lines}.",
+    "not_designed": "Task {task_id} has no design waiting ({status}).",
+    "no_time_limit": "Task {task_id} has no time limit.",
+    "bad_minutes": "That number of minutes is not usable.",
+    "bad_split": "The parts file is not usable: {line}",
+    "not_splittable": "Task {task_id} is {status} and cannot be split.",
+    "missing_files": "Task {task_id}: reported files are missing: {files}",
+    "identical_files": "Task {task_id}: these pictures are the same file: {files}",
+    "seen_required": "Task {task_id}: look at the files first: {files}",
+    "lead_alive": "{lead} still leads (since {since}, last seen {seen_at}). Forcing it out needs --reason.",
+    "sensitive_text": "This text looks like it holds a {kind}; it is not kept.",
+    "text_too_long": "Longer than {max_characters} characters.",
+    "bad_note_kind": "Unknown note kind {kind}; use {kinds}.",
     "unknown_task": "No task {task_id} in this run.",
     "unknown_kind": "Unknown kind '{kind}'. Kinds: {kinds}.",
     "bad_title": "A task needs a title.",
@@ -159,6 +197,9 @@
     "unknown_agent": "No agent or role named {target} in this run.",
     "unknown_parent": "No agent or session {parent} in this run to register under.",
     "session_already_bound": "Session {session_id} already belongs to {agent_id}.",
+    "not_lead": "You are not the lead of this run; {lead} is (since {since}).",
+    "not_lead_anymore": "You are no longer the lead: {lead} is (since {since}). Give no more orders.",
+    "lead_changed": "Another session became the lead first: {lead}.",
     "role_held": "Role {role} is held by {agent_id}; only lead take hands it over.",
     "child_already_registered": "{agent_id} is already registered under {parent}.",
     "parent_cycle": "{agent_id} cannot go under {parent}: it would be its own ancestor.",
@@ -209,7 +250,57 @@
     "run_closed": "Run {run_id} was closed at {closed_at}: no task can be added, dispatched or claimed in it.",
     "current_not_cleared": "Run {run_id} is closed, but the pointer to the current run could not be removed ({reason}).",
     "no_open_worker": "No idle open tab can take this task: {reason}.",
-    "worker_mode_mismatch": "The worker mode does not allow this: {reason}."
+    "worker_mode_mismatch": "The worker mode does not allow this: {reason}.",
+    "bad_machine_name": "'{name}' cannot be a machine name.",
+    "bad_machine_value": "The value of {flag} has characters an id never has.",
+    "machines_unreadable": "{runtime} did not list its machines: {problem}.",
+    "runtime_cannot_reach": "{runtime} cannot run workers on another machine.",
+    "no_pairing_link": "There is no pairing link in the {source}.",
+    "no_clipboard": "The clipboard of this computer cannot be read, so the link has to be typed into a terminal here.",
+    "own_pairing_link": "That pairing link belongs to this computer, not to another one.",
+    "machine_not_registered": "{runtime} did not accept the machine: {problem}.",
+    "unknown_machine_ref": "{name} is not connected any more.",
+    "machine_already_saved": "That machine is already saved as {name}.",
+    "unknown_machine": "No machine named '{name}'. Known: {machines}.",
+    "machine_in_use": "Workers on {name} still hold: {task_ids}.",
+    "machine_not_ready": "The setup of {name} is not finished.",
+    "machine_offline": "{name} is not connected now ({problem}).",
+    "no_machine_worker": "Task {task_id} ({status}) has no worker running on another machine.",
+    "bad_issue": "{issue} is not an issue: give its URL, owner/repo#number, or a number in a repository with a GitHub origin.",
+    "proof_missing": "Task {task_id} is not verified: {issue} lacks proof ({missing}).",
+    "proof_unreadable": "Task {task_id} is not verified: the proof on {issue} could not be read ({reason}).",
+    "needs_machine": "{flags} only make sense for work on another machine or in a group.",
+    "no_git_remote": "This repository has no remote, so another machine cannot get its code.",
+    "unknown_commit": "There is no commit {revision} here.",
+    "commit_not_pushed": "Commit {commit} is not on the remote yet.",
+    "bad_branch": "'{branch}' is not a usable branch name.",
+    "protected_branch": "{branch} is the default branch; workers never push to it.",
+    "branch_in_group": "A group checks one commit on several machines and changes nothing.",
+    "bad_check": "Check '{check}' needs a short name that is not used twice.",
+    "no_checks": "A group needs the names of the checks, so that every machine answers the same ones.",
+    "bad_platforms": "The platforms setting may only list: {platforms}.",
+    "unknown_group": "No group {group} in this run. Groups: {groups}.",
+    "bad_reply": "The reply for {task_id} cannot be used: {problem}.",
+    "reply_required": "The worker of {task_id} answers with a reply block, which is missing.",
+    "no_reply_task": "Task {task_id} has no reply block: its worker reports itself.",
+    "blocked_reply": "The worker of {task_id} was blocked, so there is no result to accept.",
+    "unknown_profile": "assign names a profile usage-guard does not know: {profiles}. Known: {known}.",
+    "bad_account_request": "The account named at dispatch cannot be used: {reason}.",
+    "bad_assign": "The assign settings cannot be used: {problems}.",
+    "assign_wait": "No entry of assign '{entry}' has room: {skipped}. Earliest reset in {resets_in_minutes} minutes. Nothing is scheduled.",
+    "assign_ask": "No entry of assign '{entry}' has room: {skipped}. The user decides.",
+    "bad_lock_name": "{name} is not a usable lock name.",
+    "lock_held": "{name} is held by {holder_run} ({holder_agent}) since {since}.",
+    "lock_stale": "The lease of {name} ran out; {holder_run} ({holder_agent}) still has it until seen gone or idle.",
+    "device_leased": "{name}: the device {device} is leased through pro-launch by session {holder_session} ({project_root}) until about {lease_until}.",
+    "device_check_busy": "{name}: the device check could not run ({reason}); nothing was changed.",
+    "lock_needs_agent": "Who takes the lock is unknown.",
+    "lock_not_yours": "{name} belongs to {holder_run} ({holder_agent}).",
+    "unknown_flow": "No flow named '{flow}'. Known: {flows}.",
+    "flow_needs_issue": "The command of step '{step}' in flow '{flow}' needs an issue number.",
+    "flow_here_only": "Flow '{flow}' cannot be combined with --machine or --on.",
+    "repo_not_git": "{repo} is not inside a git repository.",
+    "bad_unlimited_profiles": "The unlimited_profiles settings cannot be used: {problems}."
   },
   "close": {
     "closed": "Run {run_id} closed at {closed_at}.",
@@ -234,13 +325,101 @@
     "plugin_not_active": "{folder}: projectops-extras is not enabled in this profile's settings, so the orchestra hook may not run there (the repo's own settings may still enable it).",
     "plugin_unknown": "Could not tell whether projectops-extras is enabled in: {folders}.",
     "question": {
+      "on_limit": "When a session runs out of its usage limit and stops, what should happen? tell: you are only told (nothing is spent). wait: the same session is woken after the reset (that account is used again). successor: another account is started by itself and takes the work over (it uses, and may cost on, that account; at most 2 a day).",
       "runtime": "Which runtime should dispatch prefer? Detected: {runtimes}. A task that needs its own agent session still goes to a runtime that can open one.",
       "tier": "No profile serves the {tier} tier model {model} (providers seen: {providers}). Which provider:model should the {tier} tier use?",
       "succession": "{profile_count} usable profiles found. Who may take over the lead when its window runs low: same-model, same-provider or allow-list?",
       "allow": "Which provider:model entries may take over the lead, most preferred first (comma separated)?",
-      "worker_mode": "How should workers that need their own session start? auto (an idle open tab first, else a new session, else a sub-agent), or only one way: {modes}. Asked once, then remembered."
+      "worker_mode": "How should workers that need their own session start? auto (an idle open tab first, else a new session, else a sub-agent), or only one way: {modes}. Asked once, then remembered.",
+      "app_flow": "This is an app project and a store build takes long. Which steps should follow an implement task? deploy-first: merge, release, test build, E2E, proof. hackathon: merge, release. none: add follow-ups yourself.",
+      "unlimited": "omp or pi has custom models on this computer: {models}. Which of them cost no subscription quota (a self-hosted or company model) and may take low-tier work instead of a quota profile? Answer agent:model, comma separated (add @low+mid for more tiers), or none."
     },
     "project_write_failed": "Your settings were saved to {config_path}, but version.yml ({version_yml_path}) could not be written: {reason}",
     "backup_made": "The previous config.json was copied to {backup_path} first."
+  },
+  "machine": {
+    "link_left": "The pairing link is still in the clipboard: copy something else over it.",
+    "none": "No other machine is saved yet; work runs on this computer.",
+    "listed": "{count} other machine(s) besides this one.",
+    "ready": "{name} is connected and can take work.",
+    "offline": "{name} is not connected now ({problem}).",
+    "unfinished": "{name} is connected, but its setup is not finished.",
+    "removed": "{name} is forgotten here.",
+    "step": {
+      "runtime": "To reach {name}, this computer needs an app that connects machines: {apps}. Is it all right to install one and sign in?",
+      "pick": "These machines are connected already: {labels}. Is one of them {name}?",
+      "pairing_link": "{name} is not connected yet. Is {app} installed there? (If not: {install_url}, then sign in.) Then run this there and copy the link it prints on this computer: {pair_command}",
+      "confirm": "Connecting {name} lets agents on this computer run commands there. Go ahead?",
+      "online": "{name} is registered but does not answer. Please check there: the computer is awake and online, and {app} is running.",
+      "details": "{name} is connected. Still open: {missing}.",
+      "done": "{name} is ready: workers run on {agent} with {model}."
+    },
+    "stop": "{task_id}: the worker on {name} is asked to stop. This is a request, not a kill."
+  },
+  "group": {
+    "added": "Group {group} added ({members}): {title}.",
+    "passed": "{group} passed on all {count} machine(s).",
+    "failed": "{group} is finished, and something did not pass.",
+    "incomplete": "{group} is not complete, so it has not passed.",
+    "not_comparable": "{group}: the machines tested different commits, so the results cannot be compared.",
+    "missing_platforms": "No machine covers: {platforms}.",
+    "silent": "No result yet from: {machines}.",
+    "not_cleaned": "The temporary folder may still be there on: {machines}."
+  },
+  "style": {
+    "added": "Rule {id} stored: {text}",
+    "removed": "Rule {id} removed",
+    "gate_set": "Gate {action} = {level}",
+    "listed": "{count} rules in force; gates: {gates}",
+    "preview": "Would import {count} rules and {gates} gates. Nothing was written",
+    "imported": "Imported {count} rules and {gates} gates",
+    "bad_rule": "Rule not stored: {problem}",
+    "sensitive_text": "Refused: the text looks like it holds sensitive data ({kind}). Rules are copied into every brief",
+    "rule_exists": "Rule {id} exists: {text}",
+    "related_rules": "Similar rules exist ({ids}). Nothing was written",
+    "no_such_rule": "No rule {id} in your settings",
+    "bad_import": "Cannot import: {problem}"
+  },
+  "assign": {
+    "result": "{kind} ({role}): {who}; ceiling {ceiling}; skipped: {skipped}",
+    "tiers_way": "the tiers way"
+  },
+  "lookup": {
+    "ambiguous": "More than one run fits: {runs}. Nothing was done.",
+    "already_open": "{project} already has an open run: {runs}. Nothing was created."
+  },
+  "restore": {
+    "nothing_damaged": "Every state file of this run reads fine.",
+    "restore_report": "Damaged: {files}. Nothing was changed.",
+    "restored": "Restored from the copy: {files}. The damaged file is kept beside it.",
+    "no_copy": "Damaged and no usable copy: {files}."
+  },
+  "lock": {
+    "taken": "{name} is yours until {until}.",
+    "released": "{name} is free again.",
+    "was_free": "{name} was not held.",
+    "row": "{name}: {run}, {agent}, until {until}",
+    "stale_mark": "stale",
+    "none": "No lock is held on this computer."
+  },
+  "stop": {
+    "done": "Stopped: {count}. Still running: {running}. Not verifiable: {unknown}.",
+    "resumed": "The stop flag is down.",
+    "bad_target": "No such task or agent to stop in this run."
+  },
+  "review": {
+    "returned": "Task {task_id} sent back with {count} point(s), round {rounds}.",
+    "approved": "Design of {task_id} approved.",
+    "designed": "Design of {task_id} handed in; it waits for the lead.",
+    "extended": "Task {task_id} may now run {minutes} minutes.",
+    "split": "Task {task_id} split into: {parts}.",
+    "stale": "Older than the first claim of this task, so maybe not from it: {files}"
+  },
+  "accounts": {
+    "set": "This run may only use: {accounts}.",
+    "none": "This run has no account limit of its own."
+  },
+  "flow": {
+    "step_started": "{task_id} ({step}) runs as job {job}."
   }
 }

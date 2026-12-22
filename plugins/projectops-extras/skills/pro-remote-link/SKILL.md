@@ -9,7 +9,7 @@ description: "Give one link to open a desktop agent app (Orca, Paseo) on this co
 
 - "Give me the Orca URL / Orca link", "Paseo link", "remote link", "I want to open Orca / Paseo from outside", "make the link again"
 - The user is away from the computer (Claude remote control, another account or device) and wants a desktop app in a browser.
-- Not this skill: exposing a service on a domain for good is `pro-synology-expose`.
+- Not this skill: exposing a service on a domain for good is `pro-synology-expose`; letting agents here work on another computer is `pro-orchestra` (`machine add`).
 
 **Goal: answer with one link the user can open.** Say nothing about tunnels, relays, logs or retries unless something failed.
 Reply in the user's language. If the user names no app, run `apps` and use the one that is running (ask only if both are).

@@ -3,7 +3,7 @@
 projectops is three things in one repository:
 
 1. A **GitHub project automation template**: versioning, release notes, CI/CD, issue automation (`.github/`).
-2. An **installer CLI**: `npx projectops` copies the template into an existing repo (`src/`, `bin/`).
+2. An **installer CLI**: `npx projectops` copies the template into an existing repo (`src/`, entry point `src/bin/projectops.js`).
 3. An **agent skill package**: `skills/pro-*` (Claude Code, Codex, Gemini CLI, Cursor, pi).
 
 ## If you are an AI agent using projectops in a repo
@@ -84,7 +84,7 @@ No slash-command UI is needed; read the file directly.
 | Review code | `pro-review` |
 | Run the app / server / browser and look for bugs end to end | `pro-agent-test` |
 | Launch an emulator, simulator, browser or server and capture it | `pro-launch` |
-| Drive an installer wizard, OS dialog or desktop app on this computer's screen (not a web page or emulator) | `pro-desktop-control` |
+| Drive an installer wizard, OS dialog, permission prompt, app menu or desktop app setting on this computer's screen (not a web page or emulator) | `pro-desktop-control` |
 | Compare an implementation with a Figma design | `pro-figma` |
 | Show UI mockups to compare and pick, or request a design | `pro-ui-design` |
 | Make an image asset (background, character, icon, illustration, item) in the project's own style, or compare styles | `pro-image` |
@@ -95,7 +95,6 @@ No slash-command UI is needed; read the file directly.
 | Run commands on a remote server over SSH | `pro-ssh` |
 | Audit or refactor AI-written code, check comments and names before committing, install coding conventions | `pro-code-consult` |
 | Create, review or improve a skill | `pro-skill-creator` |
-| Manage your own LinkedIn: posts, comments, replies, awards, certifications, profile photo | `pro-linkedin` (optional `projectops-extras` plugin) |
 | Expose a Synology service on a domain | `pro-synology-expose` (optional `projectops-extras` plugin) |
 | Report a suspected projectops skill bug from any session | `pro-skill-bug` (optional `projectops-extras` plugin) |
 | Find and clear reclaimable disk space safely | `pro-disk-cleanup` (optional `projectops-extras` plugin) |
@@ -117,7 +116,7 @@ claude plugin marketplace add Cassiiopeia/projectops
 claude plugin install projectops@projectops-marketplace --scope user
 ```
 
-Codex: `codex plugin marketplace add Cassiiopeia/projectops`, then open `/plugins` and check the `projectops` entry.
+For Codex, run `codex plugin marketplace add Cassiiopeia/projectops` to register the catalog, then `codex plugin add projectops@projectops` to install core. Verify with `codex plugin list`. For optional extras, run `codex plugin add projectops-extras@projectops`, then ask the user to trust its hooks once with `/hooks` in Codex (never approve them yourself).
 Fallback without the marketplace:
 
 ```bash

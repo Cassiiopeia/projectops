@@ -6,12 +6,18 @@ from __future__ import annotations
 
 from pro_launch.commands.device.claims import refuse_other_session_owner, resolve_device, run_restore_commands
 from pro_launch.runtime import device_backends, device_claims, device_ledger
+from pro_launch.runtime.iphone import guards
 from pro_launch.runtime.output import out
 from pro_launch.runtime.session_identity import session_identity
 
 
 def _release_one(dev_id: str, lease_id: str | None, is_keep_booted: bool) -> dict:
     """Release one lease > result row {device, released, restored, shutdown, shutdown_reason}."""
+    # End of an iPhone borrow: our builds come off the phone first; the lock is returned either way
+    phone_apps = {}
+    owner = device_claims.device_owner(dev_id)
+    if owner and owner["backend"] == guards.BACKEND_NAME and owner["session"] == session_identity():
+        phone_apps = {"apps": guards.remove_apps(dev_id, is_mine=True)}
     released = device_claims.release_device(dev_id, lease_id)
     if released is None:
         return {"device": dev_id, "released": False, "restored": [], "shutdown": False, "shutdown_reason": "no_lease"}
@@ -27,7 +33,7 @@ def _release_one(dev_id: str, lease_id: str | None, is_keep_booted: bool) -> dic
         is_shut, reason = result["is_ok"], None if result["is_ok"] else f"shutdown_failed: {result['detail']}"
         if is_shut:
             device_claims.set_pool_booted(key, False)
-    return {"device": dev_id, "key": key, "released": True, "restored": restored, "shutdown": is_shut,
+    return {**phone_apps, "device": dev_id, "key": key, "released": True, "restored": restored, "shutdown": is_shut,
             "shutdown_reason": reason}
 
 
@@ -56,7 +62,9 @@ def run_release(args) -> int:
     if existing is None:
         return out({"action": "release", "platform": platform, "device": dev_id, "released": False,
                     "summary": "No claim recorded", "next": None})
-    if existing["is_live"] and existing["session"] != session_identity() and not args.yes:
+    # A borrowed iPhone is returned only by its owner while that process lives: --yes does not bypass it
+    is_forced = args.yes and existing["backend"] != guards.BACKEND_NAME
+    if existing["is_live"] and existing["session"] != session_identity() and not is_forced:
         return refuse_other_session_owner(dev_id, "release")
     row = _release_one(dev_id, getattr(args, "lease", None), args.keep_booted)
     failed = [r for r in row["restored"] if not r["is_ok"]]

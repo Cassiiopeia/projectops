@@ -30,7 +30,7 @@ def detect(cwd: Path) -> ProjectInfo:
     (else the root folder name) + version.yml if present
     """
     root = _main_worktree_root(_find_repo_root(Path(cwd).resolve()))
-    remote_url = _read_origin_url(root)
+    remote_url = origin_url(root)
     key = _key_from_remote(remote_url) if remote_url else None
     version_yml = root / VERSION_YML_NAME
     return ProjectInfo(
@@ -38,6 +38,12 @@ def detect(cwd: Path) -> ProjectInfo:
         root=root,
         version_yml=version_yml if version_yml.is_file() else None,
     )
+
+
+def is_inside_repo(folder: Path) -> bool:
+    """The folder or one of its parents holds .git"""
+    root = _find_repo_root(Path(folder).resolve())
+    return (root / GIT_FOLDER_NAME).exists()
 
 
 def _find_repo_root(start: Path) -> Path:
@@ -69,7 +75,7 @@ def _main_worktree_root(root: Path) -> Path:
     return common_dir.parent if common_dir.name == GIT_FOLDER_NAME and common_dir.parent.is_dir() else root
 
 
-def _read_origin_url(root: Path) -> Optional[str]:
+def origin_url(root: Path) -> Optional[str]:
     try:
         completed = subprocess.run(
             ["git", "config", "--get", "remote.origin.url"],

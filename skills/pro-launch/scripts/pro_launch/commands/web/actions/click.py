@@ -140,6 +140,41 @@ def covered_retry_command(args) -> str:
     return f"web click {target}{frame} --dom-click"
 
 
+# Phrase in Playwright's call log > why it kept waiting
+NOT_ACTIONABLE_REASONS = (("outside of the viewport", "outside_viewport"), ("is not stable", "not_stable"),
+                          ("is not visible", "not_visible"), ("is not enabled", "not_enabled"),
+                          ("intercepts pointer events", "covered"))
+
+
+# Why the element itself is off (also through an ancestor or a shadow host); null when it can be used
+DISABLED_REASON_SCRIPT = """(e) => {
+  if (e.matches(':disabled')) return 'disabled';
+  for (let node = e; node; node = node.parentElement || node.getRootNode().host) {
+    if (node.getAttribute('aria-disabled') === 'true') return 'aria_disabled';
+    if (node.hasAttribute('inert')) return 'inert';
+  }
+  return null;
+}"""
+
+
+def click_through_dom(element) -> dict | None:
+    """Call the element's click(). A disabled element is refused: nothing would happen, or the page says not to press it"""
+    reason = element.evaluate(DISABLED_REASON_SCRIPT)
+    if reason:
+        return {"ok": False, "code": "element_disabled", "action": "click", "reason": reason,
+                "error": f"The element is {reason}, so it was not clicked",
+                "next": "web inspect  # do what enables it (required fields, checkboxes), then click again"}
+    element.evaluate("(e) => e.click()")
+    return None
+
+
+def not_actionable_reason(error: Exception) -> str | None:
+    """Last reason named in the call log. None if it names none"""
+    log = str(error)
+    found = [(log.rfind(phrase), reason) for phrase, reason in NOT_ACTIONABLE_REASONS if phrase in log]
+    return max(found)[1] if found else None
+
+
 def click_with_cover_recovery(page, element, args, info: dict) -> tuple[dict, dict | None]:
     """Press: if covered, scroll it to the center and check again > if still covered and --dom-click, DOM click().
 
@@ -157,7 +192,9 @@ def click_with_cover_recovery(page, element, args, info: dict) -> tuple[dict, di
             recovery.update({"waited_for_cover_seconds": waited, "still_covered": bool(covered_by)})
     if covered_by and args.dom_click:
         # Call the element's click() directly, bypassing the cover — may differ from a human click, so only when asked
-        element.evaluate("(e) => e.click()")
+        refusal = click_through_dom(element)
+        if refusal:
+            return recovery, refusal
         recovery["dom_click"] = True
         return recovery, None
     probe_node = arm_input_probe(element)
@@ -182,13 +219,23 @@ def click_with_cover_recovery(page, element, args, info: dict) -> tuple[dict, di
                 if not late_cover:
                     probe_node = arm_input_probe(element)
                     continue
+            if args.dom_click:
+                # Off screen or never still: browser input cannot reach it, the element's own click() can
+                refusal = click_through_dom(element)
+                if refusal:
+                    return recovery, refusal
+                recovery["dom_click"] = True
+                return recovery, None
             failure = not_actionable_failure(page, args, "click", info, error)
-            cover = covered_by or late_cover or ("intercepts pointer events" in str(error) and covering_element(element, True))
+            reason = not_actionable_reason(error)
+            failure["next"] = f"{covered_retry_command(args)}  # click through the DOM instead of browser input"
+            if reason:
+                failure["reason"] = reason
+            cover = covered_by or late_cover or (reason == "covered" and covering_element(element, True))
             if cover:
                 failure.update({"reason": "covered", "covered_by": cover,
                                 "hint": f"'{cover}' intercepts the click (sticky header or overlay). "
-                                        "If it need not match a real user click, --dom-click calls the element's click() directly",
-                                "next": f"{covered_retry_command(args)}  # click without going through the cover"})
+                                        "If it need not match a real user click, --dom-click calls the element's click() directly"})
             return recovery, failure
     # _web_click judges after the screen settles (avoids misjudging pages that swallow events)
     if probe_node and page.url == url_before_click:
@@ -201,12 +248,15 @@ def is_input_dropped(recovery: dict, changed: bool = False, content_changed: boo
     return recovery.get(DELIVERED_INPUT_COUNT_KEY) == 0 and not changed and not content_changed
 
 
-def dom_click_if_input_dropped(element, args, recovery: dict) -> None:
+def dom_click_if_input_dropped(element, args, recovery: dict) -> dict | None:
     """If --dom-click was given and input did not arrive, try once more with the element's click() (only when asked)"""
     if args.dom_click and is_input_dropped(recovery):
-        element.evaluate("(e) => e.click()")
+        refusal = click_through_dom(element)
+        if refusal:
+            return refusal
         recovery.pop(DELIVERED_INPUT_COUNT_KEY, None)
         recovery.update({"input_not_delivered": True, "dom_click": True})
+    return None
 
 
 def _web_click(page, args, state: dict) -> dict:
@@ -224,7 +274,9 @@ def _web_click(page, args, state: dict) -> dict:
     recovery, failure = click_with_cover_recovery(page, el, args, info)
     if failure:
         return failure
-    dom_click_if_input_dropped(el, args, recovery)
+    refusal = dom_click_if_input_dropped(el, args, recovery)
+    if refusal:
+        return refusal
     outcome_seconds = outcome_wait_seconds(args)
     waited = None
     try:
@@ -292,7 +344,7 @@ def configure(p) -> None:
     p.add_argument("--expect-text", dest="expect_text", default=None,
                    help="After clicking, wait until this text is visible. Fails otherwise")
     p.add_argument("--dom-click", dest="dom_click", action="store_true",
-                   help="If a sticky header or overlay covers it, or the tab drops browser input, "
+                   help="If it is covered, off screen or never still, or the tab drops browser input, "
                         "call the element's click() directly (#879, #1048)")
 
 

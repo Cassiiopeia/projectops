@@ -8,6 +8,7 @@ After you find defects: what to **fix through the API**, what to **add as files*
 - [Grades](#grades)
 - [Things that are "drafts", not file additions: do not make anything up](#things-that-are-drafts-not-file-additions-do-not-make-anything-up)
 - [When adding `dependabot.yml`](#when-adding-dependabotyml)
+- [When adding issue claiming (`/assign`)](#when-adding-issue-claiming-assign)
 - [When changing labels](#when-changing-labels)
 - [Translating to English](#translating-to-english)
 - [Handling secrets and private information](#handling-secrets-and-private-information)
@@ -29,7 +30,7 @@ After you find defects: what to **fix through the API**, what to **add as files*
 | Grade | Items | How to apply |
 |---|---|---|
 | **API edit** (after approval) | About description · homepage · topics, enabling Discussions, creating · renaming · recoloring labels | See "API edit path" below |
-| **File addition** (commit after approval) | CONTRIBUTING, yml issue forms, `ISSUE_TEMPLATE/config.yml`, PR template, `dependabot.yml`, AGENTS.md | Get the repo locally and write the files **on a branch** → show changed paths and a proposed message, and leave the commit to the user |
+| **File addition** (commit after approval) | CONTRIBUTING, yml issue forms, `ISSUE_TEMPLATE/config.yml`, PR template, `dependabot.yml`, AGENTS.md, issue claiming workflow (`/assign`) | Get the repo locally and write the files **on a branch** → show changed paths and a proposed message, and leave the commit to the user |
 | **Draft** (user reviews) | README restructuring, comparison table, benchmark section, vhs `.tape`, logo or banner SVG, social preview image, **SECURITY.md, CODE_OF_CONDUCT, AI contribution policy** | Create the files, show them, and ask whether to adopt them |
 | **Suggestion only** | Choosing or changing a license, uploading the social preview (no API), branch protection, governance, archiving the repo, renaming the repo, **changing repo visibility, changing the default branch, closing issues (including in bulk), deleting the repo** | Write only the reason and the method in the report |
 
@@ -42,6 +43,16 @@ After you find defects: what to **fix through the API**, what to **add as files*
   |---|---|---|
   | About · homepage · topics · Discussions | `repo-update` | `--dry-run` shows `before` · `planned`. topics default to a **union (add)**; replacing (`--topics-mode replace`) only after showing the existing values |
   | Create · rename · recolor labels | `label create\|rename\|recolor` | Refuses create or rename to a name that already exists, **no delete**, refuses Korean status labels with `protected_label` |
+
+  ```bash
+  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py repo-update OWNER/REPO --description "one-line description" --homepage "https://..." --topics a,b,c --dry-run
+  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py repo-update OWNER/REPO --topics a,b,c                 # merge into existing topics (after approval)
+  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py repo-update OWNER/REPO --topics a,b --topics-mode replace   # only after showing the existing topics
+  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py repo-update OWNER/REPO --discussions on
+  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py label OWNER/REPO create --name "type: bug" --color d73a4a --description "Bug" --dry-run
+  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py label OWNER/REPO rename --name "OLD" --new-name "NEW"
+  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py label OWNER/REPO recolor --name "NAME" --color 0e8a16
+  ```
 
   Before applying, build the plan with `--dry-run` and **keep that output's `before` in the plan and the report** (the values to revert to). If it fails, `applied` tells you only part was applied,
   so report that as is and stop. Actions **this CLI does not have** (visibility change, delete, rename, archive, default branch change, closing issues, label delete) are suggestions only.
@@ -69,6 +80,44 @@ SECURITY.md, CODE_OF_CONDUCT and an AI contribution policy are **promises, not f
 
 A flood of update PRs can start the moment it is merged. State **the update interval (`schedule.interval`), grouping (`groups`), and the per-ecosystem PR cap
 (`open-pull-requests-limit`)** in the plan and get approval. Pick ecosystems from the repo's actual manifests (do not add ecosystems that are not there).
+
+## When adding issue claiming (`/assign`)
+
+projectops ships an optional workflow (`PROJECT-COMMON-ISSUE-ASSIGNMENT`) that lets contributors take an issue themselves:
+a `/assign` comment on an open issue labeled `good first issue` or `help wanted` assigns the commenter, `/unassign` gives it back,
+a free-form claim ("can I take this?") gets a hint to use `/assign`, and once a day a claim gets a reminder on day 5 and, with no open linked
+pull request, is released with a comment on day 7. Claims are limited per person, and blocked on `needs triage` · on-hold · feedback labels.
+Once a pull request exists, one waiting on its author with no commit or comment for 14 days is labeled `stale` and closed 7 days later,
+releasing the issue (never one waiting on review). A pull request that links a free issue its author did not claim assigns it to them;
+if the issue is taken or they are over the limit, it is labeled `needs issue assignment` and never closed for that.
+The repository owner and bots are never assigned. It runs on `GITHUB_TOKEN` and needs no secret; pull requests are read by the daily
+pass (no `pull_request_target`), so no pull request code is ever checked out.
+
+**Recommend it only when C4 has demand behind it**: open `good first issue` · `help wanted` issues that outside people comment on
+("can I work on this", "I'm on it"), claims that the maintainer assigns by hand days later, or claimed issues that sat for weeks with no PR.
+A repo with no outside contributors gets nothing from it but a bot; leave it out there (same rule as GOVERNANCE).
+For a showcase or portfolio repo it is optional, and for some goals another model fits better: check `issue-claiming.md` first and
+state the model and the reason in the plan. The survey's gaps of the projectops bot are all closed now (see `issue-claiming.md`); do not
+list them as notes.
+
+Before planning it:
+
+1. **The labels exist.** Both labels are GitHub defaults; if one was deleted, plan `label create` for it first (API edit grade).
+2. **No other claim bot is installed.** Look through `.github/workflows/` for `/assign`, `/take` or `issue_comment` workflows that add assignees.
+   Two bots answering the same comment confuse contributors. If one exists, suggest keeping one instead of adding.
+3. **CONTRIBUTING says how to claim.** Propose a diff (do not overwrite) adding one line: comment `/assign` on its own line to take an issue,
+   and an assignment with no linked pull request is released after 7 days. If CONTRIBUTING says pull requests without a claim are closed,
+   note in the plan that the bot only labels them `needs issue assignment`; closing stays a maintainer rule.
+
+How to add it, on a new branch of a local clone, as with every file addition:
+
+| The repo | Command | What changes |
+|---|---|---|
+| Has projectops installed (`version.yml` has `metadata.template.source: "projectops"`) | `npx projectops --mode workflows --force --issue-assignment` | The workflow, `.github/scripts/issue_assignment.cjs`, and `issue_assignment: true` in `version.yml`, so later updates keep it. **This also brings the other installed workflows up to the current template**, so show `git status` and the whole diff in the plan, not only the new files |
+| No projectops | Copy the two files from the projectops repository's `main` branch: `.github/workflows/project-types/common/issue-assignment/PROJECT-COMMON-ISSUE-ASSIGNMENT.yaml` into `.github/workflows/`, and `.github/scripts/issue_assignment.cjs` to the same path | Only those two files. Say in the plan that nothing keeps them updated |
+
+The welcome comment names the branch pull requests should target: `version.yml`'s development branch when that branch exists, otherwise the
+repository's default branch. The bot writes in English. State both in the plan. Turning it off later is `--no-issue-assignment` plus deleting the file.
 
 ## When changing labels
 

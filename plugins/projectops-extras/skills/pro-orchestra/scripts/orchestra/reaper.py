@@ -1,5 +1,5 @@
 """Reaper: an expired lease > ask the runtime > interrupt a lost worker's task with a resume record, renew a living one
-Two phases: plan lists the status calls to make and changes nothing; apply takes the answers (alive | gone) and acts
+Two phases: plan lists the status calls to make and changes nothing; apply takes the answers (alive | gone | unreachable) and acts
 Answers applied a second time change nothing: the agents are not expired any more
 """
 from __future__ import annotations
@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional, Union
 
-from . import ledger, metrics, observations, orphans, roster, runtimes
+from . import ledger, machines, metrics, observations, orphans, roster, runtimes
 from .checkpoints import checkpoint_reference
 from .defaults import DEFAULTS
 from .brief import one_line
@@ -23,8 +23,9 @@ ACTION_INTERRUPTED = "interrupted"
 ACTION_RENEWED = "renewed"
 ACTION_RETIRED = "retired"
 ACTION_SKIPPED = "skipped"
+ACTION_UNREACHABLE = "unreachable"
 # Actions reap counts, in the order the answer lists them
-COUNTED_ACTIONS = (ACTION_INTERRUPTED, ACTION_RENEWED, orphans.ACTION_ADOPTED, orphans.ACTION_STOP_ORPHAN,
+COUNTED_ACTIONS = (ACTION_INTERRUPTED, ACTION_RENEWED, ACTION_UNREACHABLE, orphans.ACTION_ADOPTED, orphans.ACTION_STOP_ORPHAN,
                    orphans.ACTION_KEPT_ORPHAN, orphans.ACTION_ENDED_WITH_PARENT, ACTION_SKIPPED)
 # Why an observation changed nothing
 REASON_NOT_EXPIRED = "not_expired"
@@ -43,10 +44,12 @@ class Check:
     parent: Optional[str]
     task_ids: tuple
     status_call: Optional[dict]
+    machine: Optional[str] = None
 
     def to_dict(self) -> dict:
         return {"agent_id": self.agent_id, "runtime": self.runtime, "parent": self.parent,
-                "task_ids": list(self.task_ids), "status_call": self.status_call}
+                "task_ids": list(self.task_ids), "status_call": self.status_call,
+                **({"machine": self.machine} if self.machine else {})}
 
 
 @dataclass(frozen=True)
@@ -78,14 +81,14 @@ def plan(run: Path, now: Optional[datetime] = None) -> list:
     expired_agent_ids = [agent_id for agent_id, entry in agents.items()
                          if not entry.get("ended_at") and has_passed(entry.get("lease_until"), now)
                          and agent_id not in agents_with_live_task]
-    task_runtime_by_agent = {task["agent_id"]: task.get("runtime") for task in tasks if task.get("agent_id")}
+    last_task_by_agent = {task["agent_id"]: task for task in tasks if task.get("agent_id")}
     return [_check_of(agent_id, expired_task_ids.get(agent_id, []), agents.get(agent_id) or {},
-                      task_runtime_by_agent.get(agent_id))
+                      last_task_by_agent.get(agent_id) or {})
             for agent_id in dict.fromkeys([*expired_task_ids, *expired_agent_ids])]
 
 
 def apply(run: Path, observed: dict, policy: ReapPolicy = ReapPolicy()) -> Union[list, Refusal]:
-    """Answers (agent id > alive | gone) for the agents plan listed > one row per change, skip and orphan
+    """Answers (agent id > alive | gone | unreachable) for the agents plan listed > one row per change, skip and orphan
     Checked first (bad_observed, bad_orphan_policy, bad_lease); an agent that is not expired now is skipped, so a worker that
     sent its own heartbeat meanwhile is left alone. Orphans of gone parents are settled last
     """
@@ -105,6 +108,8 @@ def apply(run: Path, observed: dict, policy: ReapPolicy = ReapPolicy()) -> Union
             unlisted_ids.append(agent_id)
         elif answer == observations.GONE:
             results += _interrupt_lost_agent(run, check, policy)
+        elif answer == observations.UNREACHABLE:
+            results.append(_keep_unreachable_agent(run, check))
         else:
             results += _renew_living_agent(run, check, policy)
     results += _unlisted_rows(unlisted_ids)
@@ -168,22 +173,33 @@ def _renew_living_agent(run: Path, check: Check, policy: ReapPolicy) -> list:
              "is_agent_lease_renewed": is_agent_lease_renewed, "lease_minutes": policy.lease_minutes}]
 
 
+# Unreachable
+
+def _keep_unreachable_agent(run: Path, check: Check) -> dict:
+    """Nobody knows whether the worker lives: its tasks stay held and are asked about again at the next reap"""
+    for task_id in check.task_ids:
+        ledger.mark_unreachable(run, task_id)
+    return {"action": ACTION_UNREACHABLE, "agent_id": check.agent_id, "machine": check.machine, "task_ids": list(check.task_ids)}
+
+
 # Records
 
 def _record_reaped(run: Path, results: list) -> None:
-    """Metrics event with the counts of a pass that changed something (kept orphans and skipped rows alone change nothing)"""
+    """Metrics event with the counts of a pass that changed something (kept orphans, unreachable and skipped rows alone change nothing)"""
     counts = count_actions(results)
-    changed_count = sum(count for action, count in counts.items() if action not in (ACTION_SKIPPED, orphans.ACTION_KEPT_ORPHAN))
+    changed_count = sum(count for action, count in counts.items() if action not in (ACTION_SKIPPED, ACTION_UNREACHABLE, orphans.ACTION_KEPT_ORPHAN))
     if changed_count:
         metrics.record_run_event(run, metrics.EVENT_REAPED, counts=counts)
 
 
-def _check_of(agent_id: str, task_ids: list, entry: dict, task_runtime: Optional[str]) -> Check:
-    runtime_name = entry.get("runtime") or task_runtime
+def _check_of(agent_id: str, task_ids: list, entry: dict, task: dict) -> Check:
+    """task: the agent's newest task, which names its machine and, for an agent that only claimed, its runtime"""
+    runtime_name = entry.get("runtime") or task.get("runtime")
+    arguments = machines.call_arguments(task)
     runtime = runtimes.get(runtime_name) if runtime_name else None
     # The runtime knows an in-process agent by the id its tool returned (runtime_ref), a session worker by its own id
-    status_call = runtime.status_call(entry.get("runtime_ref") or agent_id) if runtime else None
-    return Check(agent_id, runtime_name, entry.get("parent"), tuple(task_ids), status_call)
+    status_call = runtime.status_call(entry.get("runtime_ref") or agent_id, **arguments) if runtime and arguments is not None else None
+    return Check(agent_id, runtime_name, entry.get("parent"), tuple(task_ids), status_call, task.get("machine"))
 
 
 def _unlisted_rows(unlisted_ids: list) -> list:

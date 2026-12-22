@@ -1,4 +1,4 @@
-<!-- translated-from: README.md@f3a57d85 -->
+<!-- translated-from: README.md@4a2abcf0 -->
 <div align="center">
 
 <picture>
@@ -7,6 +7,8 @@
 </picture>
 
 **一次安装，从 Issue → 分支 → 发布 PR → 部署，每一步都有 Agent Skills 配合驱动。**
+
+**所有工作都通过 issue 处理，证据留在 issue 上。**
 
 面向在 GitHub 上发布应用或服务的个人开发者和小团队，无需手动搭建版本管理、发布说明和 CI/CD。
 
@@ -27,6 +29,7 @@ npx projectops
 | 加入到现有项目 | `npx projectops`（交互式向导，无需事先安装） |
 | 开始新项目 | 在 GitHub 上点击 **Use this template**（约 1 分钟自动配置） |
 | 仅安装 Agent Skills | `npx projectops --mode skills` |
+| 在 Claude 应用（claude.ai、桌面版）中使用技能 | 添加插件市场 `Cassiiopeia/projectops`，无需终端（[方法](#在-claude-应用claudeai桌面版中使用)） |
 | 检查安装状态（只读） | `npx projectops --mode doctor` |
 
 需要 Node.js 20.12+ 和 Git（Agent Skills 还需要 Python 3）。npm 的 `latest` 与 `main` 分支完全一致。全部选项：[CLI 参考](https://cassiiopeia.github.io/projectops/cli)（英文）。
@@ -86,10 +89,20 @@ npx projectops
   <img src="https://raw.githubusercontent.com/Cassiiopeia/projectops/main/docs/images/readme-skills.webp" alt="18 个技能分为开发周期、构建与验证、设计·媒体·维护三组" width="100%">
 </picture>
 
-**Agent Skills**（18 个）可在 Claude Code、Codex CLI、Gemini CLI、Cursor、GitHub Copilot 中运行，并按你的风格书写（`~/.projectops/config/config.json`，见 [Skills 指南](https://cassiiopeia.github.io/projectops/skills)（英文））。设计、规划与实现交给 `superpowers`（brainstorming → writing-plans → executing-plans）。
+**Agent Skills**（19 个）可在 Claude Code、Codex CLI、Gemini CLI、Cursor、GitHub Copilot、omp（oh-my-pi）中运行，并按你的风格书写（`~/.projectops/config/config.json`，见 [Skills 指南](https://cassiiopeia.github.io/projectops/skills)（英文））。设计、规划与实现交给 `superpowers`（brainstorming → writing-plans → executing-plans）。
+
+### 在 Claude 应用（claude.ai、桌面版）中使用
+
+无需终端。添加一次插件市场后，技能会随你的账号出现在聊天（网页、桌面、手机）、Cowork 和 Claude Code 中。
+
+1. 在浏览器中打开 [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces)，或在桌面应用中打开 **Customize > Plugins**。
+2. 选择 **Add > Add marketplace > Add from a repository**，输入 `Cassiiopeia/projectops`。
+3. 打开 **Sync automatically**，然后添加 `projectops`，需要的话再添加 `projectops-extras`。
+
+手机应用没有这个菜单，请在浏览器中操作一次。**Add custom connector** 是填写 MCP 服务器地址的窗口，填在这里会出现 https 错误。安装时“包含会运行代码的组件”的提示指的是插件的 hooks，hooks 只在 Cowork 和 Claude Code 中、在你的电脑上运行。需要 git 或 GitHub 令牌的技能仍然需要 Claude Code：[聊天中可用的功能](https://cassiiopeia.github.io/projectops/skills#claude-app-claude-ai-desktop-mobile-and-cowork)（英文）。
 
 <details>
-<summary>查看全部 18 个 Agent Skills 及安装方法</summary>
+<summary>查看全部 19 个 Agent Skills 及安装方法</summary>
 
 | 分组 | 技能 | 用途 |
 |---|---|---|
@@ -112,7 +125,7 @@ npx projectops
 | 设计与维护 | `/pro-oss-consult` | 以开源项目标准为仓库打分，只修改你批准的内容 |
 | 设计与维护 | `/pro-skill-creator` | 创建、审查、改进技能 |
 
-**高级功能**（可选插件 `projectops-extras`，`npx projectops` 安装技能时会询问一次）：`/pro-synology-expose`、`/pro-skill-bug`（在任意会话中报告疑似技能缺陷）、`/pro-disk-cleanup`（安全清理磁盘空间）、`/pro-remote-link`（按需提供从外部打开 Orca・Paseo 的链接）、`/pro-project-blueprint`（按惯用的结构、分支、公开仓库密钥和部署方式启动新项目）、`/pro-brain`（按 Issue、变更集或合并为团队知识库写知识笔记，两个问题即可设置）、`/pro-gbrain`（一个问题即可把仓库接入 GBrain：仓库、服务器知识库、同步、注册表和端到端验证）、`/pro-usage-guard`（读取每个工具和配置的用量上限，按你的规则回答能否继续派发任务）、`/pro-orchestra`（一个负责人加多个工作者，跨账号和工具分工：任务台账、按任务类型分配、租约、额度用尽前交接负责人）、`/pro-linkedin`（通过对话管理自己的 LinkedIn：帖子、评论与回复、奖项、证书、头像，每次发送前确认；LinkedIn 条款禁止自动化，风险自负）。安装：`claude plugin install projectops-extras@projectops-marketplace --scope user`
+**高级功能**（可选插件 `projectops-extras`，`npx projectops` 安装技能时会询问一次）：`/pro-synology-expose`、`/pro-skill-bug`（在任意会话中报告疑似技能缺陷）、`/pro-disk-cleanup`（安全清理磁盘空间）、`/pro-remote-link`（按需提供从外部打开 Orca・Paseo 的链接）、`/pro-project-blueprint`（按惯用的结构、分支、公开仓库密钥和部署方式启动新项目）、`/pro-brain`（按 Issue、变更集或合并为团队知识库写知识笔记，两个问题即可设置）、`/pro-gbrain`（一个问题即可把仓库接入 GBrain：仓库、服务器知识库、同步、注册表和端到端验证）、`/pro-usage-guard`（读取每个工具和配置的用量上限，按你的规则回答能否继续派发任务）、`/pro-orchestra`（一个负责人加多个工作者，跨账号和工具分工：任务台账、按任务类型分配、租约、额度用尽前交接负责人）。安装：`claude plugin install projectops-extras@projectops-marketplace --scope user`
 
 ```bash
 # Claude Code
@@ -120,8 +133,14 @@ claude plugin marketplace add Cassiiopeia/projectops
 claude plugin install projectops@projectops-marketplace --scope user
 # Gemini CLI
 gemini extensions install https://github.com/Cassiiopeia/projectops
-# Codex CLI (macOS / Linux)
+# Codex CLI
 codex plugin marketplace add Cassiiopeia/projectops
+codex plugin add projectops@projectops
+# 可选 (安装后在 Codex 中用 /hooks 批准一次 hook)
+# codex plugin add projectops-extras@projectops
+# omp (oh-my-pi)
+omp plugin marketplace add Cassiiopeia/projectops
+omp plugin install projectops@projectops-marketplace
 # Cursor、GitHub Copilot 和完整菜单
 npx projectops --mode skills
 ```
@@ -153,7 +172,7 @@ npx projectops --mode skills
 ## 社区
 
 - **第一次贡献？** 选一个 [`good first issue`](https://github.com/Cassiiopeia/projectops/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)，单独一行评论 `/assign`，机器人会把它分配给你 7 天。
-- [CONTRIBUTING.md](../../CONTRIBUTING.md) · [ARCHITECTURE.md](../../ARCHITECTURE.md) · [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md) · [SECURITY.md](../../SECURITY.md)（请私下报告安全漏洞）
+- [CONTRIBUTING.md](../../CONTRIBUTING.md) · [ROADMAP.md](../../ROADMAP.md) · [ARCHITECTURE.md](../../ARCHITECTURE.md) · [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md) · [SECURITY.md](../../SECURITY.md)（请私下报告安全漏洞）
 - 缺陷和需求请提 [Issues](https://github.com/Cassiiopeia/projectops/issues)，问题请到 [Discussions](https://github.com/Cassiiopeia/projectops/discussions)。完成的 Issue 会加上 `status: done` 标签，并在发布合并时关闭。
 
 ## 文档

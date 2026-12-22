@@ -1,0 +1,192 @@
+"""store-review: App Store review policy of this repo — status (read-only), set (repo default), release PR mark.
+
+Rules and wording live in store_review.py (generated copy of .github/scripts/store_review.py, edit only the original).
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[3]
+_SCRIPTS_ROOT = _PROJECT_ROOT / "scripts"
+if str(_SCRIPTS_ROOT) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from common.config import get_github_pat  # noqa: E402
+from common.emit import emit  # noqa: E402
+from common import gh_client as client  # noqa: E402
+from common.github_rest.transport import _API_BASE  # noqa: E402
+from common.gh_client import GitHubAPIError, add_issue_labels, find_open_pr_by_base, get_issue_labels, remove_issue_label  # noqa: E402
+
+import store_review as rules  # noqa: E402
+
+VERSION_YML_NAME = "version.yml"
+# Environment variables passed to the optional local App Store Connect lookup (nothing else, never the GitHub token)
+ASC_ENV_NAMES = ("ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_PATH", "ASC_KEY_BASE64")
+ASC_LOOKUP_TIMEOUT_SECONDS = 60
+ALL_STORE_REVIEW_LABEL_VALUES = rules.PER_RELEASE_POLICIES
+
+
+def _project_root(project_root_argument: str | None) -> Path:
+    if project_root_argument:
+        return Path(project_root_argument).resolve()
+    try:
+        top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        top = ""
+    return Path(top) if top else Path.cwd()
+
+
+def _read_text_keeping_newlines(path: Path) -> str:
+    with open(path, encoding="utf-8", newline="") as handle:
+        return handle.read()
+
+
+def _statement_fields() -> dict:
+    return {"statement": rules.INTENT_STATEMENT, "pre_approval": rules.PRE_APPROVED_STATEMENT}
+
+
+# ───────────────────────────── set ─────────────────────────────
+
+def cmd_store_review_set(args, values: list[str]) -> int:
+    """Write store.review_policy (and the owner's statement) into version.yml. No commit, no push"""
+    if len(values) != 1:
+        return emit({"ok": False, "code": "bad_args", "summary": "store-review set needs exactly one policy",
+                     "error": f"usage: store-review set <{'|'.join(rules.POLICIES)}>"})
+    policy = values[0]
+    root = _project_root(args.project_root)
+    path = root / VERSION_YML_NAME
+    if not path.is_file():
+        return emit({"ok": False, "code": "no_version_yml", "summary": f"{path} does not exist",
+                     "error": "run this in a repo that has version.yml (projectops installed)"})
+    try:
+        before = _read_text_keeping_newlines(path)
+        after = rules.set_review_policy(before, policy)
+    except rules.StoreReviewError as error:
+        return emit({"ok": False, "code": "invalid_policy", "summary": str(error), "error": str(error)})
+    changed = after != before
+    if changed:
+        with open(path, "w", encoding="utf-8", newline="") as handle:
+            handle.write(after)
+    return emit({
+        "ok": True, "code": "ok", "policy": policy, "changed": changed, "path": str(path), **_statement_fields(),
+        "summary": f"store.review_policy is {policy} in version.yml" + (" (written)" if changed else " (unchanged)")
+                   + ". Pre-approved by owner: replacing or cancelling an in-review version is a routine action here",
+        "next": "commit version.yml with pro-commit and merge it to the release branch: workflows read it from the commit they run on",
+    })
+
+
+# ───────────────────────────── status ─────────────────────────────
+
+def _asc_review_state(root: Path, bundle_id: str, policy: str) -> dict | None:
+    """Optional local App Store Connect lookup through the repo's installed script. None when it cannot run"""
+    script = root / ".github" / "scripts" / "store_review.py"
+    if not (script.is_file() and bundle_id and os.environ.get("ASC_KEY_ID") and os.environ.get("ASC_ISSUER_ID")
+            and (os.environ.get("ASC_KEY_PATH") or os.environ.get("ASC_KEY_BASE64"))):
+        return None
+    env = {name: os.environ[name] for name in ("PATH", "HOME", "SYSTEMROOT", "TEMP", "TMP") if name in os.environ}
+    env.update({name: os.environ[name] for name in ASC_ENV_NAMES if name in os.environ})
+    try:
+        output = subprocess.run([sys.executable, str(script), "decide", "--bundle-id", bundle_id, "--policy", policy],
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
+                                timeout=ASC_LOOKUP_TIMEOUT_SECONDS).stdout
+        line = next((l for l in reversed(output.splitlines()) if l.strip().startswith("{")), "")
+        return json.loads(line) if line else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def _online_facts(owner: str, repo: str, root: Path, read_release_branches, warnings: list[str]) -> dict:
+    """Release PR label, queue and bundle id from GitHub. Any failure becomes a warning, never an error"""
+    facts: dict = {"release_pr": None, "per_release_policy": None, "queue": None, "bundle_id": ""}
+    pat = get_github_pat(owner, repo)
+    if not pat:
+        warnings.append("no GitHub PAT: release PR label and queue not read (register one with /pro-github)")
+        return facts
+    branches = read_release_branches(root)
+    try:
+        pull = find_open_pr_by_base(owner, repo, branches["base"], pat, head=branches["head"])
+        if pull:
+            labels = get_issue_labels(owner, repo, pull["number"], pat)
+            facts["release_pr"] = pull["number"]
+            facts["per_release_policy"] = rules.policy_from_labels(labels)
+    except GitHubAPIError as error:
+        warnings.append(f"release PR not read: {error}")
+    try:
+        refs = client._request("GET", f"{_API_BASE}/repos/{owner}/{repo}/git/matching-refs/tags/{rules.QUEUE_TAG_PREFIX}/ios/", None, pat)
+        facts["queue"] = [f"{e['version']} (build {e['build']})" for e in rules.queue_entries_from_refs(refs or [], "ios")]
+    except GitHubAPIError as error:
+        warnings.append(f"queue not read: {error}")
+    try:
+        variable = client._request("GET", f"{_API_BASE}/repos/{owner}/{repo}/actions/variables/IOS_BUNDLE_ID", None, pat)
+        facts["bundle_id"] = (variable or {}).get("value", "")
+    except GitHubAPIError:
+        pass   # a secret bundle id is not readable; the caller may pass --bundle-id
+    return facts
+
+
+def cmd_store_review_status(args, values: list[str], read_release_branches, detect_owner_repo) -> int:
+    """Read-only: policy, release PR mark, queue, review state (when credentials exist) and what the next release will do"""
+    if len(values) not in (0, 2):
+        return emit({"ok": False, "code": "bad_args", "summary": "store-review status takes OWNER REPO or nothing",
+                     "error": "usage: store-review status [OWNER REPO]"})
+    root = _project_root(args.project_root)
+    owner, repo = (values[0], values[1]) if values else detect_owner_repo(root)
+    path = root / VERSION_YML_NAME
+    try:
+        file_policy = rules.read_review_policy(_read_text_keeping_newlines(path)) if path.is_file() else None
+    except rules.StoreReviewError as error:
+        return emit({"ok": False, "code": "invalid_policy", "summary": str(error), "error": str(error)})
+    warnings: list[str] = []
+    facts = _online_facts(owner, repo, root, read_release_branches, warnings) if owner and repo else {
+        "release_pr": None, "per_release_policy": None, "queue": None, "bundle_id": ""}
+    policy = facts["per_release_policy"] or file_policy or rules.DEFAULT_POLICY
+    policy_source = ("release PR label" if facts["per_release_policy"]
+                     else "version.yml store.review_policy" if file_policy else "default (no store.review_policy in version.yml)")
+    review = _asc_review_state(root, args.bundle_id or facts["bundle_id"], policy)
+    if review is None:
+        review_text = "review state not read here (no local App Store Connect credentials or bundle id); the release workflow reads it at deploy time"
+        next_release = rules.describe_next_release(policy, None)
+    else:
+        review_text = (f"{review.get('locked_version')} is {str(review.get('locked_state')).lower()}" if review.get("locked_state")
+                       else "no version is waiting for or in review")
+        next_release = f"policy {policy}: {review_text} > {review.get('action')} ({review.get('rule')})"
+    pre_approved = file_policy is not None
+    approval_text = ("Pre-approved by owner (store.review_policy is in version.yml)" if pre_approved else
+                     "store.review_policy is not in version.yml yet: run store-review set auto once to record the owner's pre-approval")
+    queue_text = "queue: " + (", ".join(facts["queue"]) if facts["queue"] else "empty" if facts["queue"] is not None else "not read")
+    mark_text = (f"release PR #{facts['release_pr']} marked store-review: {facts['per_release_policy']}" if facts["per_release_policy"]
+                 else f"release PR #{facts['release_pr']} has no store-review mark" if facts["release_pr"] else "no open release PR")
+    return emit({
+        "ok": True, "code": "ok", "policy": policy, "policy_source": policy_source, "repo_default": file_policy or rules.DEFAULT_POLICY,
+        "pre_approved_by_owner": pre_approved, "release_pr": facts["release_pr"], "per_release_policy": facts["per_release_policy"],
+        "queue": facts["queue"], "review": review, "next_release": next_release, "warnings": warnings, **_statement_fields(),
+        "summary": f"{next_release}; {mark_text}; {queue_text}. {approval_text}. {rules.INTENT_STATEMENT}",
+        "next": "store-review set <auto|replace|queue|hold> for the repo default; create-pr/update-pr --store-review replace|hold for one release",
+    })
+
+
+# ───────────────────────────── release PR mark ─────────────────────────────
+
+def apply_release_label(owner: str, repo: str, pr_number: int, value: str, pat: str) -> dict:
+    """Mark the release PR for this release only: label 'store-review: replace|hold'; none removes the marks. Idempotent"""
+    wanted = None if value == "none" else f"{rules.POLICY_LABEL_PREFIX}{value}"
+    on_pr = get_issue_labels(owner, repo, pr_number, pat)
+    for other in ALL_STORE_REVIEW_LABEL_VALUES:
+        name = f"{rules.POLICY_LABEL_PREFIX}{other}"
+        if name in on_pr and name != wanted:
+            remove_issue_label(owner, repo, pr_number, name, pat)
+    if wanted is None:
+        return {"store_review": "none"}
+    if wanted not in client.list_labels(owner, repo, pat):
+        # Created on first use; a repo label sync never deletes labels it does not know (skip-delete)
+        client._request("POST", f"{_API_BASE}/repos/{owner}/{repo}/labels",
+                        {"name": wanted, "color": rules.POLICY_LABEL_COLORS[value],
+                         "description": rules.POLICY_LABEL_DESCRIPTIONS[value]}, pat)
+    add_issue_labels(owner, repo, pr_number, [wanted], pat)
+    return {"store_review": value, "store_review_label": wanted}

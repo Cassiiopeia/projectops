@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 # Snapshot status: ok, or why usage could not be read
 STATUS_OK = "ok"
 STATUS_STALE_TOKEN = "stale_token"        # expired or rejected login (401, most 403)
+STATUS_RENEWS_ON_START = "renews_on_start"  # signed in; only the short access token ran out, the tool renews it itself
 STATUS_MISSING_SCOPE = "missing_scope"    # login lacks the scope the usage endpoint needs
 STATUS_RATE_LIMITED = "rate_limited"      # 429 from the usage endpoint
 STATUS_SERVER = "server"                  # 5xx or another unexpected HTTP answer
@@ -17,7 +18,8 @@ STATUS_UNSUPPORTED = "unsupported"        # no usage source for this provider or
 STATUS_PARSE_ERROR = "parse_error"        # answer had none of the fields we need
 STATUS_NETWORK = "network"                # request did not complete
 FAILURE_STATUSES = (STATUS_STALE_TOKEN, STATUS_MISSING_SCOPE, STATUS_RATE_LIMITED, STATUS_SERVER,
-                    STATUS_NO_CREDENTIAL, STATUS_UNSUPPORTED, STATUS_PARSE_ERROR, STATUS_NETWORK)
+                    STATUS_NO_CREDENTIAL, STATUS_UNSUPPORTED, STATUS_PARSE_ERROR, STATUS_NETWORK,
+                    STATUS_RENEWS_ON_START)
 
 # Common window names; provider-specific limits keep their own prefixed names
 WINDOW_FIVE_HOUR = "five_hour"

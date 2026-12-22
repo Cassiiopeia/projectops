@@ -8,6 +8,7 @@ See skills/references/config-rules.md and skills/config.json.example for the ful
 """
 
 import json
+import os
 import shutil
 from pathlib import Path
 from typing import Any, Optional
@@ -60,16 +61,24 @@ def get_section(skill_id: str) -> Optional[dict]:
     return section if isinstance(section, dict) else None
 
 
+# Environment variable that holds a PAT; it wins over config.json
+GITHUB_PAT_ENV = "GITHUB_PAT"
+
+
 def get_github_pat(owner: Optional[str] = None, repo: Optional[str] = None) -> Optional[str]:
     """
-    Resolve the GitHub PAT from config.
+    Resolve the GitHub PAT from the environment, then config.
 
     Priority (config-rules.md §3):
+      0. The GITHUB_PAT environment variable, when set and not blank (CI, cloud sessions, machines with no config file)
       1. If owner/repo are given, the pat (non-null) of the matching entry in the repos array
       2. Otherwise global_pat
       3. Otherwise the credential store entry named by global_pat_cred (config-rules.md §9)
     None if no PAT is found.
     """
+    from_environment = (os.environ.get(GITHUB_PAT_ENV) or "").strip()
+    if from_environment:
+        return from_environment
     section = get_section("github")
     if not section:
         return None

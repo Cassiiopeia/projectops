@@ -7,6 +7,8 @@
 
 **One install: issue → branch → release PR → deploy, with agent skills that drive each step.**
 
+**Everything is handled through issues, and the issue keeps the evidence.**
+
 For solo developers and small teams who ship apps or services from GitHub and would rather not wire versioning, release notes and CI/CD by hand.
 
 [한국어](docs/i18n/README.ko.md) | **English** | [简体中文](docs/i18n/README.zh-CN.md) | [日本語](docs/i18n/README.ja.md)
@@ -26,6 +28,7 @@ npx projectops
 | Add it to an existing project | `npx projectops` (interactive wizard, nothing to install first) |
 | Start a new project | Click **Use this template** on GitHub (set up in about a minute) |
 | Install Agent Skills only | `npx projectops --mode skills` |
+| Use the skills in the Claude app (claude.ai, desktop) | Add the marketplace `Cassiiopeia/projectops`, no terminal needed ([how](#use-it-in-the-claude-app-claudeai-desktop)) |
 | Check the install state (read-only) | `npx projectops --mode doctor` |
 
 Needs Node.js 20.12+ and Git (Agent Skills also need Python 3). npm `latest` is exactly what is on `main`. Every flag: [CLI reference](https://cassiiopeia.github.io/projectops/cli).
@@ -87,6 +90,16 @@ Every card above is a real record from this repository. You open an issue (or `/
 
 **Agent Skills** (18) run in Claude Code, Codex CLI, Gemini CLI, Cursor, GitHub Copilot and omp (oh-my-pi), and write in your style (`~/.projectops/config/config.json`, see the [Skills guide](https://cassiiopeia.github.io/projectops/skills)). Design, planning and implementation are left to `superpowers` (brainstorming → writing-plans → executing-plans).
 
+### Use it in the Claude app (claude.ai, desktop)
+
+No terminal needed. Add the marketplace once and the skills follow your account into chat (web, desktop, phone), Cowork and Claude Code.
+
+1. Open [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces) in a browser, or **Customize > Plugins** in the desktop app.
+2. Select **Add > Add marketplace > Add from a repository** and enter `Cassiiopeia/projectops`.
+3. Turn on **Sync automatically**, then add `projectops` and, if you want it, `projectops-extras`.
+
+The phone app has no menu for this, so do it once in a browser. **Add custom connector** is the wrong dialog: it takes MCP server URLs and fails with an https error. The install warning about components that run code means the plugins' hooks, which run only in Cowork and Claude Code on your computer. Skills that need git or your GitHub token still need Claude Code: [what works in chat](https://cassiiopeia.github.io/projectops/skills#claude-app-claude-ai-desktop-mobile-and-cowork).
+
 <details>
 <summary>See all 18 Agent Skills and how to install them</summary>
 
@@ -111,7 +124,7 @@ Every card above is a real record from this repository. You open an issue (or `/
 | Design & upkeep | `/pro-oss-consult` | Score a repo as an open-source project and fix what you approve |
 | Design & upkeep | `/pro-skill-creator` | Create, review and improve a skill |
 
-**Advanced features** (optional `projectops-extras` plugin; `npx projectops` asks once when it installs the skills): `/pro-synology-expose`, `/pro-skill-bug` (report a suspected skill bug from any session), `/pro-disk-cleanup` (reclaim disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a new repo with your usual layout, branches, public-repo secrets and deploy), `/pro-brain` (knowledge notes per issue, change set or merge, written where you choose: the repo, your local gbrain, remote or team gbrains; `doctor` checks each one), `/pro-gbrain` (attach a repo to GBrain in one command: one question, then repo, server brain, sync, registry and an end-to-end check; status, repair, share, remove), `/pro-usage-guard` (usage limits of every AI coding tool profile and a go/stop answer from your rules before work is handed out), `/pro-orchestra` (one lead and many workers across accounts and tools: task ledger, routing by task kind, leases, lead handoff before a limit), `/pro-linkedin` (your own LinkedIn by conversation: posts, comments and replies, awards, certifications, profile photo, each confirmed before it is sent; LinkedIn's terms forbid automation, so use is at your own risk). Install: `claude plugin install projectops-extras@projectops-marketplace --scope user`
+**Advanced features** (optional `projectops-extras` plugin; `npx projectops` asks once when it installs the skills): `/pro-synology-expose`, `/pro-skill-bug` (report a suspected skill bug from any session), `/pro-disk-cleanup` (reclaim disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a new repo with your usual layout, branches, public-repo secrets and deploy), `/pro-brain` (knowledge notes per issue, change set or merge, written where you choose: the repo, your local gbrain, remote or team gbrains; `doctor` checks each one), `/pro-gbrain` (attach a repo to GBrain in one command: one question, then repo, server brain, sync, registry and an end-to-end check; status, repair, share, remove), `/pro-usage-guard` (usage limits of every AI coding tool profile and a go/stop answer from your rules before work is handed out), `/pro-orchestra` (one lead and many workers across accounts and tools: task ledger, routing by task kind, leases, lead handoff before a limit). Install: `claude plugin install projectops-extras@projectops-marketplace --scope user`
 
 ```bash
 # Claude Code
@@ -119,8 +132,11 @@ claude plugin marketplace add Cassiiopeia/projectops
 claude plugin install projectops@projectops-marketplace --scope user
 # Gemini CLI
 gemini extensions install https://github.com/Cassiiopeia/projectops
-# Codex CLI (macOS / Linux)
+# Codex CLI
 codex plugin marketplace add Cassiiopeia/projectops
+codex plugin add projectops@projectops
+# Optional (then trust its hooks once with /hooks in Codex)
+# codex plugin add projectops-extras@projectops
 # omp (oh-my-pi)
 omp plugin marketplace add Cassiiopeia/projectops
 omp plugin install projectops@projectops-marketplace
@@ -155,7 +171,7 @@ Supported types: <!-- generated: project-types:types-list -->`flutter`, `spring`
 ## Community
 
 - **First contribution?** Pick a [`good first issue`](https://github.com/Cassiiopeia/projectops/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and comment `/assign` on its own line; a bot assigns it to you for 7 days.
-- [CONTRIBUTING.md](CONTRIBUTING.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md) (report vulnerabilities privately)
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [ROADMAP.md](ROADMAP.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md) (report vulnerabilities privately)
 - [Issues](https://github.com/Cassiiopeia/projectops/issues) for bugs and requests, [Discussions](https://github.com/Cassiiopeia/projectops/discussions) for questions. Finished issues get `status: done` and close when a release merges.
 
 ## Documentation
@@ -163,7 +179,7 @@ Supported types: <!-- generated: project-types:types-list -->`flutter`, `spring`
 Everything is on the **[docs site](https://cassiiopeia.github.io/projectops/)**, in English and [Korean](https://cassiiopeia.github.io/projectops/ko/): [Getting started](https://cassiiopeia.github.io/projectops/getting-started) · [CLI](https://cassiiopeia.github.io/projectops/cli) · [Agent Skills](https://cassiiopeia.github.io/projectops/skills) · [Versioning](https://cassiiopeia.github.io/projectops/version-control) · [Changelog](https://cassiiopeia.github.io/projectops/changelog-automation) · [SSH + Docker deploy](https://cassiiopeia.github.io/projectops/ssh-docker-deployment-guide) · [Flutter CI/CD](https://cassiiopeia.github.io/projectops/flutter-cicd-overview) · [Troubleshooting](https://cassiiopeia.github.io/projectops/troubleshooting)
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v4.137.1 (2026-12-13)
+## Latest version : v4.164.1 (2026-12-22)
 
 [View full version history](CHANGELOG.md)
 

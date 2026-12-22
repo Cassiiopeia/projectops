@@ -48,7 +48,7 @@ Before reading or writing config, check the home directory with `echo "$HOME"`. 
 
 ## 3. Reading config
 
-> ⚠️ **Never search for config.json.** The path is **fixed to one place**: `{HOME}/.projectops/config/config.json`. Read this path **directly** with the Read tool. Do not look for it with `ls`, `find`, or glob.
+> **Never search for config.json.** The path is **fixed to one place**: `{HOME}/.projectops/config/config.json`. Read this path **directly** with the Read tool. Do not look for it with `ls`, `find`, or glob.
 >
 > **In particular, do not dig through harness install paths (`~/.claude/...`, `~/.codex/...`, `~/.gemini/...`, `~/.pi/...`).** Skills `find` in these paths to locate *scripts* (`*_cli.py`), but that is **for scripts only**; config.json is **not** there. Carrying that pattern over to finding config picks up the wrong file, or wrongly concludes "no config" and asks again for a PAT that is already registered (a real incident). **Scripts: `find` in install paths. Config: Read the fixed path in home. Never mix the two.**
 
@@ -81,7 +81,7 @@ Extract `owner/repo` from the result and compare it with the `repos` array:
 
 If the repo is not in the config → ask the user whether to add it, and add it with the §4 procedure.
 
-**PAT priority**: the repo entry's `pat` (non-null) → otherwise `global_pat` → otherwise the credential named by `global_pat_cred` (§7 PAT resolution logic, §9).
+**PAT priority**: the `GITHUB_PAT` environment variable (when set) → the repo entry's `pat` (non-null) → otherwise `global_pat` → otherwise the credential named by `global_pat_cred` (§7 PAT resolution logic, §9).
 
 **Do not extract the PAT yourself (important).** In the past, agents pulled the PAT out with inline Python, left out the
 `["github"]` namespace, and hit `KeyError`/`missing_pat` again and again. Use only one of the two paths below.
@@ -193,6 +193,7 @@ Shared by the `issue`, `commit`, `changelog-deploy`, `github`, and `report` skil
 | `commit.auto_approve` | — | Whether the commit skill auto-passes the commit message approval gate (global default). If `true`, show the proposed message and commit immediately. Missing → `false` (manual approval) |
 | `issue.auto_approve` | — | Whether `pro-github` issue creation auto-passes the filing approval gate (global default). If `true`, show the title, labels, and local file path, then file on GitHub immediately. **Duplicate checks (steps 2-1 and 4-1) always run** — even in automatic mode, stop if a matching open issue is found. Missing → `false`. (The key name stays `issue.*` for backward compatibility — same key after the pro-issue merge) |
 | `changelog_deploy.auto_approve` | — | Whether the changelog-deploy skill auto-passes the release notes approval gate (global default). If `true`, only show the body and create the PR immediately. Missing → `false` |
+| `changelog_deploy.store_defaults` | — | Personal store release defaults, same shape as a repo's `.github/config/store-deploy.json` (`android`, `ios`, `whats_new`). A repo's own file always wins; in a repo with **no store setting at all**, `store_deploy_config.py show` lists it as "from personal default", `adopt --apply` records it in the repo and `set` starts from it. A deploy never reads this file, only what is recorded in the repo. Written by `store_deploy_config.py set --personal <platform> <key> <value> --apply` (keeps the rest of this file) when the owner states a lasting choice for all repos. Missing → nothing applied |
 | `repos` | ✅ | List of repositories to use |
 | `repos[].name` | ✅ | Project display name |
 | `repos[].owner` | ✅ | GitHub username or organization |
@@ -208,8 +209,8 @@ Shared by the `issue`, `commit`, `changelog-deploy`, `github`, and `report` skil
 
 **PAT resolution logic:**
 ```
-effective_pat = repo.pat if repo.pat else config["github"].global_pat
-                or credential_store[config["github"].global_pat_cred].token
+effective_pat = env.GITHUB_PAT if env.GITHUB_PAT else (repo.pat if repo.pat else config["github"].global_pat
+                or credential_store[config["github"].global_pat_cred].token)
 ```
 
 **Auto-approval resolution logic (shared by the 3 skills, in priority order):**
@@ -309,6 +310,8 @@ Layers (later wins): code defaults < this section (user) < `version.yml` `metada
 | `tiers.top` · `tiers.mid` · `tiers.low` | | `provider:model` of each tier. Defaults `claude:opus`, `claude:sonnet`, `claude:sonnet` |
 | `kinds.<kind>` | | Task kind > tier (`low`, `mid`, `top`) |
 | `lead.succession` · `lead.allow` · `lead.when_exhausted` | | Who may become lead (`same-model`, `same-provider`, `allow-list`), the `provider:model` list, and `wait` or `downgrade` when no successor has room |
+| `workers.mode` · `workers.effort` | | How workers with their own session start (`auto` by default) and the thinking effort id of new workers (unset by default) |
+| `machines.<name>` | | Other computers that may take work, written by `machine add`: `os`, `runtime`, `ref`, `worker.agent` · `.model` · `.effort` · `.mode`, `start`, `repos.<project>`, `can[]`. Read from this section only, never from `version.yml`. The pairing link is never stored |
 | `handoff_at` · `refresh_after.turns` · `refresh_after.bytes` | | Percent of the five-hour window at which the lead passes the role on (default `90`), and the lead's steps or transcript bytes after which it refreshes |
 | `max_workers` · `review_backlog` · `lease_minutes` · `reap.orphans` · `allow_worker_sessions` · `forbid[]` | | Worker cap (none by default), unreviewed tasks that pause dispatch (`3`), lease length (`15`), orphan handling (`adopt` or `stop`), separate sessions for workers (`false`), commands no worker may run |
 | `projects.<project>` | | Personal layer for one project (`owner-repo`): any key above |
@@ -381,25 +384,6 @@ password; `secrets` lists GitHub Secret names, never values. Keep keys you do no
 | `projects.<key>.status` | | `active` or `archived` |
 | `infra.brains.<name>` | | One entry per brain: `engine` (`gbrain`), `kind` (`team` or `personal`), `mcp_url` (endpoint only, omitted when none; never a token), `mcp_server_name` (hint for pro-brain's team-brain answer, e.g. `gbrain-<project>`; the repo switch `team_brain` is the shared truth), `token_cred` (name of the credential store entry holding the brain token, §9), `server`, `database_instance`, `database`, `sync_script`, `notes`, and from `pro-gbrain` `service`, `port`, `provisioned_by`, `status`. `kind: provisioner` is a brain server `pro-gbrain` asks for team brains: its `provisioner` block holds `type`, `base_url`, `auth_header`, `credential` (a §9 name), `credential_field`, `supports_dry_run`, `server`, `sync` (contract: the pro-gbrain skill folder, provisioner-contract.md). References only |
 | `projects.<key>.knowledge` | | `brain` (an `infra.brains` name), `source_id` (default `<key>-knowledge`), `sync` (`repo-commit`), `enabled`/`path` (owner intent only). The on/off switch itself is the repo's `version.yml` `metadata.template.options.knowledge`; `pro-brain` never connects to a brain |
-
-### `linkedin` section
-
-Used by `pro-linkedin` (extras). Changed with `linkedin_cli.py config set|unset`; the user does not edit it.
-
-```json
-{
-  "linkedin": { "browser_profile": "linkedin", "headed": true, "min_gap_seconds": 120, "daily_limit": 10 }
-}
-```
-
-| Field | Required | Description |
-|------|------|------|
-| `browser_profile` | — | pro-launch browser profile that keeps the login |
-| `headed` | — | Show the browser window (default `true`) |
-| `min_gap_seconds` | — | Pause between two submits, clamped to 60-3600 |
-| `daily_limit` | — | Submits per 24 hours, clamped to 1-25 |
-
-No password, cookie or token is stored: the login lives in the browser profile. There is no setting that skips confirmation.
 
 ### `image` section
 

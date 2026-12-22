@@ -9,7 +9,7 @@
 |---|---|---|
 | Notes (= `CHANGELOG.md`) language | `version.yml` `language` | `notes_language` |
 | Store languages | `version.yml` `store_locales` · `store_locales_ios` · `store_locales_play` | `store.locales*` · `store.base_locale` |
-| One fixed text for every language | workflow env `STORE_WHATS_NEW_OVERRIDE` | `store.fixed_whats_new` |
+| One fixed text for every language | `.github/config/store-deploy.json` `whats_new.fixed` (text empty = `Improved features and fixed bugs.`), or workflow env `STORE_WHATS_NEW_OVERRIDE` | `store.fixed_whats_new` (`text` null = the default sentence) |
 
 All three are values CI reads, so they live in the repo, not in `config.json`. If the user asks "how did I set this up?", show these fields as they are.
 

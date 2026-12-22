@@ -6,11 +6,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Sequence, Union
+from typing import Callable, Optional, Sequence, Union
 
-from . import lead_state, ledger, machine
+from . import lead_state, ledger, machine, unlimited
 from .config import Effective
-from .defaults import DEFAULTS, TIER_ORDER
+from .defaults import DEFAULTS, REVIEW_KINDS, TIER_ORDER
 from .refusal import Refusal
 from .usage import ProfileUsage
 
@@ -61,6 +61,8 @@ class Choice:
     model: str
     tier: str
     reason: str
+    effort: Optional[str] = None  # set by an assign entry; else workers.effort
+    is_unlimited: bool = False  # an unlimited profile: model is <agent>:<the agent's own model id>, passed on unchanged
 
 
 # Inline or worker
@@ -75,7 +77,7 @@ def route(effective: Effective, kind: str, estimate: str, is_long: bool, needs_o
     if is_long:
         return Route(MODE_SESSION, f"{label}: long run, so it runs in its own agent session and outlives a lead handoff")
     if estimate == ESTIMATE_LARGE:
-        return Route(MODE_SUBAGENT, f"{label}: large but short, so a sub-agent of this session does it and keeps the lead's context small")
+        return Route(MODE_SUBAGENT, f"{label}: large but short, so a worker does it and keeps the lead's context small")
     return Route(MODE_INLINE, f"{label}: small and short, so the lead does it inline")
 
 
@@ -96,6 +98,12 @@ def kind_refusal(effective: Effective, kind: str) -> Optional[Refusal]:
     return None
 
 
+def unlimited_refusal(effective: Effective) -> Optional[Refusal]:
+    """bad_unlimited_profiles while an unlimited_profiles entry cannot be used: quota would be spent where the owner meant none"""
+    _profiles, problems = unlimited.configured(effective)
+    return Refusal("bad_unlimited_profiles", {"problems": problems}) if problems else None
+
+
 def model_names_for_kind(effective: Effective, kind: str) -> list:
     """Model names (the part after the colon) of the kind's tier and every tier above it, cheapest first, no repeats"""
     names: list = []
@@ -105,22 +113,48 @@ def model_names_for_kind(effective: Effective, kind: str) -> list:
     return names
 
 
+def unusable_profile_reason(effective: Effective, profile: ProfileUsage, model: str, lead_profile: Optional[str],
+                            successor_profile: Optional[str]) -> Optional[str]:
+    """Why this profile must not take a worker on this model now (usage, reserve), or None"""
+    if not profile.is_usable:
+        return f"usage not readable ({profile.status})"
+    if not profile.is_go_for(model):
+        return "usage-guard says stop"
+    reserved_profiles = {name for name in (lead_profile, successor_profile) if name}
+    return _reserved_reason(profile, reserved_profiles, _reserve_line_percent(effective))
+
+
+def _capped_tier_models(effective: Effective, kind: str, max_tier: Optional[str]) -> list:
+    """The kind's tier models that stay within the ceiling; a kind above the ceiling gets the ceiling's tier"""
+    if not max_tier:
+        return _tier_models_for_kind(effective, kind)
+    start = min(_kinds_of(effective).get(kind, max_tier), max_tier, key=TIER_ORDER.index)
+    models_by_tier = effective.get("tiers") or {}
+    parsed = (_parse_tier_model(tier, models_by_tier.get(tier))
+              for tier in TIER_ORDER[TIER_ORDER.index(start):TIER_ORDER.index(max_tier) + 1])
+    return [model for model in parsed if model and effective.assignments.is_within(model.qualified_name, max_tier)]
+
+
 def choose_profile(effective: Effective, kind: str, candidates: Sequence[ProfileUsage], lead_profile: Optional[str],
-                   successor_profile: Optional[str]) -> Union[Choice, Refusal]:
+                   successor_profile: Optional[str], max_tier: Optional[str] = None) -> Union[Choice, Refusal]:
     """Best profile for a worker of this kind, or no_usable_profile with the reason each one was skipped
     lead_profile and successor_profile are kept away from workers while reserve.lead is on
     """
     refusal = kind_refusal(effective, kind)
     if refusal:
         return refusal
-    tier_models = _tier_models_for_kind(effective, kind)
+    tier_models = _capped_tier_models(effective, kind, max_tier)
     reserved_profiles = {profile for profile in (lead_profile, successor_profile) if profile}
     reserve_line = _reserve_line_percent(effective)
     expiring_minutes = effective.get("expiring_first_minutes")
     expiring_min_room = effective.get("expiring_min_room_percent")
+    allowed = effective.get("workers.accounts_allowed")
     options: list = []
     skipped: list = []
     for profile in candidates:
+        if allowed and profile.profile_alias not in allowed:
+            skipped.append(f"{profile.profile_alias}: not in workers.accounts_allowed")
+            continue
         serving_tier_model = _cheapest_go_tier_model(profile, tier_models)
         skip_reason = (_unusable_reason(profile, tier_models, serving_tier_model)
                        or _reserved_reason(profile, reserved_profiles, reserve_line))
@@ -139,6 +173,33 @@ def choose_profile(effective: Effective, kind: str, candidates: Sequence[Profile
                   _choice_reason(profile, tier_model, is_expiring, len(options)))
 
 
+def choose_unlimited(effective: Effective, kind: str, max_tier: Optional[str] = None,
+                     can_run: Optional[Callable[[str], bool]] = None) -> tuple:
+    """(Choice or None, why each unlimited profile was skipped): the first configured unlimited profile that serves the
+    kind's tier (lowered to max_tier), inside workers.accounts_allowed and runnable (can_run(agent); None: not checked)
+    usage-guard is never asked: such a profile costs no subscription quota, so it is always usable
+    """
+    kind_tier = _kinds_of(effective).get(kind)
+    profiles, _problems = unlimited.configured(effective)
+    if kind_tier not in TIER_ORDER or not profiles:
+        return None, []
+    tier = unlimited.serving_tier(kind_tier, max_tier)
+    allowed = effective.get("workers.accounts_allowed")
+    skipped = []
+    for profile in profiles:
+        if tier not in profile.tiers:
+            skipped.append(f"{profile.alias}: unlimited profile serves {', '.join(profile.tiers)}, not {tier}")
+        elif allowed and profile.alias not in allowed:
+            skipped.append(f"{profile.alias}: not in workers.accounts_allowed")
+        elif can_run is not None and not can_run(profile.agent):
+            skipped.append(f"{profile.alias}: this runtime cannot run agent {profile.agent}")
+        else:
+            return Choice(profile.alias, profile.qualified_model, tier,
+                          f"unlimited profile, no subscription quota ({tier} tier, {profile.qualified_model})",
+                          is_unlimited=True), skipped
+    return None, skipped
+
+
 def lead_account_only(profiles: Sequence[ProfileUsage], lead_profile: Optional[str]) -> tuple:
     """(profiles that stay, why the others left) for work inside the lead's session: a sub-agent shares the lead's account
     Applies only when the lead's profile is known and among the profiles; otherwise nothing is dropped
@@ -151,7 +212,8 @@ def lead_account_only(profiles: Sequence[ProfileUsage], lead_profile: Optional[s
 
 
 def choose_subagent_model(effective: Effective, kind: str, candidates: Sequence[ProfileUsage],
-                          lead_profile: Optional[str], successor_profile: Optional[str]) -> Union[Choice, Refusal]:
+                          lead_profile: Optional[str], successor_profile: Optional[str],
+                          max_tier: Optional[str] = None) -> Union[Choice, Refusal]:
     """Model for a sub-agent: it runs on the lead's account, so the profile is the lead's (None when unknown), never another
     Lead's profile among the candidates: its usage decides, as in choose_profile; otherwise the cheapest tier's model, unchecked
     """
@@ -160,8 +222,8 @@ def choose_subagent_model(effective: Effective, kind: str, candidates: Sequence[
         return refusal
     if lead_profile and any(profile.profile_alias == lead_profile for profile in candidates):
         only_lead_profile, _ = lead_account_only(candidates, lead_profile)
-        return choose_profile(effective, kind, only_lead_profile, lead_profile, successor_profile)
-    tier_models = _tier_models_for_kind(effective, kind)
+        return choose_profile(effective, kind, only_lead_profile, lead_profile, successor_profile, max_tier)
+    tier_models = _capped_tier_models(effective, kind, max_tier)
     if not tier_models:
         return Refusal("no_usable_profile", {"kind": kind, "tier": _kinds_of(effective)[kind],
                                              "skipped": ["no model is configured for this tier and above"]})
@@ -282,7 +344,8 @@ def _parse_tier_model(tier: str, text) -> Optional[TierModel]:
 
 # Gates
 
-def gates(run: Path, effective: Effective, kind: str, except_task_id: Optional[str] = None) -> list:
+def gates(run: Path, effective: Effective, kind: str, except_task_id: Optional[str] = None,
+          is_on_other_machine: bool = False) -> list:
     """Why a worker of this kind must not start now: lead_handover, memory_low, review_backlog, max_workers (empty = go ahead)
     except_task_id: a task being dispatched again does not count as a worker that is still starting up
     """
@@ -290,9 +353,11 @@ def gates(run: Path, effective: Effective, kind: str, except_task_id: Optional[s
     reasons = []
     if lead_state.read_state(run):
         reasons.append(GATE_LEAD_HANDOVER)
-    if _is_memory_low(effective, kind):
+    # The worker uses the other machine's memory
+    if not is_on_other_machine and _is_memory_low(effective, kind):
         reasons.append(GATE_MEMORY_LOW)
-    if _is_review_backlog_full(effective, task_counts):
+    # A review works the backlog off, so the backlog never holds one back
+    if kind not in REVIEW_KINDS and _is_review_backlog_full(effective, task_counts):
         reasons.append(GATE_REVIEW_BACKLOG)
     if _is_worker_cap_reached(effective, task_counts, run, except_task_id):
         reasons.append(GATE_MAX_WORKERS)

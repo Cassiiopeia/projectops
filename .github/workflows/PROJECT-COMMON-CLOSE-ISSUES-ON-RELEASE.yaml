@@ -5,7 +5,8 @@
 #
 # The policy "finished issues get a label but stay open" came from Projects sync being label-based,
 # but open issues piled up and visitors saw an abandoned project. So instead of people closing them,
-# this workflow closes them when the release is merged into main. The label still marks completion.
+# this workflow closes them when the release is merged into main (the deploy branch, when the repo has a
+# separate one: releases land there). The label still marks completion.
 #
 # Close conditions (all must hold)
 #   1. metadata.template.options.close_on_release in version.yml is true

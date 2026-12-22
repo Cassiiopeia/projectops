@@ -15,7 +15,7 @@
 
 ### Phase 1 — Read the target skill files
 
-Get the target path from the user or infer it from the conversation. Check SKILL.md, related scripts and config examples, all with `Read`. **Never judge from memory alone.**
+Get the target path from the user or infer it from the conversation. Read SKILL.md, related scripts and config examples (skills change; memory of them goes stale).
 
 ### Phase 2 — Comparison check
 
@@ -27,10 +27,11 @@ Apply the 8 below plus the 4 best practices of the official skill-creator togeth
 
 | # | Criterion | Check question |
 |---|------|----------|
-| a | Lean prompt | Are there sentences, MUSTs or ALWAYSes that could go without changing results? |
+| a | Lean prompt | Are there sentences, shouted words or forced self-checks that could go without changing results? Count them with `skill-creator measure --skill <name>` (`harness_guide.md`). |
 | b | Explain the why | Do "do not" rules come with a reason? Without one, the agent misjudges edge cases. |
-| c | Progressive disclosure | SKILL.md ≤ 500 lines? If over, is it split into references/? |
+| c | Size | Characters and tokens of `SKILL.md` against `size_rule.md` (5,000 hard, 2,500 target, 500 lines); for each line, would the agent get it wrong without it? Report tokens before and after on 3 fixed requests; quality must not drop. |
 | d | Bundle repeated work | Is logic repeated across calls moved into scripts/? Otherwise the agent rewrites it every time. |
+| e | Judgment left to the model | Scripted reasoning, forced delegation, "repeat until" loops, hooks on every call? Cut them; keep gates for irreversible actions (`harness_guide.md`). |
 
 ### Phase 3 — Issue report by priority
 

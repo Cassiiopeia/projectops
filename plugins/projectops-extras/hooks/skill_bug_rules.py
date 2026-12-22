@@ -19,6 +19,8 @@ CLI_FUNCTION_WRAPPER_PATTERN = re.compile(r"""\b([A-Za-z_]\w*)\s*\(\)\s*\{([^{}]
 REPORT_CALL_MARKERS = ("bug_cli.py", "projectops_cli.py skill-bug", "Cassiiopeia projectops", "pro-skill-bug")
 # Failure codes that are normal by design (waiting for user confirmation, etc.)
 BY_DESIGN_CODES = {"ok", "needs_user", "needs_user_approval", "needs_confirmation"}
+# Results that tell the agent to wait and try again (another agent holds the lock): polling them is the intended use
+WAIT_CODES = {"lock_held"}
 # Calls the user rejected or the harness blocked
 NOT_A_TOOL_FAILURE_MARKERS = ("doesn't want to proceed", "Blocked:", "was rejected")
 
@@ -33,6 +35,8 @@ ARGPARSE_ERROR_LINE_PATTERN = re.compile(r"^\S*: error: |\berror: ", re.MULTILIN
 # One JSON result line printed by a projectops CLI
 RESULT_LINE_PATTERN = re.compile(r'^\{"ok":\s*(true|false)', re.MULTILINE)
 _CALL_END_PATTERN = re.compile(r"&&|\|\||[;|\n]")
+# stdout of one call sent to /dev/null (">/dev/null", "1>", "&>", ">>"; "2>/dev/null" drops only stderr)
+_STDOUT_DISCARDED_PATTERN = re.compile(r"(?:(?<!\S)(?:&|1)?|(?<=[^\s\d&]))>>?\s*/dev/null")
 # Exceptions raised inside projectops files (pipe parsers the agent added, <stdin>/<string>, excluded)
 CLI_CRASH_PATTERN = re.compile(r'File "[^"]*(?:_cli\.py|/pro_[a-z_]+/|/scripts/common/|/git_worktree/|/figma_tools/|/oss_consult/)[^"]*", line')
 # Codes where the tool itself says "not available": report on 1st hit / subcommand missing in argparse: classify only (often name typos, so 1 hit does not fire)
@@ -86,20 +90,21 @@ def classify_call(command: str, output: str, tool_use_id: str | None = None) -> 
     if any(marker in command for marker in REPORT_CALL_MARKERS):
         return None
     command = _expand_cli_function_wrappers(_expand_cli_path_variables(command))
-    match = PROJECTOPS_CLI_PATTERN.search(command)
-    if not match:
+    if not PROJECTOPS_CLI_PATTERN.search(command):
         return {"kind": "other"}
+    match, result_line = _reporting_call(command, output)
     tool = match.group(1)
     skill, subcommand = _skill_and_subcommand(tool, [word for word in match.groups()[1:] if word])
     # A help text is the whole result of this call; anything after it is other output read back (a saved log, a file)
     is_help_output = output.lstrip().startswith("usage:") and bool(HELP_FLAG_PATTERN.search(_call_text(command, match)))
     head = "" if is_help_output else output[:6000]
-    code_match = CODE_PATTERN.search(head)
+    code_match = CODE_PATTERN.search(result_line or head)
     code = code_match.group(1) if code_match else None
     is_help_request = bool(HELP_FLAG_PATTERN.search(command)) and not ARGPARSE_ERROR_LINE_PATTERN.search(head)
     is_usage_error = bool(USAGE_ERROR_PATTERN.search(head)) and not is_help_request
     is_crash = bool(CLI_CRASH_PATTERN.search(head))
-    is_failure = ((bool(FAILURE_PATTERN.search(head)) or is_usage_error or is_crash) and code not in BY_DESIGN_CODES
+    is_failure = ((bool(FAILURE_PATTERN.search(head)) or is_usage_error or is_crash)
+                  and code not in BY_DESIGN_CODES and code not in WAIT_CODES
                   and not any(marker in head for marker in NOT_A_TOOL_FAILURE_MARKERS)
                   and not _is_retried_successfully(command, output))
     return {"kind": "projectops", "tool": tool, "skill": skill, "subcommand": subcommand,
@@ -107,6 +112,20 @@ def classify_call(command: str, output: str, tool_use_id: str | None = None) -> 
             "failure_kind": _failure_kind(head, code, is_usage_error, is_crash) if is_failure else None,
             "code": code, "is_usage_error": is_failure and is_usage_error, "is_crash": is_failure and is_crash,
             "tool_use_id": tool_use_id, "excerpt": head[:EXCERPT_CHARS]}
+
+
+def _reporting_call(command: str, output: str) -> tuple[re.Match, str | None]:
+    """The CLI call a result belongs to, and its JSON result line (None when results cannot be paired with calls)
+    Calls whose stdout goes to /dev/null print nothing; the rest pair with the result lines in order, and the first
+    failing result (else the first) names the call. Without a clean pairing, the first call and the whole output are used
+    """
+    matches = list(PROJECTOPS_CLI_PATTERN.finditer(command))
+    printing = [found for found in matches if not _STDOUT_DISCARDED_PATTERN.search(_call_text(command, found))]
+    lines = [line for line in output.splitlines() if RESULT_LINE_PATTERN.match(line)]
+    if len(matches) < 2 or not lines or len(printing) != len(lines):
+        return matches[0], None
+    index = next((position for position, line in enumerate(lines) if FAILURE_PATTERN.search(line)), 0)
+    return printing[index], lines[index]
 
 
 def _call_text(command: str, match: re.Match) -> str:

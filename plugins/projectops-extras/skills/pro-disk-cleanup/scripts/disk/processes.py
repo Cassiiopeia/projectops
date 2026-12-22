@@ -6,7 +6,6 @@ from pathlib import Path
 
 from . import shell
 
-SELF_MARKER = "disk_cli.py"
 # Temporary name suffix for the Windows test
 RENAME_PROBE_SUFFIX = ".disk-cleanup-probe"
 
@@ -30,9 +29,8 @@ class ProcessSnapshot:
         elif Path("/proc").is_dir():
             self.working_folders = _linux_process_working_folders()
         # BSD format without dashes: works on macOS and Linux procps
-        _, out, _ = shell.run(["ps", "axww", "-o", "command="], timeout_seconds=30)
-        # Exclude this CLI and the shell that called it, since they hold the paths as arguments
-        self.command_lines = [line for line in out.splitlines() if line.strip() and SELF_MARKER not in line]
+        _, out, _ = shell.run(["ps", "axww", "-o", "pid=,ppid=,command="], timeout_seconds=30)
+        self.command_lines = _command_lines_outside_own_chain(out, os.getpid())
 
     def users_of(self, path: Path) -> list[str]:
         """Hints of processes using the path (empty list = unused)"""
@@ -51,6 +49,21 @@ class ProcessSnapshot:
             self.command_lines = [line.split(",")[0].strip('"') for line in out.splitlines() if line.strip()]
         lowered = [name.lower() for name in names]
         return [line[:160] for line in self.command_lines if any(name in line.lower() for name in lowered)][:5]
+
+
+def _command_lines_outside_own_chain(ps_output: str, own_pid: int) -> list[str]:
+    # This CLI and its callers (entry point, shell) hold the checked paths as arguments, so skip them by PID
+    processes = {}
+    for line in ps_output.splitlines():
+        fields = line.split(None, 2)
+        if len(fields) == 3 and fields[0].isdigit() and fields[1].isdigit():
+            processes[int(fields[0])] = (int(fields[1]), fields[2])
+    own_chain = set()
+    pid = own_pid
+    while pid in processes and pid not in own_chain:
+        own_chain.add(pid)
+        pid = processes[pid][0]
+    return [command for pid, (_, command) in processes.items() if pid not in own_chain]
 
 
 def _linux_process_working_folders() -> list[str]:

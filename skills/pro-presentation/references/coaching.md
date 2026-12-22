@@ -22,7 +22,7 @@ Read the deck's `memory.md` before the first slide of every session. Read the st
 
 When the user speaks one slide:
 
-1. **Record it.** Add a take to the slide's `takes.md` right away (format below). Never skip this, even when it was perfect.
+1. **Record it.** Add a take to the slide's `takes.md` right away (format below), even when it was perfect.
 2. **Judge it** with one word: `done`, `almost`, or `again` (use the user's language for the word).
 3. **Point at 0 to 3 things**, most important first. Each one names the exact phrase and why it trips or misleads.
 4. **Give one corrected version** of the sentence or slide, starting from **what the user said**, not from the old script.

@@ -6,7 +6,7 @@ Refer to this when the agent is stuck or tempted. Failure patterns that come up 
 
 | ❌ Wrong approach | ✅ Right approach |
 |--------------|--------------|
-| "This skill is simple, so write it right away without design" | Never skip Phase 0 brainstorming, even if short — the simpler a skill looks, the higher the risk of unexamined assumptions |
+| "This skill is simple, so write it right away without design" | Keep Phase 0 even if short: the simpler a skill looks, the more unexamined assumptions it hides |
 | Presenting a single option in Phase 0 | 2~3 approaches + why one is recommended, so the user sees alternatives and chooses |
 | "Build it first and add things as needed" (scope grows unchecked) | Fix the boundary in one line in Phase 0 Step D: "does X but not Y" (YAGNI) |
 | Ignoring a similar existing skill and building a new one | Search existing skills in Phase 0 Step E → decide extend/separate/replace |
@@ -15,7 +15,7 @@ Refer to this when the agent is stuck or tempted. Failure patterns that come up 
 | Open-ended questions that make the user dig for answers | Multiple choice (offer options) whenever possible — open-ended only for creative design |
 | Presenting a long design all at once | Confirm per section: "Is this right so far?" (incremental validation) |
 | Fixing out-of-scope problems on the fly during IMPROVE | Record as "related problem found" → suggest it to the user separately after the current patch |
-| Passing the 8-principle checklist in your head only | In Phase 4, re-read SKILL.md with `Read` and fill in the checklist |
+| Passing the 8-principle checklist in your head only | In Phase 4, fill in the checklist one line per principle against the written file |
 | Asking again for information the user gave | Extract in Phase 1 → confirm with only a one-line intent summary |
 | Asking "domain and port and email" in one message | One message = one slot |
 | Assuming no phase can be skipped | If Phase 1 fills everything, skipping Phase 2 is OK |
@@ -28,7 +28,7 @@ Refer to this when the agent is stuck or tempted. Failure patterns that come up 
 |---|---|
 | Baking in a real domain/IP/employee ID (e.g. `username@company-domain`) | A placeholder like `{user_email}` |
 | A per-user PEM path in the SKILL.md body | Move it into `config.json.example` |
-| Enforcing rules with only `MUST`, `NEVER`, `ALWAYS` | Add a one-line `(reason: ~)` next to the rule — say why |
+| Enforcing rules with shouted all-caps words | Write the rule in normal case with a one-line reason (`harness_guide.md`) |
 | A single 600-line SKILL.md | A 300-line body + split into references/ |
 | Vague UI directions like "check it" | "DSM → Control Panel → External Access → DDNS tab → Hostname column" |
 | A pitfalls section full of generic warnings | Only problems actually encountered, briefly (better to drop unverified ones) |

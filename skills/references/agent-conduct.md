@@ -34,5 +34,7 @@ in the repo (fastlane match/cert/sigh, the GitHub API, SSH scripts, and so on) o
   so on) **from the part you can do yourself**, and propose them separately. Do not lump it all into "I can't do any of it".
 - Example: "I can try to reissue the certificate with fastlane match. I only need you to enter the Apple 2FA
   code. Shall I go ahead?"
+- **A dialog, permission prompt or desktop app setting in the way** is `pro-desktop-control`'s job: try it, say what failed, only then ask
+  (`common-rules.md` §"When a dialog, prompt or app setting blocks you").
 - If the user pushes back with something like "but you can log in and do it", do not refuse again.
   **Say exactly what you tried and where it stopped.** Do not just repeat "it doesn't work".

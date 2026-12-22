@@ -11,6 +11,8 @@ description: "Drive programs on this computer's screen that are not web pages or
   (Korean: '설치 프로그램 다음 눌러줘', '이 설치 마법사 끝까지 진행해줘', '저 대화상자 확인 눌러줘', '이 프로그램 설정 바꿔줘', '내 컴퓨터 화면 조작해줘', '오른쪽 위 알림 눌러줘', '애플 로그인 코드 읽어서 넣어줘')
 - A web flow hands off to a downloaded program (a security module installer, a certificate tool) and the agent must continue there.
 - macOS: a notification or system dialog must be answered — for example the Apple Account sign-in alert (Allow) and the code window that follows.
+- **Blocked by a dialog, a permission prompt ("wants to control ...") or an app menu or setting in your way**: this is your job, not the user's. Try it first, say what failed, and only then ask,
+  and only for a password, biometrics or a missing Accessibility grant (say which). Never grant or change an OS permission yourself.
 - **Not for**: pages inside a browser (`pro-launch` `web`), emulator or simulator screens (`pro-launch` `app`), bug-hunting QA (`pro-agent-test`).
 
 Reply to the user in their language (or the configured `language` preference).
@@ -57,7 +59,7 @@ If that file is missing or answers `scripts_not_found`, find the scripts with th
 | `needs_user` · `screen_locked` · `elevated_window` | Relay `ask_user`. Wait until the user says it is done. Do not try to get around it |
 | `needs_user` with `keychain_hint` (macOS keychain-access prompt) | If the user cannot reach the computer, ask in one line which app wants which keychain item. Only after a yes in this conversation for this prompt, repeat with `--allow-keychain-prompt` (text only via `--cred` / `--text-env`). Never set it on your own or reuse an earlier yes |
 | `secure_prompt_not_keychain` | Admin, login, lock or unreadable prompt — person only. Relay `ask_user`; do not retry |
-| `user_interrupted` | The user moved the mouse or typed. Stop. Ask whether to continue. `desktop session resume` only after a yes |
+| `user_interrupted` | The user moved the mouse or typed. Stop. Ask whether to continue. `desktop session resume` only after a yes. If they say to go on while input continues (or `input_detected` is `continuous`, a gamepad or stuck key), `desktop session resume --ignore-user-input` |
 | `secret_requires_cred` | The field is a password. Use a saved credential (`--cred`) or `--text-env`. Never ask the user to paste a password into the chat |
 
 Terms and licence agreements: read the agreement's title to the user and let them decide. Do not accept on their behalf.

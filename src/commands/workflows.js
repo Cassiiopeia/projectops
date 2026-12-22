@@ -63,22 +63,23 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
 }
 
 /**
- * Typed branches > existing version.yml (development_branch, deploy_trigger_branch)
+ * Typed branches > existing version.yml (development_branch, release_branch, deploy_trigger_branch)
  * Returns true = written or nothing to write, false = values given but no version.yml
  */
 function writeBranchKeys(versionYmlPath, context, trace = null) {
   const deployBranch = context.deployBranch || "";
   const deployTriggerBranch = context.deployTriggerBranch || "";
+  const releaseBranch = context.releaseBranch || "";
   if (!existsSync(versionYmlPath)) {
     const hasBranchValues = !!(deployBranch || deployTriggerBranch);
     if (hasBranchValues) trace?.event("branch", "not-recorded", "version.yml", { deployBranch, deployTriggerBranch, reason: "version-yml-missing" });
     return !hasBranchValues;
   }
   const current = readFileSync(versionYmlPath, "utf8");
-  const updated = upsertBranchKeys(current, { deployBranch, deployTriggerBranch, language: context.language });
+  const updated = upsertBranchKeys(current, { deployBranch, deployTriggerBranch, releaseBranch, language: context.language });
   if (updated !== current) {
     writeFileSync(versionYmlPath, updated);
-    trace?.event("branch", "recorded", "version.yml", { deployBranch: deployBranch || null, deployTriggerBranch: deployTriggerBranch || null });
+    trace?.event("branch", "recorded", "version.yml", { deployBranch: deployBranch || null, deployTriggerBranch: deployTriggerBranch || null, releaseBranch: releaseBranch || null });
   }
   return true;
 }

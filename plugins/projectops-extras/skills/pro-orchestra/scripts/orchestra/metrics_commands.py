@@ -47,10 +47,14 @@ def _one_run_answer(context: RunContext, figures: dict) -> dict:
     tables.append(metrics_tables.run_table(texts, figures))
     if figures["task_usage"]:
         tables.append(metrics_tables.task_usage_table(texts, figures["task_usage"]))
+    flow_steps = [{key: event.get(key) for key in ("task", "step", "minutes", "lead_turns", "attempts")}
+                  for event in metrics.read_events(context.project_info.key, context.run_id) if event.get("event") == "flow_step"]
+    if flow_steps:
+        lines.extend(texts.text("metrics.flow_step", **{key: _text_of(value) for key, value in row.items()}) for row in flow_steps)
     next_steps = ["orchestra_cli.py metrics --compare <run id> puts this run next to another one"]
     if figures["lead_turns"] is None:
         next_steps.append("--transcript <lead transcript .jsonl> adds the lead's turns and cache reads per turn")
-    answer = {"ok": True, "code": "ok", "project": context.project_info.key, **figures,
+    answer = {"ok": True, "code": "ok", "project": context.project_info.key, **figures, "flow_steps": flow_steps,
               "table_markdown": "\n\n".join(tables), "summary": "\n".join(lines), "next": "; ".join(next_steps)}
     return _with_transcript_warnings(context, answer, [figures])
 

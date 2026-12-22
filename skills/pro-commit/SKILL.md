@@ -10,19 +10,21 @@ description: "Create the commit with a message built from the issue number in th
 - Committing issue-linked work, generating a commit message automatically, or on `/commit`.
 - Typical requests: "commit this", "write the commit message" (Korean: "커밋해줘", "커밋 메시지 만들어줘").
 
-Extract the issue number from the branch name, read the issue through the GitHub API, then **build a message that follows the commit convention and commit it**.
+Goal: take the issue number from the branch name, read the issue through the GitHub API, build a message that follows the commit convention, and commit it once the user approves.
 Apply the absolute rules in `../references/common-rules.md` and the commit convention in `../references/commit-convention.md`. User input: $ARGUMENTS
 
-Talk to the user in the user's language (or the configured `language` preference). The prompts below are written in English as templates; translate them when you show them.
+Talk to the user in the user's language (or the configured `language` preference). The prompts below are English templates; translate them when you show them.
 
-## Goal → command → details
+## Calling the CLI
 
-Every command is `{PYTHON} {SCRIPTS}/commit_cli.py <command>`.
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py commit <subcommand> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/commit_cli.py` for this entry point.
+If that file is missing or answers `scripts_not_found`, find the scripts with the fallback block in `../references/script-invocation.md` §Fallback lookup block (`SKILL=pro-commit`) and call `commit_cli.py` directly.
+`{PROJECT_ROOT}` is the git root (`git rev-parse --show-toplevel`).
 
 | Goal | Command | Details |
 |---|---|---|
 | Read issue title and URL | `get-issue {owner} {repo} {number}` | Step 3 |
-| Issue number of the current branch (cwd) | `get-issue-number` | Step 3 |
+| Issue number of the current branch (cwd) | `get-issue-number` | Step 2 |
 | Read commit format and tone (team > personal) | `resolve-style --repo-root "{PROJECT_ROOT}"` | Step 4 · Customize |
 | Clean the issue title · build the message frame | `normalize-title "<title>"` · `get-commit-template "<title>" "<URL>" [--type fix] [--scope S] --repo-root "{PROJECT_ROOT}"` | `references/message-rules.md` |
 | Strip the mention trailer right before commit | `sanitize-message "<message>"` | `references/message-rules.md` |
@@ -30,24 +32,16 @@ Every command is `{PYTHON} {SCRIPTS}/commit_cli.py <command>`.
 
 ## Core principles
 
-- **Never commit without user confirmation.** Always propose the message, get approval, then run.
+- **Never commit without user confirmation.** Propose the message, get approval, then run. In auto mode (`auto_approve == true`) still show the message first, then proceed at once without waiting.
 - **Never create an issue automatically.** If there is no issue, offer choices and let the user decide.
-- **Never stage everything with `git add -A` or `git add .`.** Several sessions share the same working tree, so bulk staging mixes another session's uncommitted changes into your commit. Show the change list and run `git add <path...>` with **only the paths this task touched**. Leave changes you do not understand alone.
-- **Never run `git push`.** This skill stops at the commit (CLAUDE.md rule: push only with explicit permission).
-- **Never leave a Claude/AI trace in the commit.** No `Co-Authored-By`, `Generated with Claude`, `🤖`, `@claude`, or any AI signature, footer or GitHub @mention trailer. Do not put any `@username` GitHub mention anywhere in the description or footer (remove mentions copied from the issue body too). The commit uses only the user's git config, so it looks like the user wrote it. Write only the message body.
-- **In auto mode (`auto_approve == true`), still show the proposed message before committing.** Show it and proceed at once; do not wait for a reply.
-- **Do not show config key names or file paths to the user.** The user toggles auto/manual in natural language ("go ahead automatically" / "ask me every time"; Korean: "자동으로 진행해줘" / "매번 확인받게 해줘") and the agent updates the config itself. Every time you write the approval setting, also apply Rule D (format lock) in `references/approval-gate.md`.
+- **Never stage with `git add -A`, `git add .` or `git add -u`.** Several sessions share one working tree, so bulk staging commits another session's unfinished work. Stage `git add -- <path...>` with only the paths this task touched; leave changes you do not understand alone.
+- **Never run `git push`.** This skill stops at the commit (push only with explicit permission).
+- **Never leave an AI trace in the commit.** No `Co-Authored-By`, `Generated with Claude`, `🤖`, `@claude` or any AI signature or footer, and no `@username` GitHub mention anywhere in the description or footer (remove mentions copied from the issue body too). Commit with the user's git config as is, without `--author` or trailers, so it reads as the user's own.
+- **Do not show config key names or file paths to the user.** The user toggles auto/manual in natural language ("go ahead automatically" / "ask me every time"; Korean: "자동으로 진행해줘" / "매번 확인받게 해줘") and you update the config yourself, applying Rule D (format lock) in `references/approval-gate.md` on every write of the approval setting.
 
-## Before you start: decide auto approval
+A commit does not finish an issue: that takes proof for its "Done when" lines (`../references/issue-driven-work.md`).
 
-Read only one file, `~/.projectops/config/config.json` (Windows: `C:\Users\<user>\.projectops\config\config.json`), with Read,
-and set `AUTO_APPROVE` and `CONFIG_HAS_KEY`. Precedence (per repo → global → default `false`) and how to update it: `references/approval-gate.md`.
-
-## Calling the CLI (once)
-
-`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py commit <subcommand> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/commit_cli.py` for this entry point.
-If that file is missing or answers `scripts_not_found`, find the scripts with the fallback block in `../references/script-invocation.md` §Fallback lookup block (`SKILL=pro-commit`) and call `commit_cli.py` directly.
-`{PROJECT_ROOT}` is the git root (`git rev-parse --show-toplevel`).
+Before Step 1, decide auto approval: Read only `~/.projectops/config/config.json` (Windows: `C:\Users\<user>\.projectops\config\config.json`) and set `AUTO_APPROVE` and `CONFIG_HAS_KEY`. Precedence (per repo → global → default `false`) and how to update it: `references/approval-gate.md`.
 
 ## Process
 
@@ -58,52 +52,20 @@ git diff --cached --stat
 git status --short
 ```
 
-**If files are already staged**, show the list and continue. If some look unrelated to this task, tell the user before committing (do not unstage them yourself).
-
-**If nothing is staged**, show the changes in two groups and stage only the first group, path by path:
-
-| Group | How to tell | Action |
-|------|-----------|------|
-| Paths this task touched | Files this session edited or created, files the user pointed to | Stage explicitly with `git add <path...>` |
-| Changes you do not understand | Files in the working tree that this session did not create | **Leave them alone.** They may be another session's work in progress |
-
-```bash
-# Name each touched path. Quote paths with spaces or non-ASCII characters.
-git add -- "{path1}" "{path2}"
-git diff --cached --stat
-```
-
-- Do not use `git add -A`, `git add .` or `git add -u`. If you cannot tell what you touched, show the list and let the user choose.
-- **If you cannot know which files this session changed** (called from a new session), do not guess. Show the change list and ask which paths to include.
-- If there is no path to stage, do not commit. Just say so.
-- If the user **cancels** later (Step 2 option 3 · Step 5 option 4), run `git restore --staged -- "{paths you staged}"` to undo **only what you staged**. Leave files that were staged from the start untouched.
+- **Already staged**: show the list and continue. If some files look unrelated to this task, tell the user before committing (do not unstage them yourself).
+- **Nothing staged**: split the changes in two. Paths this task touched (edited or created in this session, or pointed to by the user) are staged by name: `git add -- "{path1}" "{path2}"` (quote spaces and non-ASCII), then `git diff --cached --stat`. Files this session did not create are left alone (they may be another session's work in progress).
+- If you cannot know which files this session changed (called from a new session), do not guess: show the change list and ask which paths to include.
+- No path to stage: do not commit, just say so.
+- If the user cancels later (Step 2 option 3, Step 5 option 4), run `git restore --staged -- "{paths you staged}"` to undo only what you staged; files staged from the start stay.
 
 ### Step 2: Extract the issue number
 
-```bash
-BRANCH=$(git branch --show-current 2>/dev/null || echo "")
-ISSUE_NUMBER=$(echo "$BRANCH" | grep -oE '#[0-9]+' | grep -oE '[0-9]+' | head -1)
-REMOTE_URL=$(git remote get-url origin 2>/dev/null || echo "")
-OWNER=$(echo "$REMOTE_URL" | sed -E 's|.*github\.com[:/]([^/]+)/.*|\1|')
-REPO=$(echo "$REMOTE_URL" | sed -E 's|.*github\.com[:/][^/]+/([^/.]+)(\.git)?$|\1|')
-```
+`get-issue-number` returns it from the branch name (`20260422_#260_기능개선_제목` → `260`). Owner and repo come from `git remote get-url origin`.
 
-Branch name example: `20260422_#260_기능개선_제목` → `260`. (`{PYTHON} {SCRIPTS}/commit_cli.py get-issue-number` returns the same value.)
+If there is no issue number, stop and ask: "No issue number found in the branch name (current branch: {branch}). 1. I'll enter the issue number 2. Commit in free form without an issue 3. Cancel."
+1 → take the number, go to Step 3 / 2 → take the message from the user and go to Step 5 (no issue format) / 3 → stop.
 
-**If there is no issue number**, stop and ask:
-
-```
-No issue number found in the branch name. (Current branch: {branch})
-
-What should I do?
-1. I'll enter the issue number
-2. Commit in free form without an issue
-3. Cancel
-```
-
-1 → take the number and go to Step 3 / 2 → take the message from the user and go to Step 5 (no issue format) / 3 → stop.
-
-### Step 3: Read the issue (no inline Python)
+### Step 3: Read the issue
 
 commit_cli loads the PAT from config.json automatically (an environment variable wins if set).
 
@@ -111,7 +73,7 @@ commit_cli loads the PAT from config.json automatically (an environment variable
 PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/commit_cli.py" get-issue {owner} {repo} {issue_number}
 ```
 
-Use `title` and `html_url` from the output. **Do not summarize or rewrite the title.** Apply only the cleaning rule (remove tags → remove leading emoji → trim; if empty, use the original). See `references/message-rules.md`.
+Use `title` and `html_url` from the output as they are; apply only the cleaning rule in `references/message-rules.md`, never summarize or rewrite the title.
 
 | Failure | Next action |
 |---|---|
@@ -121,85 +83,45 @@ Use `title` and `html_url` from the output. **Do not summarize or rewrite the ti
 
 ### Step 4: Build the message
 
-The format comes from settings, not from hard-coded text. Do this in order.
+The format comes from settings, not from hard-coded text.
 
-1. Run `resolve-style --repo-root "{PROJECT_ROOT}"` to get `template`, `source`, `preset`, `language`, `tone`, `rules`, `examples`, `warnings`. If `warnings` or `ignored` is not empty, tell the user in one line.
-2. Run `get-commit-template "<title>" "<URL>" [--type T] [--scope S] --repo-root "{PROJECT_ROOT}"` to get the frame. Only `{description}` remains in it. Without `--repo-root` it uses the git root of the cwd, but the skill may be called from a subfolder or another repo, so always pass it.
-3. Fill `{description}` from the staged diff. Follow `language` (without a personal setting, the team `version.yml` `language` — see `language_source`, #977), `tone`, `rules`. Use `examples` only as a reference for voice and length; never copy them. If they are empty, use the default behavior.
+1. `resolve-style --repo-root "{PROJECT_ROOT}"` returns `template`, `source`, `preset`, `language`, `tone`, `rules`, `examples`, `warnings`. If `warnings` or `ignored` is not empty, tell the user in one line.
+2. `get-commit-template "<title>" "<URL>" [--type T] [--scope S] --repo-root "{PROJECT_ROOT}"` returns the frame with only `{description}` left. Always pass `--repo-root` (the skill may run from a subfolder or another repo).
+3. Fill `{description}` from the staged diff, following `language` (without a personal setting, the team `version.yml` `language`, see `language_source`), `tone` and `rules`. Use `examples` only as a reference for voice and length, never copy them.
 
-- Use the cleaned issue title and URL exactly as the CLI returns them (no summarizing or rewriting).
-- Suggest the type from the staged diff (feat/fix/refactor/docs/chore/test/style; table in `references/message-rules.md`). If you omit `--type`, it is derived from the title tag.
-- **Add `!` only for breaking changes** (`feat!` → major bump on release, #546). If unsure, do not add it; ask.
-- Do not put `@username` mentions in `{description}`.
+- Suggest the type from the staged diff (feat/fix/refactor/docs/chore/test/style; table in `references/message-rules.md`); without `--type` it is derived from the title tag.
+- Add `!` only for breaking changes (`feat!` → major bump on release). If unsure, ask.
 
 ### Step 5: Approval gate
 
-- `AUTO_APPROVE == true` → only show the message, then go straight to Step 6.
-- `false` → propose it and ask 1 (commit) / 2 (change type) / 3 (edit description) / 4 (cancel). **Do not commit before the reply.**
-- On first run (`CONFIG_HAS_KEY == false`), if the user picks 1, make the automation offer **once** right before committing.
-- If `source` from `resolve-style` is `default` or `legacy-default` (the user never set a format), add **one line** at the end of this session's first proposal: "Commit format and tone can be customized; see Customize" (in the user's language). Do not add it again in the same session.
+- `AUTO_APPROVE == true`: show the message, then go straight to Step 6.
+- `false`: propose it and ask 1 (commit) / 2 (change type) / 3 (edit description) / 4 (cancel). Do not commit before the reply.
+- First run (`CONFIG_HAS_KEY == false`): if the user picks 1, make the automation offer once, right before committing.
+- If `source` from `resolve-style` is `default` or `legacy-default` (the user never set a format), add one line at the end of this session's first proposal, in the user's language: "Commit format and tone can be customized; see Customize". Once per session.
 
 Full wording, branches and config update rules: `references/approval-gate.md`.
 
 ### Step 6: Commit
 
-**Never add an AI signature or footer.** Commit with the user's git config as is, without `--author` or trailers.
-Force-remove the mention trailer at the end of the message with `sanitize-message` (no shell `sed`, #523; reason in `references/message-rules.md`).
-
-Save the message to a file, then clean, stage and commit with one command (no need to unpack JSON in the shell):
+Save the message to a file; one command cleans it (`sanitize-message` strips the mention trailer, no shell `sed`), stages and commits:
 
 ```bash
 PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/commit_cli.py" commit --message-file "{message file}" --root "{PROJECT_ROOT}" --paths "{path1}" "{path2}"
 ```
 
-- Pass to `--paths` **only the paths this task touched**, as decided in Step 1. Omit it if they are already staged.
-- If you only need the cleaned message, use `sanitize-message "$RAW_MSG" --raw`.
-
-- If cleaning fails or returns empty (`empty_message`), **stop the commit**. Do not copy the cleaning rule into the docs as a fallback.
+- `--paths` takes only the paths this task touched (Step 1); omit it if they are already staged. For just the cleaned message: `sanitize-message "$RAW_MSG" --raw`.
+- If cleaning fails or returns empty (`empty_message`), stop the commit; do not copy the cleaning rule into the docs as a fallback.
 - If `mention_removed: true`, go back to Step 4 and find how the mention got in. Mentions in the middle of the body are kept.
 
-After a successful commit:
-
-```
-✅ Committed!
-Message: {commit message}
-Hash: {first 7 characters of the commit hash}
-
-To push, run it yourself:
-git push origin {current branch}
-```
+After a successful commit, show the message and the first 7 characters of the hash, and tell the user to push themselves (`git push origin {current branch}`).
 
 If `version.yml` has `metadata.template.options.knowledge.enabled: true` with `capture: "session-end"` and this commit finishes a feature or fix (not a chore), or `capture: "merge"` and it merges into the default branch, run `/pro-brain` (projectops-extras) next.
 
-## Shared references
-
-| Document | Read when |
-|---|---|
-| `../references/common-rules.md` | Always, at start: absolute rules, confirmation gates, issue state, push |
-| `../references/commit-convention.md` | When proposing a commit message or choosing its type |
-| `../references/work-start-protocol.md` | Before changing code: branch and issue checks, worktree question |
-| `../references/sensitive-info.md` | Right before saving an artifact or posting to GitHub: masking table, self-review |
+Also: `../references/work-start-protocol.md` before changing code (branch and issue checks); `../references/sensitive-info.md` before posting to GitHub (masking table).
 
 ## Customize
 
 Your own language, tone and rules apply: see `../references/preferences.md`. Read them once at the start: run the snippet in `../references/preferences.md` with `SKILL_ID=pro-commit` (or call `resolve-style`, which also returns them).
 Preferences change presentation only; approval gates, secret protection and `--dry-run` stay in force.
 
-Keys for this skill (set under `skills.pro-commit` in `~/.projectops/config/config.json`):
-
-| Key | Meaning |
-|---|---|
-| `preset` | `conventional` (default for new users), `projectops`, `gitmoji`, or `custom` |
-| `template` | your own format; beats a `preset` set in the same layer (the preset then becomes `custom`); placeholders `{issue_title}` `{issue_url}` `{issue_number}` `{type}` `{emoji}` `{scope}` `{description}`. Legacy `${issueTitle}`-style placeholders are accepted too |
-| `examples` | sample messages to match in voice and length; never copied verbatim |
-| `language` / `tone` / `rules` | how `{description}` is written (no personal `language` → the repo's `version.yml` `language`) |
-
-```json
-{"skills": {"pro-commit": {"preset": "conventional", "language": "en", "tone": "imperative",
-                           "rules": ["max 72 chars in the first line"]}}}
-```
-
-- A repo with projectops installed (`version.yml` has `issue_helper.commit_template`, or `metadata`) uses the team format and it beats your preset and template (`source` is `version.yml` or `team-default`). Your `tone`/`rules`/`language` still apply inside it. The team `commit_type_map` also applies when the type is inferred from title tags.
-- `preset` and `template` are one pair: the later layer that sets either one wins (a repo-level `preset` beats a global `template`).
-- Existing users keep their format: if you already have approval settings (`github.commit` or `repos[].commit`) and never set `preset`/`template`, the format stays `projectops` (`source` is `legacy-default`) instead of switching to `conventional`.
-- Show `warnings` from `resolve-style` / `get-commit-template` to the user.
+Keys under `skills.pro-commit`: `preset`, `template`, `examples`, `language` / `tone` / `rules`. A team format in `version.yml` beats your preset and template. Placeholders, precedence and an example: `references/style-settings.md`.

@@ -24,16 +24,42 @@ claude plugin install projectops@projectops-marketplace --scope user
 
 설치 후 Claude Code에서 `/pro-` 까지 입력하면 사용 가능한 Skill 목록이 자동완성됩니다.
 
+### Claude 앱(claude.ai·데스크톱·모바일)과 Cowork
+
+Claude 계정에 플러그인으로 추가하면 채팅(웹·데스크톱·모바일), Cowork, Claude Code에서 같은 Skill을 씁니다. 터미널은 필요 없고, 브라우저나 데스크톱 앱에서 한 번만 추가하면 됩니다.
+
+1. 브라우저에서 [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces)를 엽니다. 데스크톱 앱에서는 **Customize > Plugins**(플러그인)를 엽니다([claude.ai/customize/plugins](https://claude.ai/customize/plugins)와 같은 화면입니다).
+2. **Add > Add marketplace > Add from a repository**(마켓플레이스 추가 > 저장소에서 추가)를 누르고 `Cassiiopeia/projectops`를 입력합니다. 전체 주소 `https://github.com/Cassiiopeia/projectops`도 됩니다.
+3. 마켓플레이스의 **Sync automatically**(자동 동기화)를 켜 두면 릴리스마다 새 버전이 계정에 알아서 들어옵니다. 지금 바로 받으려면 **Check for updates**를 누릅니다.
+4. `projectops`(핵심 19종)를 추가하고, 필요하면 `projectops-extras`(선택 9종)도 추가합니다.
+
+자주 헷갈리는 점:
+
+- **휴대폰 앱에는 이 메뉴가 없습니다.** 휴대폰 브라우저로 claude.ai를 열거나 컴퓨터에서 한 번만 추가하세요. 그다음부터는 계정에 붙어 있어서 휴대폰 채팅에서도 Skill이 동작합니다.
+- **"커스텀 커넥터 추가(Add custom connector)"가 아닙니다.** 그 창은 MCP 서버 주소를 받는 곳이라 `Cassiiopeia/projectops`를 넣으면 https 오류가 납니다. 마켓플레이스는 **Plugins > Add > Add marketplace**에서 추가합니다.
+- **"코드를 실행하는 구성요소가 있다"는 경고.** 두 플러그인 모두 hooks가 들어 있습니다(`projectops`: 세션이 끝나면 `/pro-launch`가 빌린 기기를 돌려주고, 기기를 직접 만들거나 지우는 명령을 막는 훅. `projectops-extras`: 사용량 가드·오케스트라·스킬 버그 감시 훅). hooks와 에이전트는 Cowork와 Claude Code에서 내 컴퓨터에서만 돌고, 웹 채팅에서는 돌지 않습니다. 직접 추가하는 마켓플레이스는 Anthropic 심사를 거치지 않으니 믿을 수 있는 출처만 추가하세요.
+- **Team·Enterprise 요금제.** 멤버가 마켓플레이스를 직접 추가할 수 있는지는 Owner가 정합니다. 저장소 추가가 거절되면 Owner에게 허용을 요청하세요.
+
+계정 플러그인은 다음 세션부터 Claude Code에도 동기화되어 내려옵니다. CLI로 이미 설치해 둔 상태에서 같은 Skill이 두 번 보이면 한쪽을 끄세요.
+
+채팅에서는 Skill이 코드 실행 샌드박스에서 자기 폴더만 가지고 돌아갑니다. 그래서 `~/.projectops/bin/projectops_cli.py`, 내 컴퓨터의 저장소, 저장해 둔 GitHub 토큰을 쓰는 단계는 채팅에서 실행되지 않습니다. 아래 표는 채팅 기준입니다. Cowork는 같은 플러그인과 hooks를 불러오지만 Skill별로 확인하지는 않았습니다.
+
+| 채팅에서 | Skill |
+|---|---|
+| 그대로 동작 (스크립트 없음) | `using-projectops`, `pro-skill-creator`, `pro-synology-expose`, `pro-project-blueprint` (설정 파일 대신 대화로 알려 줌) |
+| 작성·판단 부분만 동작 (파일 저장·CLI 단계는 Claude Code) | `pro-review`, `pro-testcase`, `pro-report`, `pro-code-consult`, `pro-oss-consult`, `pro-presentation` |
+| 내 컴퓨터의 Claude Code 필요 | `pro-github`, `pro-commit`, `pro-changelog-deploy`, `pro-init-worktree`, `pro-launch`, `pro-agent-test`, `pro-desktop-control`, `pro-figma`, `pro-image`, `pro-ui-design`, `pro-ssh`, extras의 `pro-brain`, `pro-gbrain`, `pro-disk-cleanup`, `pro-usage-guard`, `pro-orchestra`, `pro-remote-link`, `pro-skill-bug` |
+
 ### Cursor
 
-`npx projectops`의 `skills` 모드를 사용하면 `skills/`가 Cursor용 경로로 복사됩니다.
+Cursor에는 플러그인 마켓플레이스가 없습니다. `npx projectops`의 `skills` 모드를 사용하면 `skills/`가 `~/.cursor/skills/`로, 스킬 CLI가 쓰는 공용 Python이 `~/.cursor/scripts/`로 복사됩니다.
 
 ```bash
 # macOS / Linux / Windows 공통
 npx projectops --mode skills
 ```
 
-대화형 메뉴에서 `Agent Skill 설치`를 선택한 뒤 Cursor scope를 고르면 됩니다.
+대화형 메뉴에서는 `AI 스킬 전용 (Claude, Cursor, Gemini, Codex, Copilot, PI, omp)`을 고르면 되고, `--mode skills`는 이 메뉴를 건너뜁니다. 그다음 찾은 도구 중에서 Cursor를 고르세요. 프로젝트 범위는 없고, Cursor는 항상 홈 폴더에 복사됩니다.
 
 ### GitHub Copilot
 
@@ -69,12 +95,11 @@ gemini extensions update projectops
 
 Codex는 plugin marketplace source로 이 레포를 등록합니다. OpenAI 공식 marketplace 등재가 아니라, 사용자가 직접 신뢰한 GitHub repo를 marketplace source로 추가하는 흐름입니다.
 
-**방법 1 (기본):** Plugin marketplace 등록
-
-macOS / Linux:
+**방법 1 (기본):** 마켓플레이스 등록 후 기본 플러그인 설치
 
 ```bash
 codex plugin marketplace add Cassiiopeia/projectops
+codex plugin add projectops@projectops
 ```
 
 마법사 설치:
@@ -83,13 +108,16 @@ codex plugin marketplace add Cassiiopeia/projectops
 npx projectops --mode skills
 ```
 
-마법사는 Codex marketplace를 등록합니다. 등록 후 `/plugins`에서 `projectops` 항목을 확인하세요.
+등록만 하면 두 플러그인 모두 설치되지 않습니다. 마법사는 기본 플러그인을 설치하고 고급 기능은 따로 물어봅니다. `codex plugin list`로 확인하세요. 비활성 상태를 유지하려면 해당 플러그인의 add 명령은 건너뛰세요.
 
 업데이트:
 
 ```bash
 codex plugin marketplace upgrade projectops
+codex plugin list
 ```
+
+업그레이드는 설치된 플러그인까지 갱신하며, Codex는 앱 서버가 시작될 때 스스로도 갱신합니다.
 
 **방법 2 (Fallback):** git clone + symlink로 즉시 활성화
 
@@ -160,7 +188,7 @@ omp config set marketplace.autoUpdate auto
 용도에 따라 네 그룹으로 나뉩니다:
 
 - **분석형** (1종) — 코드를 읽기만 하고 수정하지 않음. 계획/리뷰/진단 결과를 돌려줌.
-- **구현형** (9종) — 실제로 파일을 수정하거나 생성함.
+- **구현형** (10종) — 실제로 파일을 수정하거나 생성함.
 - **개발 사이클 자동화형** (4종) — 커밋, 배포, GitHub 작업, 서버 점검을 대신 수행함.
 - **문서/산출물 생성형** (4종) — 코드는 건드리지 않고, `.md` 파일이나 보고서를 생성함.
 
@@ -188,7 +216,7 @@ omp config set marketplace.autoUpdate auto
 
 ---
 
-## 🔧 구현형 Skill (9종)
+## 🔧 구현형 Skill (10종)
 
 실제로 파일을 수정합니다. "작업을 진행해달라"일 때 사용하세요.
 
@@ -235,6 +263,7 @@ GitHub 레포를 **오픈소스 프로젝트로서 진단**합니다. 레포 성
 바뀐 것: description을 짧은 영어 트리거로 줄이고, 가드 테스트로 코어 스킬 문서를 검사하며, `pro-commit`이 팀의 `version.yml` 커밋 템플릿을 따릅니다.
 
 ---
+
 
 ### `/pro-init-worktree`
 
@@ -415,6 +444,8 @@ GitHub 이슈/PR/댓글을 **독립적으로 조회하고 관리**합니다. 다
 - 이슈 목록을 빠르게 조회하거나 상태를 바꾸고 싶을 때
 - PR에 댓글을 추가하거나 라벨을 변경할 때
 - 다른 스킬 없이 GitHub 작업만 단독으로 처리할 때
+- 이슈를 마칠 때: `finish-issue`가 상태 라벨 교체와 닫기를 한 번에 하고, 결과(스크린샷·로그·테스트 표·실행 링크)가 이슈에 없으면 `evidence_missing`으로 멈춥니다. `issue-proof`는 "Done when" 줄마다 증거가 있는지 보여 줍니다.
+- 증거를 붙일 때: `upload-image`는 사진과 동영상(mp4, mov, webm)을 받고, 동영상은 파일로 이어지는 GIF 미리보기로 보여 줍니다.
 
 ---
 
@@ -520,7 +551,7 @@ Skill이 내 스타일로 씁니다. 선호는 `~/.projectops/config/config.json
 
 ## 고급 기능 (선택 플러그인)
 
-`/pro-synology-expose`(시놀로지 NAS 서비스를 외부 도메인으로 노출하는 가이드), `/pro-skill-bug`(스킬 버그 보고), `/pro-disk-cleanup`(디스크 용량 정리), `/pro-remote-link`(Orca·Paseo를 밖에서 여는 링크), `/pro-project-blueprint`(평소 방식으로 새 프로젝트 시작), `/pro-brain`(이슈마다 지식 노트, 레포나 브레인에 저장), `/pro-gbrain`(명령 하나로 레포를 GBrain에 연결), `/pro-usage-guard`(프로필별 사용 한도와 규칙에 따른 go/stop), `/pro-orchestra`(리드 하나와 워커 여럿으로 계정·도구를 넘나들며 일을 나눔), `/pro-linkedin`(대화로 내 LinkedIn 관리)는 코어 플러그인에 없고 선택 플러그인 `projectops-extras`에 있습니다. (`/pro-code-consult`는 코어로 옮겨졌습니다.)
+`/pro-synology-expose`(시놀로지 NAS 서비스를 외부 도메인으로 노출하는 가이드), `/pro-skill-bug`(스킬 버그 보고), `/pro-disk-cleanup`(디스크 용량 정리), `/pro-remote-link`(Orca·Paseo를 밖에서 여는 링크), `/pro-project-blueprint`(평소 방식으로 새 프로젝트 시작), `/pro-brain`(이슈마다 지식 노트, 레포나 브레인에 저장), `/pro-gbrain`(명령 하나로 레포를 GBrain에 연결), `/pro-usage-guard`(프로필별 사용 한도와 규칙에 따른 go/stop), `/pro-orchestra`(리드 하나와 워커 여럿으로 계정·도구를 넘나들며 일을 나눔)는 코어 플러그인에 없고 선택 플러그인 `projectops-extras`에 있습니다. (`/pro-code-consult`는 코어로 옮겨졌습니다.)
 
 `npx projectops`는 스킬을 설치한 뒤 고급 기능도 설치할지 한 번 묻습니다(기본: 아니요). 이 컴퓨터의 다른 도구에 이미 설치돼 있으면, 고른 다른 도구에도 설치할지 묻습니다(기본: 예). 직접 설치하려면:
 
@@ -533,7 +564,7 @@ codex plugin add projectops-extras@projectops
 omp plugin install projectops-extras@projectops-marketplace --scope user
 ```
 
-Cursor·Gemini CLI·pi에는 extras 설치 경로가 없고, `npx projectops` 동기화 때 이 스킬이 제거됩니다. 계속 쓰려면 레포의 `plugins/projectops-extras/skills/<스킬 폴더>`와 `plugins/projectops-extras/skills/references/`를 둘 다 직접 복사하세요.
+Cursor·GitHub Copilot·Gemini CLI·pi에는 extras 설치 경로가 없고, `npx projectops` 동기화 때 이 스킬이 제거됩니다. 계속 쓰려면 레포의 `plugins/projectops-extras/skills/<스킬 폴더>`와 `plugins/projectops-extras/skills/references/`를 둘 다 직접 복사하세요.
 
 개인 설정(언어·말투·규칙)을 읽는 `prefs_cli.py`는 코어 플러그인에 들어 있습니다. extras만 설치하면 설정을 찾지 못해 기본값으로 동작합니다. 개인 설정을 쓰려면 코어 플러그인도 함께 설치하세요.
 
@@ -576,28 +607,7 @@ macOS·Windows·Linux에서 스택과 상관없이 **되찾을 수 있는 디스
 
 ---
 
-### `/pro-linkedin`
-
-**무엇을 하나요?**
-대화로 **내 LinkedIn을 관리**합니다. 글 게시, 댓글과 대댓글, 수상 경력과 자격증 추가·수정, 프로필 사진 변경, 내 항목·댓글 읽기를 합니다. 로그인은 pro-launch 브라우저 창에서 **사용자가 직접** 하고, 세션은 그 브라우저 프로필에 남습니다. 비밀번호·쿠키·토큰은 읽거나 저장하지 않습니다.
-
-> **주의:** LinkedIn 사용자 약관(8.2)은 자동화 접속과 게시를 금지합니다. 계정이 제한될 수 있고, 쓰는 책임은 본인에게 있습니다. 이 스킬은 한 번에 한 건, 낮은 빈도로, 사람이 확인한 것만 보냅니다.
-
-**안전 장치**
-- 보낼 내용을 그대로 보여 주고(`preview`) "예"를 받아야 마지막 버튼을 누릅니다. 내용이 바뀌면 승인 코드가 달라져 다시 확인합니다.
-- `fill`은 화면을 채우기만 하고 저장·전송하지 않습니다. `submit`은 채운 값을 다시 읽어 승인한 것과 다르면 누르지 않습니다.
-- 결과를 확인하지 못하면 다시 보내지 않고, 사이트를 직접 확인해 달라고 합니다.
-- 전송 간격 최소 120초, 하루 10건이 기본값이며 끌 수 없습니다(바꾸기는 대화로).
-
-**실제 사이트 검증 상태**
-로직은 LinkedIn 모양의 로컬 시험 페이지에서 끝까지 확인했습니다. 실제 사이트에서 이 스킬로 실행해 본 적은 아직 없습니다(수상 추가·수정은 다른 방식으로 한 번 성공한 주소·순서를 따릅니다). 처음 쓰는 동작은 `fill` 결과 화면을 함께 확인한 뒤 보내고, 라벨이 다르면 `override`로 이 컴퓨터에 맞춰 둡니다.
-
-**수정되는 것**: 사용자가 승인한 LinkedIn 항목 하나, `~/.projectops/config/config.json`의 `linkedin` 섹션
-**돌려주는 것**: 미리보기, 채운 화면 캡처, 결과
-
-**언제 쓰나요?**
-- "링크드인에 이 글 올려줘", "그 댓글에 답글 달아줘"
-- "수상 경력 추가해줘", "자격증 수정해줘", "프로필 사진 바꿔줘"
+LinkedIn 관리는 별도 패키지 [pro-linkedin](https://github.com/Cassiiopeia/pro-linkedin)으로 옮겼습니다.
 
 ---
 
@@ -634,6 +644,7 @@ macOS·Windows·Linux에서 스택과 상관없이 **되찾을 수 있는 디스
 | 어느 계정·모델로 돌릴지 | 종류가 등급을 정합니다(설계·UI 디자인·리뷰는 최상위, 구현·조사·검증은 중간, 운영은 낮음). `pro-usage-guard`가 일을 맡길 수 있는 프로필을 답하고, 곧 초기화되는 창부터 씁니다 |
 | 워커를 지금 더 띄울지 | 실행 중 작업과 파일 겹침, 남은 메모리, 리드의 리뷰 대기 건수, 리드 인계 진행 여부 |
 | 누가 살아 있는지 | 워커는 `heartbeat`로 임대를 갱신하고, `reap`이 기한이 지난 워커를 런타임에 물어 대화 기록·worktree·체크포인트로 작업을 이어 가며 고아 에이전트는 넘겨받거나 멈춥니다 |
+| 다른 컴퓨터가 무엇을 할지 | `machine add`가 맥·윈도우·리눅스 컴퓨터를 처음부터 하나씩 물어 가며 연결합니다. `add --on mac,here`는 같은 커밋에서 같은 확인을 모든 컴퓨터에 맡기고 `compare`가 표 하나로 보여 줍니다. 답하지 않은 컴퓨터를 통과로 세지 않습니다 |
 | 리드가 언제 바통을 넘길지 | 5시간 창의 90%(또는 사용량 stop)에서 `handoff.md`를 쓰고 정책에 따라 다음 계정에 넘깁니다. 계정이 하나면 상태를 저장하고 초기화를 기다립니다 |
 
 실행 상태는 `~/.projectops/work/orchestra/<프로젝트>/`(작업 장부, 역할 이름으로 찾는 명단, 사용자만 답할 수 있는 질문을 모은 `decisions.md`, `handoff.md`)에 남아 새 세션도 `status`로 찾습니다. 세션 사이 메시지에는 종류별 답장 규칙과 핑퐁 차단이 있어 에이전트끼리 주고받기만 하지 않습니다. `metrics --compare`로 두 실행을 나란히 비교합니다. 첫 실행(`setup`)은 감지할 수 없는 것만 한 번에 하나씩 추천 답과 함께 묻고, 팀 공용 리드 정책은 동의한 뒤에만 `version.yml`에 쓰며 계정 이름은 넣지 않습니다. CLI는 세션을 직접 열거나 MCP 도구를 부르지 않고, `dispatch`와 `send`가 호출 내용을 돌려주면 에이전트가 호출합니다. `projectops-extras`의 PreToolUse 훅이 서브에이전트와 백그라운드 작업을 부모 아래에 기록하고 워커가 에이전트 세션을 여는 것을 막으며, 진행 중인 실행이 없으면 아무것도 하지 않습니다.
@@ -644,6 +655,7 @@ macOS·Windows·Linux에서 스택과 상관없이 **되찾을 수 있는 디스
 **언제 쓰나요?**
 - "이거 에이전트 여럿으로 나눠서 해줘", "다른 계정으로 워커 돌려줘", "이 계획 오케스트레이션해줘"
 - "이 계정 한도 끝나도 계속 가게 해줘", "지금 리드가 누구야?"
+- "맥도 연결해줘", "맥이랑 윈도우 둘 다 테스트해줘"
 
 ---
 

@@ -34,6 +34,7 @@ Enough for a normal form or page task: read this instead of `web.md`, and open `
 
 - Chain commands that do not need each other's answer in one shell call. Add `--brief` for a short reply.
 - Get a `ref` from `inspect` or `find` before `type` or `click`, unless the selector came from one of them.
+- Every `inspect` or `find` renumbers the refs: use only the numbers from the latest one.
 - A `click` or `press` reply carries `screen_changes` (text that appeared and disappeared): read it before calling `text` or `inspect` again.
 - After a save, confirm with `web text --grep` or `web wait --text`. `changed: false` with no `screen_changes` may mean the wrong element.
 - A custom dropdown is not a `select`: click it, then click the option.
@@ -50,5 +51,5 @@ Enough for a normal form or page task: read this instead of `web.md`, and open `
 
 ## When to open the full guide (`web.md`)
 
-Sign-in, two-factor or "trust this device" screens (also `web-sign-in.md`) · a browser shared with another session (`tab_warning`) ·
+Sign-in, two-factor or "trust this device" screens (start with `web-sign-in.md`: `web signin --cred` before typing anything) · a browser shared with another session (`tab_warning`) ·
 iframes · downloads · response staging (`route`, `viewport`) · `web script` · a `code` not listed above.

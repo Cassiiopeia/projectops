@@ -1,4 +1,4 @@
-<!-- translated-from: README.md@f3a57d85 -->
+<!-- translated-from: README.md@4a2abcf0 -->
 <div align="center">
 
 <picture>
@@ -7,6 +7,8 @@
 </picture>
 
 **설치 한 번으로 이슈 → 브랜치 → 릴리스 PR → 배포까지, 단계마다 에이전트 스킬이 함께 움직입니다.**
+
+**모든 일은 이슈로 처리하고, 증거는 이슈에 남깁니다.**
 
 GitHub에서 앱이나 서비스를 내는 1인 개발자와 작은 팀을 위한 도구입니다. 버전 관리, 릴리스 노트, CI/CD를 손으로 엮지 않아도 됩니다.
 
@@ -27,6 +29,7 @@ npx projectops
 | 기존 프로젝트에 넣기 | `npx projectops` (대화형 마법사, 따로 설치할 것 없음) |
 | 새 프로젝트 시작 | GitHub에서 **Use this template** 클릭 (1분 안팎 자동 설정) |
 | Agent Skills만 설치 | `npx projectops --mode skills` |
+| Claude 앱(claude.ai·데스크톱)에서 스킬 쓰기 | 마켓플레이스 `Cassiiopeia/projectops` 추가, 터미널 필요 없음 ([방법](#claude-앱claudeai데스크톱에서-쓰기)) |
 | 설치 상태 점검 (읽기 전용) | `npx projectops --mode doctor` |
 
 Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필요). npm `latest`는 `main` 브랜치와 정확히 같습니다. 모든 옵션: [CLI 레퍼런스](https://cassiiopeia.github.io/projectops/ko/cli).
@@ -86,10 +89,20 @@ Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필�
   <img src="https://raw.githubusercontent.com/Cassiiopeia/projectops/main/docs/images/readme-skills.ko.webp" alt="스킬 18개를 개발 사이클, 만들고 확인하기, 디자인·미디어·관리 세 묶음으로 정리한 그림" width="100%">
 </picture>
 
-**Agent Skills** (18종)는 Claude Code, Codex CLI, Gemini CLI, Cursor, GitHub Copilot에서 동작하고 내 스타일로 씁니다 (`~/.projectops/config/config.json`, [Skills 가이드](https://cassiiopeia.github.io/projectops/ko/skills) 참고). 설계·계획·구현은 `superpowers`(brainstorming → writing-plans → executing-plans)가 맡습니다.
+**Agent Skills** (19종)는 Claude Code, Codex CLI, Gemini CLI, Cursor, GitHub Copilot, omp(oh-my-pi)에서 동작하고 내 스타일로 씁니다 (`~/.projectops/config/config.json`, [Skills 가이드](https://cassiiopeia.github.io/projectops/ko/skills) 참고). 설계·계획·구현은 `superpowers`(brainstorming → writing-plans → executing-plans)가 맡습니다.
+
+### Claude 앱(claude.ai·데스크톱)에서 쓰기
+
+터미널은 필요 없습니다. 마켓플레이스를 한 번 추가하면 스킬이 계정을 따라 채팅(웹·데스크톱·휴대폰), Cowork, Claude Code에 들어옵니다.
+
+1. 브라우저에서 [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces)를 열거나, 데스크톱 앱에서 **Customize > Plugins**를 엽니다.
+2. **Add > Add marketplace > Add from a repository**를 누르고 `Cassiiopeia/projectops`를 입력합니다.
+3. **Sync automatically**를 켜고 `projectops`를 추가합니다. 필요하면 `projectops-extras`도 추가합니다.
+
+휴대폰 앱에는 이 메뉴가 없으니 브라우저에서 한 번 해 주세요. **커스텀 커넥터 추가(Add custom connector)**는 MCP 서버 주소를 받는 창이라 여기에 넣으면 https 오류가 납니다. 설치할 때 나오는 "코드를 실행하는 구성요소" 경고는 플러그인의 hooks 이야기이고, hooks는 Cowork와 Claude Code에서 내 컴퓨터에서만 돕니다. git이나 GitHub 토큰이 필요한 스킬은 여전히 Claude Code가 있어야 합니다: [채팅에서 되는 것](https://cassiiopeia.github.io/projectops/ko/skills).
 
 <details>
-<summary>Agent Skills 18종 전체와 설치 방법 보기</summary>
+<summary>Agent Skills 19종 전체와 설치 방법 보기</summary>
 
 | 묶음 | 스킬 | 용도 |
 |---|---|---|
@@ -112,7 +125,7 @@ Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필�
 | 디자인·관리 | `/pro-oss-consult` | 오픈소스 관점으로 레포 채점, 승인한 것만 수정 |
 | 디자인·관리 | `/pro-skill-creator` | 스킬 생성·리뷰·개선 |
 
-**고급 기능** (선택 플러그인 `projectops-extras`, `npx projectops`가 스킬 설치 때 한 번 물어봅니다): `/pro-synology-expose`, `/pro-skill-bug` (어느 세션에서든 스킬 버그 의심 보고), `/pro-disk-cleanup` (디스크 용량 안전 정리), `/pro-remote-link` (밖에서 Orca·Paseo를 여는 링크), `/pro-project-blueprint` (평소 구조·브랜치·공개 레포 시크릿·배포 방식으로 새 프로젝트 시작), `/pro-brain` (이슈, 변경 묶음, 머지마다 팀 브레인용 지식 노트, 질문 두 개로 설정), `/pro-gbrain` (질문 하나로 레포를 GBrain에 연결: 레포, 서버 브레인, 동기화, 등록부, 끝까지 검증), `/pro-usage-guard` (도구·프로필별 사용 한도를 읽고 내 규칙으로 일을 맡겨도 되는지 답함), `/pro-linkedin`(대화로 내 LinkedIn 관리: 글·댓글·대댓글·수상·자격증·프로필 사진, 보내기 전마다 확인. LinkedIn 약관이 자동화를 금지하므로 사용 책임은 본인에게 있음), `/pro-orchestra` (리드 하나와 워커 여럿으로 계정·도구를 넘나들며 일을 나눔: 작업 장부, 작업 종류별 배정, 임대, 한도 전 리드 인계). 설치: `claude plugin install projectops-extras@projectops-marketplace --scope user`
+**고급 기능** (선택 플러그인 `projectops-extras`, `npx projectops`가 스킬 설치 때 한 번 물어봅니다): `/pro-synology-expose`, `/pro-skill-bug` (어느 세션에서든 스킬 버그 의심 보고), `/pro-disk-cleanup` (디스크 용량 안전 정리), `/pro-remote-link` (밖에서 Orca·Paseo를 여는 링크), `/pro-project-blueprint` (평소 구조·브랜치·공개 레포 시크릿·배포 방식으로 새 프로젝트 시작), `/pro-brain` (이슈, 변경 묶음, 머지마다 팀 브레인용 지식 노트, 질문 두 개로 설정), `/pro-gbrain` (질문 하나로 레포를 GBrain에 연결: 레포, 서버 브레인, 동기화, 등록부, 끝까지 검증), `/pro-usage-guard` (도구·프로필별 사용 한도를 읽고 내 규칙으로 일을 맡겨도 되는지 답함), `/pro-orchestra` (리드 하나와 워커 여럿으로 계정·도구를 넘나들며 일을 나눔: 작업 장부, 작업 종류별 배정, 임대, 한도 전 리드 인계). 설치: `claude plugin install projectops-extras@projectops-marketplace --scope user`
 
 ```bash
 # Claude Code
@@ -120,8 +133,14 @@ claude plugin marketplace add Cassiiopeia/projectops
 claude plugin install projectops@projectops-marketplace --scope user
 # Gemini CLI
 gemini extensions install https://github.com/Cassiiopeia/projectops
-# Codex CLI (macOS / Linux)
+# Codex CLI
 codex plugin marketplace add Cassiiopeia/projectops
+codex plugin add projectops@projectops
+# 선택 (설치 후 Codex에서 /hooks 로 hook 신뢰 승인 한 번)
+# codex plugin add projectops-extras@projectops
+# omp (oh-my-pi)
+omp plugin marketplace add Cassiiopeia/projectops
+omp plugin install projectops@projectops-marketplace
 # Cursor, GitHub Copilot, 전체 메뉴
 npx projectops --mode skills
 ```
@@ -153,7 +172,7 @@ npx projectops --mode skills
 ## 커뮤니티
 
 - **첫 기여라면** [`good first issue`](https://github.com/Cassiiopeia/projectops/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)를 골라 `/assign`만 한 줄로 댓글 달면 봇이 7일 동안 담당자로 지정합니다.
-- [CONTRIBUTING.md](../../CONTRIBUTING.md) · [ARCHITECTURE.md](../../ARCHITECTURE.md) · [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md) · [SECURITY.md](../../SECURITY.md) (보안 취약점은 비공개로 제보)
+- [CONTRIBUTING.md](../../CONTRIBUTING.md) · [ROADMAP.md](../../ROADMAP.md) · [ARCHITECTURE.md](../../ARCHITECTURE.md) · [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md) · [SECURITY.md](../../SECURITY.md) (보안 취약점은 비공개로 제보)
 - 버그·요청은 [Issues](https://github.com/Cassiiopeia/projectops/issues), 질문은 [Discussions](https://github.com/Cassiiopeia/projectops/discussions). 끝난 이슈는 `status: done` 라벨이 붙고 릴리스가 병합될 때 닫힙니다.
 
 ## 문서
