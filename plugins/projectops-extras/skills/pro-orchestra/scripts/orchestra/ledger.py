@@ -166,7 +166,7 @@ def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[s
 
 
 def heartbeat(run: Path, task_id: str, lease_minutes: float,
-              agent_id: Optional[str] = None) -> Union[Task, Refusal]:
+              agent_id: Optional[str] = None, step: Optional[str] = None) -> Union[Task, Refusal]:
     """Worker renews its lease (the first heartbeat moves claimed to running)
     agent_id, when given, must be the agent that holds the task
     """
@@ -178,6 +178,8 @@ def heartbeat(run: Path, task_id: str, lease_minutes: float,
             return _wrong_status_refusal("not_active", task)
         if _is_other_agent(task, agent_id):
             return _not_owner_refusal(task, agent_id)
+        if step and step.strip():
+            task["last_step"] = step.strip()
         task_clock.beat(task, lease_minutes)
         task.update({"status": STATUS_RUNNING, "lease_until": lease_end_text(lease_minutes)})
         return None

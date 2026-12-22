@@ -45,7 +45,7 @@ class Machine:
     @property
     def is_ready(self) -> bool:
         """Everything a worker needs to start there is known"""
-        return bool(self.runtime and self.ref and self.start and all(self.worker.get(key) for key in REQUIRED_WORKER_KEYS))
+        return bool(self.runtime and self.ref and (self.start or self.runtime == "paseo") and all(self.worker.get(key) for key in REQUIRED_WORKER_KEYS))
 
     def target(self) -> MachineTarget:
         return MachineTarget(ref=self.ref or "", start=self.start, effort=self.worker.get("effort"), mode=self.worker.get("mode"))
