@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.167.3  
-**Last updated:** 2026-12-22T05:45:21Z  
+**Current version:** 4.167.4  
+**Last updated:** 2026-12-22T05:49:04Z  
+
+---
+
+## [4.167.4] - 2026-12-22
+
+**PR:** #1749  
+
+**Bug fixes**
+- pro-orchestra: when a tier ceiling leaves no configured model, dispatch now names the ceiling instead of reporting that no account is usable. (#1746)
 
 ---
 

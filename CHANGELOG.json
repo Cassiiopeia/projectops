@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T05:45:21Z",
-    "currentVersion": "4.167.3",
+    "lastUpdated": "2026-12-22T05:49:04Z",
+    "currentVersion": "4.167.4",
     "projectType": "basic",
-    "totalReleases": 519,
+    "totalReleases": 520,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.167.4",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1749,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * pro-orchestra: when a tier ceiling leaves no configured model, dispatch now names the ceiling instead of reporting that no account is usable. (#1746)",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "pro-orchestra: when a tier ceiling leaves no configured model, dispatch now names the ceiling instead of reporting that no account is usable. (#1746)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.167.3",
       "project_type": "basic",
