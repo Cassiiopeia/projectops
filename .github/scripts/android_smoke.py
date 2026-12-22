@@ -98,6 +98,8 @@ class Emulator:
         self.log_path = work / "emulator.log"
         self.process = None
         # avdmanager and emulator disagree on the default AVD folder on some runner images
+        # (avdmanager ignores the variable when the folder is missing)
+        (work / "avd").mkdir(parents=True, exist_ok=True)
         os.environ["ANDROID_AVD_HOME"] = str(work / "avd")
 
     def install_packages(self) -> None:
