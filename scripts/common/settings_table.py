@@ -30,7 +30,7 @@ class Setting:
 
 
 CORE_SETTINGS: tuple[Setting, ...] = (
-    Setting("preferences.language", "text", "Language the skills write in (ko, en, ...)", repo_path="preferences.language"),
+    Setting("preferences.language", "text", "Language the skills write in, commit messages included (ko, en, ...)", repo_path="preferences.language"),
     Setting("preferences.tone", "text", "Tone of issues, reports and reviews", repo_path="preferences.tone"),
     Setting("preferences.rules", "list", "Writing rules every skill follows", repo_path="preferences.rules"),
     Setting("github.commit.auto_approve", "bool", "Commit without asking first", False,
