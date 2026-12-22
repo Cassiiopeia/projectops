@@ -444,7 +444,8 @@ GitHub 이슈/PR/댓글을 **독립적으로 조회하고 관리**합니다. 다
 - 이슈 목록을 빠르게 조회하거나 상태를 바꾸고 싶을 때
 - PR에 댓글을 추가하거나 라벨을 변경할 때
 - 다른 스킬 없이 GitHub 작업만 단독으로 처리할 때
-- 이슈를 마칠 때: `finish-issue`가 상태 라벨 교체와 닫기를 한 번에 하고, 결과(스크린샷·로그·테스트 표·실행 링크)가 이슈에 없으면 `evidence_missing`으로 멈춥니다. `issue-proof`는 "Done when" 줄마다 증거가 있는지 보여 줍니다.
+- 이슈를 마칠 때: `finish-issue`가 상태 라벨 교체와 닫기를 한 번에 하고, 결과(스크린샷·로그·테스트 표·실행 링크)가 이슈에 없으면 `evidence_missing`으로 멈춥니다. `issue-proof`는 "Done when" 줄마다 proven·missing·deferred·moved 상태를 보여 주고, `finish-issue`는 빠진 줄이 있으면 닫지 않으며(`lines_missing`) 미룬 줄이 있으면 열어 둡니다. `defer-line`은 미룬 줄을 연결된 후속 이슈로 옮깁니다.
+- 이슈 번호만으로 이어받을 때: `resume`이 Status 섹션(담당, 브랜치, 마지막 단계, 다음 단계, 막힌 점)을 읽고, `set-status`가 단계마다 갱신합니다.
 - 증거를 붙일 때: `upload-image`는 사진과 동영상(mp4, mov, webm)을 받고, 동영상은 파일로 이어지는 GIF 미리보기로 보여 줍니다.
 
 ---

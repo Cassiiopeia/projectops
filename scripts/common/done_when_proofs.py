@@ -1,9 +1,10 @@
-"""Whether one comment holds the proof a "Done when" line names (screenshot, gif, log, output, test, run, link, number)"""
+"""Whether one comment holds the proof a "Done when" line names (screenshot, gif, log, output, test, run, link, number),
+or "visual" (a picture or video), the default for a line of a UI issue that names none"""
 from __future__ import annotations
 
 import re
 
-from common.evidence import fenced_blocks, has_image, has_run_link, has_test_table
+from common.evidence import fenced_blocks, has_image, has_run_link, has_test_table, has_video
 
 _MOTION_PATTERN = re.compile(r"https?://\S+\.(?:gif|mp4|mov|webm)\b|https://github\.com/user-attachments/assets/\S+", re.IGNORECASE)
 _LINK_PATTERN = re.compile(r"https?://\S+")
@@ -44,4 +45,5 @@ def has_proof(name: str, body: str) -> bool:
         "run": has_run_link,
         "link": lambda text: bool(_LINK_PATTERN.search(text)),
         "number": lambda text: number_strength(text) > 0,
+        "visual": lambda text: has_image(text) or has_video(text) or bool(_MOTION_PATTERN.search(text)),
     }[name](body)

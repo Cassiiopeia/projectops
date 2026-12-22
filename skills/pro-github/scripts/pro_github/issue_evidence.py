@@ -8,6 +8,7 @@ from common.evidence import (
     LEVEL_BLOCK, LEVEL_OFF, NO_EVIDENCE_LINE_EXAMPLE, find_evidence, has_no_evidence_reason, read_evidence_settings,
 )
 from common.gh_client import GitHubAPIError
+from common.visual_issue import visual_reasons
 
 # Errors that leave the check undecided instead of failing the command
 LOOKUP_ERRORS = (GitHubAPIError, urllib.error.URLError, TimeoutError, ConnectionError)
@@ -41,32 +42,40 @@ def check_bodies(bodies: list[str], settings: dict) -> dict:
 
 # What to write when lines still lack proof
 RESULT_COMMENT_HINT = ("write one comment with a \"Result\" heading that repeats the \"Done when\" lines, "
-                       "each as [x] with its proof "
-                       "or [ ] when not done (or \"(proof: none, reason)\" on the line in the issue)")
+                       "each as [x] with its proof, or [ ] when not done, or [ ] ... — Deferred: <reason> when it cannot be "
+                       "proven yet (or \"(proof: none, reason)\" on the line in the issue)")
 
 
 def review_issue_lines(issue: dict, comments: list[dict], level: str) -> dict | None:
     """Issue (get_issue answer) > "Done when" review against the comments. None when the issue has no section (checked as before)
 
     A comment with "Evidence: none — reason" waives every named proof (not an unticked line) and is listed
-    in no_evidence_reason
+    in no_evidence_reason. In an issue that looks like a UI change, a line that names no proof also wants a picture or video
     """
     lines = parse_done_when(issue.get("body"))
     if lines is None:
         return None
-    review = review_done_when(lines, comments, is_strict=level == LEVEL_BLOCK)
+    reasons = [comment.get("url") for comment in comments if has_no_evidence_reason(comment.get("body") or "")]
+    default_proofs = ("visual",) if visual_reasons(issue, comments) else ()
+    review = review_done_when(lines, comments, is_strict=level == LEVEL_BLOCK, default_proofs=default_proofs,
+                              is_proof_waived=bool(reasons))
     if not any(line.proofs for line in lines):
         hint = kind_hint(infer_kind(issue.get("title"), issue.get("labels") or []), comments)
         if hint:
             review["hints"].append(hint)
-    reasons = [comment.get("url") for comment in comments if has_no_evidence_reason(comment.get("body") or "")]
     if reasons:
         review["no_evidence_reason"] = reasons
-        review["missing_proof"] = []
     return review
 
 
 def count_line_proofs(evidence: dict, done_when: dict | None) -> None:
-    """A named proof found for a "Done when" line is evidence, also when the general kinds do not see it"""
-    if done_when and any(line["links"] for line in done_when["lines"]):
+    """A named proof found for a "Done when" line is evidence, also when the general kinds do not see it.
+    Every line moved to a follow-up issue leaves nothing to prove here"""
+    rows = done_when["lines"] if done_when else []
+    if any(row["links"] for row in rows) or (rows and all(row["state"] == "moved" for row in rows)):
         evidence["is_missing"] = False
+
+
+# What to write to mark a line that cannot be proven yet, or to move it
+DEFERRED_HINT = ("prove the deferred lines, or move each to a follow-up issue with "
+                 "defer-line {owner} {repo} {number} --line N --reason \"...\", then run finish-issue again")
