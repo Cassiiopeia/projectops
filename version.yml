@@ -35,12 +35,12 @@
 # - basic: version.yml만 사용
 # ===================================================================
 
-version: "4.160.0"
-version_code: 744 # app build number
+version: "4.161.0"
+version_code: 745 # app build number
 project_types: ["basic"] # 멀티타입 배열 — 첫 항목이 primary, 직접 편집 가능
 metadata:
-  last_updated: "2026-12-21 10:10:20"
-  last_updated_by: "Chuseok22"
+  last_updated: "2026-12-22 01:57:42"
+  last_updated_by: "Cassiiopeia"
   template:
     options:
       # semver 자동 승격(#546) — 릴리스 구간 커밋 제목으로 major/minor/patch를 결정한다.

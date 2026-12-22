@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.160.0  
-**Last updated:** 2026-12-21T10:10:21Z  
+**Current version:** 4.161.0  
+**Last updated:** 2026-12-22T01:57:43Z  
+
+---
+
+## [4.161.0] - 2026-12-22
+
+**PR:** #1705  
+
+**New features**
+- pro-github `update-repo` can now change a repository's About text: `--description`, `--homepage` and `--topics`. It shows a before/after dry run first and changes nothing without `--confirm`. An empty value clears a field.
 
 ---
 
