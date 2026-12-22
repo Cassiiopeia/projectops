@@ -541,7 +541,7 @@ python3 ~/.projectops/bin/projectops_cli.py prefs unset github.commit.auto_appro
 <!-- generated: settings -->
 | Setting | Default | Can be | What it changes |
 |---|---|---|---|
-| `preferences.language` | - | any text | Language the skills write in (ko, en, ...) |
+| `preferences.language` | - | any text | Language the skills write in, commit messages included (ko, en, ...) |
 | `preferences.tone` | - | any text | Tone of issues, reports and reviews |
 | `preferences.rules` | - | a comma list | Writing rules every skill follows |
 | `github.commit.auto_approve` | off | true or false | Commit without asking first |

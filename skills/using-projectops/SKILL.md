@@ -1,6 +1,6 @@
 ---
 name: using-projectops
-description: "Entry point for projectops skills: which pro skill handles a request (GitHub, commits, reports, reviews, release PRs, QA, launch, images, code consulting) and the rules all of them share. Use at the start of work in a repo that uses projectops, or when unsure which skill applies."
+description: "Entry point for projectops skills: which pro skill handles a request, their shared rules, and their settings ('show my settings', 'change the commit language', 'put it back'). Use at the start of work in a repo that uses projectops, or when unsure which skill applies."
 ---
 
 # Using projectops
@@ -73,9 +73,10 @@ When two rows match, the more specific one wins; GitHub work always goes through
 - **Blocked by an OS dialog, permission prompt or app setting**: try `pro-desktop-control` yourself, say what failed, only then ask the user,
   and only for a password, biometrics or a missing Accessibility grant (`../references/common-rules.md`).
 - **Settings**: one file, `~/.projectops/config/config.json`. Read it directly; never search the plugin cache for it.
-- **"Show my settings" / "change a setting"**: `projectops_cli.py prefs show` and show its `table` as it is; change with
+- **"Show my settings" / "change a setting"** (these skills' settings, unless the person names the editor or agent app): `projectops_cli.py prefs show` and show its `table` as it is; change with
   `prefs set <key> <value>` (`--repo owner/repo` for one repository), back to the default with `prefs unset <key>`.
   Do not ask the user for key names: match what they say to a row.
+  Commit, issue and report language is `preferences.language`: set that key, not a writing rule or an instruction file.
 - **Repo rules win**: the repo's `CLAUDE.md` or `AGENTS.md` overrides skill defaults.
 - **Code you write** follows the repo's style, including its comment style: no issue numbers, history or
   conversation leftovers in comments (`pro-code-consult` conventions §7).
