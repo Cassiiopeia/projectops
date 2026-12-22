@@ -82,6 +82,10 @@ Flutter 워크플로와 이름이 같아서 스택을 바꿔도 설정을 그대
 출시 빌드가 지정한 재사용 워크플로를 먼저 호출하고, 실패하면 멈춥니다. 테스트 빌드(댓글, 수동 `mode: test`)는 게이트를 거치지 않습니다.
 설정 방법, 긴급 우회(`RELEASE_GATE_BYPASS_REASON`), 경고는 [Flutter CI/CD 전체 가이드](FLUTTER-CICD-OVERVIEW.md#스토어-업로드-전-출시-게이트-release_gateworkflow)에 있습니다.
 
+## 업로드 전 실행 확인
+
+Play 업로드 전에 릴리스 AAB를 에뮬레이터에서 실행해 보고, 앱이 죽으면 업로드하지 않습니다. 판정 기준과 끄는 법은 [스토어 업로드 전 실행 확인](./FLUTTER-CICD-OVERVIEW.md#스토어-업로드-전-실행-확인-android_smoke_test)과 같습니다.
+
 ## 참고
 
 - `expo lint`는 쓰지 않습니다. 일부 SDK에서 ESLint 9를 거부합니다. ESLint 설정이 있으면 CI가 `npx eslint .`를 돌립니다.

@@ -737,6 +737,12 @@ jobs:
           #    name the same directory as the build job to put it back in place.
           path: ${{ env.APP_ROOT }}/build/app/outputs/bundle/release/
 
+      # Starts the release build on an emulator: a crash on launch stops here, before anything reaches the store.
+      # Off switch: version.yml metadata.template.options.android_smoke_test: false
+      - name: Smoke test the release build
+        working-directory: ${{ github.workspace }}   # version.yml and .github/scripts are relative to the repo root
+        run: python3 .github/scripts/android_smoke.py --aab "$APP_ROOT/build/app/outputs/bundle/release/app-release.aab"
+
       # Download release notes
       - name: Download release notes
         uses: actions/download-artifact@v4

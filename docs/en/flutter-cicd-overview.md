@@ -344,6 +344,20 @@ called workflow `github.workflow` is the caller's name, so do not give the gate 
 wait on its own caller.
 Firebase App Distribution, the self-hosted APK deploy and the test build workflows are not gated.
 
+### Launch check before the store upload (`android_smoke_test`)
+
+Before the Play upload, the built AAB is turned into APKs with bundletool, installed on an emulator (Android 15, x86_64) on the ubuntu runner and launched. A release-only crash (for example a class removed by R8), which debug builds and unit tests do not show, stops here. The React Native Expo Play workflow has the same step.
+
+| Result | Condition | Deployment |
+|---|---|---|
+| Pass | The process is alive after 30s and the app has no `FATAL EXCEPTION` or native crash | Uploaded |
+| App crash | A crash log entry, or the process ends twice in a row without one | **Not uploaded**, the stack is in the run summary |
+| Not checked | Emulator, tool or install failure (after one retry) | Uploaded, with a warning |
+
+- On by default. Turn it off with `metadata.template.options.android_smoke_test: false` in `version.yml`.
+- It adds a few minutes to the deployment.
+- It does not catch a screen that opens but stays empty, or a crash that needs a sign-in.
+
 ### Test build workflows
 
 | Workflow | Purpose | Trigger |
