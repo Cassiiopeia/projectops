@@ -83,6 +83,10 @@ release builds of the TestFlight workflow call your reusable workflow first and 
 or manual `mode: test`) are not gated. Setup, the emergency bypass (`RELEASE_GATE_BYPASS_REASON`) and the warnings are
 described in [Flutter CI/CD overview](./flutter-cicd-overview.md#release-gate-before-a-store-upload-release_gateworkflow).
 
+## Launch check before the upload
+
+The release AAB is launched on an emulator before the Play upload, and a crashing app is not uploaded. Verdicts and the off switch are the same as in [Launch check before the store upload](./flutter-cicd-overview.md#launch-check-before-the-store-upload-android_smoke_test).
+
 ## Notes
 
 - `expo lint` is not called: on some SDKs it rejects ESLint 9. CI runs `npx eslint .` when an ESLint config exists.

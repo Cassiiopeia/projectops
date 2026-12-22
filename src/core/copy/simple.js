@@ -63,6 +63,8 @@ export function copyScripts(tempDir, targetRoot = ".") {
     "store_deploy_switchboard.py",
     // Prepares store release notes per language. Does nothing without store_locales in version.yml.
     "store_notes.py",
+    // Starts the built AAB on an emulator before the Play upload (Flutter and Expo Play workflows).
+    "android_smoke.py",
     // Store review policy, decision rules and the submit queue (App Store version in review). Called by the iOS deploy
     // workflows, the store-queue workflow and the Fastfile. Also copied into the pro-changelog-deploy skill (sync_extras.py).
     "store_review.py",
