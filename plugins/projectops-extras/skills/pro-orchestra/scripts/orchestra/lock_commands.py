@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from . import caller_identity, computer_locks, device_lock_bridge, lock_holders, proc, roster, runtimes, seat, store, strings, watcher
+from . import caller_identity, computer_locks, device_lock_bridge, lock_holders, proc, roster, runtimes, seat, stops, store, strings, watcher
 from .projectops_paths import work_dir
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes
 from .refusal import Refusal
@@ -36,6 +36,35 @@ def cmd_wait(args) -> dict:
 
 
 def _wait(context: RunContext, args) -> dict:
+    """Waits in the queue; leaving it without the lock (time ran out, the process was asked to end) is said to the session"""
+    def interrupt(*_signal) -> None:
+        raise KeyboardInterrupt
+
+    names = [value for value in ("SIGTERM", "SIGHUP") if hasattr(signal, value)]
+    previous = {value: signal.signal(getattr(signal, value), interrupt) for value in names}
+    try:
+        answer = _look_until_taken(context, args)
+    except KeyboardInterrupt:
+        answer = {"ok": False, "code": "wait_stopped", "run_id": context.run_id, "name": args.name,
+                  "summary": "the wait was ended before the lock was yours", "next": f"orchestra_cli.py lock wait {args.name}"}
+    finally:
+        for value in names:
+            signal.signal(getattr(signal, value), previous[value])
+    if not answer["ok"] and answer["code"] in (*WAITABLE_CODES, "wait_stopped"):
+        _tell_left_queue(context, args)
+    return answer
+
+
+def _tell_left_queue(context: RunContext, args) -> None:
+    """A dropped wait wakes nobody by itself: the waiting session is told to queue again"""
+    agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
+    agent = roster.agent_by_id(context.run, agent_id) if agent_id else None
+    if agent is not None and not stops.is_stopped(context.run, agent_id=agent_id):
+        watcher._send(agent, f"Your wait for lock {args.name} ended without it: you are out of the queue. Still need it: "
+                             f"orchestra_cli.py lock wait {args.name} as a background command.")
+
+
+def _look_until_taken(context: RunContext, args) -> dict:
     deadline = time.time() + args.timeout_min * 60
     said = None
     while True:
@@ -244,9 +273,14 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
             # A device that a pro-launch lease of another session holds is not taken (the same device, the same answer)
             leased = device_lock_bridge.blocking_launch_lease(_launch_ledger_path(), name, own_ids, proc.pid_alive)
             if leased:
+                if is_waiting:
+                    computer_locks.queue_up(name, holder)
                 return refusal_answer(context, Refusal("device_leased", leased))
+            # The caller already drives the device by its own lease: whoever queues for it cannot use it yet anyway
+            is_leased_by_caller = device_lock_bridge.blocking_launch_lease(_launch_ledger_path(), name, (), proc.pid_alive)
             granted = computer_locks.take(name, holder, minutes, args.holder_observed, _dead_grant(context, name, agent_id),
-                                          _is_stopped, is_waiting, args.lock_command != "run")
+                                          (lambda *_waiter: True) if is_leased_by_caller else _is_stopped, is_waiting,
+                                          args.lock_command != "run")
     except device_lock_bridge.BridgeLockBusy as error:
         return refusal_answer(context, Refusal("device_check_busy", {"name": name, "reason": str(error)[:200]}))
     if isinstance(granted, Refusal):
@@ -350,7 +384,7 @@ def cmd_list(args) -> dict:
                          for key in (lease["device"], lease["instance"]))]
     lines += [texts.text("lock.leased_row", device=lease["instance"], session=lease["session"], used=lease["last_used"])
               for lease in leased]
-    return {"ok": True, "code": "ok", "locks": rows, "leased_without_lock": leased,
+    return {"ok": True, "code": "ok", "locks": rows, "queues": computer_locks.queues(), "leased_without_lock": leased,
             "summary": "\n".join(lines) or texts.text("lock.none"), "next": None}
 
 
