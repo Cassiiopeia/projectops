@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T14:08:55Z",
-    "currentVersion": "4.179.3",
+    "lastUpdated": "2026-12-22T14:20:13Z",
+    "currentVersion": "4.180.0",
     "projectType": "basic",
-    "totalReleases": 546,
+    "totalReleases": 547,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.180.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1856,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n### New features\n- A first install starts from one card of detected values: press Enter to install, or open only the row you want to change\n- Deploy defaults to none unless the repository shows otherwise, and the card says how many files will be added before anything is written\n- `NO_COLOR` turns terminal colors off\n\n### Bug fixes\n- Cancelling or pressing Ctrl+C before starting leaves no file behind\n\n### Documentation\n- Removal steps now cover run logs and the skills installed into other AI tools",
+      "parsed_changes": {
+        "no_color__turns_terminal_colors_off": {
+          "title": "`NO_COLOR` turns terminal colors off",
+          "items": []
+        },
+        "cancelling_or_pressing_ctrl_c_before_starting_leaves_no_file_behind": {
+          "title": "Cancelling or pressing Ctrl+C before starting leaves no file behind",
+          "items": []
+        },
+        "removal_steps_now_cover_run_logs_and_the_skills_installed_into_other_ai_tools": {
+          "title": "Removal steps now cover run logs and the skills installed into other AI tools",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.179.3",
       "project_type": "basic",

@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.179.3  
-**Last updated:** 2026-12-22T14:08:55Z  
+**Current version:** 4.180.0  
+**Last updated:** 2026-12-22T14:20:13Z  
+
+---
+
+## [4.180.0] - 2026-12-22
+
+**PR:** #1856  
+
+**`NO_COLOR` turns terminal colors off**
+
+**Cancelling or pressing Ctrl+C before starting leaves no file behind**
+
+**Removal steps now cover run logs and the skills installed into other AI tools**
 
 ---
 
