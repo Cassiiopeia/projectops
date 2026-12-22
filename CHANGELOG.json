@@ -1,14 +1,26 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T13:49:09Z",
-    "currentVersion": "4.179.0",
+    "lastUpdated": "2026-12-22T13:55:49Z",
+    "currentVersion": "4.179.1",
     "projectType": "basic",
-    "totalReleases": 543,
+    "totalReleases": 544,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.179.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1846,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n### Bug fixes\n* The installer's finish screen takes the legacy label names from the label table, so the release checks pass and the package of the previous release is published.",
+      "parsed_changes": {},
+      "parse_method": "markdown_failed"
+    },
     {
       "version": "4.179.0",
       "project_type": "basic",

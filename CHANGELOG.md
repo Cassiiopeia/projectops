@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.179.0  
-**Last updated:** 2026-12-22T13:49:09Z  
+**Current version:** 4.179.1  
+**Last updated:** 2026-12-22T13:55:49Z  
+
+---
+
+## [4.179.1] - 2026-12-22
+
+**PR:** #1846  
+
+## Summary by CodeRabbit
+
+## Release notes
+
+### Bug fixes
+* The installer's finish screen takes the legacy label names from the label table, so the release checks pass and the package of the previous release is published.
 
 ---
 
