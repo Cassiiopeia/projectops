@@ -11,6 +11,7 @@
     "no_style_rules": "아직 일하는 방식 규칙이 없습니다: orchestra_cli.py style add --text \"<영어 규칙>\" --text-user \"<하신 말>\" 로 추가하면 모든 작업 지시서에 들어갑니다."
   },
   "status": {
+    "project_line": "{project}: 프로젝트 run {runs}",
     "no_run": "{project}에는 아직 실행이 없습니다.",
     "no_lead": "리드 없음",
     "lead": "리드: {session} ({profile})",

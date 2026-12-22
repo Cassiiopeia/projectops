@@ -11,6 +11,7 @@
     "no_style_rules": "No rules on how you want work done yet: orchestra_cli.py style add --text \"<rule in English>\" --text-user \"<your words>\" puts one into every worker's order."
   },
   "status": {
+    "project_line": "{project}: project runs {runs}",
     "no_run": "No run for {project} yet.",
     "no_lead": "no lead yet",
     "lead": "lead: {session} ({profile})",

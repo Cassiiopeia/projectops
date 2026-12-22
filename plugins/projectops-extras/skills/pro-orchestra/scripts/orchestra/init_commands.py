@@ -13,6 +13,8 @@ from .defaults import LEAD_ROLE_NAME
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, REFUSAL_NEXT_STEPS, text_params
 
+# Name a person says for a run over several repositories
+PORTFOLIO_NAME = "all-projects"
 # Where the lead's transcript path came from
 TRANSCRIPT_GIVEN = "given"
 TRANSCRIPT_DERIVED = "derived"
@@ -33,21 +35,30 @@ def cmd_init(args) -> dict:
     limit = accounts.resolve_names(_names_of(args.accounts)) if args.accounts is not None else []
     if isinstance(limit, Refusal):
         return _refusal_answer(texts, project_info.key, limit)
+    listed = _listed_projects(args)
+    if isinstance(listed, Refusal):
+        return _refusal_answer(texts, project_info.key, listed)
     with run_lookup.names_lock():
         open_here = [record for record in run_lookup.open_runs(run_lookup.runs_of(project_info.key))]
-        if open_here and not args.is_new:
-            listed = ", ".join(f"{record.label} ({record.goal or '-'})" for record in open_here)
+        # A portfolio run sits next to project runs: only a run of the same kind needs --new
+        same_kind = [record for record in open_here if record.is_portfolio == bool(listed)]
+        if same_kind and not args.is_new:
+            names = ", ".join(f"{record.label} ({record.goal or '-'})" for record in same_kind)
             return {"ok": False, "code": "run_already_open", "project": project_info.key,
-                    "runs": [{"name": record.name, "run_id": record.run_id, "goal": record.goal} for record in open_here],
-                    "summary": texts.text("lookup.already_open", project=project_info.key, runs=listed),
+                    "runs": [{"name": record.name, "run_id": record.run_id, "goal": record.goal} for record in same_kind],
+                    "summary": texts.text("lookup.already_open", project=project_info.key, runs=names),
                     "next": "take it over (lead take --run <name>), close it, or start another with init --new"}
-        name = run_lookup.free_name(project_info.root.name)
+        name = run_lookup.free_name(PORTFOLIO_NAME if listed else project_info.root.name)
         previous_run_id = _previous_run_id(project_info.key)
         run_id = store.create_run(project_info.key, args.goal, project_info.root, name)
+        if listed:
+            _mark_portfolio(store.run_dir(project_info.key, run_id), listed)
         if limit:
             accounts.save(store.run_dir(project_info.key, run_id), limit)
     answer = {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "name": name, "lead_role": LEAD_ROLE_NAME,
               "goal": args.goal, "next": "orchestra_cli.py status"}
+    if listed:
+        answer["projects"] = sorted(listed)
     lines = [texts.text("init.started", run_id=f"{name} ({run_id})", project=project_info.key)]
     if args.goal:
         lines.append(texts.text("init.goal", goal=args.goal))
@@ -102,6 +113,25 @@ def cmd_accounts(args) -> dict:
                 "next": None}
 
     return in_run(args, execute)
+
+
+def _listed_projects(args) -> Union[dict, Refusal]:
+    """--portfolio a,b > {project key: {root}}; empty for a project run"""
+    if args.portfolio is None:
+        return {}
+    listed = {}
+    for folder in _names_of(args.portfolio):
+        info = _repo_project(folder)
+        if isinstance(info, Refusal):
+            return info
+        listed[info.key] = {store.ROOT_KEY: str(info.root)}
+    return listed or Refusal("repo_not_git", {"repo": args.portfolio})
+
+
+def _mark_portfolio(run: Path, listed: dict) -> None:
+    meta = store.read_json(run / store.RUN_FILE_NAME, {})
+    meta.update({run_lookup.PORTFOLIO_KEY: True, run_lookup.PROJECTS_KEY: listed})
+    store.write_json(run / store.RUN_FILE_NAME, meta)
 
 
 def _repo_project(repo: str) -> Union[project.ProjectInfo, Refusal]:
@@ -189,6 +219,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     init.add_argument("--profile", help="account profile alias you run on")
     init.add_argument("--transcript", help="your transcript file (default: the Claude Code transcript of --session, when found)")
     init.add_argument("--repo", help="git repository the run works in, when you run from another folder (default: this folder's repo)")
+    init.add_argument("--portfolio", metavar="REPOS", help="comma separated repository folders: one run over several projects")
     init.set_defaults(handler=cmd_init)
 
     limit = commands_parser.add_parser("accounts", parents=[common, run_option_parser()],

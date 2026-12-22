@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger,  # noqa: E402
+from orchestra import (assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, run_lookup,  # noqa: E402
                        init_commands, lead_state, ledger_commands, review_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands, wait_commands, watch_commands, watcher, find_commands, restore_commands,
@@ -31,7 +31,7 @@ BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warn
               "previous_run_id", "step", "is_done", "calls", "connect", "missing", "machine", "problem",
               "group", "commit", "state", "is_finished", "is_passed", "missing_platforms", "outcome", "table_markdown", "jobs", "name")
 # What names a row comes first: a row without its id or name cannot be used
-BRIEF_ROW_KEYS = ("id", "name", "run_id", "project", "alias", "profile_alias", "grant", "os", "is_online", "is_ready", "stands_still",
+BRIEF_ROW_KEYS = ("id", "name", "run_id", "project", "open_runs", "alias", "profile_alias", "grant", "os", "is_online", "is_ready", "stands_still",
                   "run_name", "is_stale", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
                   "key", "value", "source", "time", "reason", "task_id", "question", "action", "task_ids", "status_call", "call",
                   "parent", "to_parent", "resume", "retry_action", "count", "text", "options", "recommended",
@@ -112,22 +112,28 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
     unstarted = run_ledger.unstarted_tasks(run)
     summary_lines = [_lead_line(texts, lead_row), *_handover_lines(texts, handover), *_other_roles_lines(texts, role_rows),
                      _task_counts_line(texts, task_counts), *([batch_dispatch.unstarted_line(unstarted)] if unstarted else [])]
+    # A portfolio run: one line per listed project; their own project runs are left alone and only named
+    project_rows = _portfolio_rows(run_meta)
+    project_lines = [texts.text("status.project_line", project=row["project"], runs=", ".join(row["open_runs"]) or "-")
+                     for row in project_rows]
+    summary_lines += project_lines
+    project_field = {"projects": project_rows} if project_rows else {}
     other_run = context.other_run.label if context.other_run else None
     if not is_all:
         # What the next step needs: each open task's id, status, holder and last sign of life
         return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "lead": lead_row,
-                **({"succession": handover} if handover else {}), "task_counts": task_counts,
+                **({"succession": handover} if handover else {}), "task_counts": task_counts, **project_field,
                 "tasks": [_open_task_row(task) for task in saved_tasks
                           if isinstance(task, dict) and task.get("status") not in CLOSED_TASK_STATUSES],
                 **({"unstarted": unstarted} if unstarted else {}), **({"other_run": other_run} if other_run else {}),
                 "unhandled_messages": len(inbox.unhandled(run)),
                 "summary": "\n".join([_lead_line(texts, lead_row), *_handover_lines(texts, handover),
                                       _task_counts_line(texts, task_counts),
-                                      *([batch_dispatch.unstarted_line(unstarted)] if unstarted else [])]),
+                                      *([batch_dispatch.unstarted_line(unstarted)] if unstarted else []), *project_lines]),
                 "next": "status --all adds closed tasks, titles, roles and a table"}
 
     return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
-            "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows,
+            "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows, **project_field,
             "unstarted": unstarted,
             "table_markdown": _table_markdown(role_rows, task_rows),
             "name": run_meta.get("name"), "other_run": other_run, "unhandled_messages": len(inbox.unhandled(run)),
@@ -144,6 +150,14 @@ def _task_row(task: dict) -> dict:
     return {"id": task.get("id"), "title": task.get("title"), "kind": task.get("kind"),
             "status": task.get("status"), "owner_role": task.get("owner_role"),
             **({"machine": groups.machine_name(task), "group": groups.group_id_of(task)} if task.get("commit") else {})}
+
+
+def _portfolio_rows(run_meta: dict) -> list:
+    listed = run_meta.get(run_lookup.PROJECTS_KEY)
+    if run_meta.get(run_lookup.PORTFOLIO_KEY) is not True or not isinstance(listed, dict):
+        return []
+    return [{"project": key, "open_runs": [record.label for record in run_lookup.open_runs(run_lookup.runs_of(key))
+                                           if not record.is_portfolio]} for key in sorted(listed)]
 
 
 def _role_row(role: str, entry: dict) -> dict:
