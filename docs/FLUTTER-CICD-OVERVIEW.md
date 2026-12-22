@@ -165,7 +165,7 @@ projectops의 Flutter CI/CD 시스템은 **마법사 도구**와 **GitHub Action
 > Android 는 쉬운 말로 바꾼다: `set android track internal|closed|open`(테스트 트랙만, 프로덕션은 끔), `set android production_rollout 10%`, `set android release_after_approval "by hand"`.
 >
 > **개인 기본값 (한 번만 정하기):** `set --personal ...` 은 스토어 선택을 projectops 사용자 설정(`github.changelog_deploy.store_defaults`)에 둔다.
-> 스토어 설정이 없는 레포에서는 `show` 가 "from personal default" 로 보여 주고 `adopt --apply` 가 `store-deploy.json` 에 적는다. 레포 파일이 있으면 늘 레포가 이기고, 배포는 레포 파일만 읽는다.
+> 스토어 설정이 없는 레포에서는 `show` 가 "from personal default" 로 보여 주고 `adopt --apply` 가 `store-deploy.json` 에 적는다(`set` 은 요청한 키만 쓰고, 빠지는 개인 기본값 키를 알려 준다). 레포 파일이 있으면 늘 레포가 이기고, 배포는 레포 파일만 읽는다.
 >
 > **기본값은 `store_only` 다** — 워크플로도, Fastfile 내부도 같다. 예전에는 Android
 > Fastfile 만 `store_submit` 이라, 워크플로를 거치지 않고 lane 을 직접 부르면 프로덕션

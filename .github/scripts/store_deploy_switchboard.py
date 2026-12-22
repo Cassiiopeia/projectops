@@ -16,8 +16,8 @@ release behavior in one place and learns what an automatic release will do befor
 
 Personal default: `github.changelog_deploy.store_defaults` in the projectops user config, same shape as store-deploy.json.
 Precedence: a repo's own store-deploy.json always wins. When the repo has no store setting at all, `show` lists the
-personal default as pending, `adopt` records it, and `set` starts from it. A deploy never reads the user config:
-only what is recorded in the repo file reaches `resolve`.
+personal default as pending and only `adopt` records it; `set` writes just what it is asked to and names the personal
+keys it leaves out. A deploy never reads the user config: only what is recorded in the repo file reaches `resolve`.
 
 Output: plain words by default, one JSON object with --json.
 """
@@ -296,6 +296,18 @@ def personal_state(repo_data: dict | None, path: Path, is_used: bool = True) -> 
 
 def store_sections(data: dict) -> dict:
     return {section: json.loads(json.dumps(data[section])) for section in STORE_SECTIONS if data.get(section)}
+
+
+def _unrecorded_personal_text(state: dict) -> str:
+    """Notice of `set` in a repo with no store setting: the personal keys it does not write, and how to record them."""
+    lines = [f"Only this change is written. This repo has no store setting yet, and your personal default "
+             f"({'.'.join(PERSONAL_KEYS)} in {state['file']}) is not written with it:"]
+    for section, values in store_sections(state["data"]).items():
+        entries = values.items() if isinstance(values, dict) else []
+        lines += [f"  {section}.{key}: {value!r}" for key, value in entries]
+    lines.append("To keep it too, run store_deploy_config.py adopt --apply before this change: "
+                 "adopt records nothing once the repo has its own store setting.")
+    return "\n".join(lines)
 
 
 def render_show(report: dict) -> str:
@@ -609,13 +621,10 @@ def _run_set(args, data: dict | None) -> int:
     if args.personal:
         return _run_set_personal(args)
     state = personal_state(data, _personal_path(args), not args.no_personal)
-    base = data
-    if state["status"] == "pending":
-        base = {**(data or {}), **store_sections(state["data"])}
-        print(f"This repo has no store setting yet, so the change starts from your personal default "
-              f"({'.'.join(PERSONAL_KEYS)} in {state['file']}).")
-    new_data, change = set_switch(base, args.platform, args.key, args.value)
+    new_data, change = set_switch(data, args.platform, args.key, args.value)
     print(change)
+    if state["status"] == "pending":
+        print(_unrecorded_personal_text(state))
     if not args.apply:
         print("Not written. Run the same command with --apply after the person agrees.")
         return 0

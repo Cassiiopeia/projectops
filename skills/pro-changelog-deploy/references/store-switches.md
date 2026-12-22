@@ -27,7 +27,7 @@ Run `show` and say one line: "This release will go up to TestFlight only", or "w
 The owner's lasting choice for every repo lives in the projectops user config (`github.changelog_deploy.store_defaults`, same shape as `store-deploy.json`). Precedence: a repo's own `store-deploy.json` always wins; the personal default is only for a repo with no store setting at all, and a deploy never reads it until it is recorded in the repo.
 
 - `show` in such a repo ends with a "Personal default ... (from personal default)" block. Run `adopt --apply` without asking again (the owner chose it once), say one line ("Applied your personal store default: iOS submits for review on every release"), and commit `.github/config/store-deploy.json` with the release.
-- `set` in such a repo starts from the personal default, so one change keeps the rest of it. `--no-personal` starts from nothing.
+- `set` in such a repo writes only what it names and lists the personal keys it leaves out. To keep them, run `adopt --apply` first, then `set` (`adopt` records nothing once the repo has its own setting). `--no-personal` hides the list.
 - A lasting choice stated in conversation ("always ...") goes through `set` (this repo) or `set --personal` (all repos), never only into the session. "This time only" changes nothing.
 
 ## Rules to keep
