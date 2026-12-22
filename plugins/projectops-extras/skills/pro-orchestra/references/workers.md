@@ -64,8 +64,9 @@ list, and nothing is done. `find` lists every run that is not closed, including 
 Things that exist once on the computer (phone, signed-in browser or messenger, one repository's release, a heavy build):
 `lock take <name>` before using it, `lock release <name>` after. For a build or test use `lock run heavy-build -- <command>`: it waits,
 renews the lease while the command runs, releases even on failure and returns the command's exit code (3: not granted). After
-`take`/`wait` yourself, parse the JSON `ok`; never search the text. When others wait and no build of the holder
-has run for 10 minutes, the holder and its lead are told once; the lock stays. `lock_held` names who has it: `lock wait <name>` as a background command (queued in order; returns when yours). A holder that can never give it back (limit stop, interrupted) loses it at the next take; a build it left running keeps it until it ends. A closed run's locks
+`take`/`wait` yourself, parse the JSON `ok`; never search the text. When others wait, only the holder is written to, and the lock stays:
+a build lock (name has `build`) after 10 minutes with no build; any other (device, simulator, browser) only once its lease has
+ended with no use seen (renew or release). Driving the device renews it (pro-launch, or a running maestro / simctl / adb command). `lock_held` names who has it: `lock wait <name>` as a background command (queued in order; returns when yours). A holder that can never give it back (limit stop, interrupted) loses it at the next take; a build it left running keeps it until it ends. A closed run's locks
 are free; a lock past its lease passes on only after its holder was seen gone or idle. Tell a worker that needs one in its order.
 Names are lowercased (`galaxy-R39M207PJ0T` is `galaxy-r39m207pj0t`). A real phone, emulator or simulator is `device:<serial>`
 (AVD name or UDID for the others): pro-launch and `lock take` read each other's record, so a device held in one is refused

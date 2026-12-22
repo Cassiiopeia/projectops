@@ -247,6 +247,7 @@ def touch_device(dev_id: str | None, project_root: str | None) -> bool:
     """
     if not _is_recordable(dev_id) or check_device_owner(dev_id):
         return True
+    orchestra_device_lock.renew_own_lock(dev_id, resolve_instance_key(dev_id))
     try:
         return claim_device(dev_id, project_root, is_auto_claimed=True) is not None
     except (OSError, device_ledger.LedgerBusyError):

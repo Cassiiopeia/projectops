@@ -14,6 +14,11 @@ DEAD, ALIVE, UNKNOWN = "dead", "alive", "unknown"
 BUILD_PATTERN = re.compile(r"xcodebuild|flutter(_tools\.snapshot)?\s+(build|test|run|analyze)|gradlew|GradleWrapperMain|GradleWorkerMain"
                            r"|\bmvn\b|cargo\s+(build|test)|\bpytest\b|npm\s+(test|run)|node\s+--test|docker\s+build")
 
+# Short-lived commands that drive a device or browser (not servers left behind: adb fork-server, maestro mcp)
+DEVICE_USE_PATTERN = re.compile(r"\bmaestro\b.*\s(test|hierarchy|screenshot)\b|simctl\s+(io|launch|install|openurl|ui|terminate)"
+                                r"|\badb\b.*\s(shell|exec-out|install|push|pull)\b|flutter(_tools\.snapshot)?\s+(run|drive|test)"
+                                r"|launch_cli\.py|projectops_cli\.py\s+launch|xcodebuild")
+
 
 def is_limit_stopped(run: Path, agent_id: str) -> bool:
     """A task of this agent is marked as stopped at a usage limit that has not reset yet"""
@@ -46,6 +51,15 @@ def verdict(run: Path, agent_id: str) -> tuple:
 
 def has_running_build(agent_id: str) -> bool:
     """A build started by this agent is still running (found by the agent id in its environment)"""
+    return _has_running_command(agent_id, BUILD_PATTERN, True)
+
+
+def is_driving_device(agent_id: str) -> bool:
+    """A device or browser command of this agent runs right now; False when that cannot be seen"""
+    return _has_running_command(agent_id, DEVICE_USE_PATTERN, False)
+
+
+def _has_running_command(agent_id: str, pattern, is_match_on_error: bool) -> bool:
     pids = stop_processes.pids_of({agent_id})
     if not pids or os.name == "nt":
         return False
@@ -53,5 +67,5 @@ def has_running_build(agent_id: str) -> bool:
         listing = subprocess.run(["ps", "-o", "command=", "-p", ",".join(map(str, pids))], capture_output=True, text=True,
                                  errors="replace", timeout=10).stdout
     except (OSError, subprocess.TimeoutExpired):
-        return True
-    return any(BUILD_PATTERN.search(line) for line in listing.splitlines())
+        return is_match_on_error
+    return any(pattern.search(line) for line in listing.splitlines())

@@ -74,7 +74,8 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
         granted = {"run_id": holder.run_id, "project": holder.project, "run_name": holder.run_name,
                    "agent_id": holder.agent_id, "runtime": holder.runtime, "session_ids": list(holder.session_ids),
                    "since": record["since"] if is_own else now_text(), "lease_until": lease_end_text(minutes),
-                   "grant": record["grant"] if is_own else data["last_grant"], "waiting": waiting}
+                   "grant": record["grant"] if is_own else data["last_grant"], "waiting": waiting,
+                   "minutes": minutes, "told": record.get("told", []) if is_own else []}
         # A take or renewal by the holder is work: the new record carries no idle clock
         data["locks"][name] = granted
         store.write_json(_path(), data)
@@ -117,6 +118,31 @@ def claim_idle_look(name: str) -> Optional[dict]:
         record["looked_at"] = now
         store.write_json(_path(), data)
     return record
+
+
+def renew_in_use(name: str, grant: int) -> None:
+    """The holder was seen using it: the lease moves on, never back"""
+    name = normalise_lock_name(name)
+    with store.locked(_path()):
+        data = _read()
+        record = data["locks"].get(name)
+        if record is None or record["grant"] != grant:
+            return
+        record["lease_until"] = max(record["lease_until"], lease_end_text(record.get("minutes") or 30))
+        store.write_json(_path(), data)
+
+
+def claim_notice(name: str, grant: int, notice: str) -> bool:
+    """True the first time this notice is asked for on this grant"""
+    name = normalise_lock_name(name)
+    with store.locked(_path()):
+        data = _read()
+        record = data["locks"].get(name)
+        if record is None or record["grant"] != grant or notice in record.get("told", []):
+            return False
+        record.setdefault("told", []).append(notice)
+        store.write_json(_path(), data)
+    return True
 
 
 def note_idle(name: str, grant: int, is_working: bool) -> float:

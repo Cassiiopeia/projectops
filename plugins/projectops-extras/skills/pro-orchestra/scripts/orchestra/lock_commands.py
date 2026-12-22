@@ -149,21 +149,41 @@ def _dead_grant(context: RunContext, name: str, agent_id: str) -> Optional[int]:
     return None
 
 
-def _tell_idle_holder(name: str) -> None:
-    """Others wait and the holder has run no build for 10 minutes > holder and its lead told once; the lock stays"""
-    # Windows cannot list the holder's commands, so idle cannot be told there
-    record = computer_locks.claim_idle_look(name) if os.name != "nt" else None
+def _look_at_holder(name: str, taker_id: str) -> None:
+    """Another agent asks for a held lock > a build lock: idle builds are pointed out; any other: use renews it, expiry asks
+    Only the holder's session is ever written to
+    """
+    held = computer_locks.record_of(name)
+    if held is None or held["agent_id"] == taker_id:
+        return
+    record = computer_locks.claim_idle_look(name)
     if record is None:
         return
-    seconds = computer_locks.note_idle(name, record["grant"], lock_holders.has_running_build(record["agent_id"]))
-    if seconds < computer_locks.IDLE_HOLDER_SECONDS:
+    if "build" in name:
+        _tell_idle_builder(name, record)
+    elif lock_holders.is_driving_device(record["agent_id"]):
+        computer_locks.renew_in_use(name, record["grant"])
+    elif has_passed(record["lease_until"]) and computer_locks.claim_notice(name, record["grant"], record["lease_until"]):
+        # Whether it is still used cannot be told: ask, never assume
+        _tell_holder(record, f"lock {name}: your lease ended and others are waiting. Still using it: orchestra_cli.py lock take "
+                             f"{name} (renews). Done: orchestra_cli.py lock release {name}.")
+
+
+def _tell_idle_builder(name: str, record: dict) -> None:
+    """No build of the holder for 10 minutes > told once; the lock stays"""
+    # Windows cannot list the holder's commands, so idle cannot be told there
+    if os.name == "nt":
         return
-    run = store.run_dir(record["project"], record["run_id"])
-    text = (f"lock {name}: others are waiting and no build of its holder {record['agent_id']} has run for "
-            f"{int(seconds // 60)} minutes. Holder: start the work now, or: orchestra_cli.py lock release {name}. "
-            "The lock is not taken away.")
-    holder = roster.agent_by_id(run, record["agent_id"])
-    if watcher._say_once(run, f"lock_idle:{name}:{record['grant']}", text) and holder is not None:
+    seconds = computer_locks.note_idle(name, record["grant"], lock_holders.has_running_build(record["agent_id"]))
+    if seconds < computer_locks.IDLE_HOLDER_SECONDS or not computer_locks.claim_notice(name, record["grant"], "idle"):
+        return
+    _tell_holder(record, f"lock {name}: others are waiting and no build of yours has run for {int(seconds // 60)} minutes. "
+                         f"Start the work now, or: orchestra_cli.py lock release {name}. The lock is not taken away.")
+
+
+def _tell_holder(record: dict, text: str) -> None:
+    holder = roster.agent_by_id(store.run_dir(record["project"], record["run_id"]), record["agent_id"])
+    if holder is not None:
         watcher._send(holder, text)
 
 
@@ -189,6 +209,8 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
                                    (agent.runtime if agent else None) or caller_identity.environment_runtime(),
                                    tuple(dict.fromkeys(holder_session_ids)))
     # Check the pro-launch lease and write the lock in one step under the shared lock (pro-launch claims under it too)
+    # Before the take: a lock seen in use is renewed before it could be judged stale
+    _look_at_holder(name, agent_id)
     try:
         with device_lock_bridge.exclusive(_bridge_lock_path()):
             # A device that a pro-launch lease of another session holds is not taken (the same device, the same answer)
@@ -200,8 +222,6 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
     except device_lock_bridge.BridgeLockBusy as error:
         return refusal_answer(context, Refusal("device_check_busy", {"name": name, "reason": str(error)[:200]}))
     if isinstance(granted, Refusal):
-        if granted.code in ("lock_held", "lock_stale"):
-            _tell_idle_holder(name)
         return _taken_answer(context, granted)
     next_text = f"use it, take it again to keep it longer, then: orchestra_cli.py lock release {name}"
     if not own_ids:
