@@ -126,7 +126,8 @@ def _refuse_lines(args, review: dict, lines: dict) -> int:
         "evidence_found": review["evidence"]["evidence_found"], "evidence": review["evidence"],
         "done_when": done_when, "warnings": review["warnings"],
         "summary": f"#{args.number} not closed: {len(lines['missing'])} line(s) missing: {'; '.join(lines['missing'])}",
-        "next": (f"{RESULT_COMMENT_HINT}; a line that cannot be proven now: mark it Deferred, or move it with "
+        "next": ("add \"- \" list lines under the \"Done when\" heading of the issue (update-issue), then run finish-issue again"
+                 if not done_when["lines"] else f"{RESULT_COMMENT_HINT}; a line that cannot be proven now: mark it Deferred, or move it with "
                  f"defer-line {args.owner} {args.repo} {args.number} --line N --reason \"...\"; then run finish-issue again"),
     })
 
