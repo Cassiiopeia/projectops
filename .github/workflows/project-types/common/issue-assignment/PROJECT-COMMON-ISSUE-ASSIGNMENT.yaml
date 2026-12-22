@@ -6,8 +6,11 @@
 # For issues labeled "good first issue" or "help wanted":
 # - Claim: a "/assign" comment assigns the commenter (or says who already has it), "/unassign" gives it back,
 #   and a free-form claim ("I'm on it") gets a hint to use /assign. The repository owner and bots are never assigned.
-# - Release: once a day, an assignment older than 7 days with no open pull request
-#   linked to the issue is removed, with a comment, so the issue is free again.
+#   Refused with a reply: issues with a blocking label, people over their limit of claims with no linked pull request,
+#   and people this issue was already released from twice.
+# - Reminder and release: once a day, a claim with no open pull request linked to the issue gets one reminder
+#   on day 5 and is removed on day 7, with a comment, so the issue is free again. Pinned issues are left alone.
+#   Days, limits and labels: optional metadata.template.options.issue_assignment_* keys in version.yml.
 # Logic lives in .github/scripts/issue_assignment.cjs. Links and the pull request branch named in the
 # welcome comment come from the repository this runs in (version.yml development branch, else the default branch).
 #

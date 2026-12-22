@@ -92,13 +92,21 @@ recommendation for "attracting contributors" and say it changes if the repo is a
 ## Gaps in projectops `/assign` to mention as suggestions
 
 The projectops bot matches model 1's core (command, label gate, 7-day release, free-form claim hint, owner and bots excluded,
-assignment confirmed from the API response). Compared with pandas and Zulip it has no:
+assignment confirmed from the API response). Since the claim-stage update it also has, so do not suggest these again:
 
-- **per-person limit** (pandas 2, Zulip 1 for newcomers, Palisadoes 2, takanome default 3)
-- **warning before release** (Zulip warns at 7 days and releases 3 days later; takanome reminds halfway)
+- ~~per-person limit~~ — closed: 1 open claim without a linked PR before the first merged PR, 2 after; owner,
+  collaborators and members exempt (pandas 2, Zulip 1 for newcomers, Palisadoes 2)
+- ~~warning before release~~ — closed: the welcome comment names the release time (UTC), one reminder on day 5
+  (Zulip warns at 7 days and releases 3 days later; takanome reminds halfway)
+- ~~pin label~~ — closed: `pinned` issues are never reminded or released (takanome `📌 Pinned`, Kubernetes `lifecycle/frozen`)
+- ~~claims on issues that are not ready~~ — closed: `needs triage`, `status: on hold`, `status: feedback` block `/assign` (pandas)
+- ~~unlimited claim-and-drop~~ — closed: after two releases on the same issue the bot no longer assigns that person there
+
+Compared with pandas it still has no:
+
+- **stale handling once a PR exists** (pandas marks a PR waiting on its author stale after 14 idle days and closes it 7 days later)
 - **handling of pull requests from someone not assigned** (pandas labels them `Needs Issue Assignment` and asks for `/take`
   instead of closing; The Odin Project rejected auto-closing because it also blocked real small fixes)
-- **pin label** that exempts an issue from release (takanome `📌 Pinned`, Kubernetes `lifecycle/frozen`)
 
 These are suggestions for the repo owner to weigh, not defects of the audited repo. Do not lower its score for them.
 

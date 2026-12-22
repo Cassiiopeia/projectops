@@ -14,7 +14,7 @@ projectops는 저장소에 GitHub Actions 워크플로우, 버전 관리, 이슈
 - **버그, 기능 요청**: 이슈를 열어 주세요. 이슈 폼을 쓰고, 설치기 문제는 projectops 버전, OS, 실행 로그를 함께 적어 주세요.
 - **질문**: 이슈 대신 [Discussions](https://github.com/Cassiiopeia/projectops/discussions)를 써 주세요.
 - **작은 수정**: `good first issue`, `help wanted` 라벨이 붙은 이슈를 찾아보세요.
-- **작업 전에 이슈 맡기**: `good first issue`·`help wanted` 이슈에 `/assign` 한 줄 댓글을 남기면 봇이 담당자로 지정합니다(`/unassign`으로 내려놓기). 같은 일을 두 사람이 고치는 것을 막기 위해서입니다. 7일 안에 연결된 PR이 없으면 지정이 풀리고 다른 사람이 맡을 수 있습니다. PR은 `develop`을 대상으로 열고 본문에 `Fixes #<번호>`를 적어 주세요.
+- **작업 전에 이슈 맡기**: `good first issue`·`help wanted` 이슈에 `/assign` 한 줄 댓글을 남기면 봇이 담당자로 지정합니다(`/unassign`으로 내려놓기). 같은 일을 두 사람이 고치는 것을 막기 위해서입니다. 봇 답글에 해제 시각(UTC)이 적힙니다. 그때까지(7일, draft PR도 인정) 연결된 PR이 없으면 지정이 풀리고 다른 사람이 맡을 수 있으며, 5일째에 한 번 알림이 옵니다. 이 저장소에서 PR이 처음 병합되기 전에는 PR 없는 담당을 1개, 그 뒤로는 2개까지 맡을 수 있습니다. `needs triage`·`status: on hold`·`status: feedback` 라벨 이슈는 맡을 수 없고, 같은 이슈에서 봇이 두 번 해제한 뒤에는 메인테이너에게 요청해 주세요. PR은 `develop`을 대상으로 열고 본문에 `Fixes #<번호>`를 적어 주세요.
 - **큰 변경**(새 프로젝트 타입, 새 워크플로우, 동작 변경): 코드를 쓰기 전에 이슈를 열고 메인테이너의 방향 확인을 기다려 주세요.
 
 ## 개발 환경
