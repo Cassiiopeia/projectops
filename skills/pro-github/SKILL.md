@@ -19,6 +19,8 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py <subco
 | Goal | Subcommand | Details |
 |---|---|---|
 | Write and file a new issue | `search-issues` → `get-output-path issue` → `create-issue` | `../references/issue-creation.md` |
+| Turn a list of requests into issues (an open duplicate gets a comment instead; plan only until `--apply`) | `capture {owner} {repo} <requests file> [--apply] [--umbrella N] [--assignees a,b]` | `references/capture-umbrella.md` |
+| Umbrella issue: status table of its children (sub-issues, else a task list), refreshed in one call | `umbrella {owner} {repo} <parent> [--add N ...] [--refresh] [--dry-run]` | `references/capture-umbrella.md` |
 | Read an issue · several · list · search · edit | `get-issue [--with-comments]` · `get-issues` · `list-issues` · `search-issues` · `update-issue` | `references/issues.md` |
 | Finish an issue (swap label + close in one call) · close · reopen | `finish-issue` · `close-issue [--reason completed\|not_planned]` · `reopen-issue` | §Finish an issue |
 | "Done when" proof check · closed done issues with no result evidence (both read-only) | `issue-proof {owner} {repo} {number}` · `evidence-gaps {owner} {repo} [--since YYYY-MM-DD] [--limit N]` | `../references/issue-driven-work.md` · `references/finish-issue.md` |

@@ -3,6 +3,8 @@
 When the user asks to **create a new GitHub issue** (for example "make an issue", "file a bug report", "feature request issue", or in Korean "이슈 만들어줘", "버그 리포트 올려줘", "기능 요청 이슈"), the `pro-github` skill follows this procedure. It takes a rough description, **writes a title and body that fit the issue template**, **saves them to a local file first**, **files the issue on GitHub** after user confirmation (or under the auto-approval setting), and **computes the branch name right away** so it can offer next-step choices.
 
 > Work "other than creation" (reading, editing, comments, labels, assignees, PRs) follows `pro-github/SKILL.md`. This document is **for the creation workflow only**.
+>
+> Several asks at once (a list from chat or a file) go through `capture` instead, with the same duplicate check and approval gate: `../pro-github/references/capture-umbrella.md`.
 
 All commands take the form `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py <subcommand> ...`. `{PYTHON} {SCRIPTS}/github_cli.py` stands for the fixed entry point `python3 ~/.projectops/bin/projectops_cli.py github` (or the paths printed by the fallback block in `script-invocation.md`); `{PROJECT_ROOT}` is the git root. The CLI loads the PAT automatically.
 

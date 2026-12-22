@@ -1,6 +1,6 @@
 """GitHub REST API client — urllib standard library only.
 
-Implemented in 8 modules under common/github_rest/: transport (requests, errors), labels, issues, pulls, repository, actions, actions_secrets, evidence.
+Implemented in 9 modules under common/github_rest/: transport (requests, errors), labels, issues, sub_issues, pulls, repository, actions, actions_secrets, evidence.
 Callers keep using `from common.gh_client import X` / `gh_client.X` (every name is re-exported here).
 Calls between modules go through this module — when a test swaps an attribute here, internal calls see it too.
 """
@@ -21,6 +21,9 @@ from common.github_rest.issues import (  # noqa: F401
     create_issue, update_issue, get_issue, get_issue_comments, list_issues, list_closed_issues, list_issue_records, search_issues,
     add_assignees, remove_assignees,
     add_comment, update_comment, delete_comment,
+)
+from common.github_rest.sub_issues import (  # noqa: F401
+    SUB_ISSUES_UNAVAILABLE_STATUSES, list_sub_issues, get_issue_id, add_sub_issue,
 )
 from common.github_rest.repository import (  # noqa: F401
     get_user_type, list_repos, get_repo_detail, get_readme, get_languages, list_commits,
