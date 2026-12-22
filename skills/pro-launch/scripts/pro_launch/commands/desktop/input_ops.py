@@ -45,6 +45,36 @@ def resolve_ref(be, ref: int) -> tuple[dict | None, dict | None, dict | None]:
     return target_window(window), node, None
 
 
+def close_only_failure(window_title: str) -> dict:
+    """The Force Quit window: nothing but its close button, with no confirm flag to get past it."""
+    return {"ok": False, "code": "mutating_blocked", "reason": "close_button_only", "window": window_title,
+            "error": f"'{window_title}' can quit or resume apps; only its close button can be pressed",
+            "ask_user": f"Please do that in '{window_title}' yourself, or let me close the window",
+            "next": "desktop tree --window \"<title>\"  # the close button is the element with mutating: false"}
+
+
+def close_only_window_refusal(window: dict, node: dict | None = None) -> dict | None:
+    """None unless the target is a close-only window and the node is not its close button."""
+    if not window.get("close_only") or (node or {}).get("close_button"):
+        return None
+    return close_only_failure(window.get("title") or "")
+
+
+def close_only_keys_refusal(be) -> dict | None:
+    """Keys go to the window in front: Enter there would press Force Quit."""
+    front = next((w for w in be.windows() if w.get("close_only") and w.get("foreground")), None)
+    return close_only_failure(front.get("title") or "") if front else None
+
+
+def close_only_point_refusal(be, x: int, y: int) -> dict | None:
+    """A mouse click lands on the topmost window, so no point inside a close-only window is clickable."""
+    for window in (w for w in be.windows() if w.get("close_only")):
+        x1, y1, x2, y2 = window["bounds"]
+        if x1 <= x <= x2 and y1 <= y <= y2:
+            return close_only_failure(window.get("title") or "")
+    return None
+
+
 def mutating_refusal(node: dict, is_confirmed: bool) -> dict | None:
     if node.get("mutating") and not is_confirmed:
         return {"ok": False, "code": "mutating_blocked", "element": desktop_input.public_node(node),
@@ -166,6 +196,9 @@ def keyboard_takeover_refusal(be, session: dict) -> dict | None:
 
 def guarded_mouse_click(be, x: int, y: int, is_double: bool = False) -> tuple[bool, str, dict | None]:
     """If the user is using the mouse, do not press; pause the session. (success, reason, failure result)"""
+    refusal = close_only_point_refusal(be, x, y)
+    if refusal:
+        return False, "close button only", refusal
     session = desktop_state.my_session() or {}
     if not session.get("ignore_user_input") and desktop_input.cursor_moved_by_user(session.get("last_cursor"), be.cursor()):
         return False, "user moved the mouse", interrupted("mouse", "click")

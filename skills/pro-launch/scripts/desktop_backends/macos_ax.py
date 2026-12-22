@@ -105,7 +105,47 @@ class MacBackend(desktop_input.DesktopBackend):
         return [m for m in ("mss", "ApplicationServices", "Quartz", "AppKit") if importlib.util.find_spec(m) is None]
 
     def readiness(self) -> dict:
-        return macos_system.readiness()
+        rows = macos_system.cg_windows()
+        ready = macos_system.readiness(rows)
+        if ready.get("secure_desktop") and not ready.get("locked"):
+            # A lone Force Quit window is not a secure prompt; any other secure window keeps the block
+            secure = [r for r in rows if r["owner"] in macos_nodes.SECURE_OWNERS
+                      and r["frame"][2] > 0 and r["frame"][3] > 0]
+            confirmed = [r["number"] for r in secure if self._is_force_quit(r)]
+            ready["secure_desktop"] = not macos_nodes.is_only_close_only_windows(
+                [r["number"] for r in secure], confirmed)
+        return ready
+
+    def _is_force_quit(self, row: dict) -> bool:
+        """CG window row > confirmed Force Quit by its AX structure. Unreadable is False."""
+        try:
+            x, y, w, h = row["frame"]
+            for win in _ax_windows(_app_element(row["pid"])):
+                frame = _frame(win)
+                if frame and _frame_matches((x, y, x + w, y + h), frame):
+                    return macos_nodes.is_force_quit_window(self._window_shape(row["owner"], win))
+        except Exception:   # noqa: BLE001 — an unreadable window stays blocked
+            return False
+        return False
+
+    def _window_shape(self, owner: str, win) -> dict:
+        """Facts `is_force_quit_window` judges. Field values are never read."""
+        roles: list[str] = []
+        stack = [(win, 0)]
+        is_complete = True
+        while stack:
+            el, depth = stack.pop()
+            roles += [r for r in (_attr(el, "AXRole"), _attr(el, "AXSubrole")) if r]
+            children = list(_attr(el, "AXChildren") or [])
+            if children and (depth >= macos_nodes.FORCE_QUIT_MAX_DEPTH or len(roles) > macos_nodes.FORCE_QUIT_MAX_NODES):
+                is_complete = False
+                continue
+            stack.extend((c, depth + 1) for c in children)
+        default_button = _attr(win, "AXDefaultButton")
+        return {"owner": owner, "title": _attr(win, "AXTitle"), "subrole": _attr(win, "AXSubrole"),
+                "default_button": _attr(default_button, "AXTitle") if default_button is not None else None,
+                "has_close_button": _attr(win, "AXCloseButton") is not None,
+                "roles": roles, "is_complete": is_complete}
 
     def secure_prompt_verdict(self, ready: dict) -> dict:
         """Classify the secure windows on screen (SecurityAgent · loginwindow) from their readable text (#1226)."""
@@ -189,8 +229,12 @@ class MacBackend(desktop_input.DesktopBackend):
             x1, y1, x2, y2 = frame
             number = next((r["number"] for r in rows if r["pid"] == pid
                            and _frame_matches(r["frame"], (x1, y1, x2 - x1, y2 - y1))), None)
+            title = _attr(win, "AXTitle") or app_name
+            is_close_only = (info[2] is False and title.strip().lower() in macos_nodes.FORCE_QUIT_TITLES
+                             and macos_nodes.is_force_quit_window(self._window_shape(
+                                 next((r["owner"] for r in rows if r["pid"] == pid), ""), win)))
             found.append({"handle": number if number is not None else -(pid * 100 + index), "pid": pid,
-                          "app": app_name, "title": _attr(win, "AXTitle") or app_name, "foreground": False,
+                          "close_only": is_close_only, "app": app_name, "title": title, "foreground": False,
                           "elevated": False, "overlay": True,
                           "overlay_kind": "notification" if is_center else "dialog",
                           "bounds": self._pixels(frame), "_ax_frame": list(frame), "_ax_index": index})
@@ -259,8 +303,8 @@ class MacBackend(desktop_input.DesktopBackend):
             if win is None:
                 return None
             title = window.get("title") or ""
-            rows = [{**n, "path": p} for n, p, _ in self._walk(self._roots(app, win, window), title,
-                                                               max_nodes, max_depth)]
+            rows = [{**(self._close_only_mark(n, el) if window.get("close_only") else n), "path": p}
+                    for n, p, el in self._walk(self._roots(app, win, window), title, max_nodes, max_depth)]
             if ((len(rows) <= ELECTRON_EMPTY_NODE_COUNT or macos_nodes.has_empty_web_area(rows))
                     and self._enable_web_tree(app)):
                 rows = [{**n, "path": p} for n, p, _ in self._walk(self._roots(app, win, window), title,
@@ -268,6 +312,11 @@ class MacBackend(desktop_input.DesktopBackend):
             return rows
         except Exception:   # noqa: BLE001 — the app is unresponsive or the window disappeared
             return None
+
+    def _close_only_mark(self, node: dict, element) -> dict:
+        """On a close-only window every element but the close button shows as mutating."""
+        is_close = _attr(element, "AXSubrole") == macos_nodes.CLOSE_BUTTON_SUBROLE
+        return {**node, "close_button": is_close, "mutating": not is_close}
 
     def _enable_web_tree(self, app) -> bool:
         """Electron · Chrome keep the page accessibility tree off — turn it on, wait a moment and read again.
@@ -318,6 +367,9 @@ class MacBackend(desktop_input.DesktopBackend):
         el = self._element_at(window, node.get("path") or [])
         if el is None:
             return False, "element is gone"
+        if window.get("close_only") and (_attr(el, "AXSubrole") != macos_nodes.CLOSE_BUTTON_SUBROLE
+                                         or action != "invoke"):
+            return False, "only the close button of this window can be pressed"
         current = self._node(el, window.get("title") or "")
         if current is None or not desktop_input.locator_matches(node, current):
             return False, "element changed"

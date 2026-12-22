@@ -169,6 +169,8 @@ def listed_nodes(nodes: list[dict]) -> list[dict]:
     for n in shown:
         n["mutating"] = (n["clickable"] and n["role"] not in DESKTOP_NAV_ROLES
                          and is_mutating_label(f"{n['text']} {n['desc']}", is_desktop=True))
+        if "close_button" in n:   # close-only window: everything else shows as blocked
+            n["mutating"] = n["clickable"] and not n["close_button"]
     return shown
 
 
