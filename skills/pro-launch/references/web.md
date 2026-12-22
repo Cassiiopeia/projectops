@@ -1,6 +1,6 @@
 # Driving the browser
 
-> When to read: the first time you do web work (always read the safety contract), when a login screen blocks you, or when state staging or selectors do not behave as expected.
+> When to read: `web-quick.md` covers ordinary web work. Read this when a login screen blocks you, when state staging or selectors do not behave as expected, or for what the quick guide lists.
 
 ## Contents
 

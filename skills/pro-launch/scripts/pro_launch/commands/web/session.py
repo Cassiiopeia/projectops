@@ -179,11 +179,12 @@ def close_blank_tabs(ctx, keep) -> int:
     return closed
 
 
-def web_connect(state: dict, allow_missing_tab: bool = False):
+def web_connect(state: dict, allow_missing_tab: bool = False, driver=None):
     """Attach to the open browser and re-apply settings that only live while attached (hooks, stealth, viewport, rules, dialogs).
 
     Tab: the tab named by LAUNCH_TAB if set, then the tab `web open` named for this session (#1238),
     otherwise the last tab not claimed by another session (#878).
+    driver: an already started Playwright to attach with, instead of starting another.
     allow_missing_tab: attach to the default tab even if the named tab is gone (when web tab shows the list).
     """
     sync_playwright, err = require_playwright()
@@ -196,7 +197,7 @@ def web_connect(state: dict, allow_missing_tab: bool = False):
     # The watchdog bounds the attach phase separately — even when CDP answers, connect or tab listing has hung
     with connect_phase():
         kept = _kept_connection(state["cdp"])
-        pw = kept[0] if kept else sync_playwright().start()
+        pw = kept[0] if kept else driver or sync_playwright().start()
         try:
             browser = kept[1] if kept else pw.chromium.connect_over_cdp(state["cdp"], timeout=CONNECT_TIMEOUT_SECONDS * 1000)
             if KEEP_ALIVE and not kept:

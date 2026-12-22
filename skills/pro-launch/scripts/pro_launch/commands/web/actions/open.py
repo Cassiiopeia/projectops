@@ -30,8 +30,10 @@ from pro_launch.runtime.procs import detach_options, kill_browser, manual_kill_c
 from pro_launch.runtime.session_identity import session_identity
 
 # Attempts and interval for waiting on a new browser's CDP port (about 15 seconds)
-_PORT_WAIT_TRIES = 60
-_PORT_WAIT_INTERVAL_SECONDS = 0.25
+_PORT_WAIT_SECONDS = 15.0
+# Short on both: Windows spends the whole probe timeout on a port nobody listens on yet
+_PORT_PROBE_SECONDS = 0.05
+_PORT_WAIT_INTERVAL_SECONDS = 0.05
 
 
 def _pick_tab(ctx, page, state: dict, args):
@@ -163,12 +165,13 @@ def _free_port() -> int:
 
 
 def _wait_for_port(port: int, proc) -> bool:
-    for _ in range(_PORT_WAIT_TRIES):
+    deadline = time.monotonic() + _PORT_WAIT_SECONDS
+    while time.monotonic() < deadline:
         # Do not wait 15 seconds for a browser that died immediately
         if proc.poll() is not None:
             return False
         with socket.socket() as probe:
-            probe.settimeout(0.3)
+            probe.settimeout(_PORT_PROBE_SECONDS)
             if probe.connect_ex(("127.0.0.1", port)) == 0:
                 return True
         time.sleep(_PORT_WAIT_INTERVAL_SECONDS)
@@ -255,15 +258,18 @@ def _web_open(args, root: Path, state_f: Path) -> int:
 
     # ⚠️ Launching via Playwright's launch() makes **the browser die together with the driver.**
     # Calls are split across several runs, so launch the browser outside Playwright as an independent process and attach over CDP.
-    with sync_playwright() as pw:
-        bundled = pw.chromium.executable_path
+    # One driver for the whole open: starting it costs most of a second on Windows
+    driver = sync_playwright().start()
+    bundled = driver.chromium.executable_path
     pick = browser_pick.resolve(bundled)
     # If the env var is wrong, stop instead of falling back to another browser — that is what whoever set it wanted
     if pick.get("error"):
+        driver.stop()
         return out({"ok": False, "code": "browser_env_invalid", "error": pick["error"],
                     "next": f"Fix or unset {browser_pick.ENV_VAR}"})
     exe = pick["exe"]
     if not exe:
+        driver.stop()
         return out({"ok": False, "code": "browser_missing", "error": "Chromium is not installed",
                     "path": bundled,
                     "next": ("web setup  # downloads the browser (about 100MB). On an internal network, install Chrome or Edge "
@@ -277,6 +283,7 @@ def _web_open(args, root: Path, state_f: Path) -> int:
         proc = subprocess.Popen(_launch_command(exe, port, profile, args, use_stealth),
                                 stdout=subprocess.DEVNULL, stderr=stderr_file, **detach_options())
     if not _wait_for_port(port, proc):
+        driver.stop()
         return out(_start_failed(proc, profile, stderr_log, recovered))
 
     # Viewport and override rules carry over — whoever set them never turned them off. Tab records are invalid in a new browser
@@ -295,7 +302,7 @@ def _web_open(args, root: Path, state_f: Path) -> int:
 
     hooked, tab_summary, name = False, None, None
     loaded_url, loaded_title = None, None
-    conn, cerr = web_connect(state, allow_missing_tab=True)
+    conn, cerr = web_connect(state, allow_missing_tab=True, driver=driver)
     if cerr and args.url:
         # The browser started but the URL never loaded: an ok reply naming that URL would be false
         return out({**cerr, "action": "open", "url": None, "requested_url": args.url, "pid": proc.pid, "cdp": cdp})
