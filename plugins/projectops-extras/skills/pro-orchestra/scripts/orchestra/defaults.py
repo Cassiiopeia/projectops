@@ -18,6 +18,8 @@ WORKER_MODE_SUBAGENT = "subagent"
 WORKER_MODES = (WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT)
 
 DEFAULTS = {
+    # How fast quota is spent: generous | normal | saving (spend.py)
+    "spend": "normal",
     # Pass the lead role on at this share of the five_hour usage window (%); None = by plan size
     "handoff_at": None,
     "handoff_at_by_plan": {"large": 95, "small": 90},
@@ -98,5 +100,8 @@ DEFAULTS = {
             "verify": 1500,
             "ops": 0,
         },
+        # A new worker waits while others run and this machine is this loaded or this full; 0 = off
+        "max_load_per_core": 2.0,
+        "min_free_disk_gb": 5,
     },
 }

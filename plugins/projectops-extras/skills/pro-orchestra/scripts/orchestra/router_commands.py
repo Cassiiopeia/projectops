@@ -18,6 +18,8 @@ GATE_NEXT_STEPS = {
                                "successor: it runs lead take); if lead check cannot run, orchestra_cli.py lead resume ends the "
                                "pause (the current lead any time, anyone once the save point's wait time has passed), then run route again",
     router.GATE_MEMORY_LOW: "wait for free memory on this machine (close other work), then run route again",
+    router.GATE_LOAD_HIGH: "this machine is busy: wait for a running worker to finish, or move the task to another machine, then run route again",
+    router.GATE_DISK_LOW: "free disk space on this machine (pro-disk-cleanup), then run route again",
     router.GATE_REVIEW_BACKLOG: "verify or fail the reported tasks first (orchestra_cli.py status lists them), then run route again",
     router.GATE_MAX_WORKERS: "wait for a running worker to report, or raise max_workers, then run route again",
 }

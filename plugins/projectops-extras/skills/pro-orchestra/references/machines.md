@@ -5,6 +5,7 @@ lead only. Commands here are `{PYTHON} {SCRIPTS}/orchestra_cli.py <command>`.
 
 ## Contents
 
+- [How sessions talk](#how-sessions-talk)
 - [Connect a machine](#connect-a-machine)
 - [Give work to a machine](#give-work-to-a-machine)
 - [The same check on every platform](#the-same-check-on-every-platform)
@@ -12,6 +13,17 @@ lead only. Commands here are `{PYTHON} {SCRIPTS}/orchestra_cli.py <command>`.
 - [When a machine does not answer](#when-a-machine-does-not-answer)
 - [Safety](#safety)
 - [Codes](#codes)
+
+## How sessions talk
+
+| From and to | How |
+|---|---|
+| Two sessions on one computer (Paseo) | The lead sends with `send`, which returns a Paseo message call; a worker's report comes back the same way. A message steers the running turn |
+| Lead on one computer, worker on another (Mac and Windows) | The same Paseo message call with the other machine's ref (`machine list`). The daemons are linked once by `machine add` |
+| Another app or no Paseo | The run's inbox: the lead reads it with `lead inbox` |
+
+A message carries text only. Conversation history, uncommitted files and accounts do not travel: code goes through git, and each
+computer reads its own usage limits.
 
 ## Connect a machine
 

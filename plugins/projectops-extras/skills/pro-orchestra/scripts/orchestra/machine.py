@@ -4,7 +4,9 @@ None when the OS is not covered or the reading fails: a missing number never blo
 from __future__ import annotations
 
 import ctypes
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -50,6 +52,21 @@ def free_memory_mb() -> Optional[int]:
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
     return None
+
+
+def load_per_core() -> Optional[float]:
+    """One-minute load average divided by the cores; None where the OS has no load average"""
+    try:
+        return os.getloadavg()[0] / (os.cpu_count() or 1)
+    except (AttributeError, OSError):
+        return None
+
+
+def free_disk_gb(path) -> Optional[float]:
+    try:
+        return shutil.disk_usage(path).free / (BYTES_PER_MB * KILOBYTES_PER_MB)
+    except OSError:
+        return None
 
 
 def parse_vm_stat(vm_stat_text: str) -> Optional[int]:
