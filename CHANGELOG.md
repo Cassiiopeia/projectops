@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.175.3  
-**Last updated:** 2026-12-22T12:22:24Z  
+**Current version:** 4.175.4  
+**Last updated:** 2026-12-22T12:32:09Z  
+
+---
+
+## [4.175.4] - 2026-12-22
+
+**PR:** #1825  
+
+**Bug fixes**
+- Orchestra: a finished wait wakes the agent that started it, not only the lead.
+- Orchestra: releasing a device lock also returns that agent's device lease, and leased devices are shown.
 
 ---
 
