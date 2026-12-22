@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T18:23:54Z",
-    "currentVersion": "4.181.5",
+    "lastUpdated": "2026-12-22T23:33:44Z",
+    "currentVersion": "4.182.0",
     "projectType": "basic",
-    "totalReleases": 556,
+    "totalReleases": 557,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.182.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1885,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * The Android Play Store workflows (Flutter and React Native Expo) now start the release build on an emulator before uploading. A build that crashes on launch is not uploaded, and the stack is in the run summary. If the emulator itself cannot run, the deploy goes on with a warning. On by default; turn it off with `metadata.template.options.android_smoke_test: false` in `version.yml`.",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "The Android Play Store workflows (Flutter and React Native Expo) now start the release build on an emulator before uploading. A build that crashes on launch is not uploaded, and the stack is in the run summary. If the emulator itself cannot run, the deploy goes on with a warning. On by default; turn it off with `metadata.template.options.android_smoke_test: false` in `version.yml`."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.181.5",
       "project_type": "basic",

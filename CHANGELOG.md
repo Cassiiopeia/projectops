@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.181.5  
-**Last updated:** 2026-12-22T18:23:54Z  
+**Current version:** 4.182.0  
+**Last updated:** 2026-12-22T23:33:44Z  
+
+---
+
+## [4.182.0] - 2026-12-22
+
+**PR:** #1885  
+
+**New features**
+- The Android Play Store workflows (Flutter and React Native Expo) now start the release build on an emulator before uploading. A build that crashes on launch is not uploaded, and the stack is in the run summary. If the emulator itself cannot run, the deploy goes on with a warning. On by default; turn it off with `metadata.template.options.android_smoke_test: false` in `version.yml`.
 
 ---
 
