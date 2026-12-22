@@ -18,6 +18,8 @@ from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 
 
+# Names of the locks this process tree already runs under: a nested `lock run` of one just runs its command
+RUNNING_UNDER_VARIABLE = "PROJECTOPS_LOCK_RUN"
 # lock wait: seconds between looks, minutes before giving up, refusals worth waiting through
 WAIT_POLL_SECONDS = 5
 WAIT_DEFAULT_MINUTES = 120
@@ -56,30 +58,49 @@ def cmd_run(args) -> dict:
                     "next": f"orchestra_cli.py lock run {args.name} -- <command>"}
         name = device_lock_bridge.normalise_lock_name(args.name)
         agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
-        record = computer_locks.record_of(name)
-        # A lock the caller already held stays the caller's afterwards
-        was_held = record is not None and (record["run_id"], record["agent_id"]) == (context.run_id, agent_id)
-        granted = _wait(context, args)
-        if not granted["ok"]:
-            return granted
+        is_nested = name in os.environ.get(RUNNING_UNDER_VARIABLE, "").split(",")
+        if not is_nested:
+            refused = _claim_turn(context, args, name)
+            if refused:
+                return refused
+        is_kept = True
         try:
-            exit_status = _run_renewing(context, args)
+            exit_status = _run_renewing(context, args, name)
         except KeyboardInterrupt:
             exit_status = 130
         finally:
-            if not was_held:
+            if not is_nested:
                 record = computer_locks.record_of(name)
-                computer_locks.release(name, context.run_id, agent_id, False)
-                if device_lock_bridge.is_device_lock_name(name):
+                is_kept = computer_locks.end_run(name, context.run_id, agent_id, os.getpid())
+                if not is_kept and device_lock_bridge.is_device_lock_name(name):
                     _give_back_device_lease(context, name, agent_id, record)
         return {"ok": exit_status == 0, "code": "ok" if exit_status == 0 else "command_failed", "run_id": context.run_id,
                 "name": name, "command_exit": exit_status, "summary": f"command exited {exit_status}; lock "
-                + ("kept (held before this command)" if was_held else "released"), "next": None}
+                + ("kept (held outside this command)" if is_kept else "released"), "next": None}
 
     return in_run(args, execute)
 
 
-def _run_renewing(context: RunContext, args) -> int:
+def _claim_turn(context: RunContext, args, name: str) -> Optional[dict]:
+    """Waits for the lock and for any other `lock run` of the same agent to end; the refusal answer when it cannot"""
+    deadline = time.time() + args.timeout_min * 60
+    said = False
+    while True:
+        granted = _wait(context, args)
+        if not granted["ok"]:
+            return granted
+        if computer_locks.claim_runner(name, granted["grant"], os.getpid()):
+            return None
+        if time.time() >= deadline:
+            return {"ok": False, "code": "lock_running", "run_id": context.run_id, "name": name,
+                    "summary": "another `lock run` of yours is still using it", "next": "run it again when that one ends"}
+        if not said:
+            print(f"[lock run {name}] waiting: another lock run of yours is using it", file=sys.stderr, flush=True)
+            said = True
+        time.sleep(WAIT_POLL_SECONDS)
+
+
+def _run_renewing(context: RunContext, args, name: str) -> int:
     """The command's exit status; the lease is renewed while it runs, and a kill of this CLI stops the command first"""
     def interrupt(*_signal) -> None:
         raise KeyboardInterrupt
@@ -92,7 +113,8 @@ def _run_renewing(context: RunContext, args) -> int:
     try:
         command = [shutil.which(args.run_command[0]) or args.run_command[0], *args.run_command[1:]]
         try:
-            child = subprocess.Popen(command, start_new_session=os.name != "nt")
+            under = ",".join(value for value in (os.environ.get(RUNNING_UNDER_VARIABLE), name) if value)
+            child = subprocess.Popen(command, start_new_session=os.name != "nt", env={**os.environ, RUNNING_UNDER_VARIABLE: under})
         except OSError as error:
             print(f"[lock run {args.name}] cannot start: {error}", file=sys.stderr, flush=True)
             return 127
@@ -102,8 +124,14 @@ def _run_renewing(context: RunContext, args) -> int:
                 return status if status >= 0 else 128 - status
             except subprocess.TimeoutExpired:
                 renewed = _take(context, args, False)
-                if not renewed["ok"]:
-                    print(f"[lock run {args.name}] lease not renewed: {renewed['code']}", file=sys.stderr, flush=True)
+                if renewed["ok"]:
+                    # Lost and taken back: the new grant carries no runner yet
+                    computer_locks.claim_runner(name, renewed["grant"], os.getpid())
+                else:
+                    holder = (renewed.get("details") or {}).get("holder_agent")
+                    problem = (f"another agent ({holder}) holds it now; this command still runs, so the two overlap" if holder
+                               else f"lease not renewed: {renewed['code']}")
+                    print(f"[lock run {name}] {problem}", file=sys.stderr, flush=True)
     finally:
         if child is not None and child.poll() is None:
             _stop_command(child)
@@ -218,7 +246,7 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
             if leased:
                 return refusal_answer(context, Refusal("device_leased", leased))
             granted = computer_locks.take(name, holder, minutes, args.holder_observed, _dead_grant(context, name, agent_id),
-                                          _is_stopped, is_waiting)
+                                          _is_stopped, is_waiting, args.lock_command != "run")
     except device_lock_bridge.BridgeLockBusy as error:
         return refusal_answer(context, Refusal("device_check_busy", {"name": name, "reason": str(error)[:200]}))
     if isinstance(granted, Refusal):
