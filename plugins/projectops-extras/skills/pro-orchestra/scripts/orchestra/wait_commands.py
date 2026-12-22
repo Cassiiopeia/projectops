@@ -1,6 +1,6 @@
-"""`wait` — run a long command as a detached job that wakes the lead once when it ends, so the lead never waits
+"""`wait` — run a long command as a detached job that wakes its owner once when it ends, so nobody waits
 
-Two forms. Default: start a detached job and return at once; the job wakes whoever holds the lead seat when it ends.
+Two forms. Default: start a detached job and return at once; the job wakes the agent that started it (the lead: whoever holds the seat) when it ends.
 --here: run the job in this process, for a harness that wakes its session when a background command ends.
 --worker tN / --workers: one watcher per run (worker_watch) wakes the lead only when there is something to act on.
 The job record (<run>/jobs/<id>.json) is what `stop` reads: a stopped job or a closed run never wakes anyone.
@@ -15,7 +15,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import caller_identity, detached, flows, inbox, ledger, roster, run_context, runtimes, seat, stops, store, worker_watch
+from . import caller_identity, detached, flows, inbox, ledger, roster, run_context, runtimes, seat, stops, store, wait_owner, worker_watch
 from .refusal import Refusal
 from .projectops_paths import prepare_log_dir
 
@@ -56,7 +56,8 @@ def new_record(args, run: Path | None, cwd: Path | None = None, owner_agent_id: 
             "cwd": str(cwd or Path.cwd()), "is_flow_step": is_flow_step, "pid": None, "pgid": None, "pid_started_at": None,
             "owner_agent_id": owner_agent_id or (caller_identity.known_agent_id(run) if run else caller_identity.environment_agent_id()),
             "run": run_text, "task_id": args.task, "status": "running", "exit_code": None,
-            "timeout_minutes": args.timeout_min, "kill_after_minutes": args.kill_after,
+            "timeout_minutes": args.timeout_min or DEFAULT_TIMEOUT_MINUTES, "is_time_limit_told": args.timeout_min is not None,
+            "kill_after_minutes": args.kill_after,
             "log": str(jobs_folder(run_text) / f"{job_id}.log"), "started_at": time.time(), "ended_at": None, "woke": None}
 
 
@@ -129,17 +130,6 @@ def _is_silenced(record: dict) -> bool:
             or stops.is_stopped(run, task_id=record["task_id"], agent_id=record["owner_agent_id"]))
 
 
-def lead_wake_command(run: Path, text: str) -> list | None:
-    """Command line that wakes the current lead. None without a seated lead or a runtime that can be told from outside"""
-    holder = seat.holder_entry(run)
-    if holder is None:
-        return None
-    agent = roster.agent_by_id(run, holder["agent_id"])
-    if agent is None or not agent.runtime:
-        return None
-    return runtimes.wake_command(agent.runtime, agent.runtime_ref or holder["agent_id"], text)
-
-
 def _send(command: list | None) -> bool:
     if command is None:
         return False
@@ -149,8 +139,9 @@ def _send(command: list | None) -> bool:
         return False
 
 
-def wake_lead(record: dict, note: str | None = None) -> bool:
-    """Tell the lead seated now (not the one that started the job); an undelivered message waits in the inbox
+def wake_owner(record: dict, note: str | None = None, is_lead_only: bool = False) -> bool:
+    """Tell the agent that started the job: a worker itself, else the lead seated now (not the one of back then)
+    A worker that cannot be woken is told to the lead once, with why; an undelivered message waits in the inbox
     Carries the outcome, the time and the log path, never log text
     """
     if not record.get("run") or _is_silenced(record):
@@ -158,7 +149,15 @@ def wake_lead(record: dict, note: str | None = None) -> bool:
     run = Path(record["run"])
     text = (f"{_summary(record)}. {note + ' ' if note else ''}Log: {record['log']}. "
             f"Details: orchestra_cli.py wait --status {record['id']} --run {run.name}")
-    if _send(lead_wake_command(run, text)):
+    worker = None if is_lead_only else wait_owner.worker_of(run, record["owner_agent_id"])
+    if worker:
+        why = wait_owner.why_unreachable(run, worker)
+        if not why:
+            if _send(wait_owner.command_for(run, worker.agent_id, text)):
+                return True
+            why = "the message did not reach it"
+        text = f"{text}. Its owner {worker.agent_id} was not woken: {why}"
+    if _send(wait_owner.lead_command(run, text)):
         return True
     if not inbox.text_refusal(text):
         inbox.add(run, "job", "report", record["task_id"], text)
@@ -179,7 +178,7 @@ def start_detached(record: dict) -> None:
 
 
 def _start_detached(record: dict) -> dict:
-    if not record["run"] or lead_wake_command(Path(record["run"]), "probe") is None:
+    if not record["run"] or wait_owner.command_for(Path(record["run"]), record["owner_agent_id"], "probe") is None:
         return {"ok": False, "code": "no_wake_way",
                 "summary": "nothing can wake this session from outside (no current run with a reachable lead)",
                 "next": "run the same command with --here as a background command of your harness "
@@ -193,13 +192,14 @@ def _supervise(record_path: Path) -> dict:
     record = store.read_json(record_path, {})
     # Kept so a lead take can tell a live wait from a lost one
     record.update(supervisor_pid=os.getpid(), supervisor_started_at=detached.process_start(os.getpid()))
-    record = run_job(record, on_time_limit=wake_lead)
+    # "Still running" is said only to the owner who asked for a time limit
+    record = run_job(record, on_time_limit=wake_owner if record.get("is_time_limit_told") else None)
     if record.get("is_flow_step") and record["status"] != "stopped":
         # No message when the next step started by itself
         note = flows.finish(record)
-        record["woke"] = wake_lead(record, note) if note else False
+        record["woke"] = wake_owner(record, note, is_lead_only=True) if note else False
     else:
-        record["woke"] = wake_lead(record)
+        record["woke"] = wake_owner(record)
     _save(record)
     return _answer(record, woke=record["woke"])
 
@@ -249,7 +249,7 @@ def _cancel(run: Path, job_id: str | None, task_id: str | None, is_all_workers: 
 def _deliver(run: Path, words: str) -> None:
     """Wake the lead seated now; an undelivered message waits in the inbox"""
     text = f"workers: {words}. See orchestra_cli.py status"
-    if not _send(lead_wake_command(run, text)) and not inbox.text_refusal(text):
+    if not _send(wait_owner.lead_command(run, text)) and not inbox.text_refusal(text):
         inbox.add(run, "job", "report", None, text)
 
 
@@ -282,7 +282,7 @@ def _watch_workers(args, located) -> dict:
     worker_watch.add(run, args.worker or [], args.workers)
     if args.here:
         return _watch_run(run, True)
-    if lead_wake_command(run, "probe") is None:
+    if wait_owner.lead_command(run, "probe") is None:
         return {"ok": False, "code": "no_wake_way",
                 "summary": "nothing can wake this session from outside (no current run with a reachable lead)",
                 "next": "run the same command with --here as a background command of your harness "
@@ -333,8 +333,8 @@ def register(commands, common: argparse.ArgumentParser) -> None:
     wait.add_argument("--for", dest="command", help="the command line to run")
     wait.add_argument("--label", help="short name shown in the wake-up message")
     wait.add_argument("--task", help="task id this job belongs to")
-    wait.add_argument("--timeout-min", type=float, default=DEFAULT_TIMEOUT_MINUTES,
-                      help="after this long the lead is told it is still running (the job goes on)")
+    wait.add_argument("--timeout-min", type=float,
+                      help="only when given: after this long you are told it is still running (the job goes on)")
     wait.add_argument("--kill-after", type=float, help="minutes after which the job is killed (default: never)")
     wait.add_argument("--here", action="store_true", help="run it in this process (use as a harness background command)")
     wait.add_argument("--status", metavar="JOB", help="show one job")

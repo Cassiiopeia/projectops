@@ -145,6 +145,76 @@ def blocking_launch_lease(ledger_path: Path, lock_name: str, ids: Iterable[str],
     return None
 
 
+def live_launch_leases(ledger_path: Path, is_process_alive: Callable[[int], bool]) -> list:
+    """Every live pro-launch lease > [{device, session, purpose, last_used}]"""
+    now = time.time()
+    found = []
+    for key, entry in _read_json(ledger_path).get("devices", {}).items():
+        for lease in entry.get("leases") or []:
+            if _is_launch_lease_live(lease, now, is_process_alive):
+                last_used = float(lease.get("last_used") or lease.get("acquired_at") or now)
+                found.append({"device": key, "instance": lease.get("instance") or key, "session": lease.get("session"),
+                              "purpose": lease.get("purpose"),
+                              "last_used": datetime.fromtimestamp(last_used, timezone.utc).isoformat(timespec="seconds")})
+    return found
+
+
+def drop_launch_leases(ledger_path: Path, lock_name: str, ids: Iterable[str]) -> dict:
+    """Give back this session's pro-launch leases on the device a lock name stands for > {"released": [...], "kept": [...]}
+    A lease whose session changed device settings is kept: only pro-launch's release puts them back
+    """
+    caller = set(ids)
+    outcome = {"released": [], "kept": []}
+    path = Path(ledger_path)
+    if not caller or not path.is_file():
+        return outcome
+    with _ledger_file_lock(path):
+        data = _read_json(path)
+        for key, entry in data.get("devices", {}).items():
+            changed = {setting.get("session") for setting in entry.get("settings") or []}
+            for lease in list(entry.get("leases") or []):
+                if lease.get("session") not in caller or not any(
+                        name and lock_names_device(lock_name, name) for name in (key, lease.get("instance"))):
+                    continue
+                device = lease.get("instance") or key
+                if lease.get("session") in changed:
+                    outcome["kept"].append(device)
+                    continue
+                entry["leases"].remove(lease)
+                outcome["released"].append(device)
+        if outcome["released"]:
+            temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+            temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            os.replace(temporary, path)
+    return outcome
+
+
+@contextlib.contextmanager
+def _ledger_file_lock(ledger_path: Path) -> Iterator[None]:
+    """pro-launch's own ledger lock (<ledger>.lock: flock, msvcrt on Windows); BridgeLockBusy when it stays held"""
+    with open(ledger_path.with_name(f"{ledger_path.name}.lock"), "a+b") as handle:
+        deadline = time.monotonic() + BRIDGE_LOCK_WAIT_SECONDS
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError as error:
+                if time.monotonic() >= deadline:
+                    raise BridgeLockBusy(f"{ledger_path} is locked by another process") from error
+                time.sleep(BRIDGE_LOCK_RETRY_SECONDS)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def _idle_limit_seconds(lease: dict) -> float:
     """The limit the lease was written with (launch.devices.lease_idle_minutes at that time), else the pro-launch default"""
     limit = lease.get("idle_limit_seconds")

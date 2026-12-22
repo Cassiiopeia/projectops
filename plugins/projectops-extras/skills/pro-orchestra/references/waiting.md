@@ -6,12 +6,13 @@ Read before the first CI run, build, test suite, deploy, sleep or poll of a run.
 test suites, deploys, sleeps and polling never run inside your turn. Start the job, then answer the user or end your turn.
 
 ```bash
-{PYTHON} {SCRIPTS}/orchestra_cli.py wait --for "<command>" [--label L] [--task tN] [--timeout-min 30] [--kill-after M]
+{PYTHON} {SCRIPTS}/orchestra_cli.py wait --for "<command>" [--label L] [--task tN] [--timeout-min M] [--kill-after M]
 ```
 
-It returns at once. When the job ends, the lead seated *then* is woken once with the exit code, the time and the log
-path (no log text). At `--timeout-min` it says the job is still running and leaves it running; only `--kill-after` stops
-it. A wake-up that cannot be delivered stays in `lead inbox`; a stopped job or a closed run wakes nobody.
+It returns at once. When the job ends, the agent that started it is woken once with the exit code, the time and the log
+path (no log text): a worker itself, the lead's own jobs the lead seated *then*. A worker that cannot be woken (limit
+stop, ended session) is told to the lead once, with why. "Still running" is said only with `--timeout-min`, to the owner,
+and the job goes on; only `--kill-after` stops it. A wake-up that cannot be delivered stays in `lead inbox`; a stopped job or a closed run wakes nobody.
 `wait --list` and `wait --status <id>` show jobs.
 
 To wait for workers, `wait --worker tN` (repeatable) or `wait --workers` adds them to the run's one watcher. It wakes
