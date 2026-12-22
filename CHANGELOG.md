@@ -1,7 +1,23 @@
 # Changelog
 
-**Current version:** 4.177.0  
-**Last updated:** 2026-12-22T12:51:20Z  
+**Current version:** 4.178.0  
+**Last updated:** 2026-12-22T13:17:46Z  
+
+---
+
+## [4.178.0] - 2026-12-22
+
+**PR:** #1835  
+
+**New features**
+- pro-orchestra: `init --portfolio <repo>,<repo>` starts one run over several repositories, and its `status` shows one line per project.
+
+**Bug fixes**
+- pro-orchestra: workers stopped at a usage limit are woken after the reset even when the daily successor cap was reached or the watcher never recorded them.
+- pro-orchestra: no stopped worker is woken while less than 10 GB of disk is free, and at most one per two minutes.
+
+**Other**
+- Tests for many parallel writers (3 operating systems, manual run), run isolation, state from an earlier version and the usage speed warning.
 
 ---
 
