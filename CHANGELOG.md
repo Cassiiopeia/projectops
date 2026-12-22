@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.179.2  
-**Last updated:** 2026-12-22T14:00:47Z  
+**Current version:** 4.179.3  
+**Last updated:** 2026-12-22T14:08:55Z  
+
+---
+
+## [4.179.3] - 2026-12-22
+
+**PR:** #1853  
+
+**New features**
+- Orchestra `lock run NAME -- COMMAND`: waits for the lock, runs the command, keeps the lease while it runs, releases it even on failure and returns the command's exit code.
+
+**Bug fixes**
+- A refused `lock take` / `lock wait` exits 3.
+
+**Other**
+- Skill docs and the worker brief judge a lock by the JSON `ok`.
 
 ---
 

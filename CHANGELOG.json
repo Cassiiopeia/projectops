@@ -1,14 +1,45 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T14:00:47Z",
-    "currentVersion": "4.179.2",
+    "lastUpdated": "2026-12-22T14:08:55Z",
+    "currentVersion": "4.179.3",
     "projectType": "basic",
-    "totalReleases": 545,
+    "totalReleases": 546,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.179.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1853,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Orchestra `lock run NAME -- COMMAND`: waits for the lock, runs the command, keeps the lease while it runs, releases it even on failure and returns the command's exit code.\n\n* **Bug fixes**\n  * A refused `lock take` / `lock wait` exits 3.\n\n* **Other**\n  * Skill docs and the worker brief judge a lock by the JSON `ok`.",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Orchestra `lock run NAME -- COMMAND`: waits for the lock, runs the command, keeps the lease while it runs, releases it even on failure and returns the command's exit code."
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A refused `lock take` / `lock wait` exits 3."
+          ]
+        },
+        "other": {
+          "title": "Other",
+          "items": [
+            "Skill docs and the worker brief judge a lock by the JSON `ok`."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.179.2",
       "project_type": "basic",
