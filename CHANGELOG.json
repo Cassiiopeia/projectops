@@ -1,14 +1,41 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T09:27:58Z",
-    "currentVersion": "4.168.1",
+    "lastUpdated": "2026-12-22T09:33:01Z",
+    "currentVersion": "4.169.0",
     "projectType": "basic",
-    "totalReleases": 524,
+    "totalReleases": 525,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.169.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1770,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * `orchestra setup --answer workers.max_model=...` sets or lifts the worker model cap\n\n* **Bug fixes**\n  * A CLI call made during a plugin update no longer runs from a half-written `*.tmp~` folder\n  * `create-branch-name` refuses an empty title instead of returning a placeholder branch\n  * The orchestra lead can send a new order after a worker's report",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "`orchestra setup --answer workers.max_model=...` sets or lifts the worker model cap"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A CLI call made during a plugin update no longer runs from a half-written `*.tmp~` folder",
+            "`create-branch-name` refuses an empty title instead of returning a placeholder branch",
+            "The orchestra lead can send a new order after a worker's report"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.168.1",
       "project_type": "basic",

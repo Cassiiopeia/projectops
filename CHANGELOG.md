@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.168.1  
-**Last updated:** 2026-12-22T09:27:58Z  
+**Current version:** 4.169.0  
+**Last updated:** 2026-12-22T09:33:01Z  
+
+---
+
+## [4.169.0] - 2026-12-22
+
+**PR:** #1770  
+
+**New features**
+- `orchestra setup --answer workers.max_model=...` sets or lifts the worker model cap
+
+**Bug fixes**
+- A CLI call made during a plugin update no longer runs from a half-written `*.tmp~` folder
+- `create-branch-name` refuses an empty title instead of returning a placeholder branch
+- The orchestra lead can send a new order after a worker's report
 
 ---
 
