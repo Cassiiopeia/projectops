@@ -60,7 +60,7 @@ def _no_room_warning(context: RunContext, lead_profile, profiles: list, has_mode
         return []
     lead = succession_policy.lead_of(effective, lead_profile, profiles, None)
     ranked = succession_policy.ranked_successors(
-        succession_policy.policy_targets(effective, lead), lead, profiles, succession.handoff_at_of(effective)[0],
+        succession_policy.policy_targets(effective, lead), lead, profiles, effective,
         has_model_data, effective.get("workers.accounts_allowed"))
     return [] if ranked else ["lead.on_limit is successor, but no other allowed account has room now"]
 

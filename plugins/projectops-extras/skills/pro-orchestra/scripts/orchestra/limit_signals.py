@@ -47,7 +47,8 @@ def reading(is_forced: bool = False) -> dict:
         except usage.UsageGuardError:
             return {"at": time.time(), "profiles": {}}
         fresh = {"at": time.time(), "profiles": {row.profile_alias: _windows(row, saved) for row in rows
-                                                if row.status == usage.STATUS_OK and not row.is_estimated}}
+                                                if row.status == usage.STATUS_OK and not row.is_estimated},
+                 "plans": {row.profile_alias: [row.provider, row.plan] for row in rows if row.plan}}
         store.write_json(path, fresh, 0o600)
         return fresh
 
@@ -73,6 +74,15 @@ def _ttl(saved: dict) -> int:
                   or (window["minutes_left"] is not None and window["minutes_left"] <= NEAR_MINUTES_LEFT)
                   for windows in saved.get("profiles", {}).values() for window in windows)
     return NEAR_TTL_SECONDS if is_near else FAR_TTL_SECONDS
+
+
+def saved_minutes_left(alias: Optional[str]) -> Optional[float]:
+    """Minutes until the profile's five_hour window is full, from the watcher's last reading while it is fresh"""
+    saved = store.read_json(reading_path(), {})
+    if time.time() - saved.get("at", 0) >= FAR_TTL_SECONDS:
+        return None
+    return next((window["minutes_left"] for window in saved.get("profiles", {}).get(alias or "", [])
+                 if window["name"] == usage.FIVE_HOUR_WINDOW_NAME), None)
 
 
 def fullest(windows: list) -> Optional[dict]:

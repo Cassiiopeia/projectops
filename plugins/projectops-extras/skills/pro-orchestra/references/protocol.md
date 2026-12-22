@@ -187,7 +187,7 @@ Run `lead check` at each lead step. The CLI counts usable profiles and works in 
 | single | one usable profile | save point: stop new dispatch, `handoff.md` written, workers reach a checkpoint, then the returned `wait_command` (usage-guard `wait`) sleeps to the reset |
 | multi | two or more | the lead passes to the successor under `lead.succession` (`same-model`, `same-provider`, `allow-list`) with the most room; when none has room, `lead.when_exhausted`: `wait` or `downgrade` |
 
-The handoff point is `handoff_at` (90) percent of the five-hour window or a usage-guard `stop`, because a turn already in
+The handoff point is a percent of the five-hour window (`config.md`: per profile, `handoff_at`, or by plan, 95 large and 90 small) or a usage-guard `stop`, because a turn already in
 flight cannot be stopped at 100%. A lead whose context is large (`refresh_after.turns` or `.bytes`) hands over to a fresh
 session on its own profile the same way (`refresh`), instead of compacting.
 

@@ -41,7 +41,10 @@ metadata:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `handoff_at` | `90` | Pass the lead on at this percent of the lead's `five_hour` window, or on a usage-guard `stop` |
+| `handoff_at` | none (by plan) | Pass the lead on at this percent of the lead's `five_hour` window, or on a usage-guard `stop` |
+| `handoff_at_by_plan` | `large: 95`, `small: 90` | Used while `handoff_at` is unset. Large: Claude Max, Team, Enterprise; Codex Pro, Team, Enterprise. An unreadable plan counts as small and is said |
+| `handoff_at_by_profile` | `{}` | Profile alias: its own percent, ahead of the two above |
+| `handoff_minutes_left` | `15` | From 80 percent on, also hand over when the window would be full within this many minutes at the current speed; `0` = off |
 | `lead.succession` | `same-model` | Who may become lead (multi mode): `same-model`, `same-provider`, `allow-list` |
 | `lead.allow` | `[]` | `provider:model` entries, most preferred first: the allow-list policy and the downgrade order |
 | `lead.wait_guard` | `on` | Refuse the seated lead foreground waiting and long commands (`orchestra wait` instead); `off` disables |
