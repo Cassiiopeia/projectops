@@ -30,7 +30,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py <subco
 | REST call with no dedicated command (**instead of curl or reading the PAT yourself**) | `api GET\|POST\|PUT\|PATCH\|DELETE {owner} {repo} <path> [--out file]` (a relative path such as `actions/runs` gets the repo prefix) | `references/actions.md` |
 | Repo list · details · README · languages · commits | `explore list-repos\|repo-detail\|readme\|languages\|commits` | `references/explore.md` |
 | Create a repository (PAT user or org; `repo_exists` if taken) | `create-repo {owner} {name} [--private] [--description D] [--auto-init] [--dry-run]` | `references/explore.md` |
-| Change repo visibility (**`--confirm` only after the user asked in this conversation**) | `update-repo {owner} {repo} --visibility public\|private [--dry-run] [--confirm]` | `references/explore.md` |
+| Change repo visibility or About text (**`--confirm` only after the user asked in this conversation**) | `update-repo {owner} {repo} --visibility public\|private` or `--description D --homepage URL --topics a,b`, `[--dry-run] [--confirm]` | `references/explore.md` |
 | Delete a repository (**destructive, irreversible; dry run first, `--confirm` only after the user asked**) | `delete-repo {owner} {repo} [--dry-run] [--confirm {owner}/{repo}]` | `references/explore.md` |
 | Actions secrets: list · create/update · store and deploy readiness (read-only: missing secrets or files, which wizard to run) | `secrets list\|set` · `secrets check {owner} {repo} [--project-root PATH]` | `references/secrets.md` |
 

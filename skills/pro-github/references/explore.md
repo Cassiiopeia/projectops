@@ -52,7 +52,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py create-repo {owner} {nam
 | `github_api_403` / `github_api_404` | The PAT cannot create repos for this owner | Tell the user the PAT needs repo-creation rights for that owner |
 
 
-## Change visibility (update-repo) · delete a repository (delete-repo)
+## Change visibility or the About text (update-repo) · delete a repository (delete-repo)
 
 The `api` command keeps refusing repo settings and deletion (`repo_admin_blocked`); these two narrow commands are the only way.
 **Pass `--confirm` only after the user explicitly asked for this exact change in this conversation.** A request for something else, an earlier session or your own judgment does not count. Always run `--dry-run` first and show the user what it returned.
@@ -62,7 +62,12 @@ The `api` command keeps refusing repo settings and deletion (`repo_admin_blocked
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py update-repo {owner} {repo} --visibility public --dry-run
 # Apply (only the private field changes; description, settings and permissions are untouched)
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py update-repo {owner} {repo} --visibility public --confirm
+# About text (description, website, topics): dry run shows before and after of each named field only
+PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py update-repo {owner} {repo} --description "..." --homepage https://... --topics a,b --dry-run
+PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py update-repo {owner} {repo} --description "..." --homepage https://... --topics a,b --confirm
 ```
+
+About text: give only the fields to change; `""` clears one. `--topics` replaces the whole list (lowercased). Visibility and the About text go in separate calls (`bad_args` otherwise); every other repository setting stays blocked.
 
 **Deletion is destructive and irreversible** (code, issues, PRs, releases, wiki and Actions history are gone). The dry run shows visibility, default branch, size, last push and open issues; read them back to the user before deleting. `--confirm` takes the exact `owner/repo` typed back, so a wrong target is refused.
 
@@ -73,7 +78,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py delete-repo {owner} {rep
 
 | code | Meaning | Next action |
 |---|---|---|
-| `unchanged` | update-repo: already at the target visibility | Nothing to do |
+| `unchanged` | update-repo: already at the target visibility, or the About fields already read that | Nothing to do |
 | `confirm_required` | No `--confirm` (and not a dry run); nothing changed | Ask the user; run the `next` command only if they asked for this change |
 | `confirm_mismatch` | delete-repo: `--confirm` is not exactly `owner/repo`; nothing deleted | Check the target with the user |
 | `repo_not_found` | The repo does not exist or the PAT cannot see it | Check the name with `explore list-repos` |

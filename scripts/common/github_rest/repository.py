@@ -48,6 +48,7 @@ def get_repo_detail(owner: str, repo: str, pat: str) -> dict:
         "created_at": data.get("created_at"),
         "updated_at": data.get("updated_at"),
         "topics": data.get("topics", []),
+        "homepage": data.get("homepage") or "",
         "url": data.get("html_url"),
         # Visibility: used for evidence image rendering and open-source audit decisions
         "private": data.get("private", False),
@@ -143,6 +144,18 @@ def update_repo_visibility(owner: str, repo: str, pat: str, *, is_private: bool)
     data = client._request("PATCH", f"{_API_BASE}/repos/{owner}/{repo}", {"private": is_private}, pat)
     return {"full_name": data.get("full_name"), "private": data.get("private"),
             "visibility": data.get("visibility"), "url": data.get("html_url")}
+
+
+def update_repo_about(owner: str, repo: str, pat: str, *, description: str | None = None,
+                      homepage: str | None = None, topics: list[str] | None = None) -> dict:
+    """About text only: PATCH description/homepage (only the fields given), PUT topics (replaces the whole list)"""
+    fields = {key: value for key, value in (("description", description), ("homepage", homepage)) if value is not None}
+    data = client._request("PATCH", f"{_API_BASE}/repos/{owner}/{repo}", fields, pat) if fields else {}
+    names = None
+    if topics is not None:
+        names = client._request("PUT", f"{_API_BASE}/repos/{owner}/{repo}/topics", {"names": topics}, pat).get("names")
+    return {"full_name": data.get("full_name") or f"{owner}/{repo}", "description": data.get("description"),
+            "homepage": data.get("homepage"), "topics": names}
 
 
 def delete_repo(owner: str, repo: str, pat: str) -> None:
