@@ -21,9 +21,14 @@ a release-note provider, a language, a skill), read [ARCHITECTURE.md](ARCHITECTU
 - **Fix something small**: look for issues labeled `good first issue` or `help wanted`.
 - **See what is planned**: [ROADMAP.md](ROADMAP.md).
 - **Claim an issue before you start**: comment `/assign` on its own line on a `good first issue` or `help wanted` issue and
-  a bot assigns it to you (`/unassign` gives it back), so two people do not fix the same thing. If no pull request is linked within 7 days, the
-  assignment is released and the issue is free again.
+  a bot assigns it to you (`/unassign` gives it back), so two people do not fix the same thing. The bot's reply names the
+  release time (UTC): if no pull request is linked by then (7 days; a draft pull request counts), the assignment is
+  released and the issue is free again. You get one reminder on day 5.
   Open your pull request against `develop` and write `Fixes #<number>` in its description.
+  - You can hold **1** claim without a linked pull request until your first pull request here is merged, then **2**.
+    Over the limit, the bot lists your claims; open a pull request for one or `/unassign` one first.
+  - Issues labeled `needs triage`, `status: on hold` or `status: feedback` are not ready and cannot be claimed.
+  - After the bot has released the same issue from you twice, it no longer assigns it to you; ask a maintainer instead.
 - **Anything bigger** (new project type, new workflow, behavior change): open an issue first and wait for a maintainer
   to confirm the direction before you write code.
 
