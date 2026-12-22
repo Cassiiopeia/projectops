@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { stdin, stderr } from "node:process";
 import { PATHS } from "../core/paths.js";
 import { exists, listYamlFiles } from "../core/fsutil.js";
+import { typeById } from "../core/project-types.js";
 import { parseWizardLine, resolveToken, resolveGlobalTokens, typedKey, isPlaceholderDefault } from "../core/wizard-env.js";
 import { loadWizardPrompts, wfField, workflowDisplayName } from "../core/wizard-labels.js";
 import * as engine from "./readline-engine.js";
@@ -14,6 +15,27 @@ const CANCEL = engine.CANCEL;
 
 // Progress notices go to stderr (keeps the stdout pipe clean).
 const defaultLog = (s = "") => stderr.write(s + "\n");
+
+// Keys with a fixed set of values are picked from a list
+const CHOICE_VALUES_BY_KEY = { SSH_AUTH_METHOD: ["password", "key"] };
+// Keys typed as a whole number: key > [min, max]
+const NUMBER_RANGE_BY_KEY = { DEPLOY_PORT: [1, 65535], JAVA_VERSION: [8, 99] };
+
+function isAcceptedValue(key, value) {
+  const range = NUMBER_RANGE_BY_KEY[key];
+  if (!range) return true;
+  return /^\d+$/.test(value) && Number(value) >= range[0] && Number(value) <= range[1];
+}
+
+// Label of one field; with several types the type is named, so the same question does not read as a repeat
+function fieldLabel(prompts, { type, key }, isMultiType) {
+  const label = wfField(prompts, type, key, "label");
+  return isMultiType ? `${label} (${typeById(type)?.label ?? type})` : label;
+}
+
+function hasSeveralTypes(asks) {
+  return new Set(asks.fields.map((field) => field.type)).size > 1;
+}
 
 // Build the usages string.
 // usages: [{type, workflowName}] — with several types, just "t1·t2"; with one, "type name1·name2".
@@ -38,7 +60,7 @@ export function scopeString(usages = []) {
 //        usages:Map<key,[{type,workflowName}]>, fields:[{type,key}] }
 // fields: one entry per (type, KEY) in type order — the unit the wizard asks (every type answers its own deploy questions).
 export function collectAsks(tempDir, types = [], opts = {}) {
-  const { resolvers = {}, deployTarget = "docker-ssh", publishTargets = [], prompts = null, repoName = "" } = opts;
+  const { resolvers = {}, deployTarget = "docker-ssh", publishTargets = [], prompts = null, repoName = "", excludedWorkflows = [] } = opts;
   const baseDir = join(tempDir, PATHS.workflowsDir, PATHS.projectTypesDir);
   const keys = [];
   const defaults = new Map();
@@ -57,6 +79,7 @@ export function collectAsks(tempDir, types = [], opts = {}) {
     for (const dir of dirs) {
       if (!exists(dir)) continue;
       for (const filename of listYamlFiles(dir)) {
+        if (excludedWorkflows.includes(filename)) continue; // Not installed, so nothing to ask
         const content = readFileSync(join(dir, filename), "utf8");
         if (!content.includes("@wizard")) continue;
         const workflowName = workflowDisplayName(prompts, filename);
@@ -96,9 +119,9 @@ function fieldInfo(asks, field) {
 
 // Print one field as a 'label · usages · description · example · default' card.
 // info: { default, usages } — with idx/tot, shows "(i/t)" progress. log is injectable (silenced in tests).
-export function printFieldCard(prompts, key, info, idx = null, tot = null, log = defaultLog) {
+export function printFieldCard(prompts, key, info, idx = null, tot = null, log = defaultLog, isMultiType = false) {
   const ty = info.usages?.[0]?.type ?? "";
-  const label = wfField(prompts, ty, key, "label");
+  const label = fieldLabel(prompts, { type: ty, key }, isMultiType);
   const help = wfField(prompts, ty, key, "help");
   const ex = wfField(prompts, ty, key, "example");
   const scope = scopeString(info.usages || []);
@@ -110,6 +133,27 @@ export function printFieldCard(prompts, key, info, idx = null, tot = null, log =
   if (ex) log(t("envPlan.example", { ex }));
   log(t("envPlan.default", { value: info.default ?? "" }));
   log("");
+}
+
+// One answer: a list for fixed values, otherwise text re-asked until it fits. Empty input/ESC keeps the default.
+async function askValue(io, key, def, log) {
+  const choices = CHOICE_VALUES_BY_KEY[key];
+  if (choices) {
+    const picked = await io.select({
+      message: t("envPlan.choicePrompt"),
+      options: choices.map((value) => ({ value, label: value })),
+      initialIndex: Math.max(0, choices.indexOf(def)),
+    });
+    return picked === CANCEL || picked == null ? def : picked;
+  }
+  for (;;) {
+    const input = await io.text({ message: t("envPlan.valuePrompt", { def }), defaultValue: def });
+    if (input === CANCEL || input == null || input === "") return def;
+    const value = String(input).trim();
+    if (isAcceptedValue(key, value)) return value;
+    const [min, max] = NUMBER_RANGE_BY_KEY[key];
+    log(t("envPlan.numberOnly", { min, max }));
+  }
 }
 
 // Ask for the given (type, KEY) fields one by one and record each answer under the type's own key.
@@ -125,13 +169,12 @@ async function promptEach(io, prompts, asks, todoFields, values, log) {
     i++;
     const info = fieldInfo(asks, field);
     const def = info.default;
-    printFieldCard(prompts, field.key, info, i, tot, log);
-    let input = await io.text({ message: t("envPlan.valuePrompt", { def }), defaultValue: def });
-    if (input === CANCEL || input == null || input === "") input = def;
+    const isMultiType = hasSeveralTypes(asks);
+    printFieldCard(prompts, field.key, info, i, tot, log, isMultiType);
+    const input = await askValue(io, field.key, def, log);
     // A sample default confirmed with Enter is not a value: leave the token so verification reports it
     if (!isPlaceholderDefault(input)) values.set(typedKey(field.type, field.key), input);
-    const label = wfField(prompts, field.type, field.key, "label");
-    log(`         → ${label} = ${input}`);
+    log(`         → ${fieldLabel(prompts, field, isMultiType)} = ${input}`);
     log("");
   }
 }
@@ -149,10 +192,10 @@ async function promptEach(io, prompts, asks, todoFields, values, log) {
 //   log        — injected output function for cards and notices (default stderr)
 export async function promptEnvPlan({
   tempDir, types = [], io = null, force = false, resolvers = {},
-  deployTarget = "docker-ssh", publishTargets = [], targetRoot = ".", repoName = "", log = defaultLog,
+  deployTarget = "docker-ssh", publishTargets = [], targetRoot = ".", repoName = "", log = defaultLog, excludedWorkflows = [],
 } = {}) {
   const prompts = loadWizardPrompts(targetRoot, tempDir);
-  const asks = collectAsks(tempDir, types, { resolvers, deployTarget, publishTargets, prompts, repoName });
+  const asks = collectAsks(tempDir, types, { resolvers, deployTarget, publishTargets, prompts, repoName, excludedWorkflows });
   const defaults = asks.defaults;
 
   // 0 collected keys → no questions at all
@@ -174,7 +217,7 @@ export async function promptEnvPlan({
   log("");
   const tot = asks.fields.length;
   asks.fields.forEach((field, i) => {
-    printFieldCard(prompts, field.key, fieldInfo(asks, field), i + 1, tot, log);
+    printFieldCard(prompts, field.key, fieldInfo(asks, field), i + 1, tot, log, hasSeveralTypes(asks));
   });
   log("   ─────────────────────────────────────────────");
 
@@ -201,10 +244,10 @@ export async function promptEnvPlan({
 
   // some: multi-select only the items to change → input only those
   // With one type the scope tag only repeats what the card header says, so it is shown for several types only.
-  const severalTypes = new Set(asks.fields.map((field) => field.type)).size > 1;
+  const severalTypes = hasSeveralTypes(asks);
   const options = asks.fields.map((field) => {
     const info = fieldInfo(asks, field);
-    const label = wfField(prompts, field.type, field.key, "label");
+    const label = fieldLabel(prompts, field, severalTypes);
     const scope = severalTypes ? `  [${scopeString(info.usages)}]` : "";
     return { value: typedKey(field.type, field.key), label: `${label}${scope}  ${t("envPlan.defaultTag", { value: info.default })}` };
   });
