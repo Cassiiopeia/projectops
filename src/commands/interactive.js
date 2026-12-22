@@ -70,7 +70,7 @@ async function askOptionalWorkflows({ tempDir, types, cwd, branch, io, realTty, 
 // Settings card (analysis card, else a note fallback for stub io)
 function showSettingsCard(io, { cardModeLabel, noteTitle, ...settings }) {
   if (io.analysisCard) {
-    const { changelogProvider, codeReviewCoderabbit, ...cardSettings } = settings;
+    const { changelogProvider, ...cardSettings } = settings;
     io.analysisCard({ ...cardSettings, modeLabel: cardModeLabel });
   } else {
     const { paths, ...noteSettings } = settings;
@@ -456,7 +456,7 @@ function showCurrentSettingsCard({ io, settings, mode, cardModeLabel, noteTitle 
     mode, cardModeLabel, noteTitle, types: settings.types, version: settings.version, branch: settings.branch,
     deployTarget: settings.deployTarget, publishTargets: settings.publishTargets, includeSecretBackup: settings.includeSecretBackup,
     showOptional: settings.isShowingOptional, changelogProvider: settings.changelogProvider,
-    codeReviewCoderabbit: settings.codeReviewCoderabbit, paths: settings.paths,
+    codeReviewCoderabbit: settings.codeReviewCoderabbit, aiPrSummary: settings.aiPrSummary, language: settings.language, paths: settings.paths,
   });
 }
 

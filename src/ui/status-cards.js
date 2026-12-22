@@ -28,7 +28,8 @@ export function printDetectionLog({ types = [], version = "", branch = "" }, out
 
 // Summary card shown before the "continue?" menu: what is about to be installed.
 export function printAnalysisCard({ mode = "", modeLabel = "", types = [], version = "", branch = "",
-  deployTarget = null, publishTargets = null, includeSecretBackup = null, paths = new Map(), showOptional = false },
+  deployTarget = null, publishTargets = null, includeSecretBackup = null, paths = new Map(), showOptional = false,
+  codeReviewCoderabbit = null, aiPrSummary = null, language = null },
   out = (s) => process.stdout.write(s)) {
   out(`${HEAD}  ${paint(t("card.title"), A.bold)}\n`);
   // Labels are padded by visual width (CJK counts as 2 columns) so values line up in both languages.
@@ -42,7 +43,10 @@ export function printAnalysisCard({ mode = "", modeLabel = "", types = [], versi
     const pub = (publishTargets ?? []).join(",");
     row(t("card.publish"), pub ? paint(pub, A.green) : paint(t("card.none"), A.dim));
     row(t("card.secret"), includeSecretBackup === true ? paint(t("card.included"), A.green) : paint(t("card.excluded"), A.dim));
+    const comments = [aiPrSummary !== false && t("card.prSummary"), codeReviewCoderabbit === true && "CodeRabbit"].filter(Boolean);
+    row(t("card.prComments"), comments.length ? comments.join(" + ") : paint(t("card.none"), A.dim));
   }
+  if (language) row(t("card.language"), t(`language.name.${language}`));
   // Monorepo paths: shown only when at least one type is not at the repository root.
   const nonRoot = [...paths.entries()].filter(([, p]) => p && p !== ".");
   if (nonRoot.length) {
