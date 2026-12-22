@@ -96,7 +96,7 @@ export default {
   "done.todo.coderabbit3": "공개 저장소는 무료입니다 (시간당 3회 리뷰 제한)",
   "done.todo.labels": "(권장) 템플릿 라벨 만들기",
   "done.todo.labels1": "Actions 탭 > PROJECT-SYNC-GITHUB-LABELS > Run workflow 를 한 번 실행하세요.",
-  "done.todo.labels2": "안 하면 작업전·작업중 같은 상태 라벨이 레포에 없어 라벨 자동화가 무시됩니다.",
+  "done.todo.labels2": "안 하면 {todo}·{doing} 같은 상태 라벨이 레포에 없어 라벨 자동화가 무시됩니다.",
   "done.guide": "자세한 설정 방법은 다음 파일을 참고하세요:",
   "done.log.title": "이번 실행 기록",
   "done.log.log": "로그",

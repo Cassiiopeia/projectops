@@ -26,6 +26,10 @@ function remoteEnv(root, isNonInteractive) {
   return nonInteractiveGitEnv(process.env, { hasCustomSshCommand });
 }
 
+export function hasOriginRemote(root) {
+  return git(root, ["remote", "get-url", "origin"]) !== null;
+}
+
 // Branch existence state. remote is null (unknown) when the origin lookup fails (no remote, network).
 export function branchStatus(root, name, { isNonInteractive = false } = {}) {
   const isRepo = git(root, ["rev-parse", "--git-dir"]) !== null;

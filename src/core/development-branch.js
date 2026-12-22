@@ -2,7 +2,7 @@
 // Reuses the interactive ensureDeployBranch as "yes to every question": one code path for existence check, creation and push.
 // Never throws on failure — leaves a manual command instead of failing the whole integration.
 import { ensureDeployBranch } from "./options-ask.js";
-import { branchStatus, createBranchFromRemote, pushBranch, remoteBranchHasFile } from "./git-branch.js";
+import { branchStatus, createBranchFromRemote, hasOriginRemote, pushBranch, remoteBranchHasFile } from "./git-branch.js";
 
 // ensureDeployBranch state > 3 results (created · skipped · failed)
 const STATUS_BY_STATE = {
@@ -70,14 +70,18 @@ export const RELEASE_WORKFLOW_PATH = ".github/workflows/PROJECT-COMMON-RELEASE-C
  */
 export function createReleaseBranch({ targetRoot = ".", branch, defaultBranch, isRequested = true, isNonInteractive = true, trace = null }) {
   const manualCommand = `git fetch origin ${defaultBranch}; git push origin origin/${defaultBranch}:refs/heads/${branch}`;
-  const finish = (status, reason) => {
-    const result = { status, branch, base: defaultBranch, reason, manualCommand: status === "created" || status === "skipped" ? null : manualCommand };
+  const finish = (status, reason, command = manualCommand) => {
+    const result = { status, branch, base: defaultBranch, reason, manualCommand: status === "created" || status === "skipped" ? null : command };
     trace?.event("release-branch", status, branch, { base: defaultBranch, reason, manualCommand: result.manualCommand });
     return result;
   };
   if (!isRequested) return finish("not-requested", "not-requested");
   const st = branchStatus(targetRoot, branch, { isNonInteractive });
   if (!st.isRepo) return finish("failed", "not-a-repo");
+  // Without an origin remote a fetch/push command cannot work: the hint adds the remote first
+  if (!hasOriginRemote(targetRoot)) {
+    return finish("failed", "no-origin", `git remote add origin <repository URL>; git push -u origin ${defaultBranch}; ${manualCommand}`);
+  }
   if (st.remote === true) return finish("skipped", "exists-remote");
   if (st.remote === null) return finish("failed", "remote-unreachable");
   const hasWorkflow = remoteBranchHasFile(targetRoot, defaultBranch, RELEASE_WORKFLOW_PATH, { isNonInteractive });

@@ -50,7 +50,8 @@ export function printSummary(ctx, targetRoot = ".", write = null) {
   printGuideAndRunRecord(view);
 }
 
-function printTitleAndFeatures({ err, mode, hasReadme, utilModulesCopied }) {
+function printTitleAndFeatures(view) {
+  const { err, mode, hasReadme, utilModulesCopied } = view;
   err("");
   err(SEPARATOR);
   err("");
@@ -67,7 +68,7 @@ function printTitleAndFeatures({ err, mode, hasReadme, utilModulesCopied }) {
       err(`  ✅ ${t("done.feat.workflows")}`);
       if (utilModulesCopied > 0) err(`  ✅ ${t("done.feat.util", { count: utilModulesCopied })}`);
       err(`  ✅ ${t("done.feat.templates")}`);
-      err(`  ✅ ${t("done.feat.coderabbit")}`);
+      if (view.ctx?.codeReviewCoderabbit === true) err(`  ✅ ${t("done.feat.coderabbit")}`);
       err(`  ✅ ${t("done.feat.gitignore")}`);
       err(`  ✅ ${t("done.feat.guide")}`);
       break;
@@ -408,7 +409,8 @@ function printTodoSteps({ err, ctx, deployBranchName, BOLD, YELLOW, CYAN, NC }) 
   // Status labels missing means label automation is silently ignored, so ask for one manual run.
   err(`  ${step}️⃣  ${t("done.todo.labels")}`);
   err(`     → ${t("done.todo.labels1")}`);
-  err(`     → ${t("done.todo.labels2")}`);
+  const [todoLabel, doingLabel] = ctx?.labelStyle === "ko" ? ["작업전", "작업중"] : ["status: todo", "status: in progress"];
+  err(`     → ${t("done.todo.labels2", { todo: todoLabel, doing: doingLabel })}`);
   err("");
   step++;
   err(SEPARATOR);
