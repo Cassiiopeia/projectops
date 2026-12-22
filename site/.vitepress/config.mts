@@ -142,8 +142,7 @@ const SECTIONS = [
       { slug: 'branch-convention', en: 'Branch naming', ko: '브랜치 네이밍 규칙' },
       { slug: 'home-folder-layout', en: 'Home folder layout', ko: '홈 폴더 구조' },
       { slug: 'workflow-comment-guidelines', en: 'Workflow comment style', ko: '워크플로우 주석 표준' },
-      // Docs that exist only in English (locale-paths.mts ENGLISH_TOP_LEVEL_FILES) > both languages link to the English path
-      { slug: 'translating', en: 'Translating', ko: 'Translating (영문)', isEnglishOnly: true },
+      { slug: 'translating', en: 'Translating', ko: '번역하기' },
     ],
   },
 ]
@@ -157,15 +156,10 @@ function toPageLink(lang: Lang, slug: string): string {
   return `${LINK_PREFIX[lang]}/${slug}`
 }
 
-// Sidebar/nav item > link (English-only docs use the English path regardless of language)
-function toSectionPageLink(lang: Lang, page: (typeof SECTIONS)[number]['pages'][number]): string {
-  return toPageLink('isEnglishOnly' in page && page.isEnglishOnly ? 'en' : lang, page.slug)
-}
-
 function buildSidebar(lang: Lang) {
   return SECTIONS.map((section) => ({
     text: section[lang],
-    items: section.pages.map((page) => ({ text: page[lang], link: toSectionPageLink(lang, page) })),
+    items: section.pages.map((page) => ({ text: page[lang], link: toPageLink(lang, page.slug) })),
   }))
 }
 
@@ -173,7 +167,7 @@ function buildSidebar(lang: Lang) {
 function buildNav(lang: Lang) {
   const sectionOf = (english: string) => SECTIONS.find((section) => section.en === english)!
   const toItems = (pages: (typeof SECTIONS)[number]['pages']) =>
-    pages.map((page) => ({ text: page[lang], link: toSectionPageLink(lang, page) }))
+    pages.map((page) => ({ text: page[lang], link: toPageLink(lang, page.slug) }))
   const workflows = sectionOf('Workflows')
   const contributors = sectionOf('Contributors')
   return [

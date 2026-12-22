@@ -3,16 +3,12 @@
 //   docs/en/cli.md  > /cli
 //   docs/CLI.md     > /ko/cli   (same slug in both languages > language switch lands on the same page)
 
-// Docs at the top of docs/ that are not Korean (English originals)
-const ENGLISH_TOP_LEVEL_FILES = new Set(['TRANSLATING.md'])
-
 /**
  * Source file path (relative to srcDir) > site path (VitePress rewrites)
  */
 export function toSitePath(sourcePath: string): string {
   if (sourcePath.startsWith('en/')) return sourcePath.slice('en/'.length)
   if (sourcePath.includes('/')) return sourcePath
-  if (ENGLISH_TOP_LEVEL_FILES.has(sourcePath)) return sourcePath.toLowerCase()
   return `ko/${sourcePath.toLowerCase()}`
 }
 

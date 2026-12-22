@@ -113,7 +113,7 @@ file and the build commands. Example: adding `go`.
 
 ## How to add a language
 
-See [`docs/TRANSLATING.md`](docs/TRANSLATING.md). Three places hold the language list and must agree: `REPO_LANGUAGES` (`src/core/repo-language.js`), `SUPPORTED_LANGS` for the CLI screen (`src/i18n/index.js`), and the message catalog `.github/scripts/i18n/<code>.json`. The `version.yml` parser builds its pattern from `REPO_LANGUAGES`, so a new language is read back correctly.
+See [`docs/en/translating.md`](docs/en/translating.md). Three places hold the language list and must agree: `REPO_LANGUAGES` (`src/core/repo-language.js`), `SUPPORTED_LANGS` for the CLI screen (`src/i18n/index.js`), and the message catalog `.github/scripts/i18n/<code>.json`. The `version.yml` parser builds its pattern from `REPO_LANGUAGES`, so a new language is read back correctly.
 
 ## How to add a skill
 
