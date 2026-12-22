@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import (accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
+from . import (statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
                roster, runtimes, seat, verify_proof, watcher)
 from .leases import lease_end_text
 from .refusal import Refusal
@@ -257,6 +257,21 @@ def _next_after_reply(task: dict, reply: dict) -> str:
     return "check the findings in the code, then orchestra_cli.py verify {task_id} (the job is done also when outcome is failed)" + following
 
 
+def cmd_close_task(args) -> dict:
+    """Lead closes an old task that nothing will report"""
+    def execute(context: RunContext) -> dict:
+        reason = text_or_file(args.reason, args.reason_file)
+        refusal = reason if isinstance(reason, Refusal) else journal.text_refusal(reason, notes.NOTE_MAX_CHARACTERS)
+        if refusal:
+            return refusal_answer(context, refusal)
+        outcome = ledger.close_task(context.run, args.task_id, args.closed_as, reason.strip(),
+                                    caller_identity.known_agent_id(context.run), args.taken_by)
+        _end_idle_agent_lease(context, outcome)
+        return _task_answer(context, outcome, "ledger.task_closed", "orchestra_cli.py status")
+
+    return in_run(args, execute)
+
+
 def cmd_verify(args) -> dict:
     def execute(context: RunContext) -> dict:
         # Asked outside the ledger lock: the check reads GitHub
@@ -419,6 +434,16 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     verify.add_argument("--seen", help="one line: what you looked at in the reported files")
     verify.add_argument("--allow-identical", help="why two reported pictures may be the same")
     verify.set_defaults(handler=cmd_verify, lead_only=seat.always)
+
+    close_task = commands_parser.add_parser("close-task", parents=[common, run_option],
+                                            help="end an old task no report will come for (lead)")
+    close_task.add_argument("task_id")
+    close_task.add_argument("--as", dest="closed_as", required=True, choices=statuses.CLOSED_AS)
+    close_reason = close_task.add_mutually_exclusive_group(required=True)
+    close_reason.add_argument("--reason", help="why (shell characters in it run: prefer --reason-file)")
+    close_reason.add_argument("--reason-file", help="file holding the reason text")
+    close_task.add_argument("--by", dest="taken_by", help="the task that took the result over")
+    close_task.set_defaults(handler=cmd_close_task, lead_only=seat.always)
 
     fail = commands_parser.add_parser("fail", parents=[common, run_option, agent_option],
                                       help="record a failed attempt and get the retry advice")

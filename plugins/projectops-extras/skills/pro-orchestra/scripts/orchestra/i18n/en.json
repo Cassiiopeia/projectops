@@ -35,6 +35,7 @@
     "checkpoint_failed": "Task {task_id} is claimed, but its checkpoint folder could not be created ({problem}). Create checkpoints/{task_id}/ in the run folder by hand before saving partial results.",
     "heartbeat": "Task {task_id} lease renewed until {lease_until}.",
     "reported": "Task {task_id} reported; the lead verifies it next.",
+    "task_closed": "Task {task_id} closed.",
     "verified": "Task {task_id} verified.",
     "unknown_run": "No run {run_id} in {project}.",
     "failed": {
@@ -237,6 +238,8 @@
     "unknown_decision": "No decision {decision_id} in this run.",
     "decision_answered": "Decision {decision_id} is already answered.",
     "bad_decision_text": "An answer needs text.",
+    "task_still_held": "{task_id} is still held by {agent_id} until {lease_until}.",
+    "already_closed": "{task_id} is already closed ({status}).",
     "wrong_account": "This session runs on {real}, but it was started for {expected}.",
     "not_successor": "{agent_id} cannot take the lead: {problem}.",
     "resume_not_allowed": "The handover pause ({state}) stays: only the current lead can end it, or anyone once its wait time has passed (wait time: {resume_after}).",
