@@ -55,7 +55,7 @@ def _read_candidates(api, owner: str, repo: str, requests: list[Request], pat: s
     """Open issues, recently closed issues and each request's title search, by number"""
     found: dict[int, dict] = {}
     try:
-        for issue in api.list_issues(owner, repo, pat, state="open", limit=OPEN_LIMIT):
+        for issue in api.list_issues(owner, repo, pat, state="open", limit=OPEN_LIMIT, with_body=True):
             found[issue["number"]] = {**issue, "state": "open"}
     except LOOKUP_ERRORS as error:
         warnings.append(f"could not list open issues for the duplicate check: {error}")
@@ -88,6 +88,12 @@ def _read_templates(api, owner: str, repo: str, requests: list[Request], pat: st
         if templates[name] is None:
             warnings.append(f"{path} not found: English default headings are used for {name} requests")
     return templates
+
+
+def _filed_issue(candidates: dict[int, dict], request: Request) -> int | None:
+    """The issue already filed for this request: its capture marker is in the body"""
+    marker = CAPTURE_MARKER.format(key=request.key)
+    return next((number for number, issue in candidates.items() if marker in (issue.get("body") or "")), None)
 
 
 def _was_captured(api, owner: str, repo: str, number: int, request: Request, pat: str) -> bool:
@@ -152,8 +158,12 @@ def _plan(api, owner: str, repo: str, requests: list[Request], pat: str, warning
         _, line_hints = done_when_lines(request)
         entry = {"index": request.index, "key": request.key, "title": title, "plain_title": request.plain_title,
                  "type": request.type, **decision, "related_numbers": related_numbers, "hints": line_hints}
-        if decision["action"] == "extends" and decision["target"] and _was_captured(api, owner, repo, decision["target"], request, pat):
-            entry.update(action="already_captured", reason=f"#{decision['target']} already holds this request (capture marker)")
+        held_by = _filed_issue(candidates, request)
+        if not held_by and decision["action"] == "extends" and decision["target"] \
+                and _was_captured(api, owner, repo, decision["target"], request, pat):
+            held_by = decision["target"]
+        if held_by:
+            entry.update(action="already_captured", target=held_by, reason=f"#{held_by} already holds this request (capture marker)")
         if entry["action"] == "new":
             body = build_body(request, template, related_text)
             labels = list(dict.fromkeys(template_labels(template) + request.labels))
@@ -174,6 +184,10 @@ def _plan_line(entry: dict) -> str:
     return f"{entry['index']}. extends {target} with a comment: {entry['plain_title']} ({entry['reason']})"
 
 
+def _error_code(error: Exception) -> str:
+    return f"github_api_{error.status_code}" if isinstance(error, GitHubAPIError) else "network"
+
+
 def _apply(api, owner: str, repo: str, planned: list[dict], assignees: list[str], pat: str) -> list[dict]:
     """Write the plan: create the new issues, comment on the extended ones. A failure stays on its request"""
     created: dict[int, int] = {}
@@ -192,8 +206,8 @@ def _apply(api, owner: str, repo: str, planned: list[dict], assignees: list[str]
                     continue
                 result = api.add_comment(owner, repo, target, entry["comment"], pat)
                 entry.update(written=True, number=target, target=target, comment_url=result["url"])
-        except GitHubAPIError as error:
-            entry.update(written=False, error=str(error), code=f"github_api_{error.status_code}")
+        except LOOKUP_ERRORS as error:
+            entry.update(written=False, error=str(error), code=_error_code(error))
     return planned
 
 
@@ -237,11 +251,13 @@ def cmd_capture(args, api) -> int:
     _apply(api, args.owner, args.repo, planned, split_csv(args.assignees) if args.assignees else [], pat)
     failed = [entry for entry in planned if entry["action"] in ("new", "extends") and not entry.get("written")]
     if args.umbrella:
-        children = [entry["number"] for entry in planned if entry.get("written")]
+        # Already captured ones too: a rerun attaches what the failed run could not
+        children = [entry.get("number") or entry["target"] for entry in planned
+                    if entry.get("written") or entry["action"] == "already_captured"]
         try:
             payload["umbrella"] = refresh_umbrella(api, args.owner, args.repo, args.umbrella, children, pat, False)
-        except GitHubAPIError as error:
-            payload["umbrella"] = {"ok": False, "code": f"github_api_{error.status_code}", "error": str(error)}
+        except LOOKUP_ERRORS as error:
+            payload["umbrella"] = {"ok": False, "code": _error_code(error), "error": str(error)}
     umbrella_failed = bool(payload["umbrella"]) and not payload["umbrella"].get("ok")
     return emit({**payload, "ok": not failed and not umbrella_failed,
                  "code": "captured" if not failed and not umbrella_failed else "captured_partial",

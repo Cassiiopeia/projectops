@@ -28,8 +28,8 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py capture {owner} {repo} "
    setting show the plan and go on). Change the file when they disagree: `extends: N` links an ask they know is a duplicate,
    `new: yes` files one the check took for a duplicate.
 4. Run the same command with `--apply`. Each written entry gets `number` and `url` (new) or `comment_url` (extended).
-   A rerun skips what is already captured (a hidden marker per request in the issue body or comment), so after a partial
-   failure just run it again.
+   A rerun skips what is already captured (a hidden marker per request: in the body of an open or recently closed issue,
+   or in a comment of the issue it extends), so after a partial failure, a network error included, just run it again.
 
 **Duplicate check**: every request is compared with the open issues, the 50 most recently closed ones and a title search
 for its own words. The score is the share of the shorter title's words found in the other (emoji and `[tags]` ignored).
@@ -94,5 +94,5 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py umbrella {owner} {repo} 
   them), blocker (the newest open `Decision needed:` or a `Blocker:` line; a later `Decision made:` clears it).
 - Every call rebuilds the table; when nothing changed it writes nothing (`code: unchanged`). `--dry-run` shows `table` and
   `previous_table` and writes nothing. `--refresh` only makes the command read clearly.
-- `failed_steps` names children that could not be attached (for example a child that already has another parent); fix that
+- `failed_steps` names children that could not be attached (for example a number that does not exist, or a child that already has another parent); fix that
   on GitHub or leave it out, then run again.

@@ -229,12 +229,13 @@ def get_issue_comments(owner: str, repo: str, issue_number: int, pat: str) -> li
 
 def list_issues(
     owner: str, repo: str, pat: str, state: str = "open",
-    labels: str = "", limit: int = 50,
+    labels: str = "", limit: int = 50, with_body: bool = False,
 ) -> list[dict]:
     """List issues (pull requests are excluded).
 
     labels: comma-separated, an issue must carry all of them.
     limit: maximum number of issues, 0 means all (follows pagination).
+    with_body: also return each body (left out by default to keep listings small).
     """
     per_page = 100 if limit == 0 or limit > 50 else max(limit, 1)
     query = f"state={state}&per_page={per_page}"
@@ -250,6 +251,7 @@ def list_issues(
             found.append({
                 "number": i["number"], "title": i["title"], "url": i["html_url"], "state": i["state"],
                 "labels": [lb["name"] for lb in i.get("labels", [])],
+                **({"body": i.get("body") or ""} if with_body else {}),
             })
         if len(items) < per_page or (limit and len(found) >= limit):
             break

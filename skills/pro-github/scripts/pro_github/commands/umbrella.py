@@ -72,9 +72,26 @@ def _read_sub_issues(api, owner: str, repo: str, parent: int, pat: str) -> list[
         raise
 
 
+def _failed_attach(number: int, error: GitHubAPIError) -> dict:
+    return {"step": "attach", "child": number, "ok": False, "code": f"github_api_{error.status_code}", "detail": str(error)}
+
+
+def _list_in_task_list(api, owner: str, repo: str, add: list[int], known: list[int], pat: str) -> list[dict]:
+    """Where there are no sub-issues: a new child is listed only when its issue can be read > one step each"""
+    steps = []
+    for number in add:
+        try:
+            if number not in known:
+                api.get_issue(owner, repo, number, pat)
+            steps.append({"step": "attach", "child": number, "ok": True, "detail": "listed in the task list (no sub-issues here)"})
+        except GitHubAPIError as error:
+            steps.append(_failed_attach(number, error))
+    return steps
+
+
 def _attach(api, owner: str, repo: str, parent: int, add: list[int], known: list[int], pat: str,
-            is_dry_run: bool) -> tuple[list[dict], bool]:
-    """Attach new children as sub-issues > (steps, sub-issues still usable)"""
+            is_dry_run: bool) -> list[dict]:
+    """Attach new children as sub-issues > one step each"""
     steps = []
     for number in add:
         if number in known:
@@ -87,11 +104,9 @@ def _attach(api, owner: str, repo: str, parent: int, add: list[int], known: list
             api.add_sub_issue(owner, repo, parent, number, pat)
             steps.append({"step": "attach", "child": number, "ok": True, "detail": "attached as a sub-issue"})
         except GitHubAPIError as error:
-            if error.status_code in SUB_ISSUES_UNAVAILABLE_STATUSES:
-                return steps, False
-            steps.append({"step": "attach", "child": number, "ok": False, "code": f"github_api_{error.status_code}",
-                          "detail": str(error)})
-    return steps, True
+            # The sub-issues list answered, so a 404 here is the child (missing, or out of reach), not the feature
+            steps.append(_failed_attach(number, error))
+    return steps
 
 
 def refresh_umbrella(api, owner: str, repo: str, parent: int, add: list[int], pat: str, is_dry_run: bool) -> dict:
@@ -102,18 +117,15 @@ def refresh_umbrella(api, owner: str, repo: str, parent: int, add: list[int], pa
     listed_children = _read_sub_issues(api, owner, repo, parent, pat)
     steps: list[dict] = []
     mode = MODE_SUB_ISSUES if listed_children is not None else MODE_TASK_LIST
-    if mode == MODE_SUB_ISSUES:
-        steps, is_usable = _attach(api, owner, repo, parent, add, [child["number"] for child in listed_children], pat, is_dry_run)
-        if not is_usable:
-            mode = MODE_TASK_LIST
     listed = {child["number"]: child for child in listed_children or []}
     if mode == MODE_SUB_ISSUES:
-        failed = {step["child"] for step in steps if not step["ok"]}
-        children = list(dict.fromkeys(list(listed) + [number for number in add if number not in failed]))
+        known = list(listed)
+        steps = _attach(api, owner, repo, parent, add, known, pat, is_dry_run)
     else:
-        children = list(dict.fromkeys(block_children(body) + add))
-        steps = [{"step": "attach", "child": number, "ok": True, "detail": "listed in the task list (no sub-issues here)"}
-                 for number in add]
+        known = block_children(body)
+        steps = _list_in_task_list(api, owner, repo, add, known, pat)
+    failed = {step["child"] for step in steps if not step["ok"]}
+    children = list(dict.fromkeys(known + [number for number in add if number not in failed]))
     rows = [_child_row(api, owner, repo, number, pat, listed) for number in children]
     block = render_block(rows, mode)
     span = find_block(body)
