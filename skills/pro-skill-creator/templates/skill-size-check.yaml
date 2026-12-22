@@ -1,0 +1,29 @@
+# Skill size gate: fails when a SKILL.md passes the hard limit (projectops skill-creator check)
+# Written by: projectops_cli.py skill-creator install-ci
+name: Skill size check
+
+on:
+  push:
+    paths: ["skills/**", "plugins/**", "skill-size.allow", ".github/workflows/skill-size-check.yaml"]
+  pull_request:
+    paths: ["skills/**", "plugins/**", "skill-size.allow", ".github/workflows/skill-size-check.yaml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  skill-size:
+    runs-on: ubuntu-latest
+    steps:
+      # Full history: growth and the allow list are compared with the latest tag
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Get the checker
+        run: git clone -q --depth 1 --branch __PROJECTOPS_TAG__ https://github.com/Cassiiopeia/projectops.git "$RUNNER_TEMP/projectops"
+      - name: Check skills
+        run: python "$RUNNER_TEMP/projectops/skills/pro-skill-creator/scripts/skill_cli.py" check --repo "$GITHUB_WORKSPACE"

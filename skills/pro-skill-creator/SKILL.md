@@ -31,6 +31,8 @@ Decision rules: if unclear, ask right away (one question per message, never agai
 
 `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py skill-creator measure [--skill <name> ...] [--path <skill folder>]` shows per skill: size against the target, shouted lines, forced self-checks, orphan references, long descriptions (one skill: with the hit lines). It is a meter, not a gate: judge each hit with `references/harness_guide.md`, fix it, or add the pattern with its reason to `scripts/harness_rules.json` `allowed`. Thresholds live in that file; `--rules FILE` overrides keys. Run it at the start of every REVIEW and IMPROVE, after CREATE Phase 3, and over all skills (no `--skill`) when asked to review everything.
 
+`skill-creator check [--repo <path>]` is the same meter as a gate for CI (hard limit, `skill-size.allow` growth, long description, broken link fail; target, growth since the last tag and deep references warn). `skill-creator install-ci --repo <path>` adds that workflow to another repo with skills.
+
 ## 0. Hard constraints
 
 These hold in every phase and mode; if one is broken, say so and fix it.

@@ -4,6 +4,7 @@
   "skill_md_hard_chars": 20000,
   "skill_md_max_lines": 500,
   "description_max_chars": 300,
+  "growth_warn_chars": 1000,
   "chars_per_token": 4,
   "shout_pattern": "\\b(MUST|NEVER|ALWAYS|CRITICAL|IMPORTANT|MANDATORY|DO NOT|ABSOLUTELY)\\b|⚠️|🔒|❗",
   "forced_pattern": "(?i)never skip|repeat until|double-check|re-read (the|what) you (just )?wrote|verify with a sub-?agent|mandatory (check|verification|review)",

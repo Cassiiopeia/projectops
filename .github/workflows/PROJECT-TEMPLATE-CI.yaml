@@ -65,6 +65,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
+        with:
+          # Tags are needed: skill check compares with the latest release
+          fetch-depth: 0
 
       - name: Set up Node.js
         # Match the engines floor (20.12)
@@ -92,6 +95,9 @@ jobs:
 
       - name: pytest (skill docs, Korean line budget, workflow permissions)
         run: python3 -m pytest scripts/tests/ .github/scripts/test/ -q
+
+      - name: Skill size check (#1603)
+        run: python3 skills/pro-skill-creator/scripts/skill_cli.py check --repo .
 
       - name: Wizard consistency check
         # Shared CSS/JS asset loading, shared util overrides, version.json <-> HTML sync, i18n dictionaries
