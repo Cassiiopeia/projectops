@@ -31,6 +31,8 @@ ON_LIMIT_SUCCESSOR = "successor"
 DISK_RECOVERED_FACTOR = 1.2
 DISK_LISTED = 5
 STARTS_PER_DAY = 4
+# A worker is waited for instead of replaced when its limit resets within this
+WAIT_INSTEAD_SECONDS = 3 * 60 * 60
 NOTIFY_TIMEOUT_SECONDS = 10
 
 
@@ -309,6 +311,9 @@ def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, roo
     when = "an unknown time" if reset is None else time.strftime("%m-%d %H:%M", time.localtime(reset))
     who_text = "the lead" if who == LEAD_ROLE_NAME else f"the worker of {who}"
     started_text = ""
+    # A worker whose account frees up soon is woken as it is, which keeps its model, context and settings
+    if on_limit == ON_LIMIT_SUCCESSOR and task is not None and reset is not None and reset - time.time() <= WAIT_INSTEAD_SECONDS:
+        on_limit = ON_LIMIT_WAIT
     if on_limit == ON_LIMIT_SUCCESSOR:
         started_text, on_limit = _start_successor(run, root, effective, agent, who, task)
     if task is not None:

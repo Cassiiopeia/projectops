@@ -7,11 +7,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from . import handoff, ledger, limit_signals, roster, runtimes, start_records, store, succession_policy as policy, usage
+from . import handoff, ledger, limit_signals, machine, roster, run_rules, runtimes, start_records, store, succession_policy as policy, usage
 from .brief import cli_command
 from .dispatch_commands import BRIEF_FILE_NAME_TEMPLATE
 from .handover_message import successor_message
 from .projectops_paths import temp_dir
+from .runtimes.base import SESSION_ENV_ROLE, SESSION_ENV_RUN, SESSION_ENV_TASK
 from .shell_words import quoted
 
 PROMPT_FILE_NAME = "successor_{who}.md"
@@ -53,11 +54,24 @@ def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Op
     if chosen is None:
         return None, None, "no allowed account has room"
     alias, provider, model, candidate = chosen
+    minimum_disk = effective.get("machine.min_free_disk_gb")
+    free_disk = machine.free_disk_gb(run)
+    if isinstance(minimum_disk, (int, float)) and free_disk is not None and free_disk < minimum_disk:
+        return None, None, f"only {free_disk:.1f} GB of disk is free"
+    # A worker goes on with its own model, never the lead's
+    if task is not None:
+        model, problem = _worker_model(effective, task, provider)
+        if model is None:
+            return None, None, problem
     agent_name = runtime.agent_name_for(_without_bad_agents(candidate), alias)
     if agent_name is None or not runtime.can_run(provider):
         return None, None, f"{runtime.name} cannot run {alias}"
     settings = dict(effective.get(f"runtimes.{runtime.name}") or {})
     settings["permissions"] = effective.get("workers.permissions")
+    if task is not None:
+        settings["thinking"] = task.get("worker_effort") or effective.get("workers.effort")
+        settings["labels"] = {SESSION_ENV_RUN: run.name, SESSION_ENV_ROLE: task.get("owner_role") or "worker",
+                              SESSION_ENV_TASK: task["id"]}
     folder = str((task and agent.worktree) or root or Path.cwd())
     path = run / PROMPT_FILE_NAME.format(who=who)
     store.write_text(path, _lead_text(run, alias, model, root, effective, agent, is_lead_stopped) if task is None else _worker_text(run, task, agent, alias))
@@ -74,6 +88,18 @@ def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Op
         return None, None, problem
     start_records.add(run, agent_id, agent_name, alias)
     return agent_id, alias, None
+
+
+def _worker_model(effective, task: dict, provider: str) -> tuple:
+    """(model name, None) of the dispatched worker, held to workers.max_model; (None, why not) when unknown"""
+    cap = effective.get("workers.max_model")
+    recorded = task.get("worker_model") or (f"{provider}:{cap}" if cap else None)
+    if not recorded:
+        return None, "the worker's model is not recorded and workers.max_model is not set"
+    recorded_provider, _, name = recorded.rpartition(":")
+    if recorded_provider and recorded_provider != provider:
+        return None, f"the worker ran {recorded}, which {provider} cannot run"
+    return (cap if run_rules.model_limit(effective, name) else name), None
 
 
 def _without_bad_agents(candidate) -> dict:

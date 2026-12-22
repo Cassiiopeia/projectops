@@ -224,6 +224,9 @@ class PaseoRuntime:
         mode = settings.get("mode") or _bypass_mode(settings, agent_name.split("-")[0])
         flags = ["run", "--no-wait", "--json", "--title", title[:TITLE_MAX_CHARACTERS], "--provider", f"{agent_name}/{model}",
                  "--workspace", workspace, *(["--mode", mode] if mode else [])]
+        flags += ["--thinking", settings["thinking"]] if settings.get("thinking") else []
+        for name, value in (settings.get("labels") or {}).items():
+            flags += ["--label", f"{name}={value}"]
         # The new session must see the same runs
         home = os.environ.get(HOME_OVERRIDE_ENV)
         flags += ["--env", f"{HOME_OVERRIDE_ENV}={home}"] if home else []
