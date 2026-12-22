@@ -54,19 +54,21 @@ def _flow_of(context: RunContext, args) -> Union[dict, Refusal, None]:
         return None
     if args.on or args.machine:
         return Refusal("flow_here_only", {"flow": name}) if args.flow else None
-    issue = issue_proof.reference_of(args.issue, group_commands.repo_folder(context)) if args.issue else None
-    if isinstance(issue, Refusal):
-        return issue
+    issues = issue_proof.references_of(args.issue, group_commands.repo_folder(context))
+    if isinstance(issues, Refusal):
+        return issues
+    # Flow commands name the first issue; every issue is checked on the last step
+    issue = issues[0] if issues else None
     steps = flows.plan(context.effective, name, issue)
     if isinstance(steps, Refusal):
         return steps
     # The proof belongs to the last step: the first task is verified on its own work
     args.issue = None
-    return {"name": name, "steps": steps, "issue": issue}
+    return {"name": name, "steps": steps, "issue": issue, "more_issues": issues[1:] or None}
 
 
 def _flow_answer(context: RunContext, first: ledger.Task, flow: dict) -> dict:
-    added = flows.add(context.run, first, flow["steps"], flow["issue"], context.effective.get("kinds", {}))
+    added = flows.add(context.run, first, flow["steps"], flow["issue"], context.effective.get("kinds", {}), flow["more_issues"])
     if isinstance(added, Refusal):
         return refusal_answer(context, added)
     answer = _task_answer(context, first, "ledger.added", "orchestra_cli.py dispatch {task_id}; verify it and the "
@@ -243,7 +245,7 @@ def cmd_verify(args) -> dict:
         task = ledger.get_task(context.run, args.task_id)
         issue_warnings: list[str] = []
         if not isinstance(task, Refusal) and task.get("issue") and task["status"] == ledger.STATUS_REPORTED:
-            refusal, issue_warnings = issue_proof.check_issue(args.task_id, task["issue"])
+            refusal, issue_warnings = issue_proof.check_issues(args.task_id, [task["issue"], *(task.get("more_issues") or [])])
             if refusal:
                 return refusal_answer(context, refusal)
         proof, warnings = None, []

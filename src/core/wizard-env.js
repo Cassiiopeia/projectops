@@ -25,8 +25,9 @@ export function setEnvLine(line, key, value) {
   const body = cr ? line.slice(0, -1) : line;
   // Value substitution: KEY: "old" → KEY: "value"
   let out = body.replace(
-    new RegExp(`^(\\s*${key}:\\s*")[^"]*(")`),
-    (_m, p1, p2) => `${p1}${value}${p2}`,
+    new RegExp(`^(\\s*${key}:\\s*")(?:\\\\.|[^"\\\\])*(")`),
+    // A quote or backslash in the value would break the double-quoted YAML scalar
+    (_m, p1, p2) => `${p1}${String(value).replace(/[\\"]/g, "\\$&")}${p2}`,
   );
   // Drop the trailing # @wizard ... comment on that line (including the leading space)
   out = out.replace(/(\S)[^\S\r\n]*#[^\S\r\n]*@wizard[^\S\r\n].*$/, "$1");
@@ -40,8 +41,8 @@ export function setEnvLine(line, key, value) {
 export function extractEnvValues(installedContent) {
   const values = new Map();
   for (const raw of String(installedContent || "").split(/\r?\n/)) {
-    const m = raw.match(/^\s*([A-Z_]+):\s*"([^"]*)"/);
-    if (m && m[2] !== "") values.set(m[1], m[2]);
+    const m = raw.match(/^\s*([A-Z_]+):\s*"((?:\\.|[^"\\])*)"/);
+    if (m && m[2] !== "") values.set(m[1], m[2].replace(/\\([\\"])/g, "$1"));
   }
   return values;
 }

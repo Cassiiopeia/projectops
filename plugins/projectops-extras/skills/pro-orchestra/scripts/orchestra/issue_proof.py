@@ -36,6 +36,38 @@ def reference_of(value: str, root: Path) -> Union[str, Refusal]:
     return f"{origin.group(1)}/{origin.group(2)}#{number.group(1)}"
 
 
+def references_of(values: Optional[list], root: Path) -> Union[list, Refusal]:
+    """Every --issue > owner/repo#number list without repeats (empty when none was given)"""
+    references: list = []
+    for value in values or []:
+        reference = reference_of(value, root)
+        if isinstance(reference, Refusal):
+            return reference
+        references.append(reference)
+    return list(dict.fromkeys(references))
+
+
+def check_issues(task_id: str, references: list) -> tuple[Optional[Refusal], list[str]]:
+    """Every issue must hold its proof: the refusal names each failing issue with its missing lines"""
+    if len(references) == 1:
+        return check_issue(task_id, references[0])
+    failed: list = []
+    missing: list = []
+    warnings: list[str] = []
+    for reference in references:
+        refusal, found = check_issue(task_id, reference)
+        warnings += found
+        if refusal is None:
+            continue
+        if refusal.code != "proof_missing":
+            return refusal, warnings
+        failed.append(reference)
+        missing += [f"{reference}: {line}" for line in refusal.details["missing"]]
+    if not failed:
+        return None, warnings
+    return Refusal("proof_missing", {"task_id": task_id, "issue": ", ".join(failed), "missing": missing}), warnings
+
+
 def check_issue(task_id: str, reference: str) -> tuple[Optional[Refusal], list[str]]:
     """(refusal, warnings): refusal is None when the issue holds its proof, and fails closed when the check cannot run.
     A UI issue with no picture, GIF or recording is a warning only (its text comes from the answer's visual block)

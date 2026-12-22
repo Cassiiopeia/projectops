@@ -19,6 +19,10 @@ OUTCOME_WAIT_SECONDS = 10
 DESCRIBE_STATE_JS = """(e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
   return { tag: e.tagName.toLowerCase(), role: e.getAttribute('role'), type: e.getAttribute('type'),
     text: (e.type === 'password' ? '' : (e.innerText || e.value || '')).replace(/\\s+/g, ' ').trim().slice(0, 120),
+    icons: [e, ...[...e.querySelectorAll('*')].slice(0, 20)]
+      .filter(n => /material-icons|material-symbols|(^|\\s)(icon|icons)(\\s|$)/i.test(typeof n.className === 'string' ? n.className : '')
+        || /material (icons|symbols)/i.test(getComputedStyle(n).fontFamily || ''))
+      .map(n => (n.innerText || '').trim()).filter(t => /^[a-z0-9_]+$/.test(t)),
     aria: e.getAttribute('aria-label') || e.getAttribute('title'), href: e.getAttribute('href'),
     name: e.getAttribute('name'), aria_label: e.getAttribute('aria-label'), placeholder: e.getAttribute('placeholder'),
     visible: r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none',
@@ -63,11 +67,12 @@ def record_ref_fingerprints(state: dict, items: list[dict]) -> None:
 VALUE_TAGS = frozenset({"input", "textarea", "select"})
 
 
-def _is_same_text(expected: str, actual: str) -> bool:
+def _is_same_text(expected: str, actual: str, icons: list | None = None) -> bool:
     """find drops icon-font words and writes icon-only buttons as 'icon:name', so one side only has to contain the other's words."""
     expected_words = set(expected.replace("icon:", "").split())
     actual_words = set(actual.replace("icon:", "").split())
-    return expected_words <= actual_words or actual_words <= expected_words
+    # The element may show more words than find listed only when they are its icon-font words
+    return actual_words - set(icons or ()) <= expected_words or (not actual_words and not expected_words)
 
 
 def ref_fingerprint_mismatch(state: dict, args, info: dict) -> dict | None:
@@ -79,7 +84,7 @@ def ref_fingerprint_mismatch(state: dict, args, info: dict) -> dict | None:
         return None
     tag_differs = bool(expected.get("tag") and info.get("tag") and expected["tag"] != info["tag"])
     text_differs = bool(info.get("tag") not in VALUE_TAGS and expected.get("text") and info.get("text")
-                        and not _is_same_text(expected["text"], info["text"]))
+                        and not _is_same_text(expected["text"], info["text"], info.get("icons")))
     if tag_differs or text_differs:
         return {"ok": False, "code": "ref_stale", "action": "web", "url": None,
                 "error": f"ref {args.ref} now points at '{target_label(info)}', not the '{expected.get('text') or expected.get('tag')}' it was picked as",

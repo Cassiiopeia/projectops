@@ -1,7 +1,34 @@
 # Changelog
 
-**Current version:** 4.168.1  
-**Last updated:** 2026-12-22T09:27:58Z  
+**Current version:** 4.170.0  
+**Last updated:** 2026-12-22T09:49:43Z  
+
+---
+
+## [4.170.0] - 2026-12-22
+
+**PR:** #1775  
+
+**New features**
+- An orchestra task can name several issues; `verify` checks the proof of each
+
+**Bug fixes**
+- Umbrella body is left alone when a child cannot be read, and `defer-line` reruns reuse the filed follow-up
+- Stale web refs, near-full rollouts, Play Store release mode, quoted wizard values and unquoted deploy values are handled
+
+---
+
+## [4.169.0] - 2026-12-22
+
+**PR:** #1770  
+
+**New features**
+- `orchestra setup --answer workers.max_model=...` sets or lifts the worker model cap
+
+**Bug fixes**
+- A CLI call made during a plugin update no longer runs from a half-written `*.tmp~` folder
+- `create-branch-name` refuses an empty title instead of returning a placeholder branch
+- The orchestra lead can send a new order after a worker's report
 
 ---
 

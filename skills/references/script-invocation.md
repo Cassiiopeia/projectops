@@ -49,7 +49,7 @@ PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) ||
 [ -z "$PYTHON" ] && { echo "Python not found"; exit 1; }
 SKILL=<skill>; ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 [ -d "$ROOT/skills/$SKILL/scripts" ] || for B in ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
-  H=$(find "$B" -maxdepth 8 -type d -path "*/projectops/*skills/$SKILL/scripts" 2>/dev/null | sort -V | tail -1)
+  H=$(find "$B" -maxdepth 8 -type d -path "*/projectops/*skills/$SKILL/scripts" 2>/dev/null | grep -v "\.tmp~" | sort -V | tail -1)
   [ -n "$H" ] && { ROOT="${H%/skills/$SKILL/scripts}"; break; }
 done
 # Home-copied installs from npx projectops: GitHub Copilot and Cursor (#200)
@@ -72,7 +72,7 @@ PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) ||
 SKILL=<skill>; ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 SCRIPTS="$ROOT/plugins/projectops-extras/skills/$SKILL/scripts"
 [ -d "$SCRIPTS" ] || for B in ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
-  H=$(find "$B" -maxdepth 8 -type d -path "*/projectops-extras/*skills/$SKILL/scripts" 2>/dev/null | sort -V | tail -1)
+  H=$(find "$B" -maxdepth 8 -type d -path "*/projectops-extras/*skills/$SKILL/scripts" 2>/dev/null | grep -v "\.tmp~" | sort -V | tail -1)
   [ -n "$H" ] && { SCRIPTS="$H"; break; }
 done
 [ -d "$SCRIPTS" ] || { echo "$SKILL scripts not found. Check the projectops-extras installation."; exit 1; }

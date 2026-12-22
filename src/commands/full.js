@@ -69,38 +69,41 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
   step("copy-scripts", () => copyScripts(tempDir, targetRoot));
   // Templates and the label list the user changed are put back after the last step that rewrites them
   const userTemplates = guardUserTemplates(tempDir, targetRoot, { templateVersion, now });
-  step("copy-config", () => copyConfigFolder(tempDir, targetRoot));
+  let keptTemplates = [];
+  try {
+    step("copy-config", () => copyConfigFolder(tempDir, targetRoot));
 
-  // 6. util (per type)
-  for (const t of types) step("copy-util", () => copyUtilModules(tempDir, t, { force }, targetRoot), { type: t });
+    // 6. util (per type)
+    for (const t of types) step("copy-util", () => copyUtilModules(tempDir, t, { force }, targetRoot), { type: t });
 
-  // 7. issue / discussion templates
-  step("copy-templates", () => {
-    copyIssueTemplates(tempDir, targetRoot);
-    // Discussion templates are overlay targets too — must be copied before the overlay so the Korean version covers them
-    copyDiscussionTemplates(tempDir, targetRoot);
-    // Template language — the source is English, so Korean repos are covered by the overlay right after copying.
-    // Must come before the label style conversion (apply-label-style).
-    const { changed: overlaid, failed: overlayFailed } = applyRepoLanguage(tempDir, targetRoot, language);
-    hooks.trace?.event("copy", "repo-language", language, { overlaid: overlaid.length, failed: overlayFailed.length });
-    for (const f of overlayFailed) hooks.trace?.event("copy", "overlay-failed", f.file, { reason: f.error });
-    // Remove the fixed assignee — done after the overlay, since the overlay puts it back.
-    hooks.trace?.event("copy", "strip-assignees", "", { files: stripIssueTemplateAssignees(targetRoot).length });
-    if (overlayFailed.length) console.error(t("language.overlayFailed", { n: overlayFailed.length, files: overlayFailed.map((f) => f.file).join(", ") }));
-  });
+    // 7. issue / discussion templates
+    step("copy-templates", () => {
+      copyIssueTemplates(tempDir, targetRoot);
+      // Discussion templates are overlay targets too — must be copied before the overlay so the Korean version covers them
+      copyDiscussionTemplates(tempDir, targetRoot);
+      // Template language — the source is English, so Korean repos are covered by the overlay right after copying.
+      // Must come before the label style conversion (apply-label-style).
+      const { changed: overlaid, failed: overlayFailed } = applyRepoLanguage(tempDir, targetRoot, language);
+      hooks.trace?.event("copy", "repo-language", language, { overlaid: overlaid.length, failed: overlayFailed.length });
+      for (const f of overlayFailed) hooks.trace?.event("copy", "overlay-failed", f.file, { reason: f.error });
+      // Remove the fixed assignee — done after the overlay, since the overlay puts it back.
+      hooks.trace?.event("copy", "strip-assignees", "", { files: stripIssueTemplateAssignees(targetRoot).length });
+      if (overlayFailed.length) console.error(t("language.overlayFailed", { n: overlayFailed.length, files: overlayFailed.map((f) => f.file).join(", ") }));
+    });
 
-  // 8. coderabbit / gitignore / setup guide
-  //    If CodeRabbit code review is not used, .coderabbit.yaml is not copied.
-  step("copy-coderabbit", () => copyCoderabbit(tempDir, { force, enabled: codeReviewCoderabbit }, targetRoot),
-    { enabled: codeReviewCoderabbit });
-  step("ensure-gitignore", () => ensureGitignore(targetRoot));
-  step("copy-setup-guide", () => copySetupGuide(tempDir, targetRoot, types));
-  step("install-agent-guide", () => installAgentGuide(targetRoot, templateVersion)); // Tells agents how to check options
+    // 8. coderabbit / gitignore / setup guide
+    //    If CodeRabbit code review is not used, .coderabbit.yaml is not copied.
+    step("copy-coderabbit", () => copyCoderabbit(tempDir, { force, enabled: codeReviewCoderabbit }, targetRoot),
+      { enabled: codeReviewCoderabbit });
+    step("ensure-gitignore", () => ensureGitignore(targetRoot));
+    step("copy-setup-guide", () => copySetupGuide(tempDir, targetRoot, types));
+    step("install-agent-guide", () => installAgentGuide(targetRoot, templateVersion)); // Tells agents how to check options
 
-  // Status label style — the template source is English, so Korean repos rename back after copying is done.
-  step("apply-label-style", () => applyLabelStyle(targetRoot, labelStyle), { labelStyle });
-
-  const keptTemplates = step("keep-user-templates", () => userTemplates.finish());
+    // Status label style — the template source is English, so Korean repos rename back after copying is done.
+    step("apply-label-style", () => applyLabelStyle(targetRoot, labelStyle), { labelStyle });
+  } finally {
+    keptTemplates = step("keep-user-templates", () => userTemplates.finish());
+  }
   for (const kept of keptTemplates) hooks.trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming });
 
   // 9. Post-install verification — rereads the final result written to disk.

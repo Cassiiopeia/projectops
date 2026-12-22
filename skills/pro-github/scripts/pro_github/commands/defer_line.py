@@ -88,8 +88,11 @@ def cmd_defer_line(args, api) -> int:
         })
 
     try:
-        created = api.create_issue(args.owner, args.repo, plan["title"], plan["body"], plan["labels"], pat,
-                                   assignees=plan["assignees"] or None)
+        # A rerun after a failed parent mark reuses the follow-up it already filed
+        created = next((found for found in api.search_issues(args.owner, args.repo, plan["title"], pat)
+                        if found["state"] == "open" and found["title"] == plan["title"]), None)
+        created = created or api.create_issue(args.owner, args.repo, plan["title"], plan["body"], plan["labels"], pat,
+                                              assignees=plan["assignees"] or None)
     except GitHubAPIError as error:
         return api_error(error)
     steps = [{"step": "create_follow_up", "ok": True, "number": created["number"], "url": created["url"]}]

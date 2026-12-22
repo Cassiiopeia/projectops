@@ -19,7 +19,7 @@ like any task. `dispatch <task>` runs a failed command step again.
 - The command must end only when the step is over (for a store build: wait for the build, exit non-zero if it failed).
   After 90 minutes the lead is told it is still running; it is not killed.
 - One run of a step at a time per run: two releases never overlap.
-- With `--issue`, only the last step needs the proof on the issue; `{issue}` in a command becomes its number.
+- With `--issue` (repeat it for several), only the last step needs the proof, on every issue; `{issue}` in a command becomes the first one's number.
 
 ## Settings
 

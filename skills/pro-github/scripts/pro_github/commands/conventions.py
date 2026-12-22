@@ -54,6 +54,10 @@ def cmd_create_branch_name(args, api) -> int:
         return emit({"ok": False, "code": "bad_args", "error": f"could not read a title and issue number: {args.values}",
                      "usage": "create-branch-name <title> <number> (or <owner> <repo> <title> <number>)"})
     issue_title, issue_number = parsed
+    # An empty title (a failed lookup upstream) must not turn into a placeholder branch
+    if not issue_title.strip():
+        return emit({"ok": False, "code": "bad_args", "error": "the issue title is empty",
+                     "next": "read the title again (get-issue: top-level 'title'), then rerun"})
     name = create_branch_name(issue_title, issue_number, args.date)
     return emit({"branch": name, "issue_number": issue_number, "summary": name})
 

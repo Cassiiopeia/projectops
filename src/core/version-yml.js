@@ -683,8 +683,9 @@ export function parseDeployBlock(content) {
     if (/^\S/.test(line) || /^ {2}template:/.test(line)) { inDeploy = false; continue; }
     const t = line.match(/^ {2}([A-Za-z0-9_-]+):\s*(#.*)?$/);
     if (t) { type = t[1]; if (!out.has(type)) out.set(type, new Map()); continue; }
-    const kv = line.match(/^ {4}([A-Za-z0-9_.-]+):\s*"([^"]*)"/);
-    if (kv && type) out.get(type).set(kv[1], kv[2]);
+    // Quoted, or a hand-edited unquoted value (trailing comment dropped)
+    const kv = line.match(/^ {4}([A-Za-z0-9_.-]+):\s*(?:"([^"]*)"|'([^']*)'|([^\s#"'][^#]*?))\s*(?:#.*)?$/);
+    if (kv && type) out.get(type).set(kv[1], kv[2] ?? kv[3] ?? kv[4]);
   }
   return out;
 }

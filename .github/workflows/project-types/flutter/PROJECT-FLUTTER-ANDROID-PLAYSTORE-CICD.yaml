@@ -223,10 +223,19 @@ jobs:
 
       # Preflight (#666) — check in advance that the Fastfile the deploy job copies exists in the repo
       - name: Preflight check of Fastfile.playstore
+        env:
+          INPUT_STORE_RELEASE_MODE: ${{ github.event.inputs.store_release_mode }}
         run: |
           if [ ! -f android/fastlane/Fastfile.playstore ]; then
             echo "::error title=Deploy preflight::android/fastlane/Fastfile.playstore is missing. Run .github/util/flutter/playstore-wizard to create it, then commit it."
             exit 1
+          fi
+          # The config file can pick the mode too (run input > file > repo variable): resolve it before the check below
+          if [ -f "$GITHUB_WORKSPACE/.github/scripts/store_deploy_config.py" ]; then
+            resolved="$(mktemp)"
+            (cd "$GITHUB_WORKSPACE" && GITHUB_ENV="$resolved" python3 .github/scripts/store_deploy_config.py resolve --platform android)
+            from_file="$(sed -n 's/^STORE_RELEASE_MODE=//p' "$resolved" | tail -1)"
+            STORE_RELEASE_MODE="${from_file:-$STORE_RELEASE_MODE}"
           fi
           # With manual, an old Fastfile that ignores the value releases as soon as review passes (irreversible) — stop instead of warning (#1125)
           if [ "$STORE_RELEASE_MODE" = "manual" ] && ! grep -q "STORE_RELEASE_MODE" android/fastlane/Fastfile.playstore; then

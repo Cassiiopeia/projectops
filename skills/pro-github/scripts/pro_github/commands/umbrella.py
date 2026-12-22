@@ -131,7 +131,12 @@ def refresh_umbrella(api, owner: str, repo: str, parent: int, add: list[int], pa
     span = find_block(body)
     new_body = replace_block(body, block)
     is_changed = new_body != body
-    if is_changed and not is_dry_run:
+    # A temporary read failure must not be written into the parent body
+    unreadable = [row["number"] for row in rows if row["state"] == "unknown"]
+    if unreadable and not is_dry_run:
+        steps.append({"step": "table", "ok": False, "code": "child_unreadable",
+                      "detail": f"could not read {unreadable}; parent body left as it was, run again"})
+    elif is_changed and not is_dry_run:
         api.update_issue(owner, repo, parent, pat, body=new_body)
         steps.append({"step": "table", "ok": True, "detail": "parent body updated (only the marked block)"})
     elif not is_changed:

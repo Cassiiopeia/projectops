@@ -389,7 +389,9 @@ const latest = (times) => times.filter(Number.isFinite).reduce((max, time) => Ma
 function linkedIssueNumbers(body, repository) {
   const self = `${repository.owner}/${repository.repo}`.toLowerCase();
   const numbers = new Set();
-  for (const match of (body || "").matchAll(CLOSING_REFERENCE)) {
+  // HTML comments, fenced blocks and inline code are examples, not links
+  const visible = (body || "").replace(/<!--[\s\S]*?(-->|$)|```[\s\S]*?(```|$)|`[^`\n]*`/g, " ");
+  for (const match of visible.matchAll(CLOSING_REFERENCE)) {
     const other = match[1] || match[2];
     if (!other || other.toLowerCase() === self) numbers.add(Number(match[3]));
   }
@@ -574,7 +576,7 @@ const labelEventTimes = (timeline, kind) => timeline
  */
 async function reviewClaimedPullRequest({ github, repository, pullRequest, options, writer, core, now }) {
   const author = pullRequest.user;
-  if (!isAssignableUser(author, repository.owner)) return null;
+  if (!isAssignableUser(author, repository.owner) || EXEMPT_ASSOCIATIONS.includes(pullRequest.author_association)) return null;
   const login = author.login;
   const claimed = (await linkedIssues({ github, repository, pullRequest })).filter((issue) => issue.state === "open"
     && hasClaimableLabel(issue) && !isPinned(issue, options) && (issue.assignees || []).some((user) => sameLogin(user.login, login)));

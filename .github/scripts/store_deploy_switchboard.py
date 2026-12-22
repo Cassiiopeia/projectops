@@ -503,6 +503,8 @@ def _rollout_value(raw_value: str) -> str:
         raise config.ConfigError(f"production_rollout {raw_value} is out of range: it must be above 0 and at most 1.0 "
                                  f"(100%){hint}")
     text = f"{fraction:.4f}".rstrip("0")
+    if fraction < 1 and text.startswith("1"):
+        raise config.ConfigError(f"production_rollout {raw_value} would round to a full rollout: use at most 99.99% or full")
     return text + "0" if text.endswith(".") else text
 
 

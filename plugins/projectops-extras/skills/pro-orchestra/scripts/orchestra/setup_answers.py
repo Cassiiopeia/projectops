@@ -16,6 +16,7 @@ ANSWER_RUNTIME = "runtimes.preferred"
 ANSWER_WORKER_MODE = "workers.mode"
 ANSWER_PERMISSIONS = "workers.permissions"
 ANSWER_WORKER_EFFORT = "workers.effort"
+ANSWER_WORKER_MAX_MODEL = "workers.max_model"
 ANSWER_SUCCESSION = "lead.succession"
 ANSWER_ALLOW = "lead.allow"
 ANSWER_ON_LIMIT = "lead.on_limit"
@@ -31,7 +32,8 @@ UNLIMITED_TIER_DELIMITER = "+"
 TIER_ANSWER_PREFIX = "tiers."
 # Runtime settings (runtimes.<name>.<key>) are answered too; each adapter checks its own values
 RUNTIME_SETTING_CHECKERS = runtimes.setting_answer_ids()
-KNOWN_ANSWER_IDS = (ANSWER_RUNTIME, ANSWER_WORKER_MODE, ANSWER_PERMISSIONS, ANSWER_WORKER_EFFORT, *RUNTIME_SETTING_CHECKERS,
+KNOWN_ANSWER_IDS = (ANSWER_RUNTIME, ANSWER_WORKER_MODE, ANSWER_PERMISSIONS, ANSWER_WORKER_EFFORT,
+                    ANSWER_WORKER_MAX_MODEL, *RUNTIME_SETTING_CHECKERS,
                     ANSWER_SUCCESSION, ANSWER_ALLOW, ANSWER_ON_LIMIT, ANSWER_APP_FLOW, ANSWER_UNLIMITED,
                     *(f"{TIER_ANSWER_PREFIX}{tier}" for tier in reversed(TIER_ORDER)))
 # provider:model, no spaces or commas (the model part may hold colons)
@@ -49,6 +51,7 @@ def tier_answer_id(tier: str) -> str:
 def parse(raw_answers) -> Union[dict, Refusal]:
     """["id=value", ...] > {id: checked value}; the first unknown id or bad value is refused (a later answer to an id wins)
     Checked values: a text, or a list of text for lead.allow; a runtime setting or workers.effort answered "unset" is None
+    workers.max_model answered "unset" is None too, and is written as null to lift an earlier cap
     """
     answers: dict = {}
     for raw in raw_answers or []:
@@ -69,7 +72,8 @@ def user_patch(answers: dict) -> dict:
     """The user layer (config.json orchestra) change the answers make, as nested keys; an unset runtime setting adds nothing"""
     patch: dict = {}
     for answer_id, value in answers.items():
-        if value is None:
+        # A cap has to be removable: null overrides the saved value, other unset settings are left alone
+        if value is None and answer_id != ANSWER_WORKER_MAX_MODEL:
             continue
         node = patch
         *parents, leaf = answer_id.split(".")
@@ -89,7 +93,7 @@ def _checked_value(answer_id: str, text: str) -> tuple:
         return (text, None) if text in WORKER_MODES else (None, f"use one of {', '.join(WORKER_MODES)}")
     if answer_id == ANSWER_PERMISSIONS:
         return (text, None) if text in PERMISSION_CHOICES else (None, f"use one of {', '.join(PERMISSION_CHOICES)}")
-    if answer_id == ANSWER_WORKER_EFFORT:
+    if answer_id in (ANSWER_WORKER_EFFORT, ANSWER_WORKER_MAX_MODEL):
         return checked_identifier(text)
     if answer_id in RUNTIME_SETTING_CHECKERS:
         return RUNTIME_SETTING_CHECKERS[answer_id](text)
