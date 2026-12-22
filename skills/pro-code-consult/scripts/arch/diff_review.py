@@ -34,6 +34,11 @@ STALE_COMMENT_LOOKBACK_LINES = 3
 # Reuse candidates: name-word overlap ratio (Jaccard) at least this, up to 3 candidates
 REUSE_SIMILARITY_THRESHOLD = 0.5
 REUSE_CANDIDATE_LIMIT = 3
+# Restating comment: a one-line comment whose words all but one appear in the next code line (at least this many shared)
+RESTATING_MIN_SHARED_WORDS = 2
+WORD_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9]*")
+RESTATING_SKIPPED_WORDS = {"a", "an", "the", "to", "of", "in", "on", "at", "by", "for", "from", "with", "and", "or", "if",
+                           "is", "are", "be", "it", "its", "this", "that", "as", "into", "then", "here", "now", "we"}
 
 
 def review_diff(root: Path, base: str, limit: int) -> dict:
@@ -61,7 +66,7 @@ def review_diff(root: Path, base: str, limit: int) -> dict:
         if not is_new_file:
             report["stale_comment_suspects"] += _stale_comments(relative, classified, added_lines, changed_code, language, lines)
             report["rewritten_existing_comments"] += _rewritten_comments(relative, classified, added_lines, removed_texts, changed_code)
-        report["added_comment_problems"] += _added_comment_problems(relative, classified, added_lines)
+        report["added_comment_problems"] += _added_comment_problems(relative, classified, added_lines, lines)
 
         # New definitions > reuse candidates (index built once, on first need)
         removed_names = {_definition_name(t, language) for t in removed_texts} - {None}
@@ -158,8 +163,9 @@ def _enclosing_definition(lines, number, language) -> int | None:
     return None
 
 
-def _added_comment_problems(relative, classified, added_lines):
+def _added_comment_problems(relative, classified, added_lines, lines):
     problems = []
+    code_numbers = [number for number, kind, _ in classified if kind == "code"]
     for start, length, content in comment_blocks(classified):
         added = [n for n in range(start, start + length) if n in added_lines]
         if not added:
@@ -167,9 +173,31 @@ def _added_comment_problems(relative, classified, added_lines):
         kinds = sorted({k for text in content for k in code_smells.comment_phrase_findings(text)})
         if length >= code_smells.LONG_COMMENT_BLOCK_LINES:
             kinds.append("long_block")
+        next_code = next((lines[number - 1] for number in code_numbers if number >= start + length), None)
+        if length == 1 and next_code is not None and _restates(content[0], next_code):
+            kinds.append("restates_next_line")
         if kinds:
             problems.append({"path": relative, "line": start, "length": length, "kinds": kinds, "comment": " / ".join(content)[:200]})
     return problems
+
+
+def _restates(comment: str, code: str) -> bool:
+    """The comment only says what the line below says: all but one of its words are in that line (docstrings skipped)"""
+    if comment.startswith(('"""', "'''")):
+        return False
+    words = _content_words(comment)
+    shared = words & _content_words(code)
+    return len(shared) >= RESTATING_MIN_SHARED_WORDS and len(shared) >= len(words) - 1
+
+
+def _content_words(text: str) -> set:
+    words = set()
+    for token in WORD_PATTERN.findall(text):
+        for word in split_identifier_words(token):
+            word = word[:-1] if len(word) > 3 and word.endswith("s") else word
+            if word not in RESTATING_SKIPPED_WORDS:
+                words.add(word)
+    return words
 
 
 def _rewritten_comments(relative, classified, added_lines, removed_texts, changed_code):
