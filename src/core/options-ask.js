@@ -11,6 +11,7 @@ import { listYamlFiles } from "./fsutil.js";
 import { PATHS } from "./paths.js";
 import { t as msg } from "../i18n/index.js";
 import { parseTemplateOptions, inferIntent } from "./version-yml.js";
+import { hasServerDeployWorkflows } from "./start-defaults.js";
 import { branchStatus, createBranch, pushBranch } from "./git-branch.js";
 import { DEPLOY_TARGETS, PUBLISH_TARGETS, CHANGELOG_PROVIDERS, DEFAULT_CODE_REVIEW_CODERABBIT } from "./constants.js";
 import { PROJECT_TYPES } from "./project-types.js";
@@ -327,16 +328,21 @@ export async function askAllOptionalWorkflows({
         say(msg("options.deploy.intro"));
         say(msg("options.deploy.hint"));
         // Filter choices to applicable targets — 'none' is always shown.
+        // Not every type that may pick Docker + SSH has a workflow for it: say so on the choice
+        const noWorkflow = hasServerDeployWorkflows(tempDir, types) ? "" : msg("options.deploy.noWorkflow", { types: types.join(", ") });
         const deployLabels = [
-          { value: "docker-ssh", label: msg("options.deploy.dockerSsh") },
+          { value: "docker-ssh", label: `${msg("options.deploy.dockerSsh")}${noWorkflow}` },
           { value: "vercel", label: "Vercel" },
+        ];
+        const choices = [
+          ...deployLabels.filter((o) => applicable.deploy.includes(o.value)),
+          { value: "none", label: msg("options.deploy.none") },
         ];
         const ans = await io.select({
           message: msg("options.deploy.prompt"),
-          options: [
-            ...deployLabels.filter((o) => applicable.deploy.includes(o.value)),
-            { value: "none", label: msg("options.deploy.none") },
-          ],
+          options: choices,
+          // Start on the current value (a re-ask from the card or the edit menu)
+          initialIndex: Math.max(0, choices.findIndex((o) => o.value === deploy)),
         });
         deploy = (!isCancel(ans) && (ans === "none" || applicable.deploy.includes(ans))) ? ans : (deploy ?? deployDefault);
         say(msg("options.deploy.chosen", { value: deploy }));

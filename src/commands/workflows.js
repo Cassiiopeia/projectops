@@ -46,7 +46,7 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   for (const kept of keptTemplates) hooks.trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming });
   recordExcludedWorkflows(targetRoot, context);
   for (const t of types) copyUtilModules(tempDir, t, { force }, targetRoot);
-  copySetupGuide(tempDir, targetRoot, types);
+  copySetupGuide(tempDir, targetRoot, types, context.language);
   installAgentGuide(targetRoot, context.templateVersion);
 
   // Post-install verification — all the more needed in a mode that installs only workflows.

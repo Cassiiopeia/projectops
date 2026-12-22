@@ -48,7 +48,7 @@ export function runVersion(context, tempDir, targetRoot = ".") {
   applyLabelStyle(targetRoot, labelStyle);
   const keptTemplates = userTemplates.finish();
   ensureGitignore(targetRoot);
-  copySetupGuide(tempDir, targetRoot, types);
+  copySetupGuide(tempDir, targetRoot, types, context.language);
   installAgentGuide(targetRoot, templateVersion);
   return { keptTemplates };
 }

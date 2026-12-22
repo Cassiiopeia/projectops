@@ -161,8 +161,12 @@ export function copyDiscussionTemplates(tempDir, targetRoot = ".") {
 
 // Overwrite PROJECTOPS-SETUP-GUIDE.md at the root, keeping only the type-tagged lines of the repo's types. Skip if missing.
 export const SETUP_GUIDE_NAME = "PROJECTOPS-SETUP-GUIDE.md";
-export function copySetupGuide(tempDir, targetRoot = ".", typeIds = []) {
-  const src = join(tempDir, SETUP_GUIDE_NAME);
+// The guide follows the repo language: English at the root, translations beside the language overlays
+const TRANSLATED_GUIDES = { ko: join(".github", "i18n", "PROJECTOPS-SETUP-GUIDE.ko.md") };
+
+export function copySetupGuide(tempDir, targetRoot = ".", typeIds = [], language = "en") {
+  const translated = TRANSLATED_GUIDES[language] ? join(tempDir, TRANSLATED_GUIDES[language]) : "";
+  const src = translated && exists(translated) ? translated : join(tempDir, SETUP_GUIDE_NAME);
   if (!exists(src)) return false;
   writeText(join(targetRoot, SETUP_GUIDE_NAME), filterSetupGuideByTypes(readFileSync(src, "utf8"), typeIds));
   return true;

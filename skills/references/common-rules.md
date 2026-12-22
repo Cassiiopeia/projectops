@@ -119,3 +119,5 @@ Artifacts under `docs/projectops/` are committed publicly to Git. Never put real
 server IPs, internal domains, SSH details, personal data, `.env` or DB connection details in artifacts or comments.
 Use named placeholders (`{PAT}`, `{API_KEY}`, `{SERVER_HOST}`, …), never `***`. **Right before saving** an artifact, review all of it,
 replace risky values, and tell the user if you replaced anything (`sensitive-info.md` has the table and checklist).
+Never print `config.json` or a legacy settings file in full (`cat`, `print`, a script dump): it holds tokens. Show settings
+with `prefs show`; in a script, print only the keys you need.
