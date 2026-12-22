@@ -60,6 +60,7 @@ npx projectops --intent library
 | `issues` | 이슈·PR 템플릿만 |
 | `skills` | Agent Skills만 |
 | `doctor` | 통합 상태와 저장소 설정 진단 (읽기 전용, 아무것도 바꾸지 않음) |
+| `options` | 모든 플래그와 `version.yml` 키를 허용 값·기본값과 함께 출력. AI 에이전트는 `--json` 을 붙입니다 (읽기 전용, 네트워크 없음) |
 
 ## 옵션
 
@@ -82,6 +83,7 @@ npx projectops --intent library
 | `--issue-assignment` / `--no-issue-assignment` | 기여자가 `good first issue` · `help wanted` 이슈에 `/assign` 댓글로 담당을 맡는 워크플로우 포함 / 제외. 7일간 연결된 PR이 없으면 담당이 풀린다 (신규 설치 기본 제외, 이미 설치돼 있으면 유지) |
 | `--ci-minutes-saver` / `--no-ci-minutes-saver` | 비공개 레포의 Actions 사용 시간 절약: CI는 PR에서만 돌고 문서만 바뀐 변경은 건너뜀. iOS 빌드·Secret 백업은 수동 실행에서만 (기본 꺼짐) |
 | `--language LANG` | 레포에 쓰이는 이슈/PR 템플릿·봇 문구 언어: `en` `ko`. 신규 설치 기본 `en`, 기존 설치는 저장값(없으면 `ko`) |
+| `--issue-comment-language LANG` | 이슈 도우미 댓글의 언어: `repo` `auto` `en` `ko`. `auto` 는 이슈 본문 언어, 기본 `repo` |
 | `--label-style STYLE` | 상태 라벨 표기: `en`(`status: todo`) `ko`(기존 `작업전`). 신규 설치 기본 `en` |
 | `--lang LANG` | **CLI 화면** 언어: `en` `ko`. 레포에 쓰이는 문구(`--language`)와 다르다. 기본은 시스템 언어, CI·`--force` 에서는 `en` |
 | `--remove-legacy` | 은퇴한 구세대 배포 워크플로우를 `.bak`으로 치움 (기본은 목록·삭제 명령만 안내) |

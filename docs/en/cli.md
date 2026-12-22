@@ -83,6 +83,7 @@ The `--mode` value decides what to install. Without it, the CLI runs interactive
 | `--issue-assignment` / `--no-issue-assignment` | Include or exclude the workflow that lets contributors claim `good first issue` and `help wanted` issues with a `/assign` comment; a claim with no linked PR is released after 7 days (excluded for new installs, kept if already installed) |
 | `--ci-minutes-saver` / `--no-ci-minutes-saver` | Save Actions minutes in private repos: CI runs on PRs only and skips docs-only changes; the iOS build and Secret backup run only on manual dispatch (default: off) |
 | `--language LANG` | Language of the issue/PR templates and bot messages written into your repo: `en` `ko`. New installs `en`; existing installs keep the stored value (`ko` if none) |
+| `--issue-comment-language LANG` | Language of the issue helper comment: `repo` `auto` `en` `ko`. `auto` follows the issue's own language; default `repo` |
 | `--label-style STYLE` | Status label names: `en` (`status: todo`) or `ko` (legacy `작업전`). New installs `en` |
 | `--lang LANG` | Language of the **CLI screen**: `en` `ko`. Not the same as the language written into the repo (`--language`). Defaults to the system language, `en` in CI and with `--force` |
 | `--remove-legacy` | Rename retired old-generation deployment workflows to `.bak` (default: only list them with delete commands) |
