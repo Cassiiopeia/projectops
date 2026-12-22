@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T04:09:58Z",
-    "currentVersion": "4.167.0",
+    "lastUpdated": "2026-12-22T04:12:22Z",
+    "currentVersion": "4.167.1",
     "projectType": "basic",
-    "totalReleases": 516,
+    "totalReleases": 517,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.167.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1731,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A hung device screenshot now answers `tool_timeout` with the tool name and memory pressure, instead of a generic capture failure.\n\n* **Documentation**\n  * The contributing guide is now available in Japanese and Simplified Chinese.\n  * The translation guide is now available in both English and Korean on the docs site.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A hung device screenshot now answers `tool_timeout` with the tool name and memory pressure, instead of a generic capture failure."
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "The contributing guide is now available in Japanese and Simplified Chinese.",
+            "The translation guide is now available in both English and Korean on the docs site."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.167.0",
       "project_type": "basic",

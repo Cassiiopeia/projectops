@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.167.0  
-**Last updated:** 2026-12-22T04:09:58Z  
+**Current version:** 4.167.1  
+**Last updated:** 2026-12-22T04:12:22Z  
+
+---
+
+## [4.167.1] - 2026-12-22
+
+**PR:** #1731  
+
+**Bug fixes**
+- A hung device screenshot now answers `tool_timeout` with the tool name and memory pressure, instead of a generic capture failure.
+
+**Documentation**
+- The contributing guide is now available in Japanese and Simplified Chinese.
+- The translation guide is now available in both English and Korean on the docs site.
 
 ---
 
