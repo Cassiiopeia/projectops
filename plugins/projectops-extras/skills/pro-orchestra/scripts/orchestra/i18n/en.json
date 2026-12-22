@@ -407,6 +407,7 @@
   "lock": {
     "taken": "{name} is yours until {until}.",
     "released": "{name} is free again.",
+    "leased_row": "{device}: no lock, but leased through pro-launch by session {session} (last used {used})",
     "was_free": "{name} was not held.",
     "row": "{name}: {run}, {agent}, until {until}",
     "stale_mark": "stale",

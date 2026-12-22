@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import time
 from pathlib import Path
 from typing import Optional
@@ -27,8 +28,14 @@ def cmd_wait(args) -> dict:
     """Blocks until the lock is this agent's: the wake-up of a harness background command, with no model call in between"""
     def execute(context: RunContext) -> dict:
         deadline = time.time() + args.timeout_min * 60
+        said = None
         while True:
             answer = _take(context, args, True)
+            reason = None if answer["ok"] else f"{answer['code']}: {answer.get('summary', '')}"
+            if reason and reason != said:
+                # One log line each time the reason changes (stderr: the answer on stdout stays one JSON)
+                print(f"[lock wait {args.name}] {reason}", file=sys.stderr, flush=True)
+                said = reason
             if answer["ok"] or answer["code"] not in WAITABLE_CODES or time.time() >= deadline:
                 return answer
             time.sleep(WAIT_POLL_SECONDS)
@@ -140,15 +147,44 @@ def cmd_release(args) -> dict:
         agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
         is_lead = seat.is_holder(context.run, {value for value in (agent_id, caller_identity.environment_session_id()) if value})
         name = device_lock_bridge.normalise_lock_name(args.name)
+        record = computer_locks.record_of(name)
         released = computer_locks.release(name, context.run_id, agent_id, is_lead)
         if isinstance(released, Refusal):
             return refusal_answer(context, released)
         waiting = released.get("waiting", [])
-        return {"ok": True, "code": "ok", "run_id": context.run_id, "name": name, "waiting": waiting,
-                "summary": context.texts.text("lock.released" if released else "lock.was_free", name=name),
-                "next": None}
+        summary = context.texts.text("lock.released" if released else "lock.was_free", name=name)
+        answer = {"ok": True, "code": "ok", "run_id": context.run_id, "name": name, "waiting": waiting, "summary": summary,
+                  "next": None}
+        if device_lock_bridge.is_device_lock_name(name):
+            answer.update(_give_back_device_lease(context, name, agent_id, record))
+        return answer
 
     return in_run(args, execute)
+
+
+def _give_back_device_lease(context: RunContext, name: str, agent_id: Optional[str], record: Optional[dict]) -> dict:
+    """The holder's own pro-launch lease on that device goes back with the lock, unless a command of its still runs"""
+    holder = (record or {}).get("agent_id") or agent_id
+    if not holder:
+        return {}
+    agent = roster.agent_by_id(context.run, holder)
+    ids = {holder, *((record or {}).get("session_ids") or []), *([agent.session_id] if agent and agent.session_id else [])}
+    if holder in caller_identity.environment_ids():
+        ids.update(caller_identity.environment_ids())
+    if lock_holders.has_running_build(holder):
+        return {"lease_note": "pro-launch lease kept: a command of the holder still runs"}
+    try:
+        with device_lock_bridge.exclusive(_bridge_lock_path()):
+            outcome = device_lock_bridge.drop_launch_leases(_launch_ledger_path(), name, ids)
+    except (device_lock_bridge.BridgeLockBusy, OSError) as error:
+        return {"lease_note": f"pro-launch lease not checked: {str(error)[:200]}"}
+    answer = {}
+    if outcome["released"]:
+        answer["released_leases"] = outcome["released"]
+    if outcome["kept"]:
+        answer["lease_note"] = (f"pro-launch lease on {', '.join(outcome['kept'])} kept: it changed device settings; "
+                                "release it with pro-launch app release")
+    return answer
 
 
 def cmd_list(args) -> dict:
@@ -157,7 +193,13 @@ def cmd_list(args) -> dict:
     lines = [texts.text("lock.row", name=row["name"], run=row["run_name"] or row["run_id"], agent=row["agent_id"],
                         until=row["lease_until"]) + (f" ({texts.text('lock.stale_mark')})" if row["is_stale"] else "")
              for row in rows]
-    return {"ok": True, "code": "ok", "locks": rows, "summary": "\n".join(lines) or texts.text("lock.none"), "next": None}
+    leased = [lease for lease in device_lock_bridge.live_launch_leases(_launch_ledger_path(), proc.pid_alive)
+              if not any(device_lock_bridge.lock_names_device(row["name"], key) for row in rows
+                         for key in (lease["device"], lease["instance"]))]
+    lines += [texts.text("lock.leased_row", device=lease["instance"], session=lease["session"], used=lease["last_used"])
+              for lease in leased]
+    return {"ok": True, "code": "ok", "locks": rows, "leased_without_lock": leased,
+            "summary": "\n".join(lines) or texts.text("lock.none"), "next": None}
 
 
 def register(commands_parser, common: argparse.ArgumentParser) -> None:
