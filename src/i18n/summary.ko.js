@@ -66,7 +66,7 @@ export default {
   "done.verify.ok": "설치 검증: 치환되지 않은 값 없음",
   "done.verify.bad": "설치 검증: 치환되지 않은 값 {count}건",
   "done.verify.explain1": "아래 위치에 템플릿 값이 그대로 남아 있습니다. 그대로 두면 배포 시점에 실패합니다.",
-  "done.verify.explain2": "(프로젝트 구조를 자동으로 찾지 못한 경우입니다. 직접 값을 채워주세요)",
+  "done.verify.explain2": "(도메인처럼 안전한 기본값이 없는 항목입니다. 파일에서 직접 채워주세요)",
   "done.verify.more": "… 외 {count}건",
   "done.secrets.title": "등록이 필요한 GitHub Secret ({count}개)",
   "done.secrets.more": "{list} 외 {count}개",

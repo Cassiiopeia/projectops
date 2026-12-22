@@ -66,7 +66,7 @@ export default {
   "done.verify.ok": "Install check: no unreplaced values",
   "done.verify.bad": "Install check: {count} unreplaced values",
   "done.verify.explain1": "Template values are still present at the places below. Left as they are, deployment will fail.",
-  "done.verify.explain2": "(The project structure could not be detected automatically, so please fill them in.)",
+  "done.verify.explain2": "(These have no safe default, such as your domain. Fill them in by hand in the file.)",
   "done.verify.more": "... and {count} more",
   "done.secrets.title": "GitHub Secrets to register ({count})",
   "done.secrets.more": "{list} and {count} more",
