@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.181.4  
-**Last updated:** 2026-12-22T17:02:49Z  
+**Current version:** 4.181.5  
+**Last updated:** 2026-12-22T18:23:54Z  
+
+---
+
+## [4.181.5] - 2026-12-22
+
+**PR:** #1883  
+
+**Bug fixes**
+- Orchestra: a session of a run can no longer `pkill` / `killall` build tools, simulators or browsers by name; it is told to kill its own pids.
+- `deploy-status` no longer shows an earlier PR's workflow run as this release's; it says when there is no run yet.
 
 ---
 

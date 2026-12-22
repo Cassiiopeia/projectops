@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T17:02:49Z",
-    "currentVersion": "4.181.4",
+    "lastUpdated": "2026-12-22T18:23:54Z",
+    "currentVersion": "4.181.5",
     "projectType": "basic",
-    "totalReleases": 555,
+    "totalReleases": 556,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.181.5",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1883,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Orchestra: a session of a run can no longer `pkill` / `killall` build tools, simulators or browsers by name; it is told to kill its own pids.\n  * `deploy-status` no longer shows an earlier PR's workflow run as this release's; it says when there is no run yet.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Orchestra: a session of a run can no longer `pkill` / `killall` build tools, simulators or browsers by name; it is told to kill its own pids.",
+            "`deploy-status` no longer shows an earlier PR's workflow run as this release's; it says when there is no run yet."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.181.4",
       "project_type": "basic",
