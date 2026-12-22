@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.171.0  
-**Last updated:** 2026-12-22T10:04:53Z  
+**Current version:** 4.171.1  
+**Last updated:** 2026-12-22T10:07:10Z  
+
+---
+
+## [4.171.1] - 2026-12-22
+
+**PR:** #1788  
+
+**Bug fixes**
+- The installer no longer asks for a GitHub username while detecting the project
+- The non-interactive message names the skills and doctor modes
 
 ---
 
