@@ -169,6 +169,26 @@ npx projectops --mode skills
 
 지원 타입: <!-- generated: project-types:types-list -->`flutter`, `spring`, `python`, `react`, `react-native`, `react-native-expo`, `node`, `basic`<!-- /generated --> (`react`는 Next.js 포함). `@projectops server build`, `@projectops build app` 같은 댓글 명령: [PR Preview](https://cassiiopeia.github.io/projectops/ko/pr-preview), [Flutter 빌드](https://cassiiopeia.github.io/projectops/ko/flutter-test-build-trigger), [이슈 자동화](https://cassiiopeia.github.io/projectops/ko/issue-automation).
 
+## 지우기
+
+저장소에서 (먼저 `git status` 확인. `.github/scripts`, `.github/config` 에 직접 만든 파일이 있으면 남기고 지우세요):
+
+```bash
+git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
+git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
+```
+
+README 의 `AUTO-VERSION-SECTION` 블록과, 필요 없으면 `.github/` 의 이슈·PR·Discussion 템플릿도 지우세요. 등록한 GitHub Secret 과 만든 브랜치는 직접 지우기 전까지 남습니다.
+
+컴퓨터에서 (`~/.projectops` 에는 설정과 GitHub 토큰이 들어 있습니다):
+
+```bash
+claude plugin uninstall projectops@projectops-marketplace
+claude plugin uninstall projectops-extras@projectops-marketplace   # 설치한 경우만
+claude plugin marketplace remove projectops-marketplace
+rm -rf ~/.projectops
+```
+
 ## 커뮤니티
 
 - **첫 기여라면** [`good first issue`](https://github.com/Cassiiopeia/projectops/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)를 골라 `/assign`만 한 줄로 댓글 달면 봇이 7일 동안 담당자로 지정합니다.

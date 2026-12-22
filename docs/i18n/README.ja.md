@@ -169,6 +169,26 @@ npx projectops --mode skills
 
 対応タイプ：<!-- generated: project-types:types-list -->`flutter`、`spring`、`python`、`react`、`react-native`、`react-native-expo`、`node`、`basic`<!-- /generated -->（`react` は Next.js を含む）。`@projectops server build`、`@projectops build app` などのコメントコマンド：[PR Preview](https://cassiiopeia.github.io/projectops/pr-preview)、[Flutter ビルド](https://cassiiopeia.github.io/projectops/flutter-test-build-trigger)、[Issue 自動化](https://cassiiopeia.github.io/projectops/issue-automation)。
 
+## 削除する
+
+リポジトリから（先に `git status` を確認。`.github/scripts` と `.github/config` に自分のファイルがあれば残してください）:
+
+```bash
+git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
+git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
+```
+
+README の `AUTO-VERSION-SECTION` ブロックと、不要なら `.github/` の Issue・PR・Discussion テンプレートも削除します。登録した GitHub Secret と作成したブランチは自分で削除するまで残ります。
+
+コンピューターから（`~/.projectops` には設定と GitHub トークンがあります）:
+
+```bash
+claude plugin uninstall projectops@projectops-marketplace
+claude plugin uninstall projectops-extras@projectops-marketplace   # インストールした場合のみ
+claude plugin marketplace remove projectops-marketplace
+rm -rf ~/.projectops
+```
+
 ## コミュニティ
 
 - **初めての貢献なら** [`good first issue`](https://github.com/Cassiiopeia/projectops/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) を選び、`/assign` だけを 1 行でコメントすると、ボットが 7 日間あなたを担当者にします。
