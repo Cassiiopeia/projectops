@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T10:25:06Z",
-    "currentVersion": "4.172.0",
+    "lastUpdated": "2026-12-22T10:27:03Z",
+    "currentVersion": "4.172.1",
     "projectType": "basic",
-    "totalReleases": 529,
+    "totalReleases": 530,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.172.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1801,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * `skill-creator check` gates skill size: it fails on a SKILL.md over the hard limit, a grown allow list, a long description or a broken reference link, and warns on the target and growth\n  * `skill-creator install-ci --repo ` adds that check as a GitHub workflow to another repo with skills\n\n* **Improvements**\n  * `web click` returns as soon as the changed screen is quiet instead of always waiting 800 ms",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "`skill-creator check` gates skill size: it fails on a SKILL.md over the hard limit, a grown allow list, a long description or a broken reference link, and warns on the target and growth",
+            "`skill-creator install-ci --repo <path>` adds that check as a GitHub workflow to another repo with skills"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "`web click` returns as soon as the changed screen is quiet instead of always waiting 800 ms"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.172.0",
       "project_type": "basic",

@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.172.0  
-**Last updated:** 2026-12-22T10:25:06Z  
+**Current version:** 4.172.1  
+**Last updated:** 2026-12-22T10:27:03Z  
+
+---
+
+## [4.172.1] - 2026-12-22
+
+**PR:** #1801  
+
+**New features**
+- `skill-creator check` gates skill size: it fails on a SKILL.md over the hard limit, a grown allow list, a long description or a broken reference link, and warns on the target and growth
+- `skill-creator install-ci --repo <path>` adds that check as a GitHub workflow to another repo with skills
+
+**Improvements**
+- `web click` returns as soon as the changed screen is quiet instead of always waiting 800 ms
 
 ---
 
