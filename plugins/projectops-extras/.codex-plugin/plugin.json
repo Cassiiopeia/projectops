@@ -1,6 +1,6 @@
 {
   "name": "projectops-extras",
-  "version": "4.175.5",
+  "version": "4.176.0",
   "description": "Optional projectops skills",
   "skills": "./skills/"
 }
