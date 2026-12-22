@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T16:51:05Z",
-    "currentVersion": "4.181.3",
+    "lastUpdated": "2026-12-22T17:02:49Z",
+    "currentVersion": "4.181.4",
     "projectType": "basic",
-    "totalReleases": 554,
+    "totalReleases": 555,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.181.4",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1879,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Orchestra `lock wait`: a device held by a pro-launch lease now has a queue, shown by `lock list`; a session whose wait ends without the lock is told to queue again.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Orchestra `lock wait`: a device held by a pro-launch lease now has a queue, shown by `lock list`; a session whose wait ends without the lock is told to queue again."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.181.3",
       "project_type": "basic",

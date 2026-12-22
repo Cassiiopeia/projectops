@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.181.3  
-**Last updated:** 2026-12-22T16:51:05Z  
+**Current version:** 4.181.4  
+**Last updated:** 2026-12-22T17:02:49Z  
+
+---
+
+## [4.181.4] - 2026-12-22
+
+**PR:** #1879  
+
+**Bug fixes**
+- Orchestra `lock wait`: a device held by a pro-launch lease now has a queue, shown by `lock list`; a session whose wait ends without the lock is told to queue again.
 
 ---
 
