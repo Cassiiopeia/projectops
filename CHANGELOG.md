@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.180.0  
-**Last updated:** 2026-12-22T14:20:13Z  
+**Current version:** 4.180.1  
+**Last updated:** 2026-12-22T14:22:13Z  
+
+---
+
+## [4.180.1] - 2026-12-22
+
+**PR:** #1859  
+
+**Bug Fixes**
+- iOS store review replace now cancels a review only after the new build is ready, waits for the cancel to settle, and retries a refused submit.
+- A final submit failure says that nothing may be in review.
 
 ---
 
