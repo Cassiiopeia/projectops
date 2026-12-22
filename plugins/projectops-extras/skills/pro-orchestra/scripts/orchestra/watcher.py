@@ -295,9 +295,14 @@ def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, roo
     started_text = ""
     if on_limit == ON_LIMIT_SUCCESSOR:
         started_text, on_limit = _start_successor(run, root, effective, agent, who, task)
+    if task is not None:
+        # With tell nobody wakes the worker: the task is freed here so a lead can hand it out again after the reset
+        if on_limit == ON_LIMIT_TELL:
+            ledger.mark_interrupted(run, task["id"], {"transcript": agent.transcript, "worktree": agent.worktree})
+        ledger.mark_limit_stop(run, task["id"], agent.profile, reset)
     plan = f"It is woken after the reset at {when}." if on_limit == ON_LIMIT_WAIT else "" if on_limit is None else (
         f"Reset at {when}. In any other session of this project say: take over as lead (orchestra_cli.py lead take --force --run {run.name})."
-        if who == LEAD_ROLE_NAME else f"Reset at {when}. Its task stays with its save point, branch and worktree.")
+        if who == LEAD_ROLE_NAME else f"Reset at {when}. Its task keeps its save point, branch and worktree; after the reset run reap, it names the dispatch.")
     plan = " ".join(part for part in (started_text, plan) if part)
     text = f"usage limit: {who_text} ({agent.profile}) stopped, proof {verdict.proof}. {plan}"
     _change_state(state_path(run), lambda state: state.update(stopped_why=text if who == LEAD_ROLE_NAME and on_limit else None))

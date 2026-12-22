@@ -150,6 +150,7 @@ def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[s
                      "profile": profile, "model": model, "lease_until": lease_end_text(lease_minutes),
                      "dispatched_at": None})
         _forget_attempt(task)
+        task.pop("limit_stop", None)
         task["metrics"] = {"started": now_text(), "ended": None}
         # Folder for the worker's partial results (a taken-over task keeps what the lost worker saved);
         # a folder that cannot be made does not undo the claim: the returned task carries CHECKPOINT_PROBLEM_KEY
@@ -338,6 +339,15 @@ def mark_interrupted(run: Path, task_id: str, resume: dict,
     outcome = _change_one_task(run, task_id, interrupt)
     _record_metric(run, metrics.EVENT_INTERRUPTED, outcome)
     return outcome
+
+
+def mark_limit_stop(run: Path, task_id: str, profile: str, resets_at: Optional[float]) -> Union[Task, Refusal]:
+    """Note that the task stands because its worker's account is full (not a crash); a new claim clears it"""
+    def note(task: Task, tasks: list) -> Optional[Refusal]:
+        task["limit_stop"] = {"profile": profile, "resets_at": resets_at, "time": now_text()}
+        return None
+
+    return _change_one_task(run, task_id, note)
 
 
 def extend_expired_lease(run: Path, task_id: str, lease_minutes: float) -> Union[Task, Refusal]:
