@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T10:29:56Z",
-    "currentVersion": "4.172.2",
+    "lastUpdated": "2026-12-22T10:39:30Z",
+    "currentVersion": "4.173.0",
     "projectType": "basic",
-    "totalReleases": 531,
+    "totalReleases": 532,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.173.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1808,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * pro-orchestra: one message when the free disk drops below the limit, with the build output of verified tasks that can go and a `clean-builds` command; `verify` names it too (#1806)\n\n* **Improvements**\n  * Committed tests cut to the guards that matter (#1804)",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "pro-orchestra: one message when the free disk drops below the limit, with the build output of verified tasks that can go and a `clean-builds` command; `verify` names it too (#1806)"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Committed tests cut to the guards that matter (#1804)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.172.2",
       "project_type": "basic",

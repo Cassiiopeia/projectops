@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.172.2  
-**Last updated:** 2026-12-22T10:29:56Z  
+**Current version:** 4.173.0  
+**Last updated:** 2026-12-22T10:39:30Z  
+
+---
+
+## [4.173.0] - 2026-12-22
+
+**PR:** #1808  
+
+**New features**
+- pro-orchestra: one message when the free disk drops below the limit, with the build output of verified tasks that can go and a `clean-builds` command; `verify` names it too (#1806)
+
+**Improvements**
+- Committed tests cut to the guards that matter (#1804)
 
 ---
 
