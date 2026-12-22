@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.163.1  
-**Last updated:** 2026-12-22T03:09:26Z  
+**Current version:** 4.164.0  
+**Last updated:** 2026-12-22T03:19:10Z  
+
+---
+
+## [4.164.0] - 2026-12-22
+
+**PR:** #1716  
+
+**New features**
+- `/assign` bot: a claimed pull request that waits on its author (changes requested, failing checks or still a draft) with no author activity for 14 days gets a `stale` label and a comment, and is closed 7 days later with the issue released. A pull request waiting on review never goes stale. An author comment or push removes `stale`.
+- `/assign` bot: a pull request from someone who did not claim the linked issue gets the issue when it is free; otherwise it gets a `needs issue assignment` label and a comment, and the issue once it is released. The bot never closes a pull request only for a missing claim.
+- `/assign` bot: a claimed pull request closed without merge releases the issue at the next daily pass.
+- New optional settings `issue_assignment_pr_idle_days` (14) and `issue_assignment_pr_close_days` (7).
+
+**Bug fixes**
+- `/assign` bot: a claim whose pull request is already merged into the development branch is no longer released on day 7 or counted against the limit.
 
 ---
 
