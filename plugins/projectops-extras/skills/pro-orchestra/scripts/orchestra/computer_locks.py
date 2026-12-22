@@ -21,6 +21,9 @@ NAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9:._/-]{0,63}")
 HOLDER_STATES = ("gone", "idle")
 # A waiter in the queue counts while its lock wait has looked within this many seconds
 WAITER_FRESH_SECONDS = 60
+# A holder is looked at once per this many seconds; seconds with no build before it counts as not working
+IDLE_LOOK_SECONDS = 60
+IDLE_HOLDER_SECONDS = 600
 
 
 @dataclass(frozen=True)
@@ -72,6 +75,7 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
                    "agent_id": holder.agent_id, "runtime": holder.runtime, "session_ids": list(holder.session_ids),
                    "since": record["since"] if is_own else now_text(), "lease_until": lease_end_text(minutes),
                    "grant": record["grant"] if is_own else data["last_grant"], "waiting": waiting}
+        # A take or renewal by the holder is work: the new record carries no idle clock
         data["locks"][name] = granted
         store.write_json(_path(), data)
     return granted
@@ -96,6 +100,40 @@ def release(name: str, run_id: str, agent_id: str, is_lead: bool):
 def record_of(name: str) -> Optional[dict]:
     with store.locked(_path()):
         return _read()["locks"].get(normalise_lock_name(name))
+
+
+def claim_idle_look(name: str) -> Optional[dict]:
+    """The record, when its holder is due for a look (one of all the waiters gets it), else None"""
+    name = normalise_lock_name(name)
+    now = time.time()
+    with store.locked(_path()):
+        data = _read()
+        record = data["locks"].get(name)
+        if record is None or now - record.get("looked_at", 0) < IDLE_LOOK_SECONDS:
+            return None
+        # Nobody looked for a while (no waiters): what happened in between is unknown, so the clock starts again
+        if now - record.get("looked_at", 0) > 3 * IDLE_LOOK_SECONDS:
+            record.pop("idle_since", None)
+        record["looked_at"] = now
+        store.write_json(_path(), data)
+    return record
+
+
+def note_idle(name: str, grant: int, is_working: bool) -> float:
+    """Keeps the start of the holder's idle time; returns how many seconds it has been idle"""
+    name = normalise_lock_name(name)
+    now = time.time()
+    with store.locked(_path()):
+        data = _read()
+        record = data["locks"].get(name)
+        if record is None or record["grant"] != grant:
+            return 0
+        if is_working:
+            record.pop("idle_since", None)
+        else:
+            record.setdefault("idle_since", now)
+        store.write_json(_path(), data)
+    return 0 if is_working else now - record["idle_since"]
 
 
 def held_by(run_id: str, agent_id: str) -> list:

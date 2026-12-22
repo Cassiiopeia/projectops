@@ -48,10 +48,14 @@ CLOSED_TASK_STATUSES = ("verified", "cancelled")
 
 # --field / --fields of this run (set by main, read by emit)
 _output_fields = None
+# This run is `lock take` or `lock wait`: the exit status says whether the lock was granted (set by main, read by emit)
+_is_lock_gate = False
 
 
 def emit(payload: dict, is_brief: bool = False) -> int:
-    """Print the JSON answer. Exit 0 for ok and not ok alike: the verdict is in `ok`, so no harness drops stdout"""
+    """Print the JSON answer. Exit 0 for ok and not ok alike: the verdict is in `ok`, so no harness drops stdout
+    Except `lock take` / `lock wait`: exit 1 when not granted, so `lock take x && build` never builds without the lock
+    """
     payload.setdefault("ok", True)
     payload.setdefault("code", "ok" if payload["ok"] else "error")
     payload.setdefault("summary", None)
@@ -63,9 +67,11 @@ def emit(payload: dict, is_brief: bool = False) -> int:
         return 0
     if is_brief:
         payload = _brief(payload)
-    sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str, separators=(",", ":")) + "\n")
+    # "ok" first and spelled as before compact output (`{"ok": true,`): scripts match that text
+    body = json.dumps({"ok": payload["ok"], **payload}, ensure_ascii=False, default=str, separators=(",", ":"))
+    sys.stdout.write(body.replace('{"ok":', '{"ok": ', 1) + "\n")
     sys.stdout.flush()
-    return 0
+    return 1 if _is_lock_gate and not payload["ok"] else 0
 
 
 def _brief(payload: dict) -> dict:
@@ -332,8 +338,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list) -> int:
-    global _output_fields
+    global _output_fields, _is_lock_gate
     argv, _output_fields = split_output_options(list(sys.argv[1:] if argv is None else argv))
+    _is_lock_gate = argv[:2] in (["lock", "take"], ["lock", "wait"])
     _use_utf8_output()
     try:
         args = build_parser().parse_args(argv)
