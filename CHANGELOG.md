@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.174.0  
-**Last updated:** 2026-12-22T10:43:42Z  
+**Current version:** 4.175.0  
+**Last updated:** 2026-12-22T10:53:40Z  
+
+---
+
+## [4.175.0] - 2026-12-22
+
+**PR:** #1813  
+
+**Improvements**
+- pro-orchestra: one watcher per run wakes the lead only when there is something to act on, with no time notices (#1781)
+- pro-orchestra: `wait --cancel` ends waits silently and jobs whose process is gone are no longer shown as running (#1781)
 
 ---
 
