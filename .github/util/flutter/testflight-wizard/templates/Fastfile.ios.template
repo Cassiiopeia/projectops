@@ -79,6 +79,12 @@ STORE_REVIEW_POLICIES = ["auto", "replace", "queue", "hold"]
 # Wait for the unlock after cancel: every 10 seconds, 30 times (5 minutes max)
 REVIEW_UNLOCK_POLL_SECONDS = 10
 REVIEW_UNLOCK_POLL_COUNT = 30
+# App Store version states that accept a new build
+EDITABLE_VERSION_STATES = ["DEVELOPER_REJECTED", "PREPARE_FOR_SUBMISSION", "REJECTED", "METADATA_REJECTED"]
+# Right after a cancel ASC can still refuse the build: deliver is retried 5 times, 60 seconds apart
+SUBMIT_ATTEMPT_LIMIT = 5
+SUBMIT_RETRY_SECONDS = 60
+SUBMIT_RETRY_ERROR_TEXT = "current resource state"
 
 # Policy chosen by the workflow (STORE_REVIEW_POLICY). A typo stops the deploy: it decides whether a review is cancelled.
 # Without the variable (old workflow) the old repo variable STORE_REPLACE_IN_REVIEW=false still means "leave the review alone" (hold)
@@ -123,8 +129,23 @@ def review_lock_cleared?(app_id)
   decision["locked_version"].nil?
 end
 
-# Cancel the in-progress review submission > wait for the unlock. true when unlocked, else false (the caller queues the build)
-def cancel_review_in_progress(app_id, decision, new_version, policy)
+# True when the new build exists and finished processing (checked before anything is cancelled)
+def build_ready_to_submit?(app, version, build_number)
+  build = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: version, build_number: build_number, platform: "IOS").first
+  !build.nil? && build.processing_state == "VALID"
+end
+
+# True when the cancel has settled: no submission is CANCELING, no version is locked and the edit version accepts a build
+def cancel_settled?(app, app_id)
+  return false unless app.get_review_submissions(filter: { state: "CANCELING", platform: "IOS" }).empty?
+  return false unless review_lock_cleared?(app_id)
+  version = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
+  !version.nil? && EDITABLE_VERSION_STATES.include?(version.app_version_state || version.app_store_state)
+end
+
+# Check the new build > cancel the in-progress review submission > wait for the cancel to settle.
+# true when settled, else false (the caller queues the build)
+def cancel_review_in_progress(app_id, decision, new_version, build_number, policy)
   locked_version = decision.fetch("locked_version")
   app = Spaceship::ConnectAPI::App.find(app_id)
   submission = app&.get_in_progress_review_submission(platform: Spaceship::ConnectAPI::Platform::IOS)
@@ -139,11 +160,15 @@ def cancel_review_in_progress(app_id, decision, new_version, policy)
     UI.important("[store replace] review changed or no longer replaceable; keeping the submission")
     return false
   end
+  unless build_ready_to_submit?(app, new_version, build_number)
+    UI.important("[store replace] build #{new_version} (#{build_number}) is not ready to submit; keeping the submission")
+    return false
+  end
   submission.cancel_submission
   UI.message("[store replace] canceled review of #{locked_version}, waiting for unlock")
   REVIEW_UNLOCK_POLL_COUNT.times do
     sleep(REVIEW_UNLOCK_POLL_SECONDS)
-    return true if review_lock_cleared?(app_id)
+    return true if cancel_settled?(app, app_id)
   end
   UI.important("[store replace] #{locked_version} still locked after cancel")
   false
@@ -204,24 +229,38 @@ def run_app_store_step(api_key:, app_id:, app_version:, build_number:, submit_to
 
   UI.message("📂 metadata_path=#{metadata_path}")
 
-  deliver(
-    api_key: api_key,
-    app_identifier: app_id,
-    app_version: app_version,
-    build_number: build_number,
-    submit_for_review: submit_to_appstore,
-    automatic_release: automatic_release,          # with manual, a person releases after approval
-    force: true,
-    run_precheck_before_submit: false,
-    skip_binary_upload: true,
-    skip_metadata: false,
-    metadata_path: metadata_path,
-    skip_screenshots: true,
-    precheck_include_in_app_purchases: false,
-    submission_information: {
-      add_id_info_uses_idfa: false
-    }
-  )
+  attempt = 0
+  begin
+    attempt += 1
+    deliver(
+      api_key: api_key,
+      app_identifier: app_id,
+      app_version: app_version,
+      build_number: build_number,
+      submit_for_review: submit_to_appstore,
+      automatic_release: automatic_release,          # with manual, a person releases after approval
+      force: true,
+      run_precheck_before_submit: false,
+      skip_binary_upload: true,
+      skip_metadata: false,
+      metadata_path: metadata_path,
+      skip_screenshots: true,
+      precheck_include_in_app_purchases: false,
+      submission_information: {
+        add_id_info_uses_idfa: false
+      }
+    )
+  rescue StandardError => e
+    if attempt < SUBMIT_ATTEMPT_LIMIT && e.message.include?(SUBMIT_RETRY_ERROR_TEXT)
+      UI.important("[store review] App Store Connect refused, retry #{attempt}/#{SUBMIT_ATTEMPT_LIMIT}: #{e.message}")
+      sleep(SUBMIT_RETRY_SECONDS)
+      retry
+    end
+    if submit_to_appstore
+      puts "::error::App Store submission of #{app_version} (build #{build_number}) failed. Nothing may be in review now: check App Store Connect."
+    end
+    raise
+  end
   if submit_to_appstore && !automatic_release
     puts "✅ Submitted for App Store review. Release mode manual: after approval, release this version in App Store Connect."
   elsif submit_to_appstore
@@ -283,7 +322,7 @@ platform :ios do
       summary = decision["summary"]
       # Review not started (rule 1) or policy replace: cancel it first. A failed cancel queues the build instead of losing it
       if decision["action"] == "replace"
-        if cancel_review_in_progress(app_id, decision, app_ver, policy)
+        if cancel_review_in_progress(app_id, decision, app_ver, ENV["BUILD_NUMBER"], policy)
           decision["action"] = "submit"
         else
           decision["action"] = "queue"

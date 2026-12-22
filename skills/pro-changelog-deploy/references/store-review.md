@@ -23,6 +23,7 @@ One decision, made by `.github/scripts/store_review.py decide` (the Fastfile onl
 - A version equal to or lower than the locked one never cancels anything.
 - `store_prepare` (a person submits) never cancels or queues.
 - Review state unreadable, or cancel failed: nothing is lost, the build is queued.
+- A review is cancelled only after the new build is `VALID`; a rejected submit is retried 5 times, and a final failure says nothing may be in review.
 - The run summary has one line naming the rule that fired.
 
 ## Policy values and order
