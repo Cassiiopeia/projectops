@@ -8,6 +8,7 @@ from pro_github.commands import (
     actions, actions_secrets, api_call, assignees, comments, conventions, evidence_gaps, finish, images, issue_proof, issues, labels, pulls,
     repository, repository_admin,
 )
+from pro_github.commands import capture, umbrella
 from pro_github.registry import Command
 
 # Order shown in help and the invalid choice list. Commands not listed here follow by name
@@ -19,9 +20,12 @@ HELP_ORDER = (
     "search-issues", "get-output-path", "normalize-title", "create-branch-name", "get-commit-template",
     "explore", "create-repo", "update-repo", "delete-repo", "upload-image", "delete-image", "secrets", "actions", "api",
 )
+HELP_ORDER += ("capture", "umbrella")
 
 _MODULES = (issues, finish, issue_proof, evidence_gaps, comments, labels, assignees, pulls, conventions, repository, repository_admin, images,
             actions_secrets, actions, api_call)
+# Issue-driven work across many issues: requests in, umbrella status out
+_MODULES += (capture, umbrella)
 
 
 def load_commands() -> list[Command]:

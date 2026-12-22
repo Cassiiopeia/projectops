@@ -51,6 +51,7 @@ from common.gh_client import (  # noqa: E402,F401  (handler dependency — tests
     list_runs, dispatch_workflow, rerun_run, wait_for_run, wait_for_runs, cancel_run,
     ReleaseAssetLimitError,
 )
+from common.gh_client import list_sub_issues, get_issue_id, add_sub_issue  # noqa: E402,F401  (capture, umbrella)
 
 
 def build_parser() -> JSONArgumentParser:
