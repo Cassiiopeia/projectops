@@ -4,7 +4,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from . import gc, reclaim, run_lookup, store
+from . import build_outputs, gc, reclaim, run_lookup, store
+from .run_context import RunContext, in_run
 from .projectops_paths import prepare_log_dir, temp_dir, work_dir
 
 LIST_SCOPE = "orchestra"
@@ -31,6 +32,21 @@ def cmd_gc(args) -> dict:
             "summary": f"{reclaim.megabytes(removable)} MB of {reclaim.megabytes(total)} MB could go; nothing was removed",
             "next": "show the list to the user; only after they read it and said yes in this conversation: "
                     f"gc --apply --yes --list {list_path}{issue_flags}"}
+
+
+def cmd_clean_builds(args) -> dict:
+    """Lists the build output of verified tasks; --apply removes exactly what it lists now"""
+    def execute(context: RunContext) -> dict:
+        entries = build_outputs.removable(context.run)
+        if args.is_apply:
+            entries = build_outputs.remove(entries)
+        megabytes = reclaim.megabytes(sum(entry["bytes"] for entry in entries))
+        verb = "removed" if args.is_apply else "can be removed"
+        return {"ok": True, "code": "removed" if args.is_apply else "dry_run", "entries": entries,
+                "summary": f"{megabytes} MB of build output {verb}",
+                "next": None if args.is_apply or not entries else f"clean-builds --run {context.run_id} --apply"}
+
+    return in_run(args, execute)
 
 
 def _apply(root: Path, list_path: str, closed_issues: set) -> dict:
@@ -80,6 +96,12 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
                        help="the user read the list and said yes; never set it on your own")
     clean.add_argument("--list", dest="list_path", help="full_list of the dry run (usable for one hour)")
     clean.set_defaults(handler=cmd_gc)
+
+    builds = commands_parser.add_parser("clean-builds", parents=[common],
+                                        help="list (or --apply remove) the build output of verified tasks of a run")
+    builds.add_argument("--run", help="run id (default: the current run)")
+    builds.add_argument("--apply", dest="is_apply", action="store_true", help="remove what is listed")
+    builds.set_defaults(handler=cmd_clean_builds)
 
     keep = commands_parser.add_parser("keep", parents=[common], help="keep a run: gc never removes anything of it")
     keep.add_argument("run_name", help="run name or id")

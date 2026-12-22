@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import (accounts, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
+from . import (accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
                roster, runtimes, seat, verify_proof, watcher)
 from .leases import lease_end_text
 from .refusal import Refusal
@@ -282,6 +282,11 @@ def cmd_verify(args) -> dict:
             if started:
                 answer["started"] = started
                 answer["next"] = "nothing to wait for: you are woken when a step fails or needs a worker"
+        if not isinstance(outcome, Refusal):
+            builds = build_outputs.removable(context.run, args.task_id)
+            if builds:
+                answer["build_outputs"] = builds
+                warnings.append(f"{len(builds)} build folder(s) of this task can go: clean-builds --run {context.run_id} --apply")
         if warnings and not isinstance(outcome, Refusal):
             answer["warnings"] = warnings
         return answer
