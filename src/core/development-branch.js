@@ -64,6 +64,26 @@ export async function runDevelopmentBranchStep({ isRequested = false, targetRoot
 export const RELEASE_WORKFLOW_PATH = ".github/workflows/PROJECT-COMMON-RELEASE-CHANGELOG.yaml";
 
 /**
+ * What createReleaseBranch would do now, without changing anything.
+ * Returns { status: create|skipped|waits|failed, reason, command?, isLocal? }
+ */
+export function planReleaseBranch({ targetRoot = ".", branch, defaultBranch, isNonInteractive = true }) {
+  const st = branchStatus(targetRoot, branch, { isNonInteractive });
+  if (!st.isRepo) return { status: "failed", reason: "not-a-repo" };
+  // Without an origin remote a fetch/push command cannot work: the hint adds the remote first
+  if (!hasOriginRemote(targetRoot)) {
+    const command = `git remote add origin <repository URL>; git push -u origin ${defaultBranch}; git fetch origin ${defaultBranch}; git push origin origin/${defaultBranch}:refs/heads/${branch}`;
+    return { status: "failed", reason: "no-origin", command };
+  }
+  if (st.remote === true) return { status: "skipped", reason: "exists-remote" };
+  if (st.remote === null) return { status: "failed", reason: "remote-unreachable" };
+  const hasWorkflow = remoteBranchHasFile(targetRoot, defaultBranch, RELEASE_WORKFLOW_PATH, { isNonInteractive });
+  if (hasWorkflow === null) return { status: "failed", reason: "remote-unreachable" };
+  if (!hasWorkflow) return { status: "waits", reason: "workflows-not-on-default-branch" };
+  return { status: "create", reason: "ready", isLocal: st.local };
+}
+
+/**
  * Deploy branch of layout A (default branch > deploy branch): create it from origin/<default> and push it.
  * isRequested false (--no-create-branch, or a layout kept from an existing install) creates nothing.
  * Returns { status: created|skipped|waits|failed|not-requested, branch, base, reason, manualCommand }
@@ -76,18 +96,9 @@ export function createReleaseBranch({ targetRoot = ".", branch, defaultBranch, i
     return result;
   };
   if (!isRequested) return finish("not-requested", "not-requested");
-  const st = branchStatus(targetRoot, branch, { isNonInteractive });
-  if (!st.isRepo) return finish("failed", "not-a-repo");
-  // Without an origin remote a fetch/push command cannot work: the hint adds the remote first
-  if (!hasOriginRemote(targetRoot)) {
-    return finish("failed", "no-origin", `git remote add origin <repository URL>; git push -u origin ${defaultBranch}; ${manualCommand}`);
-  }
-  if (st.remote === true) return finish("skipped", "exists-remote");
-  if (st.remote === null) return finish("failed", "remote-unreachable");
-  const hasWorkflow = remoteBranchHasFile(targetRoot, defaultBranch, RELEASE_WORKFLOW_PATH, { isNonInteractive });
-  if (hasWorkflow === null) return finish("failed", "remote-unreachable");
-  if (!hasWorkflow) return finish("waits", "workflows-not-on-default-branch");
-  if (!st.local && !createBranchFromRemote(targetRoot, branch, defaultBranch)) return finish("failed", "create-failed");
+  const plan = planReleaseBranch({ targetRoot, branch, defaultBranch, isNonInteractive });
+  if (plan.status !== "create") return finish(plan.status, plan.reason, plan.command ?? manualCommand);
+  if (!plan.isLocal && !createBranchFromRemote(targetRoot, branch, defaultBranch)) return finish("failed", "create-failed");
   if (!pushBranch(targetRoot, branch, { isNonInteractive })) return finish("failed", "push-failed");
   return finish("created", "pushed");
 }

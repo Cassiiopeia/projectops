@@ -20,6 +20,11 @@ export const LOGS_GITIGNORE = [
 ].join("\n");
 export const TRACE_SCHEMA = 1;
 
+// The one file of the run record that git shows: the rest of the log folder is ignored by it
+export function writeLogsIgnore(targetRoot) {
+  writeText(join(targetRoot, `${MIGRATION_DIR}/.gitignore`), LOGS_GITIGNORE);
+}
+
 // Sensitive value guard — PATs, tokens, secrets and passwords never go into any event (safety rule).
 const SENSITIVE_KEY_RE = /pat|token|secret|password|credential/i;
 export function scrubDetail(detail) {
@@ -197,11 +202,11 @@ export function createRunTrace({ clockIso = null } = {}) {
       const handlers = [];
       for (const sig of ["SIGINT", "SIGTERM"]) {
         const h = () => {
-          const { onCancel, ...finalizeOptions } = typeof opts === "function" ? opts() : opts;
+          const { onCancel, isRecordSkipped = false, ...finalizeOptions } = typeof opts === "function" ? opts() : opts;
           self.event("run", "cancelled", sig, { reason: "user forced exit (signal received)" });
           // Before finalize, so the notice is captured in the .log mirror. A failing notice must not block the exit
           try { onCancel?.(sig); } catch { /* exit anyway */ }
-          self.finalize(finalizeOptions);
+          if (!isRecordSkipped) self.finalize(finalizeOptions);
           process.removeListener(sig, h);
           process.kill(process.pid, sig);   // Hand over to the original exit behavior
         };
@@ -250,7 +255,7 @@ export function createRunTrace({ clockIso = null } = {}) {
       const to = String(toVersion || "unknown").replace(/[^0-9a-zA-Z.-]/g, "");
       const planned = this.paths({ fromVersion, toVersion, now });
       // Ensure the folder rule every time — stays untracked even if the user deleted it or the folder is new.
-      writeText(join(targetRoot, `${MIGRATION_DIR}/.gitignore`), LOGS_GITIGNORE);
+      writeLogsIgnore(targetRoot);
       const header = JSON.stringify({ schema: TRACE_SCHEMA, kind: "projectops-migration-trace", from, to, started: events[0]?.ts ?? "" });
       writeText(join(targetRoot, planned.traceFile), [header, ...events.map((e) => JSON.stringify(e))].join("\n") + "\n");
       let logFile = null;

@@ -10,7 +10,7 @@ const isRepoWriteEvent = (event) =>
 
 export const hasChangedRepoFiles = (events) => events.some(isRepoWriteEvent);
 
-export function printCancelNotice(events, write = (line) => process.stdout.write(`${line}\n`)) {
+export function printCancelNotice(events, write = (line) => process.stdout.write(`${line}\n`), { hasRecord = true } = {}) {
   write("");
   write(t("flow.cancelCtrlC"));
   if (hasChangedRepoFiles(events)) {
@@ -19,5 +19,5 @@ export function printCancelNotice(events, write = (line) => process.stdout.write
   } else {
     write(t("flow.cancelUntouched"));
   }
-  write(t("flow.cancelLog", { dir: MIGRATION_DIR }));
+  if (hasRecord) write(t("flow.cancelLog", { dir: MIGRATION_DIR }));
 }

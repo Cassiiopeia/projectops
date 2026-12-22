@@ -125,7 +125,7 @@ Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필�
 | 디자인·관리 | `/pro-oss-consult` | 오픈소스 관점으로 레포 채점, 승인한 것만 수정 |
 | 디자인·관리 | `/pro-skill-creator` | 스킬 생성·리뷰·개선 |
 
-**고급 기능** (선택 플러그인 `projectops-extras`, `npx projectops`가 스킬 설치 때 한 번 물어봅니다): `/pro-synology-expose`, `/pro-skill-bug` (어느 세션에서든 스킬 버그 의심 보고), `/pro-disk-cleanup` (디스크 용량 안전 정리), `/pro-remote-link` (밖에서 Orca·Paseo를 여는 링크), `/pro-project-blueprint` (평소 구조·브랜치·공개 레포 시크릿·배포 방식으로 새 프로젝트 시작), `/pro-brain` (이슈, 변경 묶음, 머지마다 팀 브레인용 지식 노트, 질문 두 개로 설정), `/pro-gbrain` (질문 하나로 레포를 GBrain에 연결: 레포, 서버 브레인, 동기화, 등록부, 끝까지 검증), `/pro-usage-guard` (도구·프로필별 사용 한도를 읽고 내 규칙으로 일을 맡겨도 되는지 답함), `/pro-orchestra` (리드 하나와 워커 여럿으로 계정·도구를 넘나들며 일을 나눔: 작업 장부, 작업 종류별 배정, 임대, 한도 전 리드 인계). 설치: `claude plugin install projectops-extras@projectops-marketplace --scope user`
+**고급 기능** (선택 플러그인 `projectops-extras`, `npx projectops`가 스킬을 설치한 뒤 설치 명령을 알려 줍니다): `/pro-synology-expose`, `/pro-skill-bug` (어느 세션에서든 스킬 버그 의심 보고), `/pro-disk-cleanup` (디스크 용량 안전 정리), `/pro-remote-link` (밖에서 Orca·Paseo를 여는 링크), `/pro-project-blueprint` (평소 구조·브랜치·공개 레포 시크릿·배포 방식으로 새 프로젝트 시작), `/pro-brain` (이슈, 변경 묶음, 머지마다 팀 브레인용 지식 노트, 질문 두 개로 설정), `/pro-gbrain` (질문 하나로 레포를 GBrain에 연결: 레포, 서버 브레인, 동기화, 등록부, 끝까지 검증), `/pro-usage-guard` (도구·프로필별 사용 한도를 읽고 내 규칙으로 일을 맡겨도 되는지 답함), `/pro-orchestra` (리드 하나와 워커 여럿으로 계정·도구를 넘나들며 일을 나눔: 작업 장부, 작업 종류별 배정, 임대, 한도 전 리드 인계). 설치: `claude plugin install projectops-extras@projectops-marketplace --scope user`
 
 ```bash
 # Claude Code
@@ -176,6 +176,7 @@ npx projectops --mode skills
 ```bash
 git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
 git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
+rm -rf .github/.projectops   # git이 추적하지 않는 실행 로그
 ```
 
 README 의 `AUTO-VERSION-SECTION` 블록과, 필요 없으면 `.github/` 의 이슈·PR·Discussion 템플릿도 지우세요. 등록한 GitHub Secret 과 만든 브랜치는 직접 지우기 전까지 남습니다.
@@ -183,6 +184,7 @@ README 의 `AUTO-VERSION-SECTION` 블록과, 필요 없으면 `.github/` 의 이
 컴퓨터에서 (`~/.projectops` 에는 설정과 GitHub 토큰이 들어 있습니다):
 
 ```bash
+npx projectops --mode skills   # 제거 선택: Cursor, Codex 등 다른 도구
 claude plugin uninstall projectops@projectops-marketplace
 claude plugin uninstall projectops-extras@projectops-marketplace   # 설치한 경우만
 claude plugin marketplace remove projectops-marketplace

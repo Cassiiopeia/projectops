@@ -124,7 +124,7 @@ The phone app has no menu for this, so do it once in a browser. **Add custom con
 | Design & upkeep | `/pro-oss-consult` | Score a repo as an open-source project and fix what you approve |
 | Design & upkeep | `/pro-skill-creator` | Create, review and improve a skill |
 
-**Advanced features** (optional `projectops-extras` plugin; `npx projectops` asks once when it installs the skills): `/pro-synology-expose`, `/pro-skill-bug` (report a suspected skill bug from any session), `/pro-disk-cleanup` (reclaim disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a new repo with your usual layout, branches, public-repo secrets and deploy), `/pro-brain` (knowledge notes per issue, change set or merge, written where you choose: the repo, your local gbrain, remote or team gbrains; `doctor` checks each one), `/pro-gbrain` (attach a repo to GBrain in one command: one question, then repo, server brain, sync, registry and an end-to-end check; status, repair, share, remove), `/pro-usage-guard` (usage limits of every AI coding tool profile and a go/stop answer from your rules before work is handed out), `/pro-orchestra` (one lead and many workers across accounts and tools: task ledger, routing by task kind, leases, lead handoff before a limit). Install: `claude plugin install projectops-extras@projectops-marketplace --scope user`
+**Advanced features** (optional `projectops-extras` plugin; `npx projectops` shows the command after installing the skills): `/pro-synology-expose`, `/pro-skill-bug` (report a suspected skill bug from any session), `/pro-disk-cleanup` (reclaim disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a new repo with your usual layout, branches, public-repo secrets and deploy), `/pro-brain` (knowledge notes per issue, change set or merge, written where you choose: the repo, your local gbrain, remote or team gbrains; `doctor` checks each one), `/pro-gbrain` (attach a repo to GBrain in one command: one question, then repo, server brain, sync, registry and an end-to-end check; status, repair, share, remove), `/pro-usage-guard` (usage limits of every AI coding tool profile and a go/stop answer from your rules before work is handed out), `/pro-orchestra` (one lead and many workers across accounts and tools: task ledger, routing by task kind, leases, lead handoff before a limit). Install: `claude plugin install projectops-extras@projectops-marketplace --scope user`
 
 ```bash
 # Claude Code
@@ -175,6 +175,7 @@ From a repository (check `git status` first; delete only what you do not use, `.
 ```bash
 git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
 git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
+rm -rf .github/.projectops   # run logs git does not track
 ```
 
 Also remove the `AUTO-VERSION-SECTION` block from your README, and the issue, PR and discussion templates in `.github/` if you do not want them. GitHub Secrets and branches you created stay until you delete them.
@@ -182,6 +183,7 @@ Also remove the `AUTO-VERSION-SECTION` block from your README, and the issue, PR
 From your computer (`~/.projectops` holds your settings and GitHub token):
 
 ```bash
+npx projectops --mode skills   # choose Remove: Cursor, Codex and other tools
 claude plugin uninstall projectops@projectops-marketplace
 claude plugin uninstall projectops-extras@projectops-marketplace   # only if installed
 claude plugin marketplace remove projectops-marketplace
