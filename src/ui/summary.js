@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { WORKFLOW_COMMON_PREFIX, TEMPLATE_REPO_WEB_URL } from "../core/paths.js";
 import { t } from "../i18n/index.js";
 import { LAYOUT_A } from "../core/release-layout.js";
+import { styleLabel } from "../core/label-style.js";
 
 const SEPARATOR = "────────────────────────────────────────";
 
@@ -409,7 +410,7 @@ function printTodoSteps({ err, ctx, deployBranchName, BOLD, YELLOW, CYAN, NC }) 
   // Status labels missing means label automation is silently ignored, so ask for one manual run.
   err(`  ${step}️⃣  ${t("done.todo.labels")}`);
   err(`     → ${t("done.todo.labels1")}`);
-  const [todoLabel, doingLabel] = ctx?.labelStyle === "ko" ? ["작업전", "작업중"] : ["status: todo", "status: in progress"];
+  const [todoLabel, doingLabel] = ["status: todo", "status: in progress"].map((name) => styleLabel(name, ctx?.labelStyle));
   err(`     → ${t("done.todo.labels2", { todo: todoLabel, doing: doingLabel })}`);
   err("");
   step++;

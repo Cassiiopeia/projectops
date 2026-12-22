@@ -20,6 +20,11 @@ export const LABEL_PAIRS = [
 ];
 const EN_TO_KO = new Map(LABEL_PAIRS);
 
+// The label name a repository of this style really has
+export function styleLabel(english, style) {
+  return style === "ko" ? EN_TO_KO.get(english) ?? english : english;
+}
+
 // Decision when version.yml has no saved value. New installs get English; existing installs keep Korean.
 // Renaming labels in a repo already using them just through an update would silently break the Projects board mapping.
 export function resolveLabelStyle({ flag, stored, existing }) {
