@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.167.1  
-**Last updated:** 2026-12-22T04:12:22Z  
+**Current version:** 4.167.2  
+**Last updated:** 2026-12-22T04:57:47Z  
+
+---
+
+## [4.167.2] - 2026-12-22
+
+**PR:** #1734  
+
+**Bug fixes**
+- pro-usage-guard: when the guard hook is registered twice (plugin plus a leftover manual entry), one message to another agent is now counted once, so the limit stays at 6 per 10 minutes.
 
 ---
 
