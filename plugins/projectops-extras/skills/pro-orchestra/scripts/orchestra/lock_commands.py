@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
+import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -27,21 +30,101 @@ def cmd_take(args) -> dict:
 
 def cmd_wait(args) -> dict:
     """Blocks until the lock is this agent's: the wake-up of a harness background command, with no model call in between"""
+    return in_run(args, lambda context: _wait(context, args))
+
+
+def _wait(context: RunContext, args) -> dict:
+    deadline = time.time() + args.timeout_min * 60
+    said = None
+    while True:
+        answer = _take(context, args, True)
+        reason = None if answer["ok"] else f"{answer['code']}: {answer.get('summary', '')}"
+        if reason and reason != said:
+            # One log line each time the reason changes (stderr: the answer on stdout stays one JSON)
+            print(f"[lock wait {args.name}] {reason}", file=sys.stderr, flush=True)
+            said = reason
+        if answer["ok"] or answer["code"] not in WAITABLE_CODES or time.time() >= deadline:
+            return answer
+        time.sleep(WAIT_POLL_SECONDS)
+
+
+def cmd_run(args) -> dict:
+    """Wait for the lock > run the command, renewing the lease while it lives > release (also on failure)"""
     def execute(context: RunContext) -> dict:
-        deadline = time.time() + args.timeout_min * 60
-        said = None
-        while True:
-            answer = _take(context, args, True)
-            reason = None if answer["ok"] else f"{answer['code']}: {answer.get('summary', '')}"
-            if reason and reason != said:
-                # One log line each time the reason changes (stderr: the answer on stdout stays one JSON)
-                print(f"[lock wait {args.name}] {reason}", file=sys.stderr, flush=True)
-                said = reason
-            if answer["ok"] or answer["code"] not in WAITABLE_CODES or time.time() >= deadline:
-                return answer
-            time.sleep(WAIT_POLL_SECONDS)
+        if not args.run_command:
+            return {"ok": False, "code": "bad_args", "summary": "no command to run",
+                    "next": f"orchestra_cli.py lock run {args.name} -- <command>"}
+        name = device_lock_bridge.normalise_lock_name(args.name)
+        agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
+        record = computer_locks.record_of(name)
+        # A lock the caller already held stays the caller's afterwards
+        was_held = record is not None and (record["run_id"], record["agent_id"]) == (context.run_id, agent_id)
+        granted = _wait(context, args)
+        if not granted["ok"]:
+            return granted
+        try:
+            exit_status = _run_renewing(context, args)
+        except KeyboardInterrupt:
+            exit_status = 130
+        finally:
+            if not was_held:
+                record = computer_locks.record_of(name)
+                computer_locks.release(name, context.run_id, agent_id, False)
+                if device_lock_bridge.is_device_lock_name(name):
+                    _give_back_device_lease(context, name, agent_id, record)
+        return {"ok": exit_status == 0, "code": "ok" if exit_status == 0 else "command_failed", "run_id": context.run_id,
+                "name": name, "command_exit": exit_status, "summary": f"command exited {exit_status}; lock "
+                + ("kept (held before this command)" if was_held else "released"), "next": None}
 
     return in_run(args, execute)
+
+
+def _run_renewing(context: RunContext, args) -> int:
+    """The command's exit status; the lease is renewed while it runs, and a kill of this CLI stops the command first"""
+    def interrupt(*_signal) -> None:
+        raise KeyboardInterrupt
+
+    names = [value for value in ("SIGTERM", "SIGHUP") if hasattr(signal, value)]
+    previous = {value: signal.signal(getattr(signal, value), interrupt) for value in names}
+    # Renew three times per lease, at most a minute apart
+    interval = max(1.0, min(60.0, context.lease_minutes(args.minutes) * 20))
+    child = None
+    try:
+        command = [shutil.which(args.run_command[0]) or args.run_command[0], *args.run_command[1:]]
+        try:
+            child = subprocess.Popen(command, start_new_session=os.name != "nt")
+        except OSError as error:
+            print(f"[lock run {args.name}] cannot start: {error}", file=sys.stderr, flush=True)
+            return 127
+        while True:
+            try:
+                status = child.wait(timeout=interval)
+                return status if status >= 0 else 128 - status
+            except subprocess.TimeoutExpired:
+                renewed = _take(context, args, False)
+                if not renewed["ok"]:
+                    print(f"[lock run {args.name}] lease not renewed: {renewed['code']}", file=sys.stderr, flush=True)
+    finally:
+        if child is not None and child.poll() is None:
+            _stop_command(child)
+        for value in names:
+            signal.signal(getattr(signal, value), previous[value])
+
+
+def _stop_command(child) -> None:
+    """The command and what it started: asked to end, killed after 10 seconds"""
+    for is_forced in (False, True):
+        try:
+            if os.name == "nt":
+                child.kill()
+            else:
+                os.killpg(child.pid, signal.SIGKILL if is_forced else signal.SIGTERM)
+            child.wait(timeout=10)
+            return
+        except ProcessLookupError:
+            return
+        except subprocess.TimeoutExpired:
+            continue
 
 
 def _is_stopped(project: str, run_id: str, agent_id: str) -> bool:
@@ -238,6 +321,13 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     wait.add_argument("--minutes", type=float, help="how long to hold it once granted (default: the lease_minutes setting)")
     wait.add_argument("--timeout-min", type=float, default=WAIT_DEFAULT_MINUTES, help="give up after this long")
     wait.set_defaults(handler=cmd_wait, holder_observed=None)
+    run_under = lock_commands.add_parser("run", parents=[common, run_option],
+                                         help="NAME -- COMMAND: wait, run it, renew meanwhile, release; exits with its status")
+    run_under.add_argument("name")
+    run_under.add_argument("--agent-id", help="who holds it (default: this session's agent)")
+    run_under.add_argument("--minutes", type=float, help="lease length, renewed while the command runs")
+    run_under.add_argument("--timeout-min", type=float, default=WAIT_DEFAULT_MINUTES, help="give up waiting after this long")
+    run_under.set_defaults(handler=cmd_run, holder_observed=None)
     release = lock_commands.add_parser("release", parents=[common, run_option], help="give it back")
     release.set_defaults(handler=cmd_release)
     for command in (take, wait, release):

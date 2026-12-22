@@ -48,8 +48,9 @@ def device_rule_text(command_flags: str) -> str:
     """Devices: pro-launch only, a real phone or simulator by lock first (the lock name = pro-launch's device key), a store app never overwritten
     command_flags: the --run/--agent-id flags the lock command needs ('' when the worker's environment tells them)
     """
-    return ("Devices (emulator, simulator, browser) only through pro-launch. A real phone or simulator another task may use: first "
-            f"ORCH lock take device:<serial in lowercase>{command_flags} (exit code 0 = yours, never grep the answer; lock_held: run ORCH lock wait with the same arguments as a background command and go on when it returns; no polling script, never share), release it when done. "
+    return (f"Devices (emulator, simulator, browser) only through pro-launch. A build or test under a lock: ORCH lock run heavy-build{command_flags} -- <command>. "
+            "A real phone or simulator another task may use: first "
+            f"ORCH lock take device:<serial in lowercase>{command_flags} (go on only when the JSON ok is true; lock_held: run ORCH lock wait with the same arguments as a background command and go on when it returns; no polling script, never share), release it when done. "
             "On a phone: flutter build apk, then pro-launch app install (it refuses a store app); flutter run or adb install only after "
             "pro-launch device preflight --device <serial> --package <your build's own id> answers ok. Never overwrite, downgrade or "
             "uninstall an app installed from a store: give your build its own package id (flavor or applicationIdSuffix).")
