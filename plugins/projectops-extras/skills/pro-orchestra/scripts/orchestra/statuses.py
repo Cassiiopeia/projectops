@@ -13,6 +13,9 @@ STATUS_CANCELLED = "cancelled"
 STATUS_DESIGNED = "designed"
 # Cut into parts; dependants wait for every part
 STATUS_SPLIT = "split"
+# How close-task ends a task
+CLOSED_DONE = "done"
+CLOSED_AS = (CLOSED_DONE, "superseded", "cancelled")
 # A worker holds the task: its files count as in use and its lease can expire
 ACTIVE_STATUSES = (STATUS_CLAIMED, STATUS_RUNNING)
 # A worker has the task, working or waiting for the lead: files stay in use, close and stop count it

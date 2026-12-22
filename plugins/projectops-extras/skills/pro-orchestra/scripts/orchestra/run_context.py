@@ -26,6 +26,8 @@ REFUSAL_NEXT_STEPS = {
     "wrong_account": "stop here and tell the lead. The app provider used does not set its config folder, so it took the "
                      "daemon's; for the default account use a provider whose env sets CLAUDE_CONFIG_DIR to \"\" (empty, never "
                      "the folder path)",
+    "task_still_held": "orchestra_cli.py stop <task> first, then close-task; or wait until its lease ends",
+    "already_closed": "orchestra_cli.py status",
     "not_lead_anymore": "stop acting as lead; only when the user asks you to lead again: orchestra_cli.py lead take --force",
     "lead_alive": "the lead was active a moment ago: tell the user who and since when (details), and only on their word run "
                   "lead take --force --reason '<why>'",

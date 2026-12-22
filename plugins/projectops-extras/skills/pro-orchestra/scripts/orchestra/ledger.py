@@ -17,7 +17,7 @@ from .refusal import Refusal
 from .scopes import is_valid_scope
 from . import task_clock
 from .statuses import (HELD_STATUSES, STATUS_DESIGNED, STATUS_SPLIT, ACTIVE_STATUSES, ATTEMPT_COUNTED_STATUSES, CLAIMABLE_STATUSES, FAILABLE_STATUSES, INTERRUPTIBLE_STATUSES,
-                       STATUS_CANCELLED, STATUS_CLAIMED, STATUS_FAILED, STATUS_INTERRUPTED, STATUS_REPORTED, STATUS_RUNNING, STATUS_TODO,
+                       STATUS_CANCELLED, CLOSED_DONE, STATUS_CLAIMED, STATUS_FAILED, STATUS_INTERRUPTED, STATUS_REPORTED, STATUS_RUNNING, STATUS_TODO,
                        STATUS_VERIFIED)
 
 # A task is a plain dict (the ledger.json record); a request the ledger declines is a Refusal
@@ -286,6 +286,28 @@ def verify(run: Path, task_id: str, proof: Optional[dict] = None) -> Union[Task,
     outcome = _change_one_task(run, task_id, accept)
     _record_metric(run, metrics.EVENT_VERIFY, outcome)
     return outcome
+
+
+def close_task(run: Path, task_id: str, closed_as: str, reason: str, closed_by: Optional[str],
+               taken_by: Optional[str] = None) -> Union[Task, Refusal]:
+    """Lead ends a task no report will come for: done > verified, superseded or cancelled > cancelled
+    A task whose worker still holds a live lease is refused (stop it first)
+    """
+    def close(task: Task, tasks: list) -> Optional[Refusal]:
+        if task["status"] in (STATUS_VERIFIED, STATUS_CANCELLED):
+            return _wrong_status_refusal("already_closed", task)
+        if task["status"] in ACTIVE_STATUSES and task.get("lease_until") and not has_passed(task["lease_until"]):
+            return Refusal("task_still_held", {"task_id": task["id"], "agent_id": task.get("agent_id"),
+                                               "lease_until": task["lease_until"]})
+        if taken_by and not any(other.get("id") == taken_by and other is not task for other in tasks):
+            return Refusal("unknown_task", {"task_id": taken_by})
+        task["closed"] = {"as": closed_as, "reason": reason, "closed_by": closed_by, "taken_by": taken_by,
+                          "from_status": task["status"], "at": now_text()}
+        task["status"] = STATUS_VERIFIED if closed_as == CLOSED_DONE else STATUS_CANCELLED
+        task["lease_until"] = None
+        return None
+
+    return _change_one_task(run, task_id, close)
 
 
 def fail(run: Path, task_id: str, reason: str, retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY,
