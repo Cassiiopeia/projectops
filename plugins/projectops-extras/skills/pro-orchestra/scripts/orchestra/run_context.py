@@ -91,6 +91,7 @@ REFUSAL_NEXT_STEPS = {
     "bad_transcript": "pass the transcript as a file path",
     "bad_lease_until": "pass lease_until as an ISO 8601 time with its zone, e.g. 2026-12-06T10:00:00+00:00",
     "bad_agent_field": "role, runtime and profile are text",
+    "unknown_account": "name accounts from details.known (or a saved machine name) and run the same command again",
     "unknown_profile": "use an alias usage-guard lists (usage_cli.py status), then orchestra_cli.py assign test",
     "bad_account_request": "dispatch <task> --profile <alias usage-guard lists> [--model <name>] (usage_cli.py status lists the aliases); "
                            "--session and another machine's task keep their own account",

@@ -70,7 +70,7 @@ def resolve_names(names: list) -> Union[list, Refusal]:
         by_name[MACHINE_PREFIX + machine] = MACHINE_PREFIX + machine
     unknown = [name for name in names if name not in by_name]
     if unknown or not names:
-        return Refusal("unknown_profile", {"profile": ", ".join(unknown), "known": sorted({row["alias"] for row in rows})})
+        return Refusal("unknown_account", {"account": ", ".join(unknown) or "(none)", "known": sorted({row["alias"] for row in rows})})
     return list(dict.fromkeys(by_name[name] for name in names))
 
 

@@ -284,6 +284,7 @@
     "reply_required": "The worker of {task_id} answers with a reply block, which is missing.",
     "no_reply_task": "Task {task_id} has no reply block: its worker reports itself.",
     "blocked_reply": "The worker of {task_id} was blocked, so there is no result to accept.",
+    "unknown_account": "usage-guard knows no account called {account}. Known: {known}.",
     "unknown_profile": "assign names a profile usage-guard does not know: {profiles}. Known: {known}.",
     "bad_account_request": "The account named at dispatch cannot be used: {reason}.",
     "bad_assign": "The assign settings cannot be used: {problems}.",
