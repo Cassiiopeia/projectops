@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 4.167.4  
-**Last updated:** 2026-12-22T05:49:04Z  
+**Current version:** 4.167.5  
+**Last updated:** 2026-12-22T06:04:08Z  
+
+---
+
+## [4.167.5] - 2026-12-22
+
+**PR:** #1750  
+
+**Bug fixes**
+- Fixed broken section links on the docs site for headings that contain dots.
+- Fixed the comment example on the Issue Automation page, which broke out of its code block.
+- Replaced the dead Flutter UIScene migration link in the docs, the Xcode selection message and the breaking-change notice.
 
 ---
 
