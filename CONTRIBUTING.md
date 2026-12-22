@@ -23,19 +23,19 @@ a release-note provider, a language, a skill), read [ARCHITECTURE.md](ARCHITECTU
 - **Claim an issue before you start**: comment `/assign` on its own line on a `good first issue` or `help wanted` issue and
   a bot assigns it to you (`/unassign` gives it back), so two people do not fix the same thing. The bot's reply names the
   release time (UTC): if no pull request is linked by then (7 days; a draft pull request counts), the assignment is
-  released and the issue is free again. You get one reminder on day 5.
+  released and the issue is free again. You get one reminder on day 5, and never lose a claim sooner than 2 days after it.
   Open your pull request against `develop` and write `Fixes #<number>` in its description.
   - You can hold **1** claim without a linked pull request until your first pull request here is merged, then **2**.
     Over the limit, the bot lists your claims; open a pull request for one or `/unassign` one first.
   - Issues labeled `needs triage`, `status: on hold` or `status: feedback` are not ready and cannot be claimed.
   - After the bot has released the same issue from you twice, it no longer assigns it to you; ask a maintainer instead.
   - Once your pull request is open, the claim stays while it waits on review. If it waits on you (a draft, changes
-    requested, or failing checks) and you push no commit and post no comment for 14 days, the bot labels it `stale`;
-    7 more quiet days and it closes the pull request and releases the issue. A comment removes the label at once, a
-    push at the next daily pass. A pull request closed without merge releases the issue at the next daily pass.
+    requested with no push or comment from you since, or failing checks) and you push no commit and post no comment for
+    14 days, the bot labels it `stale`; 7 quiet days after that notice it closes the pull request and releases the
+    issue. A comment removes the label at once, a push at the next daily pass. A pull request closed without merge releases the issue at the next daily pass.
   - Opened a pull request without claiming first? If it says `Fixes #<number>` for a free `good first issue` or
     `help wanted` issue and you are within your limit, the bot assigns the issue to you at its next daily pass. If the
-    issue is taken or you are over the limit, the pull request is labeled `needs issue assignment` and stays open; it
+    issue is taken, you are over the limit or you were unassigned from it before, the pull request is labeled `needs issue assignment` and stays open; it
     gets the issue once the other claim is released. The bot never closes a pull request for a missing claim.
 - **Anything bigger** (new project type, new workflow, behavior change): open an issue first and wait for a maintainer
   to confirm the direction before you write code.

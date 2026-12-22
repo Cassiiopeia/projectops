@@ -165,7 +165,7 @@ npx projectops --intent library
 | `metadata.template.options.projects_sync` | boolean |  | wizard (--projects-sync) | Projects status sync workflow installed. |
 | `metadata.template.options.issue_assignment` | boolean |  | wizard (--issue-assignment) | Issue claiming (/assign) workflow installed. |
 | `metadata.template.options.issue_assignment_claim_days` | integer | default: `7` | by hand | Days a /assign claim may sit with no open linked pull request before the daily pass releases it. |
-| `metadata.template.options.issue_assignment_reminder_days` | integer | default: `5` | by hand | Day of the one reminder comment before release (0 = no reminder). |
+| `metadata.template.options.issue_assignment_reminder_days` | integer | default: `5` | by hand | Day of the one reminder comment before release (0 = no early reminder; it comes on the claim day). |
 | `metadata.template.options.issue_assignment_newcomer_limit` | integer | default: `1` | by hand | Open claims without a linked pull request a person with no merged pull request in the repo may hold (0 = no limit). |
 | `metadata.template.options.issue_assignment_contributor_limit` | integer | default: `2` | by hand | The same limit after the person's first merged pull request (0 = no limit). |
 | `metadata.template.options.issue_assignment_pr_idle_days` | integer | default: `14` | by hand | Days a claimed pull request waiting on its author may go with no commit or comment from them before it is labeled stale. |

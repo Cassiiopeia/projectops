@@ -31,8 +31,8 @@ between duplicated work and stale claims.
 |---|---|---|---|
 | Claimable issues | everything except `Needs Triage` · `Needs Discussion` · `Needs Info` · `Closing Candidate` | `help wanted`, unassigned | `good first issue` · `help wanted` |
 | Per-person limit | 2 open assignments (members exempt) | 1 until the first PRs are merged (anyone with a commit exempt) | none |
-| Release | 7 days with no linked PR or activity | warning after 7 days idle, release 3 days later | 7 days after assignment with no open linked PR |
-| Warning before release | no | yes | no |
+| Release | 7 days with no linked PR or activity | warning after 7 days idle, release 3 days later | 7 days after assignment with no open linked PR, after a reminder |
+| Warning before release | no | yes | yes |
 | PR from someone not assigned | label `Needs Issue Assignment` + a comment to `/take`; closed only after 14 + 7 idle days | no rule | no bot rule |
 | Give back | `/untake` (refused while your PR is open) | `@zulipbot abandon` | `/unassign` |
 

@@ -23,19 +23,19 @@ issue/PR 模板和代理技能。如果想了解各部分如何协同，请从
 - **动手前先认领 issue**：在 `good first issue` 或 `help wanted` issue 上单独一行评论 `/assign`，
   机器人就会把它分配给你（`/unassign` 可交还），这样就不会有两个人修同一个问题。机器人的回复会写明
   释放时间（UTC）：如果到时还没有关联的 pull request（7 天；draft pull request 也算），分配会被
-  释放，issue 重新空出。第 5 天你会收到一次提醒。
+  释放，issue 重新空出。第 5 天你会收到一次提醒，且认领不会在提醒后 2 天内被释放。
   请向 `develop` 发起 pull request，并在描述中写上 `Fixes #<number>`。
   - 在你的第一个 pull request 被合并之前，最多可持有 **1** 个没有关联 pull request 的认领，之后为 **2** 个。
     超过上限时，机器人会列出你的认领；请为其中一个发起 pull request，或先 `/unassign` 一个。
   - 带 `needs triage`、`status: on hold` 或 `status: feedback` 标签的 issue 尚未就绪，不能认领。
   - 如果机器人已经两次从你这里释放同一个 issue，它就不会再分配给你；请改为向维护者提出请求。
-  - pull request 发起后，在等待评审期间认领一直保留。如果是在等你处理（draft、要求修改
+  - pull request 发起后，在等待评审期间认领一直保留。如果是在等你处理（draft、要求修改且此后你没有推送或评论，
     或检查失败），而你连续 14 天没有推送提交，也没有发表评论，机器人会打上 `stale` 标签；
-    再过 7 天仍无动静，它会关闭 pull request 并释放 issue。发表评论会立即移除该标签，
+    该通知发出 7 天后仍无动静，它会关闭 pull request 并释放 issue。发表评论会立即移除该标签，
     推送则在下一次每日检查时移除。未合并就关闭的 pull request 会在下一次每日检查时释放 issue。
   - 没有先认领就发起了 pull request？如果它针对一个空闲的 `good first issue` 或
     `help wanted` issue 写了 `Fixes #<number>`，且你没有超过上限，机器人会在下一次每日检查时把 issue 分配给你。如果
-    该 issue 已被认领或你超过了上限，pull request 会被打上 `needs issue assignment` 标签并保持打开；
+    该 issue 已被认领、你超过了上限或此前被取消过该 issue 的分配，pull request 会被打上 `needs issue assignment` 标签并保持打开；
     另一方的认领释放后，它就会获得该 issue。机器人从不因为缺少认领而关闭 pull request。
 - **更大的改动**（新项目类型、新工作流、行为变更）：请先提交 issue，等维护者
   确认方向后再写代码。
