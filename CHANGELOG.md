@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.171.1  
-**Last updated:** 2026-12-22T10:07:10Z  
+**Current version:** 4.172.0  
+**Last updated:** 2026-12-22T10:25:06Z  
+
+---
+
+## [4.172.0] - 2026-12-22
+
+**PR:** #1796  
+
+**New features**
+- pro-orchestra: the handoff point now follows the plan size (95% large, 90% small), can be set per profile, and hands over early when the window fills too fast (#1784)
+- pro-orchestra: workers stopped by a usage limit are marked in the ledger, and reap names the dispatch once the account is free (#1403)
+- pro-orchestra: one spend level (generous, normal, saving) with load and disk gates (#1785)
+
+**Bug fixes**
+- The watcher-off test now expects the Windows message, so CI passes and the npm package publishes again (#1766)
 
 ---
 
