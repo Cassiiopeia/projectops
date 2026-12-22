@@ -162,6 +162,10 @@ The projectops Flutter CI/CD system combines **wizard tools** with **GitHub Acti
 > **See and change the switches:** `python3 .github/scripts/store_deploy_config.py show` prints what an automatic release will do per platform and which layer each value came from.
 > `check` simulates the automatic path and exits 1 when a workflow input default would override the file; `set ios deploy_mode store_submit` prints the change and writes it with `--apply`.
 > `"whats_new": {"fixed": true}` pins one store "What's New" text for every language (`text`, default `Improved features and fixed bugs.`); TestFlight and tester notes keep the detailed changelog.
+> Android in plain words: `set android track internal|closed|open` (testing tracks, production stays off), `set android production_rollout 10%`, `set android release_after_approval "by hand"`.
+>
+> **Personal default (set once):** `set --personal ...` keeps your store choices in the projectops user config (`github.changelog_deploy.store_defaults`).
+> In a repo with no store setting, `show` lists them "from personal default" and `adopt --apply` records them in `store-deploy.json`; a repo's own file always wins, and a deploy reads only the repo file.
 >
 > **The default is `store_only`**, in the workflow and inside the Fastfile alike. Previously only the
 > Android Fastfile defaulted to `store_submit`, so calling the lane directly without going through the
@@ -177,7 +181,8 @@ The default keeps today's behaviour (`auto`). Use it for the occasional manual r
 | `auto` (default) | Submitted for review, released as soon as approved | Production sent for review, goes live when approved |
 | `manual` | Submitted for review; after approval a person presses "Release this version" in App Store Connect | Production promoted as a **draft**; a person presses "Start rollout" in Play Console |
 
-- **Where it is set (highest first):** manual run input `store_release_mode` (`default`/`auto`/`manual`, that run only) > repository variable `STORE_RELEASE_MODE` (shared by iOS and Android) > `auto`.
+- **Where it is set (highest first):** manual run input `store_release_mode` (`default`/`auto`/`manual`, that run only) > `"android": {"release_after_approval": "manual"}` in `store-deploy.json` (Android only) > repository variable `STORE_RELEASE_MODE` (shared by iOS and Android) > `auto`.
+  iOS does not read the file key yet (a file that sets it for iOS is refused); use the repository variable or the run input there.
 - Any value other than `auto`/`manual` **fails before the build**, so a typo never silently becomes an automatic release.
 - The run summary shows the release mode and what it did. If the deploy mode is not `store_submit`, it says the value had no effect.
   Pushes are lowered to `store_only` (#816 above), so this mostly matters for a manual `store_submit` run.
@@ -251,7 +256,7 @@ so the existing value stayed. Confirmed by measurement.) Apps that have no share
 | Switch (repository variable / manual run input) | What it does | Default |
 |---|---|---|
 | `ANDROID_PROMOTE_TO_CLOSED_TESTING` | Also uploads to the closed testing track (or `promote_closed_testing` in `store-deploy.json`) | **`true`** (#816) |
-| `ANDROID_PROMOTE_TO_OPEN_TESTING` | Also uploads to the open testing track | `false` |
+| `ANDROID_PROMOTE_TO_OPEN_TESTING` | Also uploads to the open testing track (or `promote_open_testing` in `store-deploy.json`) | `false` |
 | `ANDROID_CLOSED_TESTING_TRACK` | Closed track name | `alpha` |
 | `ANDROID_OPEN_TESTING_TRACK` | Open track name | `beta` |
 
@@ -260,6 +265,8 @@ so the existing value stayed. Confirmed by measurement.) Apps that have no share
 > does not expose review status, so for `review_cooldown_hours` (in `store-deploy.json`, default 48) after the last manual
 > `store_submit` run, both pushes and manual runs upload to internal testing only and leave a warning. To promote right away
 > anyway, run the workflow manually with `force_promote_during_review` on — the review in progress restarts.
+>
+> `store_deploy_config.py set android track closed` sets both promotions in one step (`internal`, `closed`, `open`) and keeps `deploy_mode` at `store_only`.
 >
 > In a manual run, `promote_to_closed_testing` and `promote_to_open_testing` are `default` / `true` / `false`. `default` (the default)
 > follows the same order as a push (`store-deploy.json`, then the repository variable, then the built-in default), so the

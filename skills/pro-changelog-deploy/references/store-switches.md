@@ -13,9 +13,22 @@ Run `show` and say one line: "This release will go up to TestFlight only", or "w
 | "submit to review on every release" | `set ios deploy_mode store_submit` and `set ios auto_submit_on_push true` |
 | "iOS only up to TestFlight" | `set ios deploy_mode store_only` |
 | "use a fixed store message" | `set store whats_new.fixed true` (text empty = `Improved features and fixed bugs.`; `set store whats_new.text "<text>"` for another one) |
-| "only this time, stop at TestFlight" | change nothing: run the workflow manually and pick `store_only`; the saved file stays |
+| "Android only up to closed testing" | `set android track closed` (`internal` = internal testing only, `open` = internal, closed and open testing; each keeps production off) |
+| "release both stores to review" | `set ios deploy_mode store_submit`, `set android deploy_mode store_submit`, and `auto_submit_on_push true` on each |
+| "roll production out to 10% first" | `set android production_rollout 10%` (`0.1` and `full` work too; a person raises the share in Play Console) |
+| "I release Android by hand after approval" | `set android release_after_approval "by hand"` (`manual`; `auto` goes live when approved). Changes only `store_submit`. iOS keeps the repo variable `STORE_RELEASE_MODE` |
+| "always submit for review, in all my repos" | `set --personal ios deploy_mode store_submit` and `set --personal ios auto_submit_on_push true` (the personal default) |
+| "only this time, stop at TestFlight" / "internal testing only this time" | change nothing: run the workflow manually and pick `store_only` (Android: also `promote_to_closed_testing` `false`); the saved file stays |
 
-`set` prints the change and writes only with `--apply`; show the change, get the owner's yes, then run it again with `--apply`. An invalid value or combination is refused with the reason.
+`set` prints the change and writes only with `--apply`; show the change, get the owner's yes, then run it again with `--apply`. An invalid value or combination is refused with the reason (`track production`: production is chosen with `deploy_mode`).
+
+## Set once: personal default
+
+The owner's lasting choice for every repo lives in the projectops user config (`github.changelog_deploy.store_defaults`, same shape as `store-deploy.json`). Precedence: a repo's own `store-deploy.json` always wins; the personal default is only for a repo with no store setting at all, and a deploy never reads it until it is recorded in the repo.
+
+- `show` in such a repo ends with a "Personal default ... (from personal default)" block. Run `adopt --apply` without asking again (the owner chose it once), say one line ("Applied your personal store default: iOS submits for review on every release"), and commit `.github/config/store-deploy.json` with the release.
+- `set` in such a repo starts from the personal default, so one change keeps the rest of it. `--no-personal` starts from nothing.
+- A lasting choice stated in conversation ("always ...") goes through `set` (this repo) or `set --personal` (all repos), never only into the session. "This time only" changes nothing.
 
 ## Rules to keep
 

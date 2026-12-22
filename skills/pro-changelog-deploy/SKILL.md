@@ -104,7 +104,7 @@ curl exit 35 (SSL error) on a Windows internal network: add `--ssl-no-revoke` (`
 | `../references/commit-convention.md` | When reading commit titles to classify release-note items and the version bump |
 | `../references/sensitive-info.md` | Right before posting release notes: masking table, self-review |
 | `references/store-review.md` | The repo has iOS store submission and a version may be waiting for or in review; owner says replace, hold or asks what will happen |
-| `references/store-switches.md` | The repo deploys to Play Store or TestFlight: before a deploy say what the release will do (`show`), or the owner changes how far releases go, or a setting seems ignored |
+| `references/store-switches.md` | The repo deploys to Play Store or TestFlight: before a deploy say what the release will do (`show`), or the owner changes how far releases go (or states a lasting store choice for all repos), or a setting seems ignored |
 
 ## Customize
 

@@ -162,6 +162,10 @@ projectops의 Flutter CI/CD 시스템은 **마법사 도구**와 **GitHub Action
 > **스위치 보기·바꾸기:** `python3 .github/scripts/store_deploy_config.py show` 는 자동 릴리스가 플랫폼별로 무엇을 하고 값이 어느 층에서 왔는지 보여 준다.
 > `check` 는 자동 경로를 흉내 내 워크플로 입력 기본값이 파일을 덮으면 exit 1, `set ios deploy_mode store_submit` 은 변경을 보여 주고 `--apply` 로 쓴다.
 > `"whats_new": {"fixed": true}` 는 스토어 "새로운 기능" 문구를 모든 언어에 하나로 고정한다(`text`, 기본 `Improved features and fixed bugs.`). TestFlight·테스터 노트는 자세한 변경 내역 그대로다.
+> Android 는 쉬운 말로 바꾼다: `set android track internal|closed|open`(테스트 트랙만, 프로덕션은 끔), `set android production_rollout 10%`, `set android release_after_approval "by hand"`.
+>
+> **개인 기본값 (한 번만 정하기):** `set --personal ...` 은 스토어 선택을 projectops 사용자 설정(`github.changelog_deploy.store_defaults`)에 둔다.
+> 스토어 설정이 없는 레포에서는 `show` 가 "from personal default" 로 보여 주고 `adopt --apply` 가 `store-deploy.json` 에 적는다. 레포 파일이 있으면 늘 레포가 이기고, 배포는 레포 파일만 읽는다.
 >
 > **기본값은 `store_only` 다** — 워크플로도, Fastfile 내부도 같다. 예전에는 Android
 > Fastfile 만 `store_submit` 이라, 워크플로를 거치지 않고 lane 을 직접 부르면 프로덕션
@@ -177,7 +181,8 @@ projectops의 Flutter CI/CD 시스템은 **마법사 도구**와 **GitHub Action
 | `auto` (기본) | 심사 제출, 승인 즉시 자동 출시 | 프로덕션 심사 자동 등록, 통과 즉시 출시 |
 | `manual` | 심사 제출, 승인 뒤 App Store Connect 에서 사람이 "이 버전 출시" | 프로덕션 **draft** 승급, 사람이 콘솔에서 "출시 시작" |
 
-- **정하는 곳 (높은 것부터):** 수동 실행 입력 `store_release_mode`(`default`/`auto`/`manual`, 그 실행만) > 레포 변수 `STORE_RELEASE_MODE`(iOS·Android 공통) > `auto`.
+- **정하는 곳 (높은 것부터):** 수동 실행 입력 `store_release_mode`(`default`/`auto`/`manual`, 그 실행만) > `store-deploy.json` 의 `"android": {"release_after_approval": "manual"}`(Android 만) > 레포 변수 `STORE_RELEASE_MODE`(iOS·Android 공통) > `auto`.
+  iOS 는 아직 이 파일 키를 읽지 않는다(iOS 에 적으면 거부된다). iOS 는 레포 변수나 실행 입력을 쓴다.
 - `auto`/`manual` 이외의 값은 **빌드 전에 실패한다.** 오타가 조용히 자동 출시로 넘어가지 않게 하기 위해서다.
 - 실행 요약(Summary)에 이번 실행의 출시 방식과 효과가 남는다. `store_submit` 이 아니면 "영향 없음"으로 적힌다.
   push 는 `store_only` 로 낮아지므로(위 #816) 이 값은 주로 수동 실행 `store_submit` 에서 쓰인다.
@@ -251,7 +256,7 @@ App Store Connect 기존값을 그대로 둔다. (예전에는 빈 파일로 '�
 | 스위치 (레포 변수 / 수동 실행 입력) | 하는 일 | 기본 |
 |---|---|---|
 | `ANDROID_PROMOTE_TO_CLOSED_TESTING` | 비공개 테스트 트랙에도 올린다 (`store-deploy.json` 의 `promote_closed_testing` 으로도) | **`true`** (#816) |
-| `ANDROID_PROMOTE_TO_OPEN_TESTING` | 공개 테스트 트랙에도 올린다 | `false` |
+| `ANDROID_PROMOTE_TO_OPEN_TESTING` | 공개 테스트 트랙에도 올린다 (`store-deploy.json` 의 `promote_open_testing` 으로도) | `false` |
 | `ANDROID_CLOSED_TESTING_TRACK` | 비공개 트랙 이름 | `alpha` |
 | `ANDROID_OPEN_TESTING_TRACK` | 공개 트랙 이름 | `beta` |
 
@@ -259,6 +264,8 @@ App Store Connect 기존값을 그대로 둔다. (예전에는 빈 파일로 '�
 > 심사가 도는 동안 올리면 그 심사가 다시 시작된다. Play API 에는 심사 상태가 없어서, 마지막 수동 `store_submit`
 > 실행 뒤 `review_cooldown_hours`(`store-deploy.json`, 기본 48시간) 동안은 push 든 수동 실행이든 내부 테스트에만 올리고 경고를 남긴다.
 > 그래도 바로 올려야 하면 수동 실행에서 `force_promote_during_review` 를 켠다 — 진행 중인 심사가 다시 시작된다.
+>
+> `store_deploy_config.py set android track closed` 는 두 승급을 한 번에 정하고(`internal`, `closed`, `open`) `deploy_mode` 는 `store_only` 로 둔다.
 >
 > 수동 실행의 `promote_to_closed_testing`·`promote_to_open_testing` 은 `default`/`true`/`false` 중에 고른다. `default`(기본)는
 > push 와 같은 순서(`store-deploy.json` → 레포 변수 → 기본값)를 따르므로, 레포 변수 `ANDROID_PROMOTE_TO_CLOSED_TESTING=false` 가 수동 실행에도 먹는다.

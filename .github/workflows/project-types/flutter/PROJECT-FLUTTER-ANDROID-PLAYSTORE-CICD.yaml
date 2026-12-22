@@ -44,9 +44,9 @@ on:
           - store_only
           - store_prepare
           - store_submit
-      # Changes the release mode for this run only. default = repo variable STORE_RELEASE_MODE → auto (#1125)
+      # Changes the release mode for this run only. default = store-deploy.json, then repo variable STORE_RELEASE_MODE, then auto
       store_release_mode:
-        description: "Release after review (store_submit only): auto = goes live when approved / manual = production stays a draft and a person starts the rollout in Play Console. default = repo variable STORE_RELEASE_MODE, then auto"
+        description: "Release after review (store_submit only): auto = goes live when approved / manual = production stays a draft and a person starts the rollout in Play Console. default = store-deploy.json android.release_after_approval, then repo variable STORE_RELEASE_MODE, then auto"
         required: false
         default: "default"
         type: choice
@@ -65,7 +65,7 @@ on:
           - "true"
           - "false"
       promote_to_open_testing:
-        description: "Also upload to the open testing (beta) track. default = repo variable ANDROID_PROMOTE_TO_OPEN_TESTING, then false"
+        description: "Also upload to the open testing (beta) track. default = store-deploy.json, then repo variable ANDROID_PROMOTE_TO_OPEN_TESTING, then false"
         required: false
         default: "default"
         type: choice
@@ -161,7 +161,8 @@ env:
   # Raising the fraction after a staged rollout is not automated — a person raises it in Play Console Production > Release management,
   # and halts the rollout on the same screen if something goes wrong. Change it with the repo variable ANDROID_PRODUCTION_ROLLOUT.
   PRODUCTION_ROLLOUT: ${{ vars.ANDROID_PRODUCTION_ROLLOUT || '1.0' }}
-  # Release mode (#1125) — who releases after review passes in store_submit. Priority: manual run input > repo variable > auto
+  # Release mode — who releases after review passes in store_submit.
+  # Priority: manual run input > store-deploy.json android.release_after_approval (the resolve step) > repo variable > auto
   #   auto   : production promoted as completed → released as soon as review passes (default, current behavior)
   #   manual : production promoted as draft → a person presses 'Start rollout' in the console (the Play API has no "review only, hold" state)
   # The repo variable STORE_RELEASE_MODE is shared with iOS (PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml).
@@ -758,6 +759,8 @@ jobs:
           INPUT_DEPLOY_MODE: ${{ github.event.inputs.deploy_mode }}
           # Only a manual run choosing true/false wins over the file (default and push let the file win, #1005)
           INPUT_PROMOTE_TO_CLOSED_TESTING: ${{ github.event.inputs.promote_to_closed_testing }}
+          INPUT_PROMOTE_TO_OPEN_TESTING: ${{ github.event.inputs.promote_to_open_testing }}
+          INPUT_STORE_RELEASE_MODE: ${{ github.event.inputs.store_release_mode }}
         run: python3 .github/scripts/store_deploy_config.py resolve --platform android
 
       # Store review policy (#1644): only hold matters on Android (it lowers store_prepare/store_submit to store_only for this run).
@@ -806,6 +809,13 @@ jobs:
           mkdir -p android/fastlane
           cp android/fastlane/Fastfile.playstore android/fastlane/Fastfile
           echo "✅ Fastfile copied (Fastfile.playstore → Fastfile)"
+
+          # store-deploy.json can set the release mode to manual after the preflight in prepare-build ran,
+          # so check again here: a Fastfile that never reads it would still release production when approved.
+          if [ "$STORE_RELEASE_MODE" = "manual" ] && ! grep -q "STORE_RELEASE_MODE" android/fastlane/Fastfile.playstore; then
+            echo "::error title=Fastfile does not read STORE_RELEASE_MODE::Release mode is manual, but android/fastlane/Fastfile.playstore never reads STORE_RELEASE_MODE, so production would still go live when approved. Regenerate it with .github/util/flutter/playstore-wizard, or set the release mode back to auto."
+            exit 1
+          fi
 
           # If the Fastfile does not read a value the workflow passes, the setting is silently ignored (#766).
           # This really happened with a hand-edited Fastfile, so when a non-default value is passed

@@ -76,6 +76,9 @@ fi
 > Inputs: `deploy_mode`, `promote_to_closed_testing`, `promote_to_open_testing`, `store_release_mode`, `store_review`; the env expression
 > is `(github.event.inputs.X != 'default' && github.event.inputs.X) || vars.… || '<default>'`, and the config step reads it through
 > `store_deploy_config.py` `manual_choice`. After touching one, run `python3 .github/scripts/store_deploy_config.py check` in a repo that has the file.
+> A file key whose run input can override it needs that input passed to the resolve step as `INPUT_<NAME>` (Android: `INPUT_DEPLOY_MODE`,
+> `INPUT_PROMOTE_TO_CLOSED_TESTING`, `INPUT_PROMOTE_TO_OPEN_TESTING`, `INPUT_STORE_RELEASE_MODE`); `check` fails when one is missing.
+> `resolve` reads only the repo file: a personal default (`github.changelog_deploy.store_defaults`) reaches a deploy only after `adopt --apply` records it.
 
 ### Release gate marker in store workflows
 
