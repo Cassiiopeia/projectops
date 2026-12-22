@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import (accounts, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
+from . import (accounts, build_outputs, machine, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
                runtimes, seat, stops, store, successor, successor_claim, early_handover, handoff_points)
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import HOME_FOLDER_NAME, projectops_home
@@ -28,6 +28,8 @@ ON_LIMIT_WAIT = "wait"
 ON_LIMIT_TELL = "tell"
 ON_LIMIT_SUCCESSOR = "successor"
 # Sessions the watcher may start by itself in a day; after that it only tells
+DISK_RECOVERED_FACTOR = 1.2
+DISK_LISTED = 5
 STARTS_PER_DAY = 4
 NOTIFY_TIMEOUT_SECONDS = 10
 
@@ -194,8 +196,29 @@ def tick(run: Path) -> list:
         elif verdict.state == "unproven":
             done += _say_unproven(run, worker, task["id"], verdict)
     done += _say_stopped_workers(run, stopped, is_lead_stopped)
+    done += _say_disk_low(run, root, effective)
     done += say_all_over_limit(run)
     return done + _wake_after_reset(run, read)
+
+
+def _say_disk_low(run: Path, root, effective) -> list:
+    """One message per computer while the disk stays low, with what this run can give back and the command"""
+    minimum = effective.get("machine.min_free_disk_gb")
+    free = machine.free_disk_gb(root or run)
+    if not isinstance(minimum, (int, float)) or minimum <= 0 or free is None:
+        return []
+    is_told = store.read_json(process_path(), {}).get("disk_low", False)
+    # Told again only after it recovered with some margin, so a disk around the limit is not repeated
+    if free >= minimum * DISK_RECOVERED_FACTOR and is_told:
+        _change_state(process_path(), lambda state: state.pop("disk_low", None))
+    if free >= minimum or is_told:
+        return []
+    _change_state(process_path(), lambda state: state.update(disk_low=True))
+    entries = build_outputs.removable(run)
+    listed = ", ".join(f"{entry['path']} ({entry['bytes'] / 1024 ** 3:.1f} GB, {entry['task_id']})" for entry in entries[:DISK_LISTED])
+    action = (f"Removable build output of verified tasks: {listed}. Run `orchestra_cli.py clean-builds --run {run.name} --apply`."
+              if entries else "No build output of a verified task of this run to remove.")
+    return _say_once(run, f"disk:{time.time()}", f"disk low: {free:.1f} GB free, limit {minimum:g} GB. {action}")
 
 
 def say_all_over_limit(run: Path) -> list:
