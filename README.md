@@ -150,6 +150,8 @@ npx projectops --mode skills
 
 If you only need one piece of this, a smaller tool may suit you better ([full comparison](https://cassiiopeia.github.io/projectops/compare)).
 
+It is not for you if your code is not on GitHub with GitHub Actions, or if you want to merge every release PR by hand (the release PR merges itself).
+
 | | projectops | release-please | semantic-release | changesets |
 |---|---|---|---|---|
 | Version decided from | Commit titles | Conventional Commits | Conventional Commits | Changeset files |
