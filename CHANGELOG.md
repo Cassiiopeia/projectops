@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.161.0  
-**Last updated:** 2026-12-22T01:57:43Z  
+**Current version:** 4.162.0  
+**Last updated:** 2026-12-22T02:29:18Z  
+
+---
+
+## [4.162.0] - 2026-12-22
+
+**PR:** #1711  
+
+**New features**
+- pro-code-consult reads your personal comment rules (`orchestra style` rules whose id starts with `comment-`) ahead of the repo's comment style, and `diff` flags a new comment that only restates the line below it. A correction can be saved once as a rule.
+- pro-orchestra: the lead enforces worker model limits and carries run rules, decisions and recovery steps across dispatch.
+
+**Bug fixes**
+- pro-orchestra: `send` no longer fails for Claude Code leads when no finish notification comes back.
+- pro-orchestra: machine checks ask the runtime whether it finds a machine's start, instead of naming Paseo, so the architecture rule passes again.
 
 ---
 
