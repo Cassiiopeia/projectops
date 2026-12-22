@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -65,6 +66,24 @@ def _dead_grant(context: RunContext, name: str, agent_id: str) -> Optional[int]:
     return None
 
 
+def _tell_idle_holder(name: str) -> None:
+    """Others wait and the holder has run no build for 10 minutes > holder and its lead told once; the lock stays"""
+    # Windows cannot list the holder's commands, so idle cannot be told there
+    record = computer_locks.claim_idle_look(name) if os.name != "nt" else None
+    if record is None:
+        return
+    seconds = computer_locks.note_idle(name, record["grant"], lock_holders.has_running_build(record["agent_id"]))
+    if seconds < computer_locks.IDLE_HOLDER_SECONDS:
+        return
+    run = store.run_dir(record["project"], record["run_id"])
+    text = (f"lock {name}: others are waiting and no build of its holder {record['agent_id']} has run for "
+            f"{int(seconds // 60)} minutes. Holder: start the work now, or: orchestra_cli.py lock release {name}. "
+            "The lock is not taken away.")
+    holder = roster.agent_by_id(run, record["agent_id"])
+    if watcher._say_once(run, f"lock_idle:{name}:{record['grant']}", text) and holder is not None:
+        watcher._send(holder, text)
+
+
 def _take(context: RunContext, args, is_waiting: bool) -> dict:
     minutes = context.lease_minutes(args.minutes)
     if not is_valid_lease_minutes(minutes):
@@ -98,6 +117,8 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
     except device_lock_bridge.BridgeLockBusy as error:
         return refusal_answer(context, Refusal("device_check_busy", {"name": name, "reason": str(error)[:200]}))
     if isinstance(granted, Refusal):
+        if granted.code in ("lock_held", "lock_stale"):
+            _tell_idle_holder(name)
         return _taken_answer(context, granted)
     next_text = f"use it, take it again to keep it longer, then: orchestra_cli.py lock release {name}"
     if not own_ids:
