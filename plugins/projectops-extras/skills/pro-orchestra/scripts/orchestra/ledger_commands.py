@@ -130,6 +130,9 @@ def _caller_agent_id(args, context: RunContext):
     return args.agent_id or caller_run.worker_agent_id(context.run)
 
 
+HEARTBEAT_TASK_KEYS = ("id", "status", "agent_id", "lease_until", "last_step")
+
+
 def cmd_heartbeat(args) -> dict:
     def execute(context: RunContext) -> dict:
         lease_minutes = context.lease_minutes(args.lease_minutes)
@@ -138,8 +141,12 @@ def cmd_heartbeat(args) -> dict:
             # The agent's own roster lease (agent register) lives as long as its task lease
             roster.refresh_agent_lease(context.run, outcome["agent_id"], lease_end_text(lease_minutes))
         _say_over_limit(context, outcome)
-        return _task_answer(context, outcome, "ledger.heartbeat",
-                            "orchestra_cli.py report {task_id} --summary-file <file> --agent-id <id> when done")
+        answer = _task_answer(context, outcome, "ledger.heartbeat",
+                              "orchestra_cli.py report {task_id} --summary-file <file> --agent-id <id> when done")
+        if "task" in answer:
+            # Sent at every step: the order, metrics and results the worker already has stay out
+            answer["task"] = {key: answer["task"].get(key) for key in HEARTBEAT_TASK_KEYS}
+        return answer
 
     return in_run(args, execute)
 

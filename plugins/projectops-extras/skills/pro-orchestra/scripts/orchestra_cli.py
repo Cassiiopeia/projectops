@@ -42,6 +42,8 @@ BRIEF_DROPPED_LISTS = ("tasks",)
 STATUS_DISPLAY_ORDER = ("todo", "claimed", "running", "reported", "verified", "failed", "interrupted", "cancelled")
 # Longest cell text in the markdown table
 TABLE_CELL_MAX_CHARACTERS = 60
+# Tasks in these statuses are closed: status lists them only with --all, task_counts still counts them
+CLOSED_TASK_STATUSES = ("verified", "cancelled")
 
 
 # --field / --fields of this run (set by main, read by emit)
@@ -89,10 +91,10 @@ def _use_utf8_output() -> None:
 
 def cmd_status(args) -> dict:
     """The run (--run, else current): lead first (any session can find it), then task counts, then a short table of roles and tasks"""
-    return run_context.in_run(args, _status_of_run)
+    return run_context.in_run(args, lambda context: _status_of_run(context, args.is_all))
 
 
-def _status_of_run(context: run_context.RunContext) -> dict:
+def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dict:
     texts, run, run_id, project_info = context.texts, context.run, context.run_id, context.project_info
     watcher.ensure_started(run, context.effective)
     # run.json, ledger and roster change under their locks (run.json only at close), so they are read under them too
@@ -105,15 +107,19 @@ def _status_of_run(context: run_context.RunContext) -> dict:
     task_rows = [_task_row(task) for task in saved_tasks if isinstance(task, dict)]
     role_rows = [_role_row(name, entry) for name, entry in saved_roles.items() if isinstance(entry, dict)]
     task_counts = _count_by_status(task_rows)
+    # A long run has hundreds of closed tasks: their rows would be most of the answer
+    shown_rows = task_rows if is_all else [row for row in task_rows if row["status"] not in CLOSED_TASK_STATUSES]
+    hidden_count = len(task_rows) - len(shown_rows)
     lead_row = next((row for row in role_rows if row["role"] == LEAD_ROLE_NAME), None)
     handover = lead_state.read_state(run)
     summary_lines = [_lead_line(texts, lead_row), *_handover_lines(texts, handover), *_other_roles_lines(texts, role_rows),
                      _task_counts_line(texts, task_counts)]
     return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
-            "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows,
-            "table_markdown": _table_markdown(role_rows, task_rows),
+            "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": shown_rows,
+            "closed_tasks_hidden": hidden_count,
+            "table_markdown": _table_markdown(role_rows, shown_rows),
             "name": run_meta.get("name"), "other_run": context.other_run.label if context.other_run else None, "unhandled_messages": len(inbox.unhandled(run)),
-            "summary": "\n".join(summary_lines), "next": None}
+            "summary": "\n".join(summary_lines), "next": "status --all lists the closed tasks too" if hidden_count else None}
 
 
 def _task_row(task: dict) -> dict:
@@ -258,6 +264,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     run_option = run_context.run_option_parser()
     status = commands_parser.add_parser("status", parents=[common, run_option], help="current lead, task counts, roles and tasks")
+    status.add_argument("--all", dest="is_all", action="store_true", help="also list verified and cancelled tasks")
     status.set_defaults(handler=cmd_status)
 
     effective = commands_parser.add_parser("effective", parents=[common, run_option],
