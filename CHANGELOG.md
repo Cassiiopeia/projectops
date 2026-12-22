@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.173.0  
-**Last updated:** 2026-12-22T10:39:30Z  
+**Current version:** 4.174.0  
+**Last updated:** 2026-12-22T10:43:42Z  
+
+---
+
+## [4.174.0] - 2026-12-22
+
+**PR:** #1811  
+
+**New features**
+- pro-orchestra: `close-task` ends an old task no report will come for (#1809)
 
 ---
 
