@@ -99,7 +99,7 @@ npx projectops
 2. 选择 **Add > Add marketplace > Add from a repository**，输入 `Cassiiopeia/projectops`。
 3. 打开 **Sync automatically**，然后添加 `projectops`，需要的话再添加 `projectops-extras`。
 
-手机应用没有这个菜单，请在浏览器中操作一次。**Add custom connector** 是填写 MCP 服务器地址的窗口，填在这里会出现 https 错误。安装时“包含会运行代码的组件”的提示指的是插件的 hooks，hooks 只在 Cowork 和 Claude Code 中、在你的电脑上运行。需要 git 或 GitHub 令牌的技能仍然需要 Claude Code：[聊天中可用的功能](https://cassiiopeia.github.io/projectops/skills#claude-app-claude-ai-desktop-mobile-and-cowork)（英文）。
+手机应用没有这个菜单，请在浏览器中操作一次。**Add custom connector** 是填写 MCP 服务器地址的窗口，填在这里会出现 https 错误。安装时“包含会运行代码的组件”的提示指的是插件的 hooks，hooks 只在 Cowork 和 Claude Code 中、在你的电脑上运行。需要 git 或 GitHub 令牌的技能仍然需要 Claude Code：[聊天中可用的功能](https://cassiiopeia.github.io/projectops/skills#claude-app-claudeai-desktop-mobile-and-cowork)（英文）。
 
 <details>
 <summary>查看全部 19 个 Agent Skills 及安装方法</summary>

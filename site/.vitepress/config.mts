@@ -46,13 +46,15 @@ function toSiteLinkHref(sourceRelativePath: string, href: string): string | null
 // First paragraph of a doc > search result description (when frontmatter has no description)
 // Heading id characters: VitePress default, with two GitHub-style changes (keep underscores · no _ prefix for leading digits)
 // Doc links are written as GitHub anchors, so GitHub and the site must use the same ids
+// GitHub drops dots from anchors (store.review_policy > storereview_policy), so they are removed, not hyphenated
+const HEADING_DOTS = /\./g
 const HEADING_CONTROL_CHARACTERS = /[\u0000-\u001f]/g
-const HEADING_SPECIAL_CHARACTERS = /[\s~`!@#$%^&*()\-+=[\]{}|\\;:"'“”‘’<>,.?/]+/g
+const HEADING_SPECIAL_CHARACTERS = /[\s~`!@#$%^&*()\-+=[\]{}|\\;:"'“”‘’<>,?/]+/g
 const HEADING_COMBINING_MARKS = /[\u0300-\u036F]/g
 
 /** Heading > id: strip accents then recompose NFC (keeps Hangul syllables), keep underscores, leading digits as is */
 function toHeadingSlug(title: string): string {
-  return title.normalize('NFKD').replace(HEADING_COMBINING_MARKS, '').replace(HEADING_CONTROL_CHARACTERS, '')
+  return title.normalize('NFKD').replace(HEADING_COMBINING_MARKS, '').replace(HEADING_CONTROL_CHARACTERS, '').replace(HEADING_DOTS, '')
     .replace(HEADING_SPECIAL_CHARACTERS, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '')
     .toLowerCase().normalize('NFC')
 }

@@ -50,7 +50,7 @@ When an issue is created, it posts a comment with a recommended branch name and 
 
 ### Example of the generated comment
 
-```markdown
+````markdown
 <!-- Guide by SUH-LAB (marker for old workflow versions, not visible on screen) -->
 <!-- Guide by ProjectOps -->
 
@@ -70,7 +70,7 @@ git checkout -b 20260112_#145_add_login_feature
 ```
 
 <sub>Branch name by <a href="https://github.com/Cassiiopeia/projectops">ProjectOps</a></sub>
-```
+````
 
 ### Branch name rule
 

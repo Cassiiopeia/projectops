@@ -50,7 +50,7 @@
 
 ### 자동 생성 댓글 예시
 
-```markdown
+````markdown
 <!-- Guide by SUH-LAB (구버전 워크플로우 호환용 표식, 화면에는 보이지 않음) -->
 <!-- Guide by ProjectOps -->
 
@@ -70,7 +70,7 @@ git checkout -b 20260112_#145_로그인_기능_추가
 ```
 
 <sub>브랜치 이름 제공: <a href="https://github.com/Cassiiopeia/projectops">ProjectOps</a></sub>
-```
+````
 
 ### 브랜치명 규칙
 

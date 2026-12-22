@@ -98,7 +98,7 @@ No terminal needed. Add the marketplace once and the skills follow your account 
 2. Select **Add > Add marketplace > Add from a repository** and enter `Cassiiopeia/projectops`.
 3. Turn on **Sync automatically**, then add `projectops` and, if you want it, `projectops-extras`.
 
-The phone app has no menu for this, so do it once in a browser. **Add custom connector** is the wrong dialog: it takes MCP server URLs and fails with an https error. The install warning about components that run code means the plugins' hooks, which run only in Cowork and Claude Code on your computer. Skills that need git or your GitHub token still need Claude Code: [what works in chat](https://cassiiopeia.github.io/projectops/skills#claude-app-claude-ai-desktop-mobile-and-cowork).
+The phone app has no menu for this, so do it once in a browser. **Add custom connector** is the wrong dialog: it takes MCP server URLs and fails with an https error. The install warning about components that run code means the plugins' hooks, which run only in Cowork and Claude Code on your computer. Skills that need git or your GitHub token still need Claude Code: [what works in chat](https://cassiiopeia.github.io/projectops/skills#claude-app-claudeai-desktop-mobile-and-cowork).
 
 <details>
 <summary>See all 18 Agent Skills and how to install them</summary>

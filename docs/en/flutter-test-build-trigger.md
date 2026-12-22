@@ -447,7 +447,7 @@ Leave `XCODE_VERSION` empty to use the highest stable `/Applications/Xcode_*.app
 
 From April 2027, App Store Connect accepts only apps built with the iOS 27 SDK (Xcode 27 or later). The iOS build jobs run on the Xcode 27 runner (`xcode-27`) by default.
 
-1. Make sure the app uses the UIScene lifecycle. Apps built with the iOS 27 SDK quit at launch without it. With Flutter 3.38 or later, `ios/Runner/Info.plist` must have `UIApplicationSceneManifest` ([migration guide](https://flutter.dev/go/uiscene-migration)).
+1. Make sure the app uses the UIScene lifecycle. Apps built with the iOS 27 SDK quit at launch without it. With Flutter 3.38 or later, `ios/Runner/Info.plist` must have `UIApplicationSceneManifest` ([migration guide](https://docs.flutter.dev/release/breaking-changes/uiscenedelegate)).
 2. If you pinned `XCODE_VERSION` to 26.x, clear it: the Xcode 27 runner has no 26.x.
 3. If the app cannot move to UIScene yet, set the repo variable `IOS_RUNNER` to `macos-26` (Settings > Secrets and variables > Actions > Variables). Until you migrate, builds run on the Xcode 26 runner, print a deadline warning and App Store Connect mails ITMS-90725.
 

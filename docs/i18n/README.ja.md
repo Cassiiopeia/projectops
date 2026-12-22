@@ -99,7 +99,7 @@ Node.js 20.12 以上と Git が必要です（Agent Skills には Python 3 も�
 2. **Add > Add marketplace > Add from a repository** を選び、`Cassiiopeia/projectops` を入力します。
 3. **Sync automatically** をオンにして `projectops` を追加します。必要なら `projectops-extras` も追加します。
 
-スマートフォンのアプリにはこのメニューがないので、一度ブラウザで行ってください。**Add custom connector** は MCP サーバーの URL を入れる画面なので、ここに入れると https エラーになります。インストール時の「コードを実行するコンポーネント」の警告はプラグインの hooks のことで、hooks は Cowork と Claude Code であなたのコンピューター上でだけ動きます。git や GitHub トークンが必要なスキルには引き続き Claude Code が必要です：[チャットで使えるもの](https://cassiiopeia.github.io/projectops/skills#claude-app-claude-ai-desktop-mobile-and-cowork)（英語）。
+スマートフォンのアプリにはこのメニューがないので、一度ブラウザで行ってください。**Add custom connector** は MCP サーバーの URL を入れる画面なので、ここに入れると https エラーになります。インストール時の「コードを実行するコンポーネント」の警告はプラグインの hooks のことで、hooks は Cowork と Claude Code であなたのコンピューター上でだけ動きます。git や GitHub トークンが必要なスキルには引き続き Claude Code が必要です：[チャットで使えるもの](https://cassiiopeia.github.io/projectops/skills#claude-app-claudeai-desktop-mobile-and-cowork)（英語）。
 
 <details>
 <summary>Agent Skills 全 19 種とインストール方法を見る</summary>
