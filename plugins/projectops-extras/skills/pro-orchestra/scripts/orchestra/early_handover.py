@@ -42,6 +42,15 @@ def start(run: Path, root, effective, lead) -> Optional[tuple]:
     return alias, agent_id, problem
 
 
+def cancel(run: Path, agent_id: str) -> None:
+    """The successor cannot take the term: its claim and name are dropped, so the next look starts another"""
+    with seat.locked(run):
+        claim = successor_claim.pending(run)
+        if claim and claim.get("agent_id") == agent_id:
+            successor_claim.save(run, None)
+            lead_state.clear_state(run)
+
+
 def _is_lead_starting_one(run: Path) -> bool:
     state = lead_state.read_state(run)
     if not state or state["state"] != lead_state.STATE_AWAITING_LEAD:

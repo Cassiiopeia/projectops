@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.172.1  
-**Last updated:** 2026-12-22T10:27:03Z  
+**Current version:** 4.172.2  
+**Last updated:** 2026-12-22T10:29:56Z  
+
+---
+
+## [4.172.2] - 2026-12-22
+
+**PR:** #1803  
+
+**Bug fixes**
+- pro-orchestra: a dispatched worker or successor that comes up on another account is refused and not counted against the daily cap; providers that pin the account are preferred (#1797)
+
+**Improvements**
+- pro-orchestra: one usage-limit message per account with all stopped tasks (#1798)
 
 ---
 

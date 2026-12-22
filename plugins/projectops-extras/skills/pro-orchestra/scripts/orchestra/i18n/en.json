@@ -237,6 +237,7 @@
     "unknown_decision": "No decision {decision_id} in this run.",
     "decision_answered": "Decision {decision_id} is already answered.",
     "bad_decision_text": "An answer needs text.",
+    "wrong_account": "This session runs on {real}, but it was started for {expected}.",
     "not_successor": "{agent_id} cannot take the lead: {problem}.",
     "resume_not_allowed": "The handover pause ({state}) stays: only the current lead can end it, or anyone once its wait time has passed (wait time: {resume_after}).",
     "bad_observed": "The observations cannot be used: {problem}.",
