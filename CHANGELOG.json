@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T15:17:11Z",
-    "currentVersion": "4.181.2",
+    "lastUpdated": "2026-12-22T16:51:05Z",
+    "currentVersion": "4.181.3",
     "projectType": "basic",
-    "totalReleases": 553,
+    "totalReleases": 554,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.181.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1876,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Orchestra `lock run`: a second run of the same lock now waits, also from the same agent, so the lock is no longer released while a command still runs under it. A refused renewal names who holds the lock.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Orchestra `lock run`: a second run of the same lock now waits, also from the same agent, so the lock is no longer released while a command still runs under it. A refused renewal names who holds the lock."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.181.2",
       "project_type": "basic",

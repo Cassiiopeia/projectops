@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.181.2  
-**Last updated:** 2026-12-22T15:17:11Z  
+**Current version:** 4.181.3  
+**Last updated:** 2026-12-22T16:51:05Z  
+
+---
+
+## [4.181.3] - 2026-12-22
+
+**PR:** #1876  
+
+**Bug fixes**
+- Orchestra `lock run`: a second run of the same lock now waits, also from the same agent, so the lock is no longer released while a command still runs under it. A refused renewal names who holds the lock.
 
 ---
 
