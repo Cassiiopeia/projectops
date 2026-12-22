@@ -8,7 +8,7 @@
 //   Every function is async.
 import { emitKeypressEvents } from "node:readline";
 import { stdin, stdout } from "node:process";
-import { visualWidth } from "./ansi.js";
+import { visualWidth, isColorOff } from "./ansi.js";
 import { t } from "../i18n/index.js";
 
 export const CANCEL = Symbol("cancel");
@@ -30,7 +30,7 @@ const c = {
   reset: `${ESC}0m`, dim: `${ESC}2m`, bold: `${ESC}1m`,
   cyan: `${ESC}36m`, green: `${ESC}32m`, gray: `${ESC}90m`, yellow: `${ESC}33m`,
 };
-const paint = (s, color) => `${color}${s}${c.reset}`;
+const paint = (s, color) => (isColorOff() ? s : `${color}${s}${c.reset}`);
 const hideCursor = () => stdout.write(`${ESC}?25l`);
 const showCursor = () => stdout.write(`${ESC}?25h`);
 
@@ -111,8 +111,9 @@ function keySession(renderFn, onKey) {
 }
 
 // ── Single select (arrow keys + Enter) ───────────────────────────────────────
-// options: [{value,label,hint?}]. Returns the selected value or CANCEL.
-export async function select({ message, options, initialIndex = 0 }) {
+// options: [{value,label,hint?,detail?}]. Returns the selected value or CANCEL.
+// detail: a dim line under its option. footer: dim lines between the options and the key hint.
+export async function select({ message, options, initialIndex = 0, footer = [] }) {
   if (!stdin.isTTY) {
     // Non-TTY: return the default (first item) — guards pipe environments
     return options[initialIndex]?.value;
@@ -128,7 +129,9 @@ export async function select({ message, options, initialIndex = 0 }) {
       const label = sel ? paint(o.label, c.cyan) : o.label;
       const hint = o.hint && sel ? paint(`  (${o.hint})`, c.dim) : "";
       lines.push(`${S_BAR}  ${marker} ${label}${hint}`);
+      if (o.detail) lines.push(`${S_BAR}      ${paint(o.detail, c.dim)}`);
     });
+    if (footer.length) lines.push(S_BAR, ...footer.map((line) => `${S_BAR}  ${paint(line, c.dim)}`));
     lines.push(paint(`└  ${t("engine.hint.select")}`, c.gray));
     r.render(lines);
   };

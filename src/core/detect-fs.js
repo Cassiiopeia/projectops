@@ -15,7 +15,7 @@ const readFile = (root) => (rel) => {
   try { return readFileSync(join(root, rel), "utf8"); } catch { return null; }
 };
 
-function gitOut(root, args, env) {
+export function gitOut(root, args, env) {
   try {
     return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env }).trim();
   } catch { return ""; }

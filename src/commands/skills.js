@@ -34,6 +34,7 @@ export function formatStatuses(rows, templateVersion) {
 
 // Shared entry for interactive/non-interactive. opts: {io, templateVersion, sourceSkillsDir, tempDir, interactive, ui, installedOnly}
 // installedOnly (update mode): limits non-interactive apply to already-installed adapters.
+// targets: adapter ids to limit non-interactive apply to (the tools the start card named).
 // Never installs into IDEs not yet installed — an update's contract is "bring what exists up to date".
 export async function runSkills(opts = {}) {
   const io = opts.io || defaultIo();
@@ -52,11 +53,14 @@ export async function runSkills(opts = {}) {
   if (!opts.interactive) {
     for (const { adapter, status } of rows) {
       if (opts.installedOnly && !status.installed) continue;
+      if (opts.targets && !opts.targets.includes(adapter.id)) continue;
       const ok = safe(() => adapter.apply(io, ctx), false);
       if (!ok && !status.cliMissing) exitCode = 1;
       // Each adapter runs synchronously (spawnSync, file copies): let a Ctrl+C stop the run before the next one
       await yieldToSignals();
     }
+    // The start card asks nothing about the advanced features, so say how to add them
+    if (opts.targets) showExtrasCommands(io, rows.filter(({ adapter }) => opts.targets.includes(adapter.id)));
     return exitCode;
   }
 
@@ -124,6 +128,14 @@ async function offerExtras(io, ui, rows, selected) {
     await yieldToSignals();
   }
   return failed;
+}
+
+function showExtrasCommands(io, rows) {
+  const missing = rows.filter(({ adapter, status }) => adapter.extras && !status.cliMissing && !safe(() => adapter.extras.isInstalled(io), false));
+  if (!missing.length) return;
+  io.log("");
+  io.log(t("skills.extras.later"));
+  for (const { adapter } of missing) io.log(`  ${adapter.label}: ${adapter.extras.command}`);
 }
 
 function safe(fn, fallback) { try { return fn(); } catch { return fallback; } }

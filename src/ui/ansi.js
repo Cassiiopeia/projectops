@@ -1,6 +1,6 @@
 // Shared ANSI helpers — shared by banner/status-cards (independent of readline-engine's internal helpers, zero dependencies)
 const E = "\x1b[";
-export const A = {
+const ANSI_CODES = {
   reset: `${E}0m`,
   bold: `${E}1m`,
   dim: `${E}2m`,
@@ -10,6 +10,9 @@ export const A = {
   magenta: `${E}35m`,
   gray: `${E}90m`,
 };
+// NO_COLOR (no-color.org): the same text without color codes
+export const isColorOff = () => Boolean(process.env.NO_COLOR);
+export const A = isColorOff() ? Object.fromEntries(Object.keys(ANSI_CODES).map((name) => [name, ""])) : ANSI_CODES;
 export const paint = (s, color) => `${color}${s}${A.reset}`;
 
 // Approximate display width (CJK 2 cells · ANSI sequences 0) — for aligning the box's right edge
@@ -30,4 +33,15 @@ export function visualWidth(s) {
 export function padEndVisual(s, targetWidth) {
   const pad = targetWidth - visualWidth(s);
   return pad > 0 ? String(s) + " ".repeat(pad) : String(s);
+}
+
+// Cut plain text to a display width, marking the cut with an ellipsis
+export function truncateVisual(s, maxWidth) {
+  if (visualWidth(s) <= maxWidth) return String(s);
+  let out = "";
+  for (const ch of String(s)) {
+    if (visualWidth(out + ch) > maxWidth - 1) break;
+    out += ch;
+  }
+  return `${out}…`;
 }

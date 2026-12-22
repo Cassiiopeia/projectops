@@ -31,6 +31,17 @@ npx projectops --help
 | `issues` | Issue/PR templates only |
 | `skills` | Agent Skills only |
 
+### First install: one card
+
+In a repository that has no `version.yml` yet, the wizard reads the repository and shows one card: scope, project type, version, branch, release layout, deploy, PR comments, repository language and the AI tools the skills go into, each with the file it was detected from. Below it are the number of files that will be added or edited and what happens to the `deploy` branch. **Enter starts**; nothing is committed or pushed.
+
+- Change only what you want: pick a row (arrow keys, `j`/`k` or its number), then you are back on the card.
+- Deploy is **none** unless the repository says otherwise: a `vercel.json`, or a `Dockerfile` for a type the template can deploy. A deploy workflow of your own is left alone.
+- When no file names a project type, only that is asked.
+- Cancel or Ctrl+C on the card creates nothing. `NO_COLOR` turns colors off.
+
+Updating an existing install and non-interactive runs (`--force`) work as before.
+
 Every choice is saved under `metadata.template.options.*` in `version.yml` and reused on the next update without asking again.
 
 > **Options the wizard does not ask about**: `semver_auto` (how far a release bumps the version, #546) is not in the question list.

@@ -1,6 +1,7 @@
 // Completion summary, printed to stderr after an install.
 // ctx: { mode, types:[], version, counters:{ workflows, workflowFiles, utilModules }, ... }
 // All wording lives in src/i18n/summary.*.js so the screen follows the display language.
+import { isColorOff } from "./ansi.js";
 import { AI_KEY_NAMES } from "../core/verify.js";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +15,7 @@ const SEPARATOR = "────────────────────�
 // What the section functions share: the output writer, colors and the install facts of this run
 // (colors only on a TTY; none when a writer is injected)
 function createView(ctx, targetRoot, write) {
-  const isTty = write ? false : !!process.stderr.isTTY;
+  const isTty = !isColorOff() && (write ? false : !!process.stderr.isTTY);
   return {
     ctx,
     targetRoot,

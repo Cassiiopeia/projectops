@@ -119,6 +119,11 @@ export function banner(info) { _printBanner(info); }
 export function detectionLog(info) { _detLog(info); }
 export function analysisCard(info) { _card(info); }
 export function installKind(info) { _installKind(info); }
+export function selectStart(input) { return engine.select(input); }
+// Tools the AI skills can be installed into on this machine
+export function skillTargets() {
+  return collectIdeStatuses(defaultIo()).filter((status) => !status.cliMissing).map(({ id, label }) => ({ id, label }));
+}
 export function ideStatus() { _ideStatus(collectIdeStatuses(defaultIo())); }
 export function summary(ctx, targetRoot) { _summary(ctx, targetRoot); }
 
