@@ -25,3 +25,7 @@ orchestra command on the origin (an SSH command, or a Paseo terminal there), so 
 source of truth and two leads stay impossible. Still needed: a way to run a command on the origin from each platform, a
 package without origin-only paths, and a wake that reaches a session on the other computer (`send` with its host).
 Until then, when the origin's accounts are all full, the run waits for the reset.
+
+## Which account a new session really uses
+
+A Paseo provider that sets no config folder inherits the daemon's `CLAUDE_CONFIG_DIR`. For the default account add a provider whose `env` sets `CLAUDE_CONFIG_DIR` to `""` (never the folder path, the login is lost). A dispatched worker or successor that comes up on another account gets `wrong_account`; that provider is not picked again for a day.

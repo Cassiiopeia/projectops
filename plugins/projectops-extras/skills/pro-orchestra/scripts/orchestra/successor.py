@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from . import handoff, ledger, limit_signals, roster, runtimes, store, succession_policy as policy, usage
+from . import handoff, ledger, limit_signals, roster, runtimes, start_records, store, succession_policy as policy, usage
 from .brief import cli_command
 from .dispatch_commands import BRIEF_FILE_NAME_TEMPLATE
 from .handover_message import successor_message
@@ -53,7 +53,7 @@ def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Op
     if chosen is None:
         return None, None, "no allowed account has room"
     alias, provider, model, candidate = chosen
-    agent_name = runtime.agent_name_for(candidate, alias)
+    agent_name = runtime.agent_name_for(_without_bad_agents(candidate), alias)
     if agent_name is None or not runtime.can_run(provider):
         return None, None, f"{runtime.name} cannot run {alias}"
     settings = dict(effective.get(f"runtimes.{runtime.name}") or {})
@@ -70,7 +70,17 @@ def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Op
         ledger.mark_interrupted(run, task["id"], {"transcript": agent.transcript, "worktree": agent.worktree})
     agent_id, problem = runtime.start_session(title, prompt, folder, agent_name, runtime.model_name_for(model, settings),
                                               settings)
-    return (agent_id, alias, None) if agent_id else (None, None, problem)
+    if not agent_id:
+        return None, None, problem
+    start_records.add(run, agent_id, agent_name, alias)
+    return agent_id, alias, None
+
+
+def _without_bad_agents(candidate) -> dict:
+    """Providers seen to run another account than their profile are skipped"""
+    agents = (candidate or {}).get("agents") or {}
+    return {**(candidate or {}), "agents": {tool: [name for name in names if not start_records.is_bad(name)]
+                                            for tool, names in agents.items()}}
 
 
 def _lead_text(run: Path, alias: str, model: str, root, effective, old_lead: roster.AgentRef, is_lead_stopped: bool) -> str:
