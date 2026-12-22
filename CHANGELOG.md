@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.175.2  
-**Last updated:** 2026-12-22T11:11:04Z  
+**Current version:** 4.175.3  
+**Last updated:** 2026-12-22T12:22:24Z  
+
+---
+
+## [4.175.3] - 2026-12-22
+
+**PR:** #1822  
+
+**Bug fixes**
+- Disk cleanup: totals count only the space that really comes back, and `--roots` stays inside the folder given.
+- Disk cleanup: worktrees of running orchestra tasks are kept, and a folder without repositories is reported.
 
 ---
 

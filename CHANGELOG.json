@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T11:11:04Z",
-    "currentVersion": "4.175.2",
+    "lastUpdated": "2026-12-22T12:22:24Z",
+    "currentVersion": "4.175.3",
     "projectType": "basic",
-    "totalReleases": 536,
+    "totalReleases": 537,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.175.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1822,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Disk cleanup: totals count only the space that really comes back, and `--roots` stays inside the folder given.\n  * Disk cleanup: worktrees of running orchestra tasks are kept, and a folder without repositories is reported.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Disk cleanup: totals count only the space that really comes back, and `--roots` stays inside the folder given.",
+            "Disk cleanup: worktrees of running orchestra tasks are kept, and a folder without repositories is reported."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.175.2",
       "project_type": "basic",
