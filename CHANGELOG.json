@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T09:33:01Z",
-    "currentVersion": "4.169.0",
+    "lastUpdated": "2026-12-22T09:49:43Z",
+    "currentVersion": "4.170.0",
     "projectType": "basic",
-    "totalReleases": 525,
+    "totalReleases": 526,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.170.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1775,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * An orchestra task can name several issues; `verify` checks the proof of each\n\n* **Bug fixes**\n  * Umbrella body is left alone when a child cannot be read, and `defer-line` reruns reuse the filed follow-up\n  * Stale web refs, near-full rollouts, Play Store release mode, quoted wizard values and unquoted deploy values are handled",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "An orchestra task can name several issues; `verify` checks the proof of each"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Umbrella body is left alone when a child cannot be read, and `defer-line` reruns reuse the filed follow-up",
+            "Stale web refs, near-full rollouts, Play Store release mode, quoted wizard values and unquoted deploy values are handled"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.169.0",
       "project_type": "basic",

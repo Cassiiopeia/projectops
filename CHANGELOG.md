@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.169.0  
-**Last updated:** 2026-12-22T09:33:01Z  
+**Current version:** 4.170.0  
+**Last updated:** 2026-12-22T09:49:43Z  
+
+---
+
+## [4.170.0] - 2026-12-22
+
+**PR:** #1775  
+
+**New features**
+- An orchestra task can name several issues; `verify` checks the proof of each
+
+**Bug fixes**
+- Umbrella body is left alone when a child cannot be read, and `defer-line` reruns reuse the filed follow-up
+- Stale web refs, near-full rollouts, Play Store release mode, quoted wizard values and unquoted deploy values are handled
 
 ---
 
