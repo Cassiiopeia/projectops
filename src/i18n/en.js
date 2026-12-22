@@ -56,7 +56,7 @@ export default {
   "types.prompt": "Select project types (Space to toggle, Enter to confirm)",
 
   // help and errors
-  "cli.nonTty": "Interactive input is not available. Pass --mode <full|version|workflows|issues> and --force.",
+  "cli.nonTty": "Interactive input is not available. Pass --mode <full|version|workflows|issues> with --force, or --mode skills (agent skills only) or --mode doctor (read-only check).",
   "cli.needForce": "The --force option is required in a non-interactive environment.",
   "cli.langInvalid": "--lang must be one of: {values} (got '{value}')",
   "cli.langSource.flag": "--lang",
