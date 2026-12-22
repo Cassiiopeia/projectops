@@ -50,6 +50,7 @@ class ClaudeCodeRuntime:
     can_hand_to_open_worker = False
     can_reach_machines = False
     can_start_from_outside = False
+    finds_machine_start = False
     default_settings: dict = {}
     setting_answers: dict = {}
 

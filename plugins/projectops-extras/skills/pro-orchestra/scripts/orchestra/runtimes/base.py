@@ -47,6 +47,7 @@ class Runtime(Protocol):
     caller_agent_id_env: environment variable holding a session's own agent id in this runtime (None: it has none)
     can_hand_to_open_worker: an already open session of this runtime can take a task (handoff_call)
     can_reach_machines: workers can run on another machine; only then are machine arguments passed and the machine members called
+    finds_machine_start: a machine with no saved start still works, because the runtime looks the start up at dispatch
     default_settings: runtimes.<name> defaults; setting_answers: setting key > checker for setup --answer runtimes.<name>.<key>
     """
     name: str
@@ -57,6 +58,7 @@ class Runtime(Protocol):
     can_hand_to_open_worker: bool
     can_reach_machines: bool
     can_start_from_outside: bool
+    finds_machine_start: bool
     default_settings: dict
     setting_answers: dict
 
