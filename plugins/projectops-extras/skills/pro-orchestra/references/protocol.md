@@ -196,10 +196,12 @@ session on its own profile the same way (`refresh`), instead of compacting.
 | `continue` | Nothing; run `lead check` again at the next step |
 | `handoff` / `refresh` | Start a session on `successor` (the runtime's own agent name is in `successor_agent_name`) with `message` as its first prompt, in the permission mode `workers.permissions` asks for (SKILL.md "Worker permissions"), then stop leading; dispatch stays paused until its `lead take` |
 | `manual_handoff` | No runtime here can open a session: tell the user to open one on `successor` and give it `message`; the run waits |
+| `successor_started` | The watcher already opened the successor: open none, start no worker, stop leading once it takes over |
 | `save_and_wait` | Start no new worker, let workers reach a checkpoint, run `wait_command` in the background, then `lead check` again. Inside Orca the answer also carries `resume_command` (see below) |
 
 The successor's `message` names the repo folder to work in and passes `--run` to every command, so it works from any folder.
-The successor runs `lead take` first: it updates the roster, prints the handoff and the fixed notice for the user, which it
+The successor runs `lead take` first: it arms a wait for every live worker with a session of its own (`waits_armed`, or
+`waits_manual` commands to run when nothing can message the new lead), updates the roster, prints the handoff and the fixed notice for the user, which it
 tells the user before anything else: `The lead is now <session> (<profile>).` Sends nothing back to the old lead.
 `status` (or `status --run <run>` from another folder) shows the current lead. If `lead check` cannot run (usage-guard down) while dispatch is paused,
 **Waking the lead after the reset (Orca).** `wait_command` only helps while the session is alive. When the lead runs inside an Orca

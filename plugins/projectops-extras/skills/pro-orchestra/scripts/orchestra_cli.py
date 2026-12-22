@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (assign_commands, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox,  # noqa: E402
+from orchestra import (assign_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger,  # noqa: E402
                        init_commands, lead_state, ledger_commands, review_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands, wait_commands, watch_commands, watcher, find_commands, restore_commands,
@@ -112,11 +112,12 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
     hidden_count = len(task_rows) - len(shown_rows)
     lead_row = next((row for row in role_rows if row["role"] == LEAD_ROLE_NAME), None)
     handover = lead_state.read_state(run)
+    unstarted = run_ledger.unstarted_tasks(run)
     summary_lines = [_lead_line(texts, lead_row), *_handover_lines(texts, handover), *_other_roles_lines(texts, role_rows),
-                     _task_counts_line(texts, task_counts)]
+                     _task_counts_line(texts, task_counts), *([batch_dispatch.unstarted_line(unstarted)] if unstarted else [])]
     return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
             "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": shown_rows,
-            "closed_tasks_hidden": hidden_count,
+            "closed_tasks_hidden": hidden_count, "unstarted": unstarted,
             "table_markdown": _table_markdown(role_rows, shown_rows),
             "name": run_meta.get("name"), "other_run": context.other_run.label if context.other_run else None, "unhandled_messages": len(inbox.unhandled(run)),
             "summary": "\n".join(summary_lines), "next": "status --all lists the closed tasks too" if hidden_count else None}

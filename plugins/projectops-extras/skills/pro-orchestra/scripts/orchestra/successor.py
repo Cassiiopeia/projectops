@@ -42,12 +42,15 @@ def choose(effective, agent: roster.AgentRef) -> Optional[tuple]:
     return best.profile.profile_alias, best.profile.provider, model, candidate
 
 
-def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Optional[dict]) -> tuple:
-    """(new agent id, account, None) or (None, None, why not); task None means the lead seat"""
+def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Optional[dict],
+          chosen: Optional[tuple] = None, is_lead_stopped: bool = True) -> tuple:
+    """(new agent id, account, None) or (None, None, why not); task None means the lead seat
+    chosen: an answer of choose already made; is_lead_stopped: False when the old lead still runs (handover ahead of the limit)
+    """
     runtime = runtimes.starting_from_outside()
     if runtime is None:
         return None, None, "no app here can open a session from outside"
-    chosen = choose(effective, agent)
+    chosen = chosen or choose(effective, agent)
     if chosen is None:
         return None, None, "no allowed account has room"
     alias, provider, model, candidate = chosen
@@ -58,8 +61,9 @@ def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Op
     settings["permissions"] = effective.get("workers.permissions")
     folder = str((task and agent.worktree) or root or Path.cwd())
     path = run / PROMPT_FILE_NAME.format(who=who)
-    store.write_text(path, _lead_text(run, alias, model, root, effective, agent) if task is None else _worker_text(run, task, agent, alias))
-    prompt = (f"A session of orchestra run {run.name} stopped at its usage limit and you take its place.\n"
+    store.write_text(path, _lead_text(run, alias, model, root, effective, agent, is_lead_stopped) if task is None else _worker_text(run, task, agent, alias))
+    why = "stopped at its usage limit" if is_lead_stopped else "is close to its usage limit"
+    prompt = (f"A session of orchestra run {run.name} {why} and you take its place.\n"
               f"Read {path} and do what it says, starting with its first command.\n"
               "Do not repeat work that is already done.")
     title = f"orchestra {run.name} {who}"
@@ -70,10 +74,12 @@ def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Op
     return (agent_id, alias, None) if agent_id else (None, None, problem)
 
 
-def _lead_text(run: Path, alias: str, model: str, root, effective, old_lead: roster.AgentRef) -> str:
-    message = successor_message(run, "its account reached the usage limit", alias, model, handoff.write_handoff(run),
-                                False, [], root)
-    text = f"{message}\nThe old lead cannot act: run lead take with --force --reason {quoted(LIMIT_REASON)}.\n"
+def _lead_text(run: Path, alias: str, model: str, root, effective, old_lead: roster.AgentRef, is_lead_stopped: bool) -> str:
+    reason = "its account reached the usage limit" if is_lead_stopped else "its account reached the handoff point"
+    message = successor_message(run, reason, alias, model, handoff.write_handoff(run), False, [], root)
+    ending = (f"The old lead cannot act: run lead take with --force --reason {quoted(LIMIT_REASON)}." if is_lead_stopped
+              else "Run lead take without --force. If it is refused, the lead has already moved on: stop and do nothing else.")
+    text = f"{message}\n{ending}\n"
     return text + _transcript_step(effective, alias, limit_signals.transcript_of(old_lead, root))
 
 

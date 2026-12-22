@@ -393,6 +393,17 @@ def record_route_reason(run: Path, task_id: str, reason: str,
     return _change_one_task(run, task_id, keep_reason)
 
 
+# A dispatched task still unclaimed after this long counts as not started
+UNSTARTED_MINUTES = 5
+
+
+def unstarted_tasks(run: Path) -> list:
+    """Ids of tasks a dispatch was made for that no worker claimed (claim clears dispatched_at)"""
+    return [task["id"] for task in list_tasks(run)
+            if task["status"] in CLAIMABLE_STATUSES and task.get("dispatched_at")
+            and not is_within_minutes(task["dispatched_at"], UNSTARTED_MINUTES)]
+
+
 def run_closed_refusal(run: Path) -> Optional[Refusal]:
     """run_closed once run.json records the end of the run: add, claim and dispatch stop there
     Called under the ledger lock by the changes, and close holds that lock while it marks the run, so none slips in between

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from . import config, config_backup, plugin_coverage, project, setup_answers, setup_flow, store, strings
+from . import config, config_backup, plugin_coverage, project, setup_answers, setup_flow, store, strings, watcher
 from .refusal import Refusal
 from .run_context import REFUSAL_NEXT_STEPS, text_params
 
@@ -111,6 +111,7 @@ def _detected(detection: setup_flow.Detection) -> dict:
 def _warnings(texts: strings.Strings, plan: _Plan, effective: config.Effective) -> list:
     detection = plan.detection
     warnings = []
+    warnings += watcher.readiness_problems(None, effective)
     if not detection.runtime_names:
         warnings.append(texts.text("setup.no_runtime"))
     chosen = plan.answers.get(setup_answers.ANSWER_RUNTIME)

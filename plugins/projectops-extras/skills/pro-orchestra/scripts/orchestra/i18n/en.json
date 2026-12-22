@@ -94,6 +94,7 @@
     "continue": "The lead continues ({mode} mode): {reason}.",
     "handoff": "Pass the lead to {successor} on {model}: {reason}.",
     "refresh": "Refresh the lead on {successor}: {reason}.",
+    "successor_started": "A successor is already starting on {successor}: {reason}. Start no other one.",
     "manual_handoff": "Pass the lead to {successor}: {reason}. No runtime here can open a session, so open one yourself.",
     "save_and_wait": "Save point: {reason}. Start no new worker, then run the wait.",
     "downgrade": "No profile serves the lead's model with room, so the lead moves down to {model} on {successor}.",
