@@ -94,6 +94,7 @@
     "continue": "리드가 계속합니다 ({mode} 모드): {reason}.",
     "handoff": "리드를 {successor}({model})로 넘기세요: {reason}.",
     "refresh": "리드를 {successor}의 새 세션으로 바꾸세요: {reason}.",
+    "successor_started": "후임이 {successor}에서 이미 시작 중입니다: {reason}. 다른 세션은 열지 마세요.",
     "manual_handoff": "리드를 {successor}로 넘기세요: {reason}. 여기서는 세션을 열 런타임이 없으니 직접 새 세션을 여세요.",
     "save_and_wait": "저장 지점: {reason}. 새 워커를 시작하지 말고 대기 명령을 실행하세요.",
     "downgrade": "리드 모델을 쓸 수 있고 여유가 있는 프로필이 없어, 리드가 {successor}의 {model}로 내려갑니다.",

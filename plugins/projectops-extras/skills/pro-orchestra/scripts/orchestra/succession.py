@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence, Union
 
-from . import handover_metrics, handover_rules, lead_state, roster, runtimes, seat, succession_policy as policy, usage
+from . import handover_metrics, handover_rules, lead_state, roster, runtimes, seat, succession_policy as policy, successor_claim, usage
 from .config import Effective
 from .defaults import DEFAULTS, LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -23,6 +23,8 @@ ACTION_HANDOFF = "handoff"
 ACTION_SAVE_AND_WAIT = "save_and_wait"
 ACTION_REFRESH = "refresh"
 ACTION_MANUAL_HANDOFF = "manual_handoff"
+# The watcher opened the successor already: the lead starts none
+ACTION_SUCCESSOR_STARTED = "successor_started"
 # Why the lead hands over: its five_hour use reached handoff_at, usage-guard says stop for its model, or its context is large
 TRIGGER_USAGE = "usage"
 TRIGGER_USAGE_GUARD_STOP = "usage_guard_stop"
@@ -106,13 +108,17 @@ def lead_check(run: Path, effective: Effective, lead_profile: Optional[str], pro
     """
     run = Path(run)
     lead = policy.lead_of(effective, lead_profile, profiles, lead_model)
-    handoff_at, handoff_at_note = _handoff_at(effective)
+    handoff_at, handoff_at_note = handoff_at_of(effective)
     notes = [note for note in (handoff_at_note, policy.policy_of(effective)[1], policy.when_exhausted_of(effective)[1],
                                policy.unknown_model_note(effective, lead)) if note]
     current_mode = _mode_for(len(policy.allowed_profiles(effective, profiles, lead)))
     used_percent = policy.five_hour_used_percent(lead.profile) if lead.profile else None
     situation = _Situation(run, effective, lead, tuple(profiles), current_mode, handoff_at, has_model_data, used_percent, tuple(notes),
                            repo_root)
+    claim = successor_claim.pending(run)
+    if claim:
+        return Check(ACTION_SUCCESSOR_STARTED, current_mode, TRIGGER_USAGE, "the watcher started the successor",
+                     claim["alias"], lead_used_percent=used_percent, notes=tuple(notes))
     trigger = _usage_trigger(lead, handoff_at, used_percent, has_model_data)
     if trigger:
         return _check_for_usage(situation, trigger)
@@ -127,7 +133,7 @@ def lead_check(run: Path, effective: Effective, lead_profile: Optional[str], pro
                  notes=tuple(notes))
 
 
-def _handoff_at(effective: Effective) -> tuple:
+def handoff_at_of(effective: Effective) -> tuple:
     """(percent, note): the setting when it is a number above 0 and at most 100, else the default and a note"""
     value = effective.get("handoff_at")
     if _is_number(value) and 0 < value <= PERCENT_FULL:

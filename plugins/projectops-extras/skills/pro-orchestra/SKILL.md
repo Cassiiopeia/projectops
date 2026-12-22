@@ -35,9 +35,9 @@ Heavy or long work that would bloat one agent's context: split it across a lead 
 4. **Put the plan in the ledger.** One `add --title ... --kind <kind> --scope <path> [--depends-on tN]` per step. Kinds and tiers: `references/config.md`.
    `add ... --flow deploy-first|hackathon --issue N` adds the follow-up steps (merge, release, test build, E2E, proof); steps with a command in `flow_commands` run by themselves and wake you only on failure or when a worker is needed: `references/flows.md`.
 5. **At each step** (not on a timer), in this order:
-   - `lead check --turns <steps taken> [--transcript <file>]`: act on `action` (`continue`, `handoff`, `refresh`, `manual_handoff`, `save_and_wait`) as `references/protocol.md` §Lead handoff says.
+   - `lead check --turns <steps taken> [--transcript <file>]`: act on `action` (`continue`, `handoff`, `refresh`, `manual_handoff`, `successor_started`, `save_and_wait`) as `references/protocol.md` §Lead handoff says.
    - `reap`: make each status call it lists, then `reap --observed-file <file>` with the answers (`alive`, `gone`, or `unreachable` for a machine that does not answer).
-   - `route --kind K --estimate small|large [--long] [--needs-other-account]`: `inline` means do it yourself with a few short commands; otherwise `dispatch tN` and make the returned `call` as returned (a local worker's prompt only names its brief file: never paste the brief). The worker claims the task itself. `dispatch tN --session <agent id>` gives the task to an existing session instead (claimed for it; make the returned send call). A `gated` answer says what to do first in `next`.
+   - `route --kind K --estimate small|large [--long] [--needs-other-account]`: `inline` means do it yourself with a few short commands; otherwise `dispatch tN` (or `dispatch t1 t2 ...`, every call at once) and make the returned `call` as returned (a local worker's prompt only names its brief file: never paste the brief). The worker claims the task itself. `dispatch tN --session <agent id>` gives the task to an existing session instead (claimed for it; make the returned send call). A `gated` answer says what to do first in `next`.
    - Reports: apply the review rule below, then `verify tN` or `fail tN --reason-file <file>`.
    - Questions only the user can settle: `decide add`, relay, `decide answer`.
 6. **Merge** verified implementation tasks through one `ops` task that merges in `depends_on` order, one at a time (`references/protocol.md` §Merging). Independent follow-ups (deploy, report, E2E on the deployed build) are parallel tasks.
@@ -67,6 +67,7 @@ Any session becomes the lead with `lead take` (`--force` when the old lead is go
 | Read | When |
 |---|---|
 | `references/waiting.md` | Before starting CI, a build, tests, a deploy, or any wait; the hook refuses blocking calls |
+| `references/handover.md` | A run moves to another account, app or computer; what each platform can do |
 | `references/usage-limit.md` | A lead or worker is near or at its limit, the watcher is mentioned, `lead.on_limit`, successors |
 | `references/runtimes.md` | Dispatching, worker modes (`auto`, `open-tabs`, `spawn`, `subagent`), Paseo or Orca model names, worker permissions |
 | `references/workers.md` | A worker reports or fails, a take-over without a handover, recording sub-agents and sessions, the user's way of working (`style`), several runs, locks |

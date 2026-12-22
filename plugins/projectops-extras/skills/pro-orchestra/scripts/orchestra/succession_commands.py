@@ -7,7 +7,7 @@ import argparse
 import os
 from typing import Optional
 
-from . import accounts, caller_identity, inbox, journal, lead_state, ledger, messages, notes, package, presence, roster, runtimes, seat, succession, succession_policy, usage, watcher
+from . import accounts, caller_identity, inbox, journal, lead_state, ledger, messages, notes, package, presence, rearm, roster, runtimes, seat, succession, succession_policy, usage, watcher
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -43,12 +43,26 @@ def cmd_lead_check(args) -> dict:
                                       args.turns, transcript_bytes, args.model, has_model_data=bool(pick_answers),
                                       repo_root=context.project_info.root)
         watcher.ensure_started(context.run, context.effective)
+        warnings += watcher.readiness_problems(context.run, context.effective)
+        warnings += _no_room_warning(context, lead_profile, usage.with_go_models(profiles, pick_answers), bool(pick_answers))
         watcher.say_all_over_limit(context.run)
         # A wake-up nothing could deliver waits there
         return {**_check_answer(context, check, pick_answers, warnings),
                 "unhandled_messages": len(inbox.unhandled(context.run))}
 
     return in_run(args, execute)
+
+
+def _no_room_warning(context: RunContext, lead_profile, profiles: list, has_model_data: bool) -> list:
+    """A successor is configured, but no other allowed account could take the lead right now"""
+    effective = context.effective
+    if effective.get("lead.on_limit") != watcher.ON_LIMIT_SUCCESSOR or not profiles:
+        return []
+    lead = succession_policy.lead_of(effective, lead_profile, profiles, None)
+    ranked = succession_policy.ranked_successors(
+        succession_policy.policy_targets(effective, lead), lead, profiles, succession.handoff_at_of(effective)[0],
+        has_model_data, effective.get("workers.accounts_allowed"))
+    return [] if ranked else ["lead.on_limit is successor, but no other allowed account has room now"]
 
 
 def _with_resume_hint(context: RunContext, answer: dict) -> dict:
@@ -105,6 +119,8 @@ def _successor_agent_name(check: succession.Check, pick_answers: dict) -> Option
 
 
 def _next_step(check: succession.Check, agent_name: Optional[str]) -> Optional[str]:
+    if check.action == succession.ACTION_SUCCESSOR_STARTED:
+        return "start no other session and no new worker; stop working as lead once the successor runs lead take"
     if check.action == succession.ACTION_CONTINUE:
         return "run lead check again at the next lead step"
     if check.action == succession.ACTION_SAVE_AND_WAIT:
@@ -164,8 +180,14 @@ def cmd_lead_take(args) -> dict:
             answer["stop_call"] = _stop_call(context, taken, args.reason)
             if answer["stop_call"]:
                 answer["next"] += "; then make stop_call so the replaced lead stops now"
+        armed = rearm.waits_for(context)
+        answer.update({key: value for key, value in armed.items() if value})
+        if armed["waits_manual"]:
+            answer["next"] += "; run each command of waits_manual as a background command, so its worker's end wakes you"
+        warnings += watcher.readiness_problems(context.run, context.effective)
         if warnings:
             answer["warnings"] = warnings
+            answer["summary"] += " Warning: " + "; ".join(warnings) + "."
         return answer
 
     return in_run(args, execute)

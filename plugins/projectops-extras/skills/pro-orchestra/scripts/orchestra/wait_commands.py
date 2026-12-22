@@ -14,6 +14,7 @@ import subprocess
 import time
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 from . import brief, caller_identity, detached, flows, inbox, ledger, roster, run_context, runtimes, seat, stops, store
 from .refusal import Refusal
@@ -132,7 +133,7 @@ def _is_silenced(record: dict) -> bool:
             or stops.is_stopped(run, task_id=record["task_id"], agent_id=record["owner_agent_id"]))
 
 
-def _lead_wake(run: Path, text: str) -> list | None:
+def lead_wake_command(run: Path, text: str) -> list | None:
     """Command line that wakes the current lead. None without a seated lead or a runtime that can be told from outside"""
     holder = seat.holder_entry(run)
     if holder is None:
@@ -161,7 +162,7 @@ def wake_lead(record: dict, note: str | None = None) -> bool:
     run = Path(record["run"])
     text = (f"{_summary(record)}. {note + ' ' if note else ''}Log: {record['log']}. "
             f"Details: orchestra_cli.py wait --status {record['id']} --run {run.name}")
-    if _send(_lead_wake(run, text)):
+    if _send(lead_wake_command(run, text)):
         return True
     if not inbox.text_refusal(text):
         inbox.add(run, "job", "report", record["task_id"], text)
@@ -182,7 +183,7 @@ def start_detached(record: dict) -> None:
 
 
 def _start_detached(record: dict) -> dict:
-    if not record["run"] or _lead_wake(Path(record["run"]), "probe") is None:
+    if not record["run"] or lead_wake_command(Path(record["run"]), "probe") is None:
         return {"ok": False, "code": "no_wake_way",
                 "summary": "nothing can wake this session from outside (no current run with a reachable lead)",
                 "next": "run the same command with --here as a background command of your harness "
@@ -193,7 +194,10 @@ def _start_detached(record: dict) -> dict:
 
 def _supervise(record_path: Path) -> dict:
     """The detached process of one job"""
-    record = run_job(store.read_json(record_path, {}), on_time_limit=wake_lead)
+    record = store.read_json(record_path, {})
+    # Kept so a lead take can tell a live wait from a lost one
+    record.update(supervisor_pid=os.getpid(), supervisor_started_at=detached.process_start(os.getpid()))
+    record = run_job(record, on_time_limit=wake_lead)
     if record.get("is_flow_step") and record["status"] != "stopped":
         # No message when the next step started by itself
         note = flows.finish(record)
@@ -250,6 +254,16 @@ def _worker_record(args, located) -> dict:
     return record
 
 
+def start_worker_wait(run: Path, run_id: str, task_id: str) -> str:
+    """A detached job that waits for one task's worker and wakes the lead seated then; returns the job id"""
+    args = SimpleNamespace(command=f"{brief.cli_command()} wait --watch-task {quoted(task_id)} --run {quoted(run_id)}",
+                           label=f"worker {task_id}", task=task_id, timeout_min=DEFAULT_TIMEOUT_MINUTES, kill_after=None)
+    record = new_record(args, run)
+    record["worker_task"] = task_id
+    start_detached(record)
+    return record["id"]
+
+
 def cmd_wait(args) -> dict:
     if args.run_job:
         return _supervise(Path(args.run_job))
@@ -263,6 +277,7 @@ def cmd_wait(args) -> dict:
         record = _worker_record(args, located)
         if "id" not in record:
             return record
+        record["is_here"] = bool(args.here)
         return _answer(run_job(record)) if args.here else _start_detached(record)
     folders = [jobs_folder(str(run))] if run else []
     folders.append(jobs_folder(None))

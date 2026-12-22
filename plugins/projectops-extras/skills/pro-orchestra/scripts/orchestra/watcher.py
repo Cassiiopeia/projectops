@@ -13,8 +13,8 @@ import sys
 import time
 from pathlib import Path
 
-from . import (accounts, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup,
-               runtimes, seat, stops, store, successor)
+from . import (accounts, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, succession, usage,
+               runtimes, seat, stops, store, successor, successor_claim, early_handover)
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import HOME_FOLDER_NAME, projectops_home
 
@@ -24,12 +24,11 @@ TICK_SECONDS = 120
 IDLE_END_SECONDS = 24 * 3600
 WARN_PERCENT = 80
 WARN_MINUTES_LEFT = 30
-HANDOVER_PERCENT = 90
 ON_LIMIT_WAIT = "wait"
 ON_LIMIT_TELL = "tell"
 ON_LIMIT_SUCCESSOR = "successor"
 # Sessions the watcher may start by itself in a day; after that it only tells
-STARTS_PER_DAY = 2
+STARTS_PER_DAY = 4
 DAY_SECONDS = 24 * 3600
 NOTIFY_TIMEOUT_SECONDS = 10
 
@@ -63,6 +62,29 @@ def is_watched(run: Path, effective=None) -> bool:
     return projectops_home() == Path.home() / HOME_FOLDER_NAME and (effective or effective_of(run)).get("lead.watch") != "off"
 
 
+def readiness_problems(run, effective) -> list:
+    """Why the lead would not be passed on by itself; run None asks about the settings alone"""
+    is_successor = effective.get("lead.on_limit") == ON_LIMIT_SUCCESSOR
+    problems = []
+    if os.name == "nt":
+        problems.append("the usage watcher does not run on Windows")
+    elif run is not None and not is_watched(Path(run), effective):
+        state = store.read_json(state_path(run), {})
+        why = "it was switched off (watch --off)" if state.get("is_off") else (
+            "lead.watch is off" if effective.get("lead.watch") == "off" else "this PROJECTOPS_HOME is watched only after watch --on")
+        problems.append(f"this run is not watched: {why}")
+    elif run is None and effective.get("lead.watch") == "off":
+        problems.append("lead.watch is off")
+    if is_successor and runtimes.starting_from_outside() is None:
+        problems.append("lead.on_limit is successor, but no app here can open a session from outside")
+    if is_successor and run is not None:
+        holder = seat.holder_entry(Path(run))
+        lead = roster.agent_by_id(Path(run), holder["agent_id"]) if holder else None
+        if lead is not None and not lead.profile:
+            problems.append("the lead's account is not known, so its handoff point cannot be seen (lead take --profile <alias>)")
+    return problems
+
+
 def _is_idle(run: Path) -> bool:
     """Nothing changed for a long time and nobody waits for a reset"""
     if store.read_json(state_path(run), {}).get("waiting"):
@@ -90,9 +112,10 @@ def ensure_started(run: Path, effective) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
     with store.locked(path):
         state = store.read_json(path, {})
-        if not is_alive(state):
+        # A watcher of an older installed version is replaced; it ends itself once it sees another pid in the file
+        if not is_alive(state) or state.get("code") != __file__:
             pid = detached.start_cli(["watch", "--loop"])
-            store.write_json(path, {**state, "pid": pid, "pid_started_at": detached.process_start(pid)}, 0o600)
+            store.write_json(path, {**state, "pid": pid, "pid_started_at": detached.process_start(pid), "code": __file__}, 0o600)
     return True
 
 
@@ -152,7 +175,8 @@ def tick(run: Path) -> list:
             done += _say_unproven(run, lead, LEAD_ROLE_NAME, verdict)
         else:
             _change_state(state_path(run), lambda state: state.update(stopped_why=None))
-            done += _near_limit(run, lead, read)
+            done += _hand_over(run, lead, read, on_limit, effective, root) or (
+                [] if successor_claim.pending(run) else _near_limit(run, lead, read, _handoff_at(effective)))
     for task in ledger.list_tasks(run):
         if task.get("status") not in ledger.HELD_STATUSES or not task.get("agent_id") or task.get("machine"):
             continue
@@ -185,14 +209,54 @@ def say_over_limit(run: Path, task: dict) -> list:
     return _say_once(run, f"minutes:{task['id']}:{task['minutes']:g}", text)
 
 
-def _near_limit(run: Path, lead, read: dict) -> list:
+def _handoff_at(effective) -> float:
+    return succession.handoff_at_of(effective)[0]
+
+
+def _hand_over(run: Path, lead, read: dict, on_limit: str, effective, root) -> list:
+    """At the handoff point with on_limit successor, start the successor now instead of asking the lead to"""
+    if on_limit != ON_LIMIT_SUCCESSOR:
+        return []
+    window = next((item for item in read["profiles"].get(lead.profile or "", [])
+                   if item["name"] == usage.FIVE_HOUR_WINDOW_NAME), None)
+    if window is None or window["percent"] < _handoff_at(effective) or successor_claim.pending(run) or _is_capped():
+        return []
+    outcome = early_handover.start(run, root, effective, lead)
+    if outcome is None:
+        return []
+    alias, agent_id, problem = outcome
+    if agent_id is None:
+        # No mark per window: it is tried again at the next look
+        return _say_once(run, f"early_failed:{_event_of(window)}",
+                         f"usage handover: {lead.profile} five_hour at {window['percent']:g}%, no successor yet: {problem}.")
+    _count_start()
+    text = (f"usage handover: {lead.profile} five_hour at {window['percent']:g}%. A successor was started on {alias} "
+            f"(agent {agent_id}). Start no other; stop leading once it runs lead take.")
+    notify(f"projectops run {run.name}: the lead passes to {alias}.")
+    return _say_once(run, f"early:{agent_id}", text)
+
+
+def _is_capped() -> bool:
+    return len(_recent_starts()) >= STARTS_PER_DAY
+
+
+def _recent_starts() -> list:
+    now = time.time()
+    return [at for at in store.read_json(process_path(), {}).get("starts", []) if now - at < DAY_SECONDS]
+
+
+def _count_start() -> None:
+    _change_state(process_path(), lambda state: state.update(starts=[*_recent_starts(), time.time()]))
+
+
+def _near_limit(run: Path, lead, read: dict, handoff_at: float) -> list:
     """Say it once per window: at the warning line, and again at the handover line"""
     window = limit_signals.fullest(read["profiles"].get(lead.profile or "", []))
     # Full: no room left to hand over, and a message would only start a turn that fails; the proof decides
     if window is None or window["percent"] >= limit_signals.FULL_PERCENT:
         return []
     left = window["minutes_left"]
-    if window["percent"] >= HANDOVER_PERCENT:
+    if window["percent"] >= handoff_at:
         line, order = "handover", f"Run `lead check --run {run.name}` now and hand over while there is room."
     elif window["percent"] >= WARN_PERCENT or (left is not None and left <= WARN_MINUTES_LEFT):
         line, order = "warning", "Start no new worker on this account and bring workers that can wait to a save point."
@@ -205,15 +269,13 @@ def _near_limit(run: Path, lead, read: dict) -> list:
 
 def _start_successor(run: Path, root, effective, agent, who: str, task) -> tuple:
     """(what was done, on_limit to fall back to) with the daily cap on sessions started without a person"""
-    now = time.time()
-    starts = [at for at in store.read_json(process_path(), {}).get("starts", []) if now - at < DAY_SECONDS]
-    if len(starts) >= STARTS_PER_DAY:
+    if _is_capped():
         return f"No successor: {STARTS_PER_DAY} were already started today.", ON_LIMIT_TELL
     agent_id, alias, problem = successor.start(run, root, effective, agent, who, task)
     if agent_id is None:
         # Without room or an app, waiting for the reset is what is left
         return f"No successor: {problem}.", ON_LIMIT_WAIT
-    _change_state(process_path(), lambda state: state.update(starts=[*starts, now]))
+    _count_start()
     return f"A successor was started on {alias} (agent {agent_id}).", None
 
 
@@ -221,6 +283,9 @@ def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, roo
     """Once per agent and window: tell, then start a successor or remember to wake it after the reset, as on_limit says"""
     key = f"limit:{who}:{_event_of(verdict.window)}"
     if key in store.read_json(state_path(run), {}).get("said", []):
+        return []
+    # A successor already on its way: nothing is marked, so this is looked at again if it never arrives
+    if who == LEAD_ROLE_NAME and successor_claim.pending(run):
         return []
     reset = verdict.window["resets_at"]
     when = "an unknown time" if reset is None else time.strftime("%m-%d %H:%M", time.localtime(reset))
