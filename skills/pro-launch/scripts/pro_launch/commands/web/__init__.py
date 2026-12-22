@@ -177,6 +177,10 @@ def _dispatch(args, action, root, state_f, secret_value: str | None) -> int:
             payload["requests"] = capture.finish()
         if isinstance(payload, dict):
             _attach_opened_tabs(payload, page, state)
+            # Failure candidates re-stamp every ref: remember what the new numbers point at
+            if payload.get("candidates"):
+                from pro_launch.commands.web.element import record_ref_fingerprints
+                record_ref_fingerprints(state, payload["candidates"])
     finally:
         mark_tab(page, state)
         # Only disconnect. Calling browser.close() would leave nothing for the next call to attach to.
@@ -233,6 +237,8 @@ def _save_tab_mark(state_f, state: dict) -> None:
     if not fresh.get("cdp"):
         return
     fresh["tab_marks"] = {**(fresh.get("tab_marks") or {}), **(state.get("tab_marks") or {})}
+    if state.get("ref_fingerprints"):
+        fresh["ref_fingerprints"] = state["ref_fingerprints"]
     fresh[REPORTED_POPUPS_KEY] = {**(fresh.get(REPORTED_POPUPS_KEY) or {}), **(state.get(REPORTED_POPUPS_KEY) or {})}
     write_state(state_f, fresh)
 

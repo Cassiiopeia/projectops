@@ -134,13 +134,21 @@ def shared_profile_names() -> list[str]:
     return sorted(folders | recorded)
 
 
+def _mark_matches_need(mark: dict, need: str) -> bool:
+    """A need is 'kind:name' or 'kind:name@account' — the account part, when present, must match the mark's account."""
+    if "@" in need:
+        label, _, account = need.partition("@")
+        return f"{mark.get('kind')}:{mark.get('name')}" == label and str(mark.get("account") or "").lower() == account.lower()
+    return f"{mark.get('kind')}:{mark.get('name')}" == need
+
+
 def profile_with_marks(root: Path, needs: list[str]) -> str | None:
     """Profile that has every --need: repo profile > shared profiles (by name) > None. 'repo' for the repo profile."""
     devices = device_ledger.read_ledger()["devices"]
 
     def has_all(key: str) -> bool:
-        labels = {f"{m.get('kind')}:{m.get('name')}" for m in (devices.get(key) or {}).get("marks") or []}
-        return all(need in labels for need in needs)
+        marks = (devices.get(key) or {}).get("marks") or []
+        return all(any(_mark_matches_need(m, need) for m in marks) for need in needs)
 
     if has_all(profile_mark_key(root, REPO_PROFILE_NAME)):
         return REPO_PROFILE_NAME

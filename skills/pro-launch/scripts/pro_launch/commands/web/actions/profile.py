@@ -50,10 +50,11 @@ def _web_profile(args) -> int:
                     "next": "web profile mark --kind login --name google --note 'work account'"})
     key = browser_profiles.profile_mark_key(root, args.profile)
     if operation == "mark":
-        mark = device_marks.add_mark(key, args.kind, args.mark_name, args.note)
+        mark = device_marks.add_mark(key, args.kind, args.mark_name, args.note, getattr(args, "account", None))
+        need = f"{args.kind}:{args.mark_name}" + (f"@{args.account}" if getattr(args, "account", None) else "")
         return out({"action": "profile", "operation": "mark", "key": key, "mark": mark,
-                    "summary": f"Recorded {args.kind}:{args.mark_name} on {key} — protected from cleanup and picked by open --need",
-                    "next": f"In another repo: web open --need {args.kind}:{args.mark_name}"})
+                    "summary": f"Recorded {need} on {key} — protected from cleanup and picked by open --need",
+                    "next": f"In another repo: web open --need {need}"})
     is_removed = device_marks.remove_mark(key, args.kind, args.mark_name)
     return out({"action": "profile", "operation": "unmark", "key": key, "removed": is_removed,
                 "summary": f"{args.kind}:{args.mark_name} " + ("removed" if is_removed else "not recorded")})
@@ -64,7 +65,8 @@ def configure(p) -> None:
     p.add_argument("--profile", default=None, help="Shared profile name (repo means the repo profile). mark defaults to the current profile")
     p.add_argument("--kind", default=None, help="mark: state kind (recommended login · data · config)")
     p.add_argument("--name", dest="mark_name", default=None, help="mark: state name (e.g. google · github · corp-sso)")
-    p.add_argument("--note", default=None, help="mark: human-readable note (which account — never the password)")
+    p.add_argument("--note", default=None, help="mark: human-readable note (never the password)")
+    p.add_argument("--account", default=None, help="mark: account identifier the state belongs to (e.g. an email) — open --need kind:name@account matches on it")
 
 
 ACTION = Action(name="profile", needs="nothing", run=_web_profile, configure=configure, options=(),

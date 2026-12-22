@@ -48,6 +48,46 @@ def target_label(info: dict) -> str:
     return (info.get("text") or info.get("aria") or info.get("tag") or "")[:40]
 
 
+def record_ref_fingerprints(state: dict, items: list[dict]) -> None:
+    """Remember what each ref pointed at when find/inspect stamped it, so a later action can tell a reused ref apart."""
+    fingerprints = {}
+    for item in items or []:
+        if item.get("ref") is not None:
+            fingerprints[str(item["ref"])] = {"tag": (item.get("tag") or "").lower(),
+                                               "text": (item.get("text") or "").strip()}
+    if fingerprints:
+        state["ref_fingerprints"] = fingerprints
+
+
+# Tags whose text is the typed value: it changes between calls, so only the tag is compared
+VALUE_TAGS = frozenset({"input", "textarea", "select"})
+
+
+def _is_same_text(expected: str, actual: str) -> bool:
+    """find drops icon-font words and writes icon-only buttons as 'icon:name', so one side only has to contain the other's words."""
+    expected_words = set(expected.replace("icon:", "").split())
+    actual_words = set(actual.replace("icon:", "").split())
+    return expected_words <= actual_words or actual_words <= expected_words
+
+
+def ref_fingerprint_mismatch(state: dict, args, info: dict) -> dict | None:
+    """The ref now points at a different element than find/inspect reported (re-stamped since) — do not act on it."""
+    if getattr(args, "ref", None) is None:
+        return None
+    expected = (state.get("ref_fingerprints") or {}).get(str(args.ref))
+    if not expected:
+        return None
+    tag_differs = bool(expected.get("tag") and info.get("tag") and expected["tag"] != info["tag"])
+    text_differs = bool(info.get("tag") not in VALUE_TAGS and expected.get("text") and info.get("text")
+                        and not _is_same_text(expected["text"], info["text"]))
+    if tag_differs or text_differs:
+        return {"ok": False, "code": "ref_stale", "action": "web", "url": None,
+                "error": f"ref {args.ref} now points at '{target_label(info)}', not the '{expected.get('text') or expected.get('tag')}' it was picked as",
+                "hint": "Refs are re-stamped by every find/inspect — pick again from the latest listing",
+                "next": "web find  # pick again from the current screen"}
+    return None
+
+
 def locate_target(page, args, state: dict, action: str, *, should_wait: bool = False,
                   should_guard_mutating: bool = True):
     """(element, description, failure result). If there is a failure result, element is None.
@@ -90,6 +130,10 @@ def locate_target(page, args, state: dict, action: str, *, should_wait: bool = F
         info["ref"] = args.ref
     if getattr(args, "frame", None):
         info["frame"] = args.frame
+    mismatch = ref_fingerprint_mismatch(state, args, info)
+    if mismatch:
+        mismatch["url"] = page.url
+        return None, info, attach_candidates(mismatch, page, None, action)
     # Visible but disabled won't help even if we wait out the timeout — report right away
     if info.get("visible") and info.get("disabled"):
         return None, info, {"ok": False, "code": "element_disabled", "action": action, "target": info,

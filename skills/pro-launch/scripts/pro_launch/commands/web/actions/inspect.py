@@ -51,7 +51,11 @@ def configure(p) -> None:
 
 
 def execute(page, args, state: dict) -> dict:
-    return _web_inspect(page, args)
+    payload = _web_inspect(page, args)
+    if isinstance(payload, dict) and payload.get("items"):
+        from pro_launch.commands.web.element import record_ref_fingerprints
+        record_ref_fingerprints(state, payload["items"])
+    return payload
 
 
 ACTION = Action(name="inspect", run=execute, configure=configure, options=("frame",),

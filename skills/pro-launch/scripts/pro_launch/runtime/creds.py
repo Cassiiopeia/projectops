@@ -37,9 +37,12 @@ def cred_field(name: str, field: str | None) -> tuple[str | None, dict | None]:
         # Show only typeable values (text·numbers) as choices — objects like login_policy are excluded
         keys = sorted(k for k, x in cred.items() if isinstance(x, (str, int, float)) and x != ""
                       and k not in ("name", "kind"))
+        hint = (f"cred set --name {name} --json '{{\"{f}\": \"...\"}}'  # or pick another field with --cred-field"
+                if f != "account" else
+                f"The identifier is not a secret: type it with --text, or store it once with "
+                f"cred set --name {name} --json '{{\"account\": \"...\"}}'")
         return None, {"ok": False, "code": "cred_field_missing",
-                      "error": f"'{name}' has no '{f}' value", "fields": keys,
-                      "next": f"cred set --name {name} --json '{{\"{f}\": \"...\"}}'  # or pick another field with --cred-field"}
+                      "error": f"'{name}' has no '{f}' value", "fields": keys, "next": hint}
     return str(v), None
 
 
