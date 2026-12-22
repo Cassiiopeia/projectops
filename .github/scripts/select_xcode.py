@@ -148,7 +148,7 @@ def check_sdk_requirement(version: str, plist_path: Path) -> dict:
         return {"verdict": "scene_missing", "is_blocking": True,
                 "summary": f"Xcode {version} builds with the iOS {major} SDK, but {plist_path} has no {SCENE_MANIFEST_KEY}. "
                            "Apps built with this SDK must use the UIScene lifecycle or they quit at launch. "
-                           "Migrate the app (Flutter 3.38+: flutter.dev/go/uiscene-migration), or build on the older "
+                           "Migrate the app (Flutter 3.38+: docs.flutter.dev/release/breaking-changes/uiscenedelegate), or build on the older "
                            f"runner until then by setting {IOS_RUNNER_VARIABLE}={XCODE_26_RUNNER}."}
     return {"verdict": "ok", "is_blocking": False, "summary": f"Xcode {version} meets the App Store SDK requirement."}
 
