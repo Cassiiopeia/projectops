@@ -86,10 +86,10 @@ A flood of update PRs can start the moment it is merged. State **the update inte
 projectops ships an optional workflow (`PROJECT-COMMON-ISSUE-ASSIGNMENT`) that lets contributors take an issue themselves:
 a `/assign` comment on an open issue labeled `good first issue` or `help wanted` assigns the commenter, `/unassign` gives it back,
 a free-form claim ("can I take this?") gets a hint to use `/assign`, and once a day a claim gets a reminder on day 5 and, with no open linked
-pull request, is released with a comment on day 7. Claims are limited per person, and blocked on `needs triage` · on-hold · feedback labels.
-Once a pull request exists, one waiting on its author with no commit or comment for 14 days is labeled `stale` and closed 7 days later,
+pull request, is released with a comment on day 7 (never without that reminder first; owner, collaborators and members are never released). Claims are limited per person, and blocked on `needs triage` · on-hold · feedback labels.
+Once a pull request exists, one waiting on its author with no commit or comment for 14 days is labeled `stale` and closed 7 days after the bot's notice,
 releasing the issue (never one waiting on review). A pull request that links a free issue its author did not claim assigns it to them;
-if the issue is taken or they are over the limit, it is labeled `needs issue assignment` and never closed for that.
+if the issue is taken, they are over the limit or were unassigned from it before, it is labeled `needs issue assignment` and never closed for that.
 The repository owner and bots are never assigned. It runs on `GITHUB_TOKEN` and needs no secret; pull requests are read by the daily
 pass (no `pull_request_target`), so no pull request code is ever checked out.
 
