@@ -11,7 +11,7 @@ from . import ledger, limit_signals, roster, runtimes, statuses, stop_processes,
 
 DEAD, ALIVE, UNKNOWN = "dead", "alive", "unknown"
 # Commands a lock is typically held for; a build left running under a lock keeps it until it ends
-BUILD_PATTERN = re.compile(r"xcodebuild|flutter(_tools\.snapshot)?\s+(build|test|run)|gradlew|GradleWrapperMain|GradleWorkerMain"
+BUILD_PATTERN = re.compile(r"xcodebuild|flutter(_tools\.snapshot)?\s+(build|test|run|analyze)|gradlew|GradleWrapperMain|GradleWorkerMain"
                            r"|\bmvn\b|cargo\s+(build|test)|\bpytest\b|npm\s+(test|run)|node\s+--test|docker\s+build")
 
 
