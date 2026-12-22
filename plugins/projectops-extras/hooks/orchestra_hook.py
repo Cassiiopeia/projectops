@@ -1,5 +1,5 @@
-"""PreToolUse hook (Agent, session-opening MCP tools, Bash): pro-orchestra lineage, the worker depth rule and the lead's
-no-waiting rule; after a Bash call: note a slow foreground call of the lead; at session start: say when a run stands still
+"""PreToolUse hook (Agent, session-opening MCP tools, Bash): pro-orchestra lineage, the worker depth rule, the lead's
+no-waiting rule and no killing of shared tools by name; after a Bash call: note a slow foreground call of the lead; at session start: say when a run stands still
 Silent unless the project has a current run and the calling session is bound in its roster (any failure is silent too)
 A replaced lead may neither open a session nor send to the run's agents
 Then: a call that opens an agent session (any runtime's is_spawn_call) from a worker is denied; Agent from a worker and
@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sys
 import time
 import uuid
@@ -43,6 +44,15 @@ SKILL_PACKAGE_NAME = "orchestra"
 TOOL_COPY_FOLDER_NAME = "pro-orchestra"
 # What a stopped worker may still run: one orchestra report or fail, or one git command that only saves
 SAVE_OR_REPORT_PATTERN = re.compile(r"^[^;&|\n`$]*(?:orchestra(?:_cli\.py)?['\"]?\s+(?:report|fail)\b|git\s+(?:status|diff|add|commit)\b)[^;&|\n`$]*$")
+
+# Killing by name: the programs, and what of the computer's shared tools they must not be aimed at by any session of a run
+KILL_BY_NAME_PROGRAMS = ("pkill", "killall")
+SHARED_PROCESS_PATTERN = re.compile(r"gradle|kotlin|java\b|xcodebuild|xctest|flutter|\bdart|maestro|\badb\b|emulator|qemu|simulator|simctl"
+                                    r"|chrom|safari|firefox|msedge|playwright|webdriver|\bnode\b|\bnpm\b|\bvite\b|\bmetro\b", re.IGNORECASE)
+# Words that may stand before the program of a simple command
+COMMAND_PREFIXES = ("sudo", "nohup", "command", "exec", "time", "env", "xargs", "timeout", "nice", "setsid", "then", "do",
+                    "else", "if", "while", "!", "{")
+SHELLS = ("sh", "bash", "zsh")
 
 
 def main(stdin_text: str) -> int:
@@ -79,8 +89,9 @@ def build_response(payload: dict) -> dict | None:
     is_background_job = tool_name == BASH_TOOL and tool_input.get("run_in_background") is True
     # Cheap text check first: only a command that could keep a lead busy needs the run looked up
     may_keep_busy = wait_guard.may_block(tool_name, tool_input)
+    is_name_kill = tool_name == BASH_TOOL and kills_shared_by_name(str(tool_input.get("command") or ""))
     has_stop_flag = has_any_stop_flag()
-    if not (has_stop_flag or is_session_spawn or send_target or is_background_job or may_keep_busy
+    if not (is_name_kill or has_stop_flag or is_session_spawn or send_target or is_background_job or may_keep_busy
             or tool_name == AGENT_TOOL):
         return None
 
@@ -95,6 +106,9 @@ def build_response(payload: dict) -> dict | None:
     # started with --agent may carry it)
     subagent_id = text_field(payload, "agent_id")
     is_worker = caller.role != LEAD_ROLE_NAME or bool(subagent_id)
+    if is_name_kill:
+        return deny("other sessions share this computer: kill only the pids you started yourself (kill <pid>), "
+                    "not build tools, simulators or browsers by name")
     if has_stop_flag:
         stopped = deny_stopped(run, caller.agent_id, is_worker, is_session_spawn or tool_name == AGENT_TOOL,
                                tool_name, tool_input)
@@ -121,6 +135,60 @@ def build_response(payload: dict) -> dict | None:
     # Recorded before the call runs: a call denied later by another hook leaves a child that never started (accepted)
     record_child_in_roster(run, caller.agent_id, subagent_id, payload, tool_input)
     return None
+
+
+def kills_shared_by_name(command: str) -> bool:
+    """A command of this line runs pkill / killall against a shared tool; the words inside a quoted text or a file do not count"""
+    if not any(program in command for program in KILL_BY_NAME_PROGRAMS):
+        return False
+    return any(_is_name_kill(words) for words in _simple_commands(command))
+
+
+def _simple_commands(command: str) -> list:
+    """[[word, ...]] per command of a shell line: heredoc bodies and comments dropped, quoted text kept as one word"""
+    text = re.sub(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*)\n.*?^\s*\3\s*$", r"\1", command, flags=re.MULTILINE | re.DOTALL)
+    flat, quote, is_comment, previous = [], "", False, " "
+    for character in text.replace("\\\n", " "):
+        if is_comment:
+            is_comment = character != "\n"
+        elif quote:
+            quote = "" if character == quote else quote
+        elif character in "'\"":
+            quote = character
+        elif character == "#" and previous.isspace():
+            is_comment = True
+        if not is_comment:
+            flat.append(";" if not quote and character in "\n`" else character)
+        previous = character
+    lexer = shlex.shlex("".join(flat), posix=True, punctuation_chars=True)
+    lexer.whitespace_split, lexer.commenters = True, ""
+    commands, words = [], []
+    try:
+        for token in lexer:
+            if token and set(token) <= set("();<>|&"):
+                commands.append(words)
+                words = []
+            else:
+                words.append(token)
+    except ValueError:
+        return []  # not a line a shell would take either
+    return [*commands, words]
+
+
+def _is_name_kill(words: list) -> bool:
+    index = 0
+    while index < len(words) and (words[index] in COMMAND_PREFIXES or re.match(r"\w+=|-|\d", words[index])):
+        index += 1
+    if index >= len(words):
+        return False
+    program, arguments = os.path.basename(words[index]), words[index + 1:]
+    if program in SHELLS:
+        script = next((arguments[at + 1] for at, word in enumerate(arguments[:-1]) if re.fullmatch(r"-\w*c", word)), "")
+        return kills_shared_by_name(script)
+    # -P keeps pkill to the children of one process; killall -s only lists
+    if program not in KILL_BY_NAME_PROGRAMS or any(word.startswith("-P") for word in arguments) or (program == "killall" and "-s" in arguments):
+        return False
+    return any(SHARED_PROCESS_PATTERN.search(word) for word in arguments if not word.startswith("-"))
 
 
 def deny_busy_lead(project_info, run: Path, caller_ids: set, tool_name: str, tool_input: dict) -> dict | None:
