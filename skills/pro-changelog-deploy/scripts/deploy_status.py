@@ -208,7 +208,8 @@ def _deploy_status_once(args, pat) -> dict:
         summary = f"PR #{pr['number']} body has no 'Summary by CodeRabbit'; rewrite it in fix mode"
     else:
         verdict = "waiting_for_automerge"
-        summary = f"PR #{pr['number']} open, {pr['mergeable_state']}; waiting for automerge"
+        summary = (f"PR #{pr['number']} open, {pr['mergeable_state']}; waiting for automerge" if workflow
+                   else f"PR #{pr['number']} open, {pr['mergeable_state']}; no release workflow run for this PR yet")
 
     # Over the threshold: report blocked instead of waiting forever
     pr_out["age_seconds"] = int(pr_age_sec) if pr_age_sec is not None else None
