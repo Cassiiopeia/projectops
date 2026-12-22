@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.175.5  
-**Last updated:** 2026-12-22T12:42:34Z  
+**Current version:** 4.176.0  
+**Last updated:** 2026-12-22T12:46:37Z  
+
+---
+
+## [4.176.0] - 2026-12-22
+
+**PR:** #1830  
+
+**New features**
+- Orchestra: `handover` passes the lead, or a stopped worker's task, to another account in one command, with a dry run.
 
 ---
 
