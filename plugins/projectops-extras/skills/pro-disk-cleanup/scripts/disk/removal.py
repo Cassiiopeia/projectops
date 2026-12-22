@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import backup, shell, sizes, worktrees
+from . import backup, orchestra_tasks, shell, sizes, worktrees
 
 DETACHED_REFERENCE_PREFIX = "refs/disk-cleanup/"
 
@@ -40,11 +40,15 @@ def _keep_detached_head(facts: dict) -> str | None:
 
 
 def remove(path: str, closed_issue: int | None, is_stale_approved: bool, idle_hours: float,
-           backup_base: Path, is_confirmed: bool, should_skip_large_untracked: bool) -> dict:
+           backup_base: Path, is_confirmed: bool, should_skip_large_untracked: bool, should_include_orchestra: bool) -> dict:
     facts = worktrees.find_one(Path(path).expanduser(), idle_hours)
     rejected = refusal(facts, closed_issue, is_stale_approved)
     if rejected:
         return {"ok": False, "code": rejected[0], "summary": rejected[1], "worktree": facts}
+    held_by = orchestra_tasks.tasks_of(facts["path"], facts["repository"], facts.get("issue_number"), orchestra_tasks.live_tasks())
+    if held_by and not should_include_orchestra:
+        return {"ok": False, "code": "orchestra_task", "worktree": facts, "orchestra": held_by,
+                "summary": "A live orchestra task still has this worktree; pass --include-orchestra only when the user names it"}
     has_changes = facts["real_change_count"] > 0 or facts["generated_change_count"] > 0
     # Always back up (ignored .env or key files may exist even with no changes)
     plan = {"worktree": facts["path"], "branch_kept": facts.get("branch"), "will_back_up": True,

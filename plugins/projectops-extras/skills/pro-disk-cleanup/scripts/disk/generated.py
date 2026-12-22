@@ -14,6 +14,8 @@ GENERATED_FOLDER_NAMES = frozenset({
 })
 # Max depth to search for generated output (from the worktree root)
 SEARCH_DEPTH = 5
+# Below this freeable share of its size a folder is called shared
+MOSTLY_SHARED_RATIO = 0.2
 SKIP_DESCEND = frozenset({".git", ".idea", ".vscode"})
 
 
@@ -61,6 +63,8 @@ def describe_folder(worktree: Path, folder: Path, idle_hours: float, users: list
     # Sizing changes access times, so read times first, and only modification time
     touched = sizes.newest_touch_seconds(folder, should_include_access=False)
     byte_count, is_partial = sizes.folder_bytes(folder)
+    freeable, is_freeable_partial = sizes.freeable_bytes(folder)
+    freeable = min(freeable, byte_count or 0)
     skip_reason = None
     if is_tracked_by_git(worktree, folder):
         skip_reason = "tracked_by_git"
@@ -68,6 +72,9 @@ def describe_folder(worktree: Path, folder: Path, idle_hours: float, users: list
         skip_reason = "in_use"
     elif touched and time.time() - touched < idle_hours * 3600:
         skip_reason = "recently_modified"
+    is_mostly_shared = freeable < (byte_count or 0) * MOSTLY_SHARED_RATIO
     return {"path": str(folder), "name": folder.name, "size_gb": sizes.to_gigabytes(byte_count),
-            "size_bytes": byte_count or 0, "is_partial_size": is_partial,
+            "size_bytes": byte_count or 0, "freeable_bytes": freeable, "freeable_gb": sizes.to_gigabytes(freeable),
+            "note": "shared, frees little" if is_mostly_shared else None,
+            "is_partial_size": is_partial or is_freeable_partial,
             "last_touched_days": sizes.age_days(touched), "skip_reason": skip_reason}

@@ -22,7 +22,9 @@ def find_main_repositories(roots: list[Path]) -> list[Path]:
     """Folders with .git under the search root > main repo paths via the common git dir (deduplicated)"""
     repositories: dict[str, Path] = {}
     for root in roots:
-        pending = [(root, 0)]
+        # A folder inside a checkout stands for that checkout
+        start = next((folder for folder in (root, *root.resolve().parents) if (folder / ".git").exists()), root)
+        pending = [(start, 0)]
         while pending:
             current, depth = pending.pop()
             if (current / ".git").exists():
