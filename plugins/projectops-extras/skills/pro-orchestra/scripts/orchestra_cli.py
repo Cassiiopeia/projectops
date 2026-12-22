@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (assign_commands, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox,  # noqa: E402
+from orchestra import (assign_commands, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, run_lookup,  # noqa: E402
                        init_commands, lead_state, ledger_commands, review_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands, wait_commands, watch_commands, watcher, find_commands, restore_commands,
@@ -31,7 +31,7 @@ BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warn
               "previous_run_id", "step", "is_done", "calls", "connect", "missing", "machine", "problem",
               "group", "commit", "state", "is_finished", "is_passed", "missing_platforms", "outcome", "table_markdown", "jobs", "name")
 # What names a row comes first: a row without its id or name cannot be used
-BRIEF_ROW_KEYS = ("id", "name", "run_id", "project", "alias", "profile_alias", "grant", "os", "is_online", "is_ready", "stands_still",
+BRIEF_ROW_KEYS = ("id", "name", "run_id", "project", "open_runs", "alias", "profile_alias", "grant", "os", "is_online", "is_ready", "stands_still",
                   "run_name", "is_stale", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
                   "key", "value", "source", "time", "reason", "task_id", "question", "action", "task_ids", "status_call", "call",
                   "parent", "to_parent", "resume", "retry_action", "count", "text", "options", "recommended",
@@ -114,8 +114,12 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
     handover = lead_state.read_state(run)
     summary_lines = [_lead_line(texts, lead_row), *_handover_lines(texts, handover), *_other_roles_lines(texts, role_rows),
                      _task_counts_line(texts, task_counts)]
+    # A portfolio run: one line per listed project, its own project runs are left alone and only named
+    project_rows = _portfolio_rows(run_meta)
+    summary_lines += [texts.text("status.project_line", project=row["project"], runs=", ".join(row["open_runs"]) or "-")
+                      for row in project_rows]
     return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
-            "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": shown_rows,
+            **({"projects": project_rows} if project_rows else {}), "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": shown_rows,
             "closed_tasks_hidden": hidden_count,
             "table_markdown": _table_markdown(role_rows, shown_rows),
             "name": run_meta.get("name"), "other_run": context.other_run.label if context.other_run else None, "unhandled_messages": len(inbox.unhandled(run)),
@@ -126,6 +130,14 @@ def _task_row(task: dict) -> dict:
     return {"id": task.get("id"), "title": task.get("title"), "kind": task.get("kind"),
             "status": task.get("status"), "owner_role": task.get("owner_role"),
             **({"machine": groups.machine_name(task), "group": groups.group_id_of(task)} if task.get("commit") else {})}
+
+
+def _portfolio_rows(run_meta: dict) -> list:
+    listed = run_meta.get(run_lookup.PROJECTS_KEY)
+    if run_meta.get(run_lookup.PORTFOLIO_KEY) is not True or not isinstance(listed, dict):
+        return []
+    return [{"project": key, "open_runs": [record.label for record in run_lookup.open_runs(run_lookup.runs_of(key))
+                                           if not record.is_portfolio]} for key in sorted(listed)]
 
 
 def _role_row(role: str, entry: dict) -> dict:
