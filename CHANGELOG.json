@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T06:27:04Z",
-    "currentVersion": "4.167.6",
+    "lastUpdated": "2026-12-22T06:30:25Z",
+    "currentVersion": "4.168.0",
     "projectType": "basic",
-    "totalReleases": 522,
+    "totalReleases": 523,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.168.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 1760,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Improvements**\n  * `orchestra heartbeat` answers with the task id, status, agent, lease and last step only.\n  * `orchestra status` lists the open tasks; `status --all` also lists verified and cancelled ones.",
+      "parsed_changes": {
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "`orchestra heartbeat` answers with the task id, status, agent, lease and last step only.",
+            "`orchestra status` lists the open tasks; `status --all` also lists verified and cancelled ones."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.167.6",
       "project_type": "basic",

@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.167.6  
-**Last updated:** 2026-12-22T06:27:04Z  
+**Current version:** 4.168.0  
+**Last updated:** 2026-12-22T06:30:25Z  
+
+---
+
+## [4.168.0] - 2026-12-22
+
+**PR:** #1760  
+
+**Improvements**
+- `orchestra heartbeat` answers with the task id, status, agent, lease and last step only.
+- `orchestra status` lists the open tasks; `status --all` also lists verified and cancelled ones.
 
 ---
 
