@@ -106,7 +106,6 @@ export default {
   "flow.doneSkills": "AI 스킬 설치를 마쳤습니다.",
   "flow.doneIssues": "이슈·PR 템플릿을 설치했습니다.",
   "flow.title.update": "업데이트, 저장된 설정으로 진행",
-  "flow.title.summary": "요약",
   "flow.askVersion": "새 버전 (예: 1.0.0)",
   "flow.askBranch": "기본 브랜치",
   "flow.badVersion": "버전 형식이 올바르지 않습니다 (x.y.z 형태). 기존 값을 유지합니다.",
