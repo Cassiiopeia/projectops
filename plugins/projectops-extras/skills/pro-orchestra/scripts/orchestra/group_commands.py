@@ -35,7 +35,8 @@ def add_work_options(add: argparse.ArgumentParser) -> None:
     add.add_argument("--branch", help="with --machine: the worker may change code and push it to this branch")
     add.add_argument("--order-file", help="file with the full order, when the title is not enough")
     add.add_argument("--minutes", type=float, help="running minutes before the lead is asked (default: minutes.<kind>, else none)")
-    add.add_argument("--issue", help="GitHub issue of the task (URL, owner/repo#12 or 12): verify then needs the proof on it")
+    add.add_argument("--issue", action="append",
+                     help="GitHub issue of the task (URL, owner/repo#12 or 12; repeat for several): verify then needs the proof on each")
 
 
 def add_tasks(context: RunContext, args) -> Union[ledger.Task, list, Refusal]:
@@ -44,9 +45,10 @@ def add_tasks(context: RunContext, args) -> Union[ledger.Task, list, Refusal]:
     if isinstance(order, Refusal):
         return order
     kinds = context.effective.get("kinds", {})
-    issue = issue_proof.reference_of(args.issue, repo_folder(context)) if args.issue else None
-    if isinstance(issue, Refusal):
-        return issue
+    issues = issue_proof.references_of(args.issue, repo_folder(context))
+    if isinstance(issues, Refusal):
+        return issues
+    issue, more_issues = (issues[0], issues[1:] or None) if issues else (None, None)
     minutes = args.minutes if args.minutes is not None else (context.effective.get("minutes") or {}).get(args.kind)
     if minutes is not None and not (isinstance(minutes, (int, float)) and minutes > 0):
         return Refusal("bad_minutes")
@@ -56,12 +58,15 @@ def add_tasks(context: RunContext, args) -> Union[ledger.Task, list, Refusal]:
         if stray:
             return Refusal("needs_machine", {"flags": stray})
         return ledger.add(context.run, args.title, args.kind, args.scope or [], args.depends_on or [], valid_kinds=kinds,
-                          work={key: value for key, value in (("order", order), ("issue", issue), ("minutes", minutes)) if value})
+                          work={key: value for key, value in (("order", order), ("issue", issue), ("more_issues", more_issues),
+                                             ("minutes", minutes)) if value})
     work = _work_of(context, args, order)
     if isinstance(work, Refusal):
         return work
     if issue:
         work["issue"] = issue
+    if more_issues:
+        work["more_issues"] = more_issues
     if minutes:
         work["minutes"] = minutes
     if args.on:
