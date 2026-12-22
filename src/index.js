@@ -197,7 +197,7 @@ async function runNonInteractive(opts, { cwd, source, clock }) {
     ...resolved,
     repoName,
     // The 4 real resolvers (including spring-app-yml)
-    resolvers: makeResolvers(cwd, repoName, paths),
+    resolvers: makeResolvers(cwd, repoName, paths, types),
     now, today,
   });
 

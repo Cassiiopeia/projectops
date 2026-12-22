@@ -7,6 +7,7 @@ import { detectTypesFromMarkers, detectVersionFromFiles, suggestTypesByExtScan }
 import { parseExisting, convertLegacySingularType } from "./version-yml.js";
 import { VALID_TYPES } from "../context.js";
 import { PROJECT_TYPES } from "./project-types.js";
+import { serviceName } from "./wizard-env.js";
 
 const hasFile = (root) => (rel) => existsSync(join(root, rel));
 const readFile = (root) => (rel) => {
@@ -169,10 +170,10 @@ export function findSpringAppYml(root, base = ".") {
 
 // Builds the real set of resolvers — shared by index and interactive.
 // paths: Map<type, path> (monorepo paths).
-export function makeResolvers(root, repoName, paths) {
+export function makeResolvers(root, repoName, paths, types = []) {
   const springBase = (t) => paths.get(t || "spring") || paths.get("spring") || ".";
   return {
-    repo: () => repoName,
+    repo: (t) => serviceName(repoName, t, types),
     "spring-app-yml-dir": (t) => {
       const f = findSpringAppYml(root, springBase(t));
       return f ? f.split("/").slice(0, -1).join("/") : "";
