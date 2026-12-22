@@ -1,7 +1,23 @@
 # Changelog
 
-**Current version:** 4.179.1  
-**Last updated:** 2026-12-22T13:55:49Z  
+**Current version:** 4.179.2  
+**Last updated:** 2026-12-22T14:00:47Z  
+
+---
+
+## [4.179.2] - 2026-12-22
+
+**PR:** #1849  
+
+**New features**
+- Orchestra locks: when others wait and the holder has run no build for 10 minutes, the holder and its lead are told once. The lock is not taken away.
+
+**Bug fixes**
+- Orchestra answers start with `{"ok": true,` again, so scripts that match that text work; the rest stays compact.
+- `lock take` and `lock wait` now exit 1 when the lock is not granted, so `lock take x && build` no longer builds without the lock.
+
+**Other**
+- Skill docs and the worker brief say to go by the exit code of `lock take`, not to search the answer text.
 
 ---
 
