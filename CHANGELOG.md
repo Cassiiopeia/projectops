@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.162.0  
-**Last updated:** 2026-12-22T02:29:18Z  
+**Current version:** 4.163.0  
+**Last updated:** 2026-12-22T02:47:56Z  
+
+---
+
+## [4.163.0] - 2026-12-22
+
+**PR:** #1713  
+
+**New features**
+- `/assign` bot: per-person claim limits (1 open claim without a linked PR for a newcomer, 2 after a first merged PR; owner, members and collaborators exempt), with a reply that lists the person's current claims.
+- `/assign` bot: issues with a blocking label (`needs triage`, `status: on hold`, `status: feedback`) cannot be claimed, and `pinned` issues are never reminded or released.
+- `/assign` bot: the welcome comment gives the exact release date (UTC), a reminder comes on day 5, and after two releases on the same issue the same person can no longer claim it again by themselves.
+- New optional settings `issue_assignment_claim_days`, `issue_assignment_reminder_days`, `issue_assignment_newcomer_limit`, `issue_assignment_contributor_limit`, `issue_assignment_pin_label` and `issue_assignment_blocking_labels`.
 
 ---
 
