@@ -61,6 +61,9 @@ project (`run_already_open`) unless `--new`. Every command takes `--run <name>` 
 Without it: the run that knows your session, else this project's only open run. More than one fit: `ambiguous_run` with the
 list, and nothing is done. `find` lists every run that is not closed, including old and damaged ones.
 
+A session of a run cannot `pkill` / `killall` build tools, simulators or browsers by name (the hook refuses it): others share the
+computer. It kills the pids it started itself.
+
 Things that exist once on the computer (phone, signed-in browser or messenger, one repository's release, a heavy build):
 `lock take <name>` before using it, `lock release <name>` after. For a build or test use `lock run heavy-build -- <command>`: it waits,
 renews the lease while the command runs, releases even on failure and returns the command's exit code (3: not granted). One command at a time: a second

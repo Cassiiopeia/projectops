@@ -170,7 +170,9 @@ def resolve_pr_runs(owner: str, repo: str, pr_number: int, pat: str) -> dict:
         f"{_API_BASE}/repos/{owner}/{repo}/actions/runs?head_sha={head_sha}&per_page=30",
         None, pat,
     )
-    raw_runs = list(by_sha.get("workflow_runs", []))
+    # A PR event run of the same commit from before this PR belongs to an earlier PR (closed and opened again)
+    raw_runs = [run for run in by_sha.get("workflow_runs", [])
+                if run.get("event") not in _PR_RUN_EVENTS or (run.get("created_at") or "") >= pr_created_at]
     # PR-event runs on the same head branch (old SHAs included)
     encoded_ref = urllib.parse.quote(head_ref, safe="")
     for event in _PR_RUN_EVENTS:
@@ -184,10 +186,9 @@ def resolve_pr_runs(owner: str, repo: str, pr_number: int, pat: str) -> dict:
             continue
         for run in by_branch.get("workflow_runs", []):
             linked_numbers = [linked.get("number") for linked in run.get("pull_requests") or []]
-            # Exclude other PRs' runs (without link info, only runs after this PR was created)
-            is_this_pr = (pr_number in linked_numbers if linked_numbers
-                          else (run.get("created_at") or "") >= pr_created_at)
-            if is_this_pr:
+            # Exclude other PRs' runs. GitHub links a run to whatever PR is open on the branch now, so an earlier PR's run
+            # names this one too: a run older than the PR is never this PR's
+            if (run.get("created_at") or "") >= pr_created_at and (not linked_numbers or pr_number in linked_numbers):
                 raw_runs.append(run)
     seen_run_ids: set = set()
     runs = []
