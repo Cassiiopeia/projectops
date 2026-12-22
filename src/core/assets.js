@@ -13,12 +13,16 @@ import { TEMPLATE_REPO } from "./paths.js";
 //   {type:'local', path}  → copy a local tree (for offline equivalence checks)
 // Skip if tempDir/.github already exists (prevents duplicate calls). Calls applyExclusions automatically after fetching.
 // keep: exclusion entries to keep (skill install path needs scripts/common > ["scripts"])
-export function acquireTemplate({ tempDir, source = { type: "git" }, keep = [] }) {
+export function acquireTemplate({ tempDir, source = { type: "git" }, keep = [], onStatus = (msg) => console.error(msg) }) {
   if (exists(join(tempDir, ".github"))) {
     applyExclusions(tempDir, { keep });
     return;
   }
   remove(tempDir);
+  // The clone is synchronous and silent (--quiet, stdio ignored) — without a status line the
+  // terminal looks frozen for the whole download (10-60s+ on a slow network). Announce first.
+  const started = Date.now();
+  onStatus(source.type === "local" ? "Copying projectops template…" : "Downloading projectops template…");
   if (source.type === "local") {
     copyDirSync(source.path, tempDir);
   } else {
@@ -28,6 +32,7 @@ export function acquireTemplate({ tempDir, source = { type: "git" }, keep = [] }
     mkdirSync(tempDir, { recursive: true });
     execFileSync("git", ["clone", "-c", "core.longpaths=true", "--depth", "1", "--quiet", repo, tempDir], { stdio: ["ignore", "ignore", "pipe"] });
   }
+  onStatus(`Template ready (${((Date.now() - started) / 1000).toFixed(1)}s)`);
   applyExclusions(tempDir, { keep });
 }
 
