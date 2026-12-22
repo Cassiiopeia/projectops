@@ -5,7 +5,7 @@ The follow-up names the parent and the reason; the parent line gets the marker, 
 """
 from __future__ import annotations
 
-from common.done_when import done_when_line_index, parse_done_when, review_done_when
+from common.done_when import done_when_items, parse_done_when, review_done_when
 from common.emit import emit
 from common.gh_client import STATUS_LABEL_NAMES, GitHubAPIError
 from pro_github.registry import Command
@@ -69,9 +69,8 @@ def cmd_defer_line(args, api) -> int:
         return _bad("missing_reason", "give --reason, or mark the line \"Deferred: <reason>\" in the newest result comment")
 
     body_lines = (parent.get("body") or "").replace("\r\n", "\n").split("\n")
-    index = done_when_line_index(body_lines, line.text)
-    if index is None:
-        return _bad("line_not_found", f"could not find line {args.line} in the body of #{args.number} to mark it")
+    # Same parse as above, so --line N marks the Nth line even when another line has the same text
+    index = done_when_items(body_lines)[args.line - 1][0]
     plan = {
         "title": args.title or f"{line.text} (follow-up of #{args.number})",
         "body": follow_up_body(parent, args.line, line, reason),

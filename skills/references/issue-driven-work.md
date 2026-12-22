@@ -33,6 +33,8 @@ These rules are the whole contract for a worker: a lead hands over an issue numb
 - [ ] Old clients keep working (proof: none, no old client left to try)
 ```
 
+Write the lines as a list. Sub-headings of a lower level (`### App` under `## Done when`) stay part of the section. A section with no readable list line refuses to close (`lines_missing`).
+
 Proof words: `screenshot`, `gif`, `log`, `output`, `test`, `run`, `link`, `number` (give before and after, or a unit).
 Korean, same order: heading `완료 조건`, `(증거: 화면, 영상, 로그, 출력, 테스트, 실행, 링크, 수치)`.
 

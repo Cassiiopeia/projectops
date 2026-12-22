@@ -3,7 +3,8 @@
 Format: a "Done when" / "완료 조건" heading (any level), list lines ending with "(proof: screenshot, log)" /
 "(증거: 화면)". "(proof: none, reason)" waives one line. A line may end with "— Moved to #N" (moved to a follow-up issue).
 A result comment may repeat a line with "— Deferred: <reason>" or "— Moved to #N" after it.
-Every line ends in one state: proven, missing, deferred or moved. Rule text: skills/references/issue-driven-work.md
+Every line ends in one state: proven, missing, deferred or moved; a section without one readable line counts as missing.
+Sub-headings of a lower level belong to the section. Rule text: skills/references/issue-driven-work.md
 """
 from __future__ import annotations
 
@@ -17,7 +18,8 @@ from common.report_comment import REPORT_COMMENT_MARKER
 
 SECTION_TITLES = ("done when", "완료 조건")
 
-_HTML_COMMENT_PATTERN = re.compile(r"<!--.*?-->", re.DOTALL)
+_COMMENT_OR_BACKTICKS_PATTERN = re.compile(r"<!--|`+")
+_FENCE_PATTERN = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 _ATX_HEADING_PATTERN = re.compile(r"^\s{0,3}#{1,6}\s+(.*)$")
 _BOLD_LINE_PATTERN = re.compile(r"^\s{0,3}(\*\*|__)(.+?)\1\s*:?\s*$")
 _SETEXT_RULE_PATTERN = re.compile(r"^\s{0,3}(-{3,}|={3,})\s*$")
@@ -50,6 +52,9 @@ PROOF_WORDS = {
 
 # Per-line states; proven and moved let an issue close, deferred keeps it open, missing refuses
 STATES = ("proven", "missing", "deferred", "moved")
+
+# Stands in for the missing lines of a "Done when" section that has no list line
+EMPTY_SECTION_ENTRY = "\"Done when\" section: no readable line (add \"- \" list lines under the heading)"
 
 @dataclass
 class DoneLine:
@@ -106,36 +111,75 @@ def _parse_line(text: str) -> DoneLine:
     return line
 
 
-def _visible_lines(body: str | None) -> list[str]:
-    """Lines outside HTML comments and fenced blocks: a quoted example is not a statement"""
-    text = _HTML_COMMENT_PATTERN.sub("", (body or "").replace("\r\n", "\n"))
-    inside_fence, visible = None, []
-    for line in text.split("\n"):
-        marker = re.match(r"^\s{0,3}(`{3,}|~{3,})", line)
-        if inside_fence:
-            inside_fence = None if line.strip().startswith(inside_fence) else inside_fence
-        elif marker:
-            inside_fence = marker.group(1)[:3]
-        else:
-            visible.append(line)
-    return visible
+def _heading_level(lines: list[str], index: int) -> int:
+    """Level of the heading at this line: ATX 1-6, setext 1-2, a bold line below them all"""
+    line = lines[index].lstrip()
+    if _ATX_HEADING_PATTERN.match(lines[index]):
+        return len(line) - len(line.lstrip("#"))
+    if _BOLD_LINE_PATTERN.match(lines[index]):
+        return 7
+    return 1 if lines[index + 1].strip().startswith("=") else 2
 
 
-def _visible_indices(lines: list[str]) -> list[int]:
-    """Indices of the raw lines outside fenced blocks and HTML comments (so an edit can find the line it read)"""
-    visible, fence, in_comment = [], None, False
+def _strip_comments(line: str, has_later_close: bool) -> tuple[str, bool]:
+    """Line > (text without HTML comments, whether one stays open). An opener in inline code, or never closed, is text"""
+    kept, position = "", 0
+    while match := _COMMENT_OR_BACKTICKS_PATTERN.search(line, position):
+        if match.group().startswith("`"):
+            closing = re.compile(rf"(?<!`){match.group()}(?!`)").search(line, match.end())
+            end = closing.end() if closing else match.end()
+            kept, position = kept + line[position:end], end
+            continue
+        close = line.find("-->", match.end())
+        if close < 0:
+            if has_later_close:
+                return kept + line[position:match.start()], True
+            break
+        kept, position = kept + line[position:match.start()], close + 3
+    return kept + line[position:], False
+
+
+def _scan_lines(lines: list[str]):
+    """Raw lines > (index, text without HTML comments, is code). Lines wholly inside a comment are left out;
+    fenced lines are code and keep their text as is
+    """
+    fence, is_in_comment = None, False
+    last_close = max((index for index, line in enumerate(lines) if "-->" in line), default=-1)
     for index, line in enumerate(lines):
         if fence:
             fence = None if line.strip().startswith(fence) else fence
-        elif in_comment:
-            in_comment = "-->" not in line
-        elif marker := re.match(r"^\s{0,3}(`{3,}|~{3,})", line):
+            yield index, line, True
+            continue
+        if is_in_comment:
+            close = line.find("-->")
+            if close < 0:
+                continue
+            line, is_in_comment = line[close + 3:], False
+        if marker := _FENCE_PATTERN.match(line):
             fence = marker.group(1)[:3]
-        elif "<!--" in line and "-->" not in line.split("<!--", 1)[1]:
-            in_comment = True
-        else:
-            visible.append(index)
-    return visible
+            yield index, line, True
+            continue
+        text, is_in_comment = _strip_comments(line, index < last_close)
+        yield index, text, False
+
+
+def _split_body(body: str | None) -> list[str]:
+    return (body or "").replace("\r\n", "\n").split("\n")
+
+
+def _without_comments(body: str | None) -> str:
+    """Body without HTML comments; code blocks stay"""
+    return "\n".join(text for _, text, _ in _scan_lines(_split_body(body)))
+
+
+def _visible_lines(body: str | None) -> list[str]:
+    """Lines outside HTML comments and fenced blocks: a quoted example is not a statement"""
+    return [text for _, text, is_code in _scan_lines(_split_body(body)) if not is_code]
+
+
+def _visible_indices(lines: list[str]) -> list[int]:
+    """Indices of the raw lines outside fenced blocks and multi-line comments (so an edit can find the line it read)"""
+    return [index for index, _, is_code in _scan_lines(lines) if not is_code]
 
 
 def section_span(lines: list[str], is_title) -> tuple[int, int, int] | None:
@@ -159,33 +203,33 @@ def is_done_when_title(title: str) -> bool:
     return any(name in title for name in SECTION_TITLES)
 
 
-def done_when_line_index(lines: list[str], text: str) -> int | None:
-    """Raw body lines > index of the "Done when" list item whose line text (without proof words and markers) is text"""
-    span = section_span(lines, is_done_when_title)
-    for index in [index for index in _visible_indices(lines) if span and span[1] <= index < span[2]]:
-        item = _LIST_ITEM_PATTERN.match(lines[index])
-        if item and item.group(1).strip() and _parse_line(item.group(1).strip()).text == text:
-            return index
-    return None
+def done_when_items(body_lines: list[str]) -> list[tuple[int, DoneLine]] | None:
+    """Raw body lines > (line index, parsed line) of the "Done when" section. None when there is no section"""
+    scanned = [(index, text) for index, text, is_code in _scan_lines(body_lines) if not is_code]
+    visible = [text for _, text in scanned]
+
+    items: list[tuple[int, DoneLine]] | None = None
+    section_level = None
+    for position, (index, text) in enumerate(scanned):
+        title = _heading_at(visible, position)
+        if title is not None:
+            level = _heading_level(visible, position)
+            # A lower-level heading stays inside the section; the same or a higher level ends it
+            if section_level is None or level <= section_level:
+                section_level = level if is_done_when_title(_plain_title(title)) else None
+                if section_level is not None and items is None:
+                    items = []
+            continue
+        item = _LIST_ITEM_PATTERN.match(text) if section_level is not None else None
+        if item and item.group(1).strip():
+            items.append((index, _parse_line(item.group(1).strip())))
+    return items
 
 
 def parse_done_when(body: str | None) -> list[DoneLine] | None:
     """Issue body > lines of the "Done when" section. None when there is no section"""
-    visible = _visible_lines(body)
-
-    items: list[DoneLine] | None = None
-    in_section = False
-    for index in range(len(visible)):
-        title = _heading_at(visible, index)
-        if title is not None:
-            in_section = is_done_when_title(_plain_title(title))
-            if in_section and items is None:
-                items = []
-            continue
-        item = _LIST_ITEM_PATTERN.match(visible[index]) if in_section else None
-        if item and item.group(1).strip():
-            items.append(_parse_line(item.group(1).strip()))
-    return items
+    items = done_when_items(_split_body(body))
+    return None if items is None else [line for _, line in items]
 
 
 def is_helper_comment(body: str) -> bool:
@@ -208,7 +252,7 @@ def is_result_comment(body: str) -> bool:
         return False
     if REPORT_COMMENT_MARKER in body:
         return True
-    lines = [line for line in _HTML_COMMENT_PATTERN.sub("", body).split("\n") if line.strip()]
+    lines = [line for line in _without_comments(body).split("\n") if line.strip()]
     titles = lines[:1] + [title for index in range(len(lines)) if (title := _heading_at(lines, index)) is not None]
     return any(_RESULT_WORDS.search(title) for title in titles)
 
@@ -319,8 +363,13 @@ def review_done_when(lines: list[DoneLine], comments: Iterable[dict], is_strict:
         row["state"] = "proven" if is_proven else "missing"
         missing += lacking
         rows.append(row)
+    states = summarize_states(rows)
+    if not lines:
+        # A section nobody can read must not pass as "everything proven"
+        unticked.append(EMPTY_SECTION_ENTRY)
+        states["missing"].append(EMPTY_SECTION_ENTRY)
     return {"lines": rows, "missing_proof": missing, "not_done": unticked, "decided_by": deciding, "hints": hints,
-            "states": summarize_states(rows)}
+            "states": states}
 
 
 def _proof_label(name: str) -> str:
@@ -371,7 +420,7 @@ def creation_hints(title: str, body: str, labels: Iterable[str]) -> list[str]:
     if not lines:
         hints.append('add a "Done when" section: 1 to 5 lines, each ending with (proof: screenshot|log|test|...)')
     if infer_kind(title, labels) == "bug":
-        visible = _HTML_COMMENT_PATTERN.sub("", body)
+        visible = _without_comments(body)
         if not (_STEPS_PATTERN.search(visible) and re.search(r"^\s*\d+[.)]\s+\S", visible, re.MULTILINE)):
             hints.append("this is a bug: add numbered steps to reproduce it")
         if not (has_image(visible) or has_output(visible)):

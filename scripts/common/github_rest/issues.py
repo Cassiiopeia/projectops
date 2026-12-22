@@ -139,8 +139,7 @@ def _find_just_posted_comment(owner, repo, issue_number, body, pat) -> dict | No
     """{id, url} if a comment with the same body was just posted (within 180 seconds). Lookup failures count as not found"""
     import datetime as dt
     try:
-        items = client._request(
-            "GET", f"{_API_BASE}/repos/{owner}/{repo}/issues/{issue_number}/comments?per_page=100", None, pat)
+        items = _comment_items(owner, repo, issue_number, pat)
     except (GitHubAPIError, urllib.error.URLError, TimeoutError, ConnectionError):
         return None
     now = dt.datetime.now(dt.timezone.utc)
@@ -207,14 +206,22 @@ def get_issue(owner: str, repo: str, issue_number: int, pat: str) -> dict:
     }
 
 
+def _comment_items(owner: str, repo: str, issue_number: int, pat: str) -> list[dict]:
+    """Every comment of an issue, oldest first (pages followed)"""
+    found: list[dict] = []
+    page = 1
+    while True:
+        items = client._request(
+            "GET", f"{_API_BASE}/repos/{owner}/{repo}/issues/{issue_number}/comments?per_page=100&page={page}", None, pat)
+        found += items
+        if len(items) < 100:
+            return found
+        page += 1
+
+
 def get_issue_comments(owner: str, repo: str, issue_number: int, pat: str) -> list[dict]:
     """Return issue comments in a form the agent can read directly (id · url: targets for edit-comment · delete-comment)."""
-    items = client._request(
-        "GET",
-        f"{_API_BASE}/repos/{owner}/{repo}/issues/{issue_number}/comments?per_page=100",
-        None,
-        pat,
-    )
+    items = _comment_items(owner, repo, issue_number, pat)
     return [
         {
             "id": item.get("id"),
