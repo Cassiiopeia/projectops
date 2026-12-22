@@ -13,6 +13,10 @@ With a `PROJECTOPS_HOME` of its own (tests, trials) a run is watched only after 
 | The lead's five-hour window at its handoff point (`config.md`: by plan or profile), or nearly full at this speed | `lead.on_limit=successor`: starts the successor now, while the old lead still has room; otherwise tells the lead once to run `lead check` and hand over |
 | The lead or a worker at its limit, proven | `lead.on_limit`: `tell` (default: inbox, system notification, the sentence to paste), `wait` (wakes it after the reset, one per look) or `successor` (starts a new session in its place) |
 
+A worker stopped by a limit is marked in the ledger (`limit_stop`), so it is not taken for a crash. With `tell` its task is
+also set to `interrupted`; `reap` then lists it under `limit_stopped` and, once usage-guard says go for that account, names
+`dispatch <id> --profile <alias>`. Run `reap` at `lead take`, after a wake-up and after `usage-guard wait` returns.
+
 Proof, one of: (A) the transcript ends at the usage-limit error and the window is full; (B) the window is full, the
 transcript has been quiet for 10 minutes, the runtime says nothing is running and no job of that agent is alive. Silence
 alone never counts, and a usage that cannot be read (refused, stale, estimated) is unknown: nothing is concluded.
