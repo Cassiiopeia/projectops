@@ -74,6 +74,9 @@ class ClaudeCodeRuntime:
         """A sub-agent has no account of its own: the alias, when the lead's is known, is only recorded"""
         return profile_alias or ""
 
+    def session_model(self, ref: str) -> Optional[str]:
+        return None
+
     def model_name_for(self, model: str, settings: dict) -> str:
         """The Agent tool takes the short names (opus, sonnet, haiku)"""
         return model

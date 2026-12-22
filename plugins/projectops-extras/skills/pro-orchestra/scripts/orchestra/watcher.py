@@ -299,6 +299,11 @@ def _start_successor(run: Path, root, effective, agent, who: str, task) -> tuple
     return f"A successor was started on {alias} (agent {agent_id}).", None
 
 
+def _lock_commands():
+    from . import lock_commands  # it imports this module
+    return lock_commands
+
+
 def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, root, task, stopped: list = None) -> list:
     """Once per agent and window: tell, then start a successor or remember to wake it after the reset, as on_limit says"""
     key = f"limit:{who}:{_event_of(verdict.window)}"
@@ -321,6 +326,7 @@ def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, roo
         if on_limit == ON_LIMIT_TELL:
             ledger.mark_interrupted(run, task["id"], {"transcript": agent.transcript, "worktree": agent.worktree})
         ledger.mark_limit_stop(run, task["id"], agent.profile, reset)
+        _lock_commands().release_stopped(run, run.name, agent.agent_id)
     plan = f"It is woken after the reset at {when}." if on_limit == ON_LIMIT_WAIT else "" if on_limit is None else (
         f"Reset at {when}. In any other session of this project say: take over as lead (orchestra_cli.py lead take --force --run {run.name})."
         if who == LEAD_ROLE_NAME else f"Reset at {when}. Its task keeps its save point, branch and worktree; after the reset run reap, it names the dispatch.")

@@ -80,6 +80,10 @@ class Runtime(Protocol):
     def agent_name_for(self, pick_candidate: dict, profile_alias: str) -> Optional[str]:
         """The runtime's own name for a usage-guard profile, from that profile's pick candidate; None when it has none"""
 
+    def session_model(self, ref: str) -> Optional[str]:
+        """The model a running session of this app uses, when the app can say"""
+        return None
+
     def model_name_for(self, model: str, settings: dict) -> str:
         """The model name this runtime's calls take: the short name (opus, sonnet), or the one config maps it to"""
 

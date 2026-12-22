@@ -240,6 +240,8 @@
     "bad_decision_text": "답에는 본문이 필요합니다.",
     "task_still_held": "{task_id} 작업은 {agent_id}가 {lease_until}까지 잡고 있습니다.",
     "already_closed": "{task_id} 작업은 이미 닫혔습니다({status}).",
+    "lock_queued": "{name} 잠금은 줄 맨 앞({next_agent}) 차례입니다.",
+    "lock_taker_stopped": "{agent_id}은(는) 사용량 한도로 멈춘 상태라 잠금을 잡지 않습니다.",
     "wrong_account": "이 세션은 {real} 계정에서 돌고 있는데, {expected} 계정으로 띄운 것입니다.",
     "not_successor": "{agent_id}은(는) 리드를 넘겨받을 수 없습니다: {problem}.",
     "resume_not_allowed": "인계 일시정지({state})는 그대로입니다. 현재 리드만 풀 수 있고, 기록된 대기 시간이 지나면 누구나 풀 수 있습니다 (대기 시간: {resume_after}).",

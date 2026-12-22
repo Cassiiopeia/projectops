@@ -92,6 +92,12 @@ class PaseoRuntime:
         names = agent_names_in(pick_candidate, PICK_AGENTS_KEY)
         return names[0] if names else None
 
+    def session_model(self, ref: str) -> Optional[str]:
+        cli = paseo_hosts.cli_path()
+        answer = _cli_answer([cli, "inspect", ref, "--json"]) if cli else None
+        model = answer.get("Model") if isinstance(answer, dict) else None
+        return model if isinstance(model, str) and model else None
+
     def model_name_for(self, model: str, settings: dict) -> str:
         """The short name (opus, sonnet), or the id runtimes.paseo.models maps it to (Paseo lists full ids)"""
         models = settings.get("models")

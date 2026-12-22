@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from . import run_rules
+from . import run_rules, session_model, store
 from . import accounts, brief, ledger, roster, runtimes, style
 from .defaults import LEAD_ROLE_NAME
 from .refusal import Refusal
@@ -27,7 +27,9 @@ def assign(context: RunContext, task: dict, session_ref: str, role: str, runtime
     agent_id, entry = resolve_agent(context, session_ref)
     if entry and entry.get("role") == LEAD_ROLE_NAME:
         return refusal_answer(context, Refusal("role_held", {"role": LEAD_ROLE_NAME, "agent_id": agent_id}))
-    limit = run_rules.model_limit(context.effective, (entry or {}).get("model"))
+    # The session already runs: its own transcript or app says which model it is
+    model = session_model.of(context.run, store.root_of(context.run), agent_id, entry)
+    limit = run_rules.model_limit(context.effective, model)
     if limit:
         return limit
     role = (entry or {}).get("role") or role
@@ -44,7 +46,7 @@ def assign(context: RunContext, task: dict, session_ref: str, role: str, runtime
                                           worker_ref=target, allow_overlap=allow_overlap, agent_id=agent_id)
     if isinstance(recorded, Refusal):
         return refusal_answer(context, recorded)
-    claimed = ledger.claim(context.run, task["id"], role, agent_id, runtime.name, profile, (entry or {}).get("model"),
+    claimed = ledger.claim(context.run, task["id"], role, agent_id, runtime.name, profile, model,
                            context.lease_minutes(None), allow_overlap, context.retry_policy(), None)
     if isinstance(claimed, Refusal):
         return refusal_answer(context, claimed)

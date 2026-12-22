@@ -19,7 +19,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Connect another computer, or continue its setup | `machine add <name> [--os O] [--ref R \| --new] [--link-from clipboard\|stdin --yes] [--agent A --model M --effort E --start S]` |
 | Which machines can take work now | `machine list` / `machine check <name>` / `machine remove <name>` |
 | Ask a worker on another machine to stop | `machine stop tN` |
-| Hold something that exists once on this computer | `lock take NAME [--minutes N] [--holder-observed gone\|idle]` / `lock release NAME` / `lock list` (every run's locks, `--run` ignored) |
+| Hold something that exists once on this computer | `lock take NAME [--minutes N] [--holder-observed gone\|idle]` / `lock wait NAME` (returns once it is yours, in order) / `lock release NAME` / `lock list` (every run's locks, `--run` ignored) |
 | A task on another machine, or one check on several | `add ... --machine <name> [--branch B]` / `add ... --on mac,here\|all --check NAME=COMMAND ... [--commit REV] [--order-file F]` |
 | Results of one check side by side | `compare g1` |
 | Start a worker: brief, runtime call, route reason | `dispatch tN [--runtime R] [--role ROLE] [--long] [--needs-other-account] [--profile ALIAS [--model NAME]]` (`--profile` names the account: brief and call are written for it, refused outside the allowed accounts or when usage-guard says stop; an unlimited profile's alias works too, on its own model and tiers; `--model` needs `--profile`) |
