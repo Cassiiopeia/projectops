@@ -1,14 +1,38 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-23T07:14:49Z",
-    "currentVersion": "4.182.2",
+    "lastUpdated": "2026-12-23T11:17:49Z",
+    "currentVersion": "4.182.3",
     "projectType": "basic",
-    "totalReleases": 559,
+    "totalReleases": 560,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.182.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-23",
+      "pr_number": 1913,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n* **Bug fixes**\n  * A failing command under `orchestra lock run` and an already open release PR no longer raise a false skill-bug alarm.\n  * `ssh --sudo`: redirected and piped input now reaches the `SUDO` command.\n  * `upload-image`: finished URLs are returned when one upload breaks, and the failed files are listed.\n  * Android `app run`: a tap right after a `wait` on the same element uses what the wait saw, so short-lived elements can be pressed.\n  * macOS `desktop shot` captures the window itself instead of whatever covers it.\n  * `web open` allows more time on a busy host before reporting the browser as hung.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A failing command under `orchestra lock run` and an already open release PR no longer raise a false skill-bug alarm.",
+            "`ssh --sudo`: redirected and piped input now reaches the `SUDO` command.",
+            "`upload-image`: finished URLs are returned when one upload breaks, and the failed files are listed.",
+            "Android `app run`: a tap right after a `wait` on the same element uses what the wait saw, so short-lived elements can be pressed.",
+            "macOS `desktop shot` captures the window itself instead of whatever covers it.",
+            "`web open` allows more time on a busy host before reporting the browser as hung."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.182.2",
       "project_type": "basic",

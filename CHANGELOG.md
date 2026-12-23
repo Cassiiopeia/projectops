@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.182.2  
-**Last updated:** 2026-12-23T07:14:49Z  
+**Current version:** 4.182.3  
+**Last updated:** 2026-12-23T11:17:49Z  
+
+---
+
+## [4.182.3] - 2026-12-23
+
+**PR:** #1913  
+
+**Bug fixes**
+- A failing command under `orchestra lock run` and an already open release PR no longer raise a false skill-bug alarm.
+- `ssh --sudo`: redirected and piped input now reaches the `SUDO` command.
+- `upload-image`: finished URLs are returned when one upload breaks, and the failed files are listed.
+- Android `app run`: a tap right after a `wait` on the same element uses what the wait saw, so short-lived elements can be pressed.
+- macOS `desktop shot` captures the window itself instead of whatever covers it.
+- `web open` allows more time on a busy host before reporting the browser as hung.
 
 ---
 
