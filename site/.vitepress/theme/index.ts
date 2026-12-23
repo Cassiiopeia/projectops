@@ -1,5 +1,7 @@
 import DefaultTheme from 'vitepress/theme'
 import type { Theme } from 'vitepress'
+import { h } from 'vue'
+import InstallSteps from './InstallSteps.vue'
 import { toLegacyRedirectPath } from '../locale-paths.mts'
 import './custom.css'
 
@@ -15,6 +17,7 @@ function redirectLegacyUrl() {
 
 export default {
   extends: DefaultTheme,
+  Layout: () => h(DefaultTheme.Layout, null, { 'home-hero-after': () => h(InstallSteps) }),
   enhanceApp() {
     if (typeof window !== 'undefined') redirectLegacyUrl()
   },
