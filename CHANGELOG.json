@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-23T23:24:42Z",
-    "currentVersion": "4.182.5",
+    "lastUpdated": "2026-12-23T23:34:36Z",
+    "currentVersion": "4.183.0",
     "projectType": "basic",
-    "totalReleases": 562,
+    "totalReleases": 563,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.183.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-23",
+      "pr_number": 1943,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Store \"What's new\" text now comes from the release notes\n  * Each store language uses its own translation\n  * English and Japanese listings no longer receive Korean text",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Store \"What's new\" text now comes from the release notes",
+            "Each store language uses its own translation",
+            "English and Japanese listings no longer receive Korean text"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.182.5",
       "project_type": "basic",

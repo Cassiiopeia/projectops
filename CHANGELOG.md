@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 4.182.5  
-**Last updated:** 2026-12-23T23:24:42Z  
+**Current version:** 4.183.0  
+**Last updated:** 2026-12-23T23:34:36Z  
+
+---
+
+## [4.183.0] - 2026-12-23
+
+**PR:** #1943  
+
+**New features**
+- Store "What's new" text now comes from the release notes
+- Each store language uses its own translation
+- English and Japanese listings no longer receive Korean text
 
 ---
 
