@@ -135,6 +135,7 @@ We do not add dedicated options. **Use `tap`·`swipe`·`run` for what they can d
 
 | Goal | How |
 |---|---|
+| Tap an element that lives a few seconds (SnackBar) | `wait` > `tap` on the **same** selector in `app run`: the Android tap uses the position the wait saw, without reading the screen again |
 | Tap **right after** a swipe (swipe to delete > "Undo" within 4 seconds) | iOS: `swipe` > `wait` > `tap` in `app run` (one Maestro run). Android re-reads the screen structure each step and can be late — bundle it with `app flow` (example below) |
 | Start from an element | Re-read `app tree` **right before** the swipe (a banner shifts the row's y — 87% > 80% measured). Start from the label side, **avoiding switches·buttons (right edge)** in the row. In a flow, start from the element, like `swipe: {from: {text: "..."}, direction: LEFT}` |
 | First tap right after Maestro starts does not register | `retryTapIfNoChange: true` on `tapOn`, preceded by `extendedWaitUntil: {visible: ...}` |
