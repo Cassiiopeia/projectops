@@ -8,6 +8,7 @@ Flow: AAB > device APKs (bundletool) > install > launch > watch for WATCH_SECOND
 
 Verdicts:
   pass        exit 0  the process is alive and the crash log has no entry for the app
+  frozen      exit 0  the first screen appeared and no crash was logged, then the emulator stopped answering
   crash       exit 1  the app crashed (or died twice without a record): the upload must not happen
   unverified  exit 0  emulator, tool or install failure, retried once; the deploy goes on with a warning
 
@@ -73,6 +74,11 @@ def find_crash(crash_log: str, package: str) -> str:
     return ""
 
 
+def is_first_screen_shown(logcat_text: str, package: str) -> bool:
+    """Logcat > whether the activity manager reported a first frame of the app"""
+    return f"Displayed {package}/" in logcat_text
+
+
 def run(command: list, timeout: int = 120, check: bool = True, input_text: str | None = None) -> str:
     """Command > combined output. A failure or timeout > SmokeInfraError"""
     try:
@@ -97,6 +103,8 @@ class Emulator:
         self.binary = sdk_root / "emulator/emulator"
         self.log_path = work / "emulator.log"
         self.process = None
+        self.logcat_path = work / "logcat.txt"
+        self.logcat_process = None
         # avdmanager and emulator disagree on the default AVD folder on some runner images
         # (avdmanager ignores the variable when the folder is missing)
         (work / "avd").mkdir(parents=True, exist_ok=True)
@@ -136,12 +144,28 @@ class Emulator:
     def crash_log(self) -> str:
         return run([self.adb, "-s", SERIAL, "logcat", "-b", "crash", "-d"], timeout=60)
 
+    def stream_logcat(self) -> None:
+        """Clear the device log and copy it to a host file, which survives a frozen emulator"""
+        run([self.adb, "-s", SERIAL, "logcat", "-b", "all", "-c"], check=False)
+        with open(self.logcat_path, "w", encoding="utf-8") as log:
+            self.logcat_process = subprocess.Popen(
+                [str(self.adb), "-s", SERIAL, "logcat", "-b", "main,system,crash"],
+                stdout=log, stderr=subprocess.STDOUT)
+
+    def streamed_log(self) -> str:
+        if not self.logcat_path.is_file():
+            return ""
+        return self.logcat_path.read_text(encoding="utf-8", errors="replace")
+
     def log_tail(self) -> str:
         if not self.log_path.is_file():
             return ""
         return "\n".join(self.log_path.read_text(encoding="utf-8", errors="replace").splitlines()[-15:])
 
     def stop(self) -> None:
+        if self.logcat_process:
+            self.logcat_process.kill()
+            self.logcat_process = None
         if not self.process:
             return
         run([self.adb, "-s", SERIAL, "emu", "kill"], timeout=30, check=False)
@@ -185,7 +209,7 @@ class Bundle:
 
 def launch_and_watch(emulator: Emulator, package: str) -> str:
     """Start the launcher activity and watch > crash stack, or "" for a live app"""
-    run([emulator.adb, "-s", SERIAL, "logcat", "-b", "all", "-c"], check=False)
+    emulator.stream_logcat()
     started = emulator.shell(f"monkey -p {package} -c android.intent.category.LAUNCHER 1", check=False)
     if "No activities found" in started:
         raise SmokeInfraError(f"{package} has no launcher activity")
@@ -209,7 +233,9 @@ def check_app(emulator: Emulator, bundle: Bundle) -> tuple[str, str, str]:
     package = ""
     reason = ""
     silent_deaths = 0
+    frozen_reason = ""
     for attempt in range(1, ATTEMPTS + 1):
+        emulator.logcat_path.unlink(missing_ok=True)
         try:
             if not package:
                 emulator.install_packages()
@@ -228,9 +254,20 @@ def check_app(emulator: Emulator, bundle: Bundle) -> tuple[str, str, str]:
             reason = str(error)
             print(f"::warning title=Release smoke test::attempt {attempt} could not check the app: {reason.splitlines()[0]}")
             print(reason)
+            # What the device logged before it stopped answering
+            streamed = emulator.streamed_log()
+            stack = find_crash(streamed, package) if package else ""
+            if stack:
+                return "crash", package, stack
+            if package and is_first_screen_shown(streamed, package):
+                frozen_reason = reason
         finally:
             emulator.stop()
-    return ("crash" if silent_deaths == ATTEMPTS else "unverified"), package, reason
+    if silent_deaths == ATTEMPTS:
+        return "crash", package, reason
+    if frozen_reason:
+        return "frozen", package, frozen_reason
+    return "unverified", package, reason
 
 
 def log_phase(name: str) -> None:
@@ -243,6 +280,8 @@ def report(verdict: str, package: str, detail: str) -> int:
     headline = {
         "pass": f"✅ `{package}` started and stayed alive for {WATCH_SECONDS}s.",
         "crash": f"❌ `{package}` crashed on launch. Nothing was uploaded to the store.",
+        "frozen": (f"⚠️ `{package}` drew its first screen and no crash was logged, then the **emulator froze**. "
+                   f"Startup is confirmed; staying alive for {WATCH_SECONDS}s is not. The deploy goes on."),
         "unverified": "⚠️ The app was **not checked** (emulator or tooling failure). The deploy goes on.",
     }[verdict]
     summary = f"### Release smoke test\n\n{headline}\n\nTime: {seconds}s\n"
@@ -257,6 +296,9 @@ def report(verdict: str, package: str, detail: str) -> int:
     if verdict == "crash":
         print("::error title=Release smoke test::The release build crashes on launch. The stack is in the run summary.")
         return 1
+    if verdict == "frozen":
+        print("::warning title=Release smoke test::First screen shown, no crash, but the emulator froze before "
+              "the watch ended. Uploading.")
     if verdict == "unverified":
         print("::warning title=Release smoke test::The release build was not checked. Uploading without the smoke test.")
     return 0

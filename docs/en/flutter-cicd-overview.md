@@ -352,6 +352,7 @@ Before the Play upload, the built AAB is turned into APKs with bundletool, insta
 |---|---|---|
 | Pass | The process is alive after 30s and the app has no `FATAL EXCEPTION` or native crash | Uploaded |
 | App crash | A crash log entry, or the process ends twice in a row without one | **Not uploaded**, the stack is in the run summary |
+| Emulator froze | The first screen appeared and no crash was logged, then the emulator stopped answering (after one retry) | Uploaded, with a warning |
 | Not checked | Emulator, tool or install failure (after one retry) | Uploaded, with a warning |
 
 - On by default. Turn it off with `metadata.template.options.android_smoke_test: false` in `version.yml`.
