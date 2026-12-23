@@ -163,12 +163,22 @@ def _run_steps_in_order(be, dev_id: str, steps: list[dict], secrets: dict[int, s
                         input_method_stack: ExitStack) -> tuple[bool, list[dict], str]:
     results: list[dict] = []
     ime_report: dict | None = None
+    # What the previous wait step saw. A tap on the same selector right after uses it without a second screen dump,
+    # so a short-lived element (SnackBar) is still there when the tap lands
+    waited: tuple[dict, list[dict]] | None = None
     for index, step in enumerate(steps):
         started = time.monotonic()
         if step["kind"] == "type" and ime_report is None:
             ime_report = input_method_stack.enter_context(
                 android_ime.ascii_input_method(android_ime.android_shell(be, dev_id), ime_mode, dev_id))
-        is_success, detail, verification = _android_step(be, dev_id, step, secrets.get(index), ime_report or {})
+        previous_wait, waited, verification = waited, None, {}
+        if previous_wait and _can_tap_waited(previous_wait, step):
+            is_success, detail = be.tap_xy(dev_id, *previous_wait[1][step["index"]]["center"])
+        elif step["kind"] == "wait":
+            is_success, detail, found = _android_wait(be, dev_id, step)
+            waited = (step, found) if found else None
+        else:
+            is_success, detail, verification = _android_step(be, dev_id, step, secrets.get(index), ime_report or {})
         results.append({"status": "completed" if is_success else "failed",
                         "elapsed_seconds": round(time.monotonic() - started, 1),
                         **({"verification": verification["verification"]} if verification else {})})
@@ -207,28 +217,35 @@ def _android_non_type_step(be, dev_id: str, step: dict) -> tuple[bool, str]:
         return be.tap_xy(dev_id, *found[step["index"]]["center"])
     if kind == "swipe":
         return be.swipe_ratio(dev_id, step["start"], step["end"], step["ms"])
-    if kind == "wait":
-        return _android_wait(be, dev_id, step)
     return be.press_back(dev_id)
 
 
-def _android_wait(be, dev_id: str, step: dict) -> tuple[bool, str]:
-    """Re-read the screen tree until the element is visible (or gone with gone) (up to timeout seconds)."""
+def _can_tap_waited(previous_wait: tuple[dict, list[dict]], step: dict) -> bool:
+    wait_step, found = previous_wait
+    return (step["kind"] == "tap" and (step.get("field"), step.get("value")) == (wait_step["field"], wait_step["value"])
+            and step["index"] < len(found))
+
+
+def _android_wait(be, dev_id: str, step: dict) -> tuple[bool, str, list[dict]]:
+    """Re-read the screen tree until the element is visible (or gone with gone) (up to timeout seconds).
+    > (success, reason, matched elements of a visible wait)
+    """
     deadline = time.monotonic() + step["timeout"]
     should_be_gone = step.get("gone", False)
     while True:
         nodes = be.nodes(dev_id) or []
-        is_visible = bool(app_input.match_nodes(nodes, step["field"], step["value"]))
+        found = app_input.match_nodes(nodes, step["field"], step["value"])
+        is_visible = bool(found)
         # Failing to read the screen tree does not mean 'gone'
         if (is_visible and not should_be_gone) or (should_be_gone and nodes and not is_visible):
-            return True, ""
+            return True, "", found
         if time.monotonic() >= deadline:
             # If the screen tree could not be read at all, report that cause rather than 'not visible'
             if be.device_failure:
-                return False, f"{be.device_failure['code']}: {be.device_failure['reason']}"
+                return False, f"{be.device_failure['code']}: {be.device_failure['reason']}", []
             if should_be_gone:
-                return False, f"{step['field']}={step['value']!r} did not disappear within {step['timeout']}s"
-            return False, f"{step['field']}={step['value']!r} did not appear within {step['timeout']}s"
+                return False, f"{step['field']}={step['value']!r} did not disappear within {step['timeout']}s", []
+            return False, f"{step['field']}={step['value']!r} did not appear within {step['timeout']}s", []
         time.sleep(ANDROID_WAIT_POLL_SECONDS)
 
 
