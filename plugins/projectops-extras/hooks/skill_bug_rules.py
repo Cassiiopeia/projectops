@@ -18,7 +18,10 @@ CLI_FUNCTION_WRAPPER_PATTERN = re.compile(r"""\b([A-Za-z_]\w*)\s*\(\)\s*\{([^{}]
 # Calls made by the report itself (prevents recursion)
 REPORT_CALL_MARKERS = ("bug_cli.py", "projectops_cli.py skill-bug", "Cassiiopeia projectops", "pro-skill-bug")
 # Failure codes that are normal by design (waiting for user confirmation, etc.)
-BY_DESIGN_CODES = {"ok", "needs_user", "needs_user_approval", "needs_confirmation"}
+# pr_exists: the release PR is already open and gets reused
+BY_DESIGN_CODES = {"ok", "needs_user", "needs_user_approval", "needs_confirmation", "pr_exists"}
+# `orchestra lock run` answer when the wrapped command itself exits non-zero (the lock tool worked)
+WRAPPED_COMMAND_FAILURE_PATTERN = re.compile(r'^\{"ok": false,"code":"command_failed",[^\n]*"command_exit":', re.MULTILINE)
 # Results that tell the agent to wait and try again (another agent holds the lock): polling them is the intended use
 WAIT_CODES = {"lock_held"}
 # Calls the user rejected or the harness blocked
@@ -107,6 +110,9 @@ def classify_call(command: str, output: str, tool_use_id: str | None = None) -> 
                   and code not in BY_DESIGN_CODES and code not in WAIT_CODES
                   and not any(marker in head for marker in NOT_A_TOOL_FAILURE_MARKERS)
                   and not _is_retried_successfully(command, output))
+    # The wrapped command's own failure (test run) is not a tool failure; a crash of the tool still counts
+    if is_failure and not is_crash and skill == "orchestra" and WRAPPED_COMMAND_FAILURE_PATTERN.search(output):
+        is_failure, is_usage_error = False, False
     return {"kind": "projectops", "tool": tool, "skill": skill, "subcommand": subcommand,
             "group": WORKAROUND_GROUP_BY_SKILL.get(skill), "is_failure": is_failure,
             "failure_kind": _failure_kind(head, code, is_usage_error, is_crash) if is_failure else None,
