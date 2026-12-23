@@ -189,11 +189,33 @@ def _deploy_branch_shape(project_root: Path, branches: dict, deploy_branch: str)
 def _three_tier_shape(project_root: Path, branches: dict, trigger: str) -> dict:
     # The release PR (version finalize, notes) stays development > default; deploying runs separately as default > deploy branch
     head, base = branches["head"], branches["base"]
-    return {
+    facts = _deploy_push_facts(project_root, trigger)
+    shape = {
         "release_shape": "three_tier",
         "release_branches": {"head": head, "base": base},
         "promote_branches": {"head": base, "base": trigger},
-        **_deploy_push_facts(project_root, trigger),
+        **facts,
+    }
+    # Deploy workflows that also list the default branch run on the release merge itself.
+    # PROJECT-COMMON-* are repo helpers (label sync, ...), not deploys.
+    deploy_files = [w["file"] for w in facts["deploy_push_workflows"] if not w["file"].upper().startswith("PROJECT-COMMON-")]
+    on_base = {w["file"] for w in list_deploy_push_workflows(project_root, base)}
+    release_merge_deploys = [name for name in deploy_files if name in on_base]
+    if release_merge_deploys:
+        promote_only = [name for name in deploy_files if name not in on_base]
+        return {**shape, "release_merge_deploys": release_merge_deploys, "release_steps": [
+            f"run the normal deploy steps with HEAD_BRANCH={head}, BASE_BRANCH={base}: merging this release PR IS a deploy, "
+            f"because these workflows also run on a push to {base}: {', '.join(release_merge_deploys)}. "
+            "Say so before opening the PR; app store repos need an explicit deploy request",
+            (f"only on a push to {trigger}: {', '.join(promote_only)}. For those, ask the user before promoting "
+             f"{base} > {trigger} (create-pr ... {base} {trigger}; it never automerges). The workflows above run again then"
+             if promote_only else
+             f"do not promote {base} > {trigger} to deploy: it would deploy a second time. Promote only if the user asks for it"),
+            f"after the merge, check that those runs started on {base}; if the pushed head commit carries [skip ci] "
+            f"GitHub skips them, so start them by hand (actions dispatch ... --ref {base})",
+        ]}
+    return {
+        **shape,
         "release_steps": [
             f"run the normal deploy steps with HEAD_BRANCH={head}, BASE_BRANCH={base}: this release PR finalizes the version and notes, it does not deploy",
             f"after it merges, the deploy workflows run only when {base} reaches {trigger}: "

@@ -303,6 +303,9 @@ def cmd_detect_release_context(args) -> int:
     if shape["release_shape"] == "deploy_branch":
         next_hint = ("agent: deploy-branch repo; follow release_steps with the head/base of release_branches "
                      "instead of branches. Confirm the pair once with the user. " + next_hint)
+    elif shape.get("release_merge_deploys"):
+        next_hint = ("agent: development > default > deploy repo, but the release merge itself deploys "
+                     "(release_merge_deploys). Follow release_steps. " + next_hint)
     elif shape["release_shape"] == "three_tier":
         next_hint = ("agent: development > default > deploy repo; the release PR uses branches as usual, then "
                      "promote_branches carries it to the deploy branch. Follow release_steps. " + next_hint)
