@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.182.3  
-**Last updated:** 2026-12-23T11:17:49Z  
+**Current version:** 4.182.4  
+**Last updated:** 2026-12-23T13:08:31Z  
+
+---
+
+## [4.182.4] - 2026-12-23
+
+**PR:** #1919  
+
+**Bug fixes**
+- The deploy skill now says when merging the release PR already deploys.
 
 ---
 

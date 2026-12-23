@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-23T11:17:49Z",
-    "currentVersion": "4.182.3",
+    "lastUpdated": "2026-12-23T13:08:31Z",
+    "currentVersion": "4.182.4",
     "projectType": "basic",
-    "totalReleases": 560,
+    "totalReleases": 561,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.182.4",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-23",
+      "pr_number": 1919,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The deploy skill now says when merging the release PR already deploys.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The deploy skill now says when merging the release PR already deploys."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.182.3",
       "project_type": "basic",
