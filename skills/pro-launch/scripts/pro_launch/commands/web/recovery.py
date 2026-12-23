@@ -10,7 +10,7 @@ import os
 import urllib.request
 from pathlib import Path
 
-from pro_launch.commands.web.watchdog import HUNG_MARK_KEY
+from pro_launch.commands.web.watchdog import HUNG_MARK_KEY, load_factor
 from pro_launch.runtime.procs import kill_browser, pid_alive, process_command_lines
 
 # The 3 locks Chromium leaves in the profile (on macOS and Linux SingletonLock is a symlink pointing to "host-pid")
@@ -54,10 +54,14 @@ def clear_stale_locks(profile: Path) -> bool:
     return removed
 
 
-def cdp_responds(cdp: str, timeout: float = HUNG_PROBE_SECONDS) -> bool:
+def probe_seconds() -> float:
+    return HUNG_PROBE_SECONDS * load_factor()
+
+
+def cdp_responds(cdp: str, timeout: float | None = None) -> bool:
     """Does the CDP endpoint return version info within the time limit. A Playwright connection waits without limit on a hung browser."""
     try:
-        with urllib.request.urlopen(f"{cdp.rstrip('/')}/json/version", timeout=timeout) as response:
+        with urllib.request.urlopen(f"{cdp.rstrip('/')}/json/version", timeout=timeout or probe_seconds()) as response:
             return "Browser" in json.loads(response.read().decode("utf-8", "replace"))
     except Exception:
         return False

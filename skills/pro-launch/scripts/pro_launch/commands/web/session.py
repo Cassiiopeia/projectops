@@ -7,8 +7,8 @@ import time
 import stealth
 
 from pro_launch.commands.web import tabs
-from pro_launch.commands.web.recovery import HUNG_PROBE_SECONDS, cdp_responds
-from pro_launch.commands.web.watchdog import connect_phase
+from pro_launch.commands.web.recovery import cdp_responds, probe_seconds
+from pro_launch.commands.web.watchdog import connect_phase, load_factor
 from pro_launch.runtime.browser import idle_hours, require_playwright
 from pro_launch.runtime.procs import pid_alive
 
@@ -193,20 +193,21 @@ def web_connect(state: dict, allow_missing_tab: bool = False, driver=None):
     # Detect a hung browser first — a Playwright connection waits a long time on an unresponsive CDP
     is_process_alive = bool(state.get("pid")) and pid_alive(int(state["pid"]))
     if is_process_alive and not cdp_responds(state["cdp"]):
-        return None, _hung_failure(state, f"Browser did not respond within {HUNG_PROBE_SECONDS:g}s (the process exists but is hung)")
+        return None, _hung_failure(state, f"Browser did not respond within {probe_seconds():.1f}s (the process exists but is hung)")
     # The watchdog bounds the attach phase separately — even when CDP answers, connect or tab listing has hung
     with connect_phase():
         kept = _kept_connection(state["cdp"])
         pw = kept[0] if kept else driver or sync_playwright().start()
         try:
-            browser = kept[1] if kept else pw.chromium.connect_over_cdp(state["cdp"], timeout=CONNECT_TIMEOUT_SECONDS * 1000)
+            connect_seconds = CONNECT_TIMEOUT_SECONDS * load_factor()
+            browser = kept[1] if kept else pw.chromium.connect_over_cdp(state["cdp"], timeout=connect_seconds * 1000)
             if KEEP_ALIVE and not kept:
                 _KEPT[state["cdp"]] = (pw, browser)
         except Exception as e:
             pw.stop()
             # Alive but timed out means hung — reporting browser_gone would make the dispatcher drop the pid and orphan it
             if is_process_alive and "timeout" in str(e).lower():
-                return None, _hung_failure(state, f"Could not attach to the browser within {CONNECT_TIMEOUT_SECONDS}s (connection hung)")
+                return None, _hung_failure(state, f"Could not attach to the browser within {connect_seconds:.0f}s (connection hung)")
             # Alive but attach failed: not gone. Reporting browser_gone made the caller drop a live pid
             if is_process_alive:
                 return None, {"ok": False, "code": "browser_attach_failed", "pid": state.get("pid"), "url": None,
