@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.182.4  
-**Last updated:** 2026-12-23T13:08:31Z  
+**Current version:** 4.182.5  
+**Last updated:** 2026-12-23T23:24:42Z  
+
+---
+
+## [4.182.5] - 2026-12-23
+
+**PR:** #1938  
+
+**Bug fixes**
+- An account is no longer refused right after its usage limit resets
+- Opening a web page works from an elevated Windows shell
+- Code audit reports fewer false warnings
+
+**Documentation**
+- Windows remote work and takeover results are recorded
+- Paseo paths on Windows and Linux are marked as checked
 
 ---
 

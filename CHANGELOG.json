@@ -1,14 +1,42 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-23T13:08:31Z",
-    "currentVersion": "4.182.4",
+    "lastUpdated": "2026-12-23T23:24:42Z",
+    "currentVersion": "4.182.5",
     "projectType": "basic",
-    "totalReleases": 561,
+    "totalReleases": 562,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.182.5",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-23",
+      "pr_number": 1938,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * An account is no longer refused right after its usage limit resets\n  * Opening a web page works from an elevated Windows shell\n  * Code audit reports fewer false warnings\n\n* **Documentation**\n  * Windows remote work and takeover results are recorded\n  * Paseo paths on Windows and Linux are marked as checked",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "An account is no longer refused right after its usage limit resets",
+            "Opening a web page works from an elevated Windows shell",
+            "Code audit reports fewer false warnings"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Windows remote work and takeover results are recorded",
+            "Paseo paths on Windows and Linux are marked as checked"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.182.4",
       "project_type": "basic",
