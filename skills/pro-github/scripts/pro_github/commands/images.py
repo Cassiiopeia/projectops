@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import http.client
 import re
 import tempfile
 from pathlib import Path
@@ -98,6 +99,16 @@ def cmd_upload_image(args, api) -> int:
                 limit_error = e
                 failed.extend({"file": rest, "error": "release_asset_limit"} for rest in args.files[position:])
                 break
+            except (http.client.HTTPException, OSError) as e:
+                # Dropped connection or cut response: the server may already hold this file
+                failed.append({"file": f, "error": "network_error", "detail": f"{type(e).__name__}: {e}"})
+                continue
+            except GitHubAPIError as e:
+                # Nothing uploaded yet: the plain API error says more. Otherwise keep the finished URLs
+                if not images and not videos:
+                    raise
+                failed.append({"file": f, "error": "api_error", "detail": str(e)})
+                continue
             # Local path — ui-design rewrite-images matches by path instead of file name
             images.append({**image, "file": str(Path(f).expanduser().resolve())})
             markdown_parts.append(image["markdown"])
@@ -127,6 +138,10 @@ def cmd_upload_image(args, api) -> int:
         # With one file, put it at the top level so nobody guesses images.0.url
         if len(uploaded) == 1:
             out["url"] = uploaded[0]["url"]
+        if failed:
+            out["summary"] += f"; {len(failed)} failed: " + ", ".join(Path(item["file"]).name for item in failed)
+            out["next"] = ("use the URLs above, then upload only the files in `failed` again. A network_error file may already "
+                           f"be on the release: check with api GET {args.owner} {args.repo} releases/tags/{current_tag}")
         return emit(out)
     except GitHubAPIError as e:
         return api_error(e)

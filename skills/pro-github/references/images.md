@@ -55,6 +55,7 @@ The GIF plays in the comment; a click on it or on the second line goes to the mp
 |---|---|
 | mp4 length, height, size | 60 s (`--max-seconds`), 720 px (`--max-height`), 25 MB; a clip over any of them, or not h264 mp4, is re-encoded and cut. Still over 25 MB: `video_too_large` |
 | GIF preview | first 12 s, at most 5 MB (frame rate and size step down until it fits); the mp4 holds the whole clip |
+| Connection dropped or response cut on one file | `network_error` in `failed`; finished URLs are returned. Upload only the failed files again |
 | Not a video | `unreadable_video` in `failed` |
 
 The answer has `videos[]` (`url`, `asset_id`, `duration_seconds`, `notes` that say what was cut or re-encoded, `preview.url`, `preview.asset_id`); delete both assets with `delete-image`. With one file the top-level `url` is the mp4. Look at the frames before uploading (`evidence-attach.md`): `mask` does not work on video.
