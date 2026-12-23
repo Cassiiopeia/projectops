@@ -9,7 +9,7 @@ percents, reset times, recent readings, last error, Retry-After; no tokens), sep
 | Situation | Answer |
 |---|---|
 | Read fine | Rules decide (`stale: false`) |
-| Another session read this profile in the last 60 s | That reading is reused, no call (`shared: true`) |
+| Another session read this profile in the last 60 s | That reading is reused, no call (`shared: true`); not when one of its windows has reset since, then usage is read again |
 | 429 / 5xx / network, an earlier reading exists | Estimated: last percent + time since x burn rate (from recent readings in the same reset period, else 25 points/h for 5-hour and 3 points/h for weekly windows; `estimate_rate_five_hour`, `estimate_rate_weekly`). A window whose reset passed restarts at 0. Rules decide on the estimate (`estimated: true`, `age`, `stale_error`); an estimated `stop` says to check again after `retry_after_local` |
 | 429 inside `Retry-After` | No call at all; the estimate above |
 | 429 / 5xx / network, no reading ever | `on_lookup_error` (default `go`), with a warning in `summary` |

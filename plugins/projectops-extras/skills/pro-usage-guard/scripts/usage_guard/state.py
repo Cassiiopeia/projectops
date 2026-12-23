@@ -66,13 +66,15 @@ def _write(ref: ProfileRef, data: dict) -> None:
 # Before a live read
 
 def shared(ref: ProfileRef, alias: str, now: datetime) -> UsageSnapshot | None:
-    """Another session's successful reading from the last 60 s, or None"""
+    """Another session's successful reading from the last 60 s, or None
+    A reading whose window has reset since is not reused: answering without that window reads as unknown
+    """
     last = load(ref)
     fetched_at = parse_time(last.get("fetched_at"))
     if last.get("last_error") or not fetched_at or not timedelta(0) <= now - fetched_at <= timedelta(seconds=SHARE_FRESH_SECONDS):
         return None
-    windows = [window for window in _saved_windows(last) if window.resets_at is None or window.resets_at > now]
-    if not windows:
+    windows = _saved_windows(last)
+    if not windows or any(window.resets_at and window.resets_at <= now for window in windows):
         return None
     return UsageSnapshot(ref.provider, alias, ref.path, plan=last.get("plan"), windows=windows,
                          extra_usage=last.get("extra_usage"), fetched_at=fetched_at, is_shared=True)

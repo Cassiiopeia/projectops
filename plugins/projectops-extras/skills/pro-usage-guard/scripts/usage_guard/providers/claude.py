@@ -200,12 +200,21 @@ def parse_usage(ref: shape.ProfileRef, alias: str, data, plan: str | None) -> sh
         window = _window_from(field, label, base.as_dict(data.get(field)), "utilization")
         if window:
             windows.append(window)
+    if _is_five_hour_not_started(data, windows):
+        windows.insert(0, shape.Window(shape.WINDOW_FIVE_HOUR, 0.0, None, "5h"))
     windows += _scoped_windows(data)
     extra = _extra_usage(base.as_dict(data.get("extra_usage")))
     if not windows and not extra:
         return shape.failed(ref, alias, shape.STATUS_PARSE_ERROR, "report_parse",
                             detail="no five_hour, seven_day or limits[] in the answer", plan=plan)
     return shape.UsageSnapshot(ID, alias, ref.path, plan=plan, windows=windows, extra_usage=extra)
+
+
+def _is_five_hour_not_started(data: dict, windows: list[shape.Window]) -> bool:
+    """The weekly window was read but five_hour carries no value: nothing is spent in a 5-hour window yet"""
+    raw = data.get("five_hour")
+    has_no_value = raw is None or (isinstance(raw, dict) and raw.get("utilization") is None)
+    return has_no_value and any(window.name == shape.WINDOW_SEVEN_DAY for window in windows)
 
 
 def _window_from(name: str, label: str, raw: dict, percent_key: str, scope: str = shape.SCOPE_ACCOUNT) -> shape.Window | None:
