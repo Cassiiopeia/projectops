@@ -74,7 +74,7 @@
    then the lowest cap or margin.
 5. Per rule: the window resets within its reset-soon minutes (`reset_soon_minutes_by_window[window]`, else `reset_soon_minutes`), or the rule has `exempt_on_reset_day` and the window resets later on the same local calendar day (timezone option) > ignored (listed in `ignored` with `why`: `reset_soon` or `reset_day`, pace rules too); else
    used >= cap > `stop`, or for a pace rule used > allowed-by-now > `stop` (`cap` in the answer = allowed-by-now).
-   A rule naming a window this provider does not report > `verdict: unknown` (`reason: window_missing`).
+   A rule naming a window this provider does not report > `verdict: unknown` (`reason: window_missing`). Claude Code is the one exception: a successful answer with `seven_day` but no `five_hour` value counts `five_hour` as 0% used.
 6. Nothing blocks > `go` with `headroom_percent` (smallest cap - used, or 100 - used) and `headroom_window` (which window it is).
 
 `free_at`: per block the window's reset, or the end of the rule's time span when that comes first; overall the latest one.

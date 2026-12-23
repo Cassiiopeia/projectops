@@ -282,6 +282,9 @@ def evaluate(snapshot: UsageSnapshot, rules: list[dict], default_alias: str, now
             ignored.append({**fact, "why": "reset_day"})
             continue
         if is_pace_rule(rule):
+            # Nothing spent and no reset time yet: the window has not started, so it cannot be ahead of pace
+            if window.resets_at is None and window.used_percent == 0:
+                continue
             is_ahead, allowed, catch_up = pace_check(window.used_percent, window.resets_at,
                                                      window_length(window.name) or WEEKLY_LENGTH, float(rule["margin"]), now)
             if window.resets_at is None:
