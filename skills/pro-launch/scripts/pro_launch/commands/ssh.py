@@ -74,6 +74,17 @@ def _record_server_facts(name: str, base_cmd: list[str], env: dict, popen_option
         pass
 
 
+# Remote `SUDO` helper: the password authenticates on its own (`sudo -v`), so the command keeps its stdin (`<`, pipes).
+# Without a sudo credential cache the password has to travel on stdin: a redirected SUDO is then refused (exit 125).
+# fd 9 = the session's original stdin, to tell a redirect apart
+SUDO_FUNCTION = (
+    'IFS= read -r PW; exec 9<&0; '
+    'SUDO() { if echo "$PW" | sudo -S -p "" -v >/dev/null 2>&1 && sudo -n -v >/dev/null 2>&1; then sudo -n "$@"; '
+    'elif [ /dev/stdin -ef /dev/fd/9 ]; then echo "$PW" | sudo -S -p "" "$@"; '
+    'else echo "sudo_stdin_unsupported: no sudo credential cache here; put the redirect inside SUDO sh -c" >&2; '
+    'return 125; fi; }; ')
+
+
 def cmd_ssh(args) -> int:
     """Run a remote command — on a saved server (--cred) or with connection info passed directly without saving (--host …).
 
@@ -139,8 +150,7 @@ def cmd_ssh(args) -> int:
             return out({"ok": False, "code": "sudo_password_missing",
                         "error": "--sudo needs a saved password"})
         # The password goes only via stdin — never on the remote command line (ps)
-        remote = ('export PATH=$PATH:/usr/local/bin; IFS= read -r PW; '
-                  'SUDO() { echo "$PW" | sudo -S -p "" "$@"; }; ' + args.command)
+        remote = 'export PATH=$PATH:/usr/local/bin; ' + SUDO_FUNCTION + args.command
         stdin = str(password) + "\n"
     # Password delivery (sshpass > SSH_ASKPASS) — nothing attached for key / default-key logins
     with (password_transport(password, env) if password and not key_path

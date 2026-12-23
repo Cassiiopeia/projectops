@@ -64,7 +64,7 @@ This is the credential store for every skill (`../../references/config-rules.md`
 
 ## Remote ssh
 
-- Reach a server with `ssh --cred <name> [--sudo] --command '…'` (a saved server), or **without saving** with `ssh --host H --port P --user U --password-env <var>|--key-path <key> --command '…'`. Values given directly take precedence over saved values and are not saved. With `--sudo`, you can use `SUDO <command>` inside the remote command.
+- Reach a server with `ssh --cred <name> [--sudo] --command '…'` (a saved server), or **without saving** with `ssh --host H --port P --user U --password-env <var>|--key-path <key> --command '…'`. Values given directly take precedence over saved values and are not saved. With `--sudo`, you can use `SUDO <command>` inside the remote command. `<` and pipes reach that command; on a host without a sudo credential cache such a call exits 125 (`sudo_stdin_unsupported`).
 - Passwords go only through stdin or environment variables, never the command line. Even if the server echoes them, they are masked as `***` in the output.
 - Password logins use `sshpass` when installed, otherwise OpenSSH `SSH_ASKPASS` (one password attempt). Output is truncated at `--max-output` characters.
 - **Server memory (#841)**: the `memory` in an `ssh` response carries only that server's memory (`server.<credential name>.*`). After the first successful connection,
