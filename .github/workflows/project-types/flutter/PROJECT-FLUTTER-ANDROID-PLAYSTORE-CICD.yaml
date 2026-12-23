@@ -314,7 +314,7 @@ jobs:
             python3 ./.github/scripts/changelog_manager.py generate-md
 
             # Extract release notes with changelog_manager.py export
-            python3 ./.github/scripts/changelog_manager.py export --version $VERSION --output final_release_notes.txt
+            python3 ./.github/scripts/changelog_manager.py export --version $VERSION --output final_release_notes.txt --store
 
             if [ -s final_release_notes.txt ]; then
               echo "✅ Release notes extracted"

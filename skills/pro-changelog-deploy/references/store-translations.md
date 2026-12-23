@@ -15,7 +15,7 @@ All three are values CI reads, so they live in the repo, not in `config.json`. I
 
 ## Why
 
-Stores have a separate "What's New" field per language. If you upload one text to every language, English, Japanese and Chinese users see Korean. But you cannot leave untranslated languages empty either: App Store Connect rejects a review submission if even one language has an empty What's New. So **make translation drafts and get user approval**; for languages without a translation, the deploy step fills in the base-language text.
+Stores have a separate "What's New" field per language. If you upload one text to every language, English, Japanese and Chinese users see Korean. But you cannot leave untranslated languages empty either: App Store Connect rejects a review submission if even one language has an empty What's New. So **make translation drafts and get user approval**; for languages without a translation, the deploy step fills in the base-language text, or a short general sentence when that text is Korean and the listing is English, Japanese or Chinese.
 
 Do not call an external AI service. The agent running this skill translates directly.
 
@@ -29,7 +29,7 @@ Do not call an external AI service. The agent running this skill translates dire
 | `store_locales_ios` | (optional) only when the App Store differs — if present, the App Store uses this list |
 | `store_locales_play` | (optional) only when Play differs — if present, Play uses this list |
 
-- **The first entry is the base language** (`base_locale`). For languages without a translation, the deploy step fills in the notes text. Per-store lists also keep the same base language as their first entry.
+- **The first entry is the base language** (`base_locale`). For languages without a translation, the deploy step fills in the notes text (never Korean text into an English, Japanese or Chinese listing). Per-store lists also keep the same base language as their first entry.
 - A language that only one store has is still a translation target, because that store uses it. Example: shared `[ko-KR, en-US]`, play `[ko-KR, en-US, ja-JP]`, notes `ko` → `en-US`, `ja-JP`.
 - **If the notes language differs from the base language, the base language is a translation target too.** Example: notes `en`, `store_locales: [ko-KR, en-US]` → `ko-KR`. Miss it and English notes go up to the Korean store.
 - On the approval screen, state in one line for each translation which store uses it (`App Store`/`Play`/`both`).
@@ -78,7 +78,7 @@ Show the source notes and the translations **together**. Printing the whole note
 
 ```
 🌐 Translation drafts are included (en-US, ja-JP, zh-CN). Tell me if any wording sounds off.
-   Languages without a translation get the base-language text when deployed.
+   Languages without a translation get the base-language text or a general sentence when deployed.
 ```
 
 - If an edit request is about the source notes, fix them and **regenerate the translations too.** If you fix only the source, stale translations go to the store.
@@ -87,7 +87,7 @@ Show the source notes and the translations **together**. Printing the whole note
 
 ## When not to create translations
 
-- When "leave it" was chosen with the `commit` provider (empty-body PR without a notes file) — no translations either. Languages without a translation go up with the base-language text, so the deploy does not stop. Leave just one line: "Proceeding without translations. Other-language stores get the base-language text."
+- When "leave it" was chosen with the `commit` provider (empty-body PR without a notes file) — no translations either. Languages without a translation go up with the base-language text or the general sentence, so the deploy does not stop. Leave just one line: "Proceeding without translations. Other-language stores get the base-language text."
 - If the user says "skip the translations" ("번역은 빼줘"), do not append the block.
 
 ## fix mode
