@@ -497,7 +497,7 @@ def cmd_generate_md() -> int:
         return 1
 
 
-def cmd_export_release_notes(version: str, output_path: str | None) -> int:
+def cmd_export_release_notes(version: str, output_path: str | None, is_for_store: bool = False) -> int:
     """Build the release notes for a version from CHANGELOG."""
     notes_text = ""
 
@@ -549,12 +549,25 @@ def cmd_export_release_notes(version: str, output_path: str | None) -> int:
     if not notes_text:
         notes_text = f"버전 {version} 업데이트\n앱 안정성 및 사용자 경험이 개선되었습니다."
 
+    if is_for_store:
+        notes_text = _plain_for_store(notes_text)
+
     if output_path:
         with open(output_path, 'w', encoding='utf-8') as f:
             f.write(notes_text)
     else:
         sys.stdout.write(notes_text + "\n")
     return 0
+
+
+def _plain_for_store(notes_text: str) -> str:
+    """Store "What's New" text. Empty when nothing is usable, so the workflow's own sentence is used."""
+    try:
+        from store_notes import plain_store_text
+        return plain_store_text(notes_text)
+    except Exception as e:
+        print(f"[warn] Could not make plain store notes: {e}", file=sys.stderr)
+        return ""
 
 
 # --------------------- semver bump decision ----------------------------------
@@ -642,6 +655,8 @@ def main(argv: list[str] | None = None) -> int:
     p_export = sub.add_parser('export', help='Export release notes for a specific version')
     p_export.add_argument('--version', required=True, help='Version number')
     p_export.add_argument('--output', help='Output file path (stdout if omitted)')
+    p_export.add_argument('--store', action='store_true',
+                          help='Plain user-facing lines for a store; empty when there are none')
 
     p_classify_bump = sub.add_parser(
         'classify-bump', help='Decide the semver bump (major/minor/patch) from a commit list')
@@ -655,7 +670,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == 'generate-md':
         return cmd_generate_md()
     if args.command == 'export':
-        return cmd_export_release_notes(args.version, args.output)
+        return cmd_export_release_notes(args.version, args.output, args.store)
     if args.command == 'classify-bump':
         return cmd_classify_bump(args.commits_file)
     return 2

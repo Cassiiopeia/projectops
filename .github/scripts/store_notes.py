@@ -94,6 +94,56 @@ LIMITS = {"play": (480, "char"), "ios": (3800, "byte")}
 FALLBACK_TEXT = "버그를 수정하고 안정성을 개선했습니다."
 
 
+# Sections and lines that mean nothing to a store visitor (matched on the section title / the line itself)
+_INTERNAL_SECTION = re.compile(r"문서|기타|내부|document|\bdocs?\b|\bother\b|\bchore\b|\btests?\b|internal", re.IGNORECASE)
+_INTERNAL_WORDS = re.compile(
+    r"(?<![A-Za-z])(?:CI|CD|PR|TestFlight|CHANGELOG|workflows?|refactor\w*|commits?|projectops|pipelines?|dependenc\w*)(?![A-Za-z])"
+    r"|워크플로|파이프라인|테스트 빌드|내부 테스트|리팩터|커밋", re.IGNORECASE)
+_SECTION_LINE = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*(?P<bold>[^*]+)\*\*|#{1,6}\s+(?P<heading>.+?))\s*:?\s*$")
+_BULLET_LINE = re.compile(r"^\s*[-*•]\s+(?P<item>.+)$")
+
+# Sentence per language for a listing that must not receive Korean text
+FALLBACK_BY_LANGUAGE = {
+    "en": "Bug fixes and stability improvements.",
+    "ja": "不具合の修正と安定性の向上を行いました。",
+    "zh": "修复了一些问题，提升了稳定性。",
+}
+_HANGUL = re.compile(r"[가-힣]")
+
+
+def _plain_item(line: str) -> str:
+    """One bullet without markdown, links or issue numbers"""
+    line = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", line)
+    line = re.sub(r"https?://\S+", "", line)
+    line = re.sub(r"\(\s*(?:(?:PR|issue|이슈)\s*)?#\d+(?:\s*,\s*#\d+)*\s*\)", "", line, flags=re.IGNORECASE)
+    line = re.sub(r"(?:(?:PR|issue|이슈)\s*)?(?<![\w&])#\d+", "", line, flags=re.IGNORECASE)
+    line = re.sub(r"\*\*|__|`", "", line)
+    return re.sub(r"\s{2,}", " ", line).strip(" -:,")
+
+
+def plain_store_text(notes: str) -> str:
+    """Release notes > the user-facing bullet lines as plain text. Empty when nothing is left.
+
+    Only bullets count, so headers like "version X update" drop out. A whole internal section and any line
+    with a development word are left out.
+    """
+    items: list[str] = []
+    is_internal_section = False
+    for line in (notes or "").splitlines():
+        section = _SECTION_LINE.match(line)
+        if section:
+            is_internal_section = bool(_INTERNAL_SECTION.search(section.group("bold") or section.group("heading")))
+            continue
+        bullet = _BULLET_LINE.match(line)
+        if not bullet or is_internal_section:
+            continue
+        # References are removed first, so "..., PR #7" does not drop the whole line
+        item = _plain_item(bullet.group("item"))
+        if len(item) > 1 and not _INTERNAL_WORDS.search(item) and item not in items:
+            items.append(item)
+    return "\n".join("• " + item for item in items)
+
+
 def canonical(locale: str) -> str:
     """Normalize a language form to canonical (Play style). ko_KR and KO-kr are the same. Unknown forms stay as is."""
     loc = (locale or "").strip().replace("_", "-")
@@ -152,8 +202,18 @@ def locale_text(release: dict | None, locale: str, default_text: str) -> tuple[s
     notes = (release or {}).get("store_notes") or {}
     for key, value in notes.items():
         if canonical(key) == locale and str(value or "").strip():
-            return str(value).strip(), "store_notes"
+            # A translation written without bullets is kept as written
+            text = plain_store_text(str(value)) or str(value).strip()
+            return text, "store_notes"
     return default_text, "default"
+
+
+def guarded_default(locale: str, default_text: str) -> str:
+    """The default-language text, unless it would put Korean into another language's listing"""
+    language = locale.split("-")[0]
+    if language != "ko" and language in FALLBACK_BY_LANGUAGE and _HANGUL.search(default_text):
+        return FALLBACK_BY_LANGUAGE[language]
+    return default_text
 
 
 def find_release(changelog: dict | None, version: str) -> dict | None:
@@ -225,8 +285,11 @@ def cmd_write(args) -> dict:
             unsupported.append(loc)
             print(f"⚠️ store_notes: '{loc}' is not a {args.platform} store language code, skipping", file=sys.stderr)
             continue
-        # Default language always gets the default text. Others get the translation if there is one
-        text, source = (default_text, "default") if i == 0 else locale_text(release, loc, default_text)
+        # A translation wins for its language (the default one too) unless a fixed text was asked for
+        is_fixed = bool((args.override or "").strip())
+        text, source = (default_text, "default") if is_fixed else locale_text(release, loc, default_text)
+        if source == "default" and not is_fixed:
+            text = guarded_default(loc, default_text)
         if args.platform == "play":
             target = base / code / "changelogs" / f"{args.version_code}.txt"
         else:
