@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.182.1  
-**Last updated:** 2026-12-23T01:21:35Z  
+**Current version:** 4.182.2  
+**Last updated:** 2026-12-23T07:14:49Z  
+
+---
+
+## [4.182.2] - 2026-12-23
+
+**PR:** #1901  
+
+**Documentation**
+- Website shows an install command per AI tool
 
 ---
 
