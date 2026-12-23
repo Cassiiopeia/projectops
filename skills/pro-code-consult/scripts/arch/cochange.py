@@ -4,6 +4,7 @@ No verdicts — only counts and ratios. The agent reads the source to decide whe
 """
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -24,8 +25,12 @@ SKIPPED_SUBJECT_MARKERS = ("[skip ci]",)
 # Files present in almost every change (meaningless as pairs)
 NOISE_FILE_NAMES = {"CHANGELOG.md", "CHANGELOG.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
                     "pubspec.lock", "poetry.lock", "Podfile.lock", "Cargo.lock", "go.sum", "version.yml"}
+# Flutter gen-l10n output: always follows the .arb catalog
+GENERATED_LOCALIZATION_PATTERN = re.compile(r"^app_localizations(?:_\w+)?\.dart$")
 # Max files shown per cluster (most-changed first; the full count is size)
 MAXIMUM_CLUSTER_FILES_SHOWN = 8
+# Language tag at the end of a file name: app_en.arb, summary.ko.js, app_localizations_zh.dart, README.zh-CN.md
+LANGUAGE_TAG_PATTERN = re.compile(r"^(?P<base>.+)[._-](?:en|ko|ja|zh|es|fr|de|pt|it|ru|vi|th|id)(?:[-_][A-Za-z]{2,4})?$")
 RECORD_SEPARATOR = "\x1e"
 
 
@@ -56,9 +61,9 @@ def analyze_cochange(root: Path, targets: list, commit_count: int, minimum_toget
         return result
     strong_pairs = _strong_pairs(change_counts, pair_counts, minimum_together)
     result["clusters"] = _clusters(strong_pairs, change_counts)[:limit]
-    # Test ↔ production pairs naturally change together > excluded from hidden-coupling candidates
+    # Test ↔ production pairs and translations of one catalog naturally change together > excluded from hidden-coupling candidates
     result["hidden_coupling"] = [p for p in strong_pairs if not any(is_test_path(f) for f in p["files"])
-                                 and _is_hidden(root, p["files"])][:limit]
+                                 and not _are_translations(p["files"]) and _is_hidden(root, p["files"])][:limit]
     result["summary"] = (f"{used} commits used, {len(strong_pairs)} strong pairs, "
                          f"{len(result['clusters'])} clusters, {len(result['hidden_coupling'])} hidden couplings shown")
     result["next"] = "Open hidden_coupling pairs and judge whether one change silently depends on the other (references/audit.md)"
@@ -103,6 +108,7 @@ def _count(commits: list, existing: set):
 def _is_meaningful(relative: str) -> bool:
     parts = relative.split("/")
     return (parts[-1] not in NOISE_FILE_NAMES and not is_generated_file(relative)
+            and not GENERATED_LOCALIZATION_PATTERN.match(parts[-1])
             and not (set(parts[:-1]) & SKIPPED_DIRECTORY_NAMES))
 
 
@@ -155,6 +161,17 @@ def _clusters(strong_pairs: list, change_counts: dict) -> list:
                 for files in groups.values() if len(files) > 2]
     clusters.sort(key=lambda c: (-c["size"], -c["changes"]))
     return clusters
+
+
+def _are_translations(files) -> bool:
+    """Both carry a language tag in one folder, or one name is the other plus a tag (README.md, README.ko.md)"""
+    first, second = (Path(f) for f in files)
+    first_tag, second_tag = (LANGUAGE_TAG_PATTERN.match(p.stem) for p in (first, second))
+    if first.parent != second.parent or not (first_tag or second_tag):
+        return False
+    if first_tag and second_tag:
+        return True
+    return (first_tag["base"] if first_tag else first.stem) == (second_tag["base"] if second_tag else second.stem)
 
 
 def _is_hidden(root: Path, files) -> bool:

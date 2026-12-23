@@ -19,6 +19,11 @@ REVIEW_SPLIT_LINES = 300
 # Test/mock code mixed into production (folder name in the path or file name)
 TEST_CODE_DIRECTORY_NAMES = {"test", "tests", "mock", "mocks", "dummy", "fixture", "fixtures", "sample", "samples"}
 TEST_CODE_FILE_PATTERN = re.compile(r"^(?:Test|Mock|Dummy|Fake)\w*(?:Controller|Service|Api|Router|Resource)\.\w+$|^(?:mock|dummy|fake)_\w+\.py$")
+# "Mock" also starts product names (MockExamService): test code only when the file it stands in for exists (MockPaymentService > PaymentService)
+MOCK_NAME_PATTERN = re.compile(r"^Mock(?P<real_name>[A-Z]\w*\.\w+)$")
+# Spring class limited to non-production profiles: @Profile("!prod"), @Profile({"dev", "local"})
+PROFILE_ANNOTATION_PATTERN = re.compile(r"^@Profile\(([^)]*)\)", re.MULTILINE)
+NON_PRODUCTION_PROFILES = {"!prod", "!production", "test", "dev", "local"}
 DECLARATION_ONLY_PATTERN = re.compile(r"\binterface\s+\w+|\babstract\s+class\b|\bdeclare\s+module\b")
 
 PER_FILE_CATEGORIES = scan_report.PER_FILE_CATEGORIES
@@ -41,6 +46,8 @@ def scan_project(root: Path, limit: int, is_including_all: bool = False,
         code_lines = _collect_file(relative, language, text, origin, findings, style)
         if origin != "test":
             cross_file_inputs.append((relative, language, code_lines))
+
+    findings["test_code_in_production"] = _without_product_names(findings["test_code_in_production"], inventory)
 
     # Cross-file smells (production only — direct calls and constants in tests are often fine)
     bypassed, unwrapped = structure_smells.direct_call_findings(cross_file_inputs, limit)
@@ -135,7 +142,7 @@ def _collect_file(relative: str, language: str, text: str, origin: str, findings
     marker = code_smells.lint_disabled_marker(text)
     if marker:
         findings["lint_disabled_files"].append({"path": relative, "marker": marker, **tag})
-    if origin != "test" and _is_test_code_in_production(relative):
+    if origin != "test" and _is_test_code_in_production(relative) and not _is_limited_to_non_production(text):
         findings["test_code_in_production"].append({"path": relative})
     return code_lines
 
@@ -157,3 +164,23 @@ def _collect_names(relative, language, line, number, lines, contract, findings, 
 def _is_test_code_in_production(relative: str) -> bool:
     directories = relative.split("/")[:-1]
     return bool(TEST_CODE_DIRECTORY_NAMES & set(directories)) or bool(TEST_CODE_FILE_PATTERN.match(relative.rsplit("/", 1)[-1]))
+
+
+def _is_limited_to_non_production(text: str) -> bool:
+    annotation = PROFILE_ANNOTATION_PATTERN.search(text)
+    profiles = set(re.findall(r'"([^"]+)"', annotation.group(1))) if annotation else set()
+    return bool(profiles) and profiles <= NON_PRODUCTION_PROFILES
+
+
+def _without_product_names(test_code_findings: list, inventory: SourceInventory) -> list:
+    """Drop Mock* files that stand in for no real file (folder matches stay)"""
+    file_names = {relative.rsplit("/", 1)[-1] for relative, *_ in inventory.files}
+    kept = []
+    for finding in test_code_findings:
+        *directories, file_name = finding["path"].split("/")
+        mock_name = MOCK_NAME_PATTERN.match(file_name)
+        is_product_name = bool(mock_name) and mock_name["real_name"] not in file_names
+        if is_product_name and not TEST_CODE_DIRECTORY_NAMES & set(directories):
+            continue
+        kept.append(finding)
+    return kept
