@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import socket
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -164,11 +165,17 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+def _is_relaunch_exit(exit_code: int | None) -> bool:
+    """Windows, elevated caller: the browser relaunches itself without elevation and the started process exits with 0."""
+    return sys.platform == "win32" and exit_code == 0
+
+
 def _wait_for_port(port: int, proc) -> bool:
     deadline = time.monotonic() + _PORT_WAIT_SECONDS
     while time.monotonic() < deadline:
         # Do not wait 15 seconds for a browser that died immediately
-        if proc.poll() is not None:
+        exit_code = proc.poll()
+        if exit_code is not None and not _is_relaunch_exit(exit_code):
             return False
         with socket.socket() as probe:
             probe.settimeout(_PORT_PROBE_SECONDS)
@@ -285,11 +292,16 @@ def _web_open(args, root: Path, state_f: Path) -> int:
     if not _wait_for_port(port, proc):
         driver.stop()
         return out(_start_failed(proc, profile, stderr_log, recovered))
+    browser_pid = proc.pid
+    if _is_relaunch_exit(proc.poll()):
+        relaunched = running_browser_on_profile(profile)
+        if relaunched is not None:
+            browser_pid = relaunched["pid"]
 
     # Viewport and override rules carry over — whoever set them never turned them off. Tab records are invalid in a new browser
     cdp = f"http://127.0.0.1:{port}"
     now = time.strftime("%Y-%m-%d %H:%M:%S")
-    state = {"cdp": cdp, "pid": proc.pid, "headed": bool(args.headed),
+    state = {"cdp": cdp, "pid": browser_pid, "headed": bool(args.headed),
              "stealth": use_stealth, "profile": str(profile), "opened_at": now, **{setting["state_key"]: True for setting in LAUNCH_ONLY_SETTINGS},
              "browser": pick["label"], "browser_source": pick["source"],
              "last_used": now, "readonly": bool(args.readonly),
@@ -298,14 +310,14 @@ def _web_open(args, root: Path, state_f: Path) -> int:
              "viewport": prev.get("viewport"), "routes": prev.get("routes") or [],
              "no_service_workers": bool(args.no_service_workers)}
     write_state(state_f, state)
-    set_watched_browser(proc.pid)
+    set_watched_browser(browser_pid)
 
     hooked, tab_summary, name = False, None, None
     loaded_url, loaded_title = None, None
     conn, cerr = web_connect(state, allow_missing_tab=True, driver=driver)
     if cerr and args.url:
         # The browser started but the URL never loaded: an ok reply naming that URL would be false
-        return out({**cerr, "action": "open", "url": None, "requested_url": args.url, "pid": proc.pid, "cdp": cdp})
+        return out({**cerr, "action": "open", "url": None, "requested_url": args.url, "pid": browser_pid, "cdp": cdp})
     if not cerr:
         _pw, _br, page = conn
         hooked = True
@@ -330,7 +342,7 @@ def _web_open(args, root: Path, state_f: Path) -> int:
         _pw.stop()
         write_state(state_f, state)
     tab_summary_note, tab_next_note = _session_tab_note(name)
-    return out({"action": "open", "url": loaded_url, "title": loaded_title, "cdp": cdp, "pid": proc.pid,
+    return out({"action": "open", "url": loaded_url, "title": loaded_title, "cdp": cdp, "pid": browser_pid,
                 "state_file": str(state_f), "console_hook": hooked, **ego_lite_note(),
                 "routes": len(state["routes"]), "viewport": state["viewport"],
                 "stealth": use_stealth, "readonly": bool(args.readonly), "reused": False,
