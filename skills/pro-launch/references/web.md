@@ -397,6 +397,7 @@ A browser whose profile was used within that window is never stopped just becaus
 - Judge a save by **the POST/PUT status from `--capture-requests`**, not by on-screen text. The secret-value file (`saved-values.env`, 0600) is read by `web type --text-env NAME`.
 - `web find --role textbox|searchbox|input` finds real `<input>` elements. `--all` removes the count limit. `web viewport --width W --height H` is also accepted.
 - `type`·`click` return the element actually chosen (`target`) and `matches`. If a selector matches more than one, you get `warning: multiple_matches`; pick a `--ref` with `find`.
+- On a busy host (load above the CPU count) the hang probe and attach limits stretch, up to 2.5 times.
 - Every web command has a time limit. If the browser answers CDP but hangs at the attach step, the command ends with `browser_hung` (pid·profile), and the next `web open` kills that browser and relaunches with the same profile (login kept).
   Do not escape to a new `--root`: the login is lost and a fake bucket is created. `--timeout` is in seconds (max 300).
 - Password field values are not included in the target description of `click`·`type`.

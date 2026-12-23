@@ -35,7 +35,20 @@ POLL_SECONDS = 0.25
 # State file: time it was judged hung — the next open kills it instead of reusing
 HUNG_MARK_KEY = "hung_at"
 
+# Most a busy host stretches the probe and attach limits (the attach limit stays under MINIMUM_DEADLINE_SECONDS)
+MAXIMUM_LOAD_FACTOR = 2.5
+
 _ACTIVE: dict = {}
+
+
+def load_factor() -> float:
+    """1-minute load average per CPU, held to 1.0..MAXIMUM_LOAD_FACTOR: a slow browser on a busy host is not a hung one.
+    1.0 where the OS gives no load average (Windows)"""
+    try:
+        load = os.getloadavg()[0]
+    except (AttributeError, OSError):
+        return 1.0
+    return min(max(load / (os.cpu_count() or 1), 1.0), MAXIMUM_LOAD_FACTOR)
 
 
 def deadline_seconds(args, needs: str) -> int:
@@ -64,6 +77,7 @@ class Watchdog:
         self.started = time.monotonic()
         self.phase = "action"
         self.connect_started: float | None = None
+        self.connect_seconds = CONNECT_DEADLINE_SECONDS * load_factor()
         self.stop_event = threading.Event()
         # Browser this command drives — the hung mark goes only on it, not on one another session relaunched since
         self.watched_pid = None
@@ -81,7 +95,7 @@ class Watchdog:
         while not self.stop_event.wait(POLL_SECONDS):
             now = time.monotonic()
             is_connect_over = (self.phase == "connect" and self.connect_started is not None
-                               and now - self.connect_started > CONNECT_DEADLINE_SECONDS)
+                               and now - self.connect_started > self.connect_seconds)
             if is_connect_over or now - self.started > self.total_seconds:
                 self._fire(now)
                 return
@@ -89,7 +103,7 @@ class Watchdog:
     def _fire(self, now: float) -> None:
         """Emit the hang result and exit (mark hung_at in the state file > one JSON > os._exit)."""
         state = read_state(self.state_file) if self.state_file and self.state_file.is_file() else {}
-        limit = CONNECT_DEADLINE_SECONDS if self.phase == "connect" else self.total_seconds
+        limit = round(self.connect_seconds) if self.phase == "connect" else self.total_seconds
         is_same_browser = self.watched_pid is None or str(state.get("pid")) == str(self.watched_pid)
         if state.get("pid") and is_same_browser:
             state[HUNG_MARK_KEY] = time.strftime("%Y-%m-%d %H:%M:%S")
