@@ -5,8 +5,8 @@
 > "Change log", and tell the user. The local copy wins over this file.
 > Docs: https://paseo.sh/docs/connectivity.md , https://paseo.sh/docs/security.md , https://paseo.sh/docs/configuration.md
 
-Last checked: Paseo desktop 0.15.4 (desktop-managed daemon) on macOS, 2026-11-15. Windows and Linux lines marked
-"not checked yet" are best guesses.
+Last checked: Paseo desktop 0.15.4 (desktop-managed daemon) on macOS, 2026-11-15; CLI paths and pairing on Windows 11
+with Paseo 0.19.2 and 0.22.2, 2026-12-24. Lines marked "not checked yet" are best guesses.
 
 ## How it is reached
 
@@ -20,8 +20,9 @@ Last checked: Paseo desktop 0.15.4 (desktop-managed daemon) on macOS, 2026-11-15
 the copy inside the desktop app.
 
 - macOS: `/Applications/Paseo.app/Contents/Resources/bin/paseo` (also `~/Applications/...`). Not on `PATH` by default.
-- Windows (not checked yet): `C:\Program Files\Paseo\resources\bin\paseo.cmd`; a per-user install may be under
-  `%LOCALAPPDATA%\Programs\Paseo\resources\bin\paseo.cmd`.
+- Windows: `C:\Program Files\Paseo\resources\bin\paseo.cmd` (system-wide install) or
+  `%LOCALAPPDATA%\Programs\Paseo\resources\bin\paseo.cmd` (per user). Both can exist at once with different versions;
+  the system-wide one is found first.
 - Linux (not checked yet): `<install-dir>/resources/bin/paseo`; the CLI checks `/opt/Paseo/resources/bin/paseo`.
   For another install dir set `PROJECTOPS_PASEO_CLI`.
 
