@@ -28,12 +28,15 @@ def execute(args) -> int:
         if failure:
             return out(failure)
         region = window["bounds"]
-    path = save_shot(be, args, region, args.out)
+    window_png = be.grab_window(window["handle"]) if window else None
+    path = save_shot(be, args, region, args.out, window_png)
     if not path:
         return out({"ok": False, "code": "capture_failed", "error": "Could not capture the screen",
                     "next": "desktop doctor  # macOS needs Screen Recording permission"})
     return out({"ok": True, "code": "ok", "file": path, "region": region,
                 "window": public_window(window) if window else None,
+                # region: a screen crop, so another window on top shows in the image
+                "captured": "window" if window_png else "region",
                 "summary": f"Captured {path}", "next": "Read the image only if text (tree · find) is not enough"})
 
 

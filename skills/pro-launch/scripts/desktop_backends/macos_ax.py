@@ -427,6 +427,10 @@ class MacBackend(desktop_input.DesktopBackend):
         x2, y2 = macos_nodes.pixels_to_points(region[2] - 1, region[3] - 1, self.screens())
         return macos_input.grab_points((x1, y1, x2 + 1, y2 + 1))
 
+    def grab_window(self, handle: int) -> bytes | None:
+        # Negative handles are synthetic (no CGWindowID)
+        return macos_input.grab_window(handle) if handle > 0 else None
+
 
 # Contract action name > AX action (set_value uses AXValue)
 AX_FOR_ACTION = {"invoke": "AXPress", "select": "AXPick"}

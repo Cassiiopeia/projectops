@@ -209,6 +209,10 @@ class DesktopBackend:
         """PNG bytes. region = [x1, y1, x2, y2] physical pixels, None for the main screen."""
         raise NotImplementedError
 
+    def grab_window(self, handle: int) -> bytes | None:
+        """PNG of the window itself, other windows on top left out. None when this backend can only crop the screen."""
+        return None
+
 
 # name → "module:Class". Backend modules import OS-only libraries, so they load only when used.
 BACKENDS = {

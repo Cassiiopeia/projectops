@@ -206,9 +206,10 @@ def settle(be, region: list[int] | None, before: str | None) -> tuple[bool | Non
     return changed, round(time.monotonic() - started, 2)
 
 
-def save_shot(be, args, region: list[int] | None, name: str | None) -> str | None:
-    """Save the capture and return its path (WebP, long side 1200px — same as app and web)."""
-    png = be.grab(region)
+def save_shot(be, args, region: list[int] | None, name: str | None, png: bytes | None = None) -> str | None:
+    """Save the capture and return its path (WebP, long side 1200px — same as app and web).
+    png: an already taken capture; otherwise the region of the screen is grabbed."""
+    png = png or be.grab(region)
     if not png:
         return None
     raw, explicit = shot_target(project_root(args), name, ".png")

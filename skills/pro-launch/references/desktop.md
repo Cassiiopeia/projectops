@@ -126,6 +126,7 @@ two windows of the same app often share a word in their titles (a session name, 
 - Start with `find --text "<what you want>"`. `tree` lists everything up to 150 elements and says `truncated` when there is more.
 - `tree` reads the window in front unless `--window` names one (part of a title, pid or handle from `desktop windows`).
 - Read a `shot` image only when the window has no readable elements (`tree_unavailable`, canvases, some games).
+- macOS `shot` of a window captures the window itself, so windows on top stay out (`captured: "window"`). `captured: "region"` is a screen crop and may show what covers it.
 - Measured on Windows 11 (2026-10-22): window list 0.004 s, a Chrome window's 227 elements 0.23 s, Explorer's 219 elements 0.39 s.
 - Measured on macOS 15.1 (2026-10-22): `windows` 0.85 s per call (process start included), an Electron app's 196 elements 0.16 s, a banner 0.02 s.
 
