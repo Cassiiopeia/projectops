@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.182.0  
-**Last updated:** 2026-12-22T23:33:44Z  
+**Current version:** 4.182.1  
+**Last updated:** 2026-12-23T01:21:35Z  
+
+---
+
+## [4.182.1] - 2026-12-23
+
+**PR:** #1891  
+
+**Improvements**
+- The release launch check now streams the device log to the runner. When the app drew its first screen and logged no crash but the emulator then froze, the run says so instead of reporting an unchecked build; a crash logged before the freeze blocks the upload.
 
 ---
 

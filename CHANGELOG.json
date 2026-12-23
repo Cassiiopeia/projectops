@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T23:33:44Z",
-    "currentVersion": "4.182.0",
+    "lastUpdated": "2026-12-23T01:21:35Z",
+    "currentVersion": "4.182.1",
     "projectType": "basic",
-    "totalReleases": 557,
+    "totalReleases": 558,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.182.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-23",
+      "pr_number": 1891,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Improvements**\n  * The release launch check now streams the device log to the runner. When the app drew its first screen and logged no crash but the emulator then froze, the run says so instead of reporting an unchecked build; a crash logged before the freeze blocks the upload.",
+      "parsed_changes": {
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "The release launch check now streams the device log to the runner. When the app drew its first screen and logged no crash but the emulator then froze, the run says so instead of reporting an unchecked build; a crash logged before the freeze blocks the upload."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.182.0",
       "project_type": "basic",
