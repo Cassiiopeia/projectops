@@ -4,12 +4,17 @@ Input is the fallback path used only when accessibility actions (AXPress·AXValu
 """
 from __future__ import annotations
 
+import subprocess
+import tempfile
 import time
+from pathlib import Path
 
 # Characters per key event — 1. Putting several characters in one event breaks one-char-per-box inputs (OTP) (observed)
 TYPE_CHUNK_CHARS = 1
 # Interval between events (s) — too fast and apps merge press and release
 EVENT_GAP_SECONDS = 0.02
+# screencapture of one window (s)
+WINDOW_CAPTURE_TIMEOUT_SECONDS = 10
 
 
 def _post(event) -> None:
@@ -61,6 +66,18 @@ def press_key(code: int, flags: int) -> tuple[bool, str]:
         Q.CGEventSetFlags(event, flags)
         _post(event)
     return True, f"key {code}"
+
+
+def grab_window(window_number: int) -> bytes | None:
+    """CGWindowID > PNG of that window alone (no shadow). None when screencapture cannot (no permission, window gone)."""
+    with tempfile.TemporaryDirectory() as folder:
+        target = Path(folder) / "window.png"
+        try:
+            subprocess.run(["/usr/sbin/screencapture", "-x", "-o", "-l", str(window_number), str(target)],
+                           capture_output=True, timeout=WINDOW_CAPTURE_TIMEOUT_SECONDS, check=True)
+            return target.read_bytes() or None
+        except (OSError, subprocess.SubprocessError):
+            return None
 
 
 def grab_points(region: tuple[float, float, float, float] | None) -> bytes | None:
