@@ -6,12 +6,14 @@ again when it died.
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Optional
 
 from . import (accounts, anomalies, app_state, statuses, worker_watch, build_outputs, machine, task_clock, config, detached, handoff, inbox, lead_relay, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
                runtimes, seat, stops, store, successor, successor_claim, early_handover, handoff_points)
@@ -20,6 +22,8 @@ from .projectops_paths import HOME_FOLDER_NAME, projectops_home
 
 STATE_FILE_NAME = "watcher.json"
 TICK_SECONDS = 120
+# watcher.py > orchestra > scripts > pro-orchestra > skills > plugin folder
+PLUGIN_FOLDER_DEPTH = 4
 # A run nothing changed in for this long has no watcher left, unless it waits for a reset
 IDLE_END_SECONDS = 24 * 3600
 WARN_PERCENT = 80
@@ -134,11 +138,32 @@ def ensure_started(run: Path, effective) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
     with store.locked(path):
         state = store.read_json(path, {})
-        # A watcher of an older installed version is replaced; it ends itself once it sees another pid in the file
-        if not is_alive(state) or state.get("code") != __file__:
+        # A watcher of an older version is replaced; it ends itself once it sees another pid in the file
+        if not is_alive(state) or _is_newer_than(__file__, state.get("code")):
             pid = detached.start_cli(["watch", "--loop"])
             store.write_json(path, {**state, "pid": pid, "pid_started_at": detached.process_start(pid), "code": __file__}, 0o600)
     return True
+
+
+def _is_newer_than(own: str, running: Optional[str]) -> bool:
+    """A different copy takes over only when its plugin version is higher, or the running copy is gone
+    An older install or a stale checkout would bring fixed alerts back. A copy without a readable version does take over
+    """
+    if running == own:
+        return False
+    if not running or not Path(running).is_file():
+        return True
+    own_version, running_version = _plugin_version(own), _plugin_version(running)
+    return own_version is None or running_version is None or own_version > running_version
+
+
+def _plugin_version(code: str) -> Optional[tuple]:
+    """(4, 200, 1) of the plugin that holds this file; None outside a plugin folder"""
+    manifest = Path(code).parents[PLUGIN_FOLDER_DEPTH] / ".claude-plugin" / "plugin.json"
+    try:
+        return tuple(int(part) for part in json.loads(manifest.read_text(encoding="utf-8"))["version"].split("."))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
 
 
 def _change_state(path: Path, change) -> None:
