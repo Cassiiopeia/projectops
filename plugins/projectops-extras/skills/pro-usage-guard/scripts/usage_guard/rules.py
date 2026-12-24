@@ -1,7 +1,6 @@
 """Rule engine: snapshot + rules + now > go / stop / unknown (order and fields: references/rules.md)
-Rules: {target, days?, from?, to?, until?, until_at?, window, cap} or {target, ..., window, pace: true, margin}; no days/from/to = always
-until (YYYY-MM-DD) = last local day the rule applies; until_at (UTC ISO) = the moment it ends; after either it is expired and ignored
-keep_near_reset: the rule holds inside the reset-soon minutes too
+Rules: {target, days?, from?, to?, until?, until_at?, keep_near_reset?, window, cap | pace + margin}; no days/from/to = always
+A rule past until (last local day) or until_at (UTC moment) is expired and ignored
 """
 from __future__ import annotations
 
