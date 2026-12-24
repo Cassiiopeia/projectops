@@ -47,6 +47,8 @@ def open_tunnel(port: int, path: str = "/", is_fresh: bool = False, install_answ
     log_path = state.log_path_for(port)
     pid = processes.start(ready["binary"], port, log_path)
     url = processes.wait_for_url(log_path, pid)
+    if not url:
+        processes.stop(pid)   # Not recorded yet: nothing else could ever close it
     if not url and cloudflared.is_rate_limited(log_path):
         return {"ok": False, "code": "rate_limited", "pid": pid, "log": str(log_path),
                 "summary": "Cloudflare refused a new quick tunnel for now (HTTP 429: too many asked for in a short time)",
