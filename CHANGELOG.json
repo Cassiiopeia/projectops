@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T05:54:02Z",
-    "currentVersion": "4.192.0",
+    "lastUpdated": "2026-12-24T05:55:58Z",
+    "currentVersion": "4.192.1",
     "projectType": "basic",
-    "totalReleases": 574,
+    "totalReleases": 575,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.192.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2025,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Improvements**\n  * Clearer naming inside the store guard.",
+      "parsed_changes": {
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Clearer naming inside the store guard."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.192.0",
       "project_type": "basic",
