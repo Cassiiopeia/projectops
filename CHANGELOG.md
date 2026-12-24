@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.192.1  
-**Last updated:** 2026-12-24T05:55:58Z  
+**Current version:** 4.192.2  
+**Last updated:** 2026-12-24T05:58:40Z  
+
+---
+
+## [4.192.2] - 2026-12-24
+
+**PR:** #2027  
+
+**Bug fixes**
+- The store guard address check no longer stops with an error in 4.192.1.
 
 ---
 
