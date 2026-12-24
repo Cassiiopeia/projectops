@@ -37,17 +37,19 @@ HUNG_MARK_KEY = "hung_at"
 
 # Most a busy host stretches the probe and attach limits (the attach limit stays under MINIMUM_DEADLINE_SECONDS)
 MAXIMUM_LOAD_FACTOR = 2.5
+# Where the load cannot be read the host may be busy: a hung browser found seconds later costs less than a slow one killed
+UNREADABLE_LOAD_FACTOR = MAXIMUM_LOAD_FACTOR
 
 _ACTIVE: dict = {}
 
 
 def load_factor() -> float:
     """1-minute load average per CPU, held to 1.0..MAXIMUM_LOAD_FACTOR: a slow browser on a busy host is not a hung one.
-    1.0 where the OS gives no load average (Windows)"""
+    UNREADABLE_LOAD_FACTOR where the OS gives no load average (Windows)"""
     try:
         load = os.getloadavg()[0]
     except (AttributeError, OSError):
-        return 1.0
+        return UNREADABLE_LOAD_FACTOR
     return min(max(load / (os.cpu_count() or 1), 1.0), MAXIMUM_LOAD_FACTOR)
 
 
