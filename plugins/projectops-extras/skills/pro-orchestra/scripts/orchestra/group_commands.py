@@ -32,7 +32,7 @@ def add_work_options(add: argparse.ArgumentParser) -> None:
     add.add_argument("--commit", help="commit the workers of --machine or --on use (default: HEAD); it must be on the remote")
     add.add_argument("--check", action="append", metavar="NAME=COMMAND",
                      help="check every machine runs and answers under this name (repeat for several; the command may be empty)")
-    add.add_argument("--repo", help="with --machine or --on: folder of the repository the task works in (default: the run's project)")
+    add.add_argument("--repo", help="folder of the repository the task works in (default: the run's project); its rules go into the brief")
     add.add_argument("--branch", help="with --machine: the worker may change code and push it to this branch")
     add.add_argument("--order-file", help="file with the full order, when the title is not enough")
     add.add_argument("--minutes", type=float, help="running minutes before the lead is asked (default: minutes.<kind>, else none)")
@@ -55,13 +55,16 @@ def add_tasks(context: RunContext, args) -> Union[ledger.Task, list, Refusal]:
         return Refusal("bad_minutes")
     machine_name = None if args.machine == machines.HERE else args.machine
     if not machine_name and not args.on:
-        stray = [flag for flag, value in (("--repo", args.repo), ("--commit", args.commit), ("--check", args.check),
-                                          ("--branch", args.branch)) if value]
+        stray = [flag for flag, value in (("--commit", args.commit), ("--check", args.check), ("--branch", args.branch)) if value]
         if stray:
             return Refusal("needs_machine", {"flags": stray})
+        repo = git_source.repository_of(Path(args.repo).expanduser()) if args.repo else None
+        if isinstance(repo, Refusal):
+            return repo
         return ledger.add(context.run, args.title, args.kind, args.scope or [], args.depends_on or [], valid_kinds=kinds,
-                          work={key: value for key, value in (("order", order), ("issue", issue), ("more_issues", more_issues),
-                                             ("minutes", minutes)) if value})
+                          work={key: value for key, value in (("repo", str(repo) if repo else None), ("order", order),
+                                                              ("issue", issue), ("more_issues", more_issues),
+                                                              ("minutes", minutes)) if value})
     work = _work_of(context, args, order)
     if isinstance(work, Refusal):
         return work
