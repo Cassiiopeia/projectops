@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T21:45:45Z",
-    "currentVersion": "4.201.10",
+    "lastUpdated": "2026-12-24T22:17:19Z",
+    "currentVersion": "4.201.11",
     "projectType": "basic",
-    "totalReleases": 613,
+    "totalReleases": 614,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.201.11",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2198,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * On Windows, a newer release now replaces older run watchers and the status shows their version",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "On Windows, a newer release now replaces older run watchers and the status shows their version"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.201.10",
       "project_type": "basic",

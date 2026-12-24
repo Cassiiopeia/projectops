@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.201.10  
-**Last updated:** 2026-12-24T21:45:45Z  
+**Current version:** 4.201.11  
+**Last updated:** 2026-12-24T22:17:19Z  
+
+---
+
+## [4.201.11] - 2026-12-24
+
+**PR:** #2198  
+
+**Bug fixes**
+- On Windows, a newer release now replaces older run watchers and the status shows their version
 
 ---
 
