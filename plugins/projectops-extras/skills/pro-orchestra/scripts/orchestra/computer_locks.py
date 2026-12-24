@@ -221,7 +221,9 @@ def queues(rank=None) -> dict:
 
 
 def hand_over(name: str, holder: Holder, minutes: float):
-    """The lead's explicit take-over: `holder` has it now, whoever held it > the record it replaced ({} when free)"""
+    """The lead's explicit take-over: `holder` has it now, whoever held it > (the record it replaced, {} when free,
+    and the holder as granted: its run is the one the agent is queued in, so its own `lock wait` sees the lock as its own)
+    """
     name = normalise_lock_name(name)
     with store.locked(locks_path()):
         data = read_locks()
@@ -229,17 +231,32 @@ def hand_over(name: str, holder: Holder, minutes: float):
         if record is not None and record["run_id"] != holder.run_id:
             return Refusal("lock_not_yours", {"name": name, "holder_run": record["run_name"] or record["run_id"],
                                               "holder_agent": record["agent_id"]})
+        queue = data.setdefault("queues", {}).setdefault(name, [])
+        # A waiter keeps it only if its own take asks to (`lock wait` does, `lock run` gives it back when it ends)
+        is_waiting = any(entry["agent_id"] == holder.agent_id for entry in queue)
+        holder = _as_queued(queue, holder)
         data["last_grant"] += 1
         data["locks"][name] = {"run_id": holder.run_id, "project": holder.project, "run_name": holder.run_name,
                                "agent_id": holder.agent_id, "runtime": holder.runtime, "session_ids": [],
                                "since": now_text(), "lease_until": lease_end_text(minutes), "seen_at": time.time(),
                                "held_from": time.time(), "grant": data["last_grant"],
                                "waiting": (record or {}).get("waiting", []), "minutes": minutes, "told": [],
-                               "is_kept": True, "runner": None}
-        queue = data.setdefault("queues", {}).setdefault(name, [])
+                               "is_kept": not is_waiting, "runner": None}
         queue[:] = [entry for entry in queue if (entry["run_id"], entry["agent_id"]) != (holder.run_id, holder.agent_id)]
         store.write_json(locks_path(), data)
-    return record or {}
+    return record or {}, holder
+
+
+def _as_queued(queue: list, holder: Holder) -> Holder:
+    """The holder under the run it waits in; unchanged when it waits in the lead's run or does not wait at all"""
+    now = time.time()
+    places = [entry for entry in queue
+              if entry["agent_id"] == holder.agent_id and now - entry["seen_at"] <= WAITER_FRESH_SECONDS]
+    if not places or any(entry["run_id"] == holder.run_id for entry in places):
+        return holder
+    place = places[0]
+    run_meta = store.read_json(store.run_dir(place["project"], place["run_id"]) / store.RUN_FILE_NAME, {})
+    return Holder(place["run_id"], place["project"], run_meta.get("name"), holder.agent_id, holder.runtime)
 
 
 def give_turn(name: str, run_id: str, agent_id: str):
