@@ -283,7 +283,7 @@
     "proof_unreadable": "Task {task_id} is not verified: the proof on {issue} could not be read ({reason}).",
     "needs_machine": "{flags} only make sense for work on another machine or in a group.",
     "no_git_remote": "This repository has no remote, so another machine cannot get its code.",
-    "unknown_commit": "There is no commit {revision} here.",
+    "unknown_commit": "There is no commit {revision} in {folder}.",
     "commit_not_pushed": "Commit {commit} is not on the remote yet.",
     "bad_branch": "'{branch}' is not a usable branch name.",
     "protected_branch": "{branch} is the default branch; workers never push to it.",

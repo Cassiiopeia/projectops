@@ -14,6 +14,8 @@ Read when something does not work as expected on Windows, Codex, omp, Orca or an
 - PowerShell workers need `PASEO_AGENT_ID` and the session id variable set by hand (the brief uses `"$NAME"` references).
 - Codex: its hooks use the same input as Claude Code (`Bash`, `session_id` = `$CODEX_SESSION_ID`), so the lineage hook works
   once Codex trusts the projectops-extras hooks (`/hooks` in Codex); a Codex sub-agent is not recorded as a child.
+  Before relying on a scheduled or started Codex run (for example an Orca automation), trust them once: an untrusted or
+  changed hook stops the run at the "Hooks need review" screen and the prompt never runs.
 - omp: it does not read `hooks.json`; it loads `hooks/pre/orchestra_lineage.ts`, which feeds omp's bash calls to the same
   hook with `$PI_SESSION_ID` as the session id. omp sub-agents are not recorded as children.
 - `lead take --force` from two sessions one after the other succeeds twice: the later one leads and the earlier one is refused

@@ -177,7 +177,9 @@ started this way sits at the top level of the app, and a new Orca worker needs a
 ## Paseo capabilities
 
 `scripts/orchestra/runtimes/paseo_capabilities.json` lists every Paseo tool and command with its class (`built_in`,
-`handed_on`, `left_out`); `wired` says whether orchestra already makes that call.
+`handed_on`, `left_out`); `wired` says whether orchestra already makes that call. `orchestra_cli.py runtime check`
+compares it with the installed app and lists what is new or gone; pass the tool names of your session with
+`--tools-file` to compare the tools too.
 
 ## Lead handoff
 

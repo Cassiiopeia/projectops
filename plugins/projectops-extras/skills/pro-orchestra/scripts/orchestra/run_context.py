@@ -177,7 +177,7 @@ REFUSAL_NEXT_STEPS = {
     "no_machine_worker": "only a claimed task on another machine is stopped this way; orchestra_cli.py status",
     "needs_machine": "add --machine <name> or --on <names>, or leave those flags out",
     "no_git_remote": "another machine gets the code through git: add a remote named origin and push, or work on this computer",
-    "unknown_commit": "pass an existing commit to --commit (git fetch first when another machine pushed it)",
+    "unknown_commit": "pass an existing commit to --commit (git fetch first when another machine pushed it), or --repo when the work is in another repository",
     "commit_not_pushed": "another machine can only clone what is on the remote: with the user's permission push the branch, then run the command again",
     "bad_branch": "pass a valid git branch name",
     "protected_branch": "pass an issue branch: workers never push to the default branch",

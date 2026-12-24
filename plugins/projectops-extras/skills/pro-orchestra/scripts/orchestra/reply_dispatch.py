@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional, Union
 
 from . import run_rules
-from . import brief, git_source, ledger, machines, reply_brief, router, runtimes
+from . import brief, git_source, group_commands, ledger, machines, reply_brief, router, runtimes
 from .refusal import Refusal
 from .run_context import RunContext, refusal_answer
 from .runtimes.base import PERMISSIONS_SETTING, SESSION_ENV_ROLE, SESSION_ENV_RUN, SESSION_ENV_TASK, Runtime
@@ -21,9 +21,10 @@ def is_reply_task(task: dict) -> bool:
 
 
 def reply_brief_for(context: RunContext, task: dict) -> Union[str, Refusal]:
-    repo_url = git_source.clone_url(context.project_info.root)
+    root, project_key = group_commands.task_repository(context, task)
+    repo_url = git_source.clone_url(root)
     return repo_url if isinstance(repo_url, Refusal) else reply_brief.build(task, context.effective, context.run_id, repo_url,
-                                                               context.project_info.key)
+                                                               project_key)
 
 
 def recording_steps(task_id: str, role: str, runtime: Runtime, model: str, agent_id: Optional[str] = None,
@@ -58,7 +59,7 @@ def machine_answer(context: RunContext, task: dict, role: str, write_brief, allo
         return limit
     worker_brief = run_rules.augment(context, task, worker_brief)
     if not machine.start and runtime.finds_machine_start:
-        resolved = resolve_workspace(machine, context.project_info.key, workspaces_file, runtime)
+        resolved = resolve_workspace(machine, group_commands.task_repository(context, task)[1], workspaces_file, runtime)
         if isinstance(resolved, dict):
             return resolved
         machine = replace(machine, start=resolved)
