@@ -1,9 +1,16 @@
 {
   "name": "iOS TestFlight Setup Wizard",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Setup wizard for deploying a Flutter iOS app to TestFlight",
-  "lastUpdated": "2026-12-02",
+  "lastUpdated": "2026-12-24",
   "changelog": [
+    {
+      "version": "1.8.1",
+      "date": "2026-12-24",
+      "changes": [
+        "setup writes ITSAppUsesNonExemptEncryption only to the root dictionary of Info.plist, and a second run with the other value updates it"
+      ]
+    },
     {
       "version": "1.8.0",
       "date": "2026-12-02",
