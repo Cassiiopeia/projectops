@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.199.7  
-**Last updated:** 2026-12-24T14:28:42Z  
+**Current version:** 4.199.8  
+**Last updated:** 2026-12-24T14:31:26Z  
+
+---
+
+## [4.199.8] - 2026-12-24
+
+**PR:** #2131  
+
+**Bug fixes**
+- The lead relay is asked only while the stopped session still holds the seat, not after the seat has already moved
 
 ---
 
