@@ -8,10 +8,17 @@
     <script type="application/json" id="versionJson">
 {
   "name": "Android Play Store Setup Wizard",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "description": "Setup wizard for deploying a Flutter Android app to the Play Store",
-  "lastUpdated": "2026-11-14",
+  "lastUpdated": "2026-12-24",
   "changelog": [
+    {
+      "version": "1.9.0",
+      "date": "2026-12-24",
+      "changes": [
+        "setup takes --wait-for-review true|false: with true the Play workflows upload nothing until the first production release is published, and none while a production review runs (projectops#1898)"
+      ]
+    },
     {
       "version": "1.8.1",
       "date": "2026-11-14",
@@ -1608,7 +1615,7 @@
 
             <div class="deploy-mode-card" style="margin-top:16px;padding:14px;border:1px solid #d0d7de;border-radius:8px;background:#f6f8fa;">
               <h4 style="margin:0 0 8px;" data-i18n="step7.deployModeReleaseRoadmap">🎛️ Deploy mode &amp; release roadmap (Android)</h4>
-              <p style="margin:0 0 8px;" data-i18n="step7.theDefaultDeployScope">The default deploy scope comes from the <b>config file <code>.github/config/store-deploy.json</code></b> (kept in git and reviewed) or the GitHub repo <b>Variables → ANDROID_DEPLOY_MODE</b>. Priority is <b>manual workflow run input &gt; config file &gt; repo variable &gt; store_only</b>. Copy <code>store-deploy.json.example</code> from the same folder, or add <code>--deploy-mode store_prepare --production-rollout 0.1</code> to the end of the <code>setup</code> command above and the wizard writes the android section of this file (an existing ios section is left as is). An invalid value fails before deployment.</p>
+              <p style="margin:0 0 8px;" data-i18n="step7.theDefaultDeployScope">The default deploy scope comes from the <b>config file <code>.github/config/store-deploy.json</code></b> (kept in git and reviewed) or the GitHub repo <b>Variables → ANDROID_DEPLOY_MODE</b>. Priority is <b>manual workflow run input &gt; config file &gt; repo variable &gt; store_only</b>. Copy <code>store-deploy.json.example</code> from the same folder, or add <code>--deploy-mode store_prepare --production-rollout 0.1</code> to the end of the <code>setup</code> command above and the wizard writes the android section of this file (an existing ios section is left as is). An invalid value fails before deployment. For an app that has never been published, add <code>--wait-for-review true</code>: nothing is uploaded to Play until the first production release is out, and none while a production review runs.</p>
               <ul style="margin:0;padding-left:18px;">
                 <li data-i18n="step7.storeOnlyUploadTo"><b>store_only</b> — upload to internal testing only (default)</li>
                 <li data-i18n="step7.storePreparePromoteTo"><b>store_prepare</b> — promote to a production draft (waits for "Start rollout" in the console)</li>

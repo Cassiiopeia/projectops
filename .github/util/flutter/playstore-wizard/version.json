@@ -1,9 +1,16 @@
 {
   "name": "Android Play Store Setup Wizard",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "description": "Setup wizard for deploying a Flutter Android app to the Play Store",
-  "lastUpdated": "2026-11-14",
+  "lastUpdated": "2026-12-24",
   "changelog": [
+    {
+      "version": "1.9.0",
+      "date": "2026-12-24",
+      "changes": [
+        "setup takes --wait-for-review true|false: with true the Play workflows upload nothing until the first production release is published, and none while a production review runs (projectops#1898)"
+      ]
+    },
     {
       "version": "1.8.1",
       "date": "2026-11-14",

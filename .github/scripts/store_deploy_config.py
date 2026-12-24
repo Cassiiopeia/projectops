@@ -47,7 +47,7 @@ automatic deploys skip the review stage (#816):
 
 Conflict between automatic closed-testing promotion and production review (#816):
   Closed-testing promotion is also a review submission, so a push promoting closed testing while a manually submitted production review runs
-  restarts the production review. The Play API has no review status, so after a manual store_submit run
+  restarts the production review. This guard reads no review state: after a manual store_submit run
   push skips intermediate-track promotion for review_cooldown_hours (default 48) -> review-guard subcommand.
   Manual runs too (#1005) — manual runs promoted by default and review was cancelled 9 times in a row (measured on passQL).
   Forcing it only via the manual run input force_promote_during_review (env FORCE_PROMOTE_DURING_REVIEW=true).
@@ -65,6 +65,8 @@ DEPLOY_MODES = {"store_only", "store_prepare", "store_submit",
                 # Old aliases (the Fastfile accepts them)
                 "testflight_only", "appstore_prepare", "appstore_submit"}
 PLATFORMS = ("android", "ios")
+# android only: upload nothing to Play until the first production release is out and no production review runs (play_review_gate.py)
+WAIT_FOR_REVIEW_KEY = "wait_for_review"
 # A choice input's value for "nothing chosen here": store-deploy.json, then the repo variable, then the default decide
 NO_MANUAL_CHOICE = "default"
 # Store "What's New" text when whats_new.fixed is on and no text is given
@@ -162,6 +164,12 @@ def resolve(data: dict | None, platform: str, input_deploy_mode: str = "",
             raise ConfigError("review_cooldown_hours is for android only")
         if not isinstance(hours, (int, float)) or isinstance(hours, bool) or hours < 0:
             raise ConfigError(f"android.review_cooldown_hours must be a number of 0 or more (got: {hours!r})")
+    wait_for_review = section.get(WAIT_FOR_REVIEW_KEY)
+    if wait_for_review is not None:
+        if platform != "android":
+            raise ConfigError(f"{WAIT_FOR_REVIEW_KEY} is for android only")
+        if not isinstance(wait_for_review, bool):
+            raise ConfigError(f"android.{WAIT_FOR_REVIEW_KEY} must be true or false (got: {wait_for_review!r})")
     fixed_text = fixed_whats_new_text(data)
     if fixed_text is not None:
         out["STORE_WHATS_NEW_OVERRIDE"] = fixed_text
