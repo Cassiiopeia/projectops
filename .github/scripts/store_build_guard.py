@@ -10,9 +10,11 @@
 A repository that configures nothing only fails when an address does not open or the built .env differs.
 Optional .github/config/store-guard.json:
   {"health_urls": [], "blocked_domains": [], "skip_hosts": [], "require_issue_commits": false,
-   "address_sources": [], "has_server": true}
+   "address_sources": [], "required_pages": [], "has_server": true}
 address_sources: code files (from the repository root) whose http(s) literals are called before the build and looked
-for in the built app, for addresses written in code. has_server false: checking no address is expected.
+for in the built app, for addresses written in code.
+required_pages: [{"file": "lib/links.dart", "constant": "apiBaseUrl", "path": "/health"}] - the constant's address, with
+the optional path, must answer 200 (redirects followed); a constant missing from the file fails. has_server false: checking no address is expected.
 Values are never printed: key names and host names only.
 """
 from __future__ import annotations
@@ -102,6 +104,27 @@ def source_urls(config_path: Path, config: dict) -> list[tuple]:
     return found
 
 
+def required_page_urls(config_path: Path, config: dict) -> list[tuple]:
+    """(label, address) of every required_pages entry: the literal the constant is set to, plus its path"""
+    root = config_path.resolve().parents[2]
+    pages = []
+    for entry in config.get("required_pages") or []:
+        name, constant = entry.get("file"), entry.get("constant")
+        path = root / str(name)
+        if not name or not constant or not path.is_file():
+            fail(f"required_pages needs an existing file and a constant: {name}, {constant}")
+        match = re.search(rf"(?<![\w$]){re.escape(constant)}\s*[:=]\s*[\"'`]([^\"'`]*)[\"'`]",
+                          path.read_text(encoding="utf-8", errors="replace"))
+        if not match:
+            fail(f"required_pages: {constant} is not set to a text in {name}")
+        if not address_of(match.group(1)) or "$" in match.group(1):
+            fail(f"required_pages: {constant} in {name} is not a plain web address")
+        suffix = entry.get("path") or ""
+        url = match.group(1).rstrip("/") + "/" + suffix.lstrip("/") if suffix else match.group(1)
+        pages.append((f"{constant}{' ' + suffix if suffix else ''}", url))
+    return pages
+
+
 # merge
 
 def merge(env_file: Path, public_file: Path) -> None:
@@ -135,9 +158,9 @@ def is_local_host(host: str) -> bool:
     except ValueError:
         return False
 
-def probe(url: str) -> tuple:
+def probe(url: str, follow_redirects: bool = False) -> tuple:
     """(HTTP status or 0 when it did not open, curl's reason); certificates are verified"""
-    done = subprocess.run(["curl", "-sS", "-o", os.devnull, "-w", "%{http_code}", "--max-time", str(PROBE_TIMEOUT_SECONDS),
+    done = subprocess.run(["curl", "-sS", *(["-L"] if follow_redirects else []), "-o", os.devnull, "-w", "%{http_code}", "--max-time", str(PROBE_TIMEOUT_SECONDS),
                            "--retry", str(PROBE_RETRIES), "--retry-connrefused", url],
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     status = int(done.stdout[-3:]) if done.stdout[-3:].isdigit() else 0
@@ -148,7 +171,7 @@ def probe(url: str) -> tuple:
     return 0, re.sub(r"\w+://\S+", "<address>", reason)
 
 
-def check_urls(env_file: Path, config: dict, sources: list) -> None:
+def check_urls(env_file: Path, config: dict, sources: list, pages: list) -> None:
     values = read_env_file(env_file)
     blocked = [domain.lower() for domain in config.get("blocked_domains") or []]
     skipped = {host.lower() for host in config.get("skip_hosts") or []}
@@ -181,12 +204,20 @@ def check_urls(env_file: Path, config: dict, sources: list) -> None:
             problems.append(f"health address on {urlsplit(url).hostname} answered {status or reason}, not 200")
         else:
             say(f"  healthy: {urlsplit(url).hostname}")
+    for label, url in pages:
+        host = urlsplit(url).hostname
+        status, reason = probe(url, follow_redirects=True)
+        problems += [f"{label}: holds the blocked domain {domain}" for domain in blocked if domain in url.lower()]
+        if status != 200:
+            problems.append(f"{label}: the page on {host} answered {status or reason}, not 200")
+        else:
+            say(f"  answers 200: {label} ({host})")
     if problems:
         for problem in problems:
             print(f"::error::{problem}", file=sys.stderr)
         fail(f"{len(problems)} address problem(s): the store build stops here. A host that only refuses the build "
              f"machine goes into skip_hosts of {DEFAULT_CONFIG}")
-    checked = len(origins) + len(config.get("health_urls") or [])
+    checked = len(origins) + len(config.get("health_urls") or []) + len(pages)
     if checked:
         say(f"Checked {checked} address(es)")
     elif config.get("has_server", True):
@@ -322,7 +353,7 @@ def main(argv=None) -> int:
     if args.command == "merge":
         merge(paths[0], public)
     elif args.command == "check-urls":
-        check_urls(paths[0], config, sources)
+        check_urls(paths[0], config, sources, required_page_urls(Path(args.config), config))
     elif args.command == "verify-artifact":
         verify_artifact(paths[0], paths[1], public, config, sources)
     elif args.command == "check-issues":

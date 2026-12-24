@@ -572,3 +572,7 @@ Play Store와 동일한 `RELEASE_*` 서명 Secret을 쓰고, 업로드 자격만
 ## 코드에 적힌 주소
 
 서버 주소가 코드의 상수면 `.env` 에는 부를 것이 없습니다. `.github/config/store-guard.json` 에 `{"address_sources": ["lib/models/app_urls.dart"]}` 처럼 파일을 적으면, 그 안의 http(s) 주소를 빌드 전에 부르고, 차단 도메인이 있으면 멈추며, 만든 AAB·IPA 에 그 호스트가 있는지 확인합니다. 서버가 없는 앱은 `"has_server": false` 를 적습니다. 적지 않았는데 확인한 주소가 0개면 경고합니다.
+
+## 200 이어야 하는 페이지
+
+`address_sources` 는 호스트만 부릅니다. 약관 페이지나 상태 주소는 상수를 지정합니다: `{"required_pages": [{"file": "lib/links.dart", "constant": "siteBaseUrl", "path": "/privacy.html"}]}`. 그 주소가 200 이어야 하며(리다이렉트는 따라감), 상수가 파일에서 없어지면 빌드가 멈춥니다.
