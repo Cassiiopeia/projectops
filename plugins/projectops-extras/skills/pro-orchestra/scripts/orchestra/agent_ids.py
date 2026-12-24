@@ -3,8 +3,8 @@ Resolved at the input (main) and when the ledger and roster are read: activity c
 """
 from __future__ import annotations
 
-import functools
 import re
+import time
 from typing import Optional
 
 from . import runtimes
@@ -14,11 +14,19 @@ SHORT_ID_PATTERN = re.compile(r"[0-9a-f]{7,8}\Z")
 # Arguments that name an existing agent; `session` is dispatch --session
 ID_ARGUMENTS = ("agent_id", "session")
 CANDIDATES_SHOWN = 5
+# The watcher lives for days: a listing this old is read again, so sessions started since are found
+LISTING_SECONDS = 60
+_listing: list = []  # [(read at, ids or None)]
 
 
-@functools.lru_cache(maxsize=1)
 def _listed_ids() -> Optional[frozenset]:
-    """Session ids the runtimes of this computer list; None when none could be read. Read once per command"""
+    """Session ids the runtimes of this computer list, reused for LISTING_SECONDS; None when none could be read"""
+    if not _listing or time.monotonic() - _listing[0][0] >= LISTING_SECONDS:
+        _listing[:] = [(time.monotonic(), _read_ids())]
+    return _listing[0][1]
+
+
+def _read_ids() -> Optional[frozenset]:
     found: set = set()
     is_read = False
     for runtime in runtimes.detected():
