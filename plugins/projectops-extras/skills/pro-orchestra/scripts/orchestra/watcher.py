@@ -72,9 +72,7 @@ def readiness_problems(run, effective) -> list:
     """Why the lead would not be passed on by itself; run None asks about the settings alone"""
     is_successor = effective.get("lead.on_limit") == ON_LIMIT_SUCCESSOR
     problems = []
-    if os.name == "nt":
-        problems.append("the usage watcher does not run on Windows")
-    elif run is not None and not is_watched(Path(run), effective):
+    if run is not None and not is_watched(Path(run), effective):
         state = store.read_json(state_path(run), {})
         why = "it was switched off (watch --off)" if state.get("is_off") else (
             "lead.watch is off" if effective.get("lead.watch") == "off" else "this PROJECTOPS_HOME is watched only after watch --on")
@@ -112,7 +110,7 @@ def _watched_runs() -> list:
 
 def ensure_started(run: Path, effective) -> bool:
     """Make sure the watcher runs when this run is watched; True when it is watched"""
-    if os.name == "nt" or not is_watched(Path(run), effective):
+    if not is_watched(Path(run), effective):
         return False
     path = process_path()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -208,7 +206,24 @@ def tick(run: Path) -> list:
     done += _say_stopped_workers(run, stopped, is_lead_stopped)
     done += _say_disk_low(run, root, effective)
     done += say_all_over_limit(run)
+    done += _give_next_task(run, root, effective)
     return done + resumed + _wake_after_reset(run, read, root, effective)
+
+
+def _give_next_task(run: Path, root, effective) -> list:
+    """workers.auto_next: an idle worker takes the next ready task; the lead is told"""
+    from . import auto_next  # dispatch imports this module
+
+    done: list = []
+    for agent, task_id, message in auto_next.give(run, root, effective):
+        if _send(agent, message):
+            done += _say_once(run, f"auto_next:{task_id}", f"{task_id} was given to the idle worker {agent.agent_id} "
+                              "(workers.auto_next). Nothing to do unless you meant it for someone else.")
+        else:
+            ledger.mark_interrupted(run, task_id, {})
+            done += _say_once(run, f"auto_next_failed:{task_id}", f"{task_id} could not be sent to {agent.agent_id}; "
+                              f"it is interrupted. Start a worker: orchestra_cli.py dispatch {task_id}")
+    return done
 
 
 def _say_ended_owners(run: Path) -> list:
@@ -371,8 +386,12 @@ def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, roo
     text = f"usage limit: {who_text} ({agent.profile}) stopped, proof {verdict.proof}. {plan}"
     _change_state(state_path(run), lambda state: state.update(stopped_why=text if who == LEAD_ROLE_NAME and on_limit else None))
     if on_limit == ON_LIMIT_WAIT:
-        _change_state(state_path(run), lambda state: state.setdefault("waiting", []).append(
-            {"who": who, "agent_id": agent.agent_id, "profile": agent.profile, "window": verdict.window["name"]}))
+        entry = {"who": who, "agent_id": agent.agent_id, "profile": agent.profile, "window": verdict.window["name"]}
+        # A cap stop leaves no error line: a transcript that grew later shows somebody woke it
+        transcript = limit_signals.transcript_of(agent, root) if verdict.proof == "C" else None
+        if transcript:
+            entry["stopped_mtime"] = transcript.stat().st_mtime
+        _change_state(state_path(run), lambda state: state.setdefault("waiting", []).append(entry))
     if who != LEAD_ROLE_NAME and stopped is not None:
         stopped.append({"key": key, "task_id": who, "profile": agent.profile, "when": when, "proof": verdict.proof,
                         "started": started_text, "on_limit": on_limit})
@@ -425,12 +444,12 @@ def _wake_after_reset(run: Path, read: dict, root, effective) -> list:
     for entry in sorted(waiting, key=lambda item: item["who"] != LEAD_ROLE_NAME):
         windows = read["profiles"].get(entry["profile"], [])
         window = next((item for item in windows if item["name"] == entry["window"]), None)
-        if window is None or window["percent"] >= limit_signals.FULL_PERCENT:
+        if window is None or window["percent"] >= limit_signals.FULL_PERCENT or not limit_signals.is_account_free(entry["profile"]):
             continue
         agent = roster.agent_by_id(run, entry["agent_id"])
         transcript = None if agent is None else limit_signals.transcript_of(agent, store.root_of(run))
-        # A new turn after the limit error: the lead or the user woke it already
-        if transcript and not runtimes.limit_in_transcript(transcript):
+        # A new turn after the stop: the lead or the user woke it already
+        if transcript and _took_a_turn(transcript, entry):
             _change_state(state_path(run), lambda state: state.update(waiting=[item for item in state.get("waiting", []) if item != entry]))
             continue
         is_worker = entry["who"] != LEAD_ROLE_NAME
@@ -449,6 +468,14 @@ def _wake_after_reset(run: Path, read: dict, root, effective) -> list:
         _change_state(state_path(run), lambda state: state.update(waiting=[item for item in state.get("waiting", []) if item != entry]))
         return [f"woke {entry['who']}"]
     return []
+
+
+def _took_a_turn(transcript: Path, entry: dict) -> bool:
+    """The session went on after it stopped: its transcript grew (cap stop) or no longer ends at the limit error"""
+    stopped_mtime = entry.get("stopped_mtime")
+    if stopped_mtime is not None:
+        return transcript.stat().st_mtime > stopped_mtime
+    return not runtimes.limit_in_transcript(transcript)
 
 
 def _wake_gate(run: Path, root, effective) -> tuple:
@@ -472,7 +499,7 @@ def _wake_unregistered(run: Path, task_id: str, worker, root, verdict, effective
     if verdict.window is None or verdict.window["percent"] >= limit_signals.FULL_PERCENT:
         return []
     transcript = limit_signals.transcript_of(worker, root)
-    if not transcript or not runtimes.limit_in_transcript(transcript):
+    if not transcript or not runtimes.limit_in_transcript(transcript) or not limit_signals.is_account_free(worker.profile):
         return []
     key = _resume_key(worker.agent_id, transcript)
     if key in store.read_json(state_path(run), {}).get("said", []) or not limit_signals.is_stopped_running(worker):

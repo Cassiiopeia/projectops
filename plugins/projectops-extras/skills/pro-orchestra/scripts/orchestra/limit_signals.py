@@ -3,11 +3,13 @@
 Proof A: the last thing in the transcript is the limit error, and the account's window is full.
 Proof B (no such record): the window is full, nothing was written for QUIET_MINUTES, the runtime says the agent is not
 running, and no job of that agent is still alive.
+Proof C (the owner's cap, below full): usage-guard says stop for the account and the same silence as proof B holds.
 """
 from __future__ import annotations
 
 import dataclasses
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -89,6 +91,38 @@ def fullest(windows: list) -> Optional[dict]:
     return max(windows, key=lambda window: window["percent"], default=None)
 
 
+# The owner's rules (caps below a full window), asked of usage-guard itself
+
+def is_account_free(alias: Optional[str]) -> bool:
+    """usage-guard says go; False on stop and when it cannot say, so nobody is woken into a capped account"""
+    if not alias:
+        return False
+    try:
+        return usage.check(alias)["verdict"] == "go"
+    except usage.UsageGuardError:
+        return False
+
+
+def cap_stop(alias: Optional[str]) -> Optional[dict]:
+    """The window that makes usage-guard refuse this account > {name, percent, resets_at}; None unless it says stop"""
+    if not alias:
+        return None
+    try:
+        answer = usage.check(alias)
+    except usage.UsageGuardError:
+        return None
+    blocking = answer.get("blocking") or []
+    if answer["verdict"] != "stop" or not blocking:
+        return None
+    return {"name": blocking[0].get("window"), "percent": blocking[0].get("used_percent"),
+            "resets_at": _epoch(answer.get("free_at"))}
+
+
+def _epoch(iso_time: Optional[str]) -> Optional[float]:
+    """usage-guard time (2026-01-01T00:00:00Z) > epoch seconds"""
+    return datetime.fromisoformat(iso_time.replace("Z", "+00:00")).timestamp() if iso_time else None
+
+
 # Proof for one agent
 
 @dataclasses.dataclass(frozen=True)
@@ -114,7 +148,10 @@ def check(run: Path, agent: roster.AgentRef, repo_root, read: dict) -> Verdict:
     if window is None:
         return Verdict("unknown")
     if window["percent"] < FULL_PERCENT:
-        return Verdict("working", window=window)
+        # usage-guard is asked only for a session that already stands still
+        is_standing = _is_quiet(run, agent, transcript) and is_stopped_running(agent) and not _has_live_job(run, agent)
+        stopped_by_cap = cap_stop(agent.profile) if is_standing else None
+        return Verdict("limited", "C", stopped_by_cap) if stopped_by_cap else Verdict("working", window=window)
     if has_error:
         return Verdict("limited", "A", window)
     if transcript is None and is_stopped_running(agent) and not _has_live_job(run, agent):

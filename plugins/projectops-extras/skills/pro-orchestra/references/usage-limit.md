@@ -11,13 +11,17 @@ With a `PROJECTOPS_HOME` of its own (tests, trials) a run is watched only after 
 |---|---|
 | The lead's account at 80%, or full within 30 minutes at this speed | tells the lead once: no new worker there, save points |
 | The lead's five-hour window at its handoff point (`config.md`: by plan or profile), or nearly full at this speed | `lead.on_limit=successor`: starts the successor now, while the old lead still has room; otherwise tells the lead once to run `lead check` and hand over |
-| The lead or a worker at its limit, proven | `lead.on_limit`: `tell` (default: inbox, system notification, the sentence to paste), `wait` (wakes it after the reset, one per look) or `successor` (starts a new session in its place) |
+| The lead or a worker at its limit, proven | `lead.on_limit`: `wait` (default: wakes it after the reset, one per look), `tell` (inbox, system notification, the sentence to paste) or `successor` (starts a new session in its place) |
 
 A worker stopped by a limit is marked in the ledger (`limit_stop`), so it is not taken for a crash. With `tell` its task is
 also set to `interrupted`; `reap` then lists it under `limit_stopped` and, once usage-guard says go for that account, names
 `dispatch <id> --profile <alias>`. Run `reap` at `lead take`, after a wake-up and after `usage-guard wait` returns.
 
-Proof, one of: (A) the transcript ends at the usage-limit error and the window is full; (B) the window is full, the
+A stop at your own cap counts too (a usage-guard rule such as 90% of the five-hour window). Waking needs usage-guard to say go
+for that account, so a cap is never crossed. With `workers.auto_next=on` an idle worker also gets the next ready task.
+The watcher runs on macOS, Linux and Windows.
+
+Proof, one of: (C) usage-guard says stop for the account and the session stands still as in (B); (A) the transcript ends at the usage-limit error and the window is full; (B) the window is full, the
 transcript has been quiet for 10 minutes, the runtime says nothing is running and no job of that agent is alive. Silence
 alone never counts, and a usage that cannot be read (refused, stale, estimated) is unknown: nothing is concluded.
 All runs share one usage reading, renewed every 10 minutes, every 2 when an account is at 70% or nearly full.
@@ -37,6 +41,6 @@ limit, four a day, then `tell`; no account with room or no app that can start on
 `find` lists every open run on this computer: goal, project, lead, app and account, why it stands still and the way
 back. A session that opens in such a project is told in one line.
 
-`setup` asks what should happen at a limit; unanswered it stays `tell`. A successor on an account listed in
+`setup` asks what should happen at a limit; unanswered it stays `wait`. A successor on an account listed in
 `lead.transcript_for` (your own config only) is also given the old transcript to read for missing notes, which it marks
 "not confirmed". This sends the conversation to that account's vendor.

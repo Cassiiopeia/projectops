@@ -102,6 +102,14 @@ def pick(model_name: Optional[str]) -> dict:
     return answer
 
 
+def check(profile_alias: str) -> dict:
+    """usage-guard check of one profile: {verdict: go | stop | unknown, blocking, free_at, ...}"""
+    answer = run_usage_cli(["check", "--profile", profile_alias])
+    if "verdict" not in answer:
+        raise UsageGuardError(CODE_USAGE_GUARD_FAILED, "usage-guard check answered without a verdict")
+    return answer
+
+
 def read_status_and_picks(model_names: Iterable[str]) -> tuple:
     """(profiles from status, {model name: pick answer}) with status and every distinct pick running at the same time
     Each is its own usage_cli process; usage-guard writes its state files atomically, so they do not collide

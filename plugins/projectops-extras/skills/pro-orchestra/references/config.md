@@ -53,7 +53,7 @@ metadata:
 | `lead.allow` | `[]` | `provider:model` entries, most preferred first: the allow-list policy and the downgrade order |
 | `lead.wait_guard` | `on` | Refuse the seated lead foreground waiting and long commands (`orchestra wait` instead); `off` disables |
 | `lead.watch` | `on` | The usage-limit watcher of a run (`SKILL.md` "When the usage limit comes"); `off` never starts it |
-| `lead.on_limit` | `tell` | What the watcher does for a lead or worker at its limit: `tell` only says so; `wait` wakes it after the reset; `successor` starts a new session on an allowed account |
+| `lead.on_limit` | `wait` | What the watcher does for a lead or worker at its limit: `tell` only says so; `wait` wakes it after the reset; `successor` starts a new session on an allowed account |
 | `lead.transcript_for` | `[]` | Profile aliases a successor on which may read the old lead's transcript for missing notes (the conversation goes to that account) |
 | `lead.foreground_seconds` | `20` | Longest `sleep` or tool timeout the lead may use in the foreground |
 | `lead.when_exhausted` | `wait` | No successor has room: `wait` for the earliest reset or `downgrade` to the next model in `allow` |
@@ -74,6 +74,7 @@ metadata:
 | `runtimes.preferred` | unset | Runtime dispatch picks first when it fits (`claude-code`, `paseo`, `orca`); unset: the runtime the lead runs in, then registry order. A task that needs its own session still goes to one that can open it |
 | `workers.mode` | `auto` | How a worker that needs its own session starts: `auto` (idle open tab, else new session), `open-tabs`, `spawn`, `subagent` (in-process only). Setup asks once when two ways or more exist |
 | `workers.effort` | unset | Thinking effort id every new worker starts with (`low`, `medium`, ...); unset leaves it to the runtime. A machine's own effort wins. Orca passes it only together with a mapped model |
+| `workers.auto_next` | `off` | `on`: the watcher gives an idle worker (all its tasks verified, not running) the next ready task of the ledger, one a look, only on an account usage-guard says go for. Your own config only |
 | `platforms` | `[]` | Systems every group (`add --on`) has to cover: `macos`, `windows`, `linux`. Belongs in `version.yml` |
 | `machines.<name>` | none | Other computers that may take work, written by `machine add`: `os`, `runtime`, `ref`, `worker` (`agent`, `model`, `effort`, `mode`), `start`, `repos`, `can`. Only read from the user layer, so a repository can never name one. Holds no link, token or password |
 | `runtimes.paseo.models` | `{}` | Optional override, short name > model id (`{"<short name>": "<model id>"}`); empty passes the short name and you resolve the id with Paseo |

@@ -124,7 +124,7 @@ def _tightening_only(project_layer: dict) -> dict:
     workers = project_layer.get("workers")
     if not isinstance(workers, dict):
         return project_layer
-    dropped = {ACCOUNTS_SETTING, "max_model"}
+    dropped = {ACCOUNTS_SETTING, "max_model", "auto_next"}
     if workers.get(PERMISSIONS_SETTING) == PERMISSIONS_BYPASS:
         dropped.add(PERMISSIONS_SETTING)
     return {**project_layer, "workers": {key: value for key, value in workers.items() if key not in dropped}}
