@@ -13,7 +13,8 @@ import time
 from common.proc import sdk_tool
 
 # Device-side command read in one go — focused window + resumed activity (grep runs on the device)
-ANDROID_FOREGROUND_COMMAND = ("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'; "
+# "window displays" only: the full window dump starts with the LAST ANR snapshot, whose old focus would be read first
+ANDROID_FOREGROUND_COMMAND = ("dumpsys window displays | grep -E 'mCurrentFocus|mFocusedApp'; "
                               "dumpsys activity activities | grep -E 'ResumedActivity'")
 # Max wait for one dumpsys (s). A struggling device times out the window dump at 10 s (observed)
 FOREGROUND_READ_TIMEOUT_SECONDS = 15
@@ -32,10 +33,12 @@ _FOCUS_PATTERN = re.compile(r"mCurrentFocus=(?:Window\{\S+ (?:u\d+ )?(?P<window>
 _RESUMED_PATTERN = re.compile(r"(?:topResumedActivity|mResumedActivity|ResumedActivity)\s*[=:]\s*"
                               r"ActivityRecord\{\S+ (?:u\d+ )?(?P<package>[\w.]+)/(?P<activity>[\w.$]+)")
 _NOT_RESPONDING_MARKER = "Not Responding:"
+# Crash dialog window: "Application Error: com.acme". The process stays alive behind it, so pidof alone says it runs
+_CRASH_DIALOG_MARKER = "Application Error:"
 
 
 def parse_android_foreground(text: str) -> dict:
-    """dumpsys output > {is_readable, package, activity, window, is_not_responding, resumed_package}.
+    """dumpsys output > {is_readable, package, activity, window, is_not_responding, is_crashed, resumed_package}.
 
     package: app of the focused window (or of the resumed activity if none). window: focused window name as is (to show what covers it).
     """
@@ -43,7 +46,7 @@ def parse_android_foreground(text: str) -> dict:
     resumed = _RESUMED_PATTERN.search(text or "")
     # If the window dump timed out ("DUMP TIMEOUT") there is no focus line — judge from the resumed activity if that was read
     result = {"is_readable": bool(focus or resumed),
-              "package": None, "activity": None, "window": None, "is_not_responding": False,
+              "package": None, "activity": None, "window": None, "is_not_responding": False, "is_crashed": False,
               "resumed_package": resumed.group("package") if resumed else None}
     if focus and focus.group("window"):
         window = focus.group("window").strip()
@@ -52,6 +55,9 @@ def parse_android_foreground(text: str) -> dict:
             # Not-responding dialog: "Application Not Responding: com.acme"
             result["is_not_responding"] = True
             result["package"] = window.split(_NOT_RESPONDING_MARKER, 1)[1].strip() or None
+        elif _CRASH_DIALOG_MARKER in window:
+            result["is_crashed"] = True
+            result["package"] = window.split(_CRASH_DIALOG_MARKER, 1)[1].strip() or None
         elif "/" in window:
             package, activity = window.split("/", 1)
             result["package"], result["activity"] = package.strip(), activity.strip()
@@ -90,7 +96,8 @@ def blocking_activity_of(foreground: dict) -> str | None:
 def wait_for_android_foreground(serial: str, package: str, wait_seconds: float | None = None) -> dict:
     """Watch briefly until the target app comes to front > {state, foreground, waited_seconds}.
 
-    state: match (in front) · other (something else in front) · not_responding (target app not-responding dialog) · unknown (unreadable).
+    state: match (in front) · crashed (target app crash dialog) · other (something else in front) · not_responding
+    (target app not-responding dialog) · unknown (unreadable).
     No waiting when unreadable — the device is struggling and repeating makes it slower.
     """
     started = time.monotonic()
@@ -100,8 +107,12 @@ def wait_for_android_foreground(serial: str, package: str, wait_seconds: float |
         if not foreground["is_readable"]:
             state = "unknown"
             break
+        if foreground["is_crashed"] and foreground["package"] == package:
+            state = "crashed"
+            break
         is_target = package in (foreground["package"], foreground["resumed_package"])
-        if is_target and not foreground["is_not_responding"]:
+        # A crash or not-responding dialog of any app covers the screen, so the target is not in front behind it
+        if is_target and not foreground["is_not_responding"] and not foreground["is_crashed"]:
             state = "match"
             break
         state = "not_responding" if foreground["is_not_responding"] and foreground["package"] == package else "other"

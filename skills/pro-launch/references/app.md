@@ -356,7 +356,7 @@ QUERY='coffee' {PYTHON} {SCRIPTS}/launch_cli.py app type --device "$DEV" --text-
 
 ```bash
 {PYTHON} {SCRIPTS}/launch_cli.py app shot --device "$DEV" --out {name}
-adb -s "$DEV" shell dumpsys window | grep mCurrentFocus    # current screen
+adb -s "$DEV" shell dumpsys window displays | grep mCurrentFocus    # current screen
 adb -s "$DEV" logcat -c                                     # clear the buffer
 adb -s "$DEV" logcat -d | grep -i flutter                   # app logs
 adb -s "$DEV" logcat -d -b crash | tail -40                 # crashes

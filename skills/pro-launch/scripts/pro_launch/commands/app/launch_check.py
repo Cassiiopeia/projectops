@@ -29,17 +29,26 @@ def _check_android(serial: str, package: str) -> dict:
     result = {"foreground_package": current["package"] or current["resumed_package"],
               "foreground_waited_seconds": waited["waited_seconds"]}
     if waited["state"] == "match":
-        # In front is not alive: an app that crashes just after its activity appears passed this far
+        # In front is not alive: just after its activity appears an app can die or leave its crash dialog up
         time.sleep(foreground.ANDROID_SETTLE_SECONDS)
-        if foreground.android_app_is_running(serial, package) is False:
-            crash_line = foreground.android_crash_line(serial, package)
-            return {"state": "app_exited", "is_app_running": False,
-                    "crash_report": {"exception_line": crash_line} if crash_line else None}
+        current = foreground.read_android_foreground(serial)
+        is_crash_dialog_up = current["is_crashed"] and current["package"] == package
+        if is_crash_dialog_up or foreground.android_app_is_running(serial, package) is False:
+            return _android_exited(serial, package)
         return {"state": "ok", **result}
+    if waited["state"] == "crashed":
+        return _android_exited(serial, package)
     if waited["state"] == "unknown":
         return {"state": "unknown", **result}
     return {"state": "not_foreground", **result, "blocking_activity": foreground.blocking_activity_of(current),
             "is_not_responding": waited["state"] == "not_responding"}
+
+
+def _android_exited(serial: str, package: str) -> dict:
+    """The app_exited verdict with the crash log lines when the device kept them"""
+    crash_line = foreground.android_crash_line(serial, package)
+    return {"state": "app_exited", "is_app_running": False,
+            "crash_report": {"exception_line": crash_line} if crash_line else None}
 
 
 def _check_ios(udid: str, bundle_id: str, launched_epoch: float) -> dict:

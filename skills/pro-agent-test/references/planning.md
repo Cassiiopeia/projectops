@@ -108,7 +108,7 @@ If you booted a device later, run `device list` once more to refresh the environ
 3. If that is also hard, **ask the user to type it** (in the Phase 4 format — `social-login.md`)
 
 Screens with `FLAG_SECURE` (some finance and auth apps) capture as black screenshots. In that case,
-only confirm which screen it is with `mCurrentFocus` from `dumpsys window` and hand over to the user.
+only confirm which screen it is with `mCurrentFocus` from `dumpsys window displays` and hand over to the user.
 
 ## Phase 0.5 — Read how this project is built first
 
