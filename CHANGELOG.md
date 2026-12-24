@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.200.0  
-**Last updated:** 2026-12-24T16:32:28Z  
+**Current version:** 4.200.1  
+**Last updated:** 2026-12-24T16:39:02Z  
+
+---
+
+## [4.200.1] - 2026-12-24
+
+**PR:** #2151  
+
+**Bug fixes**
+- Closing a release PR now stops the release
+- A wrong ID is no longer filed as a missing feature
 
 ---
 
