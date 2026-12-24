@@ -18,7 +18,7 @@ export default {
   "ide.claude.configMigrated": "  config.json 마이그레이션 완료 (이전 버전 설정 유지)",
   "ide.claude.dataRemoved": "  플러그인 데이터(config) 삭제 완료",
   "ide.installable": "설치 가능 (CLI 감지됨)",
-  "ide.codex.extrasHooksTrust": "  Codex는 고급 기능의 hook을 신뢰 승인한 뒤에만 실행합니다: Codex에서 /hooks 를 한 번 여세요",
+  "ide.codex.hooksTrust": "  Codex는 플러그인 hook을 신뢰 승인한 뒤에만 실행합니다: Codex에서 /hooks 를 한 번 여세요",
   "ide.codex.marketAdding": "Codex plugin marketplace 등록 중...",
   "ide.codex.disabled": "  비활성화한 Codex 기본 플러그인은 그대로 둡니다.",
   "ide.codex.listError": "  Codex 상태 확인 실패. codex plugin list --json을 확인하세요.",

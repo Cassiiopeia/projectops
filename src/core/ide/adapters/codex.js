@@ -73,6 +73,7 @@ function apply(io) {
     return false;
   }
   io.log(t("ide.codex.marketDone"));
+  io.log(t("ide.codex.hooksTrust"));
   migrateConfigRoot(io);
   if (legacy?.enabled !== false && !migrateLegacy(io, legacy, markets)) {
     io.log(t("ide.codex.migrationFailed"));
@@ -103,7 +104,8 @@ function isExtrasInstalled(io) {
 // Codex runs plugin hooks only after the user trusts them in /hooks
 function installExtras(io) {
   const isInstalled = addPlugin(io, EXTRAS_PLUGIN);
-  if (isInstalled) io.log(t("ide.codex.extrasHooksTrust"));
+  // With core enabled, apply has already printed the notice
+  if (isInstalled && !findPlugin(installedPlugins(io), CORE_PLUGIN)?.enabled) io.log(t("ide.codex.hooksTrust"));
   return isInstalled;
 }
 
