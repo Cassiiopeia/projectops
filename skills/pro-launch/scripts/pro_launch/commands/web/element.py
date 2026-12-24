@@ -26,7 +26,9 @@ DESCRIBE_STATE_JS = """(e) => { const r = e.getBoundingClientRect(); const s = g
     aria: e.getAttribute('aria-label') || e.getAttribute('title'), href: e.getAttribute('href'),
     name: e.getAttribute('name'), aria_label: e.getAttribute('aria-label'), placeholder: e.getAttribute('placeholder'),
     visible: r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none',
-    disabled: !!e.disabled || e.getAttribute('aria-disabled') === 'true' || !!e.closest('fieldset[disabled]') }; }"""
+    disabled: !!e.disabled || e.getAttribute('aria-disabled') === 'true' || !!e.closest('fieldset[disabled]'),
+    is_inside_link: (() => { const owner = e.closest('a[href],button,input,select,[role=button],[role=link],[role=tab]');
+      return !!owner && owner.matches('a[href]:not([role=button]),[role=link],[role=tab]'); })() }; }"""
 
 
 def target_wait_seconds(args) -> int:

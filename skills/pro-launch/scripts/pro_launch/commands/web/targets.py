@@ -22,7 +22,8 @@ REF_ATTR = "data-pops-ref"
 def is_mutating_target(info: dict) -> bool:
     """Decide using the element kind too. Links, tabs and rows navigate so they pass; only button-like elements are checked by text."""
     tag, role = (info.get("tag") or ""), (info.get("role") or "")
-    if (tag == "a" and info.get("href")) or role in NAV_ROLES:
+    # A text selector lands on the span inside a link, so the enclosing link counts too
+    if (tag == "a" and info.get("href")) or role in NAV_ROLES or info.get("is_inside_link"):
         return False
     return is_mutating_label(f"{info.get('text') or ''} {info.get('aria') or ''}")
 
