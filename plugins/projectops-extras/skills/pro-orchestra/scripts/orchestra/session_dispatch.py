@@ -90,5 +90,5 @@ def _new_to_session(context: RunContext, task: dict, agent_id: str, is_known: bo
     if not is_known:
         lines += ["", brief.SAFETY_TEXT, brief.device_rule_text(f" {flags}"),
                   f"Your reply is up to {context.effective.style.report_max_lines} lines plus file paths."]
-        lines += ["", *style.brief_lines(context.effective.style, task["kind"], context.project_info.key)]
+        lines += ["", *brief.work_style_lines(task, context.effective, context.project_info.key)]
     return "\n".join(lines) + "\n"
