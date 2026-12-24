@@ -12,7 +12,8 @@ SENSITIVE_PATTERNS = (
     ("token", re.compile(r"(?i)\b(?:bearer|password|passwd|secret|token|api[_-]?key)\s*[:=]\s*[\"']?[^\s\"'{}<>]{8,}")),
     ("token", re.compile(r"\b(?=[A-Za-z0-9_\-]*[a-z])(?=[A-Za-z0-9_\-]*[A-Z])(?=[A-Za-z0-9_\-]*\d)[A-Za-z0-9_\-]{32,}\b")),
     ("e-mail address", re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+\.[A-Za-z0-9.\-]*[A-Za-z]{2,}")),
-    ("phone number", re.compile(r"(?<![\w.\-])(?:\+\d{1,3}[ \-]?)?\(?\d{2,4}\)?[ \-]\d{3,4}[ \-]\d{4}(?![\w.\-])")),
+    # A four-digit first group must start with 0: a list of issue numbers (1751 1753 1745) is no phone number
+    ("phone number", re.compile(r"(?<![\w.\-])(?:\+\d{1,3}[ \-]?)?\(?(?:0\d{1,3}|[1-9]\d{1,2})\)?[ \-]\d{3,4}[ \-]\d{4}(?![\w.\-])")),
     ("phone number", re.compile(r"(?<![\w.\-])(?:01[016789]\d{7,8}|\+\d{9,15})(?![\w.\-])")),
 )
 
@@ -23,6 +24,17 @@ def sensitive_kind(value) -> Optional[str]:
         for kind, pattern in SENSITIVE_PATTERNS:
             if pattern.search(text):
                 return kind
+    return None
+
+
+def masked_match(value) -> Optional[str]:
+    """The fragment that sensitive_kind matched, its letters and digits hidden but the last two: which part to rewrite"""
+    for text in _texts(value):
+        for _kind, pattern in SENSITIVE_PATTERNS:
+            found = pattern.search(text)
+            if found:
+                fragment = found.group(0)
+                return re.sub(r"[^\W_]", "*", fragment[:-2]) + fragment[-2:]
     return None
 
 

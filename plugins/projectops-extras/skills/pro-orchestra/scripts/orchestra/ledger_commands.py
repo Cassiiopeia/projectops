@@ -8,6 +8,7 @@ from typing import Union
 
 from . import (inbox, app_state, priority, computer_locks, statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
                roster, runtimes, seat, verify_proof, watcher)
+from .defaults import DEFAULTS
 from .leases import lease_end_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
@@ -417,7 +418,8 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
 
     add = commands_parser.add_parser("add", parents=[common, run_option], help="add a task to the run")
     add.add_argument("--title", required=True, help="one line: what the task does")
-    add.add_argument("--kind", required=True, help="task kind (decides the model tier), e.g. implement, design, review")
+    add.add_argument("--kind", required=True,
+                     help=f"task kind (decides the model tier): {', '.join(sorted(DEFAULTS['kinds']))}, or one from your config")
     add.add_argument("--scope", action="append",
                      help="path or folder the task touches, inside the repo (repeat for several; . is the whole repo)")
     add.add_argument("--depends-on", action="append", help="task id that must be verified first, g1 (the group passed) "

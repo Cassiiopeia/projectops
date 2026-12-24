@@ -20,7 +20,7 @@ def text_refusal(text, max_characters: int) -> Optional[Refusal]:
     if len(text.strip()) > max_characters:
         return Refusal("text_too_long", {"max_characters": max_characters})
     kind = style_guard.sensitive_kind(text)
-    return Refusal("sensitive_text", {"kind": kind}) if kind else None
+    return Refusal("sensitive_text", {"kind": kind, "fragment": style_guard.masked_match(text)}) if kind else None
 
 
 def entries(path: Path) -> list:

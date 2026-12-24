@@ -177,7 +177,7 @@
     "identical_files": "{task_id} 작업의 사진이 서로 같은 파일입니다: {files}",
     "seen_required": "{task_id} 작업의 파일을 먼저 확인하세요: {files}",
     "lead_alive": "{lead}가 아직 리드입니다({since}부터, 마지막 활동 {seen_at}). 밀어내려면 --reason이 필요합니다.",
-    "sensitive_text": "{kind}로 보이는 내용이 있어 저장하지 않습니다.",
+    "sensitive_text": "{kind}로 보이는 내용({fragment})이 있어 저장하지 않습니다.",
     "text_too_long": "{max_characters}자를 넘습니다.",
     "bad_note_kind": "알 수 없는 메모 종류 {kind}. {kinds} 중에서 쓰세요.",
     "unknown_task": "이 실행에 작업 {task_id}가 없습니다.",
