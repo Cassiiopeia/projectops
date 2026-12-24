@@ -1,9 +1,9 @@
 """Has a session stopped at its usage limit? Only proof counts: silence alone never does, and an unreadable usage is unknown
 
-Proof A: the last thing in the transcript is the limit error, and the account's window is full.
+Proof A: nothing was answered since the limit error or usage-guard's refusal of a prompt, and the account's window is full.
 Proof B (no such record): the window is full, nothing was written for QUIET_MINUTES, the runtime says the agent is not
 running, and no job of that agent is still alive.
-Proof C (the owner's cap, below full): usage-guard says stop for the account and the same silence as proof B holds.
+Proof C (the owner's cap, below full): usage-guard says stop for the account and proof A's record or proof B's silence holds.
 """
 from __future__ import annotations
 
@@ -148,8 +148,9 @@ def check(run: Path, agent: roster.AgentRef, repo_root, read: dict) -> Verdict:
     if window is None:
         return Verdict("unknown")
     if window["percent"] < FULL_PERCENT:
-        # usage-guard is asked only for a session that already stands still
-        is_standing = _is_quiet(run, agent, transcript) and is_stopped_running(agent) and not _has_live_job(run, agent)
+        # usage-guard is asked only for a session that stands still. A recorded limit or refusal stands for itself:
+        # heartbeats keep such a session "running" and not quiet
+        is_standing = has_error or (_is_quiet(run, agent, transcript) and is_stopped_running(agent) and not _has_live_job(run, agent))
         stopped_by_cap = cap_stop(agent.profile) if is_standing else None
         return Verdict("limited", "C", stopped_by_cap) if stopped_by_cap else Verdict("working", window=window)
     if has_error:

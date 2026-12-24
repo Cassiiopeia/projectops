@@ -23,10 +23,15 @@ DESCRIPTION_MAX_CHARACTERS = 60
 
 # Enough to hold the last records of a transcript
 TRANSCRIPT_TAIL_BYTES = 65536
+# How usage-guard's refusal of a prompt is recorded (hooks/usage_guard_hook.py builds the reason)
+BLOCKED_PROMPT_PREFIX = "UserPromptSubmit operation blocked by hook:"
+USAGE_GUARD_TAG = "[pro-usage-guard]"
 
 
 def limit_in_transcript(path) -> bool:
-    """The last user or assistant record is the API's usage-limit error: nothing was answered after it"""
+    """Nothing was answered since the limit: the last user or assistant record is the API's usage-limit error, or
+    usage-guard has refused a prompt after it
+    """
     with open(path, "rb") as transcript:
         transcript.seek(0, os.SEEK_END)
         transcript.seek(max(0, transcript.tell() - TRANSCRIPT_TAIL_BYTES))
@@ -36,9 +41,17 @@ def limit_in_transcript(path) -> bool:
             record = json.loads(line)
         except ValueError:
             continue
+        if _is_usage_guard_refusal(record):
+            return True
         if record.get("type") in ("user", "assistant") and not record.get("isSidechain"):
             return bool(record.get("isApiErrorMessage")) and record.get("error") == "rate_limit"
     return False
+
+
+def _is_usage_guard_refusal(record: dict) -> bool:
+    content = record.get("content")
+    return (record.get("type") == "system" and isinstance(content, str) and content.startswith(BLOCKED_PROMPT_PREFIX)
+            and USAGE_GUARD_TAG in content)
 
 
 class ClaudeCodeRuntime:
