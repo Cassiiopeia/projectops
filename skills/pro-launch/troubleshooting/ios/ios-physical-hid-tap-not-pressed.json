@@ -8,7 +8,7 @@
       "hid tap",
       "pymobiledevice3",
       "core-device",
-      "실기기 탭"
+      "physical iphone tap"
     ]
   },
   "symptom": "pymobiledevice3 developer core-device hid tap returns rc=0 on a physical iPhone (seen on iOS 18.7.8) and the screen does not react",

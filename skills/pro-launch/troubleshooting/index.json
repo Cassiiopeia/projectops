@@ -322,6 +322,9 @@
     "invalid": [
       "general-otp-no-resubmit"
     ],
+    "iphone": [
+      "ios-physical-hid-tap-not-pressed"
+    ],
     "itself": [
       "web-page-reloads-on-theme-flip"
     ],
@@ -398,6 +401,9 @@
     "password": [
       "general-cred-field-missing",
       "general-cred-never-read-config"
+    ],
+    "physical": [
+      "ios-physical-hid-tap-not-pressed"
     ],
     "plugins": [
       "general-plugin-cache-version-drift"
@@ -669,9 +675,6 @@
     ],
     "신뢰": [
       "general-login-interstitial-policy"
-    ],
-    "실기기": [
-      "ios-physical-hid-tap-not-pressed"
     ],
     "실패": [
       "general-render-failed-first-error"
@@ -1116,7 +1119,7 @@
         "pymobiledevice3 developer core-device hid tap X Y --udid <udid> --native --hold 0.2 (X and Y are 0 to 1 ratios)",
         "Capture afterwards to confirm the press; --native shares the tunnel of remoted, so devicectl may drop for a moment"
       ],
-      "keyword_count": 4,
+      "keyword_count": 5,
       "path": "ios/ios-physical-hid-tap-not-pressed.json"
     },
     "ios-status-bar-custom-time": {
