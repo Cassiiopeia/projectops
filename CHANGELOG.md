@@ -1,7 +1,26 @@
 # Changelog
 
-**Current version:** 4.183.0  
-**Last updated:** 2026-12-23T23:34:36Z  
+**Current version:** 4.184.0  
+**Last updated:** 2026-12-24T01:24:05Z  
+
+---
+
+## [4.184.0] - 2026-12-24
+
+**PR:** #1968  
+
+**New features**
+- UI mockups now get an address that opens from outside this computer; the access key is required and it closes once you decide or stop
+- The tunnel tool is downloaded only after you say yes, and a no is remembered
+- Mockup pages gain one top bar for options, languages and on/off conditions, with the recommended option named
+
+**Bug fixes**
+- Orchestra no longer lets work stand still unnoticed when a worker or lock holder session has closed
+- Store "What's New" text no longer names the other platform, and Spanish listings get Spanish text
+- A refused tunnel request no longer leaves a tunnel process running
+
+**Documentation**
+- The README shows the install command for each tool and the right skill count in every language
 
 ---
 

@@ -32,6 +32,12 @@ def unhandled(run: Path) -> list:
     return [entry for entry in journal.entries(path_of(run)) if not entry.get("handled_at")]
 
 
+def handle_reports(run: Path, task_ids: set) -> list:
+    """Reports of tasks the lead has accepted or closed are done with; a question or any other kind stays"""
+    done = [entry["id"] for entry in unhandled(run) if entry.get("kind") == "report" and entry.get("task") in task_ids]
+    return acknowledge(run, done) if done else []
+
+
 def acknowledge(run: Path, entry_ids: list) -> list:
     """The ids that were marked handled now; unknown and already handled ids are left out"""
     def mark(current: list) -> list:
