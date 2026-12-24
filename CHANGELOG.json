@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T14:31:26Z",
-    "currentVersion": "4.199.8",
+    "lastUpdated": "2026-12-24T15:53:20Z",
+    "currentVersion": "4.199.9",
     "projectType": "basic",
-    "totalReleases": 596,
+    "totalReleases": 597,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.199.9",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2135,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Ticked \"Done when\" comments now count as results\n  * Missing lines say first what each one lacks\n  * No more wake-ups for workers waiting for a limit reset",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Ticked \"Done when\" comments now count as results",
+            "Missing lines say first what each one lacks",
+            "No more wake-ups for workers waiting for a limit reset"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.199.8",
       "project_type": "basic",

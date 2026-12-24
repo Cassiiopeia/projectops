@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 4.199.8  
-**Last updated:** 2026-12-24T14:31:26Z  
+**Current version:** 4.199.9  
+**Last updated:** 2026-12-24T15:53:20Z  
+
+---
+
+## [4.199.9] - 2026-12-24
+
+**PR:** #2135  
+
+**Bug fixes**
+- Ticked "Done when" comments now count as results
+- Missing lines say first what each one lacks
+- No more wake-ups for workers waiting for a limit reset
 
 ---
 
