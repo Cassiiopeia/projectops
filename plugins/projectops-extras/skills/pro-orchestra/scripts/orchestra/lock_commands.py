@@ -51,6 +51,7 @@ def _wait(context: RunContext, args) -> dict:
     # A place kept from an earlier wait counts from when it was first queued
     queued = [since for lock, since in computer_locks.waiting_of(context.run_id, agent_id) if lock == name] if agent_id else []
     waiting_since = min(queued, default=time.time())
+    args.wait_started = time.time()
     try:
         answer = _look_until_taken(context, args)
     except KeyboardInterrupt:
@@ -342,8 +343,9 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
             # A device that a pro-launch lease of another session holds is not taken (the same device, the same answer)
             leased = device_lock_bridge.blocking_launch_lease(_launch_ledger_path(), name, own_ids, proc.pid_alive)
             if leased:
-                if is_waiting:
-                    computer_locks.queue_up(name, holder)
+                left = computer_locks.queue_up(name, holder, getattr(args, "wait_started", None)) if is_waiting else None
+                if left:
+                    return refusal_answer(context, left)
                 return refusal_answer(context, Refusal("device_leased", leased))
             # The caller already drives the device by its own lease: whoever queues for it cannot use it yet anyway
             is_leased_by_caller = device_lock_bridge.blocking_launch_lease(_launch_ledger_path(), name, (), proc.pid_alive)
@@ -351,7 +353,8 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
                                if grant is not None), None)
             granted = computer_locks.take(name, holder, minutes, args.holder_observed, dead_grant,
                                           (lambda *_waiter: True) if is_leased_by_caller else _is_stopped, is_waiting,
-                                          args.lock_command != "run", _queue_rank, _expected_minutes(args, name), slots)
+                                          args.lock_command != "run", _queue_rank, _expected_minutes(args, name), slots,
+                                          getattr(args, "wait_started", None))
     except device_lock_bridge.BridgeLockBusy as error:
         return refusal_answer(context, Refusal("device_check_busy", {"name": name, "reason": str(error)[:200]}))
     if isinstance(granted, Refusal):
@@ -417,6 +420,39 @@ def cmd_release(args) -> dict:
         return answer
 
     return in_run(args, execute)
+
+
+def cmd_leave(args) -> dict:
+    """The waiting agent, or the lead of its run, takes it out of the line; the holder of the lock is not touched"""
+    def execute(context: RunContext) -> dict:
+        own_id = caller_identity.known_agent_id(context.run)
+        agent_id = args.agent_id or own_id
+        if not agent_id:
+            return refusal_answer(context, Refusal("lock_needs_agent", {}))
+        name = device_lock_bridge.normalise_lock_name(args.name)
+        caller_ids = {own_id, *caller_identity.environment_ids()} - {None, ""}
+        if agent_id not in caller_ids and not seat.is_holder(context.run, caller_ids):
+            return refusal_answer(context, Refusal("lock_leave_denied", {"name": name, "agent_id": agent_id}))
+        left = computer_locks.leave(name, context.run_id, agent_id, _is_stopped, _queue_rank)
+        answer = {"ok": True, "code": "ok", "run_id": context.run_id, "name": name, "agent_id": agent_id, "next": None,
+                  "was_queued": left["was_queued"],
+                  "summary": context.texts.text("lock.left" if left["was_queued"] else "lock.not_queued",
+                                                name=name, agent_id=agent_id)}
+        waiter = left["next_waiter"]
+        if waiter:
+            answer["next_agent"] = waiter["agent_id"]
+            answer["is_next_told"] = _tell_first_in_line(name, waiter, agent_id)
+        return answer
+
+    return in_run(args, execute)
+
+
+def _tell_first_in_line(name: str, waiter: dict, leaver: str) -> bool:
+    """False when no message can reach that session; its running `lock wait` still gets the lock in turn"""
+    agent = roster.agent_by_id(store.run_dir(waiter["project"], waiter["run_id"]), waiter["agent_id"])
+    return agent is not None and watcher._send(
+        agent, f"lock {name}: {leaver} left the queue and you are first in line. Keep `orchestra_cli.py lock wait {name}` "
+               f"running; it returns when the lock is yours.")
 
 
 def _give_back_device_lease(context: RunContext, name: str, agent_id: Optional[str], record: Optional[dict]) -> dict:
@@ -568,7 +604,10 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     give_turn = lock_commands.add_parser("yield", parents=[common, run_option],
                                          help="between two runs: the next in line goes, you keep a place")
     give_turn.set_defaults(handler=cmd_yield)
-    for command in (take, wait, release, give_turn):
+    leave = lock_commands.add_parser("leave", parents=[common, run_option],
+                                     help="stop waiting: the waiting agent, or the lead of its run")
+    leave.set_defaults(handler=cmd_leave)
+    for command in (take, wait, release, give_turn, leave):
         command.add_argument("name", help="what is locked (lowercased), e.g. device:<serial>, browser, release:<repo>")
         command.add_argument("--agent-id", help=f"your agent id (default: {caller_identity.agent_id_env_text()})")
     listing = lock_commands.add_parser("list", parents=[common], help="every lock held on this computer")
