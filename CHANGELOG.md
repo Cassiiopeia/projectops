@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.185.0  
-**Last updated:** 2026-12-24T01:49:14Z  
+**Current version:** 4.185.1  
+**Last updated:** 2026-12-24T02:14:13Z  
+
+---
+
+## [4.185.1] - 2026-12-24
+
+**PR:** #1981  
+
+**Bug fixes**
+- Status time report counts overlapping waits once
+- Old questions no longer inflate the wait for the lead
 
 ---
 

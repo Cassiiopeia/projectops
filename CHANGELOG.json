@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T01:49:14Z",
-    "currentVersion": "4.185.0",
+    "lastUpdated": "2026-12-24T02:14:13Z",
+    "currentVersion": "4.185.1",
     "projectType": "basic",
-    "totalReleases": 565,
+    "totalReleases": 566,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.185.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 1981,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Status time report counts overlapping waits once\n  * Old questions no longer inflate the wait for the lead",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Status time report counts overlapping waits once",
+            "Old questions no longer inflate the wait for the lead"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.185.0",
       "project_type": "basic",
