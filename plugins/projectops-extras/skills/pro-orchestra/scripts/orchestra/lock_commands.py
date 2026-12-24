@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from . import app_state, caller_identity, computer_locks, device_lock_bridge, ledger, leases, lock_holders, proc, roster, runtimes, seat, stops, store, strings, watcher
+from . import app_state, priority, caller_identity, computer_locks, device_lock_bridge, ledger, leases, lock_holders, proc, roster, runtimes, seat, stops, store, strings, watcher
 from .projectops_paths import work_dir
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes
 from .refusal import Refusal
@@ -188,6 +188,20 @@ def _is_stopped(project: str, run_id: str, agent_id: str) -> bool:
     return lock_holders.is_limit_stopped(store.run_dir(project, run_id), agent_id)
 
 
+def _queue_rank(entry: dict) -> int:
+    return priority.agent_rank(entry["project"], entry["run_id"], entry["agent_id"])
+
+
+def _tell_overrun(name: str, record: dict) -> None:
+    """A holder over the minutes it stated: the lead of its run is told once"""
+    expected = record.get("expected_minutes")
+    held = (time.time() - record.get("held_from", time.time())) / 60
+    if expected and held > expected and computer_locks.claim_notice(name, record["grant"], "overrun"):
+        watcher._say_once(store.run_dir(record["project"], record["run_id"]), f"lock_overrun:{name}:{record['grant']}",
+                          f"lock {name}: {record['agent_id']} said {expected:g} min and holds it for {int(held)} min while "
+                          f"others wait. To pass it on now: orchestra_cli.py lock take-over {name} --agent-id <who>")
+
+
 def _dead_grant(context: RunContext, name: str, agent_id: str) -> Optional[int]:
     """The grant of a holder that can never give the lock back; a holder that cannot be judged is told to the lead once"""
     record = computer_locks.record_of(name)
@@ -235,6 +249,7 @@ def _look_at_holder(name: str, taker_id: str) -> None:
     # A closed holder is never written to: a message would bring its session back
     if held is None or held["agent_id"] == taker_id or held.get("is_holder_ended") or held.get("closed_since"):
         return
+    _tell_overrun(name, held)
     record = computer_locks.claim_idle_look(name)
     if record is None:
         return
@@ -303,7 +318,7 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
             is_leased_by_caller = device_lock_bridge.blocking_launch_lease(_launch_ledger_path(), name, (), proc.pid_alive)
             granted = computer_locks.take(name, holder, minutes, args.holder_observed, _dead_grant(context, name, agent_id),
                                           (lambda *_waiter: True) if is_leased_by_caller else _is_stopped, is_waiting,
-                                          args.lock_command != "run")
+                                          args.lock_command != "run", _queue_rank, getattr(args, "expected_minutes", None))
     except device_lock_bridge.BridgeLockBusy as error:
         return refusal_answer(context, Refusal("device_check_busy", {"name": name, "reason": str(error)[:200]}))
     if isinstance(granted, Refusal):
@@ -421,8 +436,35 @@ def cmd_list(args) -> dict:
                          for key in (lease["device"], lease["instance"]))]
     lines += [texts.text("lock.leased_row", device=lease["instance"], session=lease["session"], used=lease["last_used"])
               for lease in leased]
-    return {"ok": True, "code": "ok", "locks": rows, "queues": computer_locks.queues(), "leased_without_lock": leased,
+    return {"ok": True, "code": "ok", "locks": rows, "queues": computer_locks.queues(_queue_rank), "leased_without_lock": leased,
             "summary": "\n".join(lines) or texts.text("lock.none"), "next": None}
+
+
+def cmd_take_over(args) -> dict:
+    """Lead only: the named agent has the lock at once; the one that held it is told to stop using it"""
+    def execute(context: RunContext) -> dict:
+        name = device_lock_bridge.normalise_lock_name(args.name)
+        minutes = context.lease_minutes(args.minutes)
+        if not is_valid_lease_minutes(minutes):
+            return refusal_answer(context, bad_lease_refusal(minutes))
+        agent = roster.agent_by_id(context.run, args.agent_id)
+        run_meta = store.read_json(context.run / store.RUN_FILE_NAME, {})
+        holder = computer_locks.Holder(context.run_id, context.project_info.key, run_meta.get("name"), args.agent_id,
+                                       agent.runtime if agent else None)
+        previous = computer_locks.hand_over(name, holder, minutes)
+        if isinstance(previous, Refusal):
+            return refusal_answer(context, previous)
+        lost_by = previous.get("agent_id") if previous.get("agent_id") != args.agent_id else None
+        if lost_by and not previous.get("closed_since"):
+            _tell_holder(previous, f"lock {name}: the lead passed it to {args.agent_id}. Stop using it now; "
+                                   f"queue again if you still need it: orchestra_cli.py lock wait {name}")
+        _tell_holder({"project": context.project_info.key, "run_id": context.run_id, "agent_id": args.agent_id},
+                     f"lock {name} is yours now (the lead passed it to you)")
+        return {"ok": True, "code": "ok", "run_id": context.run_id, "name": name, "from_agent": lost_by,
+                "summary": f"{name} is now held by {args.agent_id}" + (f"; {lost_by} was told to stop" if lost_by else ""),
+                "next": None}
+
+    return in_run(args, execute)
 
 
 def register(commands_parser, common: argparse.ArgumentParser) -> None:
@@ -435,16 +477,24 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     take.add_argument("--holder-observed", choices=computer_locks.HOLDER_STATES,
                       help="for a stale lock only: what the holder's status call showed")
     take.set_defaults(handler=cmd_take)
+    take_over = lock_commands.add_parser("take-over", parents=[common, run_option],
+                                         help="lead only: pass a held lock to an agent at once")
+    take_over.add_argument("name")
+    take_over.add_argument("--agent-id", required=True, help="who gets it")
+    take_over.add_argument("--minutes", type=float, help="how long (default: the lease_minutes setting)")
+    take_over.set_defaults(handler=cmd_take_over, lead_only=seat.always)
     wait = lock_commands.add_parser("wait", parents=[common, run_option],
                                     help="queue for it and return once it is yours (run as a background command)")
     wait.add_argument("--minutes", type=float, help="how long to hold it once granted (default: the lease_minutes setting)")
     wait.add_argument("--timeout-min", type=float, default=WAIT_DEFAULT_MINUTES, help="give up after this long")
+    wait.add_argument("--expected-minutes", type=float, help="how long you need it; the lead is told when you run over")
     wait.set_defaults(handler=cmd_wait, holder_observed=None)
     run_under = lock_commands.add_parser("run", parents=[common, run_option],
                                          help="NAME -- COMMAND: wait, run it, renew meanwhile, release; exits with its status")
     run_under.add_argument("name")
     run_under.add_argument("--agent-id", help="who holds it (default: this session's agent)")
     run_under.add_argument("--minutes", type=float, help="lease length, renewed while the command runs")
+    run_under.add_argument("--expected-minutes", type=float, help="how long you need it; the lead is told when you run over")
     run_under.add_argument("--timeout-min", type=float, default=WAIT_DEFAULT_MINUTES, help="give up waiting after this long")
     run_under.set_defaults(handler=cmd_run, holder_observed=None)
     release = lock_commands.add_parser("release", parents=[common, run_option], help="give it back")

@@ -158,6 +158,7 @@ def _open_task_row(run, task: dict) -> dict:
     waiting = app_state.waiting_for(run, task["agent_id"]) if is_held else None
     return {"id": task.get("id"), "status": task.get("status"), "agent_id": task.get("agent_id"),
             **({"waiting": waiting} if waiting else {}),
+            **({"priority": task["priority"]} if task.get("priority") not in (None, "normal") else {}),
             "last_activity": task.get("last_seen") or metrics.get("ended") or metrics.get("started")}
 
 
