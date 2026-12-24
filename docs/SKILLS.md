@@ -136,7 +136,7 @@ Windows PowerShell:
 ```powershell
 git clone https://github.com/Cassiiopeia/projectops.git "$env:USERPROFILE\.codex\projectops"
 New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.agents\skills"
-cmd /c mklink /J "%USERPROFILE%\.agents\skills\projectops" "%USERPROFILE%\.codex\projectops\skills"
+New-Item -ItemType Junction -Path "$env:USERPROFILE\.agents\skills\projectops" -Target "$env:USERPROFILE\.codex\projectops\skills"
 ```
 
 Codex에서는 slash command UI가 아니라 `AGENTS.md`와 설치된 `skills/`를 통해 관련 `SKILL.md`를 읽는 방식으로 사용합니다.

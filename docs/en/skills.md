@@ -136,7 +136,7 @@ Windows PowerShell:
 ```powershell
 git clone https://github.com/Cassiiopeia/projectops.git "$env:USERPROFILE\.codex\projectops"
 New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.agents\skills"
-cmd /c mklink /J "%USERPROFILE%\.agents\skills\projectops" "%USERPROFILE%\.codex\projectops\skills"
+New-Item -ItemType Junction -Path "$env:USERPROFILE\.agents\skills\projectops" -Target "$env:USERPROFILE\.codex\projectops\skills"
 ```
 
 In Codex there is no slash command UI. You use Skills by having it read the relevant `SKILL.md` through `AGENTS.md` and the installed `skills/`.
