@@ -102,6 +102,8 @@ DEFAULTS = {
         },
         # A new worker waits while others run and this machine is this loaded or this full; 0 = off
         "max_load_per_core": 2.0,
+        # How many workers may hold the heavy lock (builds, tests, video analysis) at once
+        "heavy_slots": 1,
         "min_free_disk_gb": 5,
         "min_free_disk_gb_to_wake": 10,
     },

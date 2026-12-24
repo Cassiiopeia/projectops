@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from . import store
-from .device_lock_bridge import normalise_lock_name
+from .device_lock_bridge import normalise_lock_name as _lowercased
 from . import proc
 from .leases import has_passed, lease_end_text, now_text
 from .projectops_paths import work_dir
@@ -26,6 +26,9 @@ WAITER_FRESH_SECONDS = 60
 ENDED_LOOK_SECONDS = 30
 # A closed but resumable holder keeps its lock until it was seen closed again this long after (rides out an app restart)
 CLOSED_CONFIRM_SECONDS = 60
+# The one lock with several slots (heavy work: builds, tests, video analysis); `heavy` is the short name for it
+HEAVY_NAME = "heavy-build"
+HEAVY_ALIAS = "heavy"
 # A holder is looked at once per this many seconds; seconds with no build before it counts as not working
 IDLE_LOOK_SECONDS = 60
 IDLE_HOLDER_SECONDS = 600
@@ -42,15 +45,22 @@ class Holder:
     session_ids: tuple = ()
 
 
+def normalise_lock_name(name: str) -> str:
+    """Lowercase, and the short name of the heavy lock written out"""
+    lowered = _lowercased(name)
+    return HEAVY_NAME if lowered == HEAVY_ALIAS else lowered
+
+
 def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[str] = None,
          dead_grant: Optional[int] = None, is_stopped=None, is_waiting: bool = False, is_kept: bool = False,
-         rank=None, expected_minutes: Optional[float] = None):
+         rank=None, expected_minutes: Optional[float] = None, slots: int = 1):
     """Free, or already this agent's (renewed, same grant) > the record. Else lock_held, or lock_stale until the holder is checked
     dead_grant: the grant whose holder was checked and can never give it back (passes on, lease ended or not)
     is_waiting: a lock wait; it queues, and a free lock goes to the first waiter still looking (is_stopped skips waiters)
     rank: queue entry > number, the lowest is served first (task priority); equal ones keep their order of arrival
     expected_minutes: how long the holder says it needs; over it, the lead is told once
     is_kept: an explicit take or wait; such a lock stays after a `lock run` under it ends
+    slots: how many may hold it at once (name, name/2, ...); they share one queue
     A refused caller is recorded as waiting. Names are lowercased first (galaxy-R39M207PJ0T = galaxy-r39m207pj0t)
     """
     name = normalise_lock_name(name)
@@ -58,7 +68,8 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
         return Refusal("bad_lock_name", {"name": name[:64]})
     with store.locked(_path()):
         data = _read()
-        record = data["locks"].get(name)
+        key = _slot_for(data["locks"], name, holder, slots, dead_grant)
+        record = data["locks"].get(key)
         is_own = record is not None and (record["run_id"], record["agent_id"]) == (holder.run_id, holder.agent_id)
         is_stale = record is not None and has_passed(record["lease_until"])
         is_dead = record is not None and record["grant"] == dead_grant
@@ -81,7 +92,7 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
         if not is_own:
             data["last_grant"] += 1
             if record is not None and record.get("is_holder_resumable"):
-                data.setdefault("lost", []).append({"run_id": record["run_id"], "agent_id": record["agent_id"], "name": name})
+                data.setdefault("lost", []).append({"run_id": record["run_id"], "agent_id": record["agent_id"], "name": key})
         granted = {"run_id": holder.run_id, "project": holder.project, "run_name": holder.run_name,
                    "agent_id": holder.agent_id, "runtime": holder.runtime, "session_ids": list(holder.session_ids),
                    "since": record["since"] if is_own else now_text(), "lease_until": lease_end_text(minutes),
@@ -94,9 +105,47 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
                    # Process of the `lock run` using it now: one command at a time, even for the same agent
                    "runner": record.get("runner") if is_own else None}
         # A take or renewal by the holder is work: the new record carries no idle clock
-        data["locks"][name] = granted
+        data["locks"][key] = granted
         store.write_json(_path(), data)
     return granted
+
+
+def _slot_of_grant(name: str, grant: int) -> str:
+    name = normalise_lock_name(name)
+    with store.locked(_path()):
+        data = _read()
+    return next((key for key, record in data["locks"].items() if _is_slot_of(key, name) and record["grant"] == grant), name)
+
+
+def family(name: str) -> list:
+    """The names held now that belong to this lock: itself, and for the heavy lock its slots"""
+    name = normalise_lock_name(name)
+    with store.locked(_path()):
+        data = _read()
+    return [key for key in sorted(data["locks"]) if _is_slot_of(key, name)]
+
+
+def held_slot(name: str, run_id: str, agent_id: str) -> str:
+    """The slot of this lock the agent holds; the name itself when it holds none"""
+    name = normalise_lock_name(name)
+    with store.locked(_path()):
+        data = _read()
+    return next((key for key, record in sorted(data["locks"].items())
+                 if _is_slot_of(key, name) and (record["run_id"], record["agent_id"]) == (run_id, agent_id)), name)
+
+
+def _is_slot_of(key: str, name: str) -> bool:
+    return key == name or (name == HEAVY_NAME and key.startswith(f"{name}/"))
+
+
+def _slot_for(locks: dict, name: str, holder: Holder, slots: int, dead_grant: Optional[int]) -> str:
+    """The caller's own slot, else a free one, else one whose holder can never give it back; all full: the first"""
+    keys = [name, *[f"{name}/{number}" for number in range(2, slots + 1)]]
+    own = next((key for key, record in locks.items() if _is_slot_of(key, name)
+                and (record["run_id"], record["agent_id"]) == (holder.run_id, holder.agent_id)), None)
+    free = next((key for key in keys if key not in locks), None)
+    dead = next((key for key in keys if key in locks and locks[key]["grant"] == dead_grant), None)
+    return own or free or dead or name
 
 
 def queue_up(name: str, holder: Holder) -> None:
@@ -176,7 +225,7 @@ def waiting_rows(rank=None) -> dict:
 
 def release(name: str, run_id: str, agent_id: str, is_lead: bool):
     """The holder, or the lead of the holder's run > the freed record; anything else is refused. A free lock is not an error"""
-    name = normalise_lock_name(name)
+    name = held_slot(name, run_id, agent_id)
     with store.locked(_path()):
         data = _read()
         record = data["locks"].get(name)
@@ -278,7 +327,7 @@ def waiting_of(run_id: str, agent_id: str) -> list:
 
 def claim_runner(name: str, grant: int, pid: int) -> bool:
     """This process runs its command under the grant; False while another living one does"""
-    name = normalise_lock_name(name)
+    name = _slot_of_grant(name, grant)
     with store.locked(_path()):
         data = _read()
         record = data["locks"].get(name)
@@ -294,7 +343,7 @@ def claim_runner(name: str, grant: int, pid: int) -> bool:
 
 def end_run(name: str, run_id: str, agent_id: str, pid: int) -> bool:
     """The command ended: the lock it was run under is freed unless taken explicitly; True when it stays held"""
-    name = normalise_lock_name(name)
+    name = held_slot(name, run_id, agent_id)
     with store.locked(_path()):
         data = _read()
         record = data["locks"].get(name)
