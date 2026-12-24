@@ -45,7 +45,16 @@
   .status-bar.picked{color:var(--ink);font-weight:600}
   #stopped{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);color:#fff;font-size:16px;text-align:center;padding:24px}
   #stopped.on{display:flex}
-  @media (max-width:720px){body{flex-direction:column}aside{width:auto;max-height:130px;border-right:0;border-bottom:1px solid var(--line)}}
+  @media (max-width:720px){
+    body{flex-direction:column}
+    aside{width:auto;flex:none;border-right:0;border-bottom:1px solid var(--line);padding:6px 8px}
+    aside h1,aside p,.screen-link small{display:none}
+    aside:not(:has(.screen-link ~ .screen-link)){display:none}
+    #screen-list{display:flex;gap:4px;overflow-x:auto}
+    .screen-link{width:auto;white-space:nowrap;margin:0}
+    .toolbar{gap:6px;padding:8px}
+    .segment button,.action{padding:5px 9px;font-size:12px}
+  }
 </style>
 </head>
 <body>
