@@ -480,10 +480,19 @@ jobs:
           python3 .github/scripts/changelog_manager.py generate-md
 
       - name: Commit and push changes
+        id: finalize
         env:
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           HEAD_BRANCH="$PR_HEAD_REF"
+          # A closed release PR means "do not release": stop before anything is pushed
+          PR_STATE=$(gh pr view ${{ github.event.pull_request.number }} --json state -q .state)
+          if [ "$PR_STATE" = "CLOSED" ]; then
+            echo "::error::The release PR was closed, nothing was committed."
+            exit 1
+          fi
+
           # bump also edits version.yml + project version files (differ per type), so stage everything.
           # ⚠️ Every temp file made in the working tree rides along here — keep work files in $RUNNER_TEMP (#564).
           git add -A
@@ -534,6 +543,8 @@ jobs:
               echo "❌ Push failed after $MAX_RETRIES attempts"
               exit 1
             fi
+            # The merge step takes this commit back when the PR is closed in between
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Check out repository
@@ -550,6 +561,7 @@ jobs:
       - name: Merge PR branch into base
         env:
           GH_TOKEN: ${{ secrets._GITHUB_PAT_TOKEN || secrets.GITHUB_TOKEN }}
+          FINALIZE_SHA: ${{ steps.finalize.outputs.sha }}
         run: |
           PR_HEAD=$(gh pr view ${{ github.event.pull_request.number }} --json headRefName -q .headRefName)
           PR_BASE=$(gh pr view ${{ github.event.pull_request.number }} --json baseRefName -q .baseRefName)
@@ -597,6 +609,19 @@ jobs:
           while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
             RETRY_COUNT=$((RETRY_COUNT + 1))
             echo "🔄 Push attempt $RETRY_COUNT/$MAX_RETRIES..."
+
+            # Closed while this run was working: leave base and tag untouched and give the version number back
+            PR_STATE=$(gh pr view ${{ github.event.pull_request.number }} --json state -q .state)
+            if [ "$PR_STATE" = "CLOSED" ]; then
+              if [ -n "$FINALIZE_SHA" ]; then
+                git fetch origin $PR_HEAD
+                git checkout -B held-release origin/$PR_HEAD
+                git revert --no-edit "$FINALIZE_SHA"
+                git push origin HEAD:$PR_HEAD
+              fi
+              echo "::error::The release PR was closed, $PR_BASE and the tags are unchanged."
+              exit 1
+            fi
 
             if git push origin $PR_BASE; then
               PUSH_SUCCESS=true
