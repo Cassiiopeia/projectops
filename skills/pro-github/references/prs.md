@@ -50,7 +50,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py list-prs {owner} {repo} 
 # Include closed PRs: --state closed or --state all
 ```
 
-Output JSON: `{"count":N,"prs":[{number,title,url,state,head,base,merged_at}]}`. Whether a closed PR was merged shows in `merged_at` (null if not merged).
+Output JSON: `{"count":N,"is_cut":bool,"prs":[{number,title,url,state,head,base,merged_at}]}`. Newest first, 50 by default; `is_cut: true` means more exist (`--limit 0` for all). Whether a closed PR was merged shows in `merged_at` (null if not merged).
 
 ## PR details / comments / state / merge
 

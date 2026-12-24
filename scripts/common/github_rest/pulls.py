@@ -10,15 +10,25 @@ from common.github_rest.transport import _API_BASE, GitHubAPIError
 
 
 def list_pulls(
-    owner: str, repo: str, pat: str, state: str = "open",
+    owner: str, repo: str, pat: str, state: str = "open", limit: int = 50,
 ) -> list[dict]:
-    """List PRs."""
-    items = client._request(
-        "GET",
-        f"{_API_BASE}/repos/{owner}/{repo}/pulls?state={state}&per_page=50",
-        None,
-        pat,
-    )
+    """List PRs, newest first. limit: maximum number, 0 means all (follows pagination)."""
+    per_page = 100 if limit == 0 or limit > 50 else limit
+    items: list = []
+    page = 1
+    while True:
+        batch = client._request(
+            "GET",
+            f"{_API_BASE}/repos/{owner}/{repo}/pulls?state={state}&per_page={per_page}&page={page}",
+            None,
+            pat,
+        )
+        items += batch
+        if len(batch) < per_page or (limit and len(items) >= limit):
+            break
+        page += 1
+    if limit:
+        items = items[:limit]
     # head · base · merged_at: which branches the PR is between, and whether a closed PR was merged
     return [
         {"number": i["number"], "title": i["title"], "url": i["html_url"], "state": i["state"],
