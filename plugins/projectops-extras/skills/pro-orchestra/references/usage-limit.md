@@ -47,3 +47,7 @@ back. A session that opens in such a project is told in one line.
 `setup` asks what should happen at a limit; unanswered it stays `wait`. A successor on an account listed in
 `lead.transcript_for` (your own config only) is also given the old transcript to read for missing notes, which it marks
 "not confirmed". This sends the conversation to that account's vendor.
+
+What the watcher finds wrong (a limit, a lost owner, low disk, a wake held back, a wait that ran out) is also recorded for
+the computer: `anomaly list`; `anomaly note <symptom> --checked "<what it looks like now>" [--issue <url>]`. From the
+second time on the message asks for an issue until one is noted.

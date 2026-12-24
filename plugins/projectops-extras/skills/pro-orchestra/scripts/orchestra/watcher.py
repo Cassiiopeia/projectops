@@ -538,6 +538,7 @@ def _say_once(run: Path, key: str, text: str, is_lead_stopped: bool = False) -> 
     if key in store.read_json(state_path(run), {}).get("said", []):
         return []
     _change_state(state_path(run), lambda state: state.setdefault("said", []).append(key))
+    text = anomalies.seen(run, key, text)
     if not inbox.text_refusal(text):
         inbox.add(run, "watcher", "report", None, text)
     holder = seat.holder_entry(run)
