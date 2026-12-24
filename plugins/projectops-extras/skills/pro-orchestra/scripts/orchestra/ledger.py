@@ -30,9 +30,9 @@ ACTION_STOP_AND_ASK = "stop_and_ask"
 
 # resume record keys (a worker continues from these instead of restarting)
 RESUME_KEYS = ("transcript", "worktree", "diff_ref", "checkpoint")
-# Optional task keys that say where and on what a worker runs: machine (absent: this computer), commit (a worker on a fresh clone
-# of it), branch (it may push there), checks ({name, command}), order (text beyond the title)
-WORK_KEYS = ("machine", "commit", "branch", "checks", "order", "issue", "more_issues", "minutes", "step", "command")
+# Optional task keys that say where and on what a worker runs: machine (absent: this computer), repo (the worker's repository when
+# it is not the run's), commit (a worker on a fresh clone of it), branch (it may push there), checks ({name, command}), order (text beyond the title)
+WORK_KEYS = ("machine", "repo", "commit", "branch", "checks", "order", "issue", "more_issues", "minutes", "step", "command")
 # Keys of one attempt, gone when a worker takes the task: bad replies so far, when its machine stopped answering
 ATTEMPT_KEYS = ("bad_replies", "unreachable_since")
 # claim returns this extra key (not stored) when the checkpoint folder could not be created; the claim itself still stands

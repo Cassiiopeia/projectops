@@ -58,6 +58,7 @@ REMOTE_STOP_TEXT = ("Stop the current task now. Delete the temporary folder you 
 
 class PaseoRuntime:
     name = "paseo"
+    capabilities_file = "paseo_capabilities.json"
     is_separate_session = True
     # Ending a session (stop + archive) also ends its sub-agents and background commands
     ends_children_with_session = True
@@ -71,6 +72,17 @@ class PaseoRuntime:
     # models: short name > the id to use instead (empty: pass the short name); mode: session mode id (None: Paseo's default)
     default_settings = {"models": {}, "mode": None}
     setting_answers = {"mode": checked_identifier}
+
+    def installed_commands(self, groups: set) -> Optional[tuple]:
+        """(version, command names) from paseo --help and the --help of each command group; None without the CLI"""
+        cli = paseo_hosts.cli_path()
+        version = _cli_text([cli, "--version"]) if cli else None
+        if not version:
+            return None
+        found = set(_help_commands(_cli_text([cli, "--help"])))
+        for group in sorted(groups & found):
+            found |= {f"{group} {name}" for name in _help_commands(_cli_text([cli, group, "--help"]))}
+        return version.strip(), found
 
     def detect(self) -> bool:
         return Path.home().joinpath(*PASEO_CONFIG_PARTS).is_file()
@@ -340,6 +352,23 @@ def _listed_agents() -> Optional[list]:
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
     return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else None
+
+
+def _cli_text(command: list) -> str:
+    """What a paseo command prints, "" when it fails"""
+    try:
+        completed = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace",
+                                   timeout=START_TIMEOUT_SECONDS, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return completed.stdout if completed.returncode == 0 else ""
+
+
+def _help_commands(help_text: str) -> list:
+    """Names under "Commands:" of a --help text; "help" itself is left out"""
+    _before, _found, listed = help_text.partition("\nCommands:\n")
+    rows = (line for line in listed.splitlines() if line.startswith("  ") and not line.startswith("   "))
+    return [name for name in (line.split()[0].split("|")[0] for line in rows) if name != "help"]
 
 
 def _cli_answer(command: list):

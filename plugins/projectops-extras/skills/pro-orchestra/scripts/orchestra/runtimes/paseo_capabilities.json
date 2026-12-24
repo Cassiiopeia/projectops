@@ -1,6 +1,6 @@
 {
  "runtime": "paseo",
- "checked_with": "0.20.3",
+ "checked_with": "0.22.0",
  "classes": {
   "built_in": "orchestra makes the call and records the result",
   "handed_on": "the brief tells the worker when to use it",
@@ -1289,14 +1289,6 @@
   },
   {
    "surface": "cli",
-   "name": "plugin add",
-   "class": "left_out",
-   "orchestra": null,
-   "wired": false,
-   "note": "installs unsandboxed code: the user's own decision"
-  },
-  {
-   "surface": "cli",
    "name": "plugin update",
    "class": "left_out",
    "orchestra": null,
@@ -1414,6 +1406,54 @@
    "orchestra": null,
    "wired": false,
    "note": "the user's project and session setup"
+  },
+  {
+   "surface": "tool",
+   "name": "subscribe_agent",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "lifecycle notices for the caller; the run's watcher tells the lead on its own"
+  },
+  {
+   "surface": "tool",
+   "name": "unsubscribe_agent",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "ends those notices"
+  },
+  {
+   "surface": "tool",
+   "name": "list_agent_subscriptions",
+   "class": "handed_on",
+   "orchestra": null,
+   "wired": false,
+   "note": "which agents the caller follows"
+  },
+  {
+   "surface": "cli",
+   "name": "plugin require",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "plugin setup is the user's own decision"
+  },
+  {
+   "surface": "cli",
+   "name": "plugin unrequire",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "plugin setup is the user's own decision"
+  },
+  {
+   "surface": "cli",
+   "name": "provider diagnostic",
+   "class": "left_out",
+   "orchestra": null,
+   "wired": false,
+   "note": "the user's own setup check"
   }
  ]
 }

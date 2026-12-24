@@ -4,6 +4,7 @@ Each runs against the current run (or --run) and returns the JSON payload; the l
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 from typing import Union
 
 from . import (inbox, app_state, priority, computer_locks, statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
@@ -113,7 +114,8 @@ def _flow_answer(context: RunContext, first: ledger.Task, flow: dict) -> dict:
 
 def _with_uncommitted_warning(context: RunContext, args, answer: dict, commit: str) -> dict:
     """Without --commit the lead may expect its current edits to be tested: say so when there are any"""
-    if not args.commit and git_source.has_uncommitted_changes(group_commands.repo_folder(context)):
+    folder = Path(args.repo).expanduser() if args.repo else group_commands.repo_folder(context)
+    if not args.commit and git_source.has_uncommitted_changes(folder):
         answer["warnings"] = [*answer.get("warnings", []), context.texts.text("ledger.uncommitted", commit=commit[:COMMIT_SHOWN_CHARACTERS])]
     return answer
 
