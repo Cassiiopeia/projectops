@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.201.9  
-**Last updated:** 2026-12-24T21:38:41Z  
+**Current version:** 4.201.10  
+**Last updated:** 2026-12-24T21:45:45Z  
+
+---
+
+## [4.201.10] - 2026-12-24
+
+**PR:** #2196  
+
+**Bug fixes**
+- Starting Orca workers with a full model name now passes that model on
 
 ---
 

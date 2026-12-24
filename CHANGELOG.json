@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T21:38:41Z",
-    "currentVersion": "4.201.9",
+    "lastUpdated": "2026-12-24T21:45:45Z",
+    "currentVersion": "4.201.10",
     "projectType": "basic",
-    "totalReleases": 612,
+    "totalReleases": 613,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.201.10",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2196,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Starting Orca workers with a full model name now passes that model on",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Starting Orca workers with a full model name now passes that model on"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.201.9",
       "project_type": "basic",
