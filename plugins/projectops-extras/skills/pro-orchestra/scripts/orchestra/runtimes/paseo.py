@@ -177,7 +177,13 @@ class PaseoRuntime:
         rows = _listed_agents()
         if rows is None:
             return None
-        return {row.get("id") for row in rows if row.get("status") == CLOSED_STATUS or row.get("archivedAt")}
+        return {row.get("id") for row in rows if row.get("archivedAt")}
+
+    def closed_refs(self) -> Optional[set]:
+        rows = _listed_agents()
+        if rows is None:
+            return None
+        return {row.get("id") for row in rows if row.get("status") == CLOSED_STATUS and not row.get("archivedAt")}
 
     def session_rows(self) -> Optional[dict]:
         cli = paseo_hosts.cli_path()

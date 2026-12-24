@@ -415,6 +415,7 @@
     "stale_mark": "기한 지남",
     "silent": "{minutes}분째 신호 없음",
     "holder_ended": "담당자가 앱에서 종료됨",
+    "holder_closed": "담당자 세션이 닫힘 (다시 열 수 있음)",
     "none": "이 컴퓨터에 잡힌 lock이 없습니다."
   },
   "stop": {

@@ -43,13 +43,55 @@ def _runtime_and_ref(run: Path, agent_id: str) -> tuple:
 
 
 def ended_ids(run: Path, agent_ids) -> set:
-    """Of these agents, the ones the app reports closed or archived"""
+    """Of these agents, the ones ended for good (archived, exited)"""
     return {agent_id for agent_id, (ended, ref) in _listed(run, agent_ids, "ended_refs").items() if ref in ended}
+
+
+def closed_ids(run: Path, agent_ids) -> set:
+    """Of these agents, the ones whose session is closed but can be resumed"""
+    return {agent_id for agent_id, (closed, ref) in _listed(run, agent_ids, "closed_refs").items() if ref in closed}
 
 
 def working_ids(run: Path, agent_ids) -> set:
     """Of these agents, the ones with a turn or background work running now"""
     return {agent_id for agent_id, (states, ref) in _listed(run, agent_ids, "live_states").items() if states.get(ref)}
+
+
+def closed_owners(run: Path) -> list:
+    """(task, agent id) of held tasks whose worker session is closed and resumable; the tasks stay with their workers"""
+    held = [task for task in ledger.list_tasks(run)
+            if task["status"] in statuses.ACTIVE_STATUSES and task.get("agent_id") and not task.get("machine")]
+    closed = closed_ids(run, {task["agent_id"] for task in held})
+    return [(task, task["agent_id"]) for task in held
+            if task["agent_id"] in closed and not stops.is_stopped(run, task["id"], task["agent_id"])]
+
+
+def closed_words(owners: list) -> str:
+    """One text for every closed session found together (an app restart closes them all)"""
+    listed = ", ".join(f"{task['id']} (agent {agent_id})" for task, agent_id in owners)
+    return (f"{len(owners)} worker session(s) closed, resumable: {listed}. Resume: send a prompt to the same session. "
+            "Another worker only if you decide so: orchestra_cli.py fail <task> --reason <why>, then dispatch <task>")
+
+
+def tell_lost_locks(run: Path) -> None:
+    """A lock passed on while its holder's session was closed: told once the session is back (a message would open it)"""
+    from . import watcher  # it imports this module
+
+    lost = computer_locks.lost_in(run.name)
+    if not lost:
+        return
+    away = closed_ids(run, lost) | ended_ids(run, lost)
+    for agent_id in set(lost) - away:
+        agent = roster.agent_by_id(run, agent_id)
+        if agent is not None:
+            names = computer_locks.pop_lost(run.name, agent_id)
+            if names:
+                watcher._send(agent, lost_words(names))
+
+
+def lost_words(names: list) -> str:
+    return (f"Your lock {', '.join(names)} passed on while your session was closed. Do not go on using it: "
+            f"orchestra_cli.py lock wait <name> first.")
 
 
 def interrupt_ended_owners(run: Path) -> list:

@@ -24,6 +24,8 @@ HOLDER_STATES = ("gone", "idle")
 WAITER_FRESH_SECONDS = 60
 # One of the waiters asks the app whether the holder was closed, at most once per this many seconds
 ENDED_LOOK_SECONDS = 30
+# A closed but resumable holder keeps its lock until it was seen closed again this long after (rides out an app restart)
+CLOSED_CONFIRM_SECONDS = 60
 # A holder is looked at once per this many seconds; seconds with no build before it counts as not working
 IDLE_LOOK_SECONDS = 60
 IDLE_HOLDER_SECONDS = 600
@@ -75,6 +77,8 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
                    if (entry["run_id"], entry["agent_id"]) != (holder.run_id, holder.agent_id)]
         if not is_own:
             data["last_grant"] += 1
+            if record is not None and record.get("is_holder_resumable"):
+                data.setdefault("lost", []).append({"run_id": record["run_id"], "agent_id": record["agent_id"], "name": name})
         granted = {"run_id": holder.run_id, "project": holder.project, "run_name": holder.run_name,
                    "agent_id": holder.agent_id, "runtime": holder.runtime, "session_ids": list(holder.session_ids),
                    "since": record["since"] if is_own else now_text(), "lease_until": lease_end_text(minutes),
@@ -163,15 +167,45 @@ def claim_ended_look(name: str) -> bool:
     return True
 
 
-def mark_holder_ended(name: str, grant: int) -> None:
-    """The app closed the holder: kept on the record, so whoever is first in line takes it at its next look"""
+def note_holder_state(name: str, grant: int, state: Optional[str]) -> None:
+    """What the app says about the holder now: "ended" for good, "closed" (resumable) or None (neither, or no answer)
+    Kept on the record, so whoever is first in line takes it at its next look
+    """
     name = normalise_lock_name(name)
+    now = time.time()
     with store.locked(_path()):
         data = _read()
         record = data["locks"].get(name)
-        if record is not None and record["grant"] == grant:
-            record["is_holder_ended"] = True
+        if record is None or record["grant"] != grant:
+            return
+        if state == "closed":
+            since = record.setdefault("closed_since", now)
+            if now - since >= CLOSED_CONFIRM_SECONDS:
+                record.update(is_holder_ended=True, is_holder_resumable=True)
+        else:
+            for key in ("closed_since", "is_holder_ended", "is_holder_resumable"):
+                record.pop(key, None)
+            if state == "ended":
+                record["is_holder_ended"] = True
+        store.write_json(_path(), data)
+
+
+def lost_in(run_id: str) -> list:
+    """Agents of this run still to be told that a lock of theirs passed on"""
+    with store.locked(_path()):
+        data = _read()
+    return sorted({entry["agent_id"] for entry in data.get("lost", []) if entry["run_id"] == run_id})
+
+
+def pop_lost(run_id: str, agent_id: str) -> list:
+    """The lock names this agent lost, each handed out once"""
+    with store.locked(_path()):
+        data = _read()
+        mine = [entry for entry in data.get("lost", []) if (entry["run_id"], entry["agent_id"]) == (run_id, agent_id)]
+        if mine:
+            data["lost"] = [entry for entry in data["lost"] if entry not in mine]
             store.write_json(_path(), data)
+    return sorted({entry["name"] for entry in mine})
 
 
 def waiting_of(run_id: str, agent_id: str) -> list:

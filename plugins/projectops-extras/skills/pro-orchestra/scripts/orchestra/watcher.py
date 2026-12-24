@@ -219,6 +219,23 @@ def _say_ended_owners(run: Path) -> list:
                           f"worker closed in the app: {app_state.interrupted_words(task_id)}")
         # The per-run worker watcher would tell the same event again
         worker_watch.mark_told(run, [(task_id, f"{statuses.STATUS_INTERRUPTED}:{attempts}", "")])
+    app_state.tell_lost_locks(run)
+    return said + _say_closed_owners(run)
+
+
+def _say_closed_owners(run: Path) -> list:
+    """Closed but resumable sessions: one message for those not told yet; a session seen back is told again next time"""
+    owners = app_state.closed_owners(run)
+    keys = {f"owner_closed:{task['id']}:{task.get('attempts', 0)}": (task, agent_id) for task, agent_id in owners}
+    told = store.read_json(state_path(run), {}).get("said", [])
+    new_keys = [key for key in keys if key not in told]
+    _change_state(state_path(run), lambda state: state.update(
+        said=[key for key in state.get("said", []) if not key.startswith("owner_closed:") or key in keys]))
+    if not new_keys:
+        return []
+    said = _say_once(run, new_keys[0], app_state.closed_words([keys[key] for key in new_keys]))
+    _change_state(state_path(run), lambda state: state.setdefault("said", []).extend(new_keys[1:]))
+    worker_watch.mark_told(run, [(keys[key][0]["id"], f"closed:{keys[key][0].get('attempts', 0)}", "") for key in new_keys])
     return said
 
 

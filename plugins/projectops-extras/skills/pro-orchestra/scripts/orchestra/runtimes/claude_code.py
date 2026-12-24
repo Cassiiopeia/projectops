@@ -125,6 +125,9 @@ class ClaudeCodeRuntime:
     def ended_refs(self) -> Optional[set]:
         return None
 
+    def closed_refs(self) -> Optional[set]:
+        return None
+
     def is_running(self, agent_id: str) -> Optional[bool]:
         return None
 

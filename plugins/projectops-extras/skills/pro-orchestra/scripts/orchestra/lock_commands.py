@@ -194,8 +194,9 @@ def _dead_grant(context: RunContext, name: str, agent_id: str) -> Optional[int]:
     if record is None or (record["run_id"], record["agent_id"]) == (context.run_id, agent_id):
         return None
     run = store.run_dir(record["project"], record["run_id"])
-    if not (record.get("is_holder_ended") or has_passed(record["lease_until"])
-            or lock_holders.is_limit_stopped(run, record["agent_id"])):
+    if record.get("is_holder_ended"):
+        return None if _is_holder_busy(record) else record["grant"]
+    if not (has_passed(record["lease_until"]) or lock_holders.is_limit_stopped(run, record["agent_id"])):
         return None
     state, why = lock_holders.verdict(run, record["agent_id"])
     if state == lock_holders.DEAD and not lock_holders.has_running_build(record["agent_id"]):
@@ -208,13 +209,22 @@ def _dead_grant(context: RunContext, name: str, agent_id: str) -> Optional[int]:
 
 
 def _note_ended_holder(name: str, taker_id: str) -> None:
-    """Lease or not: a holder the app closed or archived is marked, so the lock passes on"""
+    """Lease or not: what the app says about the holder is put on the record (archived at once, closed after two looks)"""
     record = computer_locks.record_of(name)
-    if record is None or record["agent_id"] == taker_id or record.get("is_holder_ended"):
+    if record is None or record["agent_id"] == taker_id or not computer_locks.claim_ended_look(name):
         return
-    if computer_locks.claim_ended_look(name):
-        if app_state.ended_ids(store.run_dir(record["project"], record["run_id"]), [record["agent_id"]]):
-            computer_locks.mark_holder_ended(name, record["grant"])
+    run = store.run_dir(record["project"], record["run_id"])
+    agent_ids = [record["agent_id"]]
+    state = ("ended" if app_state.ended_ids(run, agent_ids)
+             else "closed" if app_state.closed_ids(run, agent_ids) else None)
+    computer_locks.note_holder_state(name, record["grant"], state)
+
+
+def _is_holder_busy(record: dict) -> bool:
+    """A command of the holder still runs: its `lock run`, a build, or one driving the device"""
+    runner = record.get("runner")
+    return bool(runner and proc.pid_alive(runner)) or lock_holders.has_running_build(record["agent_id"]) \
+        or lock_holders.is_driving_device(record["agent_id"])
 
 
 def _look_at_holder(name: str, taker_id: str) -> None:
@@ -223,7 +233,7 @@ def _look_at_holder(name: str, taker_id: str) -> None:
     """
     held = computer_locks.record_of(name)
     # A closed holder is never written to: a message would bring its session back
-    if held is None or held["agent_id"] == taker_id or held.get("is_holder_ended"):
+    if held is None or held["agent_id"] == taker_id or held.get("is_holder_ended") or held.get("closed_since"):
         return
     record = computer_locks.claim_idle_look(name)
     if record is None:
@@ -389,11 +399,12 @@ def _give_back_device_lease(context: RunContext, name: str, agent_id: Optional[s
 def _holder_facts(row: dict) -> dict:
     """Minutes since the holder last showed life (take, renewal, heartbeat), and whether the app closed it"""
     run = store.run_dir(row["project"], row["run_id"])
+    is_closed = bool(app_state.closed_ids(run, [row["agent_id"]]))
     seen = [row.get("seen_at") or 0]
     seen += [moment.timestamp() for moment in (leases.parse_timestamp(task.get("last_seen")) for task in ledger.list_tasks(run)
                                                if task.get("agent_id") == row["agent_id"]) if moment]
     return {"silent_minutes": int((time.time() - max(seen)) // 60) if max(seen) else None,
-            "is_holder_ended": bool(app_state.ended_ids(run, [row["agent_id"]]))}
+            "is_holder_ended": bool(app_state.ended_ids(run, [row["agent_id"]])), "is_holder_closed": is_closed}
 
 
 def cmd_list(args) -> dict:
@@ -403,6 +414,7 @@ def cmd_list(args) -> dict:
                         until=row["lease_until"]) + (f" ({texts.text('lock.stale_mark')})" if row["is_stale"] else "")
              + ("" if row["silent_minutes"] is None else f" · {texts.text('lock.silent', minutes=row['silent_minutes'])}")
              + (f" · {texts.text('lock.holder_ended')}" if row["is_holder_ended"] else "")
+             + (f" · {texts.text('lock.holder_closed')}" if row["is_holder_closed"] else "")
              for row in rows]
     leased = [lease for lease in device_lock_bridge.live_launch_leases(_launch_ledger_path(), proc.pid_alive)
               if not any(device_lock_bridge.lock_names_device(row["name"], key) for row in rows

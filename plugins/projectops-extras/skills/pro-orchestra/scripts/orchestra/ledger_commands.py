@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import (statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
+from . import (app_state, computer_locks, statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
                roster, runtimes, seat, verify_proof, watcher)
 from .leases import lease_end_text
 from .refusal import Refusal
@@ -163,6 +163,10 @@ def cmd_heartbeat(args) -> dict:
         _say_over_limit(context, outcome)
         answer = _task_answer(context, outcome, "ledger.heartbeat",
                               "orchestra_cli.py report {task_id} --summary-file <file> --agent-id <id> when done")
+        if isinstance(outcome, dict) and outcome.get("agent_id"):
+            lost = computer_locks.pop_lost(context.run.name, outcome["agent_id"])
+            if lost:
+                answer["warnings"] = [*answer.get("warnings", []), app_state.lost_words(lost)]
         if "task" in answer:
             # Sent at every step: the order, metrics and results the worker already has stay out
             answer["task"] = {key: answer["task"].get(key) for key in HEARTBEAT_TASK_KEYS}

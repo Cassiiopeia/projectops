@@ -146,9 +146,13 @@ class Runtime(Protocol):
         ...
 
     def ended_refs(self) -> Optional[set]:
-        """Worker refs the runtime reports closed, archived or exited: they will not go on by themselves
+        """Worker refs ended for good (archived, exited): nothing brings them back by themselves
         None when it cannot be asked from here; an idle or unanswering worker is never in the set
         """
+        ...
+
+    def closed_refs(self) -> Optional[set]:
+        """Worker refs whose session is closed but can be resumed (app restart, unloaded when idle); None like ended_refs"""
         ...
 
     def is_running(self, agent_id: str) -> Optional[bool]:

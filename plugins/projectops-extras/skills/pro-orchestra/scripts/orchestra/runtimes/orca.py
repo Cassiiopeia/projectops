@@ -210,6 +210,10 @@ class OrcaRuntime:
         states = self.live_states()
         return None if states is None else {ref for ref, is_alive in states.items() if not is_alive}
 
+    def closed_refs(self) -> Optional[set]:
+        """worker-list has no resumable closed state"""
+        return None if self.live_states() is None else set()
+
     def is_running(self, agent_id: str) -> Optional[bool]:
         """worker-list tells alive or ended, not whether a turn runs now"""
         return None
