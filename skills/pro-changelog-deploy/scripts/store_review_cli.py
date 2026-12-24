@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -85,6 +86,21 @@ def cmd_store_review_set(args, values: list[str]) -> int:
 
 # ───────────────────────────── status ─────────────────────────────
 
+def workflows_without_review_policy(root: Path) -> tuple[list[str], bool]:
+    """Installed store release workflows that never read the policy (templates older than the feature, or a stack
+    without it) and whether none of them reads it"""
+    workflows = sorted((root / ".github" / "workflows").glob("*.y*ml"))
+    store = [path for path in workflows if re.search(r"TESTFLIGHT|PLAYSTORE-CICD", path.name.upper())
+             and not re.search(r"TEST-TESTFLIGHT", path.name.upper())]
+    missing = [path.name for path in store if "store_review.py" not in path.read_text(encoding="utf-8", errors="replace")]
+    return missing, bool(missing) and len(missing) == len(store)
+
+
+def unsupported_message(names: list[str]) -> str:
+    return (f"this repo's workflows do not support store review policy: {', '.join(names)}. A policy, label or "
+            "--store-review changes nothing for them; update the templates (npx projectops) or set the deploy mode by hand")
+
+
 def _asc_review_state(root: Path, bundle_id: str, policy: str) -> dict | None:
     """Optional local App Store Connect lookup through the repo's installed script. None when it cannot run"""
     script = root / ".github" / "scripts" / "store_review.py"
@@ -144,7 +160,8 @@ def cmd_store_review_status(args, values: list[str], read_release_branches, dete
         file_policy = rules.read_review_policy(_read_text_keeping_newlines(path)) if path.is_file() else None
     except rules.StoreReviewError as error:
         return emit({"ok": False, "code": "invalid_policy", "summary": str(error), "error": str(error)})
-    warnings: list[str] = []
+    unsupported, is_unsupported = workflows_without_review_policy(root)
+    warnings: list[str] = [unsupported_message(unsupported)] if unsupported else []
     facts = _online_facts(owner, repo, root, read_release_branches, warnings) if owner and repo else {
         "release_pr": None, "per_release_policy": None, "queue": None, "bundle_id": ""}
     policy = facts["per_release_policy"] or file_policy or rules.DEFAULT_POLICY
@@ -168,7 +185,9 @@ def cmd_store_review_status(args, values: list[str], read_release_branches, dete
         "ok": True, "code": "ok", "policy": policy, "policy_source": policy_source, "repo_default": file_policy or rules.DEFAULT_POLICY,
         "pre_approved_by_owner": pre_approved, "release_pr": facts["release_pr"], "per_release_policy": facts["per_release_policy"],
         "queue": facts["queue"], "review": review, "next_release": next_release, "warnings": warnings, **_statement_fields(),
-        "summary": f"{next_release}; {mark_text}; {queue_text}. {approval_text}. {rules.INTENT_STATEMENT}",
+        "unsupported_workflows": unsupported,
+        "summary": (unsupported_message(unsupported) if is_unsupported
+                    else f"{next_release}; {mark_text}; {queue_text}. {approval_text}. {rules.INTENT_STATEMENT}"),
         "next": "store-review set <auto|replace|queue|hold> for the repo default; create-pr/update-pr --store-review replace|hold for one release",
     })
 

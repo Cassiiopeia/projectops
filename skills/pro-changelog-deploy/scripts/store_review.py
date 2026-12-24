@@ -37,12 +37,15 @@ from pathlib import Path
 POLICIES = ("auto", "replace", "queue", "hold")
 DEFAULT_POLICY = "auto"
 # Per-release choice that travels with the release PR (label name = prefix + value)
-PER_RELEASE_POLICIES = ("replace", "hold")
+# hold-ios: hold for the App Store only, Play releases as usual
+PER_RELEASE_POLICIES = ("replace", "hold", "hold-ios")
+POLICY_HOLD_IOS = "hold-ios"
 POLICY_LABEL_PREFIX = "store-review: "
-POLICY_LABEL_COLORS = {"replace": "d93f0b", "hold": "fbca04"}
+POLICY_LABEL_COLORS = {"replace": "d93f0b", "hold": "fbca04", POLICY_HOLD_IOS: "fbca04"}
 POLICY_LABEL_DESCRIPTIONS = {
     "replace": "This release cancels an in-review App Store version and submits the new one",
     "hold": "This release goes to TestFlight only",
+    POLICY_HOLD_IOS: "This release goes to TestFlight only on iOS; Android releases as usual",
 }
 
 # Written next to store.review_policy in version.yml and repeated in the skill docs. One wording, one place.
@@ -153,24 +156,29 @@ def set_review_policy(version_yml_text: str, policy: str) -> str:
 
 # ───────────────────────────── policy resolution ─────────────────────────────
 
-def policy_from_labels(label_names) -> str | None:
-    """Labels of the merged release PR > per-release policy. Both labels at once = hold (the safe one: nothing is cancelled)"""
+def policy_from_labels(label_names, platform: str = "ios") -> str | None:
+    """Labels of the merged release PR > per-release policy. Several at once = hold (the safe one: nothing is cancelled)
+    hold-ios is hold on iOS and no mark at all on Android"""
     found = {name[len(POLICY_LABEL_PREFIX):].strip() for name in (label_names or []) if str(name).startswith(POLICY_LABEL_PREFIX)}
     found &= set(PER_RELEASE_POLICIES)
+    if POLICY_HOLD_IOS in found:
+        found.discard(POLICY_HOLD_IOS)
+        if platform == "ios":
+            found.add("hold")
     if not found:
         return None
     return "hold" if len(found) > 1 else next(iter(found))
 
 
 def resolve_policy(*, input_value: str = "", release_labels=(), file_policy: str | None = None,
-                   legacy_replace_flag: str = "") -> tuple[str, str]:
+                   legacy_replace_flag: str = "", platform: str = "ios") -> tuple[str, str]:
     """Pick the policy for this run. Returns (policy, where it came from). An invalid manual input raises"""
     chosen = (input_value or "").strip()
     if chosen and chosen != "default":
         if chosen not in POLICIES:
             raise StoreReviewError(f"store_review input '{chosen}' is not valid. Use default or one of: {' | '.join(POLICIES)}")
         return chosen, "manual run input"
-    from_label = policy_from_labels(release_labels)
+    from_label = policy_from_labels(release_labels, platform)
     if from_label:
         return from_label, f"release PR label '{POLICY_LABEL_PREFIX}{from_label}'"
     if file_policy:
@@ -583,12 +591,13 @@ def cmd_resolve(args) -> int:
                     labels = release_labels_for_commit(os.environ["GITHUB_SHA"])
                 except Exception as error:
                     print(f"::warning::Store review PR lookup failed ({type(error).__name__}). Using repo policy.")
-            if not policy_from_labels(labels):
+            if not policy_from_labels(labels, args.platform):
                 notice = "No release PR override resolved for this commit. Using repository policy."
                 print(f"::notice::{notice}")
                 _append_step_summary(f"- {notice}\n")
         policy, source = resolve_policy(input_value=os.environ.get("INPUT_STORE_REVIEW", ""), release_labels=labels,
-                                        file_policy=file_policy, legacy_replace_flag=os.environ.get("STORE_REPLACE_IN_REVIEW", ""))
+                                        file_policy=file_policy, legacy_replace_flag=os.environ.get("STORE_REPLACE_IN_REVIEW", ""),
+                                        platform=args.platform)
     except StoreReviewError as error:
         print(f"::error title=Store review policy::{error}")
         return 1

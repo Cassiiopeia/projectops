@@ -29,8 +29,8 @@ One decision, made by `.github/scripts/store_review.py decide` (the Fastfile onl
 ## Policy values and order
 
 `auto` · `replace` (cancel even an in-review version) · `queue` (never cancel, queue) · `hold` (never cancel, no queue, TestFlight only).
-Highest first: manual run input `store_review` > `store-review: replace|hold` label on the merged release PR (that release only) > `store.review_policy` in `version.yml` > legacy repo variable `STORE_REPLACE_IN_REVIEW=false` (read as `hold`) > `auto`.
-Both labels on one PR resolve to `hold`. Android: only `hold` (lowers `store_prepare`/`store_submit` to `store_only` for that run).
+Highest first: manual run input `store_review` > `store-review: replace|hold|hold-ios` label on the merged release PR (that release only) > `store.review_policy` in `version.yml` > legacy repo variable `STORE_REPLACE_IN_REVIEW=false` (read as `hold`) > `auto`.
+Several labels on one PR resolve to `hold`. Android: only `hold` (lowers `store_prepare`/`store_submit` to `store_only` for that run); `hold-ios` holds iOS only. `status` says so when the installed workflows do not read the policy.
 
 ## Commands
 
@@ -51,6 +51,7 @@ PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-dep
 |---|---|
 | "urgent, replace it now" (replace the in-review version for this release) | `create-pr ... --store-review replace` |
 | "do not touch this review" (keep the current review, TestFlight only this time) | `create-pr ... --store-review hold` |
+| "ship Android, leave the iOS review alone" | `create-pr ... --store-review hold-ios` |
 | "changed my mind" (remove the mark from this release) | `update-pr ... --store-review none` |
 | "always replace, even in review" | `store-review set replace` |
 | "never cancel a review, wait for it" | `store-review set queue` |

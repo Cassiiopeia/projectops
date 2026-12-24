@@ -23,7 +23,7 @@ from common.gh_client import (  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_context import APP_SIGNAL_HINTS, collect_app_signals, load_config, read_app_release  # noqa: E402
 from release_tools import read_repo_language, wrap_release_notes  # noqa: E402
-from store_review_cli import apply_release_label  # noqa: E402
+from store_review_cli import apply_release_label, unsupported_message, workflows_without_review_policy  # noqa: E402
 
 SKILL_FOLDER_NAME = "changelog-deploy"
 # Release notes draft: <OS temp>/projectops[-uid]/changelog-deploy/{owner}__{repo}__release_notes.md
@@ -193,6 +193,10 @@ def _mark_store_review(args, pat, pr_number) -> dict:
     """--store-review replace|hold > label on the new PR (this release only). A failed label never undoes the PR"""
     if not getattr(args, "store_review", None):
         return {}
+    root = Path(args.project_root).resolve() if args.project_root else _git_root_or_cwd()
+    unsupported, is_unsupported = workflows_without_review_policy(root)
+    if is_unsupported:
+        return {"store_review_warning": unsupported_message(unsupported)}
     try:
         return apply_release_label(args.owner, args.repo, pr_number, args.store_review, pat)
     except GitHubAPIError as e:
