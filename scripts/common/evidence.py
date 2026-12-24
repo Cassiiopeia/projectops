@@ -65,6 +65,11 @@ _NON_LOG_FENCE_LANGUAGES = {"mermaid"}
 # Fence languages that hold commands to run: under a result heading too, they need the full line count
 _COMMAND_FENCE_LANGUAGES = {"bash", "sh", "shell", "zsh", "powershell", "pwsh", "cmd", "bat"}
 
+# Headings of an issue body that hold results ("🔎 Results", "## 검증"); what was expected or happened is the problem
+_BODY_RESULT_TITLE_PATTERN = re.compile(r"\b(results?|verification|verified|evidence)\b|결과|검증|증거", re.IGNORECASE)
+_BODY_PROBLEM_TITLE_PATTERN = re.compile(r"\b(expected|actual|problem|reproduce)\b|기대|예상|현재|실제|문제|재현", re.IGNORECASE)
+_SETEXT_UNDERLINE_PATTERN = re.compile(r"^\s{0,3}(-{3,}|={3,})\s*$")
+
 # Result column names in a test table header (English and Korean)
 _RESULT_COLUMN_PATTERN = re.compile(r"\b(result|results|status|outcome|actual|output|pass(?:ed)?|verdict)\b|결과|상태|실제|출력|통과|판정|확인",
                                     re.IGNORECASE)
@@ -157,6 +162,33 @@ EVIDENCE_KINDS: dict[str, EvidenceKind] = {kind.name: kind for kind in (
     EvidenceKind("test_table", "markdown table with a result column, or Before and After columns", has_test_table),
     EvidenceKind("no_evidence_reason", f"explicit '{NO_EVIDENCE_LINE_EXAMPLE}' line (or the Korean form)", has_no_evidence_reason),
 )}
+
+
+def body_result_sections(body: str) -> list[str]:
+    """Issue body > its result sections (# and underlined headings), each as a text under a result heading"""
+    lines = body.splitlines()
+    sections: list[list[str]] = []
+    section_level, is_fenced = 0, False
+    for index, line in enumerate(lines):
+        if _FENCE_PATTERN.match(line):
+            is_fenced = not is_fenced
+        level, title = 0, ""
+        if not is_fenced:
+            heading = _HEADING_PATTERN.match(line)
+            underline = _SETEXT_UNDERLINE_PATTERN.match(lines[index + 1]) if index + 1 < len(lines) else None
+            if heading:
+                level, title = len(heading.group(1)), line[heading.end():]
+            elif underline and line.strip():
+                level, title = 1 if underline.group(1).startswith("=") else 2, line
+        if level and (not section_level or level <= section_level):
+            is_result = bool(_BODY_RESULT_TITLE_PATTERN.search(title)) and not _BODY_PROBLEM_TITLE_PATTERN.search(title)
+            section_level = level if is_result else 0
+            if is_result:
+                sections.append(["## Results"])
+            continue
+        if section_level:
+            sections[-1].append(line)
+    return ["\n".join(section) for section in sections]
 
 
 def find_evidence(bodies: Iterable[str], kinds: Iterable[str] | None = None) -> list[str]:

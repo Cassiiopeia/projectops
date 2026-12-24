@@ -1,4 +1,4 @@
-"""evidence-gaps: closed done issues with no result evidence in their comments, for backfilling. Read-only.
+"""evidence-gaps: closed done issues with no result evidence in their comments or the body's result sections. Read-only.
 
 Also lists UI issues with no picture, GIF or recording as visual_gaps (info: they are not counted as gaps)."""
 from __future__ import annotations
@@ -7,7 +7,7 @@ import argparse
 import datetime
 
 from common.emit import emit
-from common.evidence import LEVEL_OFF, LEVEL_WARN, describe_kinds
+from common.evidence import LEVEL_OFF, LEVEL_WARN, body_result_sections, describe_kinds
 from common.gh_client import LABEL_ALIAS_GROUPS, STATUS_LABEL_NAMES, GitHubAPIError
 from common.visual_issue import VISUAL_EVIDENCE_HINT, review_visual_evidence
 from pro_github.issue_evidence import EVIDENCE_HINT, check_bodies, load_repo_evidence_settings
@@ -53,7 +53,7 @@ def cmd_evidence_gaps(args, api) -> int:
     settings = load_repo_evidence_settings(api, args.owner, args.repo, pat)
     kind_settings = dict(settings, level=LEVEL_WARN) if settings["level"] == LEVEL_OFF else settings
 
-    # Closed issues > done only > comments (the body is the problem, not the result) > kinds found
+    # Closed issues > done only > comments and the body's result sections (the rest of the body is the problem) > kinds found
     try:
         closed = api.list_closed_issues(args.owner, args.repo, pat, since=args.since, limit=args.scan)
     except GitHubAPIError as error:
@@ -68,6 +68,7 @@ def cmd_evidence_gaps(args, api) -> int:
             except GitHubAPIError as error:
                 warnings.append(f"#{issue['number']}: could not read comments ({error}); left out of the result")
                 continue
+        bodies += body_result_sections(issue.get("body") or "")
         result = check_bodies(bodies, kind_settings)
         visual = review_visual_evidence(issue, [{"body": body} for body in bodies])
         if visual["is_missing"]:
