@@ -20,10 +20,10 @@ import sys
 from pathlib import Path
 from typing import Any, Optional
 
-# Keep one unencodable char (— etc.) on a cp949 console from killing the CLI. Clean UTF-8 comes via PYTHONIOENCODING
+# A Windows code page (cp949) must not decide the output bytes, also without PYTHONIOENCODING
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
-        _stream.reconfigure(errors="replace")
+        _stream.reconfigure(encoding="utf-8", errors="replace")
 
 # Keys placed first in the response — truncated reads still keep what is needed to decide
 _HEAD_KEYS = ("ok", "code", "summary", "next")

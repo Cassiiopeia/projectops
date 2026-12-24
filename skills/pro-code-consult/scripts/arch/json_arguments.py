@@ -9,7 +9,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from dataclasses import dataclass
+
+# Every CLI imports this module, so its answers are UTF-8 also on a Windows code page such as cp949
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
 
 # Output options taking one value, anywhere in argv: --field a.b.0 / --fields a,b
 FIELD_OPTION = "--field"
