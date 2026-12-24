@@ -13,6 +13,8 @@ description: "Drive programs on this computer's screen that are not web pages or
 - macOS: a notification or system dialog must be answered — for example the Apple Account sign-in alert (Allow) and the code window that follows.
 - **Blocked by a dialog, a permission prompt ("wants to control ...") or an app menu or setting in your way**: this is your job, not the user's. Try it first, say what failed, and only then ask,
   and only for a password, biometrics or a missing Accessibility grant (say which). Never grant or change an OS permission yourself.
+- **In the middle of another skill's job** (a messenger CLI, a release, a web flow) the moment a step needs a click or a key on this screen, load this skill
+  instead of guessing screen coordinates or scripting `osascript` keystrokes.
 - **Not for**: pages inside a browser (`pro-launch` `web`), emulator or simulator screens (`pro-launch` `app`), bug-hunting QA (`pro-agent-test`).
 
 Reply to the user in their language (or the configured `language` preference).
@@ -74,6 +76,11 @@ Full Apple Account recipe (alert wording per macOS version, split code boxes, fa
 1. `desktop session stop` — always, also after a failure.
 2. Report: what was pressed (names, not refs), what is now on screen, and anything left for the user (a restart, a prompt they must answer).
    Attach a `desktop shot` only when the result is visual.
+
+## Looking for a file the user worked on
+
+Not in the usual folders? Look in the Trash before saying there is none: macOS `~/.Trash` (reading it may need Full Disk Access; `find` skips it silently without),
+Windows the Recycle Bin (`shell:RecycleBinFolder`).
 
 ## Common pitfalls
 
