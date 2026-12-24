@@ -85,7 +85,7 @@ In a pro-orchestra run, lead or worker? Wherever this file says `--wait`, run it
 
 | verdict | Meaning | Action |
 |---------|------|------|
-| `merged` | automerge done | Report, then for each issue in the release (issue URLs in the PR commit messages): report comment with `pro-report` → `pro-brain` when `version.yml` turns knowledge capture on → `pro-github finish-issue`. Do not end without this |
+| `merged` | automerge done | Report, then for each issue in the release (issue URLs in the PR commit messages): report comment with `pro-report` → `pro-brain` when `version.yml` turns knowledge capture on → `pro-github finish-issue`. Done only for what you saw in the released build; an app not yet installed fresh from it gets the comment line `Released, device not checked` and stays open (pro-report Step 6). Do not end without this |
 | `waiting_for_workflow` | RELEASE-CHANGELOG run queued, in progress or not started | Do not close or reopen the PR (it stacks another run). Wait with `deploy-status --pr N --wait 540`. Never turns into `stuck` |
 | `waiting_for_automerge` | Workflow finished, automerge pending | No sleep: `deploy-status --pr N --wait 540` returns when done; if still this verdict, call again (Claude Code: pace with ScheduleWakeup). After 10 minutes it becomes `stuck` on its own |
 

@@ -108,6 +108,7 @@ Knowledge capture first, one path only:
 
 Then follow the "Finish an issue" recipe in the `pro-github` SKILL.md exactly; do not define a separate procedure here.
 
+- **Done means seen in the released build.** A merged PR or a finished workflow is not that. For an app, "seen" is a fresh install of the released build that signs in or does its first real action; write `Seen in release: <version, device, what was seen>` with the capture or log. Without it write the line `Released, device not checked` (Korean `배포됨, 기기 미확인`): `finish-issue` then keeps the issue open (`kept_open_device_unchecked`). For a server or library, the released endpoint or package is what you check.
 - **Work is done**: pro-github `finish-issue {owner} {repo} {number}`. It changes only the status label to `status: done` (`작업완료`) and closes the issue (other labels such as `type:` and `area:` stay). It also reports `evidence_found`; on a missing-evidence warning or `code: evidence_missing`, add the evidence as a comment (Step 2) and run it again.
   Do not use `set-labels {…} "status: done"` instead: `set-labels` replaces all labels, so every other label is removed.
 - **Work remains** (follow-up commits, waiting for verification after deploy, or the user said "not yet"): skip this step, keep `status: in progress`, and state what remains in the completion message.

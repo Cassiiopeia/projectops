@@ -2,8 +2,11 @@
 
 With --outcome done it first checks the report comment and result evidence (common/evidence.py, per-repo level), and each
 "Done when" line: a missing line refuses (warn and block), a deferred line keeps the issue open at status: in progress,
-only proven or moved lines let it close. --post-result also posts the per-line result comment."""
+only proven or moved lines let it close. --post-result also posts the per-line result comment.
+An app issue whose newest release note is "Released, device not checked" also stays open until "Seen in release:" follows."""
 from __future__ import annotations
+
+import re
 
 from common.emit import emit
 from common.evidence import EVIDENCE_LEVELS, LEVEL_BLOCK, LEVEL_OFF, LEVEL_WARN, read_evidence_settings
@@ -32,6 +35,12 @@ _TRIAGE_LABEL = "needs triage"
 # Hidden line that marks the per-line result comment finish-issue posts
 LINE_RESULT_MARKER = "<!-- projectops:line-result -->"
 
+# A comment line about the released build: "not checked" keeps the issue open until a later "seen" line
+_RELEASE_NOTE = re.compile(r"^[ \t>*#-]*(?:(?P<unchecked>released, device not checked|배포됨, 기기 미확인)|(?P<seen>seen in release\s*:|배포본 확인\s*:))",
+                           re.IGNORECASE | re.MULTILINE)
+DEVICE_UNCHECKED_HINT = ("install the released build fresh, check the first real action, comment \"Seen in release: <version, device, "
+                         "what was seen>\" with the capture or log, then run finish-issue again")
+
 
 def cmd_finish_issue(args, api) -> int:
     pat = api.get_github_pat(args.owner, args.repo)
@@ -48,7 +57,8 @@ def cmd_finish_issue(args, api) -> int:
     if review and review["is_blocked"]:
         return _refuse(args.number, review, steps)
     # A deferred line keeps the issue open in a clear state: in progress, the lines and reasons named
-    is_kept_open = bool(lines and lines["deferred"])
+    is_device_unchecked = bool(review and is_release_unseen(review["comment_bodies"]))
+    is_kept_open = bool(lines and lines["deferred"]) or is_device_unchecked
     if is_kept_open:
         status_label, close_reason = _OUTCOMES["in-progress"]
     if args.post_result and lines:
@@ -84,7 +94,8 @@ def cmd_finish_issue(args, api) -> int:
     progress = " > ".join(f"{s['step']} {'ok' if s['ok'] else 'failed'}" for s in steps)
     return emit({
         "ok": not failed,
-        "code": ("kept_open_deferred" if is_kept_open else "finished") + ("_partial" if failed else ""),
+        "code": (("kept_open_device_unchecked" if is_device_unchecked else "kept_open_deferred") if is_kept_open
+                 else "finished") + ("_partial" if failed else ""),
         "steps": steps,
         "failed_steps": failed,
         "warnings": warnings,
@@ -93,9 +104,11 @@ def cmd_finish_issue(args, api) -> int:
         "done_when": review["done_when"] if review else None,
         "visual": review["visual"] if review else None,
         "lines": lines,
-        "summary": (f"#{args.number} kept open, {len(lines['deferred'])} line(s) deferred: {'; '.join(lines['deferred'])}; "
+        "summary": (f"#{args.number} kept open, released but not checked on a device; {progress}" if is_device_unchecked
+                    else f"#{args.number} kept open, {len(lines['deferred'])} line(s) deferred: {'; '.join(lines['deferred'])}; "
                     f"{progress}" if is_kept_open else f"#{args.number} finish: {progress}"),
         "next": (f"retry only the failed steps: {', '.join(failed)} (run finish-issue again or close-issue)" if failed
+                 else DEVICE_UNCHECKED_HINT if is_device_unchecked
                  else DEFERRED_HINT.format(owner=args.owner, repo=args.repo, number=args.number) if is_kept_open
                  else RESULT_COMMENT_HINT if review and review["done_when"] and (review["done_when"]["missing_proof"] or review["done_when"]["not_done"])
                  else "add what the warnings name (report with pro-report, result evidence as a comment) on this issue"
@@ -155,6 +168,12 @@ def _post_line_result(args, api, pat: str, review: dict) -> dict:
         return {"step": "result_comment", "ok": True, "url": posted.get("url")}
     except LOOKUP_ERRORS as error:
         return {"step": "result_comment", "ok": False, "code": f"github_api_{getattr(error, 'status_code', 'network')}", "detail": str(error)}
+
+
+def is_release_unseen(comment_bodies: list[str]) -> bool:
+    """Whether the newest release note of the comments says the released build was not checked"""
+    notes = [match for body in comment_bodies for match in _RELEASE_NOTE.finditer(body or "")]
+    return bool(notes and notes[-1].group("unchecked"))
 
 
 def is_report_comment(body: str) -> bool:
