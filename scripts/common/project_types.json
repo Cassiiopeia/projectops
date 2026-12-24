@@ -221,7 +221,7 @@
       "comment": "package.json (\"version\": \"x.y.z\")",
       "example": "\"version\": \"1.0.0\""
     },
-    "axes": { "deploy": ["docker-ssh", "vercel"], "publish": ["nexus", "npm", "github-packages"] },
+    "axes": { "deploy": ["vercel"], "publish": ["nexus", "npm", "github-packages"] },
     "is_app": false,
     "launch_kinds": ["web", "server"],
     "root_resolver": null,

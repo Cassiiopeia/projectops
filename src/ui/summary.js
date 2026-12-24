@@ -70,7 +70,6 @@ function printInstalled({ err, ctx, mode, types, version, counters, hasReadme })
   err(`  ✅ ${parts.join(", ")}`);
   if (ctx?.codeReviewCoderabbit === true) err(`  ✅ ${t("done.part.coderabbit")}`);
   if (types.includes("react-native")) err(`  ⚠️  ${t("done.reactNativeBare")}`);
-  if (ctx?.isServerDeployMissing === true) err(`  ⚠️  ${t("done.noServerDeploy", { types: types.join(", ") })}`);
 }
 
 function printTemplateRepoOnly({ err }) {

@@ -28,11 +28,6 @@ export function versionEvidence(cwd, version) {
   return gitOut(cwd, ["tag", "--list", `v${version}`, version]) ? "tag" : "";
 }
 
-// Whether the template ships a Docker + SSH deploy for any of these types: not every type that may choose it has one
-export function hasServerDeployWorkflows(tempDir, types) {
-  return types.some((type) => existsSync(join(tempDir, PATHS.workflowsDir, PATHS.projectTypesDir, type, "server-deploy")));
-}
-
 /**
  * Server deploy of a new repo, decided only by what is in the repo: none unless a file says otherwise.
  * Returns { deploy: "none"|"docker-ssh"|"vercel", evidence: file name or "", ownWorkflow: file name or "" }

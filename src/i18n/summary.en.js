@@ -35,7 +35,6 @@ export default {
   "done.legacyHint": "Delete them once the new workflow works, or rerun with --remove-legacy to rename them to .bak.",
   "done.replacedHint": "If you had edits, copy them over from the .bak files. (The update baseline is recorded by this run.)",
   "done.reactNativeBare": "react-native (bare) has no app workflows yet; only version sync is installed. Expo projects: use --type react-native-expo",
-  "done.noServerDeploy": "No Docker + SSH deploy workflow for {types} yet: nothing deploys it",
   "done.verify.bad": "Fill these in .github/workflows, or deployment fails:",
   "done.secrets.title": "Register {count} secrets, or the workflows fail:",
   "done.todo.title": "Next",
