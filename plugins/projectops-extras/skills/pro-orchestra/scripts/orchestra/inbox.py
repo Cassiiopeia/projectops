@@ -28,8 +28,23 @@ def add(run: Path, sender_role: str, kind: str, task_id: Optional[str], text: st
                                               "handled_at": None})
 
 
+def entries(run: Path) -> list:
+    return journal.entries(path_of(run))
+
+
 def unhandled(run: Path) -> list:
-    return [entry for entry in journal.entries(path_of(run)) if not entry.get("handled_at")]
+    return [entry for entry in entries(run) if not entry.get("handled_at")]
+
+
+def note_answered(run: Path, task_id: str) -> None:
+    """The lead answered: the task's open questions stop counting as waiting (they stay until the lead acks them)"""
+    def mark(current: list) -> None:
+        for entry in current:
+            if entry.get("kind") == "question" and entry.get("task") == task_id and not entry.get("answered_at"):
+                entry["answered_at"] = now_text()
+
+    if path_of(run).is_file():
+        journal.change(path_of(run), mark)
 
 
 def handle_reports(run: Path, task_ids: set) -> list:
