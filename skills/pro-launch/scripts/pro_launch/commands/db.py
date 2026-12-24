@@ -6,6 +6,7 @@ import shutil
 import subprocess
 
 from common.access import load_access
+from common.shell_words import quoted
 
 import credentials
 
@@ -91,7 +92,7 @@ def cmd_db(args) -> int:
         if not saved:
             return out({"ok": False, "code": "profile_not_found",
                         "error": f"No record named '{args.profile}'",
-                        "next": f"access show --root {args.root}"})
+                        "next": f"access show --root {quoted(args.root)}"})
         use_access(root, args.profile)
         if isinstance(saved, dict):
             for k in ("engine", "host", "port", "db", "user", "password",

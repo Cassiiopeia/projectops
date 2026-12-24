@@ -135,8 +135,7 @@ REFUSAL_NEXT_STEPS = {
                                "--kind <kind> --runtime <runtime>",
     "no_reply_expected": "do not reply to a report or an answer: act on it (verify, fail, next order); "
                          "a question for the user goes to orchestra_cli.py decide add",
-    "repeated_message": "the receiver already has that text: add what is new and send again; anything you still need from the lead: "
-                        "send --kind question",
+    "repeated_message": "the receiver already has that text: add what is new and send again (a different text is never refused)",
     "bad_question": "pass the question with --question-file <file> (or --question '<text>' in single quotes)",
     "unknown_decision": "orchestra_cli.py decide list --all shows the decision ids",
     "decision_answered": "that decision already has an answer; open a new one with orchestra_cli.py decide add",
@@ -177,7 +176,7 @@ REFUSAL_NEXT_STEPS = {
     "no_machine_worker": "only a claimed task on another machine is stopped this way; orchestra_cli.py status",
     "needs_machine": "add --machine <name> or --on <names>, or leave those flags out",
     "no_git_remote": "another machine gets the code through git: add a remote named origin and push, or work on this computer",
-    "unknown_commit": "pass an existing commit to --commit (git fetch first when another machine pushed it)",
+    "unknown_commit": "pass an existing commit to --commit (git fetch first when another machine pushed it), or --repo when the work is in another repository",
     "commit_not_pushed": "another machine can only clone what is on the remote: with the user's permission push the branch, then run the command again",
     "bad_branch": "pass a valid git branch name",
     "protected_branch": "pass an issue branch: workers never push to the default branch",

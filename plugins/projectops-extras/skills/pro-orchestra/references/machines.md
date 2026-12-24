@@ -50,7 +50,8 @@ on the other computer. The name of an agent there can be another account than th
 
 ## Give work to a machine
 
-`add --machine <name> --title T --kind K [--check NAME=COMMAND ...] [--order-file F]`, then `dispatch tN`. The worker there runs no
+`add --machine <name> --title T --kind K [--check NAME=COMMAND ...] [--order-file F]`, then `dispatch tN`. A task in another
+repository than the run's takes `--repo <folder of a clone>` (commit, `--branch` and the clone address come from it). The worker there runs no
 orchestra command and needs no projectops: it clones the repository into a temporary folder, works on one commit (`--commit`, default
 `HEAD`) and ends with a JSON block. You record for it:
 

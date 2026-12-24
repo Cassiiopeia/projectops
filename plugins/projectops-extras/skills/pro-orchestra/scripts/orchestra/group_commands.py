@@ -32,6 +32,7 @@ def add_work_options(add: argparse.ArgumentParser) -> None:
     add.add_argument("--commit", help="commit the workers of --machine or --on use (default: HEAD); it must be on the remote")
     add.add_argument("--check", action="append", metavar="NAME=COMMAND",
                      help="check every machine runs and answers under this name (repeat for several; the command may be empty)")
+    add.add_argument("--repo", help="folder of the repository the task works in (default: the run's project); its rules go into the brief")
     add.add_argument("--branch", help="with --machine: the worker may change code and push it to this branch")
     add.add_argument("--order-file", help="file with the full order, when the title is not enough")
     add.add_argument("--minutes", type=float, help="running minutes before the lead is asked (default: minutes.<kind>, else none)")
@@ -45,7 +46,7 @@ def add_tasks(context: RunContext, args) -> Union[ledger.Task, list, Refusal]:
     if isinstance(order, Refusal):
         return order
     kinds = context.effective.get("kinds", {})
-    issues = issue_proof.references_of(args.issue, repo_folder(context))
+    issues = issue_proof.references_of(args.issue, Path(args.repo).expanduser() if args.repo else repo_folder(context))
     if isinstance(issues, Refusal):
         return issues
     issue, more_issues = (issues[0], issues[1:] or None) if issues else (None, None)
@@ -57,9 +58,13 @@ def add_tasks(context: RunContext, args) -> Union[ledger.Task, list, Refusal]:
         stray = [flag for flag, value in (("--commit", args.commit), ("--check", args.check), ("--branch", args.branch)) if value]
         if stray:
             return Refusal("needs_machine", {"flags": stray})
+        repo = git_source.repository_of(Path(args.repo).expanduser()) if args.repo else None
+        if isinstance(repo, Refusal):
+            return repo
         return ledger.add(context.run, args.title, args.kind, args.scope or [], args.depends_on or [], valid_kinds=kinds,
-                          work={key: value for key, value in (("order", order), ("issue", issue), ("more_issues", more_issues),
-                                             ("minutes", minutes)) if value})
+                          work={key: value for key, value in (("repo", str(repo) if repo else None), ("order", order),
+                                                              ("issue", issue), ("more_issues", more_issues),
+                                                              ("minutes", minutes)) if value})
     work = _work_of(context, args, order)
     if isinstance(work, Refusal):
         return work
@@ -81,7 +86,9 @@ def add_tasks(context: RunContext, args) -> Union[ledger.Task, list, Refusal]:
 
 def _work_of(context: RunContext, args, order) -> Union[dict, Refusal]:
     """What a reply worker needs besides the order: one pushed commit, the checks, the branch it may push"""
-    folder = repo_folder(context)
+    folder = git_source.repository_of(Path(args.repo).expanduser() if args.repo else repo_folder(context))
+    if isinstance(folder, Refusal):
+        return folder
     commit = git_source.pushed_commit(folder, args.commit or DEFAULT_REVISION)
     if isinstance(commit, Refusal):
         return commit
@@ -92,8 +99,15 @@ def _work_of(context: RunContext, args, order) -> Union[dict, Refusal]:
         refusal = Refusal("branch_in_group") if args.on else git_source.branch_refusal(folder, args.branch)
         if refusal:
             return refusal
-    work = {"commit": commit, "checks": checks, "branch": args.branch, "order": order}
+    work = {"repo": str(folder) if args.repo else None, "commit": commit, "checks": checks, "branch": args.branch, "order": order}
     return {key: value for key, value in work.items() if value}
+
+
+def task_repository(context: RunContext, task: dict) -> tuple:
+    """(folder, project key) of the repository a machine task works in: its --repo, else the run's project"""
+    if not task.get("repo"):
+        return context.project_info.root, context.project_info.key
+    return Path(task["repo"]), project.detect(Path(task["repo"])).key
 
 
 def repo_folder(context: RunContext) -> Path:

@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from . import points, runtimes, style
-from .config import Effective
+from . import points, project, runtimes, style
+from .config import Effective, load as load_config
 from .projectops_paths import bin_dir
 from .shell_words import quoted
 
@@ -125,10 +125,18 @@ def build(task: dict, effective: Effective, run_id: str, role: str, placement: W
         sections.append("\n".join(skills))
     if placement.hint:
         sections.append(f"For this work: {one_line(placement.hint)}")
-    work_style = style.brief_lines(effective.style, task["kind"], project_key)
+    work_style = work_style_lines(task, effective, project_key)
     if work_style:
         sections.append("\n".join(work_style))
     return "\n\n".join(sections) + "\n"
+
+
+def work_style_lines(task: dict, effective: Effective, project_key: str) -> list:
+    """The work style section of the task's own repository (add --repo), else of the run's project"""
+    if not task.get("repo"):
+        return style.brief_lines(effective.style, task["kind"], project_key)
+    own = project.detect(Path(task["repo"]))
+    return style.brief_lines(load_config(own).style, task["kind"], own.key)
 
 
 def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, placement: WorkerPlacement) -> list:
@@ -239,6 +247,8 @@ def _placement_flags(placement: WorkerPlacement) -> str:
 def order_lines(task: dict) -> list:
     lines = [f"Order: {one_line(task['title'])}",
              f"Kind: {task['kind']}. Scope: {', '.join(one_line(entry) for entry in task['scope'])}."]
+    if task.get("repo") and not task.get("machine"):
+        lines.append(f"Repository of this task (work there; its rules are the ones below): {one_line(task['repo'])}")
     if task.get("depends_on"):
         lines.append(f"Already verified: {', '.join(one_line(entry) for entry in task['depends_on'])}.")
     if task.get("order"):

@@ -1,7 +1,24 @@
 # Changelog
 
-**Current version:** 4.197.1  
-**Last updated:** 2026-12-24T10:36:27Z  
+**Current version:** 4.198.0  
+**Last updated:** 2026-12-24T10:42:44Z  
+
+---
+
+## [4.198.0] - 2026-12-24
+
+**PR:** #2085  
+
+**New features**
+- orchestra `add --machine` takes `--repo`; a folder that is no repository is named, also in `unknown_commit`
+- The orchestra runtime check compares its capability list with the installed Paseo
+
+**Bug fixes**
+- The React Native Expo Android workflow follows the store review hold and stops at internal testing
+- Windows paths and processes: the found gbrain program is run, a half-removed worktree is finished, and suggested commands quote paths in one way
+
+**Documentation**
+- Scheduled Orca runs on Codex: trust the hooks first; the repo key is named in the task keys comment
 
 ---
 

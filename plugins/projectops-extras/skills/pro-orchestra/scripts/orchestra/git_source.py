@@ -24,9 +24,15 @@ def clone_url(root: Path) -> Union[str, Refusal]:
     return URL_CREDENTIALS_PATTERN.sub(r"\1", url) if url else Refusal("no_git_remote", {"root": str(root)})
 
 
+def repository_of(folder: Path) -> Union[Path, Refusal]:
+    """The top folder of the git repository that holds folder"""
+    top = _git(folder, "rev-parse", "--show-toplevel") if folder.is_dir() else None
+    return Path(top) if top else Refusal("repo_not_git", {"repo": str(folder)})
+
+
 def pushed_commit(folder: Path, revision: str) -> Union[str, Refusal]:
     """Full id of the revision, when a branch of the cloned remote contains it: another machine gets nothing else"""
-    details = {"revision": revision[:REVISION_MAX_CHARACTERS]}
+    details = {"revision": revision[:REVISION_MAX_CHARACTERS], "folder": str(folder)}
     if revision.startswith("-"):
         return Refusal("unknown_commit", details)
     commit = _git(folder, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")

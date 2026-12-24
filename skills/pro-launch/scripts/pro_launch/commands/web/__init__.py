@@ -18,6 +18,7 @@ import argparse
 import os
 import time
 
+from common.shell_words import quoted
 from pro_launch.commands.web import actions as _actions
 from pro_launch.commands.web import ego_drive
 from pro_launch.commands.web.element import attach_match_warning
@@ -151,7 +152,7 @@ def _dispatch(args, action, root, state_f, secret_value: str | None) -> int:
         # Keep the main keys even on failure — a json.load(...)["url"] pipe died with KeyError
         return out({"ok": False, "code": "browser_not_open", "action": args.action, "url": None,
                     "error": "No browser is open",
-                    "next": f"web open --root {root} --url <url>"})
+                    "next": f"web open --root {quoted(root)} --url <url>"})
     if action.needs == "state_online":
         return action.run(args, state, state_f)
 

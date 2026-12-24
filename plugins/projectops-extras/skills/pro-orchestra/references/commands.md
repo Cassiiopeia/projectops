@@ -25,7 +25,8 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | What the watcher found wrong on this computer, its re-check and issue | `anomaly list` / `anomaly note SYMPTOM [--checked TEXT] [--issue URL]` |
 | Stop waiting for a lock (the waiting agent, or the lead of its run with `--agent-id`); the holder keeps it and a running `lock wait` ends | `lock leave NAME` |
 | Between two runs: the next in line goes, you keep a place | `lock yield NAME`, then `lock wait NAME` (a wait that timed out keeps its place too) |
-| A task on another machine, or one check on several | `add ... --machine <name> [--branch B]` / `add ... --on mac,here\|all --check NAME=COMMAND ... [--commit REV] [--order-file F]` |
+| A task on another machine, or one check on several | `add ... --machine <name> [--repo DIR] [--branch B]` / `add ... --on mac,here\|all --check NAME=COMMAND ... [--commit REV] [--order-file F]` |
+| A task that works in another repository (a portfolio run's project): its brief carries that repository's rules | `add ... --repo DIR` |
 | Results of one check side by side | `compare g1` |
 | Start a worker: brief, runtime call, route reason | `dispatch tN [--runtime R] [--role ROLE] [--long] [--needs-other-account] [--profile ALIAS [--model NAME]]` (`--profile` names the account: brief and call are written for it, refused outside the allowed accounts or when usage-guard says stop; an unlimited profile's alias works too, on its own model and tiers; `--model` needs `--profile`) |
 | Start several workers: one call each; refused and never-claimed tasks are listed | `dispatch t1 t2 t3` (`status` also names tasks dispatched 5 min ago that nobody claimed) |

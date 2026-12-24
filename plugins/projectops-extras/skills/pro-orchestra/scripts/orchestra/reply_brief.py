@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import json
 
-from . import brief, replies, style
+from . import brief, replies
 from .config import Effective
 
 
 def build(task: dict, effective: Effective, run_id: str, repo_url: str, project_key: str = "") -> str:
     sections = ["\n".join(_rule_lines(task, effective, run_id, repo_url)), "\n".join(_order_lines(task)), _reply_section(task)]
-    work_style = style.brief_lines(effective.style, task["kind"], project_key)
+    work_style = brief.work_style_lines(task, effective, project_key)
     if work_style:
         sections.insert(2, "\n".join(work_style))
     return "\n\n".join(sections) + "\n"
