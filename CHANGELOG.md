@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.191.0  
-**Last updated:** 2026-12-24T05:27:42Z  
+**Current version:** 4.192.0  
+**Last updated:** 2026-12-24T05:54:02Z  
+
+---
+
+## [4.192.0] - 2026-12-24
+
+**PR:** #2023  
+
+**New features**
+- The store guard can require that a page or health address named by a code constant answers 200 (`required_pages`).
 
 ---
 
