@@ -154,6 +154,9 @@ System Settings → Privacy & Security → Accessibility **and** Screen & System
 **Permission prompts and `osascript`**: the first `osascript` that controls another app (`tell application "Terminal"`) opens a system
 prompt "<host app> wants to control <app>" and **`osascript` waits until someone answers it** (minutes, then error -1712).
 - Always wrap it: `timeout 20 osascript -e '...'`. On a timeout, run `desktop doctor`.
+- Error **-1743** is a different failure: Automation of that app is denied for the host app (-1712 is an unanswered prompt). It is not the Accessibility grant
+  `desktop` uses, so do not retry the same `osascript` or send keystrokes through System Events: press by element instead (`desktop find` > `click`, `type --keys`).
+  Only the user can change Automation (System Settings > Privacy & Security > Automation).
 - `desktop doctor` lists such prompts in `checks` → `permission_prompts` (`prompts`: `window_id`, `app`, `text`) with `next`.
   Allowing gives the host app lasting control of that app: **ask the user before Allow**, and never press Don't Allow on your own either
   (macOS remembers it). While the prompt is up, other windows cannot come to the front (`focus_failed`).
