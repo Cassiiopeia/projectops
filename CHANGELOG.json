@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T08:03:47Z",
-    "currentVersion": "4.192.5",
+    "lastUpdated": "2026-12-24T09:50:20Z",
+    "currentVersion": "4.193.0",
     "projectType": "basic",
-    "totalReleases": 579,
+    "totalReleases": 580,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.193.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2038,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * `orchestra lock leave` takes a waiting agent out of a lock line, by itself or by the lead of its run; the holder keeps the lock\n\n* **Bug fixes**\n  * `dispatch --session` under a model cap now asks the app for the model of a session the run has not recorded, instead of refusing every one",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "`orchestra lock leave` takes a waiting agent out of a lock line, by itself or by the lead of its run; the holder keeps the lock"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "`dispatch --session` under a model cap now asks the app for the model of a session the run has not recorded, instead of refusing every one"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.192.5",
       "project_type": "basic",

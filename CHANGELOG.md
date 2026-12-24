@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.192.5  
-**Last updated:** 2026-12-24T08:03:47Z  
+**Current version:** 4.193.0  
+**Last updated:** 2026-12-24T09:50:20Z  
+
+---
+
+## [4.193.0] - 2026-12-24
+
+**PR:** #2038  
+
+**New features**
+- `orchestra lock leave` takes a waiting agent out of a lock line, by itself or by the lead of its run; the holder keeps the lock
+
+**Bug fixes**
+- `dispatch --session` under a model cap now asks the app for the model of a session the run has not recorded, instead of refusing every one
 
 ---
 
