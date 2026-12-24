@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.199.3  
-**Last updated:** 2026-12-24T11:22:08Z  
+**Current version:** 4.199.4  
+**Last updated:** 2026-12-24T11:29:35Z  
+
+---
+
+## [4.199.4] - 2026-12-24
+
+**PR:** #2117  
+
+**Bug fixes**
+- Cancelling a waiting job now stops it fully
+- Windows: a slow browser gets more time to respond
 
 ---
 
