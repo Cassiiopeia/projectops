@@ -43,6 +43,9 @@ metadata:
   last_updated_by: "Cassiiopeia"
   template:
     options:
+      # finish-issue refuses to close an issue without result evidence (projectops #1774)
+      evidence:
+        level: block
       # semver 자동 승격(#546) — 릴리스 구간 커밋 제목으로 major/minor/patch를 결정한다.
       # `type!` 마커 → major, feat → minor, 그 외 → patch. false면 항상 patch(구 동작).
       semver_auto: true
