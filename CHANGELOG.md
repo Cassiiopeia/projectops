@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.195.0  
-**Last updated:** 2026-12-24T10:18:19Z  
+**Current version:** 4.196.0  
+**Last updated:** 2026-12-24T10:23:26Z  
+
+---
+
+## [4.196.0] - 2026-12-24
+
+**PR:** #2061  
+
+**New features**
+- `.github/pre-release-check.sh`: a project's own check runs on the release head before the version and tag are finalized
+- The iOS jobs of a first attempt are rerun once when none of them got a runner
+- `changelog-deploy release-check` lists what a merged release left out and fails when a required issue or commit is missing (shipped in 4.195.0)
+
+**Bug fixes**
+- iOS release archive works with Swift packages: the team goes to every target and the profile to app targets only, the encryption key is written to the root dictionary, and an IPA missing a plugin usage description is stopped (shipped in 4.195.0)
 
 ---
 
