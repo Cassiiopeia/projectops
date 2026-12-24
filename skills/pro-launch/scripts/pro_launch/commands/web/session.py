@@ -9,7 +9,8 @@ import stealth
 from pro_launch.commands.web import tabs
 from pro_launch.commands.web.recovery import cdp_responds, probe_seconds
 from pro_launch.commands.web.watchdog import connect_phase, load_factor
-from pro_launch.runtime.browser import idle_hours, require_playwright
+from pro_launch.runtime import browser_profiles
+from pro_launch.runtime.browser import idle_hours, read_state, require_playwright
 from pro_launch.runtime.procs import pid_alive
 
 # Time limit (seconds) for connect_over_cdp itself — shorter than the watchdog's attach limit (30s) so it fails cleanly first
@@ -262,6 +263,24 @@ def _hung_failure(state: dict, error: str) -> dict:
             "next": "web open  # kills the hung browser and starts it again (self-recovery)"}
 
 
+def _tab_gone_failure(state: dict, name: str) -> dict:
+    """tab_gone that names why: the tab closed, or this command reads another profile's browser than the one holding it"""
+    profile = state.get("profile_name") or browser_profiles.REPO_PROFILE_NAME
+    elsewhere = [other.get("profile_name") or browser_profiles.REPO_PROFILE_NAME
+                 for other in map(read_state, browser_profiles.all_web_state_files())
+                 if name in (other.get("tabs") or {}) and other.get("pid") != state.get("pid")]
+    if name in (state.get("tabs") or {}):
+        why = f"its page is gone from the '{profile}' browser (closed, or the browser restarted)"
+    elif elsewhere:
+        why = f"this command drives the '{profile}' browser, and the tab is in '{elsewhere[0]}'"
+    else:
+        why = f"the '{profile}' browser has no tab of that name (never created here, or closed)"
+    step = (f"{browser_profiles.PROFILE_ENV_VAR}={elsewhere[0]} with the same command" if elsewhere and name not in (state.get("tabs") or {})
+            else f"web tab new --name {name}  # create a new tab with the same name (or web tab list)")
+    return {"ok": False, "code": "tab_gone", "profile": profile,
+            "error": f"Tab {tabs.TAB_ENV_VAR}={name} cannot be used: {why}", "next": step}
+
+
 def _session_page(ctx, state: dict, allow_missing_tab: bool):
     """Tab this session drives > (page, failure result)."""
     name = tabs.env_tab_name()
@@ -270,9 +289,7 @@ def _session_page(ctx, state: dict, allow_missing_tab: bool):
         if page is not None:
             return page, None
         if not allow_missing_tab:
-            return None, {"ok": False, "code": "tab_gone",
-                          "error": f"Tab {tabs.TAB_ENV_VAR}={name} does not exist (closed, or the browser restarted)",
-                          "next": f"web tab new --name {name}  # create a new tab with the same name (or web tab list)"}
+            return None, _tab_gone_failure(state, name)
     # A closed recorded tab is not an error: the session falls back to an unnamed tab
     recorded = tabs.recorded_session_tab(state)
     recorded_page = tabs.named_tab_page(ctx, state, recorded) if recorded else None

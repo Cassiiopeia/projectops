@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+from pro_launch.commands.web import tabs
 from pro_launch.commands.web.ego_drive import close_session_spaces
 from pro_launch.commands.web.session import web_connect
 from pro_launch.registry import Action
@@ -22,6 +23,16 @@ def _wait_for_exit(pid: int) -> None:
     deadline = time.time() + EXIT_WAIT_SECONDS
     while pid_alive(pid) and time.time() < deadline:
         time.sleep(0.05)
+
+
+def _in_use_failure(state: dict) -> dict | None:
+    """Refuse to close a browser another session has driven since this session's last command"""
+    others = tabs.sessions_active_since_mine(state)
+    if not others:
+        return None
+    return {"ok": False, "code": "browser_in_use_by_other_session", "action": "close", "other_sessions": others,
+            "error": f"{len(others)} other session(s) drove this browser after your last command; closing it ends their work",
+            "next": "web tab close --name <your tab>  # leave the browser open, or web close --force after asking the user"}
 
 
 def _web_close(state: dict, state_f: Path) -> int:
@@ -123,6 +134,8 @@ def execute(args, state: dict, state_f: Path) -> int:
         return _close_stale(args)
     if getattr(args, "session_end", False):
         return _close_session_browsers()
+    if not args.force and (failure := _in_use_failure(state)):
+        return out(failure)
     if state.get("pid"):
         # Do not connect first — on an unresponsive browser both connect and close hang
         return _web_close(state, state_f)
@@ -130,6 +143,8 @@ def execute(args, state: dict, state_f: Path) -> int:
 
 
 def configure(p) -> None:
+    p.add_argument("--force", action="store_true",
+                   help="Close even when another session has driven this browser since your last command")
     p.add_argument("--stale", action="store_true",
                    help="Clean up abandoned pro-launch browsers instead of this project's (profile gone · no state file points to it · idle a long time)")
     p.add_argument("--dry-run", dest="dry_run", action="store_true", help="--stale: list only, do not stop")
