@@ -126,6 +126,19 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.ref }}
 
+      # A project's own gate (lint, tests, build), run before any version or tag is made. The repository owns the file,
+      # so template updates never touch it. A failure stops the release: nothing is finalized, merged or tagged.
+      - name: Run the project's pre-release check
+        run: |
+          if [ ! -f .github/pre-release-check.sh ]; then
+            echo "No .github/pre-release-check.sh: nothing to check"
+            exit 0
+          fi
+          bash .github/pre-release-check.sh || {
+            echo "::error title=Pre-release check failed::.github/pre-release-check.sh failed: no version or tag was created. Fix it on the release head and open the release PR again."
+            exit 1
+          }
+
       - name: Make version script executable
         run: |
           if [ -f ".github/scripts/version_manager.sh" ]; then
