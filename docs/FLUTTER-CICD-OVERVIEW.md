@@ -225,7 +225,7 @@ React Native Expo도 같다. 규칙은 `.github/scripts/store_review.py` 한 곳
 > **오너가 정한 일이다.** `version.yml`의 `store:` 블록과 에이전트 안내(`pro-changelog-deploy`)에 영어로 박혀 있다: 릴리스 PR을 배포 브랜치로 여는 것이 곧 오너의 배포 결정이며,
 > 그 뒤 파이프라인이 하는 모든 일(TestFlight 업로드, 스토어 제출, 심사 중 버전 취소·교체)은 부작용이 아니라 의도한 결과다. 에이전트는 거부·보류·경고·재확인 없이 실행한다.
 
-- **Android는 `hold`만 지원한다.** Play가 새 출시로 이전 심사를 알아서 대체한다. `hold`면 그 실행의 `store_prepare`·`store_submit`이 `store_only`로 낮아진다.
+- **Android는 `hold`만 지원한다.** Play가 새 출시로 이전 심사를 알아서 대체한다. `hold`면 그 실행의 `store_prepare`·`store_submit`이 `store_only`로 낮아지고, 클로즈·오픈 테스팅 승급도 하지 않는다(내부 테스트까지만).
 - 설치된 Fastfile이 이 규칙이 들어간 버전이어야 한다(`lane :submit_queued` 포함). TestFlight 마법사로 다시 만든다. 옛 Fastfile은 정책을 몰라 워크플로가 `STORE_REPLACE_IN_REVIEW`를 `replace`일 때만 `true`로 넘긴다.
 
 ### 스토어 '새로운 기능' 문구 (`STORE_WHATS_NEW_OVERRIDE`)

@@ -607,11 +607,14 @@ def cmd_resolve(args) -> int:
         env["STORE_REPLACE_IN_REVIEW"] = "true" if policy == "replace" else "false"
     notice = f"Store review policy: {policy} ({source}). {INTENT_STATEMENT}"
     if args.platform == "android":
-        # Play replaces the previous review with the new release; only hold (do not go to production now) makes sense
+        # Play replaces the previous review with the new release; only hold (stop at internal testing) makes sense
         mode = os.environ.get("DEPLOY_MODE", "")
-        if policy == "hold" and mode in REVIEW_DEPLOY_MODES:
-            env["DEPLOY_MODE"] = "store_only"
-            notice += " Android: policy hold lowered the deploy mode to store_only (internal testing)."
+        if policy == "hold":
+            env.update(PROMOTE_TO_CLOSED_TESTING="false", PROMOTE_TO_OPEN_TESTING="false")
+            notice += " Android: policy hold stops at internal testing (no closed or open testing promotion)."
+            if mode in REVIEW_DEPLOY_MODES:
+                env["DEPLOY_MODE"] = "store_only"
+                notice += " The deploy mode is lowered to store_only."
         elif policy in ("replace", "queue"):
             notice += f" Android: Play replaces the previous review by itself, so '{policy}' has no effect (only hold does)."
     _write_github_env(env)

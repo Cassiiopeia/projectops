@@ -58,6 +58,12 @@ on:
         default: "default"
         type: choice
         options: ["default", "true", "false"]
+      store_review:
+        description: "Production review, this run only: default = release PR label, then version.yml store.review_policy / hold = internal testing only"
+        required: false
+        default: "default"
+        type: choice
+        options: ["default", "auto", "hold"]
       force_upload_during_review:
         description: "Upload even while wait_for_review holds Play uploads. This restarts a production review in progress"
         required: false
@@ -66,6 +72,8 @@ on:
 
 permissions:
   contents: read
+  # Release PR labels (store-review: hold)
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}
@@ -293,6 +301,13 @@ jobs:
           if [ -n "$ignored" ]; then
             echo "::warning title=store-deploy.json::Not applied by the Expo Android workflow, which ends at closed testing: $ignored"
           fi
+
+      # Only hold matters on Android (#1644): it turns the closed testing promotion off for this run
+      - name: Resolve store review policy
+        env:
+          INPUT_STORE_REVIEW: ${{ github.event.inputs.store_review }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/store_review.py resolve --platform android
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1
