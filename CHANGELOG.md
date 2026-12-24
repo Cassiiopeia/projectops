@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.199.9  
-**Last updated:** 2026-12-24T15:53:20Z  
+**Current version:** 4.199.10  
+**Last updated:** 2026-12-24T16:03:44Z  
+
+---
+
+## [4.199.10] - 2026-12-24
+
+**PR:** #2140  
+
+**Bug fixes**
+- Android launch now reports crashes and covering dialogs
+- Screen checks no longer read old data after a freeze
 
 ---
 
