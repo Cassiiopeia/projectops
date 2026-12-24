@@ -321,7 +321,7 @@ def _cli_call(arguments: list, description: str, note: Optional[str] = None) -> 
 
 
 def _cli_spawn(tool_input: dict, brief_path: str, cwd: str) -> dict:
-    """paseo run with what create_agent would get; the prompt is read from the brief file when there is one"""
+    """paseo run with what create_agent would get"""
     settings = tool_input.get("settings") or {}
     folder, cli = os.path.realpath(cwd), paseo_hosts.cli_path()
     workspace = _workspace_for(cli, folder, should_create=False) if cli else None
@@ -335,8 +335,11 @@ def _cli_spawn(tool_input: dict, brief_path: str, cwd: str) -> dict:
                      note="started from outside Paseo: the phone app shows it at the top level, not under you; "
                           f"check that the cwd it prints is {folder} (another folder: stop it and tell the user), then record "
                           "the id with agent register --runtime-ref")
-    prompt = f'"$(cat {quoted(brief_path)})"' if brief_path else quoted(tool_input["initialPrompt"])
-    call["input"]["command"] += f" {prompt}"
+    # One line naming the brief file, never a shell substitution: PowerShell cuts a multi-line one into pieces
+    prompt = tool_input["initialPrompt"]
+    if brief_path:
+        prompt = prompt.replace(brief_path, brief_path.replace("\\", "/"))
+    call["input"]["command"] += f" {quoted(prompt)}"
     return call
 
 
