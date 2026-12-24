@@ -19,6 +19,8 @@ Stores have a separate "What's New" field per language. If you upload one text t
 
 Do not call an external AI service. The agent running this skill translates directly.
 
+The App Store text leaves out lines that name Android or Google Play, and the Play text leaves out lines that name iOS, iPhone, iPad or the App Store (#1955).
+
 ## Choosing target languages
 
 **The translation targets are exactly `release_language.store.translation_targets`** — every store language that differs from the notes language (`notes_language`). The CLI computes it from the keys below. Example: `store_locales: ["ko-KR", "en-US", "ja-JP", "zh-CN"]`.

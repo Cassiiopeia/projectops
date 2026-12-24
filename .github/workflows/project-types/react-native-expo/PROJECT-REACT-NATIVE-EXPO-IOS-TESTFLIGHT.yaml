@@ -430,7 +430,7 @@ jobs:
               || DEFAULT_NOTES="v$VERSION update"
             rm -f "$NOTES_FILE"
             if [ -f "CHANGELOG.json" ]; then
-              python3 .github/scripts/changelog_manager.py export --version "$VERSION" --output "$NOTES_FILE" --store || true
+              python3 .github/scripts/changelog_manager.py export --version "$VERSION" --output "$NOTES_FILE" --store --platform ios || true
             fi
             if [ ! -s "$NOTES_FILE" ]; then printf '%s\n' "$DEFAULT_NOTES" > "$NOTES_FILE"; fi
             # App Store Connect "What to Test" limit is 4000 bytes (3800 with margin)

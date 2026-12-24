@@ -349,7 +349,7 @@ jobs:
 
           if [ -f "CHANGELOG.json" ]; then
             python3 ./.github/scripts/changelog_manager.py generate-md
-            python3 ./.github/scripts/changelog_manager.py export --version $VERSION --output final_release_notes.txt --store
+            python3 ./.github/scripts/changelog_manager.py export --version $VERSION --output final_release_notes.txt --store --platform ios
 
             # Use the default text when the extraction is empty
             if [ ! -s final_release_notes.txt ]; then
