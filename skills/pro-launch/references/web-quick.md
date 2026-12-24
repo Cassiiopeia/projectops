@@ -27,7 +27,7 @@ Enough for a normal form or page task: read this instead of `web.md`, and open `
 {CLI} web upload --files <path> [--selector "input[type=file]"]   # file under the project or run folder
 {CLI} web wait --text "<text>" | --gone "<text>" [--timeout 120]
 {CLI} web shot --out <name>           # only when the layout matters; then Read the file
-{CLI} web close                       # refused if another session used this browser after you
+{CLI} web close                       # refused if another session started this browser or used it after you
 ```
 
 ## How to go fast without going wrong

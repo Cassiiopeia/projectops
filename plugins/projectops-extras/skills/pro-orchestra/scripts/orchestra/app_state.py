@@ -62,11 +62,19 @@ def idle_ids(run: Path, agent_ids) -> set:
     return {agent_id for agent_id, (states, ref) in _listed(run, agent_ids, "live_states").items() if states.get(ref) is False}
 
 
+def reset_waiting_ids(run: Path) -> set:
+    """Agents stopped at a usage limit that the watcher wakes after the reset, closed sessions included"""
+    from . import watcher  # it imports this module
+
+    waiting = store.read_json(watcher.state_path(run), {}).get("waiting") or []
+    return {entry.get("agent_id") for entry in waiting}
+
+
 def closed_owners(run: Path) -> list:
-    """(task, agent id) of held tasks whose worker session is closed and resumable; the tasks stay with their workers"""
+    """(task, agent id) of held tasks whose worker session is closed and resumable; the tasks stay with their workers (not those waiting for a limit reset)"""
     held = [task for task in ledger.list_tasks(run)
             if task["status"] in statuses.ACTIVE_STATUSES and task.get("agent_id") and not task.get("machine")]
-    closed = closed_ids(run, {task["agent_id"] for task in held})
+    closed = closed_ids(run, {task["agent_id"] for task in held}) - reset_waiting_ids(run)
     return [(task, task["agent_id"]) for task in held
             if task["agent_id"] in closed and not stops.is_stopped(run, task["id"], task["agent_id"])]
 

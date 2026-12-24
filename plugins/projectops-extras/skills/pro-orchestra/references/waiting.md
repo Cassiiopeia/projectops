@@ -22,6 +22,8 @@ To wait for workers, `wait --worker tN` (repeatable) or `wait --workers` adds th
 whoever leads only on a report, failure, stall, unclaimed dispatch or ended worker, each event once, events close
 together in one message, and never because time passed. `wait --cancel <job>`, `wait --cancel --task tN` or
 `wait --cancel --all-workers` end waits silently.
+A stall is a lease that ran out on a worker that no longer writes. A missed heartbeat alone is not one: a session that
+wrote within 5 minutes, or that waits on its own background command (up to 60 minutes), is left alone.
 
 | Your session | How to wait |
 |---|---|

@@ -1,7 +1,192 @@
 # Changelog
 
-**Current version:** 4.199.5  
-**Last updated:** 2026-12-24T11:36:56Z  
+**Current version:** 4.201.8  
+**Last updated:** 2026-12-24T21:23:43Z  
+
+---
+
+## [4.201.8] - 2026-12-24
+
+**PR:** #2188  
+
+**Bug fixes**
+- App screenshots work on a physical iOS 18 iPhone
+- The watcher now notices a lead that is being refused because of a usage limit
+
+**Documentation**
+- How to press the screen of a physical iPhone on iOS 18
+
+---
+
+## [4.201.7] - 2026-12-24
+
+**PR:** #2183  
+
+**Bug fixes**
+- A model seat held by a worker saved under its short agent id is no longer dropped, so the limit on a self-hosted model keeps counting it.
+
+---
+
+## [4.201.6] - 2026-12-24
+
+**PR:** #2181  
+
+**New features**
+- Background watchers of a multi-agent run now move to a newer installed release by themselves, and status shows their versions
+
+**Bug fixes**
+- A worker no longer waits behind itself in a lock queue when its id is written short and full
+- A mistyped lock name that resembles one in use now answers with a warning
+
+---
+
+## [4.201.5] - 2026-12-24
+
+**PR:** #2176  
+
+**Bug fixes**
+- A worker in the middle of a turn is no longer reported as stalled just because it missed a heartbeat
+
+---
+
+## [4.201.4] - 2026-12-24
+
+**PR:** #2174  
+
+**Bug fixes**
+- A task handed to a session by its short id no longer shows that worker as stalled while it works
+
+---
+
+## [4.201.3] - 2026-12-24
+
+**PR:** #2171  
+
+**Bug fixes**
+- A lead stopped at its usage limit is now noticed even when its scheduled heartbeats are still listed
+
+---
+
+## [4.201.2] - 2026-12-24
+
+**PR:** #2169  
+
+**Bug fixes**
+- The lead of a multi-agent run is no longer woken by an empty "workers" message
+- A worker that is still writing or waiting on its own background command is no longer reported as stalled
+- A task that belongs to another repository is now worked there, with that repository's forbidden commands
+- Results written in the issue body are now counted when looking for missing evidence
+
+---
+
+## [4.201.1] - 2026-12-24
+
+**PR:** #2167  
+
+**Bug fixes**
+- A CI job that no runner ever picked up is now reported as never started, with the reason, instead of an expired log
+
+---
+
+## [4.201.0] - 2026-12-24
+
+**PR:** #2160  
+
+**New features**
+- A multi-agent run now says when an account will hit its usage cap before the reset, and how many tasks wait for each device or build lock
+- Verifying a task warns about unreviewed changes to user data and offers to remove the worktree of a closed issue
+- A usage cap can be kept right up to the reset, or set only until the next reset
+
+**Bug fixes**
+- A lock handed to a worker of another run can be used at once
+- An older installed copy no longer takes over the background watcher and repeats fixed alerts
+
+---
+
+## [4.200.1] - 2026-12-24
+
+**PR:** #2151  
+
+**Bug fixes**
+- Closing a release PR now stops the release
+- A wrong ID is no longer filed as a missing feature
+
+---
+
+## [4.200.0] - 2026-12-24
+
+**PR:** #2147  
+
+**New features**
+- Limit how many workers use one self-hosted model at once, for the whole computer (`max_sessions`) and per lead (`max_sessions_per_lead`). Settings without these keys, subscription profiles and the build lock behave as before.
+
+---
+
+## [4.199.12] - 2026-12-24
+
+**PR:** #2144  
+
+**Bug fixes**
+- Issue and PR lists now say when they are cut off
+
+---
+
+## [4.199.11] - 2026-12-24
+
+**PR:** #2141  
+
+**Bug fixes**
+- A replaced lead is no longer woken after a limit reset
+
+---
+
+## [4.199.10] - 2026-12-24
+
+**PR:** #2140  
+
+**Bug fixes**
+- Android launch now reports crashes and covering dialogs
+- Screen checks no longer read old data after a freeze
+
+---
+
+## [4.199.9] - 2026-12-24
+
+**PR:** #2135  
+
+**Bug fixes**
+- Ticked "Done when" comments now count as results
+- Missing lines say first what each one lacks
+- No more wake-ups for workers waiting for a limit reset
+
+---
+
+## [4.199.8] - 2026-12-24
+
+**PR:** #2131  
+
+**Bug fixes**
+- The lead relay is asked only while the stopped session still holds the seat, not after the seat has already moved
+
+---
+
+## [4.199.7] - 2026-12-24
+
+**PR:** #2129  
+
+**Bug fixes**
+- `web close` no longer closes a browser started by another or an unknown session without `--force`
+- `evidence-gaps` counts short output blocks under a result heading and tables with a 확인 column as result evidence
+
+---
+
+## [4.199.6] - 2026-12-24
+
+**PR:** #2127  
+
+**Bug fixes**
+- When the lead stops at a usage limit, an earlier lead on a free account is asked to take the seat
+- Automatic next-task assignment leaves just-added tasks and resting workers alone
 
 ---
 

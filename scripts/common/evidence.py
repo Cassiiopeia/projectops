@@ -62,9 +62,16 @@ LOG_EXCERPT_MINIMUM_LINES = 3
 _LOG_CONTEXT_LOOKBACK_LINES = 3
 # Fence languages that are never logs
 _NON_LOG_FENCE_LANGUAGES = {"mermaid"}
+# Fence languages that hold commands to run: under a result heading too, they need the full line count
+_COMMAND_FENCE_LANGUAGES = {"bash", "sh", "shell", "zsh", "powershell", "pwsh", "cmd", "bat"}
+
+# Headings of an issue body that hold results ("🔎 Results", "## 검증"); what was expected or happened is the problem
+_BODY_RESULT_TITLE_PATTERN = re.compile(r"\b(results?|verification|verified|evidence)\b|결과|검증|증거", re.IGNORECASE)
+_BODY_PROBLEM_TITLE_PATTERN = re.compile(r"\b(expected|actual|problem|reproduce)\b|기대|예상|현재|실제|문제|재현", re.IGNORECASE)
+_SETEXT_UNDERLINE_PATTERN = re.compile(r"^\s{0,3}(-{3,}|={3,})\s*$")
 
 # Result column names in a test table header (English and Korean)
-_RESULT_COLUMN_PATTERN = re.compile(r"\b(result|results|status|outcome|actual|output|pass(?:ed)?|verdict)\b|결과|상태|실제|출력|통과|판정",
+_RESULT_COLUMN_PATTERN = re.compile(r"\b(result|results|status|outcome|actual|output|pass(?:ed)?|verdict)\b|결과|상태|실제|출력|통과|판정|확인",
                                     re.IGNORECASE)
 # A before/after comparison (table header columns here, a whole comment for number proofs)
 BEFORE_PATTERN = re.compile(r"\bbefore\b|이전|변경 전|수정 전|적용 전|전\s*[|:→>]", re.IGNORECASE)
@@ -92,6 +99,11 @@ def has_run_link(body: str) -> bool:
 
 def fenced_blocks(body: str) -> list[tuple[bool, str, list[str]]]:
     """Fenced blocks > (is under an evidence heading or names a log just above, lines above, non-empty content lines)"""
+    return [block[:3] for block in _scan_fences(body)]
+
+
+def _scan_fences(body: str) -> list[tuple[bool, str, list[str], bool]]:
+    """fenced_blocks plus is_result_output: output under an evidence heading, where one line is already a result"""
     lines = body.splitlines()
     evidence_heading_level = 0  # level of the evidence heading the current lines are under, 0 when none
     blocks, index = [], 0
@@ -112,15 +124,16 @@ def fenced_blocks(body: str) -> list[tuple[bool, str, list[str]]]:
         context = " ".join(lines[max(0, index - _LOG_CONTEXT_LOOKBACK_LINES):index])
         is_log_context = bool(evidence_heading_level) or bool(_LOG_CONTEXT_PATTERN.search(context))
         if language not in _NON_LOG_FENCE_LANGUAGES:
-            blocks.append((is_log_context, context, content_lines))
+            is_command = language in _COMMAND_FENCE_LANGUAGES or all(text.lstrip().startswith("$ ") for text in content_lines)
+            blocks.append((is_log_context, context, content_lines, bool(evidence_heading_level) and not is_command))
         index = closing + 1
     return blocks
 
 
 def has_log_excerpt(body: str) -> bool:
-    """Fenced block of 3+ non-empty lines under an evidence heading or right after a line that mentions a log or output"""
-    return any(is_log_context and len(content_lines) >= LOG_EXCERPT_MINIMUM_LINES
-               for is_log_context, _, content_lines in fenced_blocks(body))
+    """Output block under an evidence heading (any length), or 3+ lines right after a line that mentions a log or output"""
+    return any(content_lines and (is_result_output or (is_log_context and len(content_lines) >= LOG_EXCERPT_MINIMUM_LINES))
+               for is_log_context, _, content_lines, is_result_output in _scan_fences(body))
 
 
 def has_test_table(body: str) -> bool:
@@ -144,11 +157,38 @@ EVIDENCE_KINDS: dict[str, EvidenceKind] = {kind.name: kind for kind in (
     EvidenceKind("image", "screenshot, recording or other image (markdown, <img>, uploaded asset URL)", has_image),
     EvidenceKind("video", "link to a recording (.mp4, .mov, .webm), usually next to its GIF preview", has_video),
     EvidenceKind("run_link", "GitHub Actions run or job link", has_run_link),
-    EvidenceKind("log_excerpt", f"fenced block of {LOG_EXCERPT_MINIMUM_LINES}+ lines under an evidence heading or after a line naming a log",
+    EvidenceKind("log_excerpt", f"output block under an evidence heading, or {LOG_EXCERPT_MINIMUM_LINES}+ fenced lines after a line naming a log",
                  has_log_excerpt),
     EvidenceKind("test_table", "markdown table with a result column, or Before and After columns", has_test_table),
     EvidenceKind("no_evidence_reason", f"explicit '{NO_EVIDENCE_LINE_EXAMPLE}' line (or the Korean form)", has_no_evidence_reason),
 )}
+
+
+def body_result_sections(body: str) -> list[str]:
+    """Issue body > its result sections (# and underlined headings), each as a text under a result heading"""
+    lines = body.splitlines()
+    sections: list[list[str]] = []
+    section_level, is_fenced = 0, False
+    for index, line in enumerate(lines):
+        if _FENCE_PATTERN.match(line):
+            is_fenced = not is_fenced
+        level, title = 0, ""
+        if not is_fenced:
+            heading = _HEADING_PATTERN.match(line)
+            underline = _SETEXT_UNDERLINE_PATTERN.match(lines[index + 1]) if index + 1 < len(lines) else None
+            if heading:
+                level, title = len(heading.group(1)), line[heading.end():]
+            elif underline and line.strip():
+                level, title = 1 if underline.group(1).startswith("=") else 2, line
+        if level and (not section_level or level <= section_level):
+            is_result = bool(_BODY_RESULT_TITLE_PATTERN.search(title)) and not _BODY_PROBLEM_TITLE_PATTERN.search(title)
+            section_level = level if is_result else 0
+            if is_result:
+                sections.append(["## Results"])
+            continue
+        if section_level:
+            sections[-1].append(line)
+    return ["\n".join(section) for section in sections]
 
 
 def find_evidence(bodies: Iterable[str], kinds: Iterable[str] | None = None) -> list[str]:

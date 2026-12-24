@@ -4,12 +4,14 @@ after the holder's agent was seen gone or idle. Every new grant has a higher num
 """
 from __future__ import annotations
 
+import difflib
 import re
 import time
 from dataclasses import dataclass
 from typing import Optional
 
 from . import store
+from . import agent_ids, model_seats
 from .device_lock_bridge import normalise_lock_name as _lowercased
 from . import proc
 from .leases import has_passed, lease_end_text, now_text, parse_timestamp
@@ -31,6 +33,10 @@ LEFT_MARK_SECONDS = 86400
 # The one lock with several slots (heavy work: builds, tests, video analysis); `heavy` is the short name for it
 HEAVY_NAME = "heavy-build"
 HEAVY_ALIAS = "heavy"
+# Most slots one lock name can have (a model without a computer limit still counts its holders)
+MAX_SLOTS = 16
+# How alike two lock names must be for a new one to be called a likely typo (difflib ratio)
+SIMILAR_NAME_RATIO = 0.85
 # A holder is looked at once per this many seconds; seconds with no build before it counts as not working
 IDLE_LOOK_SECONDS = 60
 IDLE_HOLDER_SECONDS = 600
@@ -69,8 +75,8 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
     name = normalise_lock_name(name)
     if not NAME_PATTERN.fullmatch(name):
         return Refusal("bad_lock_name", {"name": name[:64]})
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         key = _slot_for(data["locks"], name, holder, slots, dead_grant)
         record = data["locks"].get(key)
         is_own = record is not None and (record["run_id"], record["agent_id"]) == (holder.run_id, holder.agent_id)
@@ -83,13 +89,13 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
             _look_in_queue(queue, holder)
         if record is not None and not is_own and not (is_dead or (is_stale and holder_observed in HOLDER_STATES)):
             _add_waiter(record, holder)
-            store.write_json(_path(), data)
+            store.write_json(locks_path(), data)
             return Refusal("lock_stale" if is_stale else "lock_held", {
                 "name": name, "holder_run": record["run_name"] or record["run_id"], "holder_agent": record["agent_id"],
                 "holder_runtime": record["runtime"], "since": record["since"], "lease_until": record["lease_until"]})
         first = None if is_own else _first_waiter(queue, is_stopped, rank)
         if first and (first["run_id"], first["agent_id"]) != (holder.run_id, holder.agent_id):
-            store.write_json(_path(), data)
+            store.write_json(locks_path(), data)
             return Refusal("lock_queued", {"name": name, "next_agent": first["agent_id"]})
         queue[:] = [entry for entry in queue if (entry["run_id"], entry["agent_id"]) != (holder.run_id, holder.agent_id)]
         waiting = [entry for entry in (record or {}).get("waiting", [])
@@ -111,44 +117,47 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
                    "runner": record.get("runner") if is_own else None}
         # A take or renewal by the holder is work: the new record carries no idle clock
         data["locks"][key] = granted
-        store.write_json(_path(), data)
+        store.write_json(locks_path(), data)
     return granted
 
 
 def _slot_of_grant(name: str, grant: int) -> str:
     name = normalise_lock_name(name)
-    with store.locked(_path()):
-        data = _read()
-    return next((key for key, record in data["locks"].items() if _is_slot_of(key, name) and record["grant"] == grant), name)
+    with store.locked(locks_path()):
+        data = read_locks()
+    return next((key for key, record in data["locks"].items() if is_slot_of(key, name) and record["grant"] == grant), name)
 
 
 def family(name: str) -> list:
-    """The names held now that belong to this lock: itself, and for the heavy lock its slots"""
+    """The names held now that belong to this lock: itself and its numbered slots"""
     name = normalise_lock_name(name)
-    with store.locked(_path()):
-        data = _read()
-    return [key for key in sorted(data["locks"]) if _is_slot_of(key, name)]
+    with store.locked(locks_path()):
+        data = read_locks()
+    return [key for key in sorted(data["locks"]) if is_slot_of(key, name)]
 
 
 def held_slot(name: str, run_id: str, agent_id: str) -> str:
     """The slot of this lock the agent holds; the name itself when it holds none"""
     name = normalise_lock_name(name)
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
     return next((key for key, record in sorted(data["locks"].items())
-                 if _is_slot_of(key, name) and (record["run_id"], record["agent_id"]) == (run_id, agent_id)), name)
+                 if is_slot_of(key, name) and (record["run_id"], record["agent_id"]) == (run_id, agent_id)), name)
 
 
-def _is_slot_of(key: str, name: str) -> bool:
-    return key == name or (name == HEAVY_NAME and key.startswith(f"{name}/"))
+def is_slot_of(key: str, name: str) -> bool:
+    """The name itself, or a numbered slot of the heavy lock or of a model seat (name/2 ...)"""
+    return key == name or ((name == HEAVY_NAME or name.startswith(model_seats.SEAT_PREFIX)) and key.startswith(f"{name}/"))
 
 
 def _slot_for(locks: dict, name: str, holder: Holder, slots: int, dead_grant: Optional[int]) -> str:
     """The caller's own slot, else a free one, else one whose holder can never give it back; all full: the first"""
     keys = [name, *[f"{name}/{number}" for number in range(2, slots + 1)]]
-    own = next((key for key, record in locks.items() if _is_slot_of(key, name)
+    own = next((key for key, record in locks.items() if is_slot_of(key, name)
                 and (record["run_id"], record["agent_id"]) == (holder.run_id, holder.agent_id)), None)
-    free = next((key for key in keys if key not in locks), None)
+    # Slots above the caller's count may exist (another run's higher setting): they count too
+    is_room = sum(1 for key in locks if is_slot_of(key, name)) < slots
+    free = next((key for key in keys if key not in locks), None) if is_room else None
     dead = next((key for key in keys if key in locks and locks[key]["grant"] == dead_grant), None)
     return own or free or dead or name
 
@@ -160,12 +169,12 @@ def queue_up(name: str, holder: Holder, wait_started: Optional[float] = None):
     name = normalise_lock_name(name)
     if not NAME_PATTERN.fullmatch(name):
         return None
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         if _has_left(data, name, holder, wait_started):
             return Refusal("lock_left", {"name": name})
         _look_in_queue(data.setdefault("queues", {}).setdefault(name, []), holder)
-        store.write_json(_path(), data)
+        store.write_json(locks_path(), data)
 
 
 def leave(name: str, run_id: str, agent_id: str, is_stopped=None, rank=None) -> dict:
@@ -174,12 +183,12 @@ def leave(name: str, run_id: str, agent_id: str, is_stopped=None, rank=None) -> 
     """
     name = normalise_lock_name(name)
     leaver = (run_id, agent_id)
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         queue = data.setdefault("queues", {}).setdefault(name, [])
         first = _first_waiter(queue, is_stopped, rank)
         was_first = first is not None and (first["run_id"], first["agent_id"]) == leaver
-        records = [record for key, record in data["locks"].items() if _is_slot_of(key, name)]
+        records = [record for key, record in data["locks"].items() if is_slot_of(key, name)]
         was_queued = False
         for entries in [queue, *(record["waiting"] for record in records)]:
             kept = [entry for entry in entries if (entry["run_id"], entry["agent_id"]) != leaver]
@@ -190,7 +199,7 @@ def leave(name: str, run_id: str, agent_id: str, is_stopped=None, rank=None) -> 
         marks[_left_key(name, run_id, agent_id)] = now
         data["left"] = marks
         next_waiter = _first_waiter(queue, is_stopped, rank) if was_first else None
-        store.write_json(_path(), data)
+        store.write_json(locks_path(), data)
     return {"was_queued": was_queued, "next_waiter": next_waiter}
 
 
@@ -205,8 +214,8 @@ def _has_left(data: dict, name: str, holder: Holder, wait_started: Optional[floa
 
 def queues(rank=None) -> dict:
     """{lock name: agent ids still waiting, first in line first}"""
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
     now = time.time()
     waiting = {name: [entry["agent_id"] for entry in sorted(queue, key=rank or (lambda _entry: 0))
                       if now - entry["seen_at"] <= WAITER_FRESH_SECONDS]
@@ -215,25 +224,42 @@ def queues(rank=None) -> dict:
 
 
 def hand_over(name: str, holder: Holder, minutes: float):
-    """The lead's explicit take-over: `holder` has it now, whoever held it > the record it replaced ({} when free)"""
+    """The lead's explicit take-over: `holder` has it now, whoever held it > (the record it replaced, {} when free,
+    and the holder as granted: its run is the one the agent is queued in, so its own `lock wait` sees the lock as its own)
+    """
     name = normalise_lock_name(name)
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         record = data["locks"].get(name)
         if record is not None and record["run_id"] != holder.run_id:
             return Refusal("lock_not_yours", {"name": name, "holder_run": record["run_name"] or record["run_id"],
                                               "holder_agent": record["agent_id"]})
+        queue = data.setdefault("queues", {}).setdefault(name, [])
+        # A waiter keeps it only if its own take asks to (`lock wait` does, `lock run` gives it back when it ends)
+        is_waiting = any(entry["agent_id"] == holder.agent_id for entry in queue)
+        holder = _as_queued(queue, holder)
         data["last_grant"] += 1
         data["locks"][name] = {"run_id": holder.run_id, "project": holder.project, "run_name": holder.run_name,
                                "agent_id": holder.agent_id, "runtime": holder.runtime, "session_ids": [],
                                "since": now_text(), "lease_until": lease_end_text(minutes), "seen_at": time.time(),
                                "held_from": time.time(), "grant": data["last_grant"],
                                "waiting": (record or {}).get("waiting", []), "minutes": minutes, "told": [],
-                               "is_kept": True, "runner": None}
-        queue = data.setdefault("queues", {}).setdefault(name, [])
+                               "is_kept": not is_waiting, "runner": None}
         queue[:] = [entry for entry in queue if (entry["run_id"], entry["agent_id"]) != (holder.run_id, holder.agent_id)]
-        store.write_json(_path(), data)
-    return record or {}
+        store.write_json(locks_path(), data)
+    return record or {}, holder
+
+
+def _as_queued(queue: list, holder: Holder) -> Holder:
+    """The holder under the run it waits in; unchanged when it waits in the lead's run or does not wait at all"""
+    now = time.time()
+    places = [entry for entry in queue
+              if entry["agent_id"] == holder.agent_id and now - entry["seen_at"] <= WAITER_FRESH_SECONDS]
+    if not places or any(entry["run_id"] == holder.run_id for entry in places):
+        return holder
+    place = places[0]
+    run_meta = store.read_json(store.run_dir(place["project"], place["run_id"]) / store.RUN_FILE_NAME, {})
+    return Holder(place["run_id"], place["project"], run_meta.get("name"), holder.agent_id, holder.runtime)
 
 
 def give_turn(name: str, run_id: str, agent_id: str):
@@ -241,8 +267,8 @@ def give_turn(name: str, run_id: str, agent_id: str):
     The place holds until it waits for the lock again; meanwhile it does not block the others
     """
     name = normalise_lock_name(name)
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         record = data["locks"].get(name)
         if record is None or (record["run_id"], record["agent_id"]) != (run_id, agent_id):
             return Refusal("lock_not_yours", {"name": name, "holder_run": (record or {}).get("run_name") or "-",
@@ -252,14 +278,14 @@ def give_turn(name: str, run_id: str, agent_id: str):
         queue.append({"run_id": run_id, "project": record["project"], "agent_id": agent_id, "since": now_text(),
                       "seen_at": 0})
         del data["locks"][name]
-        store.write_json(_path(), data)
+        store.write_json(locks_path(), data)
     return record
 
 
 def waiting_rows(rank=None) -> dict:
     """{lock name: queue entries still looking, first in line first}"""
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
     now = time.time()
     rows = {name: [entry for entry in sorted(queue, key=rank or (lambda _entry: 0))
                    if now - entry["seen_at"] <= WAITER_FRESH_SECONDS]
@@ -270,8 +296,8 @@ def waiting_rows(rank=None) -> dict:
 def release(name: str, run_id: str, agent_id: str, is_lead: bool):
     """The holder, or the lead of the holder's run > the freed record; anything else is refused. A free lock is not an error"""
     name = held_slot(name, run_id, agent_id)
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         record = data["locks"].get(name)
         if record is None:
             return {}
@@ -279,21 +305,21 @@ def release(name: str, run_id: str, agent_id: str, is_lead: bool):
             return Refusal("lock_not_yours", {"name": name, "holder_run": record["run_name"] or record["run_id"],
                                               "holder_agent": record["agent_id"]})
         del data["locks"][name]
-        store.write_json(_path(), data)
+        store.write_json(locks_path(), data)
     return record
 
 
 def record_of(name: str) -> Optional[dict]:
-    with store.locked(_path()):
-        return _read()["locks"].get(normalise_lock_name(name))
+    with store.locked(locks_path()):
+        return read_locks()["locks"].get(normalise_lock_name(name))
 
 
 def claim_idle_look(name: str) -> Optional[dict]:
     """The record, when its holder is due for a look (one of all the waiters gets it), else None"""
     name = normalise_lock_name(name)
     now = time.time()
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         record = data["locks"].get(name)
         if record is None or now - record.get("looked_at", 0) < IDLE_LOOK_SECONDS:
             return None
@@ -301,7 +327,7 @@ def claim_idle_look(name: str) -> Optional[dict]:
         if now - record.get("looked_at", 0) > 3 * IDLE_LOOK_SECONDS:
             record.pop("idle_since", None)
         record["looked_at"] = now
-        store.write_json(_path(), data)
+        store.write_json(locks_path(), data)
     return record
 
 
@@ -309,13 +335,13 @@ def claim_ended_look(name: str) -> bool:
     """True for the one caller that is to ask the app about the holder now"""
     name = normalise_lock_name(name)
     now = time.time()
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         record = data["locks"].get(name)
         if record is None or now - record.get("ended_looked_at", 0) < ENDED_LOOK_SECONDS:
             return False
         record["ended_looked_at"] = now
-        store.write_json(_path(), data)
+        store.write_json(locks_path(), data)
     return True
 
 
@@ -325,8 +351,8 @@ def note_holder_state(name: str, grant: int, state: Optional[str]) -> None:
     """
     name = normalise_lock_name(name)
     now = time.time()
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         record = data["locks"].get(name)
         if record is None or record["grant"] != grant:
             return
@@ -339,31 +365,31 @@ def note_holder_state(name: str, grant: int, state: Optional[str]) -> None:
                 record.pop(key, None)
             if state == "ended":
                 record["is_holder_ended"] = True
-        store.write_json(_path(), data)
+        store.write_json(locks_path(), data)
 
 
 def lost_in(run_id: str) -> list:
     """Agents of this run still to be told that a lock of theirs passed on"""
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
     return sorted({entry["agent_id"] for entry in data.get("lost", []) if entry["run_id"] == run_id})
 
 
 def pop_lost(run_id: str, agent_id: str) -> list:
     """The lock names this agent lost, each handed out once"""
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         mine = [entry for entry in data.get("lost", []) if (entry["run_id"], entry["agent_id"]) == (run_id, agent_id)]
         if mine:
             data["lost"] = [entry for entry in data["lost"] if entry not in mine]
-            store.write_json(_path(), data)
+            store.write_json(locks_path(), data)
     return sorted({entry["name"] for entry in mine})
 
 
 def waiting_of(run_id: str, agent_id: str) -> list:
     """(lock name, waiting since in epoch seconds) of every queue this agent still looks at"""
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
     now = time.time()
     return [(name, _epoch_of(entry.get("since"), now)) for name, queue in sorted(data.get("queues", {}).items()) for entry in queue
             if (entry["run_id"], entry["agent_id"]) == (run_id, agent_id) and now - entry["seen_at"] <= WAITER_FRESH_SECONDS]
@@ -378,8 +404,8 @@ def _epoch_of(text, fallback: float) -> float:
 def claim_runner(name: str, grant: int, pid: int) -> bool:
     """This process runs its command under the grant; False while another living one does"""
     name = _slot_of_grant(name, grant)
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         record = data["locks"].get(name)
         if record is None or record["grant"] != grant:
             return False
@@ -387,15 +413,15 @@ def claim_runner(name: str, grant: int, pid: int) -> bool:
         if runner and runner != pid and proc.pid_alive(runner):
             return False
         record["runner"] = pid
-        store.write_json(_path(), data)
+        store.write_json(locks_path(), data)
     return True
 
 
 def end_run(name: str, run_id: str, agent_id: str, pid: int) -> bool:
     """The command ended: the lock it was run under is freed unless taken explicitly; True when it stays held"""
     name = held_slot(name, run_id, agent_id)
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         record = data["locks"].get(name)
         if record is None or (record["run_id"], record["agent_id"]) != (run_id, agent_id) or record.get("runner") != pid:
             return False
@@ -404,33 +430,33 @@ def end_run(name: str, run_id: str, agent_id: str, pid: int) -> bool:
             record["runner"] = None
         else:
             del data["locks"][name]
-        store.write_json(_path(), data)
+        store.write_json(locks_path(), data)
     return is_kept
 
 
 def renew_in_use(name: str, grant: int) -> None:
     """The holder was seen using it: the lease moves on, never back"""
     name = normalise_lock_name(name)
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         record = data["locks"].get(name)
         if record is None or record["grant"] != grant:
             return
         record["lease_until"] = max(record["lease_until"], lease_end_text(record.get("minutes") or 30))
         record["seen_at"] = record["used_at"] = time.time()
-        store.write_json(_path(), data)
+        store.write_json(locks_path(), data)
 
 
 def claim_notice(name: str, grant: int, notice: str) -> bool:
     """True the first time this notice is asked for on this grant"""
     name = normalise_lock_name(name)
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         record = data["locks"].get(name)
         if record is None or record["grant"] != grant or notice in record.get("told", []):
             return False
         record.setdefault("told", []).append(notice)
-        store.write_json(_path(), data)
+        store.write_json(locks_path(), data)
     return True
 
 
@@ -438,8 +464,8 @@ def note_idle(name: str, grant: int, is_working: bool) -> float:
     """Keeps the start of the holder's idle time; returns how many seconds it has been idle"""
     name = normalise_lock_name(name)
     now = time.time()
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
         record = data["locks"].get(name)
         if record is None or record["grant"] != grant:
             return 0
@@ -447,14 +473,14 @@ def note_idle(name: str, grant: int, is_working: bool) -> float:
             record.pop("idle_since", None)
         else:
             record.setdefault("idle_since", now)
-        store.write_json(_path(), data)
+        store.write_json(locks_path(), data)
     return 0 if is_working else now - record["idle_since"]
 
 
 def held_by(run_id: str, agent_id: str) -> list:
     """Names this agent holds"""
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
     return [name for name, record in data["locks"].items() if (record["run_id"], record["agent_id"]) == (run_id, agent_id)]
 
 
@@ -476,26 +502,58 @@ def _first_waiter(queue: list, is_stopped, rank=None) -> Optional[dict]:
 
 def held() -> list:
     """Every lock that is held now, stale ones marked"""
-    with store.locked(_path()):
-        data = _read()
+    with store.locked(locks_path()):
+        data = read_locks()
     return [{"name": name, **record, "is_stale": has_passed(record["lease_until"])}
             for name, record in sorted(data["locks"].items())]
 
 
-def _path():
+def locks_path():
     return work_dir(store.SKILL_FOLDER_NAME) / FILE_NAME
 
 
-def _read() -> dict:
-    """Locks and waiters of closed or removed runs are dropped as they are read"""
-    data = store.read_json(_path(), {"last_grant": 0, "locks": {}})
+def read_locks() -> dict:
+    """Locks and waiters of closed or removed runs are dropped as they are read, and seats whose task is over"""
+    data = store.read_json(locks_path(), {"last_grant": 0, "locks": {}})
+    # Before the seats are judged: their holder is compared with the ledger, which reads full ids
+    _with_full_ids(data)
     live = {}
     for name, record in data["locks"].items():
-        if _is_run_open(record["project"], record["run_id"]):
+        if _is_run_open(record["project"], record["run_id"]) and (not record.get("task_id") or model_seats.refresh(record)):
             record["waiting"] = [entry for entry in record["waiting"] if _is_run_open(entry["project"], entry["run_id"])]
             live[name] = record
     data["locks"] = live
     return data
+
+
+def _with_full_ids(data: dict) -> None:
+    """Ids stored short read as the full ones; a queue that then holds one agent twice keeps its first place"""
+    records = list(data["locks"].values())
+    for entry in [*records, *data.get("lost", [])]:
+        entry["agent_id"] = agent_ids.expand(entry["agent_id"])
+    for entries in [*data.get("queues", {}).values(), *(record["waiting"] for record in records)]:
+        kept: dict = {}
+        for entry in entries:
+            entry["agent_id"] = agent_ids.expand(entry["agent_id"])
+            first = kept.setdefault((entry["run_id"], entry["agent_id"]), entry)
+            if first is not entry and "seen_at" in entry:
+                first["seen_at"] = max(first.get("seen_at", 0), entry["seen_at"])
+        entries[:] = kept.values()
+
+
+def similar_name(name: str) -> Optional[str]:
+    """A name in use that a new one resembles (a typo makes a second lock beside the real one), else None
+    Names with a colon (device:, release:, model:) name different things and are left alone
+    """
+    name = normalise_lock_name(name)
+    with store.locked(locks_path()):
+        data = read_locks()
+    used = {*data["locks"], *(queued for queued, entries in data.get("queues", {}).items() if entries)}
+    if name in used or ":" in name:
+        return None
+    plain = sorted(other for other in used if ":" not in other and "/" not in other)
+    extended = [other for other in plain if other.startswith(name + "-") or name.startswith(other + "-")]
+    return next(iter(extended or difflib.get_close_matches(name, plain, 1, SIMILAR_NAME_RATIO)), None)
 
 
 def _is_run_open(project: str, run_id: str) -> bool:

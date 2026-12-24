@@ -48,6 +48,15 @@ def _lock_lines(run: Path) -> list:
     return found
 
 
+def queue_lines() -> list:
+    """Tasks waiting per lock on this computer, read before dispatching; [] when nothing waits"""
+    waiting = computer_locks.waiting_rows()
+    counts = [f"{name} {len(queue)}" for name, queue in sorted(waiting.items()) if queue]
+    if not counts:
+        return []
+    return [f"Waiting per lock: {_listed(counts)}; prefer tasks that need none of these while a queue exists"]
+
+
 def _stopped_lines(tasks: list) -> list:
     named = [f"{task['id']} {task['status']}" for task in tasks
              if task["status"] in (statuses.STATUS_FAILED, statuses.STATUS_INTERRUPTED)]

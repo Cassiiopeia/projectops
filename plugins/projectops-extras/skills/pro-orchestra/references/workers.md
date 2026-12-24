@@ -67,10 +67,11 @@ computer. It kills the pids it started itself.
 Things that exist once on the computer (phone, signed-in browser or messenger, one repository's release, a heavy build):
 `lock take <name>` before using it, `lock release <name>` after. For a build or test use `lock run heavy-build -- <command>`: it waits,
 renews the lease while the command runs, releases even on failure and returns the command's exit code (3: not granted). One command at a time: a second
-`lock run` of the same lock waits, also from the same agent. After
+A long job that can be split runs one `lock run` per batch: a waiting agent gets the lock between batches. `lock run` of the same lock waits, also from the same agent. After
 `take`/`wait` yourself, parse the JSON `ok`; never search the text. When others wait, only the holder is written to, and the lock stays:
 a build lock (name has `build`) after 10 minutes with no build; any other (device, simulator, browser) only once its lease has
-ended with no use seen (renew or release). Driving the device renews it (pro-launch, or a running maestro / simctl / adb command). `lock_held` names who has it: `lock wait <name>` as a background command (queued in order; returns when yours). A holder that can never give it back (archived, limit stop, interrupted) loses it to the next in line, a closed but resumable one only after two looks with none of its commands running; a build it left running keeps it until it ends. A closed run's locks
+ended with no use seen (renew or release). Driving the device renews it (pro-launch, or a running maestro / simctl / adb command). `lock_held` names who has it: `lock wait <name>` as a background command (queued in order; returns when yours). A capped self-hosted model has its own seat lock
+`model:<id>` (config.md, unlimited profiles); never `lock take` one by hand for a worker. A holder that can never give it back (archived, limit stop, interrupted) loses it to the next in line, a closed but resumable one only after two looks with none of its commands running; a build it left running keeps it until it ends. A closed run's locks
 are free; else a lock past its lease passes on only after its holder was seen gone or idle (no answer is not gone). Tell a worker that needs one in its order.
 Names are lowercased (`galaxy-R39M207PJ0T` is `galaxy-r39m207pj0t`). A real phone, emulator or simulator is `device:<serial>`
 (AVD name or UDID for the others): pro-launch and `lock take` read each other's record, so a device held in one is refused

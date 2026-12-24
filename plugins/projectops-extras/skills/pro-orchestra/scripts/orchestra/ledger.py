@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Collection, Iterator, Optional, Sequence, Union
 
-from . import points, checkpoints, groups, metrics, overlap, roster, store
+from . import agent_ids, points, checkpoints, groups, metrics, overlap, roster, store
 from .defaults import DEFAULTS, REVIEW_KINDS
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes, is_within_minutes, lease_end_text, now_text
 from .refusal import Refusal
@@ -104,7 +104,7 @@ def _add_tasks(run: Path, title: str, kind: str, scope: Sequence[str], depends_o
         added = []
         for work in works:
             task = _new_task(_next_task_id(tasks), title.strip(), kind, [entry.strip() for entry in scope], wanted_dependencies)
-            task.update({**{key: work[key] for key in WORK_KEYS if work.get(key)}, **group_fields})
+            task.update({**{key: work[key] for key in WORK_KEYS if work.get(key)}, **group_fields, "added_at": now_text()})
             tasks.append(task)
             added.append(copy.deepcopy(task))
         return added
@@ -680,6 +680,10 @@ def _tasks_of(ledger: dict, ledger_path: Path) -> list:
     tasks = ledger.setdefault("tasks", [])
     if not isinstance(tasks, list) or not all(isinstance(task, dict) for task in tasks):
         raise store.StoreError(f"{ledger_path} does not hold a list of task objects under 'tasks'")
+    for task in tasks:
+        for key in ("agent_id", "worker_ref"):
+            if task.get(key):
+                task[key] = agent_ids.expand(task[key])
     return tasks
 
 

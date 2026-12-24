@@ -45,6 +45,9 @@
   `rules list` marks it `expired: true` with "(expired <date>)" in its text. Expired rules stay in the config until
   `rules remove --index N`. While in force, a block's `free_at` is never later than that midnight. `rules add` refuses a
   date already past. No `until` = no end.
+- `until_at` (`rules add --until-reset`, `--target` one profile): the rule ends at that window's current reset time.
+- `keep_near_reset` (`rules add --keep-near-reset`): the rule is not ignored in the reset-soon minutes; for an account
+  shared with someone else.
 - `timezone` (IANA name) decides weekdays and clock times; unset = this computer's zone.
 - Unset `on_unknown` = `stop`, unset `reset_soon_minutes` = 30. `reset_soon_minutes_by_window` overrides it per window (a window not listed keeps the default).
 - `model_rules[]`: `{action: "only"|"deny"|"prefer", model, profiles[], days?, from?, to?}`. Uses the same weekday/clock window semantics as `rules`.

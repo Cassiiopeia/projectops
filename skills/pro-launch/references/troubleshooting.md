@@ -8,7 +8,7 @@
 
 - [Web (`web`)](#web-web) — 19 entries
 - [Android (`android`)](#android-android) — 10 entries
-- [iOS (`ios`)](#ios-ios) — 10 entries
+- [iOS (`ios`)](#ios-ios) — 11 entries
 - [SSH (`ssh`)](#ssh-ssh) — 2 entries
 - [General (`general`)](#general-general) — 12 entries
 - [desktop (`desktop`)](#desktop-desktop) — 5 entries
@@ -304,7 +304,7 @@
 - Cause: Another app (e.g. the com.google.android.gms login) holds the top of a shared emulator. back may not work
 - Fix:
   1. Check blocking_activity in the response
-  2. Check directly with adb shell dumpsys window | grep mCurrentFocus
+  2. Check directly with adb shell dumpsys window displays | grep mCurrentFocus
   3. Check owner in device list to see if someone else uses the device; if so, ask first
   4. If it does not clear, launch_cli.py device reboot --cold (about 35 s)
 - Refs: #923, #925 · verified 2026-10-18
@@ -379,11 +379,11 @@
 - Codes: `no_focused_window`
 - Keywords: null root node returned by UiTestAutomationBridge
 - Symptom: app tree · app tap --text · waits in app run fail, and uiautomator dump prints 'ERROR: null root node returned by UiTestAutomationBridge.'. The home screen seems to be showing
-- Cause: Android has no window with focus (mCurrentFocus=null in dumpsys window). Happens right after a reboot, with the screen off, locked, or mid-transition (measured: 5 times in a row after an emulator soft reboot)
+- Cause: Android has no window with focus (mCurrentFocus=null in dumpsys window displays). Happens right after a reboot, with the screen off, locked, or mid-transition (measured: 5 times in a row after an emulator soft reboot)
 - Fix:
   1. The CLI already wakes the screen (WAKEUP · unlock) and reads up to three times before returning this code. Call app tree once more after a few seconds
   2. Look at the current screen with app shot. If it is a password lock screen, ask the user to unlock it
-  3. If it persists, check with adb -s <serial> shell dumpsys window | grep mCurrentFocus whether a focused window appeared
+  3. If it persists, check with adb -s <serial> shell dumpsys window displays | grep mCurrentFocus whether a focused window appeared
 - Refs: #894 · verified 2026-10-17
 
 ### `android-non-ascii-text` — Android app type returns non_ascii_unsupported — adb cannot type Korean
@@ -423,6 +423,7 @@
 | `ios-maestro-session-reconnect` | The resident session dropped — another maestro test attached to the same device | `session_start_failed` |
 | `ios-maestro-slow-cold-start` | iOS app tap · swipe · tree take tens of seconds — Maestro JVM starts per call | — |
 | `ios-maestro-stale-driver-or-overload` | iOS tap fails at 90 s and session start fails too — leftover driver or load | `session_start_failed` |
+| `ios-physical-hid-tap-not-pressed` | Physical iPhone: hid tap exits 0 but nothing is pressed | — |
 | `ios-status-bar-custom-time` | iOS capture status bar time must match the notification time | — |
 
 ### `ios-app-vanishes-after-launch` — iOS app vanishes right after launch, and app shot captures the home screen
@@ -536,6 +537,16 @@
   4. If load is high, retry with MAESTRO_DRIVER_STARTUP_TIMEOUT=180000 (iOS driver not ready in time)
 - Refs: #922 · verified 2026-10-18
 - See also: `ios-maestro-slow-cold-start`, `ios-maestro-session-reconnect`
+
+### `ios-physical-hid-tap-not-pressed` — Physical iPhone: hid tap exits 0 but nothing is pressed
+
+- Keywords: hid tap, pymobiledevice3, core-device, 실기기 탭
+- Symptom: pymobiledevice3 developer core-device hid tap returns rc=0 on a physical iPhone (seen on iOS 18.7.8) and the screen does not react
+- Cause: The default tap path does not deliver the touch on this iOS; the native path with a short hold does
+- Fix:
+  1. pymobiledevice3 developer core-device hid tap X Y --udid <udid> --native --hold 0.2 (X and Y are 0 to 1 ratios)
+  2. Capture afterwards to confirm the press; --native shares the tunnel of remoted, so devicectl may drop for a moment
+- Refs: #2185 · verified 2026-12-25
 
 ### `ios-status-bar-custom-time` — iOS capture status bar time must match the notification time
 

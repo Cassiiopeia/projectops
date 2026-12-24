@@ -267,14 +267,18 @@ def is_helper_comment(body: str) -> bool:
 
 
 def is_result_comment(body: str) -> bool:
-    """Report marker, or a first line or heading that says result, evidence, proof or verification"""
+    """Report marker, a first line or heading that says result, evidence, proof or verification,
+    or a "Done when" heading over at least one ticked line (an unticked copy is a plan)"""
     if is_helper_comment(body):
         return False
     if REPORT_COMMENT_MARKER in body:
         return True
     lines = [line for line in _without_comments(body).split("\n") if line.strip()]
     titles = lines[:1] + [title for index in range(len(lines)) if (title := _heading_at(lines, index)) is not None]
-    return any(_RESULT_WORDS.search(title) for title in titles)
+    if any(_RESULT_WORDS.search(title) for title in titles):
+        return True
+    is_ticked = any(match and match.group(1) in ("x", "X") for match in map(_CHECKBOX_PATTERN.match, lines))
+    return is_ticked and any(is_done_when_title(_plain_title(title)) for title in titles)
 
 
 def _match_key(text: str) -> str:

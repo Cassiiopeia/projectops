@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import config, model_rules, profiles, providers, rules
-from .commands import Context, rule_text
+from .commands import Context, fetch_snapshot, rule_text
 
 
 def _save(section: dict, summary: str, **data) -> dict:
@@ -168,7 +168,9 @@ def cmd_rules_add(args) -> dict:
     try:
         rule = rules.normalize_rule({"target": args.target, "window": args.window, **raw_limit,
                                      "days": args.days, "from": getattr(args, "from_time"), "to": args.to_time,
-                                     "until": args.until, "exempt_on_reset_day": args.exempt_on_reset_day})
+                                     "until": args.until, "exempt_on_reset_day": args.exempt_on_reset_day,
+                                     "keep_near_reset": args.keep_near_reset,
+                                     "until_at": _next_reset(args, context) if args.until_reset else None})
     except rules.RuleError as error:
         return {"ok": False, "code": "bad_rule", "summary": str(error)}
     if rules.is_expired(rule, datetime.now(timezone.utc), context.zone):
@@ -176,8 +178,21 @@ def cmd_rules_add(args) -> dict:
     warning = _target_warning(rule["target"], context)
     section = dict(context.section)
     section["rules"] = config.rules(section) + [rule]
-    return _save(section, f"rule {len(section['rules']) - 1}: {rule['target']} {rule_text(rule, context.strings)}",
+    return _save(section, f"rule {len(section['rules']) - 1}: {rule['target']} {rule_text(rule, context.strings, zone=context.zone)}",
                  rule=rule, warning=warning)
+
+
+def _next_reset(args, context: Context) -> str:
+    """The reset time of the targeted profile's window now; --until-reset needs one profile with a live reading"""
+    profile = profiles.find(context.profiles, args.target)
+    if profile is None:
+        raise rules.RuleError("--until-reset needs one profile as --target (a provider or * has no single reset time)")
+    if args.until:
+        raise rules.RuleError("use --until or --until-reset, not both")
+    window = fetch_snapshot(profile, context.section).window(args.window.strip().lower())
+    if window is None or window.resets_at is None:
+        raise rules.RuleError(f"no reset time is known for {args.window} of {args.target} now; try again or use --until")
+    return window.resets_at.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _target_warning(target: str, context: Context) -> str | None:

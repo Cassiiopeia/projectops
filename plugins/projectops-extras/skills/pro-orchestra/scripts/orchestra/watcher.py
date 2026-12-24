@@ -12,9 +12,10 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Optional
 
-from . import (accounts, anomalies, app_state, statuses, worker_watch, build_outputs, machine, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
-               runtimes, seat, stops, store, successor, successor_claim, early_handover, handoff_points)
+from . import (accounts, anomalies, app_state, statuses, worker_watch, build_outputs, machine, task_clock, config, detached, handoff, inbox, lead_relay, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
+               runtimes, seat, self_upgrade, stops, store, successor, successor_claim, early_handover, handoff_points)
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import HOME_FOLDER_NAME, projectops_home
 
@@ -134,11 +135,31 @@ def ensure_started(run: Path, effective) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
     with store.locked(path):
         state = store.read_json(path, {})
-        # A watcher of an older installed version is replaced; it ends itself once it sees another pid in the file
-        if not is_alive(state) or state.get("code") != __file__:
+        # A watcher of an older version is replaced; it ends itself once it sees another pid in the file
+        if not is_alive(state) or _is_newer_than(__file__, state.get("code")):
             pid = detached.start_cli(["watch", "--loop"])
             store.write_json(path, {**state, "pid": pid, "pid_started_at": detached.process_start(pid), "code": __file__}, 0o600)
     return True
+
+
+def _is_newer_than(own: str, running: Optional[str]) -> bool:
+    """A different copy takes over only when its plugin version is higher, or the running copy is gone
+    An older install or a stale checkout would bring fixed alerts back. A copy without a readable version does take over
+    """
+    if running == own:
+        return False
+    if not running or not Path(running).is_file():
+        return True
+    own_version, running_version = self_upgrade.plugin_version(own), self_upgrade.plugin_version(running)
+    return own_version is None or running_version is None or own_version > running_version
+
+
+def running_versions(run: Path) -> dict:
+    """{computer: version of the watch loop or None, run: versions of this run's watchers (not listed on Windows)}"""
+    state = store.read_json(process_path(), {})
+    return {"computer": self_upgrade.version_text(state.get("code")) if is_alive(state) else None,
+            "run": [self_upgrade.version_text(cli) for _, cli, watched in self_upgrade.run_watchers()
+                    if watched == Path(run).name]}
 
 
 def _change_state(path: Path, change) -> None:
@@ -155,18 +176,28 @@ def loop() -> None:
         # The home was removed (a temporary one): end without creating it again
         if not path.parent.is_dir():
             return
+        moved_to = self_upgrade.switch(["watch", "--loop"])
+        if moved_to:
+            _change_state(path, lambda state: state.update(pid=moved_to, pid_started_at=detached.process_start(moved_to)))
+            return
         # Read and left under the lock: a starter has written our pid, and a run that starts now is seen or starts anew
         with store.locked(path):
             state = store.read_json(path, {})
             # Another watcher took the file over
             if state.get("pid") not in (None, os.getpid()):
                 return
+            # After a switch the same process runs other code
+            if state.get("pid") == os.getpid() and state.get("code") != __file__:
+                store.write_json(path, {**state, "code": __file__}, 0o600)
+                state["code"] = __file__
             runs = _watched_runs()
             if not runs:
                 store.write_json(path, {**state, "pid": None}, 0o600)
                 return
         for run in runs:
             try:
+                if self_upgrade.end_older_run_watchers(run.name):
+                    detached.start_cli(["wait", "--run-watch", "--run", run.name])
                 tick(run)
             except (store.StoreError, store.LockTimeoutError, OSError, ValueError) as error:
                 failed = type(error).__name__
@@ -407,9 +438,9 @@ def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, roo
     _change_state(state_path(run), lambda state: state.update(stopped_why=text if who == LEAD_ROLE_NAME and on_limit else None))
     if on_limit == ON_LIMIT_WAIT:
         entry = {"who": who, "agent_id": agent.agent_id, "profile": agent.profile, "window": verdict.window["name"]}
-        # A cap stop leaves no error line: a transcript that grew later shows somebody woke it
+        # A cap stop with no error or refusal line: a transcript that grew later shows somebody woke it
         transcript = limit_signals.transcript_of(agent, root) if verdict.proof == "C" else None
-        if transcript:
+        if transcript and not runtimes.limit_in_transcript(transcript):
             entry["stopped_mtime"] = transcript.stat().st_mtime
         _change_state(state_path(run), lambda state: state.setdefault("waiting", []).append(entry))
     if who != LEAD_ROLE_NAME and stopped is not None:
@@ -459,9 +490,18 @@ def _say_unproven(run: Path, agent, who: str, verdict) -> list:
 
 
 def _wake_after_reset(run: Path, read: dict, root, effective) -> list:
-    """One stopped agent per tick, the lead first, and only when a fresh reading shows room again"""
+    """One stopped agent per tick, the lead first, and only when a fresh reading shows room again (a stopped lead may be relayed first)"""
     waiting = store.read_json(state_path(run), {}).get("waiting") or []
     for entry in sorted(waiting, key=lambda item: item["who"] != LEAD_ROLE_NAME):
+        if entry["who"] == LEAD_ROLE_NAME:
+            # The seat moved on while it waited: nothing left for it to continue
+            holder = seat.holder_entry(run)
+            if holder and holder["agent_id"] != entry["agent_id"]:
+                _change_state(state_path(run), lambda state: state.update(waiting=[item for item in state.get("waiting", []) if item != entry]))
+                continue
+            relayed = _relay_lead(run, entry)
+            if relayed:
+                return relayed
         windows = read["profiles"].get(entry["profile"], [])
         window = next((item for item in windows if item["name"] == entry["window"]), None)
         if window is None or window["percent"] >= limit_signals.FULL_PERCENT or not limit_signals.is_account_free(entry["profile"]):
@@ -487,6 +527,22 @@ def _wake_after_reset(run: Path, read: dict, root, effective) -> list:
             notify(f"projectops run {run.name}: the limit has reset, but {entry['who']} could not be woken.")
         _change_state(state_path(run), lambda state: state.update(waiting=[item for item in state.get("waiting", []) if item != entry]))
         return [f"woke {entry['who']}"]
+    return []
+
+
+def _relay_lead(run: Path, entry: dict) -> list:
+    """The stopped lead waits for a late reset while an earlier lead's account is free > ask that one to take over"""
+    if limit_signals.is_account_free(entry["profile"]):
+        return []
+    for agent in lead_relay.candidates(run, entry["agent_id"]):
+        if not _send(agent, lead_relay.take_over_text(run.name, entry["profile"])):
+            continue
+        _change_state(state_path(run), lambda state: state.update(
+            stopped_why=None, waiting=[item for item in state.get("waiting", []) if item != entry]))
+        notify(f"projectops run {run.name}: the lead passes back to {agent.profile}.")
+        return _say_once(run, f"relay:{agent.agent_id}:{entry['agent_id']}",
+                         f"usage handover: the lead on {entry['profile']} is stopped; the earlier lead {agent.agent_id} "
+                         f"on {agent.profile} was asked to take over.", is_lead_stopped=True)
     return []
 
 

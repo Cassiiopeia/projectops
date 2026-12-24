@@ -4,7 +4,7 @@ Every result is a dict for usage_cli.emit (ok, code, summary, next + data).
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import config, model_rules, profiles, providers, rules, state, timefmt
 from .snapshot import STATUS_OK, STATUS_PARSE_ERROR, WINDOW_FIVE_HOUR, WINDOW_SEVEN_DAY, WINDOW_WEEKLY_PREFIX, UsageSnapshot
@@ -240,6 +240,10 @@ def check_one(profile: profiles.Profile, snapshot: UsageSnapshot, context: Conte
             "model": model, "extra_usage_enabled": verdict["extra_usage_enabled"],
             "applied_rules": verdict["applied_rules"], "headroom_percent": verdict.get("headroom_percent"),
             "headroom_window": verdict.get("headroom_window"),
+            "cap_schedule": {WINDOW_FIVE_HOUR: rules.cap_schedule(
+                config.rules(context.section), snapshot, profile.ref.default_alias, WINDOW_FIVE_HOUR, now, context.zone,
+                timedelta(minutes=config.reset_soon_by_window(context.section).get(
+                    WINDOW_FIVE_HOUR, config.reset_soon_minutes(context.section))))},
             "free_at": verdict["free_at"].strftime("%Y-%m-%dT%H:%M:%SZ") if verdict["free_at"] else None,
             "free_at_local": free_local, "evaluated_at_local": timefmt.local_text(now, context.zone, strings),
             "stale": snapshot.is_stale, "age": view.get("age"), "stale_error": snapshot.stale_error,
@@ -282,9 +286,13 @@ def rule_text(rule: dict, strings: timefmt.Strings, now: datetime | None = None,
         text = strings.text("rule.text", days=days_text, span=span, window=window, cap=rule["cap"])
     if rule.get("exempt_on_reset_day"):
         text += " " + strings.text("rule.reset_day_suffix")
-    if rule.get("until"):
+    if rule.get("keep_near_reset"):
+        text += " " + strings.text("rule.keep_suffix")
+    ends = rule.get("until") or (rules.parse_until_at(rule.get("until_at")).astimezone(zone).strftime("%Y-%m-%d %H:%M")
+                                 if rule.get("until_at") and zone else rule.get("until_at"))
+    if ends:
         is_expired = now is not None and zone is not None and rules.is_expired(rule, now, zone)
-        text += " " + strings.text("rule.expired_suffix" if is_expired else "rule.until_suffix", date=rule["until"])
+        text += " " + strings.text("rule.expired_suffix" if is_expired else "rule.until_suffix", date=ends)
     return " ".join(text.split())
 
 

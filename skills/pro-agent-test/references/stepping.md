@@ -103,7 +103,7 @@ If you tapped a target recorded with `note screen`, **record the result** — th
 ```
 
 ```bash
-adb -s "$DEV" shell dumpsys window | grep mCurrentFocus   # which screen is this now
+adb -s "$DEV" shell dumpsys window displays | grep mCurrentFocus   # which screen is this now
 adb -s "$DEV" logcat -d -b crash | tail -40               # did it crash
 ```
 

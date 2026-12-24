@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Optional, Union
 
 from . import paseo_hosts
+from .. import leases
 from .base import (PERMISSIONS_BYPASS, PERMISSIONS_SETTING, MachineTarget, agent_names_in, bash_call,
                    checked_identifier, tool_call)
 from ..shell_words import quoted
@@ -30,7 +31,8 @@ SEND_TOOL_NAME = f"{TOOL_NAME_PREFIX}send_agent_prompt"
 START_TIMEOUT_SECONDS = 60
 HOME_OVERRIDE_ENV = "PROJECTOPS_HOME"
 LIST_TIMEOUT_SECONDS = 8
-ALIVE_STATUSES = ("running", "initializing")
+RUNNING_STATUS = "running"
+ALIVE_STATUSES = (RUNNING_STATUS, "initializing")
 CLOSED_STATUS = "closed"
 # The paseo executable at the start of a shell command: bare, a path, or a quoted path with spaces (.cmd on Windows)
 _COMMAND_START = (r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*"
@@ -55,6 +57,13 @@ MACHINE_WORKER_MODE = "auto"
 REMOTE_STOP_TEXT = ("Stop the current task now. Delete the temporary folder you made, then end with the reply block: "
                     "outcome blocked, with what was not done in not_done.")
 
+
+
+def _has_background_work(row: dict) -> bool:
+    """A background command of the row runs; a heartbeat alone is a timer, not work (count includes them)"""
+    work = row.get("backgroundWork") or {}
+    running = work.get("runningCount")
+    return bool(work.get("count") if running is None else running)
 
 class PaseoRuntime:
     name = "paseo"
@@ -182,7 +191,7 @@ class PaseoRuntime:
         rows = _listed_agents()
         if rows is None:
             return None
-        return {row.get("id"): row.get("status") in ALIVE_STATUSES or bool((row.get("backgroundWork") or {}).get("count"))
+        return {row.get("id"): row.get("status") in ALIVE_STATUSES or _has_background_work(row)
                 for row in rows}
 
     def ended_refs(self) -> Optional[set]:
@@ -196,6 +205,24 @@ class PaseoRuntime:
         if rows is None:
             return None
         return {row.get("id") for row in rows if row.get("status") == CLOSED_STATUS and not row.get("archivedAt")}
+
+    def running_since(self) -> Optional[dict]:
+        """{ref: epoch of its last update} of the rows with a turn running"""
+        rows = _listed_agents()
+        if rows is None:
+            return None
+        found = {}
+        for row in rows:
+            updated = leases.parse_timestamp(row.get("updatedAt")) if row.get("status") == RUNNING_STATUS else None
+            if updated:
+                found[row.get("id")] = updated.timestamp()
+        return found
+
+    def background_refs(self) -> Optional[set]:
+        rows = _listed_agents()
+        if rows is None:
+            return None
+        return {row.get("id") for row in rows if _has_background_work(row)}
 
     def session_rows(self) -> Optional[dict]:
         cli = paseo_hosts.cli_path()
@@ -233,7 +260,7 @@ class PaseoRuntime:
         row = next((row for row in rows if isinstance(row, dict) and row.get("id") == agent_id), None) if isinstance(rows, list) else None
         if row is None:
             return None
-        return row.get("status") == "running" or bool((row.get("backgroundWork") or {}).get("count"))
+        return row.get("status") == "running" or _has_background_work(row)
 
     def start_session(self, title: str, prompt: str, cwd: str, agent_name: str, model: str, settings: dict) -> tuple:
         """paseo run in the workspace of cwd (--cwd is ignored inside a Paseo agent), checked against the folder it names"""

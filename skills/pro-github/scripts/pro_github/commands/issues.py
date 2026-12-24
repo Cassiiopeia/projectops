@@ -6,6 +6,7 @@ from pathlib import Path
 from common.done_when import creation_hints
 from common.emit import emit
 from common.gh_client import GitHubAPIError
+from common.listing import DEFAULT_LIST_LIMIT, limit_to_fetch, listing_payload
 from pro_github.issue_followup import build_work_start_hints, rename_body_file_to_issue_number
 from pro_github.registry import Command
 from pro_github.responses import add_body_file_arguments, api_error, merge_body_file_argument, missing_pat, split_csv
@@ -135,13 +136,10 @@ def cmd_list_issues(args, api) -> int:
     if not pat:
         return missing_pat()
     try:
-        issues = api.list_issues(args.owner, args.repo, pat, state=args.state, labels=args.labels, limit=args.limit)
+        issues = api.list_issues(args.owner, args.repo, pat, state=args.state, labels=args.labels,
+                                 limit=limit_to_fetch(args.limit))
         # label/assignee filters are applied here without another API call (list_issues has the fields)
-        return emit({
-            "count": len(issues),
-            "issues": issues,
-            "summary": f"{args.owner}/{args.repo}: {len(issues)} issue(s) ({args.state})",
-        })
+        return emit(listing_payload("issues", issues, args.limit, f"{args.owner}/{args.repo} {args.state} issues"))
     except GitHubAPIError as e:
         return api_error(e)
 
@@ -259,7 +257,7 @@ def _configure_list_issues(parser) -> None:
     parser.add_argument("repo")
     parser.add_argument("--state", choices=["open", "closed", "all"], default="open")
     parser.add_argument("--labels", default="", help="csv; only issues that have all of them")
-    parser.add_argument("--limit", type=int, default=50, help="max count (0 for all)")
+    parser.add_argument("--limit", type=int, default=DEFAULT_LIST_LIMIT, help="max count (0 for all)")
 
 
 def _configure_update_issue(parser) -> None:

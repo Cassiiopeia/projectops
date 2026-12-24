@@ -7,7 +7,7 @@ import argparse
 import os
 from typing import Optional
 
-from . import standstill, accounts, caller_identity, early_handover, inbox, journal, lead_state, ledger, messages, notes, package, presence, rearm, roster, runtimes, seat, start_records, successor_claim, succession, succession_policy, usage, watcher
+from . import standstill, accounts, caller_identity, early_handover, inbox, journal, lead_state, ledger, messages, notes, pace_forecast, package, presence, rearm, roster, runtimes, seat, start_records, successor_claim, succession, succession_policy, usage, watcher
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -45,6 +45,9 @@ def cmd_lead_check(args) -> dict:
         watcher.ensure_started(context.run, context.effective)
         warnings += watcher.readiness_problems(context.run, context.effective)
         warnings += _no_room_warning(context, lead_profile, usage.with_go_models(profiles, pick_answers), bool(pick_answers))
+        warnings += pace_forecast.record_and_warn(context.run, profiles, _has_other_room(
+            context, lead_profile, usage.with_go_models(profiles, pick_answers), bool(pick_answers)))
+        warnings += standstill.queue_lines()
         watcher.say_all_over_limit(context.run)
         # A wake-up nothing could deliver waits there
         return {**_check_answer(context, check, pick_answers, warnings),
@@ -55,14 +58,22 @@ def cmd_lead_check(args) -> dict:
 
 def _no_room_warning(context: RunContext, lead_profile, profiles: list, has_model_data: bool) -> list:
     """A successor is configured, but no other allowed account could take the lead right now"""
-    effective = context.effective
-    if effective.get("lead.on_limit") != watcher.ON_LIMIT_SUCCESSOR or not profiles:
+    if context.effective.get("lead.on_limit") != watcher.ON_LIMIT_SUCCESSOR or not profiles:
         return []
+    if _has_other_room(context, lead_profile, profiles, has_model_data):
+        return []
+    return ["lead.on_limit is successor, but no other allowed account has room now"]
+
+
+def _has_other_room(context: RunContext, lead_profile, profiles: list, has_model_data: bool) -> bool:
+    """Another allowed account could take over from the lead's right now"""
+    if not profiles:
+        return False
+    effective = context.effective
     lead = succession_policy.lead_of(effective, lead_profile, profiles, None)
-    ranked = succession_policy.ranked_successors(
+    return bool(succession_policy.ranked_successors(
         succession_policy.policy_targets(effective, lead), lead, profiles, effective,
-        has_model_data, effective.get("workers.accounts_allowed"))
-    return [] if ranked else ["lead.on_limit is successor, but no other allowed account has room now"]
+        has_model_data, effective.get("workers.accounts_allowed")))
 
 
 def _with_resume_hint(context: RunContext, answer: dict) -> dict:

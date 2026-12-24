@@ -19,9 +19,9 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Connect another computer, or continue its setup | `machine add <name> [--os O] [--ref R \| --new] [--link-from clipboard\|stdin --yes] [--agent A --model M --effort E --start S]` |
 | Which machines can take work now | `machine list` / `machine check <name>` / `machine remove <name>` |
 | Ask a worker on another machine to stop | `machine stop tN` |
-| Hold something that exists once on this computer | `lock take NAME [--minutes N] [--holder-observed gone\|idle]` / `lock wait NAME` (returns once it is yours, in order) / `lock release NAME` / `lock list` (every run's locks and `queues`, `--run` ignored); `lock run NAME -- COMMAND` (under the lock, renewed, released; its exit code); `take` / `wait`: judge by the JSON `ok`, exit 3 when refused |
+| Hold something that exists once on this computer | `lock take NAME [--minutes N] [--holder-observed gone\|idle]` / `lock wait NAME` (returns once it is yours, in order) / `lock release NAME` / `lock list` (every run's locks and `queues`, `--run` ignored); `lock run NAME -- COMMAND` (under the lock, renewed, released; its exit code); `model:<id>` names the seats of a capped self-hosted model (config.md); `take` / `wait`: judge by the JSON `ok`, exit 3 when refused |
 | Task priority (lock queue and dispatch follow it; equal stays first come) · pass a held lock on at once (lead only) | `add --priority urgent\|high\|normal\|low` · `priority <task> <level>` · `lock take-over NAME --agent-id A` · `lock wait\|take\|run --expected-minutes N` (the lead is told when the holder runs over; a `device:` lock counts 20 when not stated) |
-| Let idle workers of one run take the next ready task, and keep tasks back from that | `watch --auto-next on\|off [--auto-next-below PERCENT]` · `add --hold --lock NAME` · `hold <task> [--release]` |
+| Let idle workers of one run take the next ready task, and keep tasks back from that | `watch --auto-next on\|off [--auto-next-below PERCENT]` · `watch --rest\|--wake AGENT` · `add --hold --lock NAME` · `hold <task> [--release]` |
 | What the watcher found wrong on this computer, its re-check and issue | `anomaly list` / `anomaly note SYMPTOM [--checked TEXT] [--issue URL]` |
 | Stop waiting for a lock (the waiting agent, or the lead of its run with `--agent-id`); the holder keeps it and a running `lock wait` ends | `lock leave NAME` |
 | Between two runs: the next in line goes, you keep a place | `lock yield NAME`, then `lock wait NAME` (a wait that timed out keeps its place too) |
@@ -35,7 +35,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Renew a lease | `heartbeat tN --agent-id A` |
 | Hand in a result | `report tN --agent-id A --summary-file F [--path P ...]` |
 | Record the final reply of a worker on another machine or in a group | `report tN --reply-file F` |
-| Accept a reported task (lead) | `verify tN --seen "one line" [--allow-identical "why"]`; a task added with `add --issue <URL\|number>` needs its proof on that issue first (a UI issue with no picture, GIF or video only adds a `visual_evidence_recommended` warning) |
+| Accept a reported task (lead) | `verify tN --seen "one line" [--allow-identical "why"] [--second-reader AGENT_ID]`; it warns when the diff touches saving, deleting, exporting or migrating data with no second reader, and offers `remove-worktree` for a clean, pushed worktree whose issues are closed; a task added with `add --issue <URL\|number>` needs its proof on that issue first (a UI issue with no picture, GIF or video only adds a `visual_evidence_recommended` warning) |
 | Send a report or design back, approve a design (lead) | `return tN --points-file F` / `approve tN` |
 | Hand in a design, or a report after `return` (worker) | `report tN --design-file F` / `report tN --summary-file F --answers-file F` |
 | Time limit of a task; more time, or cut it (lead) | `add ... --minutes M` / `extend tN --minutes M` / `split tN --tasks-file F` |

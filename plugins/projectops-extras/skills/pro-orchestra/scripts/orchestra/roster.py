@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional, Union
 
-from . import role_pointers, store
+from . import agent_ids, role_pointers, store
 from .leases import has_passed, is_timestamp_with_zone, now_text
 from .refusal import Refusal
 
@@ -474,6 +474,15 @@ def _parts_of(roster: dict, roster_path: Path) -> tuple:
     agents = roster.setdefault("agents", {})
     if not _is_mapping_of_objects(roles) or not _is_mapping_of_objects(agents):
         raise store.StoreError(f"{roster_path} does not hold objects under 'roles' and 'agents'")
+    for short in [key for key in agents if agent_ids.expand(key) != key]:
+        full = agent_ids.expand(short)
+        # What the full entry knows wins; its blanks are filled from the short one
+        current = {key: value for key, value in agents.get(full, {}).items() if value is not None}
+        agents[full] = {**agents.pop(short), **current}
+    for entry in [*roles.values(), *agents.values()]:
+        for key in ("agent_id", "runtime_ref", "parent"):
+            if entry.get(key):
+                entry[key] = agent_ids.expand(entry[key])
     return roles, agents
 
 

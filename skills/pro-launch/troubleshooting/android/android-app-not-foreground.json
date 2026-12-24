@@ -15,7 +15,7 @@
   "cause": "Another app (e.g. the com.google.android.gms login) holds the top of a shared emulator. back may not work",
   "fix": [
     "Check blocking_activity in the response",
-    "Check directly with adb shell dumpsys window | grep mCurrentFocus",
+    "Check directly with adb shell dumpsys window displays | grep mCurrentFocus",
     "Check owner in device list to see if someone else uses the device; if so, ask first",
     "If it does not clear, launch_cli.py device reboot --cold (about 35 s)"
   ],

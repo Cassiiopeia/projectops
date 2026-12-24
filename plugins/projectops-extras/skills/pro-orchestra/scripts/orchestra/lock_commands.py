@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from . import app_state, priority, caller_identity, computer_locks, device_lock_bridge, job_object, ledger, leases, lock_holders, proc, roster, runtimes, seat, stops, store, strings, watcher
+from . import app_state, priority, caller_identity, computer_locks, device_lock_bridge, job_object, ledger, leases, lock_holders, model_seats, proc, roster, runtimes, seat, stops, store, strings, watcher
 from .projectops_paths import work_dir
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes
 from .refusal import Refusal
@@ -73,7 +73,7 @@ def _tell_lead_timed_out(context: RunContext, args) -> None:
     """Once per waiter and lock: a wait that ran out of time wakes nobody else by itself"""
     agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
     if agent_id and not stops.is_stopped(context.run, agent_id=agent_id):
-        name = device_lock_bridge.normalise_lock_name(args.name)
+        name = computer_locks.normalise_lock_name(args.name)
         watcher._say_once(context.run, f"lock_timeout:{name}:{agent_id}",
                           f"lock {name}: the wait of {agent_id} timed out before it got it. Its place in the queue is kept")
 
@@ -289,7 +289,7 @@ def _look_at_holder(name: str, taker_id: str) -> None:
     record = computer_locks.claim_idle_look(name)
     if record is None:
         return
-    if "build" in name:
+    if "build" in name and not name.startswith(model_seats.SEAT_PREFIX):
         _tell_idle_builder(name, record)
     elif lock_holders.is_driving_device(record["agent_id"]):
         computer_locks.renew_in_use(name, record["grant"])
@@ -329,7 +329,9 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
     agent = roster.agent_by_id(context.run, agent_id)
     run_meta = store.read_json(context.run / store.RUN_FILE_NAME, {})
     name = computer_locks.normalise_lock_name(args.name)
-    slots = max(1, int(context.effective.get("machine.heavy_slots") or 1)) if name == computer_locks.HEAVY_NAME else 1
+    is_model_seat = name.startswith(model_seats.SEAT_PREFIX)
+    slots = (max(1, int(context.effective.get("machine.heavy_slots") or 1)) if name == computer_locks.HEAVY_NAME
+             else model_seats.slots_for(context.effective, name) if is_model_seat else 1)
     # Ids pro-launch recognises the holder by: this shell's ids when the caller takes it for itself (a lead taking one for a worker
     # has other ids), and the session the roster bound to the holder
     own_ids = caller_identity.environment_ids()
@@ -341,6 +343,7 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
                                    tuple(dict.fromkeys(holder_session_ids)))
     # Check the pro-launch lease and write the lock in one step under the shared lock (pro-launch claims under it too)
     # Before the take: a lock seen in use is renewed before it could be judged stale
+    look_alike = computer_locks.similar_name(name)
     held_names = computer_locks.family(name) or [name]
     for held_name in held_names:
         _note_ended_holder(held_name, agent_id)
@@ -370,7 +373,10 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
     if not own_ids:
         # No id variable in this shell: pro-launch can only tell this session from others by an id it is given
         next_text += f"; export LAUNCH_SESSION={agent_id} first, or pro-launch treats you as another session and refuses the device"
+    warnings = ([f"{name} is a new name and {look_alike} is in use: if you meant that one, release {name} and use it"]
+                if look_alike else [])
     return {"ok": True, "code": "ok", "run_id": context.run_id, "name": name, "grant": granted["grant"],
+            **({"warnings": warnings} if warnings else {}),
             "lease_until": granted["lease_until"],
             "summary": context.texts.text("lock.taken", name=name, until=granted["lease_until"]), "next": next_text}
 
@@ -413,7 +419,7 @@ def cmd_release(args) -> dict:
     def execute(context: RunContext) -> dict:
         agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
         is_lead = seat.is_holder(context.run, {value for value in (agent_id, caller_identity.environment_session_id()) if value})
-        name = device_lock_bridge.normalise_lock_name(args.name)
+        name = computer_locks.normalise_lock_name(args.name)
         record = computer_locks.record_of(name)
         released = computer_locks.release(name, context.run_id, agent_id, is_lead)
         if isinstance(released, Refusal):
@@ -436,7 +442,7 @@ def cmd_leave(args) -> dict:
         agent_id = args.agent_id or own_id
         if not agent_id:
             return refusal_answer(context, Refusal("lock_needs_agent", {}))
-        name = device_lock_bridge.normalise_lock_name(args.name)
+        name = computer_locks.normalise_lock_name(args.name)
         caller_ids = {own_id, *caller_identity.environment_ids()} - {None, ""}
         if agent_id not in caller_ids and not seat.is_holder(context.run, caller_ids):
             return refusal_answer(context, Refusal("lock_leave_denied", {"name": name, "agent_id": agent_id}))
@@ -531,7 +537,7 @@ def cmd_list(args) -> dict:
 def cmd_take_over(args) -> dict:
     """Lead only: the named agent has the lock at once; the one that held it is told to stop using it"""
     def execute(context: RunContext) -> dict:
-        name = device_lock_bridge.normalise_lock_name(args.name)
+        name = computer_locks.normalise_lock_name(args.name)
         minutes = context.lease_minutes(args.minutes)
         if not is_valid_lease_minutes(minutes):
             return refusal_answer(context, bad_lease_refusal(minutes))
@@ -539,14 +545,15 @@ def cmd_take_over(args) -> dict:
         run_meta = store.read_json(context.run / store.RUN_FILE_NAME, {})
         holder = computer_locks.Holder(context.run_id, context.project_info.key, run_meta.get("name"), args.agent_id,
                                        agent.runtime if agent else None)
-        previous = computer_locks.hand_over(name, holder, minutes)
-        if isinstance(previous, Refusal):
-            return refusal_answer(context, previous)
+        outcome = computer_locks.hand_over(name, holder, minutes)
+        if isinstance(outcome, Refusal):
+            return refusal_answer(context, outcome)
+        previous, holder = outcome
         lost_by = previous.get("agent_id") if previous.get("agent_id") != args.agent_id else None
         if lost_by and not previous.get("closed_since"):
             _tell_holder(previous, f"lock {name}: the lead passed it to {args.agent_id}. Stop using it now; "
                                    f"queue again if you still need it: orchestra_cli.py lock wait {name}")
-        _tell_holder({"project": context.project_info.key, "run_id": context.run_id, "agent_id": args.agent_id},
+        _tell_holder({"project": holder.project, "run_id": holder.run_id, "agent_id": args.agent_id},
                      f"lock {name} is yours now (the lead passed it to you)")
         return {"ok": True, "code": "ok", "run_id": context.run_id, "name": name, "from_agent": lost_by,
                 "summary": f"{name} is now held by {args.agent_id}" + (f"; {lost_by} was told to stop" if lost_by else ""),
@@ -558,7 +565,7 @@ def cmd_take_over(args) -> dict:
 def cmd_yield(args) -> dict:
     """The holder lets the next in line go between two runs and keeps a place behind those already waiting"""
     def execute(context: RunContext) -> dict:
-        name = device_lock_bridge.normalise_lock_name(args.name)
+        name = computer_locks.normalise_lock_name(args.name)
         agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
         if not agent_id:
             return refusal_answer(context, Refusal("lock_needs_agent", {}))

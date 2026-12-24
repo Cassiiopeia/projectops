@@ -356,7 +356,7 @@ QUERY='coffee' {PYTHON} {SCRIPTS}/launch_cli.py app type --device "$DEV" --text-
 
 ```bash
 {PYTHON} {SCRIPTS}/launch_cli.py app shot --device "$DEV" --out {name}
-adb -s "$DEV" shell dumpsys window | grep mCurrentFocus    # current screen
+adb -s "$DEV" shell dumpsys window displays | grep mCurrentFocus    # current screen
 adb -s "$DEV" logcat -c                                     # clear the buffer
 adb -s "$DEV" logcat -d | grep -i flutter                   # app logs
 adb -s "$DEV" logcat -d -b crash | tail -40                 # crashes
@@ -366,6 +366,7 @@ adb -s "$DEV" shell screenrecord --time-limit {seconds} --bit-rate 12000000 /sdc
 adb -s "$DEV" pull /sdcard/rec.mp4 "$RUN_DIR/{name}.mp4" && adb -s "$DEV" shell rm /sdcard/rec.mp4
 ```
 
+On an iPhone where `devicectl` cannot capture (seen on iOS 18), `app shot` uses `pymobiledevice3` if it is installed.
 If `app shot` stops with `capture_failed`, the screen is locked or a secure screen (`FLAG_SECURE`).
 A secure screen captures as black or is blocked — the app blocks it on purpose, so it is not a defect.
 
@@ -443,6 +444,9 @@ Biometrics can be substituted from the simulator menu: `Features → Face ID →
 
 Borrow first (rules in [`devices.md`](devices.md#a-physical-iphone)). Only these actions exist; there is no tap, type,
 swipe or screen tree, so a person does the touching.
+When a press without a person is unavoidable, `pymobiledevice3 developer core-device hid tap X Y --udid "$DEV" --native
+--hold 0.2` presses (X and Y from 0 to 1). Without `--native --hold 0.2` it exits 0 and presses nothing on iOS 18.
+Borrow the phone first, and capture afterwards to confirm.
 
 ```bash
 {PYTHON} {SCRIPTS}/launch_cli.py app install  --device "$DEV" --path build/ios/ipa/App.ipa     # or a device .app

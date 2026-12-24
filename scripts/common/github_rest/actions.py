@@ -58,6 +58,22 @@ def get_run(owner: str, repo: str, run_id: int, pat: str) -> dict:
     return result
 
 
+def get_job(owner: str, repo: str, job_id: int, pat: str) -> dict:
+    """One job: {run_id, status, conclusion, labels, has_runner, has_steps, started_at, completed_at}"""
+    job = client._request("GET", f"{_API_BASE}/repos/{owner}/{repo}/actions/jobs/{job_id}", None, pat)
+    return {
+        **{key: job.get(key) for key in ("run_id", "status", "conclusion", "labels", "started_at", "completed_at")},
+        "has_runner": bool(job.get("runner_name")),
+        "has_steps": bool(job.get("steps")),
+    }
+
+
+def get_job_annotations(owner: str, repo: str, job_id: int, pat: str) -> list[str]:
+    """Messages GitHub attached to the job's check run (a job id is its check run id)"""
+    found = client._request("GET", f"{_API_BASE}/repos/{owner}/{repo}/check-runs/{job_id}/annotations", None, pat)
+    return [item["message"] for item in found if item.get("message")]
+
+
 # Default log search: failure lines (the marker GitHub leaves on failed steps)
 ERROR_MARKER = "##[error]"
 # Number of output lines to show before a ##[error] line (around the failed step)

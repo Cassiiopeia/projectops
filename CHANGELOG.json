@@ -1,14 +1,388 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T11:36:56Z",
-    "currentVersion": "4.199.5",
+    "lastUpdated": "2026-12-24T21:23:43Z",
+    "currentVersion": "4.201.8",
     "projectType": "basic",
-    "totalReleases": 593,
+    "totalReleases": 611,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.201.8",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2188,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * App screenshots work on a physical iOS 18 iPhone\n  * The watcher now notices a lead that is being refused because of a usage limit\n* **Documentation**\n  * How to press the screen of a physical iPhone on iOS 18",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "App screenshots work on a physical iOS 18 iPhone",
+            "The watcher now notices a lead that is being refused because of a usage limit"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "How to press the screen of a physical iPhone on iOS 18"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.201.7",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2183,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A model seat held by a worker saved under its short agent id is no longer dropped, so the limit on a self-hosted model keeps counting it.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A model seat held by a worker saved under its short agent id is no longer dropped, so the limit on a self-hosted model keeps counting it."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.201.6",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2181,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Background watchers of a multi-agent run now move to a newer installed release by themselves, and status shows their versions\n\n* **Bug fixes**\n  * A worker no longer waits behind itself in a lock queue when its id is written short and full\n  * A mistyped lock name that resembles one in use now answers with a warning",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Background watchers of a multi-agent run now move to a newer installed release by themselves, and status shows their versions"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A worker no longer waits behind itself in a lock queue when its id is written short and full",
+            "A mistyped lock name that resembles one in use now answers with a warning"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.201.5",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2176,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A worker in the middle of a turn is no longer reported as stalled just because it missed a heartbeat",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A worker in the middle of a turn is no longer reported as stalled just because it missed a heartbeat"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.201.4",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2174,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A task handed to a session by its short id no longer shows that worker as stalled while it works",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A task handed to a session by its short id no longer shows that worker as stalled while it works"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.201.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2171,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A lead stopped at its usage limit is now noticed even when its scheduled heartbeats are still listed",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A lead stopped at its usage limit is now noticed even when its scheduled heartbeats are still listed"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.201.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2169,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The lead of a multi-agent run is no longer woken by an empty \"workers\" message\n  * A worker that is still writing or waiting on its own background command is no longer reported as stalled\n  * A task that belongs to another repository is now worked there, with that repository's forbidden commands\n  * Results written in the issue body are now counted when looking for missing evidence",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The lead of a multi-agent run is no longer woken by an empty \"workers\" message",
+            "A worker that is still writing or waiting on its own background command is no longer reported as stalled",
+            "A task that belongs to another repository is now worked there, with that repository's forbidden commands",
+            "Results written in the issue body are now counted when looking for missing evidence"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.201.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2167,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A CI job that no runner ever picked up is now reported as never started, with the reason, instead of an expired log",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A CI job that no runner ever picked up is now reported as never started, with the reason, instead of an expired log"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.201.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2160,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * A multi-agent run now says when an account will hit its usage cap before the reset, and how many tasks wait for each device or build lock\n  * Verifying a task warns about unreviewed changes to user data and offers to remove the worktree of a closed issue\n  * A usage cap can be kept right up to the reset, or set only until the next reset\n\n* **Bug fixes**\n  * A lock handed to a worker of another run can be used at once\n  * An older installed copy no longer takes over the background watcher and repeats fixed alerts",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "A multi-agent run now says when an account will hit its usage cap before the reset, and how many tasks wait for each device or build lock",
+            "Verifying a task warns about unreviewed changes to user data and offers to remove the worktree of a closed issue",
+            "A usage cap can be kept right up to the reset, or set only until the next reset"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A lock handed to a worker of another run can be used at once",
+            "An older installed copy no longer takes over the background watcher and repeats fixed alerts"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.200.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2151,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Closing a release PR now stops the release\n  * A wrong ID is no longer filed as a missing feature",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Closing a release PR now stops the release",
+            "A wrong ID is no longer filed as a missing feature"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.200.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2147,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Limit how many workers use one self-hosted model at once, for the whole computer (`max_sessions`) and per lead (`max_sessions_per_lead`). Settings without these keys, subscription profiles and the build lock behave as before.",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Limit how many workers use one self-hosted model at once, for the whole computer (`max_sessions`) and per lead (`max_sessions_per_lead`). Settings without these keys, subscription profiles and the build lock behave as before."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.199.12",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2144,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Issue and PR lists now say when they are cut off",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Issue and PR lists now say when they are cut off"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.199.11",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2141,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A replaced lead is no longer woken after a limit reset",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A replaced lead is no longer woken after a limit reset"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.199.10",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2140,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Android launch now reports crashes and covering dialogs\n  * Screen checks no longer read old data after a freeze",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Android launch now reports crashes and covering dialogs",
+            "Screen checks no longer read old data after a freeze"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.199.9",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2135,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Ticked \"Done when\" comments now count as results\n  * Missing lines say first what each one lacks\n  * No more wake-ups for workers waiting for a limit reset",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Ticked \"Done when\" comments now count as results",
+            "Missing lines say first what each one lacks",
+            "No more wake-ups for workers waiting for a limit reset"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.199.8",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2131,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The lead relay is asked only while the stopped session still holds the seat, not after the seat has already moved",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The lead relay is asked only while the stopped session still holds the seat, not after the seat has already moved"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.199.7",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2129,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * `web close` no longer closes a browser started by another or an unknown session without `--force`\n  * `evidence-gaps` counts short output blocks under a result heading and tables with a 확인 column as result evidence",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "`web close` no longer closes a browser started by another or an unknown session without `--force`",
+            "`evidence-gaps` counts short output blocks under a result heading and tables with a 확인 column as result evidence"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
+    {
+      "version": "4.199.6",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2127,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * When the lead stops at a usage limit, an earlier lead on a free account is asked to take the seat\n  * Automatic next-task assignment leaves just-added tasks and resting workers alone",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "When the lead stops at a usage limit, an earlier lead on a free account is asked to take the seat",
+            "Automatic next-task assignment leaves just-added tasks and resting workers alone"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.199.5",
       "project_type": "basic",
