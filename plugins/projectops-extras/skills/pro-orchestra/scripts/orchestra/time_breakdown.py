@@ -32,21 +32,15 @@ def per_task(run: Path, tasks: list) -> dict:
         past["lead"] = task.get("lead_wait_seconds", 0)
         if task.get("status") in LEAD_TURN_STATUSES:
             now["lead"] = _seconds((task.get("clock") or {}).get("handed_at"))
-        for entry in questions:
-            if entry.get("task") != task["id"]:
-                continue
-            ended_at = entry.get("answered_at") or entry.get("handled_at")
-            if ended_at:
-                past["lead"] += _seconds(entry.get("time"), ended_at)
-            else:
-                now["lead"] = max(now["lead"], _seconds(entry.get("time")))
-        for entry in asked:
-            if entry.get("task_id") != task["id"]:
-                continue
-            if entry.get("status") == decisions.STATUS_OPEN:
-                now["owner"] = max(now["owner"], _seconds(entry.get("created_at")))
-            else:
-                past["owner"] += _seconds(entry.get("created_at"), entry.get("answered_at"))
+        # An entry without answered_at was written before answers were timed: its wait is unknown
+        waits = {"lead": [(entry.get("time"), entry.get("answered_at") or entry.get("handled_at")) for entry in questions
+                          if entry.get("task") == task["id"] and "answered_at" in entry],
+                 "owner": [(entry.get("created_at"), None if entry.get("status") == decisions.STATUS_OPEN
+                            else entry.get("answered_at")) for entry in asked if entry.get("task_id") == task["id"]]}
+        for cause, spans in waits.items():
+            open_now = max((_seconds(started_at) for started_at, ended_at in spans if not ended_at), default=0)
+            past[cause] += max(0.0, _covered_seconds(spans) - open_now)
+            now[cause] = max(now[cause], open_now)
         # The clock runs on while the worker queues for a lock, so that time is not work
         worked = max(0, task_clock.used_seconds(task) - past["device"] - now["device"])
         minutes = {"worked": int(worked // 60), **{cause: int((past[cause] + now[cause]) // 60) for cause in CAUSES}}
@@ -66,6 +60,18 @@ def lines(found: dict) -> list:
         if any(minutes.values()):
             result.append(f"{task_id}: " + " · ".join(f"{kind} {value}" for kind, value in minutes.items()) + " min")
     return result
+
+
+def _covered_seconds(spans: list) -> float:
+    """Time covered by (started, ended or None for still waiting) spans: overlapping waits count once"""
+    moments = sorted((start, parse_timestamp(ended_at) or datetime.now(timezone.utc))
+                     for start, ended_at in ((parse_timestamp(started_at), ended_at) for started_at, ended_at in spans) if start)
+    total, reached = 0.0, None
+    for start, end in moments:
+        if reached is None or end > reached:
+            total += (end - (start if reached is None else max(start, reached))).total_seconds()
+            reached = end
+    return max(0.0, total)
 
 
 def _seconds(started_at, ended_at=None) -> float:
