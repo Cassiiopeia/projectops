@@ -52,6 +52,19 @@ def list_variable_names(owner: str, repo: str, pat: str) -> list[str]:
     return _list_names(f"/repos/{owner}/{repo}/actions/variables", "variables", pat)
 
 
+def list_variables(owner: str, repo: str, pat: str) -> list[dict]:
+    """Repository Actions variables with their values (variables are readable, unlike secrets)"""
+    items: list[dict] = []
+    page = 1
+    while True:
+        url = f"{_API_BASE}/repos/{owner}/{repo}/actions/variables?per_page=30&page={page}"
+        found = client._request("GET", url, None, pat).get("variables", [])
+        items.extend(found)
+        if len(found) < 30:
+            return items
+        page += 1
+
+
 def _load_nacl_public():
     """Load PyNaCl. If missing, try installing it once."""
     try:
