@@ -129,6 +129,7 @@ When a mismatch is reported, stop there and align both sides.
 
 | code | Next action |
 |---|---|
+| `adb_server_unavailable` (`devices` · `device list` · `doctor` `adb_server` · app commands) | The adb server does not answer, so an empty Android list is not "no device". `error` names the program and PID on the port (`port_holders`); follow `next`. Ask the user before closing that program |
 | `device_shutdown` | The chosen simulator/AVD is off. Boot it with `device boot --device <id>` from `next`, then retry (to borrow one, use `device acquire`) |
 | `device_busy` · `needs_user` · `no_matching_device` | `device acquire`'s `wait` · `ask` · `no_match` — see the per-verdict actions in the SKILL.md common rules. `device_busy` from a changing action or `device claim` means another session holds the device through an orchestra lock (`lock` says who and until when): wait or use another device |
 | `store_app_present` (`app install` · `device preflight`) | The device has an app of the same package id installed by a store or another non-sideload source. Build with a package id of its own (flavor or `applicationIdSuffix`) and install that; `--yes` only when the user explicitly wants it replaced |

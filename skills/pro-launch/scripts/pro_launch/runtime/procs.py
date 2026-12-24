@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -427,3 +428,42 @@ def force_kill(pid: int) -> bool:
             return False
         time.sleep(0.1)
     return pid_alive(pid)
+
+
+def port_holders(port: int) -> list[dict]:
+    """[{pid, name}] of the processes whose local end of a TCP port is on this computer. Empty list if unreadable."""
+    local_end = re.compile(rf"^(?:127\.0\.0\.1|0\.0\.0\.0|\*|\[::1?\]):{port}$")
+    if sys.platform == "win32":
+        found = {}
+        # A holder need not listen: any state but TIME_WAIT (owned by no process) keeps others from binding
+        for line in _command_output(["netstat", "-ano", "-p", "TCP"]).splitlines():
+            fields = line.split()
+            if len(fields) == 5 and local_end.match(fields[1]) and fields[4] != "0":
+                found[int(fields[4])] = None
+        for pid in found:
+            row = _command_output(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"]).strip()
+            found[pid] = row.split('","')[0].strip('"') if row.startswith('"') else None
+    elif shutil.which("lsof"):
+        found, pid, name = {}, None, None
+        for line in _command_output(["lsof", "-nP", f"-iTCP:{port}", "-Fpcn"]).splitlines():
+            if line.startswith("p") and line[1:].isdigit():
+                pid, name = int(line[1:]), None
+            elif line.startswith("c"):
+                name = line[1:]
+            elif line.startswith("n") and pid and local_end.match(line[1:].split("->")[0]):
+                found[pid] = name
+    else:
+        found = {}
+        for line in _command_output(["ss", "-tanp"]).splitlines():
+            fields = line.split()
+            if len(fields) >= 6 and local_end.match(fields[3]):
+                for name, pid in re.findall(r'\("([^"]*)",pid=(\d+)', line):
+                    found[int(pid)] = name
+    return [{"pid": pid, "name": name} for pid, name in sorted(found.items())]
+
+
+def _command_output(command: list[str]) -> str:
+    try:
+        return subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=10).stdout or ""
+    except (OSError, subprocess.SubprocessError):
+        return ""

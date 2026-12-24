@@ -6,7 +6,7 @@ from pro_launch.runtime import host_resources
 from pro_launch.runtime.context import project_root
 from pro_launch.runtime.device_claims import owners_by_device
 from pro_launch.runtime.iphone import devicectl
-from pro_launch.runtime.devices import build_info, build_mismatch, devices_path, ios_udids, list_devices, load_devices, save_devices
+from pro_launch.runtime.devices import adb_failure_fields, build_info, build_mismatch, devices_path, ios_udids, list_devices, load_devices, save_devices
 from pro_launch.runtime.envfile import resolve_run_dir, write_env_sh
 from pro_launch.runtime.output import out
 
@@ -18,9 +18,10 @@ def run_devices(args) -> int:
     resources = host_resources.memory_summary()
     advice = host_resources.pressure_advice(resources["pressure"])
     phones = [f"{phone['name']} [{phone['udid']}]" for phone in devicectl.physical_iphones()]
-    return out({**dev, "ios_physical": phones, "resources": resources, "owners": owners_by_device(),
+    return out({**{key: value for key, value in dev.items() if key != "adb_server"}, "ios_physical": phones, "resources": resources, "owners": owners_by_device(),
                 "summary": f"{n} devices available · memory pressure {resources['pressure']}",
-                "next": advice or (None if n else "Boot one with device boot --device <AVD name|simulator name|UDID>")})
+                "next": advice or (None if n else "Boot one with device boot --device <AVD name|simulator name|UDID>"),
+                **adb_failure_fields(dev)})
 
 
 def _describe_one_device(device_id: str, bindings: list[dict]) -> dict:
@@ -109,4 +110,5 @@ def run_binding_action(args) -> int:
                     + (f" · {len(mismatch)} build mismatches" if mismatch else "")),
         "next": nxt, "ok": not mismatch,
         "code": "build_mismatch" if mismatch else "ok",
+        **adb_failure_fields(dev),
     })

@@ -13,7 +13,7 @@ import knowledge
 from pro_launch.registry import Command
 from pro_launch.runtime import browser_profiles
 from pro_launch.runtime.browser import browser_choice, open_browser_status, playwright_state
-from pro_launch.runtime import device_capacity, host_resources
+from pro_launch.runtime import adb_server, device_capacity, host_resources
 from pro_launch.runtime.context import project_root, state_home
 from pro_launch.runtime.devices import list_devices
 from pro_launch.runtime.output import SKILL_DIR, out
@@ -72,6 +72,12 @@ def cmd_doctor(args) -> int:
                    + f" · image shrink {shrink_by or 'unavailable'}"
                    + " · memory " + ", ".join(f"{area} {row['count']}" for area, row in memory.items()),
     }
+    adb = sdk_tool("adb")
+    failure = adb_server.read_devices(adb)[1] if adb else None
+    if failure:
+        payload["adb_server"] = failure
+        payload["summary"] += f" · {failure['error']}"
+        payload["next"] = failure["next"]
     if args.resources:
         _attach_resources(payload)
     return out(payload)
