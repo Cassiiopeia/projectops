@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.193.0  
-**Last updated:** 2026-12-24T09:50:20Z  
+**Current version:** 4.194.0  
+**Last updated:** 2026-12-24T10:14:37Z  
+
+---
+
+## [4.194.0] - 2026-12-24
+
+**PR:** #2047  
+
+**`launch ssh` takes `--root`, and a merged option and value are named in the error**
+
+**The watch hook no longer reads commands inside a heredoc body as executed**
+
+**README lists release PR times measured in two more repositories**
 
 ---
 
