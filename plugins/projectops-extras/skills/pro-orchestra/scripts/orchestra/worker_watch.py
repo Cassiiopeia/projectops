@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import app_state, leases, ledger, roster, runtimes, stops, store
+from . import app_state, leases, ledger, limit_signals, roster, runtimes, stops, store
 from .refusal import Refusal
 from .statuses import ACTIVE_STATUSES, STATUS_INTERRUPTED, STATUS_TODO, STATUS_VERIFIED
 
@@ -21,6 +21,8 @@ SETTLE_SECONDS = 60
 # A held task is stalled this long after its lease ended; a dispatched one that nobody claimed, this long after dispatch
 STALL_GRACE_MINUTES = 5
 UNCLAIMED_MINUTES = 15
+# A worker that only waits on its own background command is told stalled after this long without a heartbeat
+BACKGROUND_WAIT_LIMIT_MINUTES = 60
 
 
 def _path(run: Path) -> Path:
@@ -86,9 +88,23 @@ def event_of(run: Path, task: dict) -> tuple[str, str] | None:
         return f"ended:{task.get('attempts', 0)}", f"{task['id']} worker ended while {status}"
     lease = task.get("lease_until")
     moment = leases.parse_timestamp(lease)
-    if moment and (datetime.now(timezone.utc) - moment).total_seconds() > STALL_GRACE_MINUTES * 60:
+    overdue_seconds = (datetime.now(timezone.utc) - moment).total_seconds() if moment else 0
+    if overdue_seconds > STALL_GRACE_MINUTES * 60 and not _is_still_at_work(run, task, overdue_seconds):
         return f"stalled:{lease}", f"{task['id']} stalled (no heartbeat since its lease ended)"
     return None
+
+
+def _is_still_at_work(run: Path, task: dict, overdue_seconds: float) -> bool:
+    """A missed heartbeat alone is not a stall: the session still writes, or waits on its background command"""
+    agent = roster.agent_by_id(run, task["agent_id"]) if task.get("agent_id") else None
+    if agent is None:
+        return False
+    transcript = limit_signals.transcript_of(agent, store.root_of(run))
+    if transcript and time.time() - transcript.stat().st_mtime < STALL_GRACE_MINUTES * 60:
+        return True
+    runtime = runtimes.get(agent.runtime) if agent.runtime else None
+    waiting = runtime.background_refs() if runtime and agent.runtime_ref else None
+    return bool(waiting) and agent.runtime_ref in waiting and overdue_seconds < BACKGROUND_WAIT_LIMIT_MINUTES * 60
 
 
 def _has_worker_ended(run: Path, task: dict) -> bool:
