@@ -12,7 +12,7 @@ from typing import Optional
 from . import store
 from .device_lock_bridge import normalise_lock_name as _lowercased
 from . import proc
-from .leases import has_passed, lease_end_text, now_text
+from .leases import has_passed, lease_end_text, now_text, parse_timestamp
 from .projectops_paths import work_dir
 from .refusal import Refusal
 
@@ -317,12 +317,18 @@ def pop_lost(run_id: str, agent_id: str) -> list:
 
 
 def waiting_of(run_id: str, agent_id: str) -> list:
-    """(lock name, waiting since) of every queue this agent still looks at"""
+    """(lock name, waiting since in epoch seconds) of every queue this agent still looks at"""
     with store.locked(_path()):
         data = _read()
     now = time.time()
-    return [(name, entry["since"]) for name, queue in sorted(data.get("queues", {}).items()) for entry in queue
+    return [(name, _epoch_of(entry.get("since"), now)) for name, queue in sorted(data.get("queues", {}).items()) for entry in queue
             if (entry["run_id"], entry["agent_id"]) == (run_id, agent_id) and now - entry["seen_at"] <= WAITER_FRESH_SECONDS]
+
+
+def _epoch_of(text, fallback: float) -> float:
+    """A saved timestamp as epoch seconds; fallback when it cannot be read"""
+    moment = parse_timestamp(text)
+    return moment.timestamp() if moment else fallback
 
 
 def claim_runner(name: str, grant: int, pid: int) -> bool:
