@@ -478,20 +478,23 @@ REJECTED_OPEN_HELP = ("open App Store Connect > App Review, cancel the rejected 
                       "and submit")
 
 
-def _open_version_submissions(app_id: str, states: str, token: str) -> list[str]:
-    """Ids of submissions in the states that carry an app version (items-only ones, such as events, never block)"""
+def _open_version_submissions(app_id: str, states: str, token: str) -> list[tuple]:
+    """(id, version string) of submissions in the states that carry an app version (items-only ones, such as events, never block)"""
     import asc_client
     found = asc_client.get_all("/v1/reviewSubmissions", {"filter[app]": app_id, "filter[platform]": "IOS", "filter[state]": states}, token)
-    ids = []
+    opened = []
     for submission in found:
         items = asc_client.get_all(f"/v1/reviewSubmissions/{submission['id']}/items", {"include": "appStoreVersion"}, token)
-        if any(((item.get("relationships") or {}).get("appStoreVersion") or {}).get("data")
-               and (item.get("attributes") or {}).get("state") != "REMOVED" for item in items):
-            ids.append(submission["id"])
-    return ids
+        for item in items:
+            linked = ((item.get("relationships") or {}).get("appStoreVersion") or {}).get("data")
+            if linked and (item.get("attributes") or {}).get("state") != "REMOVED":
+                row = asc_client.request(f"{asc_client.BASE_URL}/v1/appStoreVersions/{linked['id']}", token)
+                opened.append((submission["id"], ((row.get("data") or {}).get("attributes") or {}).get("versionString")))
+                break
+    return opened
 
 
-def clear_rejected_submission(bundle_id: str, may_cancel: bool) -> str:
+def clear_rejected_submission(bundle_id: str, new_version: str | None, may_cancel: bool) -> str:
     """Open rejected submission > "none" | "canceled" | "kept" (still open) | "unknown" (lookup failed, submit as before)"""
     import asc_client
     token = asc_client.token_from_env()
@@ -499,19 +502,21 @@ def clear_rejected_submission(bundle_id: str, may_cancel: bool) -> str:
         return "unknown"
     try:
         app_id = asc_client.find_app_id(bundle_id, token)
-        ids = _open_version_submissions(app_id, REJECTED_OPEN_STATE, token) if app_id else []
+        opened = _open_version_submissions(app_id, REJECTED_OPEN_STATE, token) if app_id else []
     except asc_client.AscError as error:
         print(f"warning: rejected submission lookup failed: {error}", file=sys.stderr)
         return "unknown"
-    if not ids:
+    if not opened:
         return "none"
-    if not may_cancel:
+    # Only for a newer build of this app: the same version (a new build of it) or a higher one, never an older one
+    if not may_cancel or not new_version or any(is_newer_version(version, new_version) for _, version in opened):
         return "kept"
     try:
-        for submission_id in ids:
+        for submission_id, version in opened:
             asc_client.patch(f"/v1/reviewSubmissions/{submission_id}",
                              {"type": "reviewSubmissions", "id": submission_id, "attributes": {"canceled": True}}, token)
-            print(f"[store review] canceling the rejected submission {submission_id}", file=sys.stderr)
+            print(f"[store review] canceled the rejected submission of version {version} ({submission_id}) "
+                  f"to submit {new_version}", file=sys.stderr)
         for _ in range(CANCEL_POLL_COUNT):
             time.sleep(CANCEL_POLL_SECONDS)
             if not _open_version_submissions(app_id, f"{REJECTED_OPEN_STATE},CANCELING", token):
@@ -521,9 +526,9 @@ def clear_rejected_submission(bundle_id: str, may_cancel: bool) -> str:
     return "kept"
 
 
-def handle_rejected_submission(decision: dict, bundle_id: str) -> dict:
+def handle_rejected_submission(decision: dict, bundle_id: str, new_version: str) -> dict:
     """A "submit" decision while a rejected submission is open: cancel it, or hold the build with what to do"""
-    outcome = clear_rejected_submission(bundle_id, may_cancel=decision.get("policy") != "hold")
+    outcome = clear_rejected_submission(bundle_id, new_version, may_cancel=decision.get("policy") != "hold")
     if outcome == "canceled":
         return {**decision, "rule": "replaced_rejected", "reason": "the open rejected submission was canceled"}
     if outcome == "kept":
@@ -614,7 +619,7 @@ def cmd_decide(args) -> int:
         decision = decide(args.policy, read_app_store_versions(args.bundle_id), new_version, submits)
         # Only the real submission step names a new version (the lock re-checks of the Fastfile do not)
         if decision["action"] == "submit" and new_version:
-            decision = handle_rejected_submission(decision, args.bundle_id)
+            decision = handle_rejected_submission(decision, args.bundle_id, new_version)
         decision["summary"] = summary_line(decision, new_version, True if decision["action"] == "replace" else None, submits)
         if decision["action"] == "replace":
             decision["summary_cancel_failed"] = summary_line(decision, new_version, False, submits)
@@ -743,7 +748,7 @@ def cmd_queue_check(args) -> int:
     if not ready:
         print("::notice::Queue or review state changed. Skipping this submission and retaining the queue.")
     # A queued build after a rejection: the rejected submission is still open and would refuse the new one
-    elif clear_rejected_submission(args.bundle_id, may_cancel=True) == "kept":
+    elif clear_rejected_submission(args.bundle_id, entry["version"], may_cancel=True) == "kept":
         print(f"::warning::a rejected review submission is still open and was not canceled: {REJECTED_OPEN_HELP}. Keeping the queue.")
         ready = False
     _write_github_output({"ready": "true" if ready else "false"})
