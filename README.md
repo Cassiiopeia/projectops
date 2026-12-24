@@ -111,7 +111,8 @@ gemini extensions install https://github.com/Cassiiopeia/projectops
 # Codex CLI
 codex plugin marketplace add Cassiiopeia/projectops
 codex plugin add projectops@projectops
-# Optional (then trust its hooks once with /hooks in Codex)
+# Core has hooks (device guard, session-end cleanup): off until you approve them with /hooks in Codex
+# Optional (its hooks need the same /hooks approval)
 # codex plugin add projectops-extras@projectops
 # omp (oh-my-pi)
 omp plugin marketplace add Cassiiopeia/projectops
