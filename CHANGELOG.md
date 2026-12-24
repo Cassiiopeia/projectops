@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.199.11  
-**Last updated:** 2026-12-24T16:05:53Z  
+**Current version:** 4.199.12  
+**Last updated:** 2026-12-24T16:27:06Z  
+
+---
+
+## [4.199.12] - 2026-12-24
+
+**PR:** #2144  
+
+**Bug fixes**
+- Issue and PR lists now say when they are cut off
 
 ---
 
