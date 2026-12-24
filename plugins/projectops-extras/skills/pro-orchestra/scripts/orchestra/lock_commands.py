@@ -23,6 +23,10 @@ RUNNING_UNDER_VARIABLE = "PROJECTOPS_LOCK_RUN"
 # lock wait: seconds between looks, minutes before giving up, refusals worth waiting through
 WAIT_POLL_SECONDS = 5
 WAIT_DEFAULT_MINUTES = 120
+# What a device lock is taken to need when the holder states nothing
+DEVICE_EXPECTED_MINUTES = 20
+# lock list names a phone as unused from this many minutes on
+UNUSED_SHOWN_MINUTES = 5
 WAITABLE_CODES = ("lock_held", "lock_stale", "lock_queued", "device_check_busy", "device_leased")
 
 
@@ -52,7 +56,17 @@ def _wait(context: RunContext, args) -> dict:
             signal.signal(getattr(signal, value), previous[value])
     if not answer["ok"] and answer["code"] in (*WAITABLE_CODES, "wait_stopped"):
         _tell_left_queue(context, args)
+        _tell_lead_timed_out(context, args)
     return answer
+
+
+def _tell_lead_timed_out(context: RunContext, args) -> None:
+    """Once per waiter and lock: a wait that ran out of time wakes nobody else by itself"""
+    agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
+    if agent_id and not stops.is_stopped(context.run, agent_id=agent_id):
+        name = device_lock_bridge.normalise_lock_name(args.name)
+        watcher._say_once(context.run, f"lock_timeout:{name}:{agent_id}",
+                          f"lock {name}: the wait of {agent_id} timed out before it got it. Its place in the queue is kept")
 
 
 def _tell_left_queue(context: RunContext, args) -> None:
@@ -60,8 +74,8 @@ def _tell_left_queue(context: RunContext, args) -> None:
     agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
     agent = roster.agent_by_id(context.run, agent_id) if agent_id else None
     if agent is not None and not stops.is_stopped(context.run, agent_id=agent_id):
-        watcher._send(agent, f"Your wait for lock {args.name} ended without it: you are out of the queue. Still need it: "
-                             f"orchestra_cli.py lock wait {args.name} as a background command.")
+        watcher._send(agent, f"Your wait for lock {args.name} ended without it. Your place is kept, but it counts only while "
+                             f"you wait: still need it, run orchestra_cli.py lock wait {args.name} as a background command.")
 
 
 def _look_until_taken(context: RunContext, args) -> dict:
@@ -186,6 +200,12 @@ def _stop_command(child) -> None:
 
 def _is_stopped(project: str, run_id: str, agent_id: str) -> bool:
     return lock_holders.is_limit_stopped(store.run_dir(project, run_id), agent_id)
+
+
+def _expected_minutes(args, name: str) -> Optional[float]:
+    """As stated; a phone always has one, so a holder that keeps it too long is told to the lead"""
+    stated = getattr(args, "expected_minutes", None)
+    return stated or (DEVICE_EXPECTED_MINUTES if device_lock_bridge.is_device_lock_name(name) else None)
 
 
 def _queue_rank(entry: dict) -> int:
@@ -318,7 +338,7 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
             is_leased_by_caller = device_lock_bridge.blocking_launch_lease(_launch_ledger_path(), name, (), proc.pid_alive)
             granted = computer_locks.take(name, holder, minutes, args.holder_observed, _dead_grant(context, name, agent_id),
                                           (lambda *_waiter: True) if is_leased_by_caller else _is_stopped, is_waiting,
-                                          args.lock_command != "run", _queue_rank, getattr(args, "expected_minutes", None))
+                                          args.lock_command != "run", _queue_rank, _expected_minutes(args, name))
     except device_lock_bridge.BridgeLockBusy as error:
         return refusal_answer(context, Refusal("device_check_busy", {"name": name, "reason": str(error)[:200]}))
     if isinstance(granted, Refusal):
@@ -415,28 +435,40 @@ def _holder_facts(row: dict) -> dict:
     """Minutes since the holder last showed life (take, renewal, heartbeat), and whether the app closed it"""
     run = store.run_dir(row["project"], row["run_id"])
     is_closed = bool(app_state.closed_ids(run, [row["agent_id"]]))
+    is_idle = not is_closed and bool(app_state.idle_ids(run, [row["agent_id"]]))
     seen = [row.get("seen_at") or 0]
     seen += [moment.timestamp() for moment in (leases.parse_timestamp(task.get("last_seen")) for task in ledger.list_tasks(run)
                                                if task.get("agent_id") == row["agent_id"]) if moment]
     return {"silent_minutes": int((time.time() - max(seen)) // 60) if max(seen) else None,
-            "is_holder_ended": bool(app_state.ended_ids(run, [row["agent_id"]])), "is_holder_closed": is_closed}
+            "is_holder_ended": bool(app_state.ended_ids(run, [row["agent_id"]])), "is_holder_closed": is_closed, "is_holder_idle": is_idle}
+
+
+def _unused_text(texts, row: dict, queues: dict) -> str:
+    """A phone others queue for that its holder has not been seen using for a while"""
+    if not (device_lock_bridge.is_device_lock_name(row["name"]) and queues.get(row["name"]) and row.get("used_at")):
+        return ""
+    minutes = int((time.time() - row["used_at"]) // 60)
+    return f" · {texts.text('lock.unused', minutes=minutes)}" if minutes >= UNUSED_SHOWN_MINUTES else ""
 
 
 def cmd_list(args) -> dict:
     texts = strings.Strings(strings.language(args.lang))
+    queues = computer_locks.queues(_queue_rank)
     rows = [{**row, **_holder_facts(row)} for row in computer_locks.held()]
     lines = [texts.text("lock.row", name=row["name"], run=row["run_name"] or row["run_id"], agent=row["agent_id"],
                         until=row["lease_until"]) + (f" ({texts.text('lock.stale_mark')})" if row["is_stale"] else "")
              + ("" if row["silent_minutes"] is None else f" · {texts.text('lock.silent', minutes=row['silent_minutes'])}")
              + (f" · {texts.text('lock.holder_ended')}" if row["is_holder_ended"] else "")
              + (f" · {texts.text('lock.holder_closed')}" if row["is_holder_closed"] else "")
+             + (f" · {texts.text('lock.holder_idle')}" if row["is_holder_idle"] else "")
+             + _unused_text(texts, row, queues)
              for row in rows]
     leased = [lease for lease in device_lock_bridge.live_launch_leases(_launch_ledger_path(), proc.pid_alive)
               if not any(device_lock_bridge.lock_names_device(row["name"], key) for row in rows
                          for key in (lease["device"], lease["instance"]))]
     lines += [texts.text("lock.leased_row", device=lease["instance"], session=lease["session"], used=lease["last_used"])
               for lease in leased]
-    return {"ok": True, "code": "ok", "locks": rows, "queues": computer_locks.queues(_queue_rank), "leased_without_lock": leased,
+    return {"ok": True, "code": "ok", "locks": rows, "queues": queues, "leased_without_lock": leased,
             "summary": "\n".join(lines) or texts.text("lock.none"), "next": None}
 
 
@@ -467,6 +499,26 @@ def cmd_take_over(args) -> dict:
     return in_run(args, execute)
 
 
+def cmd_yield(args) -> dict:
+    """The holder lets the next in line go between two runs and keeps a place behind those already waiting"""
+    def execute(context: RunContext) -> dict:
+        name = device_lock_bridge.normalise_lock_name(args.name)
+        agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
+        if not agent_id:
+            return refusal_answer(context, Refusal("lock_needs_agent", {}))
+        outcome = computer_locks.give_turn(name, context.run_id, agent_id)
+        if isinstance(outcome, Refusal):
+            return refusal_answer(context, outcome)
+        answer = {"ok": True, "code": "ok", "run_id": context.run_id, "name": name,
+                  "summary": f"you let {name} go and keep a place in the queue",
+                  "next": f"orchestra_cli.py lock wait {name} as a background command, before your next run"}
+        if device_lock_bridge.is_device_lock_name(name):
+            answer.update(_give_back_device_lease(context, name, agent_id, outcome))
+        return answer
+
+    return in_run(args, execute)
+
+
 def register(commands_parser, common: argparse.ArgumentParser) -> None:
     """Add lock take/release/list to the CLI parser (common holds --lang and --brief)"""
     lock = commands_parser.add_parser("lock", help="things that exist once on this computer (real phone or simulator as device:<serial>, browser session, release)")
@@ -476,6 +528,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     take.add_argument("--minutes", type=float, help="how long (default: the lease_minutes setting)")
     take.add_argument("--holder-observed", choices=computer_locks.HOLDER_STATES,
                       help="for a stale lock only: what the holder's status call showed")
+    take.add_argument("--expected-minutes", type=float, help="how long you need it; the lead is told when you run over")
     take.set_defaults(handler=cmd_take)
     take_over = lock_commands.add_parser("take-over", parents=[common, run_option],
                                          help="lead only: pass a held lock to an agent at once")
@@ -499,7 +552,10 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     run_under.set_defaults(handler=cmd_run, holder_observed=None)
     release = lock_commands.add_parser("release", parents=[common, run_option], help="give it back")
     release.set_defaults(handler=cmd_release)
-    for command in (take, wait, release):
+    give_turn = lock_commands.add_parser("yield", parents=[common, run_option],
+                                         help="between two runs: the next in line goes, you keep a place")
+    give_turn.set_defaults(handler=cmd_yield)
+    for command in (take, wait, release, give_turn):
         command.add_argument("name", help="what is locked (lowercased), e.g. device:<serial>, browser, release:<repo>")
         command.add_argument("--agent-id", help=f"your agent id (default: {caller_identity.agent_id_env_text()})")
     listing = lock_commands.add_parser("list", parents=[common], help="every lock held on this computer")

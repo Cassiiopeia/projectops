@@ -57,6 +57,11 @@ def working_ids(run: Path, agent_ids) -> set:
     return {agent_id for agent_id, (states, ref) in _listed(run, agent_ids, "live_states").items() if states.get(ref)}
 
 
+def idle_ids(run: Path, agent_ids) -> set:
+    """Of these agents, the ones listed with no turn or background work running now (ended and closed ones too)"""
+    return {agent_id for agent_id, (states, ref) in _listed(run, agent_ids, "live_states").items() if states.get(ref) is False}
+
+
 def closed_owners(run: Path) -> list:
     """(task, agent id) of held tasks whose worker session is closed and resumable; the tasks stay with their workers"""
     held = [task for task in ledger.list_tasks(run)

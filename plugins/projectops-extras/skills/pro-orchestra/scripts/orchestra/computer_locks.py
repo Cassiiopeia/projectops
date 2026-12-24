@@ -85,7 +85,7 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
         granted = {"run_id": holder.run_id, "project": holder.project, "run_name": holder.run_name,
                    "agent_id": holder.agent_id, "runtime": holder.runtime, "session_ids": list(holder.session_ids),
                    "since": record["since"] if is_own else now_text(), "lease_until": lease_end_text(minutes),
-                   "seen_at": time.time(),
+                   "seen_at": time.time(), "used_at": time.time(),
                    "expected_minutes": expected_minutes or (record.get("expected_minutes") if is_own else None),
                    "held_from": record.get("held_from", time.time()) if is_own else time.time(),
                    "grant": record["grant"] if is_own else data["last_grant"], "waiting": waiting,
@@ -141,6 +141,26 @@ def hand_over(name: str, holder: Holder, minutes: float):
         queue[:] = [entry for entry in queue if (entry["run_id"], entry["agent_id"]) != (holder.run_id, holder.agent_id)]
         store.write_json(_path(), data)
     return record or {}
+
+
+def give_turn(name: str, run_id: str, agent_id: str):
+    """The holder lets the next in line go and joins the queue behind those already in it > the freed record
+    The place holds until it waits for the lock again; meanwhile it does not block the others
+    """
+    name = normalise_lock_name(name)
+    with store.locked(_path()):
+        data = _read()
+        record = data["locks"].get(name)
+        if record is None or (record["run_id"], record["agent_id"]) != (run_id, agent_id):
+            return Refusal("lock_not_yours", {"name": name, "holder_run": (record or {}).get("run_name") or "-",
+                                              "holder_agent": (record or {}).get("agent_id") or "-"})
+        queue = data.setdefault("queues", {}).setdefault(name, [])
+        queue[:] = [entry for entry in queue if (entry["run_id"], entry["agent_id"]) != (run_id, agent_id)]
+        queue.append({"run_id": run_id, "project": record["project"], "agent_id": agent_id, "since": now_text(),
+                      "seen_at": 0})
+        del data["locks"][name]
+        store.write_json(_path(), data)
+    return record
 
 
 def release(name: str, run_id: str, agent_id: str, is_lead: bool):
@@ -287,7 +307,7 @@ def renew_in_use(name: str, grant: int) -> None:
         if record is None or record["grant"] != grant:
             return
         record["lease_until"] = max(record["lease_until"], lease_end_text(record.get("minutes") or 30))
-        record["seen_at"] = time.time()
+        record["seen_at"] = record["used_at"] = time.time()
         store.write_json(_path(), data)
 
 
