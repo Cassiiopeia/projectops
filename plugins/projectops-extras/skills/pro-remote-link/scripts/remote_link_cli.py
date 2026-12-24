@@ -8,21 +8,16 @@ from __future__ import annotations
 import json
 import os
 import sys
-import time
 import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from remote_apps import SUPPORTED_APPS, harness_path  # noqa: E402
-from tunnel import cloudflared, links, probe, processes, state  # noqa: E402
+from tunnel import cloudflared, links, opening, probe, processes, state  # noqa: E402
 from tunnel.url_path import url_path  # noqa: E402
 from tunnel.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response,  # noqa: E402
                                    render_fields, split_output_options)
-
-# Time to wait for the new tunnel address to respond (seconds)
-ANSWER_WAIT_SECONDS = 40
-
 
 # --field / --fields of this run (set by main, read by emit)
 _output_fields = None
@@ -46,15 +41,6 @@ def emit(payload: dict) -> int:
 def _local_answers(port: int, path: str) -> bool:
     status = probe.local_page(port, path)["status"]
     return status is not None and 200 <= status < 400
-
-
-def _wait_answer(url: str, path: str) -> dict:
-    deadline = time.time() + ANSWER_WAIT_SECONDS
-    result = probe.check(url, path)
-    while not result["answers"] and time.time() < deadline:
-        time.sleep(2)
-        result = probe.check(url, path)
-    return result
 
 
 # Subcommands: parse input > call module > result + next
@@ -88,47 +74,7 @@ def cmd_open(args) -> dict:
         return {"ok": False, "code": "local_not_listening",
                 "summary": f"nothing answers on http://127.0.0.1:{args.port}{args.path}",
                 "next": "start the app first, or find its port with the harness"}
-    # Alive and responding > reuse as is
-    saved = processes.live_tunnel(args.port)
-    if saved and not args.fresh:
-        result = probe.check(saved["url"], args.path)
-        if result["answers"]:
-            return {"url": saved["url"], "port": args.port, "pid": saved["pid"], "is_reused": True, **result,
-                    "summary": f"reused live tunnel {saved['url']}"}
-    # Not on this computer > install the release binary into the state folder (no admin rights)
-    binary = cloudflared.find()
-    installed = None
-    if not binary:
-        binary, reason = cloudflared.install()
-        if not binary:
-            return {"ok": False, "code": "tool_missing",
-                    "summary": f"cloudflared is not installed and the download failed ({reason})",
-                    "next": ("install it by hand, then run open again: put the release binary from "
-                             "https://github.com/cloudflare/cloudflared/releases on PATH (no admin rights needed), "
-                             "or macOS `brew install cloudflared`, Windows `winget install Cloudflare.cloudflared` "
-                             "(winget waits on an admin prompt, so only with the user at the screen)")}
-        installed = binary
-    # Clean up dead or old tunnels on the same port > start a new one
-    stopped = [tunnel["pid"] for tunnel in processes.quick_tunnels()
-               if tunnel["port"] == args.port and processes.stop(tunnel["pid"])]
-    log_path = state.log_path_for(args.port)
-    pid = processes.start(binary, args.port, log_path)
-    url = processes.wait_for_url(log_path, pid)
-    if not url and cloudflared.is_rate_limited(log_path):
-        return {"ok": False, "code": "rate_limited", "pid": pid, "log": str(log_path),
-                "summary": "Cloudflare refused a new quick tunnel for now (HTTP 429: too many asked for in a short time)",
-                "next": "wait a few minutes, then run open once more; do not retry in a loop"}
-    if not url:
-        return {"ok": False, "code": "no_tunnel_url", "pid": pid, "log": str(log_path),
-                "summary": "cloudflared started but printed no trycloudflare address",
-                "next": f"read {log_path}; check the network, then run open again"}
-    state.remember_tunnel(args.port, pid, url, log_path)
-    result = _wait_answer(url, args.path)
-    return {"url": url, "port": args.port, "pid": pid, "is_reused": False, "stopped_pids": stopped,
-            "installed_cloudflared": installed, **result,
-            "ok": result["answers"], "code": "ok" if result["answers"] else "not_answering",
-            "summary": f"opened {url}" + ("" if result["local_dns_ready"] else " (this computer's DNS may lag; other devices are fine)"),
-            "next": None if result["answers"] else f"run `open --port {args.port}` again in a minute"}
+    return opening.open_tunnel(args.port, args.path, is_fresh=args.fresh, install_answer=args.install)
 
 
 def cmd_ports(args) -> dict:
@@ -204,6 +150,8 @@ def build_parser() -> JsonArgumentParser:
     opener.add_argument("--port", type=int, required=True)
     opener.add_argument("--path", type=url_path, default="/", help="page to check through the tunnel")
     opener.add_argument("--fresh", action="store_true", help="always start a new tunnel")
+    opener.add_argument("--install", choices=cloudflared.CONSENT_ANSWERS, default=None,
+                        help="the user's answer to installing cloudflared (remembered)")
     opener.set_defaults(handler=cmd_open)
     porter = commands.add_parser("ports")
     porter.add_argument("--process", required=True, help="part of the process name, e.g. orca")

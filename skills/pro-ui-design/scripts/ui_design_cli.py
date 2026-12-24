@@ -7,6 +7,7 @@ and checks only what can be checked mechanically.
 
 Subcommands:
     start · status · stop · choices   local mockup session and server, click log
+    share                             address that opens from outside (quick tunnel, sample data only)
     tokens · check                    find design candidate files, check mockups
     capture                           mockup > PNG, run steps > GIF
     decide · decision                 save and read the decision record
@@ -44,6 +45,7 @@ from pro_ui_design.decision import cmd_decide, cmd_decision  # noqa: E402
 from pro_ui_design.image_links import cmd_rewrite_images  # noqa: E402
 from pro_ui_design.output_path import cmd_output_path  # noqa: E402
 from pro_ui_design.session_commands import cmd_choices, cmd_start, cmd_status, cmd_stop  # noqa: E402
+from pro_ui_design.share import cmd_share  # noqa: E402
 from pro_ui_design.settings import DESTINATIONS  # noqa: E402
 from pro_ui_design.tokens import cmd_tokens  # noqa: E402
 
@@ -98,6 +100,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--root", default=".")
     p.set_defaults(func=cmd_stop)
 
+    p = sub.add_parser("share", help="Open and check an address that opens from outside (closes on decide or stop)")
+    p.add_argument("--title", default=None, help="This session (default: the last one started in this project)")
+    p.add_argument("--install", choices=["yes", "no"], default=None,
+                   help="The user's answer to installing cloudflared (remembered)")
+    p.add_argument("--root", default=".")
+    p.set_defaults(func=cmd_share)
+
     p = sub.add_parser("choices", help="Clicks recorded in the browser")
     p.add_argument("--title", default=None, help="This session (default: the last one started in this project)")
     p.add_argument("--screen", default=None, help="Only this mockup file")
@@ -123,6 +132,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--device", default=None, help="phone, tablet or desktop")
     p.add_argument("--theme", default=None, help="light or dark")
     p.add_argument("--speed", type=int, default=None, help="Motion speed multiplier")
+    p.add_argument("--lang", default=None, help="Language id declared by the mockup's switch bar")
+    p.add_argument("--on", default=None, help="Conditions switched on, comma separated (empty: all off)")
     p.add_argument("--gif", action="store_true", help="Run --steps and record them")
     p.add_argument("--steps", default=None, help="Steps JSON file (format: references/sharing.md)")
     p.add_argument("--max-frames", type=int, default=120)

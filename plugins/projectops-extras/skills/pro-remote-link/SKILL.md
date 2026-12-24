@@ -18,7 +18,7 @@ Reply in the user's language. If the user names no app, run `apps` and use the o
 
 | App | Connection | Needs | Harness |
 |---|---|---|---|
-| `orca` | tunnel: cloudflared quick tunnel (`*.trycloudflare.com`) + a pairing code from `orca pair`, rewritten for the tunnel | Orca desktop running; cloudflared (installed by `open` when missing); no Cloudflare account | `harness/orca.md` |
+| `orca` | tunnel: cloudflared quick tunnel (`*.trycloudflare.com`) + a pairing code from `orca pair`, rewritten for the tunnel | Orca desktop running; cloudflared (downloaded by `open` only after the user agreed); no Cloudflare account | `harness/orca.md` |
 | `paseo` | relay: the Paseo CLI makes a fresh `https://app.paseo.sh/#offer=...` link; no tunnel, nothing saved | Paseo desktop running, relay on | `harness/paseo.md` |
 
 Each app has a harness with its facts (port, CLI location, link shape, what to do when it is not running).
@@ -40,7 +40,7 @@ Output is JSON (`ok`, `code`, `summary`, `next`).
 | `status` | Quick tunnels running on this machine, which one this skill manages, whether it answers |
 | `ports --process NAME` | TCP ports a process (name contains NAME) listens on: macOS, Windows, Linux |
 | `local --port N [--path P]` | Status code and `<title>` of a local page (use it instead of curl, so it works the same on Windows) |
-| `open --port N [--path P] [--fresh]` | Reuse the live tunnel for the port, or stop stale ones for that port and start a new detached one. Waits until it answers. Without cloudflared it first downloads the official release binary into `~/.projectops/work/remote-link/bin/` (no admin rights; `installed_cloudflared` in the reply) |
+| `open --port N [--path P] [--fresh] [--install yes\|no]` | Reuse the live tunnel for the port, or stop stale ones for that port and start a new detached one. Waits until it answers. Without cloudflared it downloads nothing until the user agreed: `install_needs_consent` returns `ask_user` (what, why, where); rerun with `--install yes` or `no`. The answer is remembered and shared with `pro-ui-design` |
 | `stop --port N` · `stop --all` | Stop quick tunnels |
 | `link save --app orca` | Save the pairing code or link in `TUNNEL_LINK` (owner-only file under `~/.projectops/work/remote-link/`). Tunnel apps only |
 | `link get --app orca --url URL [--pair-again]` | Orca: the web link for that tunnel, built from the saved pairing code; with none saved (or `--pair-again`) it makes one with `orca pair` and saves it |
@@ -80,6 +80,8 @@ Output is JSON (`ok`, `code`, `summary`, `next`).
 
 | `code` | Do |
 |---|---|
+| `install_needs_consent` | Ask the user with `ask_user`, then `open ... --install yes` or `--install no` |
+| `install_declined` | Do not ask again and give no link; `--install yes` only if the user now asks for it |
 | `tool_missing` | Orca: cloudflared is missing and its download failed; `next` has the manual ways (winget waits on an admin prompt, so only with the user at the screen). Paseo: the CLI was not found, see the harness |
 | `local_not_listening` | Orca Web is not on that port: follow the harness |
 | `rate_limited` | Cloudflare refused a new quick tunnel (HTTP 429). Wait a few minutes, then `open` once more; never retry in a loop |

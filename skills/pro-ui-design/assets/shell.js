@@ -18,6 +18,8 @@ const elements = {
   stopped: document.getElementById("stopped"), deviceNote: document.getElementById("device-note"),
   wideNotice: document.getElementById("wide-notice"), wideNoticeText: document.getElementById("wide-notice-text"),
   wideNoticeSwitch: document.getElementById("wide-notice-switch"),
+  conditions: document.getElementById("condition-toggles"), pick: document.getElementById("pick"),
+  recommendation: document.getElementById("recommendation"),
 };
 let translations = {};
 let lastRevision = null;
@@ -146,6 +148,29 @@ function sendCommandToScreen(type) {
   elements.frame.contentWindow?.postMessage({ type }, location.origin);
 }
 
+function sendControl(name, value) {
+  elements.frame.contentWindow?.postMessage({ type: "ui-design-control", name, value }, location.origin);
+}
+// Option and language switches, condition toggles and the recommendation of the shown mockup (empty when it declares none)
+function renderControls(controls, state) {
+  const toChoices = (list) => (list || []).map(({ id, label }) => ({ value: id, label }));
+  buildSegment("option-toggle", toChoices(controls?.options), state?.option, (value) => sendControl("option", value));
+  buildSegment("language-toggle", toChoices(controls?.languages), state?.language, (value) => sendControl("language", value));
+  elements.conditions.replaceChildren(...(controls?.conditions || []).map(({ id, label }) => {
+    const button = document.createElement("button");
+    button.className = "action condition" + (state.on.includes(id) ? " on" : "");
+    button.setAttribute("aria-pressed", String(state.on.includes(id)));
+    button.textContent = label;
+    button.onclick = () => sendControl("condition", id);
+    return button;
+  }));
+  const recommended = controls?.options.find((item) => item.id === controls.recommended);
+  elements.pick.hidden = !controls?.options.length;
+  elements.recommendation.hidden = !recommended;
+  elements.recommendation.textContent = recommended
+    ? `${translate("Recommended")}: ${recommended.label}${controls.reason ? ` · ${controls.reason}` : ""}` : "";
+}
+
 function buildToolbar() {
   const devices = (SETTINGS.devices || []).map((value) => ({ value, label: DEVICE_LABELS[value] || value }));
   const themes = (SETTINGS.themes || []).map((value) => ({ value, label: THEME_LABELS[value] || value }));
@@ -155,6 +180,7 @@ function buildToolbar() {
   buildSegment("speed-toggle", SPEED_CHOICES, viewerSettings.speed, update("speed"));
   document.getElementById("play-all").onclick = () => sendCommandToScreen("ui-design-play-all");
   document.getElementById("reset").onclick = () => sendCommandToScreen("ui-design-reset");
+  elements.pick.onclick = () => sendCommandToScreen("ui-design-pick");
   elements.wideNoticeSwitch.onclick = () => onDevicePressed(DESKTOP_DEVICE);
 }
 
@@ -162,6 +188,7 @@ function showScreen(name, force) {
   if (name === currentScreen && !force) return;
   if (name !== currentScreen) isDeclaredDeviceOverridden = false;
   currentScreen = name;
+  renderControls(null);
   elements.frame.src = `/screens/${encodeURIComponent(name)}`;
   elements.frame.hidden = false;
   elements.waiting.hidden = true;
@@ -210,6 +237,7 @@ async function pollState() {
 elements.frame.addEventListener("load", onScreenLoaded);
 window.addEventListener("message", (event) => {
   if (event.origin !== location.origin || event.source !== elements.frame.contentWindow) return;
+  if (event.data?.type === "ui-design-controls") renderControls(event.data.controls, event.data.state);
   if (event.data?.type === "ui-design-choice") {
     elements.status.classList.add("picked");
     elements.status.textContent = `${translate("Selected")}: ${event.data.text}. ${translate("Reply in the terminal to continue.")}`;

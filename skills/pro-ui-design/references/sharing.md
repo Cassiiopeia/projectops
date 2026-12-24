@@ -1,6 +1,6 @@
 # Sharing: capture a mockup and post it
 
-> When to read: the user wants the mockup on an issue, or cannot open localhost.
+> When to read: the user opens it from outside, wants it on an issue, or cannot open an address.
 
 `capture` opens the mockup without the viewer toolbar. Files go to `{run_dir}/captures/`, which Git ignores.
 
@@ -33,6 +33,15 @@ A still image does not show motion or a linked flow. The GIF runs your steps in 
 
 Open PNGs with Read before you post. GIFs show only their first frame in Read, so also check the steps ran (`frames`, no `step_failed`). Measured: a GIF uploaded this way does animate in an issue on a public repo.
 
+## The address that opens from outside
+
+`share` opens a Cloudflare quick tunnel to the mockup server and returns `local_url` and `outside_url`.
+
+- Before it hands the address over it checks that the key is required (403 without it) and accepted (302 with it).
+- cloudflared is downloaded only after the user agreed (`install_needs_consent`); the answer is remembered and shared with `pro-remote-link`.
+- It refuses when a text file in `screens_dir` holds an email, phone, resident or business number, or token that does not look like a sample. Images are not checked: put no real captures there.
+- It closes on `decide`, `stop` and the server's idle timeout. Traffic passes through Cloudflare. Never post `outside_url` in an issue, commit or log.
+
 ## Post to an issue
 
 Needs a GitHub repo. **Approval first** (`../../references/approval-and-questions.md`): show what you will post and where. Then:
@@ -43,9 +52,9 @@ PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py github upload
 
 Put the returned `markdown` in a comment file with one line per option: name, what differs, and whether it is an HTML mockup or a real render. Post with `add-comment` (or `create-issue`). Then `decide --comment-url <url>` once there is a decision. If `private_warning` comes back, images may not show for readers; tell the user.
 
-## The user cannot open localhost
+## The user cannot open any address
 
-Remote Control and similar sessions see no local URL.
+When `share` is declined or fails and the session cannot reach localhost (Remote Control and similar).
 
 1. `capture` the page, with `--all-options` if there are cards.
 2. Open each image with Read so it appears in the conversation. Say what differs.

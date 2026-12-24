@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import re
 import sys
 import time
 import urllib.parse
@@ -39,7 +40,7 @@ class CaptureFailure(Exception):
 
 
 def build_screen_url(job: dict) -> str:
-    query = urllib.parse.urlencode({key: job[key] for key in ("device", "theme", "speed") if job.get(key)})
+    query = urllib.parse.urlencode({key: job[key] for key in ("device", "theme", "speed", "lang", "on") if job.get(key) is not None})
     return f"http://127.0.0.1:{job['port']}/screens/{urllib.parse.quote(job['screen'])}" + (f"?{query}" if query else "")
 
 
@@ -62,8 +63,9 @@ def open_screen(browser, job: dict, scale: int):
 
 
 def output_path(job: dict, suffix: str, extension: str) -> Path:
-    """Name: mockup__option__device__theme.ext (given values only)"""
-    parts = [Path(job["screen"]).stem, suffix, job.get("device"), job.get("theme")]
+    """Name: mockup__option__device__theme__language__conditions.ext (given values only)"""
+    parts = [Path(job["screen"]).stem, suffix, job.get("device"), job.get("theme"), job.get("lang"),
+             re.sub(r"[^\w-]+", "+", job["on"]) if job.get("on") else None]
     return Path(job["out_dir"]) / ("__".join(part for part in parts if part) + extension)
 
 
@@ -71,8 +73,25 @@ def describe_file(path: Path, job: dict) -> dict:
     return {"path": str(path), "size_bytes": path.stat().st_size, "source_url": f"/screens/{job['screen']}"}
 
 
+def capture_switched(page, job: dict, switch_ids: list) -> list[dict]:
+    """A mockup with a switch bar: each option is the whole page with that option switched on"""
+    option_ids = switch_ids if job.get("all_options") else [job["option"]]
+    files = []
+    for option_id in option_ids:
+        if option_id not in switch_ids:
+            raise CaptureFailure("option_not_found", error=f"No option {option_id} in this mockup")
+        page.evaluate("id => window.UIDesign.selectOption(id)", option_id)
+        path = output_path(job, str(option_id), ".png")
+        page.screenshot(path=str(path), full_page=True)
+        files.append(describe_file(path, job))
+    return files
+
+
 def capture_png(browser, job: dict) -> list[dict]:
     page = open_screen(browser, job, PNG_SCALE)
+    switch_ids = page.evaluate("window.UIDesign?.listOptions?.() || []")
+    if switch_ids and (job.get("all_options") or job.get("option")):
+        return capture_switched(page, job, switch_ids)
     if job.get("all_options"):
         option_ids = page.evaluate("[...new Set([...document.querySelectorAll('.ui-option[data-choice], .ui-option [data-choice]')].map(e => e.dataset.choice))]")
         if not option_ids:

@@ -18,6 +18,7 @@ from pathlib import Path
 # When run detached, import modules from this folder (this file: scripts/pro_ui_design/server.py)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import outside_link  # noqa: E402
 from session_state import SessionState  # noqa: E402
 
 BIND_HOST = "127.0.0.1"
@@ -104,10 +105,17 @@ class ViewerRequestHandler(http.server.BaseHTTPRequestHandler):
     def _respond_json(self, payload: dict) -> None:
         self._respond(200, json.dumps(payload, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
+    def _host_name(self) -> str:
+        return (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
+
+    def _outside_host(self) -> str | None:
+        record = outside_link.read(self.state.state_dir)
+        return record["host"] if record else None
+
     def _is_allowed_host(self) -> bool:
-        """Block requests from other sites posing as localhost via DNS"""
-        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
-        return host in ALLOWED_HOST_NAMES
+        """Block requests from other sites posing as localhost via DNS. The shared outside address is allowed while open"""
+        host = self._host_name()
+        return host in ALLOWED_HOST_NAMES or (bool(host) and host == self._outside_host())
 
     def _cookie_name(self) -> str:
         return f"ui_design_key_{self.state.port}"
@@ -127,6 +135,9 @@ class ViewerRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def _is_same_origin(self) -> bool:
         origin = urllib.parse.urlparse(self.headers.get("Origin") or "")
+        outside_host = self._outside_host()
+        if outside_host and origin.scheme == "https" and origin.hostname == outside_host:
+            return True
         return origin.scheme == "http" and origin.hostname in ALLOWED_HOST_NAMES and origin.port == self.state.port
 
     def do_GET(self):  # noqa: N802  (standard library signature)
@@ -136,6 +147,8 @@ class ViewerRequestHandler(http.server.BaseHTTPRequestHandler):
         query_key = urllib.parse.parse_qs(parsed.query).get("key", [None])[0]
         if self._is_key_match(query_key):
             cookie = f"{self._cookie_name()}={self.state.key}; HttpOnly; SameSite=Lax; Path=/"
+            if self._host_name() not in ALLOWED_HOST_NAMES:   # Outside address is https only
+                cookie += "; Secure"
             return self._respond(302, extra_headers={"Location": parsed.path or "/", "Set-Cookie": cookie})
         if not self._has_valid_key():
             return self._respond(403, b"Open the full URL printed by ui_design_cli.py status (it has the key).")
@@ -194,7 +207,8 @@ class ViewerRequestHandler(http.server.BaseHTTPRequestHandler):
             return self._respond(403, b"forbidden")
         route = urllib.parse.urlparse(self.path).path
         if route == "/api/stop":
-            if not self._is_key_match(self.headers.get(KEY_HEADER)):   # Accept only the header so other pages cannot shut it down
+            # Header only (other pages cannot send it), and only from this computer: the outside address cannot shut it down
+            if not self._is_key_match(self.headers.get(KEY_HEADER)) or self._host_name() not in ALLOWED_HOST_NAMES:
                 return self._respond(403, b"forbidden")
             self._respond(204)
             return threading.Thread(target=self.server.shutdown, daemon=True).start()
@@ -277,6 +291,7 @@ def main() -> int:
     try:
         server.serve_forever(poll_interval=0.2)
     finally:
+        outside_link.close(state.state_dir)   # Stop or idle timeout: no tunnel may outlive the server
         server.server_close()
         (state.state_dir / "server-info.json").unlink(missing_ok=True)
     return 0

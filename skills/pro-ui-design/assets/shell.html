@@ -24,6 +24,12 @@
   .segment[hidden]{display:none}
   .segment button{border:0;background:none;padding:6px 12px;font-size:13px}
   .segment button.on{background:var(--ink);color:var(--panel)}
+  .conditions{display:inline-flex;flex-wrap:wrap;gap:6px}
+  .action[hidden]{display:none}
+  .action.condition::before{content:"";display:inline-block;width:12px;height:12px;margin-right:7px;vertical-align:-1px;border:1.5px solid var(--sub);border-radius:3px}
+  .action.condition.on{border-color:var(--accent)}
+  .action.condition.on::before{content:"✓";border:0;background:var(--accent);color:var(--panel);font-size:10px;line-height:12px;text-align:center}
+  .action.primary{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:700}
   .action{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 12px;font-size:13px}
   .toolbar-note{font-size:12px;color:var(--sub)}
   .toolbar-note[hidden]{display:none}
@@ -39,7 +45,16 @@
   .status-bar.picked{color:var(--ink);font-weight:600}
   #stopped{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);color:#fff;font-size:16px;text-align:center;padding:24px}
   #stopped.on{display:flex}
-  @media (max-width:720px){body{flex-direction:column}aside{width:auto;max-height:130px;border-right:0;border-bottom:1px solid var(--line)}}
+  @media (max-width:720px){
+    body{flex-direction:column}
+    aside{width:auto;flex:none;border-right:0;border-bottom:1px solid var(--line);padding:6px 8px}
+    aside h1,aside p,.screen-link small{display:none}
+    aside:not(:has(.screen-link ~ .screen-link)){display:none}
+    #screen-list{display:flex;gap:4px;overflow-x:auto}
+    .screen-link{width:auto;white-space:nowrap;margin:0}
+    .toolbar{gap:6px;padding:8px}
+    .segment button,.action{padding:5px 9px;font-size:12px}
+  }
 </style>
 </head>
 <body>
@@ -50,13 +65,18 @@
 </aside>
 <main>
   <div class="toolbar">
+    <span class="segment" id="option-toggle" hidden></span>
     <span class="segment" id="device-toggle"></span>
     <span class="toolbar-note" id="device-note" hidden></span>
     <span class="segment" id="theme-toggle"></span>
+    <span class="segment" id="language-toggle" hidden></span>
     <span class="segment" id="speed-toggle"></span>
     <button class="action" id="play-all" data-i18n="Play all"></button>
     <button class="action" id="reset" data-i18n="Start over"></button>
+    <span class="conditions" id="condition-toggles"></span>
+    <button class="action primary" id="pick" data-i18n="Pick this one" hidden></button>
   </div>
+  <div class="notice" id="recommendation" hidden></div>
   <div class="notice" id="wide-notice" role="status" hidden>
     <span id="wide-notice-text"></span>
     <button class="action" id="wide-notice-switch" data-i18n="Switch to Desktop"></button>

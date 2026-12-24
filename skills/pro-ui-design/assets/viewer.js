@@ -20,6 +20,57 @@
   const runningSpringIds = new Set();
   const playTimers = new Set();
 
+  // Switch bar: what the mockup declares (options, languages, conditions) and what is chosen now
+  let controls = null;
+  const choice = { option: query.get("option"), language: query.get("lang"), on: null };
+  const changeListeners = [];
+  const forcedOn = query.get("on") === null ? null : query.get("on").split(",").filter(Boolean);
+
+  const listOf = (element, name) => (element.getAttribute(name) || "").split(/\s+/).filter(Boolean);
+  function applyControls() {
+    if (!controls) return;
+    const root = document.documentElement;
+    root.dataset.option = choice.option || "";
+    root.dataset.lang = choice.language || "";
+    root.dataset.conditions = [...choice.on].join(" ");
+    const rules = [
+      ["data-show-option", (names) => names.includes(choice.option)],
+      ["data-show-if", (names) => names.every((name) => choice.on.has(name))],
+      ["data-hide-if", (names) => !names.some((name) => choice.on.has(name))],
+      ["data-show-lang", (names) => names.includes(choice.language)],
+    ];
+    document.querySelectorAll(rules.map(([name]) => `[${name}]`).join(",")).forEach((element) => {
+      element.hidden = !rules.every(([name, isShown]) => !element.hasAttribute(name) || isShown(listOf(element, name)));
+    });
+    changeListeners.forEach((listener) => listener(readState()));
+  }
+  function readState() {
+    return { option: choice.option, language: choice.language, conditions: Object.fromEntries(
+      (controls?.conditions || []).map(({ id }) => [id, choice.on.has(id)])) };
+  }
+  function publishControls() {
+    if (controls && window.parent !== window) {
+      window.parent.postMessage({ type: "ui-design-controls", controls, state: { option: choice.option, language: choice.language, on: [...choice.on] } }, location.origin);
+    }
+  }
+  function declare(spec) {
+    controls = { options: spec.options || [], languages: spec.languages || [], conditions: spec.conditions || [],
+      recommended: spec.recommended || "", reason: spec.reason || "" };
+    const pick = (list, wanted, fallback) => (list.some((item) => item.id === wanted) ? wanted : fallback);
+    choice.option = pick(controls.options, choice.option, controls.recommended || controls.options[0]?.id || null);
+    choice.language = pick(controls.languages, choice.language, controls.languages[0]?.id || null);
+    choice.on = new Set(forcedOn || controls.conditions.filter((item) => item.on).map((item) => item.id));
+    const start = () => { applyControls(); publishControls(); };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+  }
+  function setControl(name, value) {
+    if (!controls) return;
+    if (name === "condition") choice.on.has(value) ? choice.on.delete(value) : choice.on.add(value);
+    else choice[name] = value;
+    applyControls();
+    publishControls();
+  }
+
   function applySettings() {
     document.documentElement.dataset.device = settings.device;
     document.documentElement.dataset.theme = settings.theme;
@@ -280,10 +331,19 @@
       playAll();
     } else if (type === "ui-design-reset") {
       reset();
+    } else if (type === "ui-design-control") {
+      setControl(message.data.name, message.data.value);
+    } else if (type === "ui-design-pick") {
+      const picked = controls?.options.find((item) => item.id === choice.option);
+      if (!picked) return;
+      sendEvent({ type: "click", choice: picked.id, text: picked.label });
+      window.parent.postMessage({ type: "ui-design-choice", text: picked.label }, location.origin);
     }
   });
 
   window.UIDesign = {
+    listOptions: () => (controls?.options || []).map(({ id }) => id), selectOption: (id) => setControl("option", id),
+    declare, onChange: (listener) => { changeListeners.push(listener); if (controls) listener(readState()); },
     registerOption, play, playAll, reset, animate, spring, createStore, setScreens, showSteps, toast, onLongPress, onDrag,
     onReset: (callback) => resetCallbacks.push(callback),
     getSpeed: () => settings.speed,
