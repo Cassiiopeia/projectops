@@ -46,6 +46,11 @@ def _wait(context: RunContext, args) -> dict:
 
     names = [value for value in ("SIGTERM", "SIGHUP") if hasattr(signal, value)]
     previous = {value: signal.signal(getattr(signal, value), interrupt) for value in names}
+    name = computer_locks.normalise_lock_name(args.name)
+    agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
+    # A place kept from an earlier wait counts from when it was first queued
+    queued = [since for lock, since in computer_locks.waiting_of(context.run_id, agent_id) if lock == name] if agent_id else []
+    waiting_since = min(queued, default=time.time())
     try:
         answer = _look_until_taken(context, args)
     except KeyboardInterrupt:
@@ -54,6 +59,9 @@ def _wait(context: RunContext, args) -> dict:
     finally:
         for value in names:
             signal.signal(getattr(signal, value), previous[value])
+    waited = time.time() - waiting_since
+    if answer["ok"] and agent_id and waited >= 1:
+        ledger.add_device_wait(context.run, agent_id, waited)
     if not answer["ok"] and answer["code"] in (*WAITABLE_CODES, "wait_stopped"):
         _tell_left_queue(context, args)
         _tell_lead_timed_out(context, args)

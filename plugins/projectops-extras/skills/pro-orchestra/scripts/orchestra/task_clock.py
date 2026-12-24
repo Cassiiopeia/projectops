@@ -11,6 +11,10 @@ from .leases import now_text, parse_timestamp
 def start(task: dict, lease_minutes: float) -> None:
     """The worker begins or goes on (claim, return, approve)"""
     clock = task.get("clock") or {}
+    handed_at = parse_timestamp(clock.get("handed_at"))
+    if handed_at is not None:
+        waited = (datetime.now(timezone.utc) - handed_at).total_seconds()
+        task["lead_wait_seconds"] = round(task.get("lead_wait_seconds", 0) + max(0, waited), 1)
     task["clock"] = {"seconds": clock.get("seconds", 0), "since": now_text(), "window": lease_minutes}
 
 
@@ -22,7 +26,7 @@ def beat(task: dict, lease_minutes: float) -> None:
 def stop(task: dict) -> None:
     """The worker handed something in or lost the task; a ledger without a clock stays without one"""
     if task.get("clock"):
-        task["clock"] = {**task["clock"], "seconds": used_seconds(task), "since": None}
+        task["clock"] = {**task["clock"], "seconds": used_seconds(task), "since": None, "handed_at": now_text()}
 
 
 def used_seconds(task: dict) -> float:

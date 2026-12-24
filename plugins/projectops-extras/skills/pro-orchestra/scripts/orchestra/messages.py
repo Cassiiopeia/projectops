@@ -101,6 +101,8 @@ def prepare(run: Path, sender_role: str, receiver_role: str, kind: Optional[str]
     admitted = _admit(run, message, task)
     if isinstance(admitted, Refusal):
         return admitted
+    if task_id and IS_SENT_BY_LEAD[kind]:
+        inbox.note_answered(run, task_id)
     target = receiver.runtime_ref or receiver.agent_id
     inbox_id = inbox.add(run, sender_role, kind, task_id, text) if is_to_lead else None
     state = lead_state.read_state(run) if is_to_lead else None

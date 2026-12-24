@@ -233,6 +233,16 @@ def report(run: Path, task_id: str, summary: str, paths: Sequence[str],
     return outcome
 
 
+def add_device_wait(run: Path, agent_id: str, seconds: float) -> None:
+    """A lock wait ended: its time belongs to the task the agent works on"""
+    def add(tasks: list) -> None:
+        for task in tasks:
+            if task.get("agent_id") == agent_id and task.get("status") in ACTIVE_STATUSES:
+                task["device_wait_seconds"] = round(task.get("device_wait_seconds", 0) + seconds, 1)
+
+    _change_tasks(run, add)
+
+
 def count_bad_reply(run: Path, task_id: str) -> int:
     """One more unusable reply of the worker that holds the task; how many that makes (0: no such task)"""
     def count(task: Task, tasks: list) -> None:
