@@ -123,7 +123,7 @@ FILE_IN_USE_HINT = "a file may be in use: close the editor, dev server or termin
 
 
 def _is_leftover_folder(root: Path, target: Path) -> bool:
-    """A folder in this repo's worktree folder that git no longer lists (a removal that stopped half way)"""
+    """A folder under this repo's worktree folder that git does not list (a partly done removal)"""
     if target.parent.name != f"{root.name}-Worktree" or not target.is_dir() or (target / ".git").is_dir():
         return False
     listed = _git(root, "worktree", "list", "--porcelain").stdout.splitlines()
@@ -184,7 +184,7 @@ def cmd_remove(args, toplevel, memory_file, load) -> int:
         return emit({"ok": False, "code": "remove_failed", "path": str(target),
                      "error": (res.stderr or res.stdout).strip()[:300],
                      "next": (f"{FILE_IN_USE_HINT}, then run: worktree_cli.py remove --root {quoted(root)} "
-                              f"--path {quoted(target)} --force") if is_left_behind else FILE_IN_USE_HINT})
+                              f"--path {quoted(target)} --force") if is_left_behind else None})
     return emit({"ok": True, "code": "ok", "removed": str(target), "forced": bool(args.force),
                  "ignored_local_copies": local_copies,
                  "summary": f"Worktree removed: {target}"

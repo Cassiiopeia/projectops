@@ -135,8 +135,7 @@ REFUSAL_NEXT_STEPS = {
                                "--kind <kind> --runtime <runtime>",
     "no_reply_expected": "do not reply to a report or an answer: act on it (verify, fail, next order); "
                          "a question for the user goes to orchestra_cli.py decide add",
-    "repeated_message": "the receiver already has that text: add what is new and send again; anything you still need from the lead: "
-                        "send --kind question",
+    "repeated_message": "the receiver already has that text: add what is new and send again (a different text is never refused)",
     "bad_question": "pass the question with --question-file <file> (or --question '<text>' in single quotes)",
     "unknown_decision": "orchestra_cli.py decide list --all shows the decision ids",
     "decision_answered": "that decision already has an answer; open a new one with orchestra_cli.py decide add",
