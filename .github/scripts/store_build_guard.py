@@ -158,7 +158,7 @@ def is_local_host(host: str) -> bool:
     except ValueError:
         return False
 
-def probe(url: str, follow_redirects: bool = False) -> tuple:
+def probe(url: str, should_follow_redirects: bool = False) -> tuple:
     """(HTTP status or 0 when it did not open, curl's reason); certificates are verified"""
     done = subprocess.run(["curl", "-sS", *(["-L"] if follow_redirects else []), "-o", os.devnull, "-w", "%{http_code}", "--max-time", str(PROBE_TIMEOUT_SECONDS),
                            "--retry", str(PROBE_RETRIES), "--retry-connrefused", url],
