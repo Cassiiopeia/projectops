@@ -19,7 +19,9 @@ CLI_FUNCTION_WRAPPER_PATTERN = re.compile(r"""\b([A-Za-z_]\w*)\s*\(\)\s*\{([^{}]
 REPORT_CALL_MARKERS = ("bug_cli.py", "projectops_cli.py skill-bug", "Cassiiopeia projectops", "pro-skill-bug")
 # Failure codes that are normal by design (waiting for user confirmation, etc.)
 # pr_exists: the release PR is already open and gets reused
-BY_DESIGN_CODES = {"ok", "needs_user", "needs_user_approval", "needs_confirmation", "pr_exists"}
+# field_not_found: the caller asked for a wrong --field name · proof_missing: a state of the issue, not of the tool
+BY_DESIGN_CODES = {"ok", "needs_user", "needs_user_approval", "needs_confirmation", "pr_exists",
+                   "field_not_found", "proof_missing"}
 # `orchestra lock run` answer when the wrapped command itself exits non-zero (the lock tool worked)
 WRAPPED_COMMAND_FAILURE_PATTERN = re.compile(r'^\{"ok": false,"code":"command_failed",[^\n]*"command_exit":', re.MULTILINE)
 # Results that tell the agent to wait and try again (another agent holds the lock): polling them is the intended use
@@ -76,6 +78,17 @@ WORKAROUND_SUBCOMMANDS_BY_SKILL = {"launch": ("detect", "devices", "device", "ap
 # Subcommands whose success clears the group's pending workaround: a new device leased via the skill > later raw tool calls target that device
 FRESH_START_SUBCOMMANDS_BY_GROUP = {"launch": ("device acquire",)}
 _SEGMENT_SEPARATOR_PATTERN =re.compile(r"&&|\|\||[;|\n()]")
+# Heredoc opener (<<EOF, <<-'EOF'; not the here-string <<<): group 1 quote, group 2 the closing word
+_HEREDOC_OPENER_PATTERN = re.compile(r"(?<!<)<<(?!<)[-~]?[ \t]*([\"']?)([A-Za-z_]\w*)\1")
+# A heredoc fed to a shell is run, so its body stays
+_SHELL_HEREDOC_PATTERN = re.compile(r"(?:^|[;&|(]\s*)(?:\S*/)?(?:ba|z|da)?sh(?:\s+-\S+)*\s*<<")
+# Raw commands that only read: they cannot stand in for a failed command that writes
+_READ_ONLY_RAW_PATTERNS = (
+    re.compile(r"^gh\s+(?:issue|pr|repo|run|release|workflow)\s+(?:view|list|status|diff|checks)\b"),
+    re.compile(r"^(?:gh\s+api|curl)\b(?!.*(?:\s(?:-X|--method|--request)\s*(?!GET\b)\S|\s(?:-d|-f|-F|--data\S*|--form\S*|--field|--raw-field)[\s=]))"),
+)
+# Failed subcommands that read: a raw read stands in for these
+_READ_SUBCOMMAND_PREFIXES = ("get-", "list-", "search-", "explore", "resume", "actions", "api", "deploy-status")
 _ENV_ASSIGNMENT_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=\S*$")
 _COMMAND_PREFIX_WORDS = ("sudo", "env", "exec", "time", "timeout")
 
@@ -92,7 +105,7 @@ def classify_call(command: str, output: str, tool_use_id: str | None = None) -> 
     """One Bash call > {kind: projectops|other, skill, subcommand, group, is_failure, failure_kind, code, ...} (None for report calls)"""
     if any(marker in command for marker in REPORT_CALL_MARKERS):
         return None
-    command = _expand_cli_function_wrappers(_expand_cli_path_variables(command))
+    command = _expand_cli_function_wrappers(_expand_cli_path_variables(_without_heredoc_bodies(command)))
     if not PROJECTOPS_CLI_PATTERN.search(command):
         return {"kind": "other"}
     match, result_line = _reporting_call(command, output)
@@ -150,6 +163,20 @@ def _is_retried_successfully(command: str, output: str) -> bool:
     if len(calls) < 2 or len(calls) != len(results) or results[0] != "false":
         return False
     return any(call == calls[0] and result == "true" for call, result in zip(calls[1:], results[1:]))
+
+
+def _without_heredoc_bodies(command: str) -> str:
+    """Command > the same without heredoc bodies (text being written, not run); the lines after each body stay"""
+    kept, waiting = [], []
+    for line in command.split("\n"):
+        if waiting:
+            if line.strip() == waiting[0]:
+                waiting.pop(0)
+            continue
+        kept.append(line)
+        if not _SHELL_HEREDOC_PATTERN.search(line):
+            waiting = [found.group(2) for found in _HEREDOC_OPENER_PATTERN.finditer(line)]
+    return "\n".join(kept)
 
 
 def _expand_cli_path_variables(command: str) -> str:
@@ -285,7 +312,7 @@ def _check_workaround(state: dict, command: str, agent_id: str) -> list[dict]:
         pending_failures.pop(agent_id, None)
         return []
     pending["calls_seen"] = pending.get("calls_seen", 0) + 1
-    if is_workaround_command(command, pending["group"]):
+    if is_workaround_command(command, pending["group"], pending.get("subcommand") or ""):
         pending_failures.pop(agent_id, None)
         return [_alarm("workaround_after_failure", pending, pending.get("failure_count", 1),
                        workaround=command[:1000], calls_between=pending["calls_seen"] - 1)]
@@ -294,15 +321,18 @@ def _check_workaround(state: dict, command: str, agent_id: str) -> list[dict]:
     return []
 
 
-def is_workaround_command(command: str, group: str) -> bool:
+def is_workaround_command(command: str, group: str, failed_subcommand: str = "") -> bool:
     """Command > whether it is a raw workaround of the same group (non-executed text like heredoc bodies is not a first word, so excluded)"""
     rules = WORKAROUND_RULES_BY_GROUP.get(group) or {}
     command_pattern = rules.get("command_pattern")
     if command_pattern and command_pattern.search(command):
         return True
-    for segment in _SEGMENT_SEPARATOR_PATTERN.split(command.split("<<", 1)[0]):
+    is_failed_write = bool(failed_subcommand) and not failed_subcommand.startswith(_READ_SUBCOMMAND_PREFIXES)
+    for segment in _SEGMENT_SEPARATOR_PATTERN.split(_without_heredoc_bodies(command)):
         words = _strip_command_prefix(segment.split())
         if not words:
+            continue
+        if is_failed_write and any(pattern.search(" ".join(words)) for pattern in _READ_ONLY_RAW_PATTERNS):
             continue
         if words[0].strip("\"'").rsplit("/", 1)[-1] in rules.get("tools", ()):
             return True
