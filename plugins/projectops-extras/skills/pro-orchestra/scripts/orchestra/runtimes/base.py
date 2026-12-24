@@ -155,6 +155,9 @@ class Runtime(Protocol):
         """Worker refs whose session is closed but can be resumed (app restart, unloaded when idle); None like ended_refs"""
         ...
 
+    def background_refs(self) -> Optional[set]:
+        """Worker refs with a background command still running; None when this runtime cannot say"""
+
     def is_running(self, agent_id: str) -> Optional[bool]:
         """A turn or background work of the agent runs now; None when this runtime cannot say"""
 
