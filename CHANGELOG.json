@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T10:45:27Z",
-    "currentVersion": "4.199.0",
+    "lastUpdated": "2026-12-24T10:53:23Z",
+    "currentVersion": "4.199.1",
     "projectType": "basic",
-    "totalReleases": 588,
+    "totalReleases": 589,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.199.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2089,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The TestFlight wizard updates signing keys in place on CRLF project files instead of adding duplicates, and new lines keep the file's own line ending",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The TestFlight wizard updates signing keys in place on CRLF project files instead of adding duplicates, and new lines keep the file's own line ending"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.199.0",
       "project_type": "basic",

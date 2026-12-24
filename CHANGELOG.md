@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.199.0  
-**Last updated:** 2026-12-24T10:45:27Z  
+**Current version:** 4.199.1  
+**Last updated:** 2026-12-24T10:53:23Z  
+
+---
+
+## [4.199.1] - 2026-12-24
+
+**PR:** #2089  
+
+**Bug fixes**
+- The TestFlight wizard updates signing keys in place on CRLF project files instead of adding duplicates, and new lines keep the file's own line ending
 
 ---
 
