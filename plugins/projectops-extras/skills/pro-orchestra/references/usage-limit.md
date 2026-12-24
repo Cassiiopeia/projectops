@@ -15,6 +15,7 @@ With a `PROJECTOPS_HOME` of its own (tests, trials) a run is watched only after 
 
 When the stopped lead's account resets late and an earlier lead's account is free, that earlier lead is asked to take
 over (no new session, so the daily cap on successors does not hold it back).
+A worker that waits for the reset is not reported as closed when the app unloads its quiet session: the wake brings it back.
 
 A worker stopped by a limit is marked in the ledger (`limit_stop`), so it is not taken for a crash. With `tell` its task is
 also set to `interrupted`; `reap` then lists it under `limit_stopped` and, once usage-guard says go for that account, names
