@@ -43,6 +43,8 @@ Heavy or long work that would bloat one agent's context: split it across a lead 
 6. **Merge** verified implementation tasks through one `ops` task that merges in `depends_on` order, one at a time (`references/protocol.md` §Merging). Independent follow-ups (deploy, report, E2E on the deployed build) are parallel tasks.
 7. **Finish.** `close` (refuses while tasks are claimed or running; `--force` leaves them as they are). Then write the knowledge note with `pro-brain` and clean finished worktrees with `pro-disk-cleanup` (closed issues only); `close` lists both.
 
+**Pace.** `lead check` says when an account fills up before its reset at the current pace and how many tasks wait per lock: start fewer workers, or ones that need none of those locks.
+
 **Review.** Before accepting “done”, “safe” or “no impact”, independently re-measure the key claim. Check the port owner with `lsof`, compare the expected hash with the downloaded asset, or inspect the failed job log for the first error. Record the command and observation with `verify tN --seen`. For each numbered return point give the defect, evidence and acceptance condition. See `rules caught` for the run's corrections.
 
 **Run policy.** Before direct Paseo or Orca MCP dispatch, check the lead seat. If absent, warn that work will be untracked and offer to take the seat and register existing agents. Capture each owner work request with `add` and a pro-github issue linked to the umbrella. Include the issue URL in the task order.
