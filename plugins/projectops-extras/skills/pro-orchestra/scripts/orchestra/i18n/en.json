@@ -417,6 +417,8 @@
     "silent": "silent {minutes} min",
     "holder_ended": "holder closed in the app",
     "holder_closed": "holder session closed, can be resumed",
+    "unused": "not used for {minutes} min",
+    "holder_idle": "holder agent is idle",
     "none": "No lock is held on this computer."
   },
   "stop": {
