@@ -177,7 +177,7 @@
     "identical_files": "Task {task_id}: these pictures are the same file: {files}",
     "seen_required": "Task {task_id}: look at the files first: {files}",
     "lead_alive": "{lead} still leads (since {since}, last seen {seen_at}). Forcing it out needs --reason.",
-    "sensitive_text": "This text looks like it holds a {kind}; it is not kept.",
+    "sensitive_text": "This text looks like it holds a {kind} ({fragment}); it is not kept.",
     "text_too_long": "Longer than {max_characters} characters.",
     "bad_note_kind": "Unknown note kind {kind}; use {kinds}.",
     "unknown_task": "No task {task_id} in this run.",

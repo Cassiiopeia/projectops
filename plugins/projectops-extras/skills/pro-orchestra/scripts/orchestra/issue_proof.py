@@ -88,7 +88,15 @@ def check_issue(task_id: str, reference: str) -> tuple[Optional[Refusal], list[s
         return Refusal("proof_unreadable", {**details, "reason": type(error).__name__}), []
     if answer["is_proven"] is True:
         return None, warnings
-    return Refusal("proof_missing", {**details, "missing": answer.get("missing_proof") or ["no result evidence"]}), warnings
+    missing = answer.get("missing_proof") or _deferred_lines(answer) or ["no result evidence"]
+    return Refusal("proof_missing", {**details, "missing": missing}), warnings
+
+
+def _deferred_lines(answer: dict) -> list:
+    """The "Done when" lines a result comment put off, with their reasons: they keep the task unverified"""
+    rows = (answer.get("done_when") or {}).get("lines") or []
+    return [f"line {row['line']} deferred (prove it, or move it with defer-line): {row['text']} - {row.get('deferred_reason')}"
+            for row in rows if row.get("state") == "deferred"]
 
 
 def _visual_warnings(reference: str, visual: object) -> list[str]:

@@ -66,6 +66,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     send.add_argument("--to", dest="receiver_role", required=True,
                       help="role of the receiver (a worker sends to lead only)")
     send.add_argument("--kind", help="order, report, question, answer or handoff (no kind: refused as an acknowledgement)")
+    send.add_argument("--agent-id", help="accepted as in claim and report; the sender is --from")
     send.add_argument("--task", dest="task_id", help="task the message is about (only a handoff may go without one)")
     add_text_source(send, "text", "the message text", is_required=True)
     send.set_defaults(handler=cmd_send, lead_only=seat.when_sent_by_lead)
