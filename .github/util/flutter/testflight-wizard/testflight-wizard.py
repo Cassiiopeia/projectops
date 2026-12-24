@@ -481,6 +481,17 @@ def update_gitignore():
 
 
 # Add the encryption setting to Info.plist (Export Compliance)
+def nested_key_paths(value, key, path=()):
+    """Where a key sits below the root dictionary of a parsed plist, as "Outer > Inner" paths"""
+    children = value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else []
+    found = []
+    for name, child in children:
+        if name == key and path:
+            found.append(" > ".join(path))
+        found += nested_key_paths(child, key, path + (str(name),))
+    return found
+
+
 def update_info_plist_encryption():
     print_step("Adding the encryption setting to Info.plist...")
 
@@ -497,6 +508,11 @@ def update_info_plist_encryption():
     except (ExpatError, plistlib.InvalidFileException, ValueError) as error:
         print_error(f"Info.plist is not a readable plist: {error}")
         return 1
+
+    stray_paths = nested_key_paths(root, "ITSAppUsesNonExemptEncryption")
+    if stray_paths:
+        print_warning(f"ITSAppUsesNonExemptEncryption is also inside: {', '.join(stray_paths)}. "
+                      "Apple reads only the root value: delete those copies by hand")
 
     # Only the root dictionary counts: the key inside a nested dictionary is not read by Apple
     if "ITSAppUsesNonExemptEncryption" in root:
