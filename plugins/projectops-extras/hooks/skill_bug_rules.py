@@ -45,8 +45,9 @@ _STDOUT_DISCARDED_PATTERN = re.compile(r"(?:(?<!\S)(?:&|1)?|(?<=[^\s\d&]))>>?\s*
 # Exceptions raised inside projectops files (pipe parsers the agent added, <stdin>/<string>, excluded)
 CLI_CRASH_PATTERN = re.compile(r'File "[^"]*(?:_cli\.py|/pro_[a-z_]+/|/scripts/common/|/git_worktree/|/figma_tools/|/oss_consult/)[^"]*", line')
 # Codes where the tool itself says "not available": report on 1st hit / subcommand missing in argparse: classify only (often name typos, so 1 hit does not fire)
-MISSING_FEATURE_CODES = {"not_supported"}
-MISSING_FEATURE_CODE_PREFIXES = ("unsupported_", "unknown_")
+# Other unknown_* codes (unknown_run, unknown_task) are a wrong argument value, not a missing feature
+MISSING_FEATURE_CODES = {"not_supported", "unknown_subcommand", "unknown_action", "unknown_command", "unknown_option"}
+MISSING_FEATURE_CODE_PREFIXES = ("unsupported_",)
 INVALID_CHOICE_MARKER = "invalid choice"
 
 # Tool > skill name (title [<skill>] · dedup key). For projectops_cli the first word is the skill
