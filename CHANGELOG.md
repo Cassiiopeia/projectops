@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.200.1  
-**Last updated:** 2026-12-24T16:39:02Z  
+**Current version:** 4.201.0  
+**Last updated:** 2026-12-24T19:35:07Z  
+
+---
+
+## [4.201.0] - 2026-12-24
+
+**PR:** #2160  
+
+**New features**
+- A multi-agent run now says when an account will hit its usage cap before the reset, and how many tasks wait for each device or build lock
+- Verifying a task warns about unreviewed changes to user data and offers to remove the worktree of a closed issue
+- A usage cap can be kept right up to the reset, or set only until the next reset
+
+**Bug fixes**
+- A lock handed to a worker of another run can be used at once
+- An older installed copy no longer takes over the background watcher and repeats fixed alerts
 
 ---
 
