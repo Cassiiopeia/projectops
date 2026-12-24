@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.201.4  
-**Last updated:** 2026-12-24T20:34:50Z  
+**Current version:** 4.201.5  
+**Last updated:** 2026-12-24T20:43:34Z  
+
+---
+
+## [4.201.5] - 2026-12-24
+
+**PR:** #2176  
+
+**Bug fixes**
+- A worker in the middle of a turn is no longer reported as stalled just because it missed a heartbeat
 
 ---
 

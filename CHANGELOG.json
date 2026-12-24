@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T20:34:50Z",
-    "currentVersion": "4.201.4",
+    "lastUpdated": "2026-12-24T20:43:34Z",
+    "currentVersion": "4.201.5",
     "projectType": "basic",
-    "totalReleases": 607,
+    "totalReleases": 608,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.201.5",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2176,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A worker in the middle of a turn is no longer reported as stalled just because it missed a heartbeat",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A worker in the middle of a turn is no longer reported as stalled just because it missed a heartbeat"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.201.4",
       "project_type": "basic",
