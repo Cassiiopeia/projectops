@@ -338,3 +338,7 @@ base64 -i AuthKey_XXXXXXXXXX.p8 | pbcopy
 - [Flutter CI/CD overview](./flutter-cicd-overview.md)
 - [Test build trigger](./flutter-test-build-trigger.md)
 - [Apple Developer documentation](https://developer.apple.com/documentation/)
+
+## Skip unchanged screenshots
+
+A `Fastfile` that uploads screenshots can ask first: `ios_screenshots.py --bundle-id ID --version 1.2.3 --path ios/fastlane/screenshots` prints `{"changed": false, ...}` when App Store Connect already holds the same pictures (compared by checksum). Pass `skip_screenshots: true` to `deliver` then.
