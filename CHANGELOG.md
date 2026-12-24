@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.201.6  
-**Last updated:** 2026-12-24T21:07:19Z  
+**Current version:** 4.201.7  
+**Last updated:** 2026-12-24T21:14:42Z  
+
+---
+
+## [4.201.7] - 2026-12-24
+
+**PR:** #2183  
+
+**Bug fixes**
+- A model seat held by a worker saved under its short agent id is no longer dropped, so the limit on a self-hosted model keeps counting it.
 
 ---
 
