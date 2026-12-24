@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.192.2  
-**Last updated:** 2026-12-24T05:58:40Z  
+**Current version:** 4.192.3  
+**Last updated:** 2026-12-24T07:22:07Z  
+
+---
+
+## [4.192.3] - 2026-12-24
+
+**PR:** #2029  
+
+**Bug fixes**
+- The store review rules and shared setting rules shipped with the skills now match the current originals
 
 ---
 

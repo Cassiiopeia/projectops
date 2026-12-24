@@ -96,6 +96,9 @@ jobs:
       - name: pytest (skill docs, Korean line budget, workflow permissions)
         run: python3 -m pytest scripts/tests/ .github/scripts/test/ -q
 
+      - name: Generated copies match their originals (#2017)
+        run: python3 scripts/sync_extras.py --check
+
       - name: Skill size check (#1603)
         run: python3 skills/pro-skill-creator/scripts/skill_cli.py check --repo .
 
