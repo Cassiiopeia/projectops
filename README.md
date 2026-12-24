@@ -175,7 +175,7 @@ Supported types: <!-- generated: project-types:types-list -->`flutter`, `spring`
 From a repository (check `git status` first; delete only what you do not use, `.github/scripts` and `.github/config` may hold your own files):
 
 ```bash
-git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
+git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml .github/PROJECTOPS-SETUP-GUIDE.md
 git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
 rm -rf .github/.projectops   # run logs git does not track
 ```

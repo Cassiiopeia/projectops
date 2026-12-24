@@ -162,10 +162,10 @@ export const MIGRATIONS = [
 
   // ── root-file / safe — old setup guides (the ones users deleted by hand every time) ─────────
   { id: "root-setup-guide-v2", category: "root-file", tier: "safe",
-    file: "SUH-DEVOPS-TEMPLATE-SETUP-GUIDE.md", replacedBy: "PROJECTOPS-SETUP-GUIDE.md",
+    file: "SUH-DEVOPS-TEMPLATE-SETUP-GUIDE.md", replacedBy: ".github/PROJECTOPS-SETUP-GUIDE.md",
     since: "4.3.0", reasonKey: "migrate.reason.guideRebrand" },
   { id: "root-setup-guide-v1", category: "root-file", tier: "safe",
-    file: "SETUP-GUIDE.md", replacedBy: "PROJECTOPS-SETUP-GUIDE.md",
+    file: "SETUP-GUIDE.md", replacedBy: ".github/PROJECTOPS-SETUP-GUIDE.md",
     since: "2.x", reasonKey: "migrate.reason.guideOld",
     // Generic file name, so owned only when it holds a command line of the old template guide
     contentMarker: "cp -r suh-github-template/.github ./" },

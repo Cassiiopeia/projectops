@@ -176,7 +176,7 @@ npx projectops --mode skills
 从仓库中删除（先查看 `git status`；`.github/scripts` 和 `.github/config` 里如有自己的文件请保留）：
 
 ```bash
-git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
+git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml .github/PROJECTOPS-SETUP-GUIDE.md
 git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
 rm -rf .github/.projectops   # git 未跟踪的运行日志
 ```

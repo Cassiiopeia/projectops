@@ -241,9 +241,21 @@ CLEANUP_TARGETS = [
 ]
 
 
+def move_setup_guide():
+    """Setup guide: root > .github/ (links rewritten to match)"""
+    source = Path("PROJECTOPS-SETUP-GUIDE.md")
+    if not source.is_file():
+        return
+    text = source.read_text(encoding="utf-8").replace("](.github/", "](")
+    target = Path(".github") / source.name
+    target.parent.mkdir(exist_ok=True)
+    target.write_text(text, encoding="utf-8", newline="\n")
+    source.unlink()
+
+
 def cleanup_template_files():
     print_step("Removing template-only files...")
-    # Note: PROJECTOPS-SETUP-GUIDE.md is kept.
+    move_setup_guide()
     for rel, label in CLEANUP_TARGETS:
         p = Path(rel)
         if p.is_dir():
