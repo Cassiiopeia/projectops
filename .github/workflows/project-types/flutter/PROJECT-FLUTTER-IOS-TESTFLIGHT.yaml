@@ -76,6 +76,17 @@ on:
     branches: ["main"]
   workflow_dispatch:
     inputs:
+      # Another runner for this run only, e.g. when xcode-27 gives none ("not acquired by Runner")
+      runner:
+        description: "Runner for this run (empty = repo variable IOS_RUNNER, then xcode-27). e.g. macos-26"
+        required: false
+        default: ""
+        type: string
+      xcode_version:
+        description: "Xcode for this run (empty = the workflow or repo setting, then the runner's latest). e.g. 26.6"
+        required: false
+        default: ""
+        type: string
       # default = no choice made here: store-deploy.json, then repo variable IOS_DEPLOY_MODE, then store_only (an automatic release wakes this workflow with no inputs, and GitHub fills each input's default)
       deploy_mode:
         description: "Deploy mode: default = store-deploy.json, then repo variable IOS_DEPLOY_MODE, then store_only / store_only = up to TestFlight / store_prepare = ready to submit in App Store Connect / store_submit = submit for review automatically"
@@ -192,7 +203,7 @@ jobs:
   # @release-gate
   prepare-build:
     name: Set up and prepare
-    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
+    runs-on: ${{ github.event.inputs.runner || vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
     defaults:
       run:
         shell: bash
@@ -262,7 +273,7 @@ jobs:
       - name: Select Xcode version
         working-directory: ${{ github.workspace }}
         env:
-          XCODE_VERSION: ${{ env.XCODE_VERSION || vars.XCODE_VERSION }}
+          XCODE_VERSION: ${{ github.event.inputs.xcode_version || env.XCODE_VERSION || vars.XCODE_VERSION }}
         run: python3 .github/scripts/select_xcode.py select --apply
 
       - name: Create .env file
@@ -400,7 +411,7 @@ jobs:
   # A rejected number requires redoing everything from the archive, so build and deploy share one job (#643).
   build-upload-ios:
     name: iOS build and TestFlight upload
-    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
+    runs-on: ${{ github.event.inputs.runner || vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
     defaults:
       run:
         shell: bash
@@ -428,7 +439,7 @@ jobs:
       - name: Select Xcode version
         working-directory: ${{ github.workspace }}
         env:
-          XCODE_VERSION: ${{ env.XCODE_VERSION || vars.XCODE_VERSION }}
+          XCODE_VERSION: ${{ github.event.inputs.xcode_version || env.XCODE_VERSION || vars.XCODE_VERSION }}
         run: python3 .github/scripts/select_xcode.py select --apply
 
       - name: Install iOS device platform
@@ -812,3 +823,25 @@ jobs:
         run: |
           python3 .github/scripts/store_review.py queue-record --platform ios --action "$ACTION" \
             --version "$VERSION" --build "$BUILD" --sha "$COMMIT_SHA"
+
+  # A job that got no runner fails with nothing in its log: this says what to run instead
+  runner-help:
+    name: Explain a missing runner
+    needs: [prepare-build, build-upload-ios]
+    if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    steps:
+      - name: Checkout scripts
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Explain
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/ios_runner_help.py

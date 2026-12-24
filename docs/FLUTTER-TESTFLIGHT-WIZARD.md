@@ -377,3 +377,7 @@ base64 -i AuthKey_XXXXXXXXXX.p8 | pbcopy
 ## 바뀌지 않은 스크린샷 건너뛰기
 
 스크린샷을 올리는 `Fastfile`은 먼저 `ios_screenshots.py --bundle-id ID --version 1.2.3 --path ios/fastlane/screenshots`를 부릅니다. App Store Connect에 같은 그림이 있으면(체크섬 비교) `{"changed": false, ...}`를 출력하므로 `deliver`에 `skip_screenshots: true`를 넘깁니다.
+
+## xcode-27 러너를 못 받을 때
+
+작업이 "not acquired by Runner of type hosted" 로 실패하면 `runner` = `macos-26`, `xcode_version` = `26.6` 을 넣어 워크플로를 다시 실행합니다. 파일은 고치지 않으며 기본값은 `xcode-27` 그대로입니다. "Explain a missing runner" 작업이 명령을 알려 줍니다.
