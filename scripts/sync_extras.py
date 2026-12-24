@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-"""Regenerate shared copies (extras plugin, standalone core skill CLIs) from their originals. Never edit the copies directly."""
+"""Regenerate shared copies (extras plugin, standalone core skill CLIs) from their originals. Never edit the copies directly.
+
+--check: write nothing, list the copies that differ from their originals and exit 1.
+"""
 import shutil
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,8 +62,26 @@ CORE_COPIES = [
     (".github/scripts/store_review.py", "skills/pro-changelog-deploy/scripts/store_review.py"),
 ]
 
+def copy_pairs():
+    """Every (original, copy) pair, both relative to the repo root."""
+    return [(src, str(EXTRAS.relative_to(ROOT) / dst)) for src, dst in COPIES] + CORE_COPIES
+
+
+def stale_copies():
+    """Copies that are missing or differ from their original (bytes)."""
+    return [dst for src, dst in copy_pairs()
+            if not (ROOT / dst).is_file() or (ROOT / dst).read_bytes() != (ROOT / src).read_bytes()]
+
+
 if __name__ == "__main__":
-    for src, dst in [(src, str(EXTRAS.relative_to(ROOT) / dst)) for src, dst in COPIES] + CORE_COPIES:
+    if "--check" in sys.argv[1:]:
+        stale = stale_copies()
+        for dst in stale:
+            print(f"out of date: {dst}")
+        if stale:
+            sys.exit("run: python3 scripts/sync_extras.py")
+        sys.exit(0)
+    for src, dst in copy_pairs():
         target = ROOT / dst
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / src, target)

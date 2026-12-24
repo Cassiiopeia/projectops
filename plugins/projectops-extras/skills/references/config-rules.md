@@ -81,7 +81,7 @@ Extract `owner/repo` from the result and compare it with the `repos` array:
 
 If the repo is not in the config → ask the user whether to add it, and add it with the §4 procedure.
 
-**PAT priority**: the repo entry's `pat` (non-null) → otherwise `global_pat` → otherwise the credential named by `global_pat_cred` (§7 PAT resolution logic, §9).
+**PAT priority**: the `GITHUB_PAT` environment variable (when set) → the repo entry's `pat` (non-null) → otherwise `global_pat` → otherwise the credential named by `global_pat_cred` (§7 PAT resolution logic, §9).
 
 **Do not extract the PAT yourself (important).** In the past, agents pulled the PAT out with inline Python, left out the
 `["github"]` namespace, and hit `KeyError`/`missing_pat` again and again. Use only one of the two paths below.
@@ -193,6 +193,7 @@ Shared by the `issue`, `commit`, `changelog-deploy`, `github`, and `report` skil
 | `commit.auto_approve` | — | Whether the commit skill auto-passes the commit message approval gate (global default). If `true`, show the proposed message and commit immediately. Missing → `false` (manual approval) |
 | `issue.auto_approve` | — | Whether `pro-github` issue creation auto-passes the filing approval gate (global default). If `true`, show the title, labels, and local file path, then file on GitHub immediately. **Duplicate checks (steps 2-1 and 4-1) always run** — even in automatic mode, stop if a matching open issue is found. Missing → `false`. (The key name stays `issue.*` for backward compatibility — same key after the pro-issue merge) |
 | `changelog_deploy.auto_approve` | — | Whether the changelog-deploy skill auto-passes the release notes approval gate (global default). If `true`, only show the body and create the PR immediately. Missing → `false` |
+| `changelog_deploy.store_defaults` | — | Personal store release defaults, same shape as a repo's `.github/config/store-deploy.json` (`android`, `ios`, `whats_new`). A repo's own file always wins; in a repo with **no store setting at all**, `store_deploy_config.py show` lists it as "from personal default", `adopt --apply` records it in the repo (`set` writes only what it is asked to and names the personal keys it leaves out). A deploy never reads this file, only what is recorded in the repo. Written by `store_deploy_config.py set --personal <platform> <key> <value> --apply` (keeps the rest of this file) when the owner states a lasting choice for all repos. Missing → nothing applied |
 | `repos` | ✅ | List of repositories to use |
 | `repos[].name` | ✅ | Project display name |
 | `repos[].owner` | ✅ | GitHub username or organization |
@@ -208,8 +209,8 @@ Shared by the `issue`, `commit`, `changelog-deploy`, `github`, and `report` skil
 
 **PAT resolution logic:**
 ```
-effective_pat = repo.pat if repo.pat else config["github"].global_pat
-                or credential_store[config["github"].global_pat_cred].token
+effective_pat = env.GITHUB_PAT if env.GITHUB_PAT else (repo.pat if repo.pat else config["github"].global_pat
+                or credential_store[config["github"].global_pat_cred].token)
 ```
 
 **Auto-approval resolution logic (shared by the 3 skills, in priority order):**
