@@ -110,6 +110,8 @@ npx projectops --mode skills
 
 Registration alone leaves both plugins uninstalled. The wizard installs core and offers extras separately. Check with `codex plugin list`. Skip the add command for disabled plugins to keep them disabled.
 
+The core plugin ships hooks: a guard that blocks raw device create and delete commands, and a session-end cleanup that releases borrowed devices and closes browsers. Codex keeps them off until you approve them: open `/hooks` in Codex once.
+
 Update:
 
 ```bash
@@ -596,7 +598,7 @@ Everything is stored in `~/.projectops/config/config.json`; you can also edit it
 ```bash
 # Claude Code
 claude plugin install projectops-extras@projectops-marketplace --scope user
-# Codex CLI (then trust the hooks once with /hooks in Codex)
+# Codex CLI (then trust the hooks with /hooks in Codex; core's hooks need it too)
 codex plugin add projectops-extras@projectops
 # omp
 omp plugin install projectops-extras@projectops-marketplace --scope user

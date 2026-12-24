@@ -116,7 +116,7 @@ claude plugin marketplace add Cassiiopeia/projectops
 claude plugin install projectops@projectops-marketplace --scope user
 ```
 
-For Codex, run `codex plugin marketplace add Cassiiopeia/projectops` to register the catalog, then `codex plugin add projectops@projectops` to install core. Verify with `codex plugin list`. For optional extras, run `codex plugin add projectops-extras@projectops`, then ask the user to trust its hooks once with `/hooks` in Codex (never approve them yourself).
+For Codex, run `codex plugin marketplace add Cassiiopeia/projectops` to register the catalog, then `codex plugin add projectops@projectops` to install core. Verify with `codex plugin list`. Core ships hooks (a guard against raw device create and delete commands, and a session-end cleanup of borrowed devices and browsers) that stay off until trusted, so ask the user to trust them with `/hooks` in Codex (never approve them yourself). For optional extras, run `codex plugin add projectops-extras@projectops`, then ask the user to trust its hooks once with `/hooks` in Codex (never approve them yourself).
 Fallback without the marketplace:
 
 ```bash

@@ -112,7 +112,8 @@ gemini extensions install https://github.com/Cassiiopeia/projectops
 # Codex CLI
 codex plugin marketplace add Cassiiopeia/projectops
 codex plugin add projectops@projectops
-# 선택 (설치 후 Codex에서 /hooks 로 hook 신뢰 승인 한 번)
+# 기본 플러그인에도 hook이 있음(기기 보호, 세션 종료 정리): Codex에서 /hooks 로 승인하기 전에는 꺼져 있음
+# 선택 (이 hook도 /hooks 승인이 필요)
 # codex plugin add projectops-extras@projectops
 # omp (oh-my-pi)
 omp plugin marketplace add Cassiiopeia/projectops

@@ -112,7 +112,8 @@ gemini extensions install https://github.com/Cassiiopeia/projectops
 # Codex CLI
 codex plugin marketplace add Cassiiopeia/projectops
 codex plugin add projectops@projectops
-# 可选 (安装后在 Codex 中用 /hooks 批准一次 hook)
+# 核心插件也带有 hook (设备保护、会话结束清理): 在 Codex 中用 /hooks 批准之前不会启用
+# 可选 (它的 hook 同样需要用 /hooks 批准)
 # codex plugin add projectops-extras@projectops
 # omp (oh-my-pi)
 omp plugin marketplace add Cassiiopeia/projectops

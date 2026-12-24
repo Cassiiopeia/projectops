@@ -112,7 +112,8 @@ gemini extensions install https://github.com/Cassiiopeia/projectops
 # Codex CLI
 codex plugin marketplace add Cassiiopeia/projectops
 codex plugin add projectops@projectops
-# 任意 (追加後、Codex の /hooks で hook を一度承認)
+# コアにも hook があります (デバイス保護、セッション終了時の後片付け): Codex の /hooks で承認するまで無効
+# 任意 (こちらの hook も /hooks で承認が必要)
 # codex plugin add projectops-extras@projectops
 # omp (oh-my-pi)
 omp plugin marketplace add Cassiiopeia/projectops
