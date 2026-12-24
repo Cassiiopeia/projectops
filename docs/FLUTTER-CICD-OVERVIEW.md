@@ -377,6 +377,35 @@ Play 업로드 전에, 만든 AAB를 bundletool로 APK로 바꿔 ubuntu 러너�
 
 ---
 
+## 스토어에 잘못된 설정이 나가지 않게
+
+Secret 은 다시 읽을 수 없고 로컬 빌드는 로컬 `.env` 를 쓰므로, 옛 서버 주소가 Secret 에 남아도 아무도 모른다. 스토어 워크플로(Flutter Android·iOS, Expo Android·iOS)는 `.github/scripts/store_build_guard.py` 로 세 번 확인한다.
+
+| 언제 | 무엇을 | 실패 조건 |
+|---|---|---|
+| 빌드 전 | `.github/config/public.env` 를 `.env` Secret 에 합침 | 같은 키의 값이 다름 |
+| 빌드 전 | 설정의 모든 http(s) 주소를 인증서 확인을 켜고 호출 | 열리지 않음, `health_urls` 가 200 아님, `blocked_domains` 포함 |
+| 제출 전 | 만든 AAB·IPA 안의 값, 릴리스에 담긴 이슈의 커밋 | 앱 안 `.env` 가 다름, 옛 도메인이 남음 |
+
+**비밀이 아닌 값(서버 주소, 약관 주소, 기능 스위치)은 `public.env` 에 두고 커밋한다.** 옮기는 방법:
+
+```bash
+python3 .github/scripts/store_build_guard.py split .env   # public.env 와 .env.secret-only 를 만든다(키 이름만 표시)
+```
+
+`public.env` 를 커밋하고 `.env.secret-only` 를 `ENV_FILE` Secret 으로 다시 등록한 뒤 그 파일은 지운다.
+
+설정(선택) `.github/config/store-guard.json`:
+
+```json
+{"health_urls": ["https://api.example.com/health"], "blocked_domains": ["old.example.com"],
+ "skip_hosts": [], "require_issue_commits": false}
+```
+
+아무 설정이 없는 레포는 주소가 실제로 열리지 않거나 앱 안 `.env` 가 다를 때만 실패한다. 이슈 커밋 누락은 `require_issue_commits` 가 `true` 일 때만 실패하고, 아니면 경고다. 로컬·사설 IP 주소는 경고만 한다.
+
+---
+
 ## 빠른 시작
 
 ### 1단계: 마법사로 설정 파일 생성

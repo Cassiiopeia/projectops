@@ -93,3 +93,5 @@ The release AAB is launched on an emulator before the Play upload, and a crashin
 - Native builds for four ABIs take long on hosted runners. The Play Store job allows 90 minutes;
   the test APK builds `arm64-v8a` only (`ANDROID_ARCHITECTURES` in the workflow env).
 - `react-native` (bare, without Expo) has no app workflows yet; only version sync is installed.
+
+The checks that keep wrong settings out of the store (`public.env`, `store-guard.json`) are the same as in the [Flutter CI/CD overview](flutter-cicd-overview.md#keeping-wrong-settings-out-of-the-store).

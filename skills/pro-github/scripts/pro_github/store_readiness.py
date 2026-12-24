@@ -157,6 +157,9 @@ FIREBASE_SETTING_LINE = re.compile(r"""^\s+(FIREBASE_APP_ID|FIREBASE_TESTER_GROU
 FIREBASE_UNSET_VALUES = {"", "your-firebase-app-id"}
 # Registered only by repos that distribute through Firebase; without it the workflows skip the upload
 FIREBASE_SERVICE_ACCOUNT_SECRET = "FIREBASE_SERVICE_ACCOUNT_JSON_BASE64"
+# Secrets holding the app's .env, and the repository file the store build merges over it
+ENV_FILE_SECRETS = ("ENV_FILE", "ENV")
+PUBLIC_SETTINGS_FILE = ".github/config/public.env"
 
 
 def find_unset_firebase_settings(project_root: Path, available_secrets: set[str]) -> list[dict]:
@@ -174,6 +177,20 @@ def find_unset_firebase_settings(project_root: Path, available_secrets: set[str]
                              "wizards": ["flutter-firebase"],
                              "detail": f"{', '.join(unset_keys)} still a template value; the Firebase upload fails until it is set"})
     return findings
+
+
+def find_settings_kept_in_secret(project_root: Path, available_secrets: set[str]) -> list[dict]:
+    """Store workflows merge .github/config/public.env; with only an env secret, non-secret values cannot be reviewed
+    Advice only: it never changes the verdict
+    """
+    if not available_secrets & set(ENV_FILE_SECRETS) or (project_root / PUBLIC_SETTINGS_FILE).is_file():
+        return []
+    if not any("store_build_guard.py" in read_text(path) for path in list_workflow_files(project_root)):
+        return []
+    return [{"check": "app_settings_only_in_secret",
+             "detail": f"server addresses and switches inside the env secret cannot be read back: run "
+                       f"`python3 .github/scripts/store_build_guard.py split .env`, commit {PUBLIC_SETTINGS_FILE}, "
+                       f"register the .secret-only file as ENV_FILE"}]
 
 
 # Project checks: function(roots) > findings. Each finding names the wizard that fixes it
@@ -227,4 +244,5 @@ def build_readiness_report(project_root: Path, available_secrets: set[str], vari
         "wizards": summarize_wizards(workflows, findings),
         "unmapped_missing_secrets": unmapped,
         "project_findings": findings,
+        "advice": find_settings_kept_in_secret(project_root, available_secrets),
     }

@@ -272,6 +272,11 @@ jobs:
           printf '%s\n' "$ENV_CONTENT" > ${{ env.ENV_FILE_PATH }}
           echo "✅ ${{ env.ENV_FILE_PATH }} file created"
 
+      # Non-secret values (.github/config/public.env) are the source; a different value in the secret fails here.
+      - name: Merge public app settings
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" merge "${{ env.ENV_FILE_PATH }}" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+
       # Build profile — runtime (.env) and compile time (dart-define) decided in one place (#603)
       # The fixed .env goes to the build job as an artifact, flags via job output.
       # Repos without the config (.github/config/build-profile.json) are left untouched.
@@ -281,6 +286,11 @@ jobs:
           python3 "${{ github.workspace }}/.github/scripts/apply_build_profile.py" \
             release "${{ env.ENV_FILE_PATH }}" \
             --config "${{ github.workspace }}/.github/config/build-profile.json"
+
+      # A store build never starts with an address that does not open.
+      - name: Check app addresses
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" check-urls "${{ env.ENV_FILE_PATH }}" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
 
       - name: Create Secrets.xcconfig file
         env:
@@ -458,6 +468,7 @@ jobs:
           if [ ! -f "${{ env.ENV_FILE_PATH }}" ]; then
             printf '%s\n' "$ENV_CONTENT" > ${{ env.ENV_FILE_PATH }}
             echo "✅ ${{ env.ENV_FILE_PATH }} file created (fallback)"
+            python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" merge "${{ env.ENV_FILE_PATH }}" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
           fi
 
       # Firebase iOS config: restore only when the Secret exists; if needed but missing, cause goes to ::error (#785)
@@ -615,6 +626,16 @@ jobs:
           # xcode-select alone does not propagate to subprocesses, so set it explicitly
           DEVELOPER_DIR: ${{ env.XCODE_DEVELOPER_DIR }}
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/ios_release.py" archive-upload --phase build
+
+      # Same addresses inside the app, and every commit of the released issues is in this build.
+      - name: Check the built app before submission
+        working-directory: ${{ github.workspace }}
+        env:
+          APP_ROOT: ${{ env.APP_ROOT }}
+        run: |
+          APP=$(ls "$APP_ROOT"/ios/build/ipa/*.ipa | head -n 1)
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" verify-artifact "$APP" "$APP_ROOT/${{ env.ENV_FILE_PATH }}" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" check-issues --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
 
       # Read deploy settings from code (.github/config/store-deploy.json) (#767).
       # Priority: manual run input > config file > repo variable IOS_DEPLOY_MODE > store_only.
