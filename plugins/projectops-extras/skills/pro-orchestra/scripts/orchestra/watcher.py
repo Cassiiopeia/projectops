@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import (accounts, anomalies, app_state, statuses, worker_watch, build_outputs, machine, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
+from . import (accounts, anomalies, app_state, statuses, worker_watch, build_outputs, machine, task_clock, config, detached, handoff, inbox, lead_relay, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
                runtimes, seat, stops, store, successor, successor_claim, early_handover, handoff_points)
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import HOME_FOLDER_NAME, projectops_home
@@ -459,9 +459,13 @@ def _say_unproven(run: Path, agent, who: str, verdict) -> list:
 
 
 def _wake_after_reset(run: Path, read: dict, root, effective) -> list:
-    """One stopped agent per tick, the lead first, and only when a fresh reading shows room again"""
+    """One stopped agent per tick, the lead first, and only when a fresh reading shows room again (a stopped lead may be relayed first)"""
     waiting = store.read_json(state_path(run), {}).get("waiting") or []
     for entry in sorted(waiting, key=lambda item: item["who"] != LEAD_ROLE_NAME):
+        if entry["who"] == LEAD_ROLE_NAME:
+            relayed = _relay_lead(run, entry)
+            if relayed:
+                return relayed
         windows = read["profiles"].get(entry["profile"], [])
         window = next((item for item in windows if item["name"] == entry["window"]), None)
         if window is None or window["percent"] >= limit_signals.FULL_PERCENT or not limit_signals.is_account_free(entry["profile"]):
@@ -487,6 +491,22 @@ def _wake_after_reset(run: Path, read: dict, root, effective) -> list:
             notify(f"projectops run {run.name}: the limit has reset, but {entry['who']} could not be woken.")
         _change_state(state_path(run), lambda state: state.update(waiting=[item for item in state.get("waiting", []) if item != entry]))
         return [f"woke {entry['who']}"]
+    return []
+
+
+def _relay_lead(run: Path, entry: dict) -> list:
+    """The stopped lead waits for a late reset while an earlier lead's account is free > ask that one to take over"""
+    if limit_signals.is_account_free(entry["profile"]):
+        return []
+    for agent in lead_relay.candidates(run, entry["agent_id"]):
+        if not _send(agent, lead_relay.take_over_text(run.name, entry["profile"])):
+            continue
+        _change_state(state_path(run), lambda state: state.update(
+            stopped_why=None, waiting=[item for item in state.get("waiting", []) if item != entry]))
+        notify(f"projectops run {run.name}: the lead passes back to {agent.profile}.")
+        return _say_once(run, f"relay:{agent.agent_id}:{entry['agent_id']}",
+                         f"usage handover: the lead on {entry['profile']} is stopped; the earlier lead {agent.agent_id} "
+                         f"on {agent.profile} was asked to take over.", is_lead_stopped=True)
     return []
 
 

@@ -104,7 +104,7 @@ def _add_tasks(run: Path, title: str, kind: str, scope: Sequence[str], depends_o
         added = []
         for work in works:
             task = _new_task(_next_task_id(tasks), title.strip(), kind, [entry.strip() for entry in scope], wanted_dependencies)
-            task.update({**{key: work[key] for key in WORK_KEYS if work.get(key)}, **group_fields})
+            task.update({**{key: work[key] for key in WORK_KEYS if work.get(key)}, **group_fields, "added_at": now_text()})
             tasks.append(task)
             added.append(copy.deepcopy(task))
         return added

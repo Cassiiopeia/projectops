@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Optional
 
 from . import run_rules, session_model, store
-from . import accounts, brief, ledger, roster, runtimes, style
+from . import accounts, brief, ledger, roster, runtimes
 from .defaults import LEAD_ROLE_NAME
 from .refusal import Refusal
 from .run_context import RunContext, refusal_answer
