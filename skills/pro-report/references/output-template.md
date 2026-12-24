@@ -43,7 +43,7 @@ Evidence: none — [one-line reason]
 ### The Evidence section
 
 `pro-github finish-issue` reads this section (and every other comment) and reports what it found in `evidence_found`.
-It counts the kinds in `scripts/common/evidence.py`: an image, a video link, a GitHub Actions run link, a fenced log block of 3+ lines
+It counts the kinds in `scripts/common/evidence.py`: an image, a video link, a GitHub Actions run link, an output block under a result heading (or 3+ fenced lines after a line naming a log)
 under this heading, a markdown table with a result column, or the `Evidence: none — <reason>` line.
 In a Korean report write the heading `## 증거` and the none line as `증거 없음: <이유>`; both forms are recognized.
 
