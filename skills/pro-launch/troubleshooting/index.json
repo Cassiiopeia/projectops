@@ -742,7 +742,7 @@
       "title": "app launch is ok but another screen is on top",
       "fix_short": [
         "Check blocking_activity in the response",
-        "Check directly with adb shell dumpsys window | grep mCurrentFocus"
+        "Check directly with adb shell dumpsys window displays | grep mCurrentFocus"
       ],
       "keyword_count": 2,
       "path": "android/android-app-not-foreground.json"

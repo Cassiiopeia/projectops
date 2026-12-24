@@ -304,7 +304,7 @@
 - Cause: Another app (e.g. the com.google.android.gms login) holds the top of a shared emulator. back may not work
 - Fix:
   1. Check blocking_activity in the response
-  2. Check directly with adb shell dumpsys window | grep mCurrentFocus
+  2. Check directly with adb shell dumpsys window displays | grep mCurrentFocus
   3. Check owner in device list to see if someone else uses the device; if so, ask first
   4. If it does not clear, launch_cli.py device reboot --cold (about 35 s)
 - Refs: #923, #925 · verified 2026-10-18
@@ -379,11 +379,11 @@
 - Codes: `no_focused_window`
 - Keywords: null root node returned by UiTestAutomationBridge
 - Symptom: app tree · app tap --text · waits in app run fail, and uiautomator dump prints 'ERROR: null root node returned by UiTestAutomationBridge.'. The home screen seems to be showing
-- Cause: Android has no window with focus (mCurrentFocus=null in dumpsys window). Happens right after a reboot, with the screen off, locked, or mid-transition (measured: 5 times in a row after an emulator soft reboot)
+- Cause: Android has no window with focus (mCurrentFocus=null in dumpsys window displays). Happens right after a reboot, with the screen off, locked, or mid-transition (measured: 5 times in a row after an emulator soft reboot)
 - Fix:
   1. The CLI already wakes the screen (WAKEUP · unlock) and reads up to three times before returning this code. Call app tree once more after a few seconds
   2. Look at the current screen with app shot. If it is a password lock screen, ask the user to unlock it
-  3. If it persists, check with adb -s <serial> shell dumpsys window | grep mCurrentFocus whether a focused window appeared
+  3. If it persists, check with adb -s <serial> shell dumpsys window displays | grep mCurrentFocus whether a focused window appeared
 - Refs: #894 · verified 2026-10-17
 
 ### `android-non-ascii-text` — Android app type returns non_ascii_unsupported — adb cannot type Korean
