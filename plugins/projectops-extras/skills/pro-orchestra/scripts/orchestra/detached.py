@@ -8,6 +8,8 @@ import sys
 import time
 from pathlib import Path
 
+from . import job_object
+
 CLI_SCRIPT = Path(__file__).resolve().parent.parent / "orchestra_cli.py"
 
 
@@ -21,8 +23,16 @@ def start_cli(arguments: list) -> int:
     # A hidden console, not none: the programs this process starts would each open a window of their own
     options = ({"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
                else {"start_new_session": True})
-    return subprocess.Popen([sys.executable, str(CLI_SCRIPT), *arguments], stdin=subprocess.DEVNULL,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **options).pid
+    command = [sys.executable, str(CLI_SCRIPT), *arguments]
+    options.update(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if os.name == "nt" and os.environ.get(job_object.INSIDE_VARIABLE):
+        # Started from inside a grouped job: ending that job must not end orchestra's own processes
+        try:
+            return subprocess.Popen(command, **{**options, "creationflags": options["creationflags"]
+                                                | subprocess.CREATE_BREAKAWAY_FROM_JOB}).pid
+        except OSError:
+            pass  # an outer job forbids leaving: start it as a member
+    return subprocess.Popen(command, **options).pid
 
 
 def process_start(pid: int) -> str | None:
@@ -47,7 +57,7 @@ END_WAIT_SECONDS = 1.0
 def end_tree(pid: int, started: str, group_id: int | None = None) -> list | None:
     """End the process that is still (pid, started), everything under it and, on POSIX, its process group
     > the pids that would not end; None when the processes could not be listed (only the root was signalled)
-    A child whose parent ended before this call is found through the group only, so not on Windows
+    A child whose parent ended before this call is found through the group only; on Windows job_object covers it
     """
     if process_start(pid) not in (None, started):
         return []  # another process has this pid now: nothing under it is ours

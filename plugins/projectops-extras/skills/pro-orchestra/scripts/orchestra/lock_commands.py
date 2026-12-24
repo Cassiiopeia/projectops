@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from . import app_state, priority, caller_identity, computer_locks, device_lock_bridge, ledger, leases, lock_holders, proc, roster, runtimes, seat, stops, store, strings, watcher
+from . import app_state, priority, caller_identity, computer_locks, device_lock_bridge, job_object, ledger, leases, lock_holders, proc, roster, runtimes, seat, stops, store, strings, watcher
 from .projectops_paths import work_dir
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes
 from .refusal import Refusal
@@ -161,12 +161,13 @@ def _run_renewing(context: RunContext, args, name: str) -> int:
     previous = {value: signal.signal(getattr(signal, value), interrupt) for value in names}
     # Renew three times per lease, at most a minute apart
     interval = max(1.0, min(60.0, context.lease_minutes(args.minutes) * 20))
-    child = None
+    child = group = None
     try:
         command = [shutil.which(args.run_command[0]) or args.run_command[0], *args.run_command[1:]]
         try:
             under = ",".join(value for value in (os.environ.get(RUNNING_UNDER_VARIABLE), name) if value)
-            child = subprocess.Popen(command, start_new_session=os.name != "nt", env={**os.environ, RUNNING_UNDER_VARIABLE: under})
+            child, group = job_object.start(command, start_new_session=os.name != "nt",
+                                            env={**os.environ, RUNNING_UNDER_VARIABLE: under})
         except OSError as error:
             print(f"[lock run {args.name}] cannot start: {error}", file=sys.stderr, flush=True)
             return 127
@@ -186,16 +187,22 @@ def _run_renewing(context: RunContext, args, name: str) -> int:
                     print(f"[lock run {name}] {problem}", file=sys.stderr, flush=True)
     finally:
         if child is not None and child.poll() is None:
-            _stop_command(child)
+            _stop_command(child, group)
+        job_object.close(group)
         for value in names:
             signal.signal(getattr(signal, value), previous[value])
 
 
-def _stop_command(child) -> None:
+def _stop_command(child, group: dict | None) -> None:
     """The command and what it started: asked to end, killed after 10 seconds"""
     for is_forced in (False, True):
         try:
             if os.name == "nt":
+                left = job_object.end(group["name"]) if group else None
+                if left is None:
+                    print("[lock run] only the command itself was ended: what it started may still run", file=sys.stderr, flush=True)
+                elif left:
+                    print(f"[lock run] could not end pid {', '.join(map(str, left))}", file=sys.stderr, flush=True)
                 child.kill()
             else:
                 os.killpg(child.pid, signal.SIGKILL if is_forced else signal.SIGTERM)

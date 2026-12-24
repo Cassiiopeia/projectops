@@ -14,7 +14,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import caller_identity, detached, flows, inbox, ledger, roster, run_context, runtimes, seat, stops, store, wait_owner, worker_watch
+from . import caller_identity, detached, flows, inbox, job_object, ledger, roster, run_context, runtimes, seat, stops, store, wait_owner, worker_watch
 from .refusal import Refusal
 from .projectops_paths import prepare_log_dir
 
@@ -63,14 +63,18 @@ def new_record(args, run: Path | None, cwd: Path | None = None, owner_agent_id: 
 # The job's process
 
 def _stop_tree(process: subprocess.Popen, record: dict) -> str:
-    """The shell and everything it started > what could not be ended"""
+    """The shell and everything it started > what could not be ended or is not known"""
     from . import stop_processes  # it imports this module
 
+    left = job_object.end(record["job_object"]) if record.get("job_object") else None
+    if left is not None:
+        process.wait()
+        return stop_processes.describe_left(record, left)
     started = record.get("pid_started_at")
     left = detached.end_tree(process.pid, started, None if os.name == "nt" else process.pid) if started else None
     process.kill()  # our own handle: safe even when the tree could not be listed
     process.wait()
-    return stop_processes.describe_left(record, left)
+    return stop_processes.describe_left(record, left) or stop_processes.describe_ungrouped(record)
 
 
 def _wait_minutes(process: subprocess.Popen, started_at: float, minutes: float | None) -> int | None:
@@ -86,13 +90,15 @@ def run_job(record: dict, on_time_limit=None) -> dict:
     """Run the command into its log > at the time limit say so and go on > at --kill-after stop it > save the outcome"""
     Path(record["log"]).parent.mkdir(parents=True, exist_ok=True)
     with os.fdopen(os.open(record["log"], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as log:
-        process = subprocess.Popen(record["command"], shell=True, cwd=record["cwd"], stdin=subprocess.DEVNULL,
-                                   stdout=log, stderr=subprocess.STDOUT, **detached.group_options())
-        record.update(pid=process.pid, pgid=process.pid, pid_started_at=detached.process_start(process.pid))
+        process, group = job_object.start(record["command"], shell=True, cwd=record["cwd"], stdin=subprocess.DEVNULL,
+                                          stdout=log, stderr=subprocess.STDOUT, **detached.group_options())
+        record.update(pid=process.pid, pgid=process.pid, pid_started_at=detached.process_start(process.pid),
+                      job_object=group and group["name"])
         # Cancelled before the command started: the mark must not be overwritten, nor the command left running
         if store.read_json(_record_path(record), {}).get("status") == "stopped":
             record.update(status="stopped", not_ended=_stop_tree(process, record), exit_code=KILLED_EXIT_CODE,
                           ended_at=time.time())
+            job_object.close(group)
             _save(record)
             return record
         _save(record)
@@ -109,6 +115,7 @@ def run_job(record: dict, on_time_limit=None) -> dict:
         if exit_code is None:
             record["not_ended"] = _stop_tree(process, record)
             exit_code, status = KILLED_EXIT_CODE, "timed_out"
+        job_object.close(group)
     # `stop` may have ended it meanwhile: its mark stays
     if store.read_json(_record_path(record), {}).get("status") == "stopped":
         status = "stopped"
