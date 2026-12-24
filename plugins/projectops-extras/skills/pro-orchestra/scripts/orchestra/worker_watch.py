@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import app_state, leases, ledger, limit_signals, roster, runtimes, stops, store
+from . import app_state, self_upgrade, leases, ledger, limit_signals, roster, runtimes, stops, store
 from .refusal import Refusal
 from .statuses import ACTIVE_STATUSES, STATUS_INTERRUPTED, STATUS_TODO, STATUS_VERIFIED
 
@@ -191,6 +191,9 @@ def watch(run: Path, deliver, is_silenced, is_once: bool) -> dict:
 def _watch_loop(run: Path, deliver, is_silenced, is_once: bool) -> dict:
     told_all = []
     while True:
+        # The detached watcher moves to a newer release; what was told is on disk
+        if not is_once and self_upgrade.switch(["wait", "--run-watch", "--run", run.name]):
+            return {"ok": True, "summary": "a newer release took over"}
         events, is_pending = look(run)
         if events and SETTLE_SECONDS and is_pending:
             # An event can be gone by the second look (verified, session back): then nothing is said

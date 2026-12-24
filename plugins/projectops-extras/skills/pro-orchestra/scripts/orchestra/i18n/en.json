@@ -12,6 +12,7 @@
   },
   "status": {
     "model_seats": "model seats {alias} ({name}): {count} held, computer limit {total}, per lead {per_lead}; {holders}",
+    "watchers": "Watchers: computer {computer}, run {run}",
     "project_line": "{project}: project runs {runs}",
     "no_run": "No run for {project} yet.",
     "no_lead": "no lead yet",
