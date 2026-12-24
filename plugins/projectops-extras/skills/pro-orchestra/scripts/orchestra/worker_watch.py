@@ -166,10 +166,11 @@ def _watch_loop(run: Path, deliver, is_silenced, is_once: bool) -> dict:
     told_all = []
     while True:
         events, is_pending = look(run)
+        if events and SETTLE_SECONDS and is_pending:
+            time.sleep(SETTLE_SECONDS)
+            events, is_pending = look(run)
+        # What was seen before settling may be over by now: nothing left, nothing sent
         if events:
-            if SETTLE_SECONDS and is_pending:
-                time.sleep(SETTLE_SECONDS)
-                events, is_pending = look(run)
             if is_silenced():
                 return {"ok": True, "summary": "stopped or closed: nobody is told"}
             words = "; ".join(words for _, _, words in events if words)
