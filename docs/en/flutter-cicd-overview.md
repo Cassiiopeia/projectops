@@ -359,6 +359,14 @@ Before the Play upload, the built AAB is turned into APKs with bundletool, insta
 - It adds a few minutes to the deployment.
 - It does not catch a screen that opens but stays empty, or a crash that needs a sign-in.
 
+**A fresh install reaches the server (optional)**: name one success signal per app in `.github/config/store-guard.json`. The emulator is new each time and holds no app data, so only the address inside the build can lead to the server. When the signal is missing twice, nothing is uploaded.
+
+```json
+{"launch_check": {"log": "first server call ok"}}
+```
+
+`log` is a regex over logcat lines (Flutter `print`, RN `console.log`), `screen_text` is text on the screen. Pick something that appears **only when** the first server call succeeded. Without it the check behaves as before and the run summary says "server call not checked".
+
 ### Test build workflows
 
 | Workflow | Purpose | Trigger |
