@@ -463,6 +463,11 @@ def _wake_after_reset(run: Path, read: dict, root, effective) -> list:
     waiting = store.read_json(state_path(run), {}).get("waiting") or []
     for entry in sorted(waiting, key=lambda item: item["who"] != LEAD_ROLE_NAME):
         if entry["who"] == LEAD_ROLE_NAME:
+            # The seat moved on while it waited: nothing left for it to continue
+            holder = seat.holder_entry(run)
+            if holder and holder["agent_id"] != entry["agent_id"]:
+                _change_state(state_path(run), lambda state: state.update(waiting=[item for item in state.get("waiting", []) if item != entry]))
+                continue
             relayed = _relay_lead(run, entry)
             if relayed:
                 return relayed

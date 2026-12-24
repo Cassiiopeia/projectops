@@ -14,7 +14,8 @@ With a `PROJECTOPS_HOME` of its own (tests, trials) a run is watched only after 
 | The lead or a worker at its limit, proven | `lead.on_limit`: `wait` (default: wakes it after the reset, one per look), `tell` (inbox, system notification, the sentence to paste) or `successor` (starts a new session in its place) |
 
 When the stopped lead's account resets late and an earlier lead's account is free, that earlier lead is asked to take
-over (no new session, so the daily cap on successors does not hold it back).
+over (no new session, so the daily cap on successors does not hold it back). A stopped lead whose seat has moved on is
+dropped from the waiting list, not woken.
 A worker that waits for the reset is not reported as closed when the app unloads its quiet session: the wake brings it back.
 
 A worker stopped by a limit is marked in the ledger (`limit_stop`), so it is not taken for a crash. With `tell` its task is
