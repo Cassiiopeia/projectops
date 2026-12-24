@@ -31,6 +31,8 @@ ANSWER_UNLIMITED = unlimited.UNLIMITED_KEY
 UNLIMITED_NONE = "none"
 UNLIMITED_TIER_MARK = "@"
 UNLIMITED_TIER_DELIMITER = "+"
+# Trailing #N or #N/M of an unlimited entry: workers at once on this computer / of one lead
+UNLIMITED_LIMIT_PATTERN = re.compile(r"#(\d+)(?:/(\d+))?$")
 TIER_ANSWER_PREFIX = "tiers."
 # Runtime settings (runtimes.<name>.<key>) are answered too; each adapter checks its own values
 RUNTIME_SETTING_CHECKERS = runtimes.setting_answer_ids()
@@ -123,18 +125,20 @@ def _checked_allow(text: str) -> tuple:
 
 
 def _checked_unlimited(text: str) -> tuple:
-    """agent:model[@low+mid], ... > unlimited_profiles entries (alias made from agent and model); none > []"""
+    """agent:model[@low+mid][#N[/M]], ... > unlimited_profiles entries (alias made from agent and model); none > []"""
     if text == UNLIMITED_NONE:
         return [], None
     entries: list = []
     for item in (part.strip() for part in text.split(ALLOW_DELIMITER) if part.strip()):
-        agent, separator, model = item.partition(":")
+        limited = UNLIMITED_LIMIT_PATTERN.search(item)
+        limits = dict(zip(unlimited.LIMIT_KEYS, (int(number) for number in limited.groups() if number))) if limited else {}
+        agent, separator, model = (item[:limited.start()] if limited else item).partition(":")
         model, mark, tier_text = model.rpartition(UNLIMITED_TIER_MARK) if UNLIMITED_TIER_MARK in model else (model, "", "")
         tiers = tier_text.split(UNLIMITED_TIER_DELIMITER) if mark else []
         if mark and any(tier not in TIER_ORDER for tier in tiers):
             model, tiers = f"{model}{mark}{tier_text}", []
         entry = {"alias": agent_folders.alias_for(agent, model, {known["alias"] for known in entries}), "agent": agent,
-                 "model": model, "tiers": tiers or list(unlimited.DEFAULT_TIERS)}
+                 "model": model, "tiers": tiers or list(unlimited.DEFAULT_TIERS), **limits}
         problem = "write it as agent:model" if not separator else unlimited.entry_problem(entry)
         if problem:
             return None, f"'{item}': {problem}"

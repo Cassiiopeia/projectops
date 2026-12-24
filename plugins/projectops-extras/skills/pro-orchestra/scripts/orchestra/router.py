@@ -181,10 +181,11 @@ def choose_profile(effective: Effective, kind: str, candidates: Sequence[Profile
 
 
 def choose_unlimited(effective: Effective, kind: str, max_tier: Optional[str] = None,
-                     can_run: Optional[Callable[[str], bool]] = None) -> tuple:
+                     can_run: Optional[Callable[[str], bool]] = None,
+                     take_seat: Optional[Callable[[unlimited.UnlimitedProfile], Optional[str]]] = None) -> tuple:
     """(Choice or None, why each unlimited profile was skipped): the first configured unlimited profile that serves the
-    kind's tier (lowered to max_tier), inside workers.accounts_allowed and runnable (can_run(agent); None: not checked)
-    usage-guard is never asked: such a profile costs no subscription quota, so it is always usable
+    kind's tier (lowered to max_tier), allowed, runnable (can_run(agent)) and with a free seat (take_seat(profile): why not)
+    usage-guard is never asked: no subscription quota
     """
     kind_tier = _kinds_of(effective).get(kind)
     profiles, _problems = unlimited.configured(effective)
@@ -200,6 +201,8 @@ def choose_unlimited(effective: Effective, kind: str, max_tier: Optional[str] = 
             skipped.append(f"{profile.alias}: not in workers.accounts_allowed")
         elif can_run is not None and not can_run(profile.agent):
             skipped.append(f"{profile.alias}: this runtime cannot run agent {profile.agent}")
+        elif take_seat is not None and (full := take_seat(profile)):
+            skipped.append(f"{profile.alias}: {full}")
         else:
             return Choice(profile.alias, profile.qualified_model, tier,
                           f"unlimited profile, no subscription quota ({tier} tier, {profile.qualified_model})",

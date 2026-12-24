@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import Union
+from typing import Optional, Union
 
-from . import (inbox, app_state, priority, computer_locks, statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
-               roster, runtimes, seat, verify_proof, watcher)
+from . import (inbox, app_state, priority, computer_locks, statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, model_seats, proof_files, replies, reply_dispatch, review, start_records,
+               roster, runtimes, seat, unlimited, verify_proof, watcher)
 from .defaults import DEFAULTS
 from .leases import lease_end_text
 from .refusal import Refusal
@@ -130,9 +130,16 @@ def cmd_claim(args) -> dict:
         refusal = accounts.refusal(context.effective, profile)
         if refusal:
             return refusal_answer(context, refusal)
+        seat_refusal = _take_model_seat(context, args.task_id, args.agent_id, profile)
+        if seat_refusal:
+            return refusal_answer(context, seat_refusal)
         outcome = ledger.claim(context.run, args.task_id, args.role, args.agent_id, args.runtime, profile,
                                model, context.lease_minutes(args.lease_minutes), args.allow_overlap,
                                context.retry_policy(), args.session_id)
+        if isinstance(outcome, Refusal):
+            model_seats.release_pending(context.run_id, args.task_id)
+        else:
+            model_seats.mark_claimed(context, args.task_id, args.agent_id)
         if not isinstance(outcome, Refusal) and reply_dispatch.is_reply_task(outcome):
             outcome.pop(ledger.CHECKPOINT_PROBLEM_KEY, None)
             return _task_answer(context, outcome, "ledger.claimed",
@@ -151,6 +158,16 @@ def cmd_claim(args) -> dict:
         return answer
 
     return in_run(args, execute)
+
+
+def _take_model_seat(context: RunContext, task_id: str, agent_id: str, profile_alias) -> Optional[Refusal]:
+    """A worker on a capped model holds a seat before it may claim (dispatch reserved one, or it takes one now)"""
+    profile = unlimited.find(context.effective, profile_alias) if profile_alias else None
+    seat = model_seats.seat_of(profile) if profile else None
+    if seat is None:
+        return None
+    outcome = model_seats.reserve(context, seat, task_id)
+    return outcome if isinstance(outcome, Refusal) else None
 
 
 def _real_account(context: RunContext, args) -> tuple:

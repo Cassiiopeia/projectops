@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from . import app_state, priority, caller_identity, computer_locks, device_lock_bridge, ledger, leases, lock_holders, proc, roster, runtimes, seat, stops, store, strings, watcher
+from . import app_state, priority, caller_identity, computer_locks, device_lock_bridge, ledger, leases, lock_holders, model_seats, proc, roster, runtimes, seat, stops, store, strings, watcher
 from .projectops_paths import work_dir
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes
 from .refusal import Refusal
@@ -282,7 +282,7 @@ def _look_at_holder(name: str, taker_id: str) -> None:
     record = computer_locks.claim_idle_look(name)
     if record is None:
         return
-    if "build" in name:
+    if "build" in name and not name.startswith(model_seats.SEAT_PREFIX):
         _tell_idle_builder(name, record)
     elif lock_holders.is_driving_device(record["agent_id"]):
         computer_locks.renew_in_use(name, record["grant"])
@@ -322,7 +322,9 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
     agent = roster.agent_by_id(context.run, agent_id)
     run_meta = store.read_json(context.run / store.RUN_FILE_NAME, {})
     name = computer_locks.normalise_lock_name(args.name)
-    slots = max(1, int(context.effective.get("machine.heavy_slots") or 1)) if name == computer_locks.HEAVY_NAME else 1
+    is_model_seat = name.startswith(model_seats.SEAT_PREFIX)
+    slots = (max(1, int(context.effective.get("machine.heavy_slots") or 1)) if name == computer_locks.HEAVY_NAME
+             else model_seats.slots_for(context.effective, name) if is_model_seat else 1)
     # Ids pro-launch recognises the holder by: this shell's ids when the caller takes it for itself (a lead taking one for a worker
     # has other ids), and the session the roster bound to the holder
     own_ids = caller_identity.environment_ids()

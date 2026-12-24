@@ -12,7 +12,8 @@ from .defaults import TIER_ORDER
 from .runtimes.base import IDENTIFIER_PATTERN
 
 UNLIMITED_KEY = "unlimited_profiles"
-ENTRY_KEYS = ("alias", "agent", "model", "tiers")
+LIMIT_KEYS = ("max_sessions", "max_sessions_per_lead")
+ENTRY_KEYS = ("alias", "agent", "model", "tiers", *LIMIT_KEYS)
 # Tiers an entry serves when it names none: cheap work only, until the owner says the model can do more
 DEFAULT_TIERS = ("low",)
 # The usage-guard alias form <provider>:.<folder>: an unlimited alias must never be mistaken for one
@@ -25,11 +26,14 @@ MODEL_PATTERN = re.compile(r"[^\s'\"`$\\]{1,200}")
 class UnlimitedProfile:
     """alias: the name dispatch, the ledger and accounts_allowed use; agent: the runtime's agent id (omp, pi);
     model: the agent's own model id, passed to it as it is; tiers: the tiers it may serve
+    max_sessions: workers at once on this computer; max_sessions_per_lead: of one run (None: no limit)
     """
     alias: str
     agent: str
     model: str
     tiers: tuple = DEFAULT_TIERS
+    max_sessions: Optional[int] = None
+    max_sessions_per_lead: Optional[int] = None
 
     @property
     def qualified_model(self) -> str:
@@ -54,7 +58,8 @@ def configured(effective) -> tuple:
             continue
         aliases.add(entry["alias"])
         profiles.append(UnlimitedProfile(entry["alias"], entry["agent"], entry["model"],
-                                         tuple(entry.get("tiers") or DEFAULT_TIERS)))
+                                         tuple(entry.get("tiers") or DEFAULT_TIERS),
+                                         *(entry.get(key) for key in LIMIT_KEYS)))
     return profiles, problems
 
 
@@ -75,6 +80,10 @@ def entry_problem(entry) -> Optional[str]:
     tiers = entry.get("tiers", list(DEFAULT_TIERS))
     if not isinstance(tiers, list) or not tiers or any(tier not in TIER_ORDER for tier in tiers):
         return f"tiers is a list of {', '.join(TIER_ORDER)}"
+    for key in LIMIT_KEYS:
+        value = entry.get(key, 1)
+        if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+            return f"{key} is a whole number, 1 or more (leave it out for no limit)"
     return None
 
 

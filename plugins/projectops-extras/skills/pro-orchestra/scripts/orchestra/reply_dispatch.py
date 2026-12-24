@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional, Union
 
 from . import run_rules
-from . import brief, git_source, group_commands, ledger, machines, reply_brief, router, runtimes
+from . import brief, git_source, group_commands, ledger, machines, model_seats, reply_brief, router, runtimes
 from .refusal import Refusal
 from .run_context import RunContext, refusal_answer
 from .runtimes.base import PERMISSIONS_SETTING, SESSION_ENV_ROLE, SESSION_ENV_RUN, SESSION_ENV_TASK, Runtime
@@ -57,6 +57,11 @@ def machine_answer(context: RunContext, task: dict, role: str, write_brief, allo
     limit = run_rules.model_limit(context.effective, model)
     if limit:
         return limit
+    # A self-hosted model on that machine: its seats are counted here, the worker there never claims
+    seat = model_seats.of_machine_worker(context.effective, machine.name, agent, model)
+    reserved = model_seats.reserve(context, seat, task["id"]) if seat else None
+    if isinstance(reserved, Refusal):
+        return refusal_answer(context, reserved)
     worker_brief = run_rules.augment(context, task, worker_brief)
     if not machine.start and runtime.finds_machine_start:
         resolved = resolve_workspace(machine, group_commands.task_repository(context, task)[1], workspaces_file, runtime)
