@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T07:22:07Z",
-    "currentVersion": "4.192.3",
+    "lastUpdated": "2026-12-24T07:57:38Z",
+    "currentVersion": "4.192.4",
     "projectType": "basic",
-    "totalReleases": 577,
+    "totalReleases": 578,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.192.4",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2032,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n- **Bug fixes**\n  - A store run that sends an app to review no longer ships a default sentence as \"What's New\": the notes come from the changelog of the version or from the release pull request, and the run stops before the build when neither has any\n  - Applies to the Flutter Android and iOS and the Expo iOS store workflows; internal and TestFlight-only runs work as before",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A store run that sends an app to review no longer ships a default sentence as \"What's New\": the notes come from the changelog of the version or from the release pull request, and the run stops before the build when neither has any",
+            "Applies to the Flutter Android and iOS and the Expo iOS store workflows; internal and TestFlight-only runs work as before"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.192.3",
       "project_type": "basic",

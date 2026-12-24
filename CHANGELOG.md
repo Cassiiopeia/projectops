@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.192.3  
-**Last updated:** 2026-12-24T07:22:07Z  
+**Current version:** 4.192.4  
+**Last updated:** 2026-12-24T07:57:38Z  
+
+---
+
+## [4.192.4] - 2026-12-24
+
+**PR:** #2032  
+
+**Bug fixes**
+- A store run that sends an app to review no longer ships a default sentence as "What's New": the notes come from the changelog of the version or from the release pull request, and the run stops before the build when neither has any
+- Applies to the Flutter Android and iOS and the Expo iOS store workflows; internal and TestFlight-only runs work as before
 
 ---
 
