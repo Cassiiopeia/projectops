@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.194.0  
-**Last updated:** 2026-12-24T10:14:37Z  
+**Current version:** 4.195.0  
+**Last updated:** 2026-12-24T10:18:19Z  
+
+---
+
+## [4.195.0] - 2026-12-24
+
+**PR:** #2053  
+
+**The Docker + SSH deploy choice is offered only for project types that ship a server deploy workflow**
+
+**Store guard success lines of a public repository run show the status only, without names or hosts**
 
 ---
 

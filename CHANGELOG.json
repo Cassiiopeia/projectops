@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T10:14:37Z",
-    "currentVersion": "4.194.0",
+    "lastUpdated": "2026-12-24T10:18:19Z",
+    "currentVersion": "4.195.0",
     "projectType": "basic",
-    "totalReleases": 581,
+    "totalReleases": 582,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.195.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2053,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Bug fixes**\n- A release without notes falls back to the release PR notes, then commit titles since the last tag, with a warning; a test build of the default branch lists the commits not yet released\n- The Docker + SSH deploy choice is offered only for project types that ship a server deploy workflow\n- Store guard success lines of a public repository run show the status only, without names or hosts",
+      "parsed_changes": {
+        "the_docker___ssh_deploy_choice_is_offered_only_for_project_types_that_ship_a_server_deploy_workflow": {
+          "title": "The Docker + SSH deploy choice is offered only for project types that ship a server deploy workflow",
+          "items": []
+        },
+        "store_guard_success_lines_of_a_public_repository_run_show_the_status_only__without_names_or_hosts": {
+          "title": "Store guard success lines of a public repository run show the status only, without names or hosts",
+          "items": []
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.194.0",
       "project_type": "basic",
