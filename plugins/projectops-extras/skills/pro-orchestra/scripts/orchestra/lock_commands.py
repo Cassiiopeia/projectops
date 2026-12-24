@@ -73,7 +73,7 @@ def _tell_lead_timed_out(context: RunContext, args) -> None:
     """Once per waiter and lock: a wait that ran out of time wakes nobody else by itself"""
     agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
     if agent_id and not stops.is_stopped(context.run, agent_id=agent_id):
-        name = device_lock_bridge.normalise_lock_name(args.name)
+        name = computer_locks.normalise_lock_name(args.name)
         watcher._say_once(context.run, f"lock_timeout:{name}:{agent_id}",
                           f"lock {name}: the wait of {agent_id} timed out before it got it. Its place in the queue is kept")
 
@@ -336,6 +336,7 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
                                    tuple(dict.fromkeys(holder_session_ids)))
     # Check the pro-launch lease and write the lock in one step under the shared lock (pro-launch claims under it too)
     # Before the take: a lock seen in use is renewed before it could be judged stale
+    look_alike = computer_locks.similar_name(name)
     held_names = computer_locks.family(name) or [name]
     for held_name in held_names:
         _note_ended_holder(held_name, agent_id)
@@ -365,7 +366,10 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
     if not own_ids:
         # No id variable in this shell: pro-launch can only tell this session from others by an id it is given
         next_text += f"; export LAUNCH_SESSION={agent_id} first, or pro-launch treats you as another session and refuses the device"
+    warnings = ([f"{name} is a new name and {look_alike} is in use: if you meant that one, release {name} and use it"]
+                if look_alike else [])
     return {"ok": True, "code": "ok", "run_id": context.run_id, "name": name, "grant": granted["grant"],
+            **({"warnings": warnings} if warnings else {}),
             "lease_until": granted["lease_until"],
             "summary": context.texts.text("lock.taken", name=name, until=granted["lease_until"]), "next": next_text}
 
@@ -408,7 +412,7 @@ def cmd_release(args) -> dict:
     def execute(context: RunContext) -> dict:
         agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
         is_lead = seat.is_holder(context.run, {value for value in (agent_id, caller_identity.environment_session_id()) if value})
-        name = device_lock_bridge.normalise_lock_name(args.name)
+        name = computer_locks.normalise_lock_name(args.name)
         record = computer_locks.record_of(name)
         released = computer_locks.release(name, context.run_id, agent_id, is_lead)
         if isinstance(released, Refusal):
@@ -431,7 +435,7 @@ def cmd_leave(args) -> dict:
         agent_id = args.agent_id or own_id
         if not agent_id:
             return refusal_answer(context, Refusal("lock_needs_agent", {}))
-        name = device_lock_bridge.normalise_lock_name(args.name)
+        name = computer_locks.normalise_lock_name(args.name)
         caller_ids = {own_id, *caller_identity.environment_ids()} - {None, ""}
         if agent_id not in caller_ids and not seat.is_holder(context.run, caller_ids):
             return refusal_answer(context, Refusal("lock_leave_denied", {"name": name, "agent_id": agent_id}))
@@ -526,7 +530,7 @@ def cmd_list(args) -> dict:
 def cmd_take_over(args) -> dict:
     """Lead only: the named agent has the lock at once; the one that held it is told to stop using it"""
     def execute(context: RunContext) -> dict:
-        name = device_lock_bridge.normalise_lock_name(args.name)
+        name = computer_locks.normalise_lock_name(args.name)
         minutes = context.lease_minutes(args.minutes)
         if not is_valid_lease_minutes(minutes):
             return refusal_answer(context, bad_lease_refusal(minutes))
@@ -554,7 +558,7 @@ def cmd_take_over(args) -> dict:
 def cmd_yield(args) -> dict:
     """The holder lets the next in line go between two runs and keeps a place behind those already waiting"""
     def execute(context: RunContext) -> dict:
-        name = device_lock_bridge.normalise_lock_name(args.name)
+        name = computer_locks.normalise_lock_name(args.name)
         agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
         if not agent_id:
             return refusal_answer(context, Refusal("lock_needs_agent", {}))
