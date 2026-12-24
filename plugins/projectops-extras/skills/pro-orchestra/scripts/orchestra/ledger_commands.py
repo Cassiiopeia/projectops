@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import (app_state, priority, computer_locks, statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
+from . import (inbox, app_state, priority, computer_locks, statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
                roster, runtimes, seat, verify_proof, watcher)
 from .leases import lease_end_text
 from .refusal import Refusal
@@ -285,9 +285,19 @@ def cmd_close_task(args) -> dict:
         outcome = ledger.close_task(context.run, args.task_id, args.closed_as, reason.strip(),
                                     caller_identity.known_agent_id(context.run), args.taken_by)
         _end_idle_agent_lease(context, outcome)
-        return _task_answer(context, outcome, "ledger.task_closed", "orchestra_cli.py status")
+        answer = _task_answer(context, outcome, "ledger.task_closed", "orchestra_cli.py status")
+        if not isinstance(outcome, Refusal):
+            _handle_settled_reports(context, args.task_id, answer)
+        return answer
 
     return in_run(args, execute)
+
+
+def _handle_settled_reports(context: RunContext, task_id: str, answer: dict) -> None:
+    """The task is accepted or cancelled now: its reports so far are done with; one that arrives later stays unread"""
+    handled = inbox.handle_reports(context.run, {task_id})
+    if handled:
+        answer["inbox_handled"] = len(handled)
 
 
 def cmd_verify(args) -> dict:
@@ -310,6 +320,7 @@ def cmd_verify(args) -> dict:
         _end_idle_agent_lease(context, outcome)
         answer = _task_answer(context, outcome, "ledger.verified", "orchestra_cli.py status")
         if not isinstance(outcome, Refusal):
+            _handle_settled_reports(context, args.task_id, answer)
             started = flows.start_ready(context.run, group_commands.repo_folder(context),
                                         caller_identity.known_agent_id(context.run))
             if started:
