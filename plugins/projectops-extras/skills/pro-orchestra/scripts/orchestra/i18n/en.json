@@ -206,6 +206,7 @@
     "not_lead": "You are not the lead of this run; {lead} is (since {since}).",
     "not_lead_anymore": "You are no longer the lead: {lead} is (since {since}). Give no more orders.",
     "lead_changed": "Another session became the lead first: {lead}.",
+    "session_ended": "Session {agent_id} is archived or ended: it cannot take {task_id}.",
     "role_held": "Role {role} is held by {agent_id}; only lead take hands it over.",
     "child_already_registered": "{agent_id} is already registered under {parent}.",
     "parent_cycle": "{agent_id} cannot go under {parent}: it would be its own ancestor.",
