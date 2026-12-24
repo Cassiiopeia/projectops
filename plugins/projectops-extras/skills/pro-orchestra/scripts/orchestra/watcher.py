@@ -37,6 +37,24 @@ STARTS_PER_DAY = 4
 # A worker is waited for instead of replaced when its limit resets within this
 WAIT_INSTEAD_SECONDS = 3 * 60 * 60
 NOTIFY_TIMEOUT_SECONDS = 10
+# A toast through Windows PowerShell 5.1, which every Windows ships with, sent under its own app id (nothing to register).
+# The script is constant: the text arrives in an environment variable and becomes a text node, so it is never code
+NOTIFY_TEXT_ENV = "PROJECTOPS_NOTIFY_TEXT"
+WINDOWS_TOAST_SCRIPT = "; ".join((
+    "$ErrorActionPreference = 'Stop'",
+    "[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]",
+    "$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent('ToastText02')",
+    "$lines = $xml.GetElementsByTagName('text')",
+    "[void]$lines.Item(0).AppendChild($xml.CreateTextNode('projectops'))",
+    f"[void]$lines.Item(1).AppendChild($xml.CreateTextNode($env:{NOTIFY_TEXT_ENV}))",
+    "$notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("
+    "'{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe')",
+    # Switched off, Show() would succeed and nothing would appear. Windows has no setting to report for an app that never
+    # sent a toast (the value is empty then), so the switch for all notifications is read on its own
+    "$all = Get-ItemProperty -ErrorAction SilentlyContinue 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications'",
+    "if ($all.ToastEnabled -eq 0 -or ($notifier.Setting -and $notifier.Setting -ne 'Enabled')) { exit 1 }",
+    "$notifier.Show([Windows.UI.Notifications.ToastNotification]::new($xml))",
+))
 
 
 def state_path(run: Path) -> Path:
@@ -566,15 +584,22 @@ def _send(agent, text: str) -> bool:
 
 
 def notify(text: str) -> bool:
-    """A system notification, for when no session can tell the user; the text is passed as an argument, never as script"""
+    """A system notification, for when no session can tell the user; the text is passed as data, never as script"""
+    options = {}
     if sys.platform == "darwin":
         command = ["osascript", "-e", "on run argv", "-e", 'display notification (item 1 of argv) with title "projectops"',
                    "-e", "end run", text]
+    elif sys.platform == "win32":
+        # The full path: a powershell.exe lying in the working folder must not be picked up
+        powershell = Path(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+        command = [str(powershell), "-NoProfile", "-NonInteractive", "-Command", WINDOWS_TOAST_SCRIPT]
+        options = {"env": {**os.environ, NOTIFY_TEXT_ENV: text}, "creationflags": subprocess.CREATE_NO_WINDOW}
     elif shutil.which("notify-send"):
         command = ["notify-send", "projectops", text]
     else:
         return False
     try:
-        return subprocess.run(command, capture_output=True, timeout=NOTIFY_TIMEOUT_SECONDS).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
+        return subprocess.run(command, capture_output=True, timeout=NOTIFY_TIMEOUT_SECONDS, **options).returncode == 0
+    # ValueError: a text no environment variable can hold (a NUL)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
         return False
