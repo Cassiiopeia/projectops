@@ -35,8 +35,8 @@ from deploy_status import cmd_deploy_status  # noqa: E402,F401
 from release_tools import branches_check, cmd_release_check, cmd_sync_base, detect_release_shape, wrap_release_notes  # noqa: E402,F401
 from release_context import collect_app_signals, load_config as _load_config  # noqa: E402
 from release_language import collect_release_language  # noqa: E402
-from release_pr import cmd_create_pr, cmd_notes_path, _resolve_body_file  # noqa: E402,F401
-from store_review_cli import apply_release_label, cmd_store_review_set, cmd_store_review_status, cmd_store_review_waiting  # noqa: E402
+from release_pr import cmd_create_pr, cmd_notes_path, _git_root_or_cwd, _resolve_body_file  # noqa: E402,F401
+from store_review_cli import apply_release_label, cmd_store_review_set, cmd_store_review_status, cmd_store_review_waiting, unsupported_message, workflows_without_review_policy  # noqa: E402
 
 
 def cmd_actions(args) -> int:
@@ -119,7 +119,12 @@ def cmd_update_pr(args) -> int:
                 title=args.title, body=body, state=args.state,
             )
         summary = f"updated PR #{args.number}"
-        if args.store_review is not None:
+        unsupported, is_unsupported = (workflows_without_review_policy(_git_root_or_cwd())
+                                       if args.store_review not in (None, "none") else ([], False))
+        if is_unsupported:
+            result["store_review_warning"] = unsupported_message(unsupported)
+            summary += " / store review not marked: the workflows do not read it"
+        elif args.store_review is not None:
             # Per-release store review choice travels with the PR as a label (this release only)
             result.update(apply_release_label(args.owner, args.repo, args.number, args.store_review, pat))
             summary += f" / store review for this release: {args.store_review}"
@@ -381,8 +386,8 @@ def build_parser() -> JSONArgumentParser:
     p_up.add_argument("body_file", nargs="?")
     p_up.add_argument("--title")
     p_up.add_argument("--state", choices=["open", "closed"])
-    p_up.add_argument("--store-review", choices=["replace", "hold", "none"],
-                      help="mark this release PR for this release only: replace = cancel an in-review App Store version, hold = TestFlight only, none = remove the mark")
+    p_up.add_argument("--store-review", choices=["replace", "hold", "hold-ios", "none"],
+                      help="mark this release PR for this release only: replace = cancel an in-review App Store version, hold = TestFlight only, hold-ios = hold iOS only, none = remove the mark")
     p_up.set_defaults(func=cmd_update_pr)
 
     p_cp = sub.add_parser("create-pr", help="create the deploy PR (also used to re-trigger)")
@@ -398,8 +403,8 @@ def build_parser() -> JSONArgumentParser:
     p_cp.add_argument("--project-root", help="repo root to check for app review signals (default: cwd)")
     p_cp.add_argument("--user-approved", action="store_true",
                       help="add only when the user reviewed and approved the release notes in an app review repo (otherwise needs_user_approval)")
-    p_cp.add_argument("--store-review", choices=["replace", "hold"],
-                      help="App Store version in review, for this release only (label on the PR): replace = cancel it and submit this release, hold = TestFlight only. Without it the repo default applies")
+    p_cp.add_argument("--store-review", choices=["replace", "hold", "hold-ios"],
+                      help="App Store version in review, for this release only (label on the PR): replace = cancel it and submit this release, hold = TestFlight only, hold-ios = hold iOS only. Without it the repo default applies")
     p_cp.set_defaults(func=cmd_create_pr)
 
     p_sr = sub.add_parser("store-review", help="Store review: status (read-only) | set POLICY (App Store, version.yml) | waiting (repos holding Play uploads)")
