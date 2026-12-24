@@ -24,8 +24,10 @@ def text_refusal(text: str) -> Optional[Refusal]:
 
 
 def add(run: Path, sender_role: str, kind: str, task_id: Optional[str], text: str) -> str:
+    # A question keeps when it was answered: only such entries are counted as waiting time
+    answer_field = {"answered_at": None} if kind == "question" else {}
     return journal.append(path_of(run), "m", {"from": sender_role, "kind": kind, "task": task_id, "text": text,
-                                              "handled_at": None})
+                                              "handled_at": None, **answer_field})
 
 
 def entries(run: Path) -> list:
