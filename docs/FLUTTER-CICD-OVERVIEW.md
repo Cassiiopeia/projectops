@@ -410,6 +410,8 @@ python3 .github/scripts/store_build_guard.py split .env   # public.env 와 .env.
 
 `public.env` 를 커밋하고 `.env.secret-only` 를 `ENV_FILE` Secret 으로 다시 등록한 뒤 그 파일은 지운다.
 
+**iOS 권한 문구**: IPA 를 올리기 전에 `pubspec.lock` 의 플러그인(image_picker, camera, geolocator, record 등)에 필요한 `NS...UsageDescription` 이 앱 `Info.plist` 에 있는지 확인하고, 없으면 키 이름을 알려 주며 멈춘다. 목록은 `store-guard.json` 의 `usage_descriptions` 로 바꾼다(`[]` 는 그 플러그인 끄기).
+
 설정(선택) `.github/config/store-guard.json`:
 
 ```json

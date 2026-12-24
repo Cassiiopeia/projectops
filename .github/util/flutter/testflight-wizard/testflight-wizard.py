@@ -45,11 +45,13 @@ import argparse
 import ctypes
 import hashlib
 import os
+import plistlib
 import re
 import secrets
 import shutil
 import subprocess
 import sys
+from xml.parsers.expat import ExpatError
 
 # Force UTF-8 so Korean/emoji output does not break on cp949 consoles, etc.
 for _stream in (sys.stdout, sys.stderr):
@@ -489,49 +491,43 @@ def update_info_plist_encryption():
         return 1
 
     content = read_text(info_plist_path)
-
-    # Check whether the ITSAppUsesNonExemptEncryption key already exists
-    if "ITSAppUsesNonExemptEncryption" in content:
-        print_info("ITSAppUsesNonExemptEncryption is already set")
-        # Update the existing value (like sed, matches only when key and value are on the same line)
-        if USES_NON_EXEMPT_ENCRYPTION == "true":
-            content = re.sub(
-                r"<key>ITSAppUsesNonExemptEncryption</key>[ \t\v\f\r]*<false/>",
-                "<key>ITSAppUsesNonExemptEncryption</key>\n\t<true/>",
-                content,
-            )
-        else:
-            content = re.sub(
-                r"<key>ITSAppUsesNonExemptEncryption</key>[ \t\v\f\r]*<true/>",
-                "<key>ITSAppUsesNonExemptEncryption</key>\n\t<false/>",
-                content,
-            )
-        write_text(info_plist_path, content)
-        print_success("ITSAppUsesNonExemptEncryption value updated")
-        return 0
-
-    # Create a backup
-    backup_file(info_plist_path)
-    print_info(f"Backup created: {info_plist_path}.bak")
-
-    # Add ITSAppUsesNonExemptEncryption right before </dict>
     encryption_value = "true" if USES_NON_EXEMPT_ENCRYPTION == "true" else "false"
-
-    content = content.replace(
-        "</dict>",
-        f"<key>ITSAppUsesNonExemptEncryption</key>\n\t<{encryption_value}/>\n</dict>",
-    )
-    write_text(info_plist_path, content)
-
-    # Verify the change
-    if "ITSAppUsesNonExemptEncryption" in read_text(info_plist_path):
-        print_success(f"ITSAppUsesNonExemptEncryption added: <{encryption_value}/>")
-        remove_file(f"{info_plist_path}.bak")
-    else:
-        print_error("Failed to add ITSAppUsesNonExemptEncryption!")
-        move_file(f"{info_plist_path}.bak", info_plist_path)
+    try:
+        root = plistlib.loads(content.encode("utf-8"))
+    except (ExpatError, plistlib.InvalidFileException, ValueError) as error:
+        print_error(f"Info.plist is not a readable plist: {error}")
         return 1
 
+    # Only the root dictionary counts: the key inside a nested dictionary is not read by Apple
+    if "ITSAppUsesNonExemptEncryption" in root:
+        updated = re.sub(
+            r"(<key>ITSAppUsesNonExemptEncryption</key>\s*)<(?:true|false)\s*/>",
+            rf"\g<1><{encryption_value}/>",
+            content,
+        )
+        done_message = "ITSAppUsesNonExemptEncryption value updated"
+    else:
+        # The last </dict> closes the root dictionary
+        head, closing_tag, tail = content.rpartition("</dict>")
+        updated = (f"{head}\t<key>ITSAppUsesNonExemptEncryption</key>\n\t<{encryption_value}/>\n"
+                   f"{closing_tag}{tail}")
+        done_message = f"ITSAppUsesNonExemptEncryption added: <{encryption_value}/>"
+
+    backup_file(info_plist_path)
+    print_info(f"Backup created: {info_plist_path}.bak")
+    write_text(info_plist_path, updated)
+
+    # Verify the root value itself, not only that the text is present
+    try:
+        saved = plistlib.loads(read_text(info_plist_path).encode("utf-8")).get("ITSAppUsesNonExemptEncryption")
+    except (ExpatError, plistlib.InvalidFileException, ValueError):
+        saved = None
+    if saved is not (encryption_value == "true"):
+        print_error("Failed to set ITSAppUsesNonExemptEncryption!")
+        move_file(f"{info_plist_path}.bak", info_plist_path)
+        return 1
+    print_success(done_message)
+    remove_file(f"{info_plist_path}.bak")
     return 0
 
 

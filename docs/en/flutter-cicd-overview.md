@@ -417,6 +417,8 @@ python3 .github/scripts/store_build_guard.py split .env   # writes public.env an
 
 Commit `public.env`, register `.env.secret-only` as the `ENV_FILE` secret again, then delete that file.
 
+**iOS usage descriptions**: before the IPA is uploaded, the plugins in `pubspec.lock` (image_picker, camera, geolocator, record and so on) are matched with the `NS...UsageDescription` keys in the app `Info.plist`; a missing key stops the release and is named. `usage_descriptions` in `store-guard.json` changes the list (`[]` turns a plugin off).
+
 Optional `.github/config/store-guard.json`:
 
 ```json
