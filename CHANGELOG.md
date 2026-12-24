@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.198.0  
-**Last updated:** 2026-12-24T10:42:44Z  
+**Current version:** 4.199.0  
+**Last updated:** 2026-12-24T10:45:27Z  
+
+---
+
+## [4.199.0] - 2026-12-24
+
+**PR:** #2087  
+
+**New features**
+- A task added with `--repo` carries that repository's own rules in its brief, and one project can be handed over in a portfolio run
+- The orchestra run records the anomalies its watcher reports; a repeat asks for an issue, and `anomaly note` keeps the re-check
 
 ---
 
