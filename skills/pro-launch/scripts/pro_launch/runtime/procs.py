@@ -9,6 +9,8 @@ import subprocess
 import sys
 import time
 
+from common import projectops_paths as paths
+
 # Liveness checks have a single source in scripts/common (shared with common/state.py) — re-exported here
 from common.proc import _pid_alive_windows, pid_alive  # noqa: F401
 from pro_launch.runtime.windows_processes import read_process_rows
@@ -193,6 +195,19 @@ def read_process(pid: int) -> dict | None:
         return None
     return {"pid": int(fields[0]), "ppid": int(fields[1]),
             "elapsed_seconds": elapsed_seconds_from_ps(fields[2]), "command": fields[3]}
+
+
+def process_commands() -> dict | None:
+    """pid > command line, for projectops_paths.is_browser_profile_in_use. None if unreadable.
+
+    The shared reader has no Windows branch. Windows command lines quote paths, so quotes are dropped to match.
+    """
+    if sys.platform != "win32":
+        return paths.process_commands()
+    rows = process_table()
+    if rows is None:
+        return None
+    return {row["pid"]: row["command"].replace('"', "") for row in rows}
 
 
 def try_lock_file(handle) -> bool:
