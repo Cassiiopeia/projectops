@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.201.5  
-**Last updated:** 2026-12-24T20:43:34Z  
+**Current version:** 4.201.6  
+**Last updated:** 2026-12-24T21:07:19Z  
+
+---
+
+## [4.201.6] - 2026-12-24
+
+**PR:** #2181  
+
+**New features**
+- Background watchers of a multi-agent run now move to a newer installed release by themselves, and status shows their versions
+
+**Bug fixes**
+- A worker no longer waits behind itself in a lock queue when its id is written short and full
+- A mistyped lock name that resembles one in use now answers with a warning
 
 ---
 
