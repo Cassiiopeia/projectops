@@ -6,7 +6,6 @@ again when it died.
 """
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import subprocess
@@ -16,14 +15,12 @@ from pathlib import Path
 from typing import Optional
 
 from . import (accounts, anomalies, app_state, statuses, worker_watch, build_outputs, machine, task_clock, config, detached, handoff, inbox, lead_relay, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
-               runtimes, seat, stops, store, successor, successor_claim, early_handover, handoff_points)
+               runtimes, seat, self_upgrade, stops, store, successor, successor_claim, early_handover, handoff_points)
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import HOME_FOLDER_NAME, projectops_home
 
 STATE_FILE_NAME = "watcher.json"
 TICK_SECONDS = 120
-# watcher.py > orchestra > scripts > pro-orchestra > skills > plugin folder
-PLUGIN_FOLDER_DEPTH = 4
 # A run nothing changed in for this long has no watcher left, unless it waits for a reset
 IDLE_END_SECONDS = 24 * 3600
 WARN_PERCENT = 80
@@ -153,17 +150,16 @@ def _is_newer_than(own: str, running: Optional[str]) -> bool:
         return False
     if not running or not Path(running).is_file():
         return True
-    own_version, running_version = _plugin_version(own), _plugin_version(running)
+    own_version, running_version = self_upgrade.plugin_version(own), self_upgrade.plugin_version(running)
     return own_version is None or running_version is None or own_version > running_version
 
 
-def _plugin_version(code: str) -> Optional[tuple]:
-    """(4, 200, 1) of the plugin that holds this file; None outside a plugin folder"""
-    manifest = Path(code).parents[PLUGIN_FOLDER_DEPTH] / ".claude-plugin" / "plugin.json"
-    try:
-        return tuple(int(part) for part in json.loads(manifest.read_text(encoding="utf-8"))["version"].split("."))
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return None
+def running_versions(run: Path) -> dict:
+    """{computer: version of the watch loop or None, run: versions of this run's watchers (not listed on Windows)}"""
+    state = store.read_json(process_path(), {})
+    return {"computer": self_upgrade.version_text(state.get("code")) if is_alive(state) else None,
+            "run": [self_upgrade.version_text(cli) for _, cli, watched in self_upgrade.run_watchers()
+                    if watched == Path(run).name]}
 
 
 def _change_state(path: Path, change) -> None:
@@ -180,18 +176,28 @@ def loop() -> None:
         # The home was removed (a temporary one): end without creating it again
         if not path.parent.is_dir():
             return
+        moved_to = self_upgrade.switch(["watch", "--loop"])
+        if moved_to:
+            _change_state(path, lambda state: state.update(pid=moved_to, pid_started_at=detached.process_start(moved_to)))
+            return
         # Read and left under the lock: a starter has written our pid, and a run that starts now is seen or starts anew
         with store.locked(path):
             state = store.read_json(path, {})
             # Another watcher took the file over
             if state.get("pid") not in (None, os.getpid()):
                 return
+            # After a switch the same process runs other code
+            if state.get("pid") == os.getpid() and state.get("code") != __file__:
+                store.write_json(path, {**state, "code": __file__}, 0o600)
+                state["code"] = __file__
             runs = _watched_runs()
             if not runs:
                 store.write_json(path, {**state, "pid": None}, 0o600)
                 return
         for run in runs:
             try:
+                if self_upgrade.end_older_run_watchers(run.name):
+                    detached.start_cli(["wait", "--run-watch", "--run", run.name])
                 tick(run)
             except (store.StoreError, store.LockTimeoutError, OSError, ValueError) as error:
                 failed = type(error).__name__

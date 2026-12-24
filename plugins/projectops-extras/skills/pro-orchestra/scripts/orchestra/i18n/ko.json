@@ -12,6 +12,7 @@
   },
   "status": {
     "model_seats": "모델 자리 {alias} ({name}): {count}개 사용 중, 컴퓨터 상한 {total}, 리드별 {per_lead}; {holders}",
+    "watchers": "감시기: 컴퓨터 {computer}, run {run}",
     "project_line": "{project}: 프로젝트 run {runs}",
     "no_run": "{project}에는 아직 실행이 없습니다.",
     "no_lead": "리드 없음",

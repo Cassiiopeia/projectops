@@ -141,15 +141,17 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
                              holders=", ".join(row["holders"]) or "-") for row in seat_rows]
     seat_field = {"model_seats": seat_rows} if seat_rows else {}
     stopped_field = {"standstill": stopped} if stopped else {}
+    watchers = watcher.running_versions(run)
+    watcher_line = texts.text("status.watchers", computer=watchers["computer"] or "-", run=", ".join(watchers["run"]) or "-")
     spent = time_breakdown.per_task(run, [task for task in saved_tasks if isinstance(task, dict)])
     time_lines = time_breakdown.lines(spent)
-    summary_lines = [*stopped, *summary_lines, *seat_lines, *time_lines]
+    summary_lines = [*stopped, *summary_lines, *seat_lines, *time_lines, watcher_line]
     project_field = {"projects": project_rows} if project_rows else {}
     other_run = context.other_run.label if context.other_run else None
     if not is_all:
         # What the next step needs: each open task's id, status, holder and last sign of life
         return {"ok": True, "code": "ok", **stopped_field, **seat_field, "project": project_info.key, "run_id": run_id, "lead": lead_row,
-                **({"succession": handover} if handover else {}), "task_counts": task_counts, **project_field,
+                **({"succession": handover} if handover else {}), "task_counts": task_counts, "watchers": watchers, **project_field,
                 "tasks": [{**_open_task_row(run, task), **({"time_min": spent[task["id"]][0]} if task.get("id") in spent else {})}
                           for task in saved_tasks
                           if isinstance(task, dict) and task.get("status") not in CLOSED_TASK_STATUSES],
@@ -157,12 +159,12 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
                 "unhandled_messages": len(inbox.unhandled(run)),
                 "summary": "\n".join([*stopped, _lead_line(texts, lead_row), *_handover_lines(texts, handover),
                                       _task_counts_line(texts, task_counts),
-                                      *([batch_dispatch.unstarted_line(unstarted)] if unstarted else []), *project_lines, *seat_lines, *time_lines]),
+                                      *([batch_dispatch.unstarted_line(unstarted)] if unstarted else []), *project_lines, *seat_lines, *time_lines, watcher_line]),
                 "next": "status --all adds closed tasks, titles, roles and a table"}
 
     return {"ok": True, "code": "ok", **stopped_field, **seat_field, "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
             "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows, **project_field,
-            "unstarted": unstarted,
+            "unstarted": unstarted, "watchers": watchers,
             "table_markdown": _table_markdown(role_rows, task_rows),
             "name": run_meta.get("name"), "other_run": other_run, "unhandled_messages": len(inbox.unhandled(run)),
             "summary": "\n".join(summary_lines), "next": None}
