@@ -20,6 +20,8 @@ from pro_launch.runtime.creds import load_cred, with_login_policy
 IDENTIFIER_FIELD_CANDIDATES = ("username", "account", "email", "user", "login", "id")
 # Interval for rechecking the done condition (seconds)
 CONDITION_POLL_SECONDS = 1.0
+# Time for a two-step form to show its second state before the same button is pressed again (seconds)
+SECOND_STEP_WAIT_SECONDS = 3
 
 
 def _pick_identifier_field(cred: dict, wanted: str | None) -> str | None:
@@ -120,6 +122,28 @@ def _fill_credentials(page, args, timeout_ms: int, filled: list[str], secret_val
     return None
 
 
+def _press_submit_again(page, args, filled: list[str]) -> None:
+    """Two-step forms reuse one button (Continue, then Sign In): press once more while both fields stay filled"""
+    if not (args.user_selector and args.password_selector and args.submit_selector):
+        return
+    if not (args.until_url or args.until_text):
+        return   # Without a done condition a finished sign-in cannot be told from a waiting one
+    page.wait_for_timeout(SECOND_STEP_WAIT_SECONDS * 1000)
+    if _is_condition_met(page, args.until_url, args.until_text):
+        return
+    try:
+        user = page.locator(args.user_selector).first
+        password = page.locator(args.password_selector).first
+        button = page.locator(args.submit_selector).first
+        if not (button.is_visible() and button.is_enabled() and password.is_visible()):
+            return
+        if user.input_value(timeout=1000) and password.input_value(timeout=1000):
+            button.click(timeout=args.timeout * 1000)
+            filled.append("submit again")
+    except Exception:   # noqa: BLE001 — the form moved on: nothing to press again
+        return
+
+
 def _handoff_payload(page, args, state: dict, filled: list[str]) -> dict:
     """Condition not met > hand off to the user, including the command (--resume) to call again."""
     url, title = read_url_title(page, timeout=2)
@@ -152,6 +176,7 @@ def execute(page, args, state: dict) -> dict:
             failure = _fill_credentials(page, args, timeout_ms, filled, secret_values)
             if failure:
                 return failure
+            _press_submit_again(page, args, filled)
         if not _wait_for_condition(page, args):
             # Include the interstitial screen policy in the user handoff too
             return with_login_policy(_handoff_payload(page, args, state, filled), args.login_cred)

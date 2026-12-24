@@ -146,6 +146,7 @@ CODE="123456" launch_cli.py web login --otp-env CODE --otp-selector "input.otp" 
 
 - The user ID comes from `--user-field` (default: the first present of `username`·`account`·`email`·`user`·`login`·`id`); the password from `--password-field` (default `password`).
 - The completion condition is `--until-url` (part of the URL) · `--until-text` (visible text). Without a condition it enters the values and stops.
+- A two-step form that reuses one button (Continue, then Sign In) is pressed a second time while both fields stay filled and the condition is not met.
 - If the one-time code is split into one box per character, give a selector that matches all the boxes. Characters are entered one per box.
 - `--handoff-seconds` is added to the overall command time limit (`browser_hung`), up to 600 seconds, so waiting for the user does not cut the command off.
 - Values never appear in results, errors, or the command line (`filled` lists field names only). The credential rules above (no retries) apply, and the result's `login_policy` drives interstitial login screens (see "Interstitial login screens" above).
@@ -327,7 +328,7 @@ A `ref` from `find --frame X` belongs to that frame, so add the same `--frame`, 
 ... web press --key Enter
 ```
 
-A raw Playwright selector (`"iframe >> internal:control=enter-frame >> #account_name_text_field"`) also works with `--selector`, but `--frame` is easier to read.
+A selector that starts in an iframe (`"iframe >> #account_name_text_field"`) also works with `--selector` and the `web login` selectors, but `--frame` is easier to read.
 If `frames` lists a frame with an empty `name` and `url` (a cross-origin frame read over a new connection), pass an iframe selector instead: `--frame "iframe"` or `--frame "iframe#id"`.
 
 ### Waiting · scrolling (#880)
@@ -384,7 +385,7 @@ If it really must run in the browser, split it into batches of a few dozen acros
 ```bash
 {PYTHON} {SCRIPTS}/launch_cli.py web click --ref 3 --capture-requests      # requests: [{method,status,url}] excluding GET; token/key-like query params in URLs become ***
 {PYTHON} {SCRIPTS}/launch_cli.py web value --selector "#client-secret" --save-env NAVER_SECRET   # value is not printed (length and first 12 chars of sha256 only)
-{PYTHON} {SCRIPTS}/launch_cli.py web clipboard --save-env KEY_HASH         # the value behind a copy button — use headed
+{PYTHON} {SCRIPTS}/launch_cli.py web clipboard --save-env KEY_HASH         # the value behind a copy button (headless: read from the browser)
 {PYTHON} {SCRIPTS}/launch_cli.py web type --keys "npm run build" --delay-ms 60   # places that accept only key input, like xterm · Monaco
 {PYTHON} {SCRIPTS}/launch_cli.py web shot --container "#editor-scroll" --tiles 8 # screens with an inner scrolling box (Google Forms, etc.) as tiles
 {PYTHON} {SCRIPTS}/launch_cli.py web wait --text "Merged" --reload-every 15 --timeout 300   # screens that don't refresh on their own

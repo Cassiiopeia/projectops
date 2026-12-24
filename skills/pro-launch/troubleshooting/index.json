@@ -1191,8 +1191,8 @@
       "area": "web",
       "title": "Cannot find login fields inside an iframe (App Store Connect, etc.)",
       "fix_short": [
-        "launch_cli.py web type --selector \"iframe >> internal:control=enter-frame >> input#account_name_text_field\" --cred <name> --cred-field account",
-        "launch_cli.py web click --selector \"iframe >> internal:control=enter-frame >> #sign-in\" --expect-text <text shown after login>"
+        "launch_cli.py web type --selector \"iframe >> input#account_name_text_field\" --cred <name> --cred-field account",
+        "launch_cli.py web click --selector \"iframe >> #sign-in\" --expect-text <text shown after login>"
       ],
       "keyword_count": 2,
       "path": "web/web-iframe-login-fields.json"

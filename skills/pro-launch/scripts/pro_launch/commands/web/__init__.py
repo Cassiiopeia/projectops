@@ -21,6 +21,7 @@ import time
 from pro_launch.commands.web import actions as _actions
 from pro_launch.commands.web import ego_drive
 from pro_launch.commands.web.element import attach_match_warning
+from pro_launch.commands.web.frames import enter_iframe_selector
 from pro_launch.commands.web.options import ALWAYS_OPTIONS, SHARED_OPTIONS, timeout_failure
 from pro_launch.commands.web.request_capture import RequestCapture
 from pro_launch.commands.web.saved_values import read_saved_values
@@ -36,6 +37,10 @@ from pro_launch.runtime.creds import cred_field, with_login_policy
 from pro_launch.runtime.output import out, set_area, set_target
 
 ACTIONS = discover_actions(_actions)
+
+
+# args attributes holding a Playwright selector (the ones an iframe chain can be written in)
+SELECTOR_OPTION_NAMES = ("selector", "container", "user_selector", "password_selector", "submit_selector", "otp_selector")
 
 
 def configure(p) -> None:
@@ -105,6 +110,10 @@ def cmd_web(args) -> int:
     if err:
         return out(err)
 
+    # `iframe >> #id` enters the frame for every selector option of every action
+    for name in SELECTOR_OPTION_NAMES:
+        if getattr(args, name, None):
+            setattr(args, name, enter_iframe_selector(getattr(args, name)))
     action = ACTIONS[args.action]
     if action.needs == "nothing":
         return action.run(args)

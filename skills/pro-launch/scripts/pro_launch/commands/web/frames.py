@@ -1,12 +1,30 @@
-"""Handle iframe contents via --frame — shared by target-picking actions such as find, click, type and assert (#877).
+"""Handle iframe contents via --frame and `iframe >> …` selectors — shared by target-picking actions such as find, click, type and assert (#877).
 
 If a login form is inside a cross-origin iframe, page.locator can't see inside.
 Lookup order: frame name > iframe selector > part of the URL. If not found, return the current page's frame list.
 """
 from __future__ import annotations
 
+import re
+
 # Number of frames included in failures and hints
 MAXIMUM_LISTED_FRAMES = 10
+
+
+# Playwright's step that moves a selector chain into the iframe's document
+ENTER_FRAME_STEP = "internal:control=enter-frame"
+
+
+def enter_iframe_selector(selector: str) -> str:
+    """`iframe >> #id` (and `iframe[...] >> ...`) > the same chain with the step that enters the frame"""
+    steps = [step.strip() for step in selector.split(">>")]
+    chain: list[str] = []
+    for index, step in enumerate(steps):
+        chain.append(step)
+        following = steps[index + 1] if index + 1 < len(steps) else None
+        if re.match(r"iframe(?![\w-])", step) and following and following != ENTER_FRAME_STEP:
+            chain.append(ENTER_FRAME_STEP)
+    return " >> ".join(chain) if len(chain) > len(steps) else selector
 
 
 def child_frames(page) -> list:
