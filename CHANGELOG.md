@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.192.4  
-**Last updated:** 2026-12-24T07:57:38Z  
+**Current version:** 4.192.5  
+**Last updated:** 2026-12-24T08:03:47Z  
+
+---
+
+## [4.192.5] - 2026-12-24
+
+**PR:** #2035  
+
+**Bug fixes**
+- A TestFlight-only run using the old mode name testflight_only is no longer stopped for having no release notes
 
 ---
 

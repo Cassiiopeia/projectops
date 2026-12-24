@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T07:57:38Z",
-    "currentVersion": "4.192.4",
+    "lastUpdated": "2026-12-24T08:03:47Z",
+    "currentVersion": "4.192.5",
     "projectType": "basic",
-    "totalReleases": 578,
+    "totalReleases": 579,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.192.5",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2035,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n- **Bug fixes**\n  - A TestFlight-only run using the old mode name testflight_only is no longer stopped for having no release notes",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A TestFlight-only run using the old mode name testflight_only is no longer stopped for having no release notes"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.192.4",
       "project_type": "basic",
