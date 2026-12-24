@@ -353,6 +353,14 @@ Play 업로드 전에, 만든 AAB를 bundletool로 APK로 바꿔 ubuntu 러너�
 - 배포 시간이 몇 분 늘어납니다.
 - 화면은 뜨지만 내용이 비어 있는 문제, 로그인 뒤에 나는 크래시는 잡지 못합니다.
 
+**새 설치로 서버까지 닿는지 확인 (선택)**: 앱마다 성공 신호 하나를 `.github/config/store-guard.json`에 적습니다. 에뮬레이터는 매번 새로 만들어 앱 데이터가 없으므로, 빌드 안의 주소만으로 서버에 닿아야 합니다. 신호가 두 번 모두 안 나오면 업로드하지 않습니다.
+
+```json
+{"launch_check": {"log": "first server call ok"}}
+```
+
+`log`는 logcat 한 줄의 정규식(Flutter `print`, RN `console.log`), `screen_text`는 화면의 글자입니다. 첫 서버 호출이 **성공했을 때만** 나오는 값을 고릅니다. 적지 않으면 지금처럼 동작하고, 실행 요약에 "server call not checked"가 남습니다.
+
 ### 테스트 빌드 워크플로우
 
 | 워크플로우 | 용도 | 트리거 |

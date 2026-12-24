@@ -11,12 +11,19 @@ Verdicts:
   frozen      exit 0  the first screen appeared and no crash was logged, then the emulator stopped answering
   crash       exit 1  the app crashed (or died twice without a record): the upload must not happen
   unverified  exit 0  emulator, tool or install failure, retried once; the deploy goes on with a warning
+  no_signal   exit 1  the app lives but the success signal of its first server call never appeared (twice)
+
+Success signal (optional, one per app), in .github/config/store-guard.json:
+  {"launch_check": {"log": "<regex of a log line>"}}   or   {"launch_check": {"screen_text": "<text on screen>"}}
+The app starts with no data (a new emulator each attempt), so only the settings inside the build lead to the server.
 
 Off switch: version.yml metadata.template.options.android_smoke_test: false
 """
 from __future__ import annotations
 
 import argparse
+import html
+import json
 import os
 import re
 import shutil
@@ -37,6 +44,9 @@ SERIAL = f"emulator-{EMULATOR_PORT}"
 AVD_NAME = "release-smoke"
 BOOT_TIMEOUT_SECONDS = 300
 WATCH_SECONDS = 30
+# Longest wait for the success signal, counted from the launch
+SIGNAL_TIMEOUT_SECONDS = 90
+GUARD_CONFIG = Path(".github/config/store-guard.json")
 POLL_SECONDS = 3
 ATTEMPTS = 2
 # Lines of a crash stack kept in the run summary
@@ -92,6 +102,33 @@ def run(command: list, timeout: int = 120, check: bool = True, input_text: str |
     return done.stdout
 
 
+class SmokeNoSignal(Exception):
+    """The app lives, the network works and the success signal never appeared"""
+
+
+def read_launch_check(config_path: Path) -> dict:
+    """store-guard.json > {"log": regex} / {"screen_text": text}, {} when the app names none"""
+    if not config_path.is_file():
+        return {}
+    check = json.loads(config_path.read_text(encoding="utf-8")).get("launch_check") or {}
+    named = {key: check[key] for key in ("log", "screen_text") if isinstance(check.get(key), str) and check[key]}
+    if check and not named:
+        raise ValueError(f"launch_check in {config_path} needs a log or screen_text string")
+    if "log" in named:
+        re.compile(named["log"])
+    return named
+
+
+def is_signal_seen(emulator: "Emulator", launch_check: dict) -> bool:
+    """Every named signal is there: the log line, the screen text (Flutter puts it in content-desc)"""
+    if "log" in launch_check and not re.search(launch_check["log"], emulator.streamed_log()):
+        return False
+    if "screen_text" in launch_check:
+        screen = emulator.shell("uiautomator dump /sdcard/smoke.xml >/dev/null && cat /sdcard/smoke.xml", check=False)
+        return launch_check["screen_text"] in html.unescape(screen)
+    return True
+
+
 class Emulator:
     """Android SDK tools and one headless emulator under a temporary folder"""
 
@@ -140,6 +177,10 @@ class Emulator:
 
     def shell(self, command: str, check: bool = True) -> str:
         return run([self.adb, "-s", SERIAL, "shell", command], timeout=60, check=check)
+
+    def has_network(self) -> bool:
+        """Android itself reached the internet on this emulator"""
+        return "VALIDATED" in self.shell("dumpsys connectivity", check=False)
 
     def crash_log(self) -> str:
         return run([self.adb, "-s", SERIAL, "logcat", "-b", "crash", "-d"], timeout=60)
@@ -207,20 +248,29 @@ class Bundle:
         run(["java", "-jar", self.jar, "install-apks", f"--apks={apks}", *device], timeout=300)
 
 
-def launch_and_watch(emulator: Emulator, package: str) -> str:
-    """Start the launcher activity and watch > crash stack, or "" for a live app"""
+def launch_and_watch(emulator: Emulator, package: str, launch_check: dict) -> str:
+    """Start the launcher activity and watch > crash stack, or "" for a live app that gave its signal"""
     emulator.stream_logcat()
     started = emulator.shell(f"monkey -p {package} -c android.intent.category.LAUNCHER 1", check=False)
     if "No activities found" in started:
         raise SmokeInfraError(f"{package} has no launcher activity")
-    deadline = time.monotonic() + WATCH_SECONDS
-    while time.monotonic() < deadline:
+    launched_at = time.monotonic()
+    is_signalled = not launch_check
+    while True:
         time.sleep(POLL_SECONDS)
         stack = find_crash(emulator.crash_log(), package)
         if stack:
             return stack
+        is_signalled = is_signalled or is_signal_seen(emulator, launch_check)
+        watched = time.monotonic() - launched_at
+        if watched >= (WATCH_SECONDS if is_signalled else max(SIGNAL_TIMEOUT_SECONDS, WATCH_SECONDS)):
+            break
     if emulator.shell(f"pidof {package}", check=False).strip():
-        return ""
+        if is_signalled:
+            return ""
+        if not emulator.has_network():
+            raise SmokeInfraError("the emulator has no internet: the success signal cannot be judged")
+        raise SmokeNoSignal(f"no success signal in {SIGNAL_TIMEOUT_SECONDS}s: {json.dumps(launch_check, ensure_ascii=False)}")
     # A frozen emulator also answers nothing to pidof
     if not emulator.is_booted():
         raise SmokeInfraError("emulator stopped responding")
@@ -228,11 +278,12 @@ def launch_and_watch(emulator: Emulator, package: str) -> str:
                                check=False))
 
 
-def check_app(emulator: Emulator, bundle: Bundle) -> tuple[str, str, str]:
+def check_app(emulator: Emulator, bundle: Bundle, launch_check: dict) -> tuple[str, str, str]:
     """Run the attempts > (verdict, package, detail)"""
     package = ""
     reason = ""
     silent_deaths = 0
+    missed_signals = 0
     frozen_reason = ""
     for attempt in range(1, ATTEMPTS + 1):
         emulator.logcat_path.unlink(missing_ok=True)
@@ -244,8 +295,12 @@ def check_app(emulator: Emulator, bundle: Bundle) -> tuple[str, str, str]:
             log_phase("emulator booted")
             bundle.install(emulator)
             log_phase("app installed")
-            stack = launch_and_watch(emulator, package)
+            stack = launch_and_watch(emulator, package, launch_check)
             return ("crash", package, stack) if stack else ("pass", package, "")
+        except SmokeNoSignal as missed:
+            missed_signals += 1
+            reason = str(missed)
+            print(f"::warning title=Release smoke test::attempt {attempt}: {reason}")
         except SmokeSilentDeath as death:
             silent_deaths += 1
             reason = f"the process ended without a crash record\n{death}"
@@ -259,12 +314,15 @@ def check_app(emulator: Emulator, bundle: Bundle) -> tuple[str, str, str]:
             stack = find_crash(streamed, package) if package else ""
             if stack:
                 return "crash", package, stack
-            if package and is_first_screen_shown(streamed, package):
+            # A first screen says nothing about the server: with a signal named, only the signal counts
+            if package and not launch_check and is_first_screen_shown(streamed, package):
                 frozen_reason = reason
         finally:
             emulator.stop()
     if silent_deaths == ATTEMPTS:
         return "crash", package, reason
+    if missed_signals == ATTEMPTS:
+        return "no_signal", package, reason
     if frozen_reason:
         return "frozen", package, frozen_reason
     return "unverified", package, reason
@@ -274,7 +332,7 @@ def log_phase(name: str) -> None:
     print(f"[release smoke] {name} at {int(time.monotonic() - STARTED)}s", flush=True)
 
 
-def report(verdict: str, package: str, detail: str) -> int:
+def report(verdict: str, package: str, detail: str, launch_check: dict | None = None) -> int:
     """Log, run annotation and step summary > exit code"""
     seconds = int(time.monotonic() - STARTED)
     headline = {
@@ -283,7 +341,12 @@ def report(verdict: str, package: str, detail: str) -> int:
         "frozen": (f"⚠️ `{package}` drew its first screen and no crash was logged, then the **emulator froze**. "
                    f"Startup is confirmed; staying alive for {WATCH_SECONDS}s is not. The deploy goes on."),
         "unverified": "⚠️ The app was **not checked** (emulator or tooling failure). The deploy goes on.",
+        "no_signal": (f"❌ `{package}` started from a fresh install but never gave its success signal. "
+                      "Nothing was uploaded to the store."),
     }[verdict]
+    if verdict == "pass":
+        headline += (" Fresh install reached the server (success signal seen)." if launch_check else
+                     " The first server call was **not checked**: no launch_check in store-guard.json.")
     summary = f"### Release smoke test\n\n{headline}\n\nTime: {seconds}s\n"
     if detail:
         detail = "\n".join(detail.splitlines()[:STACK_LINE_LIMIT])
@@ -295,6 +358,10 @@ def report(verdict: str, package: str, detail: str) -> int:
     print(summary)
     if verdict == "crash":
         print("::error title=Release smoke test::The release build crashes on launch. The stack is in the run summary.")
+        return 1
+    if verdict == "no_signal":
+        print("::error title=Release smoke test::A fresh install did not reach the success signal. Check the server "
+              "address inside the build and the launch_check value.")
         return 1
     if verdict == "frozen":
         print("::warning title=Release smoke test::First screen shown, no crash, but the emulator froze before "
@@ -319,12 +386,18 @@ def main(argv=None) -> int:
         print(f"::error title=Release smoke test::AAB not found: {args.aab}")
         return 1
 
+    try:
+        launch_check = read_launch_check(GUARD_CONFIG)
+    except (ValueError, re.error, AttributeError, OSError) as error:
+        print(f"::error title=Release smoke test::{error}")
+        return 1
+
     work = Path(tempfile.mkdtemp(prefix="release-smoke-"))
     try:
         sdk_root = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
         if not sdk_root:
             return report("unverified", "", "ANDROID_HOME is not set")
-        return report(*check_app(Emulator(Path(sdk_root), work), Bundle(aab, work)))
+        return report(*check_app(Emulator(Path(sdk_root), work), Bundle(aab, work), launch_check), launch_check)
     except Exception as error:  # a fault of this script says nothing about the app
         return report("unverified", "", f"{type(error).__name__}: {error}")
     finally:
