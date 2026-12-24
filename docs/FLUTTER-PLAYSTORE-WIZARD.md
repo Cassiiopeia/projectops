@@ -161,6 +161,8 @@ Play Store 배포 자동화 스크립트입니다.
 
 파일은 직접 쓰지 않아도 된다. `playstore-wizard.py setup` 끝에 `--deploy-mode store_prepare --production-rollout 0.1` 을 붙이면 마법사가 `android` 섹션에 기록한다 (선택 플래그, 안 주면 아무것도 쓰지 않는다). 이미 있는 `ios` 섹션과 사용자가 적은 키는 지우지 않고, 값이 잘못되면 키스토어를 만들기 전에 실패하며, `--dry-run` 에서는 파일을 만들지 않는다.
 
+**첫 심사 대기 (`android.wait_for_review`):** `--wait-for-review true`(또는 `store_deploy_config.py set android wait_for_review true --apply`)를 켜면, 공개된 프로덕션 출시가 없거나 프로덕션 심사 중일 때 자동·수동 실행 모두 Play 에 아무것도 올리지 않고 성공으로 끝난다. 상태는 Play Developer API 의 `releaseLifecycleState` 로 읽고, 읽지 못해도 올리지 않는다. 공개가 확인되면 설정을 바꾸지 않아도 평소대로 올린다. 한 번만 강제로 올리려면 수동 실행의 `force_upload_during_review`. 비공개 테스트가 아직 필요한 개인 계정 앱에는 켜지 않는다(그 업로드도 막는다).
+
 **프로덕션 출시 비율:** 레포 변수 `ANDROID_PRODUCTION_ROLLOUT`(0 초과 1.0 이하, 기본 1.0)로 정한다. 1.0은 심사 통과 즉시 전체 사용자에게 나가며 되돌릴 수 없다. 1.0 미만(예: 0.1)은 그 비율만 단계적으로 내보내고, **비율을 올리는 일은 자동화되지 않아** Play Console 프로덕션 > 출시 관리에서 사람이 올린다. 문제가 생기면 같은 화면에서 출시를 중단한다.
 
 **출시 방식 (`STORE_RELEASE_MODE`, #1125):** 레포 변수 또는 수동 실행 입력 `store_release_mode`로 `auto`(기본, 지금 동작)/`manual`을 고른다. `manual`이면 `store_submit`도 프로덕션을 draft로 올려 사람이 콘솔에서 "출시 시작"을 누른다. 자세한 내용과 Android의 한계는 [CI/CD 개요의 출시 방식](FLUTTER-CICD-OVERVIEW.md#출시-방식-store_release_mode) 참고.

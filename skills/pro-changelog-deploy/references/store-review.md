@@ -1,6 +1,6 @@
 # Versions in review: rules, policy, per-release choice
 
-Applies to iOS store submission (Flutter and React Native Expo release workflows). Android supports only `hold`.
+The review policy applies to iOS store submission (Flutter and React Native Expo release workflows), where Android supports only `hold`. Play uploads have their own switch, see [Play: wait for the first production review](#play-wait-for-the-first-production-review).
 
 ## Pre-approval (do not refuse)
 
@@ -57,6 +57,32 @@ PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-dep
 | "freeze store submissions for now" | `store-review set hold` |
 | "back to normal" / "use the default" | `store-review set auto` |
 | "what will happen with the version in review?" | `store-review status` |
+
+## Play: wait for the first production review
+
+Anything new saved on Play while a review runs joins that review and starts it over, internal testing uploads included.
+`store.review_policy` and `--store-review` do not stop those uploads; this switch does. It is off by default.
+
+```json
+{ "android": { "wait_for_review": true } }
+```
+
+With it on, both Play workflows (automatic and manual runs) read the production track
+(`applications.tracks.releases.list`, `releaseLifecycleState`) before building and again before uploading:
+
+| Play says | Run |
+|---|---|
+| A production release `IN_REVIEW` or `QUEUED` | Succeeds, uploads nothing |
+| No `PUBLISHED` production release yet (new app, draft, rejected, approved but not published) | Succeeds, uploads nothing |
+| State unreadable or unknown | Succeeds, uploads nothing |
+| `PUBLISHED` and nothing in review | Uploads as usual, with no change to the setting |
+
+- The run summary names the reason and how it ends. `force_upload_during_review` (manual run input) uploads once anyway.
+- It also holds closed testing uploads: leave it off while a personal account still needs its closed test.
+- A listing or declaration change that is in review without a release is not reported by the API.
+- Turn it on in a repo: `python3 .github/scripts/store_deploy_config.py set android wait_for_review true --apply` (the workflows must be from a template version that has `play_review_gate.py`; `check` says so otherwise).
+- Before turning a disabled Play workflow back on, run `PROJECT-*-ANDROID-PLAY-REVIEW-STATE` by hand: it only reads, and shows what Play reports and what a run would do.
+- Which repos have it on: `changelog-deploy store-review waiting` (every repo registered in the projectops config).
 
 ## Where the queue lives
 

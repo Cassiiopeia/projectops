@@ -261,8 +261,8 @@ so the existing value stayed. Confirmed by measurement.) Apps that have no share
 | `ANDROID_OPEN_TESTING_TRACK` | Open track name | `beta` |
 
 > **After a manual production submission, closed and open testing promotions pause (pushes #816, manual runs #1005).** A closed testing
-> promotion is a review submission too, so sending one while the production review runs restarts that review. The Play API
-> does not expose review status, so for `review_cooldown_hours` (in `store-deploy.json`, default 48) after the last manual
+> promotion is a review submission too, so sending one while the production review runs restarts that review. This guard reads
+> no review state, so for `review_cooldown_hours` (in `store-deploy.json`, default 48) after the last manual
 > `store_submit` run, both pushes and manual runs upload to internal testing only and leave a warning. To promote right away
 > anyway, run the workflow manually with `force_promote_during_review` on — the review in progress restarts.
 >
@@ -275,6 +275,12 @@ so the existing value stayed. Confirmed by measurement.) Apps that have no share
 > **Once you have production access, consider turning closed testing promotion off.** Closed testing is only a requirement for
 > personal accounts to get production access, and every promotion creates another review submission. Turn it off with
 > `"promote_closed_testing": false` in `store-deploy.json` or with the repository variable.
+
+> **Holding every upload while the first review runs (`android.wait_for_review`, off by default).** An internal testing upload also
+> joins a running review and restarts it. With the switch on, automatic and manual runs read the production track from the Play
+> Developer API (`releaseLifecycleState`) before building and before uploading, and upload nothing while no production release is
+> published, one is in review, or the state cannot be read. The run succeeds and its summary says how it ends;
+> `force_upload_during_review` uploads once anyway.
 
 | Track | Google review | Takes effect | Counts toward production access requirements |
 |---|---|---|---|

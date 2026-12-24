@@ -406,7 +406,7 @@ registerWizardMessages(
     "step7.githubActionsBuildsThe": "GitHub Actions가 자동으로 AAB 빌드 및 Play Store 내부 테스트에 배포",
     "step7.inPlayConsolePromote": "Play Console에서 내부 테스트 → 비공개 테스트 → 프로덕션 순으로 승격",
     "step7.deployModeReleaseRoadmap": "🎛️ 배포 모드 &amp; 출시 로드맵 (Android)",
-    "step7.theDefaultDeployScope": "기본 배포 범위는 <b>코드 설정 파일 <code>.github/config/store-deploy.json</code></b>(git에 남고 리뷰됩니다) 또는 GitHub repo <b>Variables → ANDROID_DEPLOY_MODE</b> 로 정합니다. 우선순위는 <b>워크플로우 수동 실행 입력 &gt; 설정 파일 &gt; 레포 변수 &gt; store_only</b> 입니다. 같은 폴더의 <code>store-deploy.json.example</code> 을 복사해 쓰거나, 위 <code>setup</code> 명령 끝에 <code>--deploy-mode store_prepare --production-rollout 0.1</code> 을 붙이면 마법사가 이 파일의 android 섹션에 기록합니다(이미 있는 ios 섹션은 그대로 둡니다). 값이 잘못 적혀 있으면 배포 전에 실패합니다.",
+    "step7.theDefaultDeployScope": "기본 배포 범위는 <b>코드 설정 파일 <code>.github/config/store-deploy.json</code></b>(git에 남고 리뷰됩니다) 또는 GitHub repo <b>Variables → ANDROID_DEPLOY_MODE</b> 로 정합니다. 우선순위는 <b>워크플로우 수동 실행 입력 &gt; 설정 파일 &gt; 레포 변수 &gt; store_only</b> 입니다. 같은 폴더의 <code>store-deploy.json.example</code> 을 복사해 쓰거나, 위 <code>setup</code> 명령 끝에 <code>--deploy-mode store_prepare --production-rollout 0.1</code> 을 붙이면 마법사가 이 파일의 android 섹션에 기록합니다(이미 있는 ios 섹션은 그대로 둡니다). 값이 잘못 적혀 있으면 배포 전에 실패합니다. 아직 한 번도 공개되지 않은 앱은 <code>--wait-for-review true</code> 를 붙이세요. 첫 프로덕션 출시가 공개되기 전과 프로덕션 심사 중에는 Play 에 아무것도 올리지 않습니다.",
     "step7.storeOnlyUploadTo": "<b>store_only</b> — 내부 테스트(internal) 업로드까지만 (기본)",
     "step7.storePreparePromoteTo": "<b>store_prepare</b> — production draft 승급 (콘솔에서 '출시 시작' 대기)",
     "step7.storeSubmitSubmitTo": "<b>store_submit</b> — production 심사 자동 등록",

@@ -58,6 +58,11 @@ on:
         default: "default"
         type: choice
         options: ["default", "true", "false"]
+      force_upload_during_review:
+        description: "Upload even while wait_for_review holds Play uploads. This restarts a production review in progress"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -86,6 +91,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       version_code: ${{ steps.version.outputs.version_code }}
       android_package: ${{ steps.package.outputs.android_package }}
+      play_upload: ${{ steps.play_gate.outputs.proceed }}
     steps:
       # Missing secrets are reported before a long build (values are never printed)
       - name: Check deploy secrets
@@ -184,14 +190,25 @@ jobs:
           echo "android_package=$PACKAGE_NAME" >> "$GITHUB_OUTPUT"
           echo "package $PACKAGE_NAME"
 
+      # Does nothing unless store-deploy.json sets android.wait_for_review. Waiting skips the build and the upload.
+      - name: Play review gate
+        id: play_gate
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 }}
+          FORCE_UPLOAD_DURING_REVIEW: ${{ github.event.inputs.force_upload_during_review }}
+          ANDROID_PACKAGE_NAME: ${{ steps.package.outputs.android_package }}
+        run: python3 .github/scripts/play_review_gate.py check --app-root "$APP_ROOT"
+
       # prebuild takes the native version from app.json, so write it first
       - name: Write the version into app.json
+        if: steps.play_gate.outputs.proceed != 'false'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: python3 .github/scripts/expo_app.py set-version --app-root "$APP_ROOT" --version "$VERSION" --android-version-code "$VERSION_CODE"
 
       - name: Generate the native Android project
+        if: steps.play_gate.outputs.proceed != 'false'
         working-directory: ${{ env.APP_ROOT }}
         run: |
           if [ -n "$(git ls-files android/build.gradle android/build.gradle.kts)" ]; then
@@ -201,6 +218,7 @@ jobs:
           fi
 
       - name: Build the signed AAB
+        if: steps.play_gate.outputs.proceed != 'false'
         working-directory: ${{ env.APP_ROOT }}/android
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -222,6 +240,7 @@ jobs:
 
       # Same addresses inside the app, and every commit of the released issues is in this build.
       - name: Check the built app before submission
+        if: steps.play_gate.outputs.proceed != 'false'
         working-directory: ${{ env.APP_ROOT }}
         run: |
           APP=$(ls android/app/build/outputs/bundle/release/*.aab | head -n 1)
@@ -229,6 +248,7 @@ jobs:
           python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" check-issues --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
 
       - name: Upload the AAB artifact
+        if: steps.play_gate.outputs.proceed != 'false'
         uses: actions/upload-artifact@v4
         with:
           name: release-aab
@@ -239,6 +259,7 @@ jobs:
   deploy-playstore:
     name: Play Store upload
     needs: build-aab
+    if: ${{ needs.build-aab.outputs.play_upload != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -271,8 +292,17 @@ jobs:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 }}
         run: printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64" | base64 --decode > "$RUNNER_TEMP/play-service-account.json"
 
+      # Asked again: a review can start while the build runs
+      - name: Play review gate before the upload
+        id: play_gate
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 }}
+          FORCE_UPLOAD_DURING_REVIEW: ${{ github.event.inputs.force_upload_during_review }}
+        run: python3 .github/scripts/play_review_gate.py check --app-root "$APP_ROOT"
+
       # A Play Console app that is still a draft accepts only draft releases: retry once as draft and keep it for promotion
       - name: Upload to the internal testing track
+        if: steps.play_gate.outputs.proceed != 'false'
         run: |
           AAB_PATH=$(find aab -name "*.aab" | head -n 1)
           upload_aab() {
@@ -296,7 +326,7 @@ jobs:
           fi
 
       - name: Promote to closed testing
-        if: env.PROMOTE_TO_CLOSED_TESTING == 'true'
+        if: env.PROMOTE_TO_CLOSED_TESTING == 'true' && steps.play_gate.outputs.proceed != 'false'
         env:
           VERSION_CODE: ${{ needs.build-aab.outputs.version_code }}
         run: |

@@ -1,0 +1,36 @@
+# ===================================================================
+# Google Play review state (manual run, read-only)
+# ===================================================================
+#
+# Reads the production track with the stored service account and shows in the run Summary what a Play
+# workflow run would do now. It builds, uploads and changes nothing, so it is safe while a review runs.
+# Run it before turning a disabled Play workflow back on with android.wait_for_review set.
+#
+# Required Secrets: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64
+# Logic: the state subcommand of .github/scripts/play_review_gate.py
+# ===================================================================
+
+name: PROJECT-REACT-NATIVE-EXPO-ANDROID-PLAY-REVIEW-STATE
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APP_ROOT: "."  # @wizard auto:expo-root
+
+jobs:
+  play-review-state:
+    name: Play review state
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Read the Play review state
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 }}
+        run: python3 .github/scripts/play_review_gate.py state --app-root "$APP_ROOT"
