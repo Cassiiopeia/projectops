@@ -9,9 +9,10 @@
 
 **PR:** #2053  
 
-**The Docker + SSH deploy choice is offered only for project types that ship a server deploy workflow**
-
-**Store guard success lines of a public repository run show the status only, without names or hosts**
+**Bug fixes**
+- A release without notes falls back to the release PR notes, then commit titles since the last tag, with a warning; a test build of the default branch lists the commits not yet released
+- The Docker + SSH deploy choice is offered only for project types that ship a server deploy workflow
+- Store guard success lines of a public repository run show the status only, without names or hosts
 
 ---
 
@@ -19,11 +20,17 @@
 
 **PR:** #2047  
 
-**`launch ssh` takes `--root`, and a merged option and value are named in the error**
+**New features**
+- `android.wait_for_review` in store-deploy.json: the Play workflows upload nothing while no production release is published, one is in review or the state cannot be read; off by default
+- A read-only Play review state workflow, and `changelog-deploy store-review waiting` to see which repos have the setting on
 
-**The watch hook no longer reads commands inside a heredoc body as executed**
+**Bug fixes**
+- `actions wait` honors `--timeout` and exits 3 while the run is still going; `issue-proof` reads a paragraph "Done when" and reports open task items
+- `launch ssh` takes `--root`, and a merged option and value are named in the error
+- The watch hook no longer reads commands inside a heredoc body as executed
 
-**README lists release PR times measured in two more repositories**
+**Documentation**
+- README lists release PR times measured in two more repositories
 
 ---
 

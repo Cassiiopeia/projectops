@@ -17,15 +17,15 @@
       ],
       "date": "2026-12-24",
       "pr_number": 2053,
-      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Bug fixes**\n- A release without notes falls back to the release PR notes, then commit titles since the last tag, with a warning; a test build of the default branch lists the commits not yet released\n- The Docker + SSH deploy choice is offered only for project types that ship a server deploy workflow\n- Store guard success lines of a public repository run show the status only, without names or hosts",
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A release without notes falls back to the release PR notes, then commit titles since the last tag, with a warning; a test build of the default branch lists the commits not yet released\n  * The Docker + SSH deploy choice is offered only for project types that ship a server deploy workflow\n  * Store guard success lines of a public repository run show the status only, without names or hosts",
       "parsed_changes": {
-        "the_docker___ssh_deploy_choice_is_offered_only_for_project_types_that_ship_a_server_deploy_workflow": {
-          "title": "The Docker + SSH deploy choice is offered only for project types that ship a server deploy workflow",
-          "items": []
-        },
-        "store_guard_success_lines_of_a_public_repository_run_show_the_status_only__without_names_or_hosts": {
-          "title": "Store guard success lines of a public repository run show the status only, without names or hosts",
-          "items": []
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A release without notes falls back to the release PR notes, then commit titles since the last tag, with a warning; a test build of the default branch lists the commits not yet released",
+            "The Docker + SSH deploy choice is offered only for project types that ship a server deploy workflow",
+            "Store guard success lines of a public repository run show the status only, without names or hosts"
+          ]
         }
       },
       "parse_method": "markdown"
@@ -38,19 +38,28 @@
       ],
       "date": "2026-12-24",
       "pr_number": 2047,
-      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**New features**\n- `android.wait_for_review` in store-deploy.json: the Play workflows upload nothing while no production release is published, one is in review or the state cannot be read; off by default\n- A read-only Play review state workflow, and `changelog-deploy store-review waiting` to see which repos have the setting on\n\n**Bug fixes**\n- `actions wait` honors `--timeout` and exits 3 while the run is still going; `issue-proof` reads a paragraph \"Done when\" and reports open task items\n- `launch ssh` takes `--root`, and a merged option and value are named in the error\n- The watch hook no longer reads commands inside a heredoc body as executed\n\n**Documentation**\n- README lists release PR times measured in two more repositories",
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * `android.wait_for_review` in store-deploy.json: the Play workflows upload nothing while no production release is published, one is in review or the state cannot be read; off by default\n  * A read-only Play review state workflow, and `changelog-deploy store-review waiting` to see which repos have the setting on\n\n* **Bug fixes**\n  * `actions wait` honors `--timeout` and exits 3 while the run is still going; `issue-proof` reads a paragraph \"Done when\" and reports open task items\n  * `launch ssh` takes `--root`, and a merged option and value are named in the error\n  * The watch hook no longer reads commands inside a heredoc body as executed\n\n* **Documentation**\n  * README lists release PR times measured in two more repositories",
       "parsed_changes": {
-        "launch_ssh__takes____root___and_a_merged_option_and_value_are_named_in_the_error": {
-          "title": "`launch ssh` takes `--root`, and a merged option and value are named in the error",
-          "items": []
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "`android.wait_for_review` in store-deploy.json: the Play workflows upload nothing while no production release is published, one is in review or the state cannot be read; off by default",
+            "A read-only Play review state workflow, and `changelog-deploy store-review waiting` to see which repos have the setting on"
+          ]
         },
-        "the_watch_hook_no_longer_reads_commands_inside_a_heredoc_body_as_executed": {
-          "title": "The watch hook no longer reads commands inside a heredoc body as executed",
-          "items": []
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "`actions wait` honors `--timeout` and exits 3 while the run is still going; `issue-proof` reads a paragraph \"Done when\" and reports open task items",
+            "`launch ssh` takes `--root`, and a merged option and value are named in the error",
+            "The watch hook no longer reads commands inside a heredoc body as executed"
+          ]
         },
-        "readme_lists_release_pr_times_measured_in_two_more_repositories": {
-          "title": "README lists release PR times measured in two more repositories",
-          "items": []
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "README lists release PR times measured in two more repositories"
+          ]
         }
       },
       "parse_method": "markdown"
