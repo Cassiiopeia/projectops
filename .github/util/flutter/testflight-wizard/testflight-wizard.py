@@ -464,6 +464,11 @@ def create_export_options_plist():
     print_info(f"  • Profile Name: {PROFILE_NAME}")
 
 
+def _newline_of(content):
+    """The file's own line ending, so that added lines do not mix LF into a CRLF file"""
+    return "\r\n" if "\r\n" in content else "\n"
+
+
 # Update .gitignore (optional)
 def update_gitignore():
     print_step("Checking .gitignore...")
@@ -472,9 +477,11 @@ def update_gitignore():
 
     # Gemfile.lock is usually not committed
     if path_exists(gitignore_path):
-        if not re.search("Gemfile.lock", read_text(gitignore_path)):
+        content = read_text(gitignore_path)
+        if not re.search("Gemfile.lock", content):
             # Through the gate — in dry-run nothing is actually added
-            append_text(gitignore_path, "\n# Fastlane\nGemfile.lock\n")
+            newline = _newline_of(content)
+            append_text(gitignore_path, newline.join(["", "# Fastlane", "Gemfile.lock", ""]))
             print_info("Added Gemfile.lock to .gitignore")
 
     print_success(".gitignore checked")
@@ -525,7 +532,8 @@ def update_info_plist_encryption():
     else:
         # The last </dict> closes the root dictionary
         head, closing_tag, tail = content.rpartition("</dict>")
-        updated = (f"{head}\t<key>ITSAppUsesNonExemptEncryption</key>\n\t<{encryption_value}/>\n"
+        newline = _newline_of(content)
+        updated = (f"{head}\t<key>ITSAppUsesNonExemptEncryption</key>{newline}\t<{encryption_value}/>{newline}"
                    f"{closing_tag}{tail}")
         done_message = f"ITSAppUsesNonExemptEncryption added: <{encryption_value}/>"
 
@@ -751,7 +759,7 @@ def _find_runner_configurations(content):
 def _set_build_setting(settings_body, key, value):
     """Set one key inside a buildSettings body > (new body, old value or None if added)"""
     formatted_line_value = f"{_format_pbx_key(key)} = {_quote_pbx_value(value)};"
-    key_pattern = re.compile(r"^([ \t]*)\"?" + re.escape(key) + r"\"? = (.*);[ \t]*$", re.M)
+    key_pattern = re.compile(r"^([ \t]*)\"?" + re.escape(key) + r"\"? = (.*);[ \t]*(?=\r?$)", re.M)
     existing = key_pattern.search(settings_body)
     if existing:
         old_value = _unquote_pbx_value(existing.group(2))
@@ -771,7 +779,7 @@ def _set_build_setting(settings_body, key, value):
             break
     if insert_at is None:
         insert_at = settings_body.rfind("\n") + 1
-    new_line = f"{indent}{formatted_line_value}\n"
+    new_line = f"{indent}{formatted_line_value}{_newline_of(settings_body)}"
     return settings_body[:insert_at] + new_line + settings_body[insert_at:], None
 
 
@@ -798,7 +806,7 @@ def _read_signing_settings(content, configuration_id, keys):
     body = content[settings_span[0] + 1:settings_span[1]] if settings_span else ""
     values = {}
     for key in keys:
-        match = re.search(r"^[ \t]*\"?" + re.escape(key) + r"\"? = (.*);[ \t]*$", body, re.M)
+        match = re.search(r"^[ \t]*\"?" + re.escape(key) + r"\"? = (.*);[ \t]*(?=\r?$)", body, re.M)
         values[key] = _unquote_pbx_value(match.group(1)) if match else None
     return values
 
