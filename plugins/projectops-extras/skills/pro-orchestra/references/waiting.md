@@ -1,9 +1,12 @@
-# The lead always answers: waiting without blocking
+# Waiting without blocking: the lead always answers, a worker stays reachable
 
 Read before the first CI run, build, test suite, deploy, sleep or poll of a run.
 
 **First rule of the lead: never wait in the foreground.** The user must be able to reach you at any moment, so CI, builds,
 test suites, deploys, sleeps and polling never run inside your turn. Start the job, then answer the user or end your turn.
+
+**Workers too.** A message from the lead (a correction, "stop that build") does not reach a worker inside a blocking
+command. Anything over about a minute runs as the job below; end your turn and it wakes you.
 
 ```bash
 {PYTHON} {SCRIPTS}/orchestra_cli.py wait --for "<command>" [--label L] [--task tN] [--timeout-min M] [--kill-after M]

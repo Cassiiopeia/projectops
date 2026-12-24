@@ -81,7 +81,7 @@ If the preferences have a `template`, use it as the release-note lead-in. **Read
 
 ## deploy-status verdict → next action
 
-Leading a pro-orchestra run? Wait as a job instead: `orchestra_cli.py wait --for "<the deploy-status --wait command>"` (pro-orchestra "The lead always answers").
+In a pro-orchestra run, lead or worker? Wherever this file says `--wait`, run it as a job instead and end your turn: `orchestra_cli.py wait --for "<the deploy-status --wait command>"` (pro-orchestra "Waiting without blocking").
 
 | verdict | Meaning | Action |
 |---------|------|------|

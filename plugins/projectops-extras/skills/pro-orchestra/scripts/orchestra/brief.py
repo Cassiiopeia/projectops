@@ -168,7 +168,10 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
         "as you go, and resume from the last saved item if you are restarted.",
         f"10. Messages go only to the lead, through ORCH send{later_run} --from {role_word} --to lead --kind <kind> "
         f"--task {task_word} --text-file <file> (then make the call it returns). Kinds: order (lead to you: answer with one "
-        "report or one question), question (you to lead: one answer comes back), report and answer (nothing comes back).",
+        "report or one question), question (you to lead: one answer comes back), report and answer (nothing comes back). "
+        "An urgent message cannot reach you inside a long command: anything over about a minute (CI, actions wait, "
+        f"deploy-status --wait, a build) runs as ORCH wait{later_run}{later_agent} --for '<command>', then end your turn; it wakes "
+        "you when done (a sub-agent, or no_wake_way: a background command).",
         '11. Never send an acknowledgement ("got it"). A question for the user goes to the lead (--kind question), who records '
         "it with decide add; never edit run files by hand.",
         _worktree_line(run_id, agent_reference, placement),
