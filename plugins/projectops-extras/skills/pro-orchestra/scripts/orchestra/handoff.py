@@ -87,6 +87,10 @@ def _task_line(task: dict) -> str:
         parts.append(f"owner {task.get('owner_role') or 'worker'} ({owner})")
     if task.get("machine") or groups.group_id_of(task):
         parts.append(f"on {groups.machine_name(task)}" + (f", group {groups.group_id_of(task)}" if groups.group_id_of(task) else ""))
+    if task.get("held"):
+        parts.append("held back from auto next")
+    if task.get("locks"):
+        parts.append("needs " + ", ".join(one_line(name) for name in task["locks"]))
     parts.append("scope " + ", ".join(one_line(entry) for entry in task.get("scope") or []))
     resume = {key: value for key, value in (task.get("resume") or {}).items() if value}
     if resume:

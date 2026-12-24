@@ -18,7 +18,10 @@ also set to `interrupted`; `reap` then lists it under `limit_stopped` and, once 
 `dispatch <id> --profile <alias>`. Run `reap` at `lead take`, after a wake-up and after `usage-guard wait` returns.
 
 A stop at your own cap counts too (a usage-guard rule such as 90% of the five-hour window). Waking needs usage-guard to say go
-for that account, so a cap is never crossed. With `workers.auto_next=on` an idle worker also gets the next ready task.
+for that account, so a cap is never crossed. `watch --auto-next on` (one run at a time) also gives an idle worker the next ready task: never a held one
+(`add --hold`, `hold tN`, `hold tN --release`), never while a lock it needs (`add --lock device:<serial>`) is held or waited
+for, and with `--auto-next-below 70` only while every window of the account is under 70%. A device or release task needs its
+`--lock` or `--hold`: the title alone does not tell.
 The watcher runs on macOS, Linux and Windows.
 
 Proof, one of: (C) usage-guard says stop for the account and the session stands still as in (B); (A) the transcript ends at the usage-limit error and the window is full; (B) the window is full, the

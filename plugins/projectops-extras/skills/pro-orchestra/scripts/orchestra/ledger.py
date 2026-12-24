@@ -121,6 +121,19 @@ def set_priority(run: Path, task_id: str, level: str) -> Union[Task, Refusal]:
     return _change_one_task(run, task_id, change)
 
 
+def set_dispatch_marks(run: Path, task_id: str, is_held: Optional[bool] = None,
+                       locks: Optional[Sequence[str]] = None) -> Union[Task, Refusal]:
+    """What auto_next looks at: held (the lead keeps it back) and the locks the work needs; None leaves a mark as it is"""
+    def change(task: Task, tasks: list) -> Optional[Refusal]:
+        if is_held is not None:
+            task["held"] = is_held
+        if locks:
+            task["locks"] = list(dict.fromkeys(locks))
+        return None
+
+    return _change_one_task(run, task_id, change)
+
+
 def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[str], profile: Optional[str],
           model: Optional[str], lease_minutes: float, allow_overlap: bool = False,
           retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY, session_id: Optional[str] = None) -> Union[Task, Refusal]:
