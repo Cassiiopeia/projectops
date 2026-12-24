@@ -28,6 +28,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import traceback
 import urllib.request
@@ -531,6 +532,10 @@ def cmd_release_pr_body(output_path: str) -> int:
     return 0
 
 
+# Commit titles shown to testers when nothing better exists
+MAX_FALLBACK_COMMITS = 10
+
+
 def read_release_summary(summary_file: str | None) -> str:
     """Release notes of a release PR body; empty when the body has no marker"""
     if not summary_file or not os.path.isfile(summary_file):
@@ -542,6 +547,29 @@ def read_release_summary(summary_file: str | None) -> str:
         return ""
     section = body[start + len(CODERABBIT_MARKER):].split(_SUMMARY_END, 1)[0]
     return section.strip()
+
+
+def _commit_titles_since_last_tag() -> list[str]:
+    """Tester lines of the commits since the previous release tag; empty without a tag or history"""
+    try:
+        from test_build_notes import collect_branch_changes
+        tag = subprocess.run(["git", "describe", "--tags", "--abbrev=0", "HEAD^"], capture_output=True,
+                             encoding="utf-8", errors="replace")
+        return collect_branch_changes(".", "HEAD", tag.stdout.strip())[:MAX_FALLBACK_COMMITS] if tag.returncode == 0 else []
+    except Exception as e:
+        print(f"[warn] Could not list the commits since the last tag: {e}", file=sys.stderr)
+        return []
+
+
+def _fallback_test_notes(version: str, summary_file: str | None) -> tuple[str, str]:
+    """(notes, what they were made from) for a version with no CHANGELOG entry"""
+    summary = read_release_summary(summary_file)
+    if summary:
+        return summary, "the release PR notes"
+    titles = _commit_titles_since_last_tag()
+    if titles:
+        return "\n".join(f"- {title}" for title in titles), "the commit titles since the last tag"
+    return f"버전 {version} 업데이트\n앱 안정성 및 사용자 경험이 개선되었습니다.", "a fixed sentence"
 
 
 def _is_store_text_optional() -> bool:
@@ -605,9 +633,10 @@ def cmd_export_release_notes(version: str, output_path: str | None, is_for_store
     if not notes_text and is_for_store:
         notes_text = read_release_summary(summary_file)
 
-    # 4) Final fallback (never for a store: a default sentence is not "What's New")
+    # 4) Test builds (never a store): release PR notes > commit titles since the last tag > fixed sentence
     if not notes_text and not is_for_store:
-        notes_text = f"버전 {version} 업데이트\n앱 안정성 및 사용자 경험이 개선되었습니다."
+        notes_text, source = _fallback_test_notes(version, summary_file)
+        print(f"::warning::v{version} has no CHANGELOG entry: the release notes are {source}", file=sys.stderr)
 
     if is_for_store:
         notes_text = _plain_for_store(notes_text, platform)
