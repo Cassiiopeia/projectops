@@ -95,7 +95,9 @@ def event_of(run: Path, task: dict) -> tuple[str, str] | None:
 
 
 def _is_still_at_work(run: Path, task: dict, overdue_seconds: float) -> bool:
-    """A missed heartbeat alone is not a stall: the session still writes, or waits on its background command"""
+    """A missed heartbeat alone is not a stall: the session still writes, has a turn running, or waits on its
+    background command. A turn with no update for BACKGROUND_WAIT_LIMIT_MINUTES counts as stuck
+    """
     agent = roster.agent_by_id(run, task["agent_id"]) if task.get("agent_id") else None
     if agent is None:
         return False
@@ -103,8 +105,16 @@ def _is_still_at_work(run: Path, task: dict, overdue_seconds: float) -> bool:
     if transcript and time.time() - transcript.stat().st_mtime < STALL_GRACE_MINUTES * 60:
         return True
     runtime = runtimes.get(agent.runtime) if agent.runtime else None
-    waiting = runtime.background_refs() if runtime and agent.runtime_ref else None
-    return bool(waiting) and agent.runtime_ref in waiting and overdue_seconds < BACKGROUND_WAIT_LIMIT_MINUTES * 60
+    if runtime is None:
+        return False
+    # A session bound by claim --session has no runtime_ref: its agent id is the ref
+    ref = app_state.ref_of(agent)
+    running_since = getattr(runtime, "running_since", None)
+    running = running_since() if running_since else None
+    if running and ref in running and time.time() - running[ref] < BACKGROUND_WAIT_LIMIT_MINUTES * 60:
+        return True
+    waiting = runtime.background_refs()
+    return bool(waiting) and ref in waiting and overdue_seconds < BACKGROUND_WAIT_LIMIT_MINUTES * 60
 
 
 def _has_worker_ended(run: Path, task: dict) -> bool:

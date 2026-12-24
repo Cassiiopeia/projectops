@@ -476,7 +476,9 @@ def _parts_of(roster: dict, roster_path: Path) -> tuple:
         raise store.StoreError(f"{roster_path} does not hold objects under 'roles' and 'agents'")
     for short in [key for key in agents if agent_ids.expand(key) != key]:
         full = agent_ids.expand(short)
-        agents[full] = {**agents.pop(short), **agents.get(full, {})}
+        # What the full entry knows wins; its blanks are filled from the short one
+        current = {key: value for key, value in agents.get(full, {}).items() if value is not None}
+        agents[full] = {**agents.pop(short), **current}
     for entry in [*roles.values(), *agents.values()]:
         for key in ("agent_id", "runtime_ref", "parent"):
             if entry.get(key):
