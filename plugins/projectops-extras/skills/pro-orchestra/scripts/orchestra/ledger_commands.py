@@ -287,17 +287,15 @@ def cmd_close_task(args) -> dict:
         _end_idle_agent_lease(context, outcome)
         answer = _task_answer(context, outcome, "ledger.task_closed", "orchestra_cli.py status")
         if not isinstance(outcome, Refusal):
-            _handle_settled_reports(context, answer)
+            _handle_settled_reports(context, args.task_id, answer)
         return answer
 
     return in_run(args, execute)
 
 
-def _handle_settled_reports(context: RunContext, answer: dict) -> None:
-    """Every accepted or cancelled task, not only this one, so reports left over from before go too"""
-    settled = {task["id"] for task in ledger.list_tasks(context.run)
-               if task["status"] in (ledger.STATUS_VERIFIED, statuses.STATUS_CANCELLED)}
-    handled = inbox.handle_reports(context.run, settled)
+def _handle_settled_reports(context: RunContext, task_id: str, answer: dict) -> None:
+    """The task is accepted or cancelled now: its reports so far are done with; one that arrives later stays unread"""
+    handled = inbox.handle_reports(context.run, {task_id})
     if handled:
         answer["inbox_handled"] = len(handled)
 
@@ -322,7 +320,7 @@ def cmd_verify(args) -> dict:
         _end_idle_agent_lease(context, outcome)
         answer = _task_answer(context, outcome, "ledger.verified", "orchestra_cli.py status")
         if not isinstance(outcome, Refusal):
-            _handle_settled_reports(context, answer)
+            _handle_settled_reports(context, args.task_id, answer)
             started = flows.start_ready(context.run, group_commands.repo_folder(context),
                                         caller_identity.known_agent_id(context.run))
             if started:
