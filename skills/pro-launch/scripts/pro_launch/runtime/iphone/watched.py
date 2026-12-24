@@ -60,8 +60,8 @@ def read_screen_text(image: Path) -> list[str]:
 def alert_buttons_on_screen(udid: str) -> tuple[list[str], Path | None]:
     """(alert button texts seen, screenshot path). The screenshot stays on this computer"""
     image = Path(tempfile.mkdtemp(prefix="projectops-iphone-")) / "screen.png"
-    ok, _, _ = devicectl.call(("device", "capture", "screenshot"), "--destination", str(image), udid=udid)
-    if not ok or not image.is_file():
+    ok, _ = devicectl.screenshot(udid, image)
+    if not ok:
         return [], None
     return [line for line in read_screen_text(image) if line.lower() in ALERT_BUTTONS], image
 

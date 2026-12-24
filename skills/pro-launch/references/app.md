@@ -366,6 +366,7 @@ adb -s "$DEV" shell screenrecord --time-limit {seconds} --bit-rate 12000000 /sdc
 adb -s "$DEV" pull /sdcard/rec.mp4 "$RUN_DIR/{name}.mp4" && adb -s "$DEV" shell rm /sdcard/rec.mp4
 ```
 
+On an iPhone where `devicectl` cannot capture (seen on iOS 18), `app shot` uses `pymobiledevice3` if it is installed.
 If `app shot` stops with `capture_failed`, the screen is locked or a secure screen (`FLAG_SECURE`).
 A secure screen captures as black or is blocked — the app blocks it on purpose, so it is not a defect.
 
