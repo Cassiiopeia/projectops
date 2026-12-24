@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.199.1  
-**Last updated:** 2026-12-24T10:53:23Z  
+**Current version:** 4.199.2  
+**Last updated:** 2026-12-24T11:12:58Z  
+
+---
+
+## [4.199.2] - 2026-12-24
+
+**PR:** #2106  
+
+**Bug fixes**
+- The orchestra watcher no longer crashes on its first message; a message counts as said only after it is in the inbox
+- Windows: `launch clean` offers the browser cache, `gc` removes read-only files, and the Codex fallback install works with a space in the profile path
+- `web close` also stops the relay helper and its Playwright driver
+
+**Documentation**
+- Core hooks need `/hooks` approval in Codex too
 
 ---
 
