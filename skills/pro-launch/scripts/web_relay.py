@@ -113,8 +113,21 @@ def _start_helper() -> None:
         pass
 
 
+def _stop_helper(info: dict) -> None:
+    """Ask the helper to exit (its driver exits with it); a busy helper takes the request after its current call."""
+    _ask(info, {"op": "stop"}, CONNECT_TIMEOUT_SECONDS)
+    with contextlib.suppress(OSError):
+        info_file().unlink()
+
+
 def try_forward(argv: list[str]) -> int | None:
     """Run the call in the helper and print its answer. None means: run it the normal way."""
+    # Closing the browser also ends the helper, so no driver process is left behind until the idle exit
+    if argv[:2] == ["web", "close"] and not any(option in argv for option in NORMAL_PATH_OPTIONS):
+        info = _read_info()
+        if info:
+            _stop_helper(info)
+        return None
     if not eligible(argv):
         return None
     info = _read_info()
@@ -122,9 +135,7 @@ def try_forward(argv: list[str]) -> int | None:
         _start_helper()
         return None
     if info.get("stamp") != code_stamp():
-        _ask(info, {"op": "stop"}, CONNECT_TIMEOUT_SECONDS)
-        with contextlib.suppress(OSError):
-            info_file().unlink()
+        _stop_helper(info)
         _start_helper()
         return None
     reply = _ask(info, {"op": "run", "argv": argv, "cwd": os.getcwd(), "env": dict(os.environ)}, REPLY_TIMEOUT_SECONDS)
