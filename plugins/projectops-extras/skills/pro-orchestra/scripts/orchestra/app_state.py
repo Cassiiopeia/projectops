@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from . import computer_locks, ledger, leases, reaper, roster, runtimes, statuses, stops, store
+from . import computer_locks, ledger, reaper, roster, runtimes, statuses, stops, store
 
 
 def ref_of(agent: roster.AgentRef) -> str:
@@ -126,7 +126,7 @@ def waiting_for(run: Path, agent_id: str) -> Optional[str]:
     queued = computer_locks.waiting_of(run.name, agent_id)
     if queued:
         name, since = queued[0]
-        return f"waiting for lock {name}{_minutes_since(since)}"
+        return f"waiting for lock {name} for {int((time.time() - since) // 60)} min"
     from . import wait_commands  # it imports worker_watch, which imports this module
 
     for path in sorted(wait_commands.jobs_folder(str(run)).glob(f"*{wait_commands.JOB_SUFFIX}")):
@@ -140,8 +140,3 @@ def waiting_for(run: Path, agent_id: str) -> Optional[str]:
 def _is_wait_alive(wait_commands, record: dict) -> bool:
     # Windows gives no process start time here, so a running record is taken at its word
     return os.name == "nt" or wait_commands._is_process_alive(record)
-
-
-def _minutes_since(text: str) -> str:
-    moment = leases.parse_timestamp(text)
-    return f" for {int((time.time() - moment.timestamp()) // 60)} min" if moment else ""
