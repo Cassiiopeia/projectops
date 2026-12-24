@@ -515,13 +515,14 @@ def locks_path():
 def read_locks() -> dict:
     """Locks and waiters of closed or removed runs are dropped as they are read, and seats whose task is over"""
     data = store.read_json(locks_path(), {"last_grant": 0, "locks": {}})
+    # Before the seats are judged: their holder is compared with the ledger, which reads full ids
+    _with_full_ids(data)
     live = {}
     for name, record in data["locks"].items():
         if _is_run_open(record["project"], record["run_id"]) and (not record.get("task_id") or model_seats.refresh(record)):
             record["waiting"] = [entry for entry in record["waiting"] if _is_run_open(entry["project"], entry["run_id"])]
             live[name] = record
     data["locks"] = live
-    _with_full_ids(data)
     return data
 
 
