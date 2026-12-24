@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.190.0  
-**Last updated:** 2026-12-24T05:06:37Z  
+**Current version:** 4.191.0  
+**Last updated:** 2026-12-24T05:27:42Z  
+
+---
+
+## [4.191.0] - 2026-12-24
+
+**PR:** #2016  
+
+**New features**
+- The store guard can call server addresses written in code (`address_sources`) and check that the built app holds them.
+
+**Improvements**
+- A run that checked no address now warns, unless the repository says it has no server.
+- Repositories without a development branch check issue commits against their default branch.
 
 ---
 
