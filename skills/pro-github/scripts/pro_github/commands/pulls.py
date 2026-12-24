@@ -5,6 +5,7 @@ from pathlib import Path
 
 from common.emit import emit
 from common.gh_client import GitHubAPIError
+from common.listing import DEFAULT_LIST_LIMIT, limit_to_fetch, listing_payload
 from pro_github.registry import Command
 from pro_github.responses import add_body_file_arguments, api_error, merge_body_file_argument, missing_pat
 
@@ -114,12 +115,8 @@ def cmd_list_prs(args, api) -> int:
     if not pat:
         return missing_pat()
     try:
-        result = api.list_pulls(args.owner, args.repo, pat, args.state)
-        return emit({
-            "count": len(result),
-            "prs": result,
-            "summary": f"{args.owner}/{args.repo}: {len(result)} PR(s) ({args.state})",
-        })
+        prs = api.list_pulls(args.owner, args.repo, pat, args.state, limit=limit_to_fetch(args.limit))
+        return emit(listing_payload("prs", prs, args.limit, f"{args.owner}/{args.repo} {args.state} PRs"))
     except GitHubAPIError as e:
         return api_error(e)
 
@@ -274,6 +271,7 @@ def _configure_list_prs(parser) -> None:
     parser.add_argument("owner")
     parser.add_argument("repo")
     parser.add_argument("--state", choices=["open", "closed", "all"], default="open")
+    parser.add_argument("--limit", type=int, default=DEFAULT_LIST_LIMIT, help="max count (0 for all)")
 
 
 def _configure_update_pr(parser) -> None:

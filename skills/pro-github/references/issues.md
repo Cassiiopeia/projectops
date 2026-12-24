@@ -42,7 +42,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py list-issues {owner} {rep
 # --state open|closed|all (default open)
 ```
 
-Output JSON: `{"count":N,"issues":[{number,title,url,state,labels}]}`. PRs are excluded. To narrow by label use `--labels "a,b"` (issues that have all of them); to see everything use `--limit 0` (default 50). To narrow by assignee, the agent filters the result itself.
+Output JSON: `{"count":N,"is_cut":bool,"issues":[{number,title,url,state,labels}]}`. `is_cut: true` means more exist than the limit: rerun with `--limit 0` before treating the list as complete. PRs are excluded. To narrow by label use `--labels "a,b"` (issues that have all of them); to see everything use `--limit 0` (default 50). To narrow by assignee, the agent filters the result itself.
 
 Keyword search (also used for duplicate checks):
 
