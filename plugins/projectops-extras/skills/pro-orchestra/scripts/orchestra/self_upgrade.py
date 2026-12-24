@@ -16,7 +16,6 @@ from typing import Optional
 
 from . import detached
 
-# orchestra_cli.py from the plugin folder
 CLI_IN_PLUGIN = Path("skills", "pro-orchestra", "scripts", "orchestra_cli.py")
 # Folders above a file that are searched for the plugin manifest
 MANIFEST_SEARCH_DEPTH = 6

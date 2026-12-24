@@ -389,7 +389,7 @@ def main(argv: list) -> int:
             return emit({"ok": False, "code": refused.code, "details": refused.details,
                          "summary": f"{refused.details['given']} is not exactly one session: "
                          + (", ".join(refused.details["candidates"]) or "none listed"),
-                         "next": "pass the full id (paseo ls --json)"})
+                         "next": "pass the full session id"})
         return emit(args.handler(args), getattr(args, "brief", False))
     except store.LockTimeoutError as error:
         return emit({"ok": False, "code": "lock_timeout", "summary": str(error)[:300],
