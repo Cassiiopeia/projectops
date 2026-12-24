@@ -46,6 +46,7 @@ export default {
   "done.todo.branchFailed": "Branch {branch} could not be created ({reason}). Run it yourself:",
   "done.todo.branchFlagHint": "Non-interactive runs can do this: add --create-development-branch",
   "done.guide": "Setup guide:",
+  "done.guideRootCopy": "ℹ️ An older guide is still at the root ({old}). The current one is {path}; delete the old file if you do not need it.",
   "done.log.title": "Run log",
   "done.part.version": "version.yml {version} ({types})",
   "done.part.workflows": "{count} workflows",

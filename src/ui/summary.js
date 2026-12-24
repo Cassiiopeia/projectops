@@ -293,7 +293,7 @@ function printOptionalSteps({ err, ctx, types, counters }) {
 
 function printGuideAndRunRecord({ err, ctx, CYAN, NC }) {
   err("");
-  err(`${CYAN}📖 ${t("done.guide")}${NC} PROJECTOPS-SETUP-GUIDE.md`);
+  err(`${CYAN}📖 ${t("done.guide")}${NC} .github/PROJECTOPS-SETUP-GUIDE.md`);
   const logDir = ctx?.logDir || (ctx?.logFile ? dirname(ctx.logFile) : "");
   if (logDir) err(`📁 ${t("done.log.title")}: ${logDir}/`);
   err(SEPARATOR);

@@ -5,6 +5,7 @@ import { PATHS } from "../paths.js";
 import { exists, copyFileSync, copyDirSync, writeText } from "../fsutil.js";
 import { ensureIgnoreLines } from "./gitignore.js";
 import { collectReferencedScripts } from "./script-references.js";
+import { t } from "../../i18n/index.js";
 
 // iOS Fastfile template: source (Flutter wizard) > generated copy under .github/scripts (read by expo_app.py)
 const FASTFILE_TEMPLATE_SOURCE = ".github/util/flutter/testflight-wizard/templates/Fastfile.ios.template";
@@ -161,17 +162,35 @@ export function copyDiscussionTemplates(tempDir, targetRoot = ".") {
   return true;
 }
 
-// Overwrite PROJECTOPS-SETUP-GUIDE.md at the root, keeping only the type-tagged lines of the repo's types. Skip if missing.
+// Writes .github/PROJECTOPS-SETUP-GUIDE.md (not the root: that is the project's public front page), keeping only
+// the type-tagged lines of the repo's types. Skip if the source is missing.
 export const SETUP_GUIDE_NAME = "PROJECTOPS-SETUP-GUIDE.md";
-// The guide follows the repo language: English at the root, translations beside the language overlays
+export const SETUP_GUIDE_PATH = `.github/${SETUP_GUIDE_NAME}`;
+// The guide follows the repo language: English at the template root, translations beside the language overlays
 const TRANSLATED_GUIDES = { ko: join(".github", "i18n", "PROJECTOPS-SETUP-GUIDE.ko.md") };
 
 export function copySetupGuide(tempDir, targetRoot = ".", typeIds = [], language = "en") {
   const translated = TRANSLATED_GUIDES[language] ? join(tempDir, TRANSLATED_GUIDES[language]) : "";
   const src = translated && exists(translated) ? translated : join(tempDir, SETUP_GUIDE_NAME);
   if (!exists(src)) return false;
-  writeText(join(targetRoot, SETUP_GUIDE_NAME), filterSetupGuideByTypes(readFileSync(src, "utf8"), typeIds));
+  const filtered = filterSetupGuideByTypes(readFileSync(src, "utf8"), typeIds);
+  writeText(join(targetRoot, SETUP_GUIDE_PATH), relinkSetupGuide(filtered, targetRoot));
+  // An older install left a copy at the root: the user's file, so only say it is there
+  if (exists(join(targetRoot, SETUP_GUIDE_NAME))) console.error(t("done.guideRootCopy", { old: SETUP_GUIDE_NAME, path: SETUP_GUIDE_PATH }));
   return true;
+}
+
+// Relative link and its " · " separator: [text](target)
+const GUIDE_LINK = /\[[^\]]*\]\((?![a-z]+:|#)([^)\s]+)\)( · )?/gi;
+
+// Root-relative links > links relative to .github/; a link whose target was not installed is removed
+export function relinkSetupGuide(text, targetRoot = ".") {
+  return text.replace(GUIDE_LINK, (match, target) => {
+    const [path] = target.split("#");
+    if (!exists(join(targetRoot, path))) return "";
+    const relative = path.startsWith(".github/") ? target.slice(".github/".length) : `../${target}`;
+    return match.replace(`](${target})`, `](${relative})`);
+  });
 }
 
 // Section markers: <!-- projectops:<name> --> ... <!-- /projectops:<name> -->, removed whole when no tagged line is kept

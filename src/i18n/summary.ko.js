@@ -46,6 +46,7 @@ export default {
   "done.todo.branchFailed": "{branch} 브랜치를 만들지 못함 ({reason}). 직접 실행:",
   "done.todo.branchFlagHint": "비대화형 실행은 --create-development-branch 로 자동 생성",
   "done.guide": "설치 안내:",
+  "done.guideRootCopy": "ℹ️ 예전 안내 파일이 루트에 남아 있습니다({old}). 새 안내는 {path} 입니다. 필요 없으면 예전 파일을 지우세요.",
   "done.log.title": "실행 로그",
   "done.part.version": "version.yml {version} ({types})",
   "done.part.workflows": "워크플로 {count}개",

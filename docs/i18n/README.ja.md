@@ -176,7 +176,7 @@ npx projectops --mode skills
 リポジトリから（先に `git status` を確認。`.github/scripts` と `.github/config` に自分のファイルがあれば残してください）:
 
 ```bash
-git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
+git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml .github/PROJECTOPS-SETUP-GUIDE.md
 git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
 rm -rf .github/.projectops   # git が追跡しない実行ログ
 ```

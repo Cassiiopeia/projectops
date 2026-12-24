@@ -176,7 +176,7 @@ npx projectops --mode skills
 저장소에서 (먼저 `git status` 확인. `.github/scripts`, `.github/config` 에 직접 만든 파일이 있으면 남기고 지우세요):
 
 ```bash
-git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml PROJECTOPS-SETUP-GUIDE.md
+git rm -r .github/workflows/PROJECT-*.yaml .github/scripts .github/config version.yml .github/PROJECTOPS-SETUP-GUIDE.md
 git rm -r --ignore-unmatch .github/.projectops .coderabbit.yaml
 rm -rf .github/.projectops   # git이 추적하지 않는 실행 로그
 ```

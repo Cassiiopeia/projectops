@@ -145,7 +145,7 @@ npx projectops --paths "flutter=app,react=client"
 | **workflow / safe** | 18 | 1세대 리네임(`PROJECT-VERSION-CONTROL` 등), 구명칭 릴리스 워크플로우(`PROJECT-AUTO-CHANGELOG-CONTROL`·`PROJECT-COMMON-AUTO-CHANGELOG-CONTROL` → `PROJECT-COMMON-RELEASE-CHANGELOG`), 리브랜딩 리네임(`PROJECT-FLUTTER-SUH-LAB-APP-BUILD-TRIGGER` → `PROJECT-FLUTTER-PROJECTOPS-APP-BUILD-TRIGGER`), next 타입 폐지(`PROJECT-NEXT-CI`/`-CICD` → `PROJECT-REACT-*`), 구 확장자(.yml) CI 등 |
 | **workflow / confirm** | 23 | SYNOLOGY 세대 배포 7종, 1세대 Spring/Python/Android/iOS 배포, AUTO-FILE-UPLOAD 계열, 구 Nexus publish 계열 등 — 전부 "현역 배포일 수 있음"이라 안내만 |
 | **util-file / safe** | 12 | `.github/util/` 모듈 안의 폐기 파일 (Flutter 마법사 스크립트 Python 단일화 등). util 복사는 overlay라 구 파일을 지우지 않으므로 registry가 유일한 정리 경로 |
-| **root-file / safe** | 2 | `SUH-DEVOPS-TEMPLATE-SETUP-GUIDE.md`·`SETUP-GUIDE.md` → `PROJECTOPS-SETUP-GUIDE.md` (구 설치 가이드 잔재) |
+| **root-file / safe** | 2 | `SUH-DEVOPS-TEMPLATE-SETUP-GUIDE.md`·`SETUP-GUIDE.md` → `.github/PROJECTOPS-SETUP-GUIDE.md` (구 설치 가이드 잔재) |
 | **legacy-dir / ask** | 1 | `docs/suh-template/` → `docs/projectops/` (스킬 산출물 폴더 구명칭 — 사용자 문서 보존 이동) |
 
 ### 고아 워크플로우 정리 (#487) — 레거시 마이그레이션과 다릅니다

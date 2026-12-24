@@ -156,7 +156,7 @@ The single source for the full list is `src/core/migrations/registry.js` (56 ent
 | **workflow / safe** | 18 | First-generation renames (`PROJECT-VERSION-CONTROL`, etc.), old release workflow names (`PROJECT-AUTO-CHANGELOG-CONTROL`, `PROJECT-COMMON-AUTO-CHANGELOG-CONTROL` → `PROJECT-COMMON-RELEASE-CHANGELOG`), rebranding renames (`PROJECT-FLUTTER-SUH-LAB-APP-BUILD-TRIGGER` → `PROJECT-FLUTTER-PROJECTOPS-APP-BUILD-TRIGGER`), removal of the next type (`PROJECT-NEXT-CI`/`-CICD` → `PROJECT-REACT-*`), CI with the old extension (.yml), and more |
 | **workflow / confirm** | 23 | Seven SYNOLOGY-generation deployments, first-generation Spring/Python/Android/iOS deployments, the AUTO-FILE-UPLOAD family, the old Nexus publish family, and more. All of them "may be a live deployment", so they are only reported |
 | **util-file / safe** | 12 | Retired files inside `.github/util/` modules (for example, the Flutter wizard scripts consolidated into Python). Copying util is an overlay that does not delete old files, so the registry is the only cleanup path |
-| **root-file / safe** | 2 | `SUH-DEVOPS-TEMPLATE-SETUP-GUIDE.md`, `SETUP-GUIDE.md` → `PROJECTOPS-SETUP-GUIDE.md` (leftovers of the old setup guide) |
+| **root-file / safe** | 2 | `SUH-DEVOPS-TEMPLATE-SETUP-GUIDE.md`, `SETUP-GUIDE.md` → `.github/PROJECTOPS-SETUP-GUIDE.md` (leftovers of the old setup guide) |
 | **legacy-dir / ask** | 1 | `docs/suh-template/` → `docs/projectops/` (old name of the skill output folder; moved so user documents are kept) |
 
 ### Orphan workflow cleanup (#487) is not legacy migration
