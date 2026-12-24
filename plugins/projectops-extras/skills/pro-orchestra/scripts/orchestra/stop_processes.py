@@ -29,15 +29,25 @@ def running_jobs(run: Path, task_ids: set, agent_ids: set, is_whole_run: bool) -
     return found
 
 
-def stop_job(path: Path, record: dict) -> bool:
-    """Marked stopped first (nobody is woken for it) > its process group, only if the pid is still the same process"""
+def stop_job(path: Path, record: dict) -> str:
+    """Marked stopped first (nobody is woken for it) > its process tree, only if the pid is still the same process
+    > "" when nothing of it is left, else what could not be ended
+    """
     record["status"] = "stopped"
     store.write_json(path, record, 0o600)
-    pid = record.get("pid")
-    if os.name == "nt" or not pid or detached.process_start(pid) != record.get("pid_started_at"):
-        return False
-    _signal_group(record.get("pgid") or pid)
-    return True
+    pid, started = record.get("pid"), record.get("pid_started_at")
+    if not pid:
+        return ""  # not started yet: run_job sees the mark and does not leave it running
+    if not started or detached.process_start(pid) != started:
+        return f"job {record['id']}: its shell was already gone, so what it had started could not be checked"
+    return describe_left(record, detached.end_tree(pid, started, None if os.name == "nt" else record.get("pgid")))
+
+
+def describe_left(record: dict, left: list | None) -> str:
+    """What end_tree answered, in words; "" when everything ended"""
+    if left is None:
+        return f"job {record['id']}: the processes could not be listed, so only its shell was ended"
+    return f"job {record['id']}: could not end pid {', '.join(map(str, left))}" if left else ""
 
 
 def pids_of(agent_ids: set) -> list:
@@ -78,12 +88,6 @@ def _is_alive(pid: int) -> bool:
     except (OSError, subprocess.TimeoutExpired):
         return True
     return bool(state) and not state.startswith("Z")
-
-
-def _signal_group(group_id: int) -> None:
-    _send_signal(os.killpg, group_id, signal.SIGTERM)
-    time.sleep(1)
-    _send_signal(os.killpg, group_id, signal.SIGKILL)
 
 
 def _send_signal(send, target: int, number: int) -> None:

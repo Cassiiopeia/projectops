@@ -25,6 +25,7 @@ def cmd_stop(args) -> dict:
         if targets is None:
             return _bad_target(context)
         agent_ids = {target["agent_id"] for target in targets}
+        not_ended: list = []
         if not args.is_check_only:
             stops.raise_flag(context.run, task_ids, agent_ids, args.is_whole_run)
         rows = _rows_of(targets)
@@ -36,18 +37,24 @@ def cmd_stop(args) -> dict:
             for target in reversed(targets):
                 _end_session(target, rows)
             for path, record in stop_processes.running_jobs(context.run, set(task_ids), agent_ids, args.is_whole_run):
-                stop_processes.stop_job(path, record)
+                problem = stop_processes.stop_job(path, record)
+                if problem:
+                    not_ended.append(problem)
         pids = stop_processes.pids_of(agent_ids)
         left = stop_processes.pids_of(agent_ids) if args.is_check_only else stop_processes.terminate(pids)
         report = _report(targets, left)
         running = [row["agent_id"] for row in report if row["state"] == STILL_RUNNING]
         unknown = [row["agent_id"] for row in report if row["state"] == UNKNOWN]
-        return {"ok": not running, "code": "still_running" if running else "stopped_unverified" if unknown else "stopped",
+        answer = {"ok": not running, "code": "still_running" if running else "stopped_unverified" if unknown else "stopped",
                 "run_id": context.run_id, "tasks": task_ids, "stopped": report,
                 "summary": context.texts.text("stop.done", count=len(report) - len(running) - len(unknown),
                                               running=len(running), unknown=len(unknown)),
                 "next": "stop --verify in 30 seconds" if running or unknown else
                         "resume with the same target lowers the flag; send the worker its next order to go on"}
+        if not_ended:
+            answer.update(ok=False, code="still_running", not_ended=not_ended,
+                          summary=f"{answer['summary']} {'; '.join(not_ended)}")
+        return answer
 
     return in_run(args, execute)
 
