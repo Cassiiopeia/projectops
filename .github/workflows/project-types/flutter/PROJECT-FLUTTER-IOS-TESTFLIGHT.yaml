@@ -359,24 +359,35 @@ jobs:
           python3 .github/scripts/ios_release.py precheck-version --mode release \
             --version "$VERSION" --bundle-id "$APP_IDENTIFIER"
 
+      # The final deploy mode (the config file can raise it): a review run needs release notes before the build
+      - name: Resolve store deploy config
+        working-directory: ${{ github.workspace }}
+        env:
+          INPUT_DEPLOY_MODE: ${{ github.event.inputs.deploy_mode }}
+        run: python3 .github/scripts/store_deploy_config.py resolve --platform ios
+
       - name: Create release notes
         id: release_notes
         working-directory: ${{ github.workspace }}   # CHANGELOG.json, changelog_manager.py, final_release_notes.txt (upload pair) are relative to the repo root
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_WHATS_NEW_OVERRIDE: ${{ github.event.inputs.whats_new_override }}
         run: |
           VERSION="${{ steps.current_version.outputs.version }}"
           # Default text shown to stores/testers, so it follows the repo language (#769). English if the catalog cannot be read
           DEFAULT_NOTES=$(python3 .github/scripts/i18n/messages.py get test_testflight.notes.version_update --var "version=$VERSION" 2>/dev/null) \
             || DEFAULT_NOTES="v$VERSION update"
 
+          # Source order: CHANGELOG entry of this version > release PR notes. A review run with neither stops here
+          python3 ./.github/scripts/changelog_manager.py release-pr-body --output "$RUNNER_TEMP/release_pr_body.md"
           if [ -f "CHANGELOG.json" ]; then
             python3 ./.github/scripts/changelog_manager.py generate-md
-            python3 ./.github/scripts/changelog_manager.py export --version $VERSION --output final_release_notes.txt --store --platform ios
+          fi
+          python3 ./.github/scripts/changelog_manager.py export --version $VERSION --output final_release_notes.txt --store --platform ios \
+            --summary-file "$RUNNER_TEMP/release_pr_body.md" --require-user-notes
 
-            # Use the default text when the extraction is empty
-            if [ ! -s final_release_notes.txt ]; then
-              echo "$DEFAULT_NOTES" > final_release_notes.txt
-            fi
-          else
+          # Use the default text when the extraction is empty (store_only and override runs)
+          if [ ! -s final_release_notes.txt ]; then
             echo "$DEFAULT_NOTES" > final_release_notes.txt
           fi
 

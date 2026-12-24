@@ -302,36 +302,40 @@ jobs:
           echo "PROJECT_TYPE=${{ env.PROJECT_TYPE }}" >> $GITHUB_ENV
 
       # Extract release notes from CHANGELOG.json - uses changelog_manager.py
+      # The final deploy mode (the config file can raise it): a review run needs release notes before the build
+      - name: Resolve store deploy config
+        working-directory: ${{ github.workspace }}
+        env:
+          INPUT_DEPLOY_MODE: ${{ github.event.inputs.deploy_mode }}
+        run: python3 .github/scripts/store_deploy_config.py resolve --platform android
+
       - name: Generate release notes
         id: release_notes
         working-directory: ${{ github.workspace }}   # CHANGELOG.json, changelog_manager.py, final_release_notes.txt (upload pair) are relative to the repo root
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_WHATS_NEW_OVERRIDE: ${{ github.event.inputs.whats_new_override }}
         run: |
           VERSION="${{ steps.current_version.outputs.version }}"
 
+          # Source order: CHANGELOG entry of this version > release PR notes. A review run with neither stops here
+          python3 ./.github/scripts/changelog_manager.py release-pr-body --output "$RUNNER_TEMP/release_pr_body.md"
           if [ -f "CHANGELOG.json" ]; then
-            echo "📄 Extracting v$VERSION release notes from CHANGELOG.json..."
-            # Generate CHANGELOG.md
             python3 ./.github/scripts/changelog_manager.py generate-md
+          fi
+          python3 ./.github/scripts/changelog_manager.py export --version $VERSION --output final_release_notes.txt --store --platform play \
+            --summary-file "$RUNNER_TEMP/release_pr_body.md" --require-user-notes
 
-            # Extract release notes with changelog_manager.py export
-            python3 ./.github/scripts/changelog_manager.py export --version $VERSION --output final_release_notes.txt --store --platform play
-
-            if [ -s final_release_notes.txt ]; then
-              echo "✅ Release notes extracted"
-              echo "📋 Extracted release notes:"
-              echo "----------------------------------------"
-              cat final_release_notes.txt
-              echo "----------------------------------------"
-              echo "RELEASE_NOTES_FOUND=true" >> $GITHUB_ENV
-            else
-              echo "❌ Could not extract release notes"
-              echo "RELEASE_NOTES_FOUND=false" >> $GITHUB_ENV
-              # This text goes into the ko-KR store release notes, so it follows the store language, not the repo language (#769)
-              echo "v$VERSION 업데이트" > final_release_notes.txt
-            fi
+          if [ -s final_release_notes.txt ]; then
+            echo "✅ Release notes extracted"
+            echo "----------------------------------------"
+            cat final_release_notes.txt
+            echo "----------------------------------------"
+            echo "RELEASE_NOTES_FOUND=true" >> $GITHUB_ENV
           else
-            echo "⚠️ No CHANGELOG.json file. Using the default release notes."
+            echo "⚠️ No release notes for this version. Using the default text."
             echo "RELEASE_NOTES_FOUND=false" >> $GITHUB_ENV
+            # This text goes into the ko-KR store release notes, so it follows the store language, not the repo language (#769)
             echo "v$VERSION 업데이트" > final_release_notes.txt
           fi
 

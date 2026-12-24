@@ -8,6 +8,7 @@ Subcommands:
   - update-from-summary: parse CodeRabbit Summary Markdown and update CHANGELOG.json
   - generate-md        : regenerate CHANGELOG.md from CHANGELOG.json
   - export             : build release notes for one version and write to stdout or a file
+  - release-pr-body    : save the body of the merged release PR of the running commit
   - classify-bump      : decide the semver bump (major/minor/patch) from a list of commit subjects
 
 Usage:
@@ -29,6 +30,7 @@ import os
 import re
 import sys
 import traceback
+import urllib.request
 
 # Keep emoji output from crashing a cp949 console
 for _stream in (sys.stdout, sys.stderr):
@@ -38,8 +40,11 @@ for _stream in (sys.stdout, sys.stderr):
 # Used in the release step, so it must not crash on old installs without the i18n folder.
 # In that case it keeps the old Korean headers.
 try:
+    from i18n.contracts import CODERABBIT_MARKER
     from i18n.messages import resolve_language, t
 except ImportError:  # pragma: no cover
+    CODERABBIT_MARKER = "Summary by CodeRabbit"
+
     def resolve_language():
         return "ko"
 
@@ -497,8 +502,57 @@ def cmd_generate_md() -> int:
         return 1
 
 
+# ----------------------- Release PR notes (second source of store notes) ---------
+
+# The release notes block of a release PR: from the contract marker to the closing comment
+_SUMMARY_END = "<!-- end of auto-generated comment"
+
+
+def cmd_release_pr_body(output_path: str) -> int:
+    """Body of the merged PR that brought GITHUB_SHA, the one into this branch first. Empty file when there is none."""
+    body = ""
+    try:
+        repository, sha = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"]
+        request = urllib.request.Request(
+            f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}/repos/{repository}/commits/{sha}/pulls",
+            headers={"Accept": "application/vnd.github+json"})
+        token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+        if token:
+            request.add_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(request, timeout=30) as response:
+            pulls = [pull for pull in json.load(response) if pull.get("merged_at")]
+        # The release branch may have any name: the PR into the running branch wins, any PR with notes is next
+        pulls.sort(key=lambda pull: pull["base"]["ref"] != os.environ.get("GITHUB_REF_NAME"))
+        body = next((pull["body"] for pull in pulls if CODERABBIT_MARKER in (pull.get("body") or "")), "")
+    except Exception as e:
+        print(f"[warn] Could not read the release PR body: {e}", file=sys.stderr)
+    with open(output_path, "w", encoding="utf-8") as f:
+        f.write(body)
+    return 0
+
+
+def read_release_summary(summary_file: str | None) -> str:
+    """Release notes of a release PR body; empty when the body has no marker"""
+    if not summary_file or not os.path.isfile(summary_file):
+        return ""
+    with open(summary_file, "r", encoding="utf-8", errors="replace") as f:
+        body, _ = extract_store_notes(f.read())
+    start = body.find(CODERABBIT_MARKER)
+    if start < 0:
+        return ""
+    section = body[start + len(CODERABBIT_MARKER):].split(_SUMMARY_END, 1)[0]
+    return section.strip()
+
+
+def _is_store_text_optional() -> bool:
+    """A TestFlight or internal-track run, or a run with a fixed text, needs no notes of its own"""
+    override = os.environ.get("INPUT_WHATS_NEW_OVERRIDE", "") + os.environ.get("STORE_WHATS_NEW_OVERRIDE", "")
+    return os.environ.get("DEPLOY_MODE") == "store_only" or bool(override.strip())
+
+
 def cmd_export_release_notes(version: str, output_path: str | None, is_for_store: bool = False,
-                             platform: str | None = None) -> int:
+                             platform: str | None = None, summary_file: str | None = None,
+                             is_user_notes_required: bool = False) -> int:
     """Build the release notes for a version from CHANGELOG."""
     notes_text = ""
 
@@ -546,12 +600,20 @@ def cmd_export_release_notes(version: str, output_path: str | None, is_for_store
         except Exception as e:
             print(f"[warn] Could not build notes from CHANGELOG.md, falling back: {e}", file=sys.stderr)
 
-    # 3) Final fallback
-    if not notes_text:
+    # 3) Store text: the release notes of the release PR
+    if not notes_text and is_for_store:
+        notes_text = read_release_summary(summary_file)
+
+    # 4) Final fallback (never for a store: a default sentence is not "What's New")
+    if not notes_text and not is_for_store:
         notes_text = f"버전 {version} 업데이트\n앱 안정성 및 사용자 경험이 개선되었습니다."
 
     if is_for_store:
         notes_text = _plain_for_store(notes_text, platform)
+        if not notes_text and is_user_notes_required and not _is_store_text_optional():
+            print(f"::error::v{version} has no release notes for users in CHANGELOG or in the release PR. "
+                  "Add release notes to the release PR or set STORE_WHATS_NEW_OVERRIDE.", file=sys.stderr)
+            return 1
 
     if output_path:
         with open(output_path, 'w', encoding='utf-8') as f:
@@ -661,6 +723,13 @@ def main(argv: list[str] | None = None) -> int:
     p_export.add_argument('--platform', choices=['ios', 'play'],
                           help='With --store: leave out lines naming the other platform')
 
+    p_export.add_argument('--summary-file', help='With --store: release PR body used when CHANGELOG has no entry for the version')
+    p_export.add_argument('--require-user-notes', action='store_true',
+                          help='With --store: fail when no user-facing line is left (store_only and override runs pass)')
+
+    p_body = sub.add_parser('release-pr-body', help='Save the body of the merged release PR of this commit (env: GITHUB_*, GH_TOKEN)')
+    p_body.add_argument('--output', required=True, help='Output file path (empty file when there is no PR)')
+
     p_classify_bump = sub.add_parser(
         'classify-bump', help='Decide the semver bump (major/minor/patch) from a commit list')
     p_classify_bump.add_argument(
@@ -673,7 +742,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == 'generate-md':
         return cmd_generate_md()
     if args.command == 'export':
-        return cmd_export_release_notes(args.version, args.output, args.store, args.platform)
+        return cmd_export_release_notes(args.version, args.output, args.store, args.platform,
+                                        args.summary_file, args.require_user_notes)
+    if args.command == 'release-pr-body':
+        return cmd_release_pr_body(args.output)
     if args.command == 'classify-bump':
         return cmd_classify_bump(args.commits_file)
     return 2

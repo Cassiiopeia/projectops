@@ -377,6 +377,18 @@ jobs:
             echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           fi
 
+      # Source order: CHANGELOG entry of this version > release PR notes. A review run with neither stops before the build
+      - name: Prepare release notes
+        if: steps.target.outputs.mode == 'release'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          INPUT_WHATS_NEW_OVERRIDE: ${{ github.event.inputs.whats_new_override }}
+        run: |
+          python3 .github/scripts/changelog_manager.py release-pr-body --output "$RUNNER_TEMP/release_pr_body.md"
+          python3 .github/scripts/changelog_manager.py export --version "$VERSION" --output "$RUNNER_TEMP/final_release_notes.txt" \
+            --store --platform ios --summary-file "$RUNNER_TEMP/release_pr_body.md" --require-user-notes
+
       - name: Write the version and team into app.json
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -459,10 +471,6 @@ jobs:
             NOTES_FILE="$RUNNER_TEMP/final_release_notes.txt"
             DEFAULT_NOTES=$(python3 .github/scripts/i18n/messages.py get test_testflight.notes.version_update --var "version=$VERSION" 2>/dev/null) \
               || DEFAULT_NOTES="v$VERSION update"
-            rm -f "$NOTES_FILE"
-            if [ -f "CHANGELOG.json" ]; then
-              python3 .github/scripts/changelog_manager.py export --version "$VERSION" --output "$NOTES_FILE" --store --platform ios || true
-            fi
             if [ ! -s "$NOTES_FILE" ]; then printf '%s\n' "$DEFAULT_NOTES" > "$NOTES_FILE"; fi
             # App Store Connect "What to Test" limit is 4000 bytes (3800 with margin)
             bash .github/scripts/truncate_release_notes.sh "$NOTES_FILE" 3800 byte
