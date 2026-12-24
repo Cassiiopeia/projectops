@@ -22,6 +22,7 @@ if str(_SCRIPTS_ROOT) not in sys.path:
 
 from common.cli_parser import JSONArgumentParser, run_cli  # noqa: E402
 from common.emit import emit  # noqa: E402
+from common.listing import DEFAULT_LIST_LIMIT, limit_to_fetch, listing_payload  # noqa: E402
 from common.config import get_github_pat  # noqa: E402
 from common.gh_client import (  # noqa: E402
     GitHubAPIError,
@@ -86,12 +87,8 @@ def cmd_list_prs(args) -> int:
     if not pat:
         return emit({"ok": False, "code": "missing_pat", "error": "no PAT configured"})
     try:
-        result = list_pulls(args.owner, args.repo, pat, args.state)
-        return emit({
-            "count": len(result),
-            "prs": result,
-            "summary": f"{args.owner}/{args.repo}: {len(result)} PR(s) ({args.state})",
-        })
+        prs = list_pulls(args.owner, args.repo, pat, args.state, limit=limit_to_fetch(args.limit))
+        return emit(listing_payload("prs", prs, args.limit, f"{args.owner}/{args.repo} {args.state} PRs"))
     except GitHubAPIError as e:
         return emit({"ok": False, "code": f"github_api_{e.status_code}", "error": str(e)})
 
@@ -377,6 +374,7 @@ def build_parser() -> JSONArgumentParser:
     p_lp.add_argument("owner")
     p_lp.add_argument("repo")
     p_lp.add_argument("--state", choices=["open", "closed", "all"], default="open")
+    p_lp.add_argument("--limit", type=int, default=DEFAULT_LIST_LIMIT, help="max count (0 for all)")
     p_lp.set_defaults(func=cmd_list_prs)
 
     p_up = sub.add_parser("update-pr", help="update a PR body or state")
