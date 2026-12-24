@@ -75,8 +75,9 @@ def event_of(run: Path, task: dict) -> tuple[str, str] | None:
         if dispatched and not leases.is_within_minutes(dispatched, UNCLAIMED_MINUTES):
             return f"unclaimed:{dispatched}", f"{task['id']} dispatched but not claimed"
         return None
-    # Quiet because it queues for a lock or a wait job: neither ended nor stalled
-    if task.get("agent_id") and app_state.waiting_for(run, task["agent_id"]):
+    # Quiet because it queues for a lock, a wait job or a limit reset: neither ended nor stalled
+    if task.get("agent_id") and (app_state.waiting_for(run, task["agent_id"])
+                                 or task["agent_id"] in app_state.reset_waiting_ids(run)):
         return None
     agent_id = task.get("agent_id")
     if agent_id and app_state.closed_ids(run, [agent_id]):
