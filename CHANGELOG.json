@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T21:14:42Z",
-    "currentVersion": "4.201.7",
+    "lastUpdated": "2026-12-24T21:23:43Z",
+    "currentVersion": "4.201.8",
     "projectType": "basic",
-    "totalReleases": 610,
+    "totalReleases": 611,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.201.8",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2188,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * App screenshots work on a physical iOS 18 iPhone\n  * The watcher now notices a lead that is being refused because of a usage limit\n* **Documentation**\n  * How to press the screen of a physical iPhone on iOS 18",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "App screenshots work on a physical iOS 18 iPhone",
+            "The watcher now notices a lead that is being refused because of a usage limit"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "How to press the screen of a physical iPhone on iOS 18"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.201.7",
       "project_type": "basic",

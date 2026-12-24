@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.201.7  
-**Last updated:** 2026-12-24T21:14:42Z  
+**Current version:** 4.201.8  
+**Last updated:** 2026-12-24T21:23:43Z  
+
+---
+
+## [4.201.8] - 2026-12-24
+
+**PR:** #2188  
+
+**Bug fixes**
+- App screenshots work on a physical iOS 18 iPhone
+- The watcher now notices a lead that is being refused because of a usage limit
+
+**Documentation**
+- How to press the screen of a physical iPhone on iOS 18
 
 ---
 
