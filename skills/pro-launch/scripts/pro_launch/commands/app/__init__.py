@@ -13,6 +13,7 @@ from harness_store import APP_AREA
 from pro_launch.commands.app import actions as _actions
 from pro_launch.commands.app import iphone
 from pro_launch.registry import Command, discover_actions
+from pro_launch.runtime.arg_diagnosis import merged_option
 from pro_launch.runtime.context import MEMORY_CTX, project_root
 from pro_launch.runtime.device_gate import gate_device_use
 from pro_launch.runtime.iphone import devicectl, guards
@@ -57,7 +58,7 @@ def cmd_app(args) -> int:
     if word and args.action not in POSITIONAL_WORD_ACTIONS:
         return out({"ok": False, "code": "bad_args", "error": f"app {args.action} takes no positional word: {word}",
                     "summary": f"Argument error: unexpected '{word}'",
-                    "next": f"launch_cli.py app {args.action} --help  # pass values with their option name"})
+                    "next": merged_option([word]) or f"launch_cli.py app {args.action} --help  # pass values with their option name"})
     # A physical iPhone has its own rules (borrow only, own builds only) and no --yes bypass
     target = args.device or os.environ.get("DEV")
     if devicectl.is_iphone(target):

@@ -139,6 +139,7 @@ if it is not there, the one in the real home is used.
 **Root lookup order (#885)** — `--root` > `$PROJECT_ROOT` > working folder (if it is git) > most recently used root (`_machine/recent_roots.json`) > working folder.
 If the recent root was used, the response carries `root_source: "last_used"` and `root_note`. If it fails because it is outside a repo (`browser_not_open`, etc.),
 it returns `root_candidates` (those with a live browser first) and a `retry` command you can copy as is.
+A failure with a browser attached to the current root (a selector or frame not found) gets neither.
 
 **When the repo cannot be determined** — if it was called from a skill or plugin cache folder (`/skills/pro-` · `/plugins/cache/` in the path) and there is no git remote,
 it does not treat the folder name (`scripts`, etc.) as the repo. It uses `$PROJECT_ROOT` if set; otherwise it writes state to
