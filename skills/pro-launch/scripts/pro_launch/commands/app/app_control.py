@@ -40,14 +40,14 @@ def adb_command(dev_id: str, *args: str) -> list[str] | None:
     return [adb, "-s", dev_id, *args] if adb else None
 
 
-def run_tool(command: list[str] | None) -> tuple[bool, str]:
+def run_tool(command: list[str] | None, timeout_seconds: float = TOOL_TIMEOUT_SECONDS) -> tuple[bool, str]:
     """(success, stdout+stderr summary). Missing tool and timeout are returned as failures — no exceptions raised."""
     if not command:
         return False, "adb not found (check adb_path in doctor)"
     try:
-        r = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=TOOL_TIMEOUT_SECONDS)
+        r = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=timeout_seconds)
     except subprocess.TimeoutExpired:
-        return False, f"did not respond ({TOOL_TIMEOUT_SECONDS}s)"
+        return False, f"did not respond ({timeout_seconds}s)"
     except OSError as e:
         return False, str(e)
     text = ((r.stdout or "") + (r.stderr or "")).replace("\r", "").strip()

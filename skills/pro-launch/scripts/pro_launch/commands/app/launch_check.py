@@ -29,6 +29,12 @@ def _check_android(serial: str, package: str) -> dict:
     result = {"foreground_package": current["package"] or current["resumed_package"],
               "foreground_waited_seconds": waited["waited_seconds"]}
     if waited["state"] == "match":
+        # In front is not alive: an app that crashes just after its activity appears passed this far
+        time.sleep(foreground.ANDROID_SETTLE_SECONDS)
+        if foreground.android_app_is_running(serial, package) is False:
+            crash_line = foreground.android_crash_line(serial, package)
+            return {"state": "app_exited", "is_app_running": False,
+                    "crash_report": {"exception_line": crash_line} if crash_line else None}
         return {"state": "ok", **result}
     if waited["state"] == "unknown":
         return {"state": "unknown", **result}
@@ -68,11 +74,16 @@ def launch_failure_response(action: str, platform: str, dev_id: str, package: st
                             "otherwise run app relaunch again or device reboot",
                     **extra})
     report = check.get("crash_report")
+    if report and report.get("path"):
+        next_step = f"Read the crash report: {report['path']}"
+    elif platform == "android":
+        next_step = "crash_report has the exception when the device kept it: fix the build, install it and launch again"
+    else:
+        next_step = "No report — see the startup log with xcrun simctl launch --console-pty"
     return out({"ok": False, "code": "app_exited", "action": action, "platform": platform, "device": dev_id,
                 "package": package, "crash_report": report,
                 "error": f"{package} exited right after launch" + (f" — {report['exception_line']}" if report
                                                                    and report.get("exception_line") else ""),
                 "summary": f"{package} exited right after {action}",
-                "next": (f"Read the crash report: {report['path']}" if report else
-                         "No report — see the startup log with xcrun simctl launch --console-pty"),
+                "next": next_step,
                 **extra})

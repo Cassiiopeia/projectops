@@ -16,6 +16,8 @@ from pro_launch.registry import Command, discover_actions
 from pro_launch.runtime.arg_diagnosis import merged_option
 from pro_launch.runtime.context import MEMORY_CTX, project_root
 from pro_launch.runtime.device_gate import gate_device_use
+from pro_launch.runtime.devices import pick_device
+from pro_launch.runtime.foreground import is_android_screen_off
 from pro_launch.runtime.iphone import devicectl, guards
 from pro_launch.runtime.output import out, set_target
 from pro_launch.runtime.shots import add_shot_args
@@ -23,6 +25,8 @@ from pro_launch.runtime.shots import add_shot_args
 ACTIONS = discover_actions(_actions)
 # Actions that read the shared positional word; any other action rejects a stray word
 POSITIONAL_WORD_ACTIONS = ("session", "record", "swipe")
+# Actions that need a lit screen to read or touch it
+SCREEN_ACTIONS = ("shot", "tree", "tap", "swipe", "back", "type", "wait")
 # (action, word) pairs that only read saved state: no ownership refusal on a device another session holds
 READ_ONLY_WORDS = (("record", "status"),)
 
@@ -72,7 +76,19 @@ def cmd_app(args) -> int:
     refusal = gate_device_use(device_use, args.device, str(MEMORY_CTX["root"]), bool(getattr(args, "yes", False)))
     if refusal is not None:
         return refusal
+    if args.action in SCREEN_ACTIONS and (failure := screen_off_failure(args)) is not None:
+        return failure
     return action.run(args)
+
+
+def screen_off_failure(args) -> int | None:
+    """An Android screen that is off answers with a black capture and a lock-screen tree: say so instead"""
+    platform, dev_id, _ = pick_device(args.device)
+    if platform != "android" or not is_android_screen_off(dev_id):
+        return None
+    return out({"ok": False, "code": "screen_off", "action": args.action, "device": dev_id,
+                "error": "The screen is off", "summary": "The screen is off",
+                "next": f"launch_cli.py app wake --device {dev_id}  # then run this command again"})
 
 
 COMMANDS = [Command(name="app",
