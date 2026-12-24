@@ -138,7 +138,10 @@ def _refuse_lines(args, review: dict, lines: dict) -> int:
         "missing_proof": done_when["missing_proof"] + done_when["not_done"],
         "evidence_found": review["evidence"]["evidence_found"], "evidence": review["evidence"],
         "done_when": done_when, "warnings": review["warnings"],
-        "summary": f"#{args.number} not closed: {len(lines['missing'])} line(s) missing: {'; '.join(lines['missing'])}",
+        # What each line lacks comes first: a cut-off output still says what to do
+        "summary": (f"#{args.number} not closed: {len(lines['missing'])} line(s) missing. Lacking: "
+                    f"{'; '.join(done_when['missing_proof'] + done_when['not_done']) or 'see next'}. "
+                    f"Lines: {'; '.join(lines['missing'])}"),
         "next": ("add \"- \" list lines under the \"Done when\" heading of the issue (update-issue), then run finish-issue again"
                  if not done_when["lines"] else f"{RESULT_COMMENT_HINT}; a line that cannot be proven now: mark it Deferred, or move it with "
                  f"defer-line {args.owner} {args.repo} {args.number} --line N --reason \"...\"; then run finish-issue again"),
