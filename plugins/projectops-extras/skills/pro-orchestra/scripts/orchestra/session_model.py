@@ -15,12 +15,13 @@ TAIL_BYTES = 400_000
 MODEL_PATTERN = re.compile(rb'"model":"([A-Za-z0-9._:/-]+)"')
 
 
-def of(run: Path, repo_root, agent_id: str, entry: Optional[dict]) -> Optional[str]:
+def of(run: Path, repo_root, agent_id: str, entry: Optional[dict], app=None) -> Optional[str]:
+    """app: the runtime to ask when the run has not recorded which one the session belongs to"""
     entry = entry or {}
     found = _from_transcript(entry, repo_root)
     if found:
         return found
-    runtime = runtimes.get(entry.get("runtime") or "") if entry.get("runtime") else None
+    runtime = runtimes.get(entry["runtime"]) if entry.get("runtime") else app
     found = runtime.session_model(entry.get("runtime_ref") or agent_id) if runtime else None
     if found:
         return found
