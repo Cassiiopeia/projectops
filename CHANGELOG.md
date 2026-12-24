@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.188.1  
-**Last updated:** 2026-12-24T03:08:24Z  
+**Current version:** 4.189.0  
+**Last updated:** 2026-12-24T03:19:40Z  
+
+---
+
+## [4.189.0] - 2026-12-24
+
+**PR:** #2006  
+
+**Improvements**
+- `ios_screenshots.py --display-type` compares only the named screenshot sets, for apps that keep other sizes outside the repository.
 
 ---
 

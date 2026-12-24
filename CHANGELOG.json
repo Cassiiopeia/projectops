@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T03:08:24Z",
-    "currentVersion": "4.188.1",
+    "lastUpdated": "2026-12-24T03:19:40Z",
+    "currentVersion": "4.189.0",
     "projectType": "basic",
-    "totalReleases": 570,
+    "totalReleases": 571,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.189.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2006,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Improvements**\n  * `ios_screenshots.py --display-type` compares only the named screenshot sets, for apps that keep other sizes outside the repository.",
+      "parsed_changes": {
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "`ios_screenshots.py --display-type` compares only the named screenshot sets, for apps that keep other sizes outside the repository."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.188.1",
       "project_type": "basic",
