@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import stat
+import sys
 import time
 from pathlib import Path
 
@@ -119,12 +121,26 @@ def remove_listed(entries: list[dict], offered_now: list[dict], root: Path, log_
     return removed, skipped
 
 
+def remove_path(path: Path) -> None:
+    """Delete a file or folder; on Windows a read-only file (git objects) is made writable and tried again"""
+    def retry_writable(function, failed_path, error):
+        if os.name != "nt":
+            raise error if isinstance(error, BaseException) else error[1]
+        os.chmod(failed_path, stat.S_IWRITE)
+        function(failed_path)
+
+    if path.is_dir():
+        shutil.rmtree(path, **{"onexc" if sys.version_info >= (3, 12) else "onerror": retry_writable})
+        return
+    try:
+        path.unlink()
+    except PermissionError as error:
+        retry_writable(os.unlink, path, error)
+
+
 def _remove(path: Path) -> str:
     try:
-        if path.is_dir():
-            shutil.rmtree(path)
-        else:
-            path.unlink()
+        remove_path(path)
     except OSError as error:
         return f"error: {error}"
     return ""
