@@ -110,7 +110,7 @@ npx projectops --mode skills
 
 Registration alone leaves both plugins uninstalled. The wizard installs core and offers extras separately. Check with `codex plugin list`. Skip the add command for disabled plugins to keep them disabled.
 
-The core plugin ships hooks: a guard that blocks raw device create and delete commands, and a session-end cleanup that releases borrowed devices and closes browsers. Codex keeps them off until you approve them: open `/hooks` in Codex once.
+The core plugin ships hooks: a guard that blocks raw device create and delete commands, and a session-end cleanup that releases borrowed devices and closes browsers. Codex keeps them off until you approve them: open `/hooks` in Codex once. After a plugin update Codex can ask for the approval again: if hooks show `Failed` with `plugin contents changed; hook approval required`, open `/hooks` and approve them again (the extras hooks too).
 
 Update:
 
