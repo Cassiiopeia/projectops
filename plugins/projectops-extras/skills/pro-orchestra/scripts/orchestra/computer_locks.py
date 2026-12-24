@@ -26,6 +26,8 @@ WAITER_FRESH_SECONDS = 60
 ENDED_LOOK_SECONDS = 30
 # A closed but resumable holder keeps its lock until it was seen closed again this long after (rides out an app restart)
 CLOSED_CONFIRM_SECONDS = 60
+# How long a "left the queue" mark is kept for a wait that is still running
+LEFT_MARK_SECONDS = 86400
 # The one lock with several slots (heavy work: builds, tests, video analysis); `heavy` is the short name for it
 HEAVY_NAME = "heavy-build"
 HEAVY_ALIAS = "heavy"
@@ -53,7 +55,7 @@ def normalise_lock_name(name: str) -> str:
 
 def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[str] = None,
          dead_grant: Optional[int] = None, is_stopped=None, is_waiting: bool = False, is_kept: bool = False,
-         rank=None, expected_minutes: Optional[float] = None, slots: int = 1):
+         rank=None, expected_minutes: Optional[float] = None, slots: int = 1, wait_started: Optional[float] = None):
     """Free, or already this agent's (renewed, same grant) > the record. Else lock_held, or lock_stale until the holder is checked
     dead_grant: the grant whose holder was checked and can never give it back (passes on, lease ended or not)
     is_waiting: a lock wait; it queues, and a free lock goes to the first waiter still looking (is_stopped skips waiters)
@@ -61,6 +63,7 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
     expected_minutes: how long the holder says it needs; over it, the lead is told once
     is_kept: an explicit take or wait; such a lock stays after a `lock run` under it ends
     slots: how many may hold it at once (name, name/2, ...); they share one queue
+    wait_started: when this lock wait began; a `lock leave` made after it ends the wait (lock_left)
     A refused caller is recorded as waiting. Names are lowercased first (galaxy-R39M207PJ0T = galaxy-r39m207pj0t)
     """
     name = normalise_lock_name(name)
@@ -74,6 +77,8 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
         is_stale = record is not None and has_passed(record["lease_until"])
         is_dead = record is not None and record["grant"] == dead_grant
         queue = data.setdefault("queues", {}).setdefault(name, [])
+        if is_waiting and not is_own and _has_left(data, name, holder, wait_started):
+            return Refusal("lock_left", {"name": name})
         if is_waiting and not is_own:
             _look_in_queue(queue, holder)
         if record is not None and not is_own and not (is_dead or (is_stale and holder_observed in HOLDER_STATES)):
@@ -148,15 +153,54 @@ def _slot_for(locks: dict, name: str, holder: Holder, slots: int, dead_grant: Op
     return own or free or dead or name
 
 
-def queue_up(name: str, holder: Holder) -> None:
-    """A `lock wait` refused before the lock was looked at (a pro-launch lease holds the device) keeps its place too"""
+def queue_up(name: str, holder: Holder, wait_started: Optional[float] = None):
+    """A `lock wait` refused before the lock was looked at (a pro-launch lease holds the device) keeps its place too
+    > lock_left when the agent was taken out of the queue since this wait began
+    """
     name = normalise_lock_name(name)
     if not NAME_PATTERN.fullmatch(name):
-        return
+        return None
     with store.locked(_path()):
         data = _read()
+        if _has_left(data, name, holder, wait_started):
+            return Refusal("lock_left", {"name": name})
         _look_in_queue(data.setdefault("queues", {}).setdefault(name, []), holder)
         store.write_json(_path(), data)
+
+
+def leave(name: str, run_id: str, agent_id: str, is_stopped=None, rank=None) -> dict:
+    """Takes the agent out of the line of a lock; who holds it is not touched
+    > {was_queued, next_waiter: the queue entry that is now first because this agent left, else None}
+    """
+    name = normalise_lock_name(name)
+    leaver = (run_id, agent_id)
+    with store.locked(_path()):
+        data = _read()
+        queue = data.setdefault("queues", {}).setdefault(name, [])
+        first = _first_waiter(queue, is_stopped, rank)
+        was_first = first is not None and (first["run_id"], first["agent_id"]) == leaver
+        records = [record for key, record in data["locks"].items() if _is_slot_of(key, name)]
+        was_queued = False
+        for entries in [queue, *(record["waiting"] for record in records)]:
+            kept = [entry for entry in entries if (entry["run_id"], entry["agent_id"]) != leaver]
+            was_queued = was_queued or len(kept) != len(entries)
+            entries[:] = kept
+        now = time.time()
+        marks = {key: left_at for key, left_at in data.get("left", {}).items() if now - left_at < LEFT_MARK_SECONDS}
+        marks[_left_key(name, run_id, agent_id)] = now
+        data["left"] = marks
+        next_waiter = _first_waiter(queue, is_stopped, rank) if was_first else None
+        store.write_json(_path(), data)
+    return {"was_queued": was_queued, "next_waiter": next_waiter}
+
+
+def _left_key(name: str, run_id: str, agent_id: str) -> str:
+    return "|".join((name, run_id, agent_id))
+
+
+def _has_left(data: dict, name: str, holder: Holder, wait_started: Optional[float]) -> bool:
+    left_at = data.get("left", {}).get(_left_key(name, holder.run_id, holder.agent_id))
+    return wait_started is not None and left_at is not None and left_at >= wait_started
 
 
 def queues(rank=None) -> dict:

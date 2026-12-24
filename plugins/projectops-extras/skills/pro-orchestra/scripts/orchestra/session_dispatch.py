@@ -27,8 +27,10 @@ def assign(context: RunContext, task: dict, session_ref: str, role: str, runtime
     agent_id, entry = resolve_agent(context, session_ref)
     if entry and entry.get("role") == LEAD_ROLE_NAME:
         return refusal_answer(context, Refusal("role_held", {"role": LEAD_ROLE_NAME, "agent_id": agent_id}))
+    runtime_name = (entry or {}).get("runtime") or runtime_name
+    runtime = runtimes.get(runtime_name) if runtime_name else _own_session_runtime(context)
     # The session already runs: its own transcript or app says which model it is
-    model = session_model.of(context.run, store.root_of(context.run), agent_id, entry)
+    model = session_model.of(context.run, store.root_of(context.run), agent_id, entry, runtime)
     limit = run_rules.model_limit(context.effective, model)
     if limit:
         return limit
@@ -36,8 +38,6 @@ def assign(context: RunContext, task: dict, session_ref: str, role: str, runtime
     profile = (entry or {}).get("profile")
     if profile and (refusal := accounts.refusal(context.effective, profile)):
         return refusal_answer(context, refusal)
-    runtime_name = (entry or {}).get("runtime") or runtime_name
-    runtime = runtimes.get(runtime_name) if runtime_name else _own_session_runtime(context)
     if runtime is None:
         return refusal_answer(context, Refusal("runtime_mismatch", {"reason": "no runtime can message that session: pass --runtime"}))
     target = (entry or {}).get("runtime_ref") or agent_id
