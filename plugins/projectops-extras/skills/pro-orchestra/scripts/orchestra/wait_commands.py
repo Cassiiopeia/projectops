@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import signal
 import subprocess
 import time
 import uuid
@@ -63,16 +62,15 @@ def new_record(args, run: Path | None, cwd: Path | None = None, owner_agent_id: 
 
 # The job's process
 
-def _stop_tree(process: subprocess.Popen) -> None:
-    """The shell and what it started"""
-    if os.name == "nt":
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
-    else:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass  # it ended by itself between the time limit and this call
+def _stop_tree(process: subprocess.Popen, record: dict) -> str:
+    """The shell and everything it started > what could not be ended"""
+    from . import stop_processes  # it imports this module
+
+    started = record.get("pid_started_at")
+    left = detached.end_tree(process.pid, started, None if os.name == "nt" else process.pid) if started else None
+    process.kill()  # our own handle: safe even when the tree could not be listed
     process.wait()
+    return stop_processes.describe_left(record, left)
 
 
 def _wait_minutes(process: subprocess.Popen, started_at: float, minutes: float | None) -> int | None:
@@ -91,6 +89,12 @@ def run_job(record: dict, on_time_limit=None) -> dict:
         process = subprocess.Popen(record["command"], shell=True, cwd=record["cwd"], stdin=subprocess.DEVNULL,
                                    stdout=log, stderr=subprocess.STDOUT, **detached.group_options())
         record.update(pid=process.pid, pgid=process.pid, pid_started_at=detached.process_start(process.pid))
+        # Cancelled before the command started: the mark must not be overwritten, nor the command left running
+        if store.read_json(_record_path(record), {}).get("status") == "stopped":
+            record.update(status="stopped", not_ended=_stop_tree(process, record), exit_code=KILLED_EXIT_CODE,
+                          ended_at=time.time())
+            _save(record)
+            return record
         _save(record)
         kill_after = record["kill_after_minutes"]
         if kill_after is None or record["timeout_minutes"] < kill_after:
@@ -103,7 +107,7 @@ def run_job(record: dict, on_time_limit=None) -> dict:
             exit_code = _wait_minutes(process, record["started_at"], kill_after)
         status = "finished"
         if exit_code is None:
-            _stop_tree(process)
+            record["not_ended"] = _stop_tree(process, record)
             exit_code, status = KILLED_EXIT_CODE, "timed_out"
     # `stop` may have ended it meanwhile: its mark stays
     if store.read_json(_record_path(record), {}).get("status") == "stopped":
@@ -120,7 +124,8 @@ def _summary(record: dict) -> str:
     outcome = {"running": "still running,", "stopped": "stopped after", "lost": "gone without an end record, after",
                "timed_out": "killed at the --kill-after limit after"}.get(
         record["status"], f"finished with exit code {record['exit_code']} after")
-    return f"job {record['id']} ({record['label']}): {outcome} {minutes:.1f} min"
+    left = f"; {record['not_ended']}" if record.get("not_ended") else ""
+    return f"job {record['id']} ({record['label']}): {outcome} {minutes:.1f} min{left}"
 
 
 def _is_silenced(record: dict) -> bool:
@@ -237,11 +242,14 @@ def _cancel(run: Path, job_id: str | None, task_id: str | None, is_all_workers: 
         return bool(worker_task) if is_all_workers else task_id in (worker_task, record.get("task_id"))
 
     jobs = [(path, record) for path, record in _running_records(jobs_folder(str(run))) if is_wanted(record)]
-    for path, record in jobs:
-        stop_processes.stop_job(path, record)
+    problems = [problem for problem in (stop_processes.stop_job(path, record) for path, record in jobs) if problem]
     tasks = worker_watch.cancel(run, None if is_all_workers else task_id) if (is_all_workers or task_id) else []
-    return {"ok": True, "summary": f"cancelled {len(jobs)} job(s) and {len(tasks)} watched task(s); nobody is told",
-            "jobs": [record["id"] for _, record in jobs], "tasks": tasks}
+    answer = {"ok": not problems, "summary": f"cancelled {len(jobs)} job(s) and {len(tasks)} watched task(s); nobody is told",
+              "jobs": [record["id"] for _, record in jobs], "tasks": tasks}
+    if problems:
+        answer.update(code="not_ended", summary=f"{answer['summary']}; {'; '.join(problems)}", not_ended=problems,
+                      next="look at those processes yourself; nothing else was touched")
+    return answer
 
 
 # Watching workers: one watcher per run
