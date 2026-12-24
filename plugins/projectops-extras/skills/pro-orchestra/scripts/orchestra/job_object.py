@@ -1,7 +1,5 @@
 """Windows Job Object around a command: everything it starts stays a member, also after a middle parent ended
-
-The job has no kill-on-close limit: it changes nothing about how long the command lives, it only lets it be ended.
-Its name lasts while some process holds a handle, so the command's first process gets one too.
+No kill-on-close limit, so lifetime does not change; the command holds a handle too, which keeps the name alive
 """
 from __future__ import annotations
 
