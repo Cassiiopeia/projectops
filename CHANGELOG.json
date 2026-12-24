@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T03:02:10Z",
-    "currentVersion": "4.188.0",
+    "lastUpdated": "2026-12-24T03:08:24Z",
+    "currentVersion": "4.188.1",
     "projectType": "basic",
-    "totalReleases": 569,
+    "totalReleases": 570,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.188.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2004,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A rejected App Store submission is canceled only for a newer build of the same app, and the log names the canceled version.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A rejected App Store submission is canceled only for a newer build of the same app, and the log names the canceled version."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.188.0",
       "project_type": "basic",

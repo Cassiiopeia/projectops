@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.188.0  
-**Last updated:** 2026-12-24T03:02:10Z  
+**Current version:** 4.188.1  
+**Last updated:** 2026-12-24T03:08:24Z  
+
+---
+
+## [4.188.1] - 2026-12-24
+
+**PR:** #2004  
+
+**Bug fixes**
+- A rejected App Store submission is canceled only for a newer build of the same app, and the log names the canceled version.
 
 ---
 
