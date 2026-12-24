@@ -4,6 +4,7 @@
 Usage (from a Fastfile, before deliver): ios_screenshots.py --bundle-id ID --version 1.2.3 --path ios/fastlane/screenshots
 Layout: <path>/<locale>/<picture>.png|jpg. Prints one JSON line: {"changed": bool, "reason": str}.
 Compared by MD5, which App Store Connect keeps per picture. Any doubt answers changed, so the upload runs as before.
+--display-type APP_IPHONE_67 (repeatable) compares only those sets, for an app that keeps other sizes outside the repo.
 Keys come from ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH.
 """
 from __future__ import annotations
@@ -42,7 +43,7 @@ def pick_version(versions: list, wanted: str) -> dict | None:
     return exact[0] if exact else max(versions, key=_version_key, default=None)
 
 
-def store_checksums(version_id: str, locales: set, token: str) -> dict:
+def store_checksums(version_id: str, locales: set, token: str, display_types: set | None = None) -> dict:
     """locale > Counter of MD5 on App Store Connect; a picture that did not finish processing counts as none"""
     found = {}
     rows = asc_client.get_all(f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations", {}, token)
@@ -52,6 +53,8 @@ def store_checksums(version_id: str, locales: set, token: str) -> dict:
             continue
         counts = Counter()
         for shot_set in asc_client.get_all(f"/v1/appStoreVersionLocalizations/{row['id']}/appScreenshotSets", {}, token):
+            if display_types and (shot_set.get("attributes") or {}).get("screenshotDisplayType") not in display_types:
+                continue
             for shot in asc_client.get_all(f"/v1/appScreenshotSets/{shot_set['id']}/appScreenshots", {}, token):
                 attributes = shot.get("attributes") or {}
                 state = (attributes.get("assetDeliveryState") or {}).get("state")
@@ -65,7 +68,7 @@ def compare(local: dict, store: dict) -> list:
     return sorted(locale for locale, counts in local.items() if store.get(locale) != counts)
 
 
-def check(bundle_id: str, version: str, folder: Path) -> dict:
+def check(bundle_id: str, version: str, folder: Path, display_types: set | None = None) -> dict:
     local = local_checksums(folder) if folder.is_dir() else {}
     if not local:
         return {"changed": False, "reason": "no local pictures"}
@@ -78,7 +81,7 @@ def check(bundle_id: str, version: str, folder: Path) -> dict:
         chosen = pick_version(rows, version)
         if not chosen:
             return {"changed": True, "reason": "no App Store version to compare with, uploading"}
-        different = compare(local, store_checksums(chosen["id"], set(local), token))
+        different = compare(local, store_checksums(chosen["id"], set(local), token, display_types))
     except asc_client.AscError as error:
         return {"changed": True, "reason": f"could not read the store pictures ({error}), uploading"}
     if different:
@@ -91,8 +94,9 @@ def main(argv=None) -> int:
     parser.add_argument("--bundle-id", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--path", required=True)
+    parser.add_argument("--display-type", action="append", help="compare only this screenshot set (repeatable)")
     args = parser.parse_args(argv)
-    print(json.dumps(check(args.bundle_id, args.version, Path(args.path)), ensure_ascii=False))
+    print(json.dumps(check(args.bundle_id, args.version, Path(args.path), set(args.display_type or ()) or None), ensure_ascii=False))
     return 0
 
 
