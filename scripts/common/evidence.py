@@ -50,10 +50,11 @@ _VIDEO_PATTERN = re.compile(r"https?://\S+\.(?:mp4|mov|webm|m4v)\b", re.IGNORECA
 # GitHub Actions run or job URL
 _RUN_LINK_PATTERN = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/actions/runs/\d+", re.IGNORECASE)
 
-# Heading that marks an evidence section; context words that mark a log just above a code block
+# Heading that marks an evidence section (its sub-headings too); context words that mark a log just above a code block
 _EVIDENCE_HEADING_PATTERN = re.compile(r"^\s{0,3}#{1,6}\s.*\b(evidence|verification|verified|test(?:s|ing)?|results?|logs?|output)\b"
-                                       r"|^\s{0,3}#{1,6}\s.*(증거|검증|테스트|결과|로그|출력)", re.IGNORECASE)
-_LOG_CONTEXT_PATTERN = re.compile(r"\b(logs?|output|stdout|stderr|console|response)\b|로그|출력|응답", re.IGNORECASE)
+                                       r"|^\s{0,3}#{1,6}\s.*(증거|검증|확인|테스트|결과|로그|출력)", re.IGNORECASE)
+_HEADING_PATTERN = re.compile(r"^\s{0,3}(#{1,6})\s")
+_LOG_CONTEXT_PATTERN = re.compile(r"\b(logs?|output|stdout|stderr|console|response|evidence)\b|로그|출력|응답|증거", re.IGNORECASE)
 _FENCE_PATTERN = re.compile(r"^\s{0,3}(`{3,}|~{3,})\s*([\w+-]*)")
 # Minimum non-empty lines in a fenced block for it to count as a log excerpt
 LOG_EXCERPT_MINIMUM_LINES = 3
@@ -63,8 +64,11 @@ _LOG_CONTEXT_LOOKBACK_LINES = 3
 _NON_LOG_FENCE_LANGUAGES = {"mermaid"}
 
 # Result column names in a test table header (English and Korean)
-_RESULT_COLUMN_PATTERN = re.compile(r"\b(result|results|status|outcome|actual|pass(?:ed)?|verdict)\b|결과|상태|실제|통과|판정",
+_RESULT_COLUMN_PATTERN = re.compile(r"\b(result|results|status|outcome|actual|output|pass(?:ed)?|verdict)\b|결과|상태|실제|출력|통과|판정",
                                     re.IGNORECASE)
+# A before/after comparison (table header columns here, a whole comment for number proofs)
+BEFORE_PATTERN = re.compile(r"\bbefore\b|이전|변경 전|수정 전|적용 전|전\s*[|:→>]", re.IGNORECASE)
+AFTER_PATTERN = re.compile(r"\bafter\b|이후|변경 후|수정 후|적용 후|후\s*[|:→>]", re.IGNORECASE)
 _TABLE_SEPARATOR_PATTERN = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$")
 
 # "Evidence: none — reason" / "증거 없음: 이유" (bold, list and quote markers allowed; the reason is required)
@@ -89,12 +93,14 @@ def has_run_link(body: str) -> bool:
 def fenced_blocks(body: str) -> list[tuple[bool, str, list[str]]]:
     """Fenced blocks > (is under an evidence heading or names a log just above, lines above, non-empty content lines)"""
     lines = body.splitlines()
-    heading_is_evidence = False
+    evidence_heading_level = 0  # level of the evidence heading the current lines are under, 0 when none
     blocks, index = [], 0
     while index < len(lines):
         line = lines[index]
-        if re.match(r"^\s{0,3}#{1,6}\s", line):
-            heading_is_evidence = bool(_EVIDENCE_HEADING_PATTERN.match(line))
+        if heading := _HEADING_PATTERN.match(line):
+            level = len(heading.group(1))
+            if not evidence_heading_level or level <= evidence_heading_level:
+                evidence_heading_level = level if _EVIDENCE_HEADING_PATTERN.match(line) else 0
         fence = _FENCE_PATTERN.match(line)
         if not fence:
             index += 1
@@ -104,7 +110,7 @@ def fenced_blocks(body: str) -> list[tuple[bool, str, list[str]]]:
                         if lines[position].strip().startswith(marker[0] * len(marker))), len(lines))
         content_lines = [text for text in lines[index + 1:closing] if text.strip()]
         context = " ".join(lines[max(0, index - _LOG_CONTEXT_LOOKBACK_LINES):index])
-        is_log_context = heading_is_evidence or bool(_LOG_CONTEXT_PATTERN.search(context))
+        is_log_context = bool(evidence_heading_level) or bool(_LOG_CONTEXT_PATTERN.search(context))
         if language not in _NON_LOG_FENCE_LANGUAGES:
             blocks.append((is_log_context, context, content_lines))
         index = closing + 1
@@ -118,12 +124,13 @@ def has_log_excerpt(body: str) -> bool:
 
 
 def has_test_table(body: str) -> bool:
-    """Markdown table whose header has a result column and at least one data row"""
+    """Markdown table whose header has a result column or compares before and after, with at least one data row"""
     lines = body.splitlines()
     for index in range(len(lines) - 2):
         header, separator, first_row = lines[index], lines[index + 1], lines[index + 2]
         if ("|" in header and _TABLE_SEPARATOR_PATTERN.match(separator) and "|" in first_row
-                and _RESULT_COLUMN_PATTERN.search(header)):
+                and (_RESULT_COLUMN_PATTERN.search(header)
+                     or (BEFORE_PATTERN.search(header) and AFTER_PATTERN.search(header)))):
             return True
     return False
 
@@ -139,7 +146,7 @@ EVIDENCE_KINDS: dict[str, EvidenceKind] = {kind.name: kind for kind in (
     EvidenceKind("run_link", "GitHub Actions run or job link", has_run_link),
     EvidenceKind("log_excerpt", f"fenced block of {LOG_EXCERPT_MINIMUM_LINES}+ lines under an evidence heading or after a line naming a log",
                  has_log_excerpt),
-    EvidenceKind("test_table", "markdown table with a result column", has_test_table),
+    EvidenceKind("test_table", "markdown table with a result column, or Before and After columns", has_test_table),
     EvidenceKind("no_evidence_reason", f"explicit '{NO_EVIDENCE_LINE_EXAMPLE}' line (or the Korean form)", has_no_evidence_reason),
 )}
 
