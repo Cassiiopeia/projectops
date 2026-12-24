@@ -1,14 +1,41 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T02:32:17Z",
-    "currentVersion": "4.186.0",
+    "lastUpdated": "2026-12-24T02:45:43Z",
+    "currentVersion": "4.187.0",
     "projectType": "basic",
-    "totalReleases": 567,
+    "totalReleases": 568,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.187.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 1997,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * A release smoke test can require a success signal from a fresh install (`launch_check`); the Android upload stops when it never appears.\n  * `finish-issue` keeps an app issue open while its newest release note says the released build was not checked on a device.\n  * `github moved-check` lists where an old address may remain after a server or domain move: checkout lines, local env keys, variables, secrets older than the move and outside consoles.\n* **Improvements**\n  * In a multi-agent run, workers run long waits as jobs and end their turn, so an urgent message from the lead reaches them.",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "A release smoke test can require a success signal from a fresh install (`launch_check`); the Android upload stops when it never appears.",
+            "`finish-issue` keeps an app issue open while its newest release note says the released build was not checked on a device.",
+            "`github moved-check` lists where an old address may remain after a server or domain move: checkout lines, local env keys, variables, secrets older than the move and outside consoles."
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "In a multi-agent run, workers run long waits as jobs and end their turn, so an urgent message from the lead reaches them."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.186.0",
       "project_type": "basic",

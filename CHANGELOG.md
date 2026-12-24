@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.186.0  
-**Last updated:** 2026-12-24T02:32:17Z  
+**Current version:** 4.187.0  
+**Last updated:** 2026-12-24T02:45:43Z  
+
+---
+
+## [4.187.0] - 2026-12-24
+
+**PR:** #1997  
+
+**New features**
+- A release smoke test can require a success signal from a fresh install (`launch_check`); the Android upload stops when it never appears.
+- `finish-issue` keeps an app issue open while its newest release note says the released build was not checked on a device.
+- `github moved-check` lists where an old address may remain after a server or domain move: checkout lines, local env keys, variables, secrets older than the move and outside consoles.
+
+**Improvements**
+- In a multi-agent run, workers run long waits as jobs and end their turn, so an urgent message from the lead reaches them.
 
 ---
 
