@@ -444,6 +444,9 @@ Biometrics can be substituted from the simulator menu: `Features → Face ID →
 
 Borrow first (rules in [`devices.md`](devices.md#a-physical-iphone)). Only these actions exist; there is no tap, type,
 swipe or screen tree, so a person does the touching.
+When a press without a person is unavoidable, `pymobiledevice3 developer core-device hid tap X Y --udid "$DEV" --native
+--hold 0.2` presses (X and Y from 0 to 1). Without `--native --hold 0.2` it exits 0 and presses nothing on iOS 18.
+Borrow the phone first, and capture afterwards to confirm.
 
 ```bash
 {PYTHON} {SCRIPTS}/launch_cli.py app install  --device "$DEV" --path build/ios/ipa/App.ipa     # or a device .app

@@ -235,6 +235,9 @@
     "container": [
       "web-scroll-container-capture"
     ],
+    "core-device": [
+      "ios-physical-hid-tap-not-pressed"
+    ],
     "count": [
       "ios-maestro-driver-port-conflict"
     ],
@@ -300,6 +303,9 @@
     ],
     "headless": [
       "web-orphan-headless-chrome"
+    ],
+    "hid": [
+      "ios-physical-hid-tap-not-pressed"
     ],
     "host": [
       "desktop-macos-permission-terminal"
@@ -410,6 +416,9 @@
     ],
     "projectops-marketplace": [
       "general-plugin-cache-version-drift"
+    ],
+    "pymobiledevice3": [
+      "ios-physical-hid-tap-not-pressed"
     ],
     "python3": [
       "general-zsh-variable-command"
@@ -660,6 +669,9 @@
     ],
     "신뢰": [
       "general-login-interstitial-policy"
+    ],
+    "실기기": [
+      "ios-physical-hid-tap-not-pressed"
     ],
     "실패": [
       "general-render-failed-first-error"
@@ -1096,6 +1108,16 @@
       ],
       "keyword_count": 10,
       "path": "ios/ios-maestro-stale-driver-or-overload.json"
+    },
+    "ios-physical-hid-tap-not-pressed": {
+      "area": "ios",
+      "title": "Physical iPhone: hid tap exits 0 but nothing is pressed",
+      "fix_short": [
+        "pymobiledevice3 developer core-device hid tap X Y --udid <udid> --native --hold 0.2 (X and Y are 0 to 1 ratios)",
+        "Capture afterwards to confirm the press; --native shares the tunnel of remoted, so devicectl may drop for a moment"
+      ],
+      "keyword_count": 4,
+      "path": "ios/ios-physical-hid-tap-not-pressed.json"
     },
     "ios-status-bar-custom-time": {
       "area": "ios",

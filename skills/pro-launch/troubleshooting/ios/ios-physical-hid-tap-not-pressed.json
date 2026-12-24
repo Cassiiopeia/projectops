@@ -1,0 +1,24 @@
+{
+  "id": "ios-physical-hid-tap-not-pressed",
+  "area": "ios",
+  "title": "Physical iPhone: hid tap exits 0 but nothing is pressed",
+  "match": {
+    "codes": [],
+    "keywords": [
+      "hid tap",
+      "pymobiledevice3",
+      "core-device",
+      "실기기 탭"
+    ]
+  },
+  "symptom": "pymobiledevice3 developer core-device hid tap returns rc=0 on a physical iPhone (seen on iOS 18.7.8) and the screen does not react",
+  "cause": "The default tap path does not deliver the touch on this iOS; the native path with a short hold does",
+  "fix": [
+    "pymobiledevice3 developer core-device hid tap X Y --udid <udid> --native --hold 0.2 (X and Y are 0 to 1 ratios)",
+    "Capture afterwards to confirm the press; --native shares the tunnel of remoted, so devicectl may drop for a moment"
+  ],
+  "refs": [
+    2185
+  ],
+  "verified_at": "2026-12-25"
+}
