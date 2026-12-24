@@ -47,6 +47,8 @@ Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필�
 
 **이 레포에서 측정했습니다.** 2026-11-07 ~ 2026-11-13에 develop → main으로 열린 릴리스 PR 29건은 열린 뒤 버전 결정, CHANGELOG·README 갱신, 태그 생성까지 마치고 병합되는 데 중앙값 **30초**가 걸렸습니다 (가장 빠른 것 25초, 가장 느린 것 50초). 연 뒤로 아무도 손대지 않았습니다. 직접 확인: 병합된 릴리스 PR의 `created_at`과 `merged_at`을 비교하세요 (`GET /repos/Cassiiopeia/projectops/pulls?state=closed&base=main`).
 
+**같은 소유자의 다른 레포 두 곳에서도 측정했습니다** (외부 사용자 아님, 2026-12-24 기준). [gbrain-dock](https://github.com/Cassiiopeia/gbrain-dock/pulls?q=is%3Apr+base%3Amain): 2026-12-04부터 병합된 릴리스 PR 70건, 중앙값 **36초** (24~70초). [ProKaTalk](https://github.com/Cassiiopeia/ProKaTalk/pulls?q=is%3Apr+base%3Amain): 2026-12-11부터 53건, 중앙값 **37초** (23~83초). 두 레포 모두 병합하지 않고 닫은 릴리스 PR 이 1건씩 있습니다.
+
 <details>
 <summary>실제로 도는 모습: 이슈, PR 요약, 릴리스 (예시 레포 녹화, 모서리 시계는 실제 시간)</summary>
 
