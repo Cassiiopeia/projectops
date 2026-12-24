@@ -18,7 +18,7 @@ export default {
   "ide.claude.configMigrated": "  config.json migrated (settings from the previous version are kept)",
   "ide.claude.dataRemoved": "  Plugin data (config) removed",
   "ide.installable": "Installable (CLI detected)",
-  "ide.codex.extrasHooksTrust": "  Codex runs plugin hooks (core and advanced features) only after you trust them: open /hooks in Codex once",
+  "ide.codex.hooksTrust": "  Codex runs plugin hooks only after you trust them: open /hooks in Codex once",
   "ide.codex.marketAdding": "Registering the Codex plugin marketplace...",
   "ide.codex.disabled": "  Codex core plugin is disabled. Leaving it disabled.",
   "ide.codex.listError": "  Could not read Codex plugin status. Check codex plugin list --json.",
