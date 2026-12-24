@@ -155,7 +155,7 @@ def _is_newer_than(own: str, running: Optional[str]) -> bool:
 
 
 def running_versions(run: Path) -> dict:
-    """{computer: version of the watch loop or None, run: versions of this run's watchers (not listed on Windows)}"""
+    """{computer: version of the watch loop or None, run: versions of this run's watchers}"""
     state = store.read_json(process_path(), {})
     return {"computer": self_upgrade.version_text(state.get("code")) if is_alive(state) else None,
             "run": [self_upgrade.version_text(cli) for _, cli, watched in self_upgrade.run_watchers()

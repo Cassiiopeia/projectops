@@ -20,6 +20,14 @@ CLI_IN_PLUGIN = Path("skills", "pro-orchestra", "scripts", "orchestra_cli.py")
 # Folders above a file that are searched for the plugin manifest
 MANIFEST_SEARCH_DEPTH = 6
 RUN_WATCH_PATTERN = re.compile(r"^\s*(\d+)\s+.*?\s(\S+orchestra_cli\.py) wait --run-watch --run (\S+)")
+# Windows command lines: a path with a space is quoted
+WINDOWS_RUN_WATCH_PATTERN = re.compile(
+    r'^(\d+)\t.*?\s(?:"([^"]+orchestra_cli\.py)"|(\S+orchestra_cli\.py)) wait --run-watch --run (\S+)')
+# Windows has no `ps`: the command lines of the Python processes, as UTF-8
+WINDOWS_PROCESS_QUERY = ("[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
+                         "Get-CimInstance Win32_Process -Filter \"Name LIKE 'python%'\" | "
+                         "ForEach-Object { \"$($_.ProcessId)`t$($_.CommandLine)\" }")
+WINDOWS_QUERY_TIMEOUT_SECONDS = 30
 # Seconds a replaced run watcher may take to end
 END_WAIT_SECONDS = 10
 # A new release is tried with these before the watcher moves to it: the CLI imports every command module on the way
@@ -85,15 +93,27 @@ def _starts(cli: Path) -> bool:
 
 
 def run_watchers() -> list:
-    """[(pid, orchestra_cli.py path, run id)] of the detached run watchers of this computer; [] on Windows"""
+    """[(pid, orchestra_cli.py path, run id)] of the detached run watchers of this computer"""
     if os.name == "nt":
-        return []
+        return _windows_run_watchers()
     try:
         listed = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True, errors="replace",
                                 timeout=10).stdout
     except (OSError, subprocess.SubprocessError):
         return []
     return [(int(found[1]), found[2], found[3]) for found in map(RUN_WATCH_PATTERN.match, listed.splitlines()) if found]
+
+
+def _windows_run_watchers() -> list:
+    try:
+        listed = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_PROCESS_QUERY],
+                                stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace",
+                                creationflags=subprocess.CREATE_NO_WINDOW,
+                                timeout=WINDOWS_QUERY_TIMEOUT_SECONDS).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [(int(found[1]), found[2] or found[3], found[4])
+            for found in map(WINDOWS_RUN_WATCH_PATTERN.match, listed.splitlines()) if found]
 
 
 def end_older_run_watchers(run_id: str) -> int:
