@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.197.0  
-**Last updated:** 2026-12-24T10:28:41Z  
+**Current version:** 4.197.1  
+**Last updated:** 2026-12-24T10:36:27Z  
+
+---
+
+## [4.197.1] - 2026-12-24
+
+**PR:** #2080  
+
+**Bug fixes**
+- Automatic next-task assignment is switched per run, leaves held tasks and tasks whose lock is in use, and can stop below its own usage percent
+- `send` no longer refuses a list of PR numbers as a phone number, and a refusal shows the masked fragment
+- When every result line is deferred, verification lists the deferred lines and their reasons instead of saying there is no evidence
+- `orchestra send` accepts `--agent-id`, and `add --help` lists the built-in task kinds
 
 ---
 

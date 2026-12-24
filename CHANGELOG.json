@@ -1,14 +1,36 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T10:28:41Z",
-    "currentVersion": "4.197.0",
+    "lastUpdated": "2026-12-24T10:36:27Z",
+    "currentVersion": "4.197.1",
     "projectType": "basic",
-    "totalReleases": 585,
+    "totalReleases": 586,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.197.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2080,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Automatic next-task assignment is switched per run, leaves held tasks and tasks whose lock is in use, and can stop below its own usage percent\n  * `send` no longer refuses a list of PR numbers as a phone number, and a refusal shows the masked fragment\n  * When every result line is deferred, verification lists the deferred lines and their reasons instead of saying there is no evidence\n  * `orchestra send` accepts `--agent-id`, and `add --help` lists the built-in task kinds",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Automatic next-task assignment is switched per run, leaves held tasks and tasks whose lock is in use, and can stop below its own usage percent",
+            "`send` no longer refuses a list of PR numbers as a phone number, and a refusal shows the masked fragment",
+            "When every result line is deferred, verification lists the deferred lines and their reasons instead of saying there is no evidence",
+            "`orchestra send` accepts `--agent-id`, and `add --help` lists the built-in task kinds"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.197.0",
       "project_type": "basic",
