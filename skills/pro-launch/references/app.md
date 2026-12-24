@@ -253,6 +253,9 @@ Use these instead of raw `xcrun simctl` · `adb shell am|pm`. The package comes 
 {PYTHON} {SCRIPTS}/launch_cli.py app permission --device "$DEV" --pkg "$PKG" --service photos --grant   # or --revoke
 {PYTHON} {SCRIPTS}/launch_cli.py app push       --device "$DEV" --pkg "$PKG" --payload push.json       # iOS simulator only
 {PYTHON} {SCRIPTS}/launch_cli.py app openurl    --device "$DEV" --url "myapp://home?id=1"              # on Android, --pkg pins it to that app
+{PYTHON} {SCRIPTS}/launch_cli.py app wake       --device "$DEV"                                        # Android: screen_off > wake it (a password lock stays)
+{PYTHON} {SCRIPTS}/launch_cli.py app send       --device "$DEV" --file clip.mp4                        # copy a test file into the gallery (--path to choose)
+{PYTHON} {SCRIPTS}/launch_cli.py app pull       --device "$DEV" --source /sdcard/Movies/out.mp4 --out ./pulled   # shared storage; debug builds: --source files/x --pkg "$PKG"
 ```
 
 | Action | iOS simulator | Android |

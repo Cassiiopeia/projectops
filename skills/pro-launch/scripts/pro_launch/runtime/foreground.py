@@ -6,6 +6,7 @@ or the app dies right away, it is 0 (observed). Here we check that it is actuall
 from __future__ import annotations
 
 import re
+import shlex
 import subprocess
 import time
 
@@ -19,6 +20,10 @@ FOREGROUND_READ_TIMEOUT_SECONDS = 15
 # Limit · interval for waiting until it comes to front after launch (s)
 FOREGROUND_WAIT_SECONDS = 5.0
 FOREGROUND_POLL_SECONDS = 0.5
+# Android: wait after it is in front before checking the process (s): a startup crash lands within this
+ANDROID_SETTLE_SECONDS = 2.0
+# Log lines of the last crash echoed back, newest last
+ANDROID_CRASH_LINES = 8
 # iOS: wait after simctl launch before checking the app is alive (s) — apps that crash at startup die within this
 IOS_SETTLE_SECONDS = 2.5
 IOS_LIST_TIMEOUT_SECONDS = 15
@@ -104,6 +109,44 @@ def wait_for_android_foreground(serial: str, package: str, wait_seconds: float |
             break
         time.sleep(FOREGROUND_POLL_SECONDS)
     return {"state": state, "foreground": foreground, "waited_seconds": round(time.monotonic() - started, 1)}
+
+
+def _adb_shell_output(serial: str, command: str) -> str | None:
+    """One device-side command > its output. None if adb is missing or the device does not answer"""
+    adb = sdk_tool("adb")
+    if not adb:
+        return None
+    try:
+        r = subprocess.run([adb, "-s", serial, "shell", command], capture_output=True, text=True,
+                           errors="replace", timeout=FOREGROUND_READ_TIMEOUT_SECONDS)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return (r.stdout or "").replace("\r", "")
+
+
+def android_app_is_running(serial: str, package: str) -> bool | None:
+    """Does a process of the package exist. None if the device cannot be asked"""
+    output = _adb_shell_output(serial, f"pidof {shlex.quote(package)}; echo done")
+    if output is None or "done" not in output:
+        return None
+    return bool(output.replace("done", "").strip())
+
+
+def android_crash_line(serial: str, package: str) -> str | None:
+    """Exception lines of the package's last entry in the crash log buffer"""
+    output = _adb_shell_output(serial, "logcat -d -b crash -t 80") or ""
+    if package not in output:
+        return None
+    lines = [line for line in output.splitlines() if "AndroidRuntime" in line or "FATAL" in line or "Exception" in line]
+    return "\n".join(lines[-ANDROID_CRASH_LINES:]) or None
+
+
+def is_android_screen_off(serial: str) -> bool | None:
+    """True when the display is asleep. None if unreadable"""
+    output = _adb_shell_output(serial, "dumpsys power | grep -m1 mWakefulness=")
+    if not output or "mWakefulness=" not in output:
+        return None
+    return "Awake" not in output
 
 
 def ios_app_is_running(udid: str, bundle_id: str) -> bool | None:

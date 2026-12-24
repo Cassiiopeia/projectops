@@ -32,6 +32,8 @@ def _read_payload(raw_path: str | None) -> tuple[dict | None, str]:
 def _app_push(args) -> int:
     payload, reason = _read_payload(getattr(args, "payload", None))
     if payload is None:
+        if getattr(args, "file", None):
+            reason += " (push sends a notification; to copy a file onto the device use app send --file)"
         return out({"ok": False, "code": "payload_invalid", "error": reason,
                     "next": "{\"aps\": {\"alert\": {\"title\": \"t\", \"body\": \"b\"}}} — pass a file in this shape with --payload"})
     is_package_required = PAYLOAD_BUNDLE_KEY not in payload
