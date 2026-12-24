@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from . import inbox, decisions, groups, ledger, messages, notes, roster, store
+from . import inbox, decisions, groups, ledger, messages, notes, roster, run_rules, store
 from .brief import one_line
 from .leases import now_text
 from .projectops_paths import log_dir
@@ -57,6 +57,7 @@ def _render(run: Path) -> str:
         _section("Messages nobody handled", [f"- {entry['id']} {entry.get('from')} {entry.get('kind')}: "
                                              f"{one_line(entry.get('text'), VALUE_MAX_CHARACTERS)}"
                                              for entry in inbox.unhandled(run)]),
+        _section("Run rules (every lead and worker follows them)", _rule_lines(run)),
         _section("Roster", _roster_lines(run)),
         _section(f"Last {RECENT_MESSAGES_SHOWN} messages", _message_lines(run)),
     ]
@@ -104,6 +105,11 @@ def _decision_lines(run: Path) -> list:
         about = f" ({decision['task_id']})" if decision.get("task_id") else ""
         lines.append(f"- {decision['id']}{about}: {one_line(decision.get('question'), VALUE_MAX_CHARACTERS)}")
     return lines
+
+
+def _rule_lines(run: Path) -> list:
+    """The owner's run-wide instructions, so a new lead cannot miss what it must not do"""
+    return [f"- {rule}" for rule in run_rules.rules_of(run)]
 
 
 def _roster_lines(run: Path) -> list:

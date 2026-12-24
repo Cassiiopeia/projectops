@@ -2,13 +2,13 @@
 
 Read when something does not work as expected on Windows, Codex, omp, Orca or another machine.
 
-- The watcher runs on this computer: asleep or off, nothing is noticed until it wakes. It is not started on Windows.
+- The watcher runs on this computer: asleep or off, nothing is noticed until it wakes. On Windows no system notification is shown.
   Proof needs a transcript it can find (Claude Code; pi): a stopped Codex or other session gets the warnings only.
   Proof B needs Paseo to say nothing is running. It was checked with recorded transcripts and made-up usage, not with a
   real limit. A successor starts only through Paseo (Orca and other apps: `tell` or `wait`).
 - The no-waiting guard is a list of known calls, not a judgment: a slow script or command it does not list runs, and is
   reported only afterwards (from the hook input's `duration_ms`). It was exercised in Claude Code; in Codex and omp it was not.
-- `wait` on Windows records no process start time, and a harness sandbox that kills child processes would end its job (not tested).
+- On Windows a harness sandbox that kills child processes would end a `wait` job (not tested).
 - No `cancel` command: a task that is no longer wanted stays in the ledger (fail it, or leave it and `close --force`).
 - No reset after `stop_and_ask`: add a new task for the same work once the user has decided.
 - PowerShell workers need `PASEO_AGENT_ID` and the session id variable set by hand (the brief uses `"$NAME"` references).

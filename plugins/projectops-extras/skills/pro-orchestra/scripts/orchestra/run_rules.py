@@ -26,12 +26,12 @@ def model_limit(effective, model):
             "next": "choose a worker with a known model within the cap"}
 
 
-def _rules(run):
+def rules_of(run):
     return store.read_json_locked(run / "rules.json", {"rules": []})["rules"]
 
 
 def augment(context, task, text):
-    rules = _rules(context.run)
+    rules = rules_of(context.run)
     if rules:
         text += "\n\nRun rules:\n" + "\n".join(rules)
     if task.get("last_step"):
@@ -57,7 +57,7 @@ def cmd_rules(args):
                 if value.strip() not in data["rules"]:
                     data["rules"].append(value.strip())
                     store.write_json(path, data)
-        rules = _rules(context.run)
+        rules = rules_of(context.run)
         result = {"ok": True, "code": "ok", "rules": rules, "summary": f"{len(rules)} run rules"}
         if args.action != "resend" or not rules:
             return result

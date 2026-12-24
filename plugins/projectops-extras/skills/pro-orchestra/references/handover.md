@@ -7,7 +7,7 @@ Read when a run has to continue on another account, app or computer.
 | Paseo lead: woken by a finished worker after `lead take` | yes, waits are re-armed by `lead take` (`waits_armed`) | no watcher; `wait` jobs are re-armed and wake the new lead (measured on a run whose ledger is on that PC) |
 | Claude Code lead: woken by a finished worker after `lead take` | run each `waits_manual` command as a background command; nothing can message the session from outside | same, not measured |
 | Orca lead | wake by `orchestration send` (in the code, not measured here) | not measured |
-| Successor started by the watcher at the handoff point | yes, through the Paseo CLI (checked with a stand-in CLI, not yet with a live session) | no: the watcher does not run on Windows |
+| Successor started by the watcher at the handoff point | yes, through the Paseo CLI (checked with a stand-in CLI, not yet with a live session) | not yet checked with a live session |
 | Worker on another computer | started through Paseo hosts (`dispatch` with `--machine`) | same; a worker started on a Windows host by a macOS lead took later orders from it |
 | Lead successor on another computer | no | no |
 
@@ -16,7 +16,7 @@ Read when a run has to continue on another account, app or computer.
 - The ledger, roster, seat lock and `handoff.md` are files under `PROJECTOPS_HOME` on the lead's computer. A lock on a
   local file cannot keep two computers from both believing they lead.
 - The successor's first message names local paths and the local CLI.
-- The watcher starts sessions with the local Paseo CLI only, and does not run on Windows at all.
+- The watcher starts sessions with the local Paseo CLI only. On Windows it runs, but no system notification is shown.
 
 ## Design for it
 
