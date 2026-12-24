@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from typing import Union
 
-from . import (app_state, computer_locks, statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
+from . import (app_state, priority, computer_locks, statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, proof_files, replies, reply_dispatch, review, start_records,
                roster, runtimes, seat, verify_proof, watcher)
 from .leases import lease_end_text
 from .refusal import Refusal
@@ -34,6 +34,9 @@ def cmd_add(args) -> dict:
         if isinstance(flow, Refusal):
             return refusal_answer(context, flow)
         outcome = group_commands.add_tasks(context, args)
+        if args.priority and not isinstance(outcome, Refusal):
+            for task in outcome if isinstance(outcome, list) else [outcome]:
+                task["priority"] = priority.set_level(context.run, task["id"], args.priority)["priority"]
         if isinstance(outcome, list):
             return _with_uncommitted_warning(context, args, _group_answer(context, outcome), outcome[0]["commit"])
         if not isinstance(outcome, Refusal) and reply_dispatch.is_reply_task(outcome):
@@ -43,6 +46,17 @@ def cmd_add(args) -> dict:
             return _flow_answer(context, outcome, flow)
         return _task_answer(context, outcome, "ledger.added",
                             "orchestra_cli.py claim {task_id} --role <role> --agent-id <id> --runtime <runtime>")
+
+    return in_run(args, execute)
+
+
+def cmd_priority(args) -> dict:
+    def execute(context: RunContext) -> dict:
+        outcome = priority.set_level(context.run, args.task_id, args.level)
+        if isinstance(outcome, Refusal):
+            return refusal_answer(context, outcome)
+        return {"ok": True, "code": "ok", "run_id": context.run_id, "task_id": args.task_id, "priority": args.level,
+                "summary": f"{args.task_id} is now {args.level}", "next": None}
 
     return in_run(args, execute)
 
@@ -399,7 +413,14 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
                                                              "or g1:finished (every machine answered); repeat for several")
     group_commands.add_work_options(add)
     add.add_argument("--flow", help="add the follow-up steps of a flow (deploy-first, hackathon, your own; none: a plain task)")
+    add.add_argument("--priority", choices=priority.LEVELS, help="served first in lock queues and dispatch (default: normal)")
     add.set_defaults(handler=cmd_add, lead_only=seat.always)
+
+    change_priority = commands_parser.add_parser("priority", parents=[common, run_option],
+                                                 help="change a task's priority at any time; waiting queues follow")
+    change_priority.add_argument("task_id")
+    change_priority.add_argument("level", choices=priority.LEVELS)
+    change_priority.set_defaults(handler=cmd_priority, lead_only=seat.always)
 
     claim = commands_parser.add_parser("claim", parents=[common, run_option], help="take a task as a worker")
     claim.add_argument("task_id")

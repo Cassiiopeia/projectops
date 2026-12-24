@@ -43,10 +43,13 @@ class Holder:
 
 
 def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[str] = None,
-         dead_grant: Optional[int] = None, is_stopped=None, is_waiting: bool = False, is_kept: bool = False):
+         dead_grant: Optional[int] = None, is_stopped=None, is_waiting: bool = False, is_kept: bool = False,
+         rank=None, expected_minutes: Optional[float] = None):
     """Free, or already this agent's (renewed, same grant) > the record. Else lock_held, or lock_stale until the holder is checked
     dead_grant: the grant whose holder was checked and can never give it back (passes on, lease ended or not)
     is_waiting: a lock wait; it queues, and a free lock goes to the first waiter still looking (is_stopped skips waiters)
+    rank: queue entry > number, the lowest is served first (task priority); equal ones keep their order of arrival
+    expected_minutes: how long the holder says it needs; over it, the lead is told once
     is_kept: an explicit take or wait; such a lock stays after a `lock run` under it ends
     A refused caller is recorded as waiting. Names are lowercased first (galaxy-R39M207PJ0T = galaxy-r39m207pj0t)
     """
@@ -68,7 +71,7 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
             return Refusal("lock_stale" if is_stale else "lock_held", {
                 "name": name, "holder_run": record["run_name"] or record["run_id"], "holder_agent": record["agent_id"],
                 "holder_runtime": record["runtime"], "since": record["since"], "lease_until": record["lease_until"]})
-        first = None if is_own else _first_waiter(queue, is_stopped)
+        first = None if is_own else _first_waiter(queue, is_stopped, rank)
         if first and (first["run_id"], first["agent_id"]) != (holder.run_id, holder.agent_id):
             store.write_json(_path(), data)
             return Refusal("lock_queued", {"name": name, "next_agent": first["agent_id"]})
@@ -83,6 +86,8 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
                    "agent_id": holder.agent_id, "runtime": holder.runtime, "session_ids": list(holder.session_ids),
                    "since": record["since"] if is_own else now_text(), "lease_until": lease_end_text(minutes),
                    "seen_at": time.time(),
+                   "expected_minutes": expected_minutes or (record.get("expected_minutes") if is_own else None),
+                   "held_from": record.get("held_from", time.time()) if is_own else time.time(),
                    "grant": record["grant"] if is_own else data["last_grant"], "waiting": waiting,
                    "minutes": minutes, "told": record.get("told", []) if is_own else [],
                    "is_kept": is_kept or (is_own and record.get("is_kept", True)),
@@ -105,14 +110,37 @@ def queue_up(name: str, holder: Holder) -> None:
         store.write_json(_path(), data)
 
 
-def queues() -> dict:
+def queues(rank=None) -> dict:
     """{lock name: agent ids still waiting, first in line first}"""
     with store.locked(_path()):
         data = _read()
     now = time.time()
-    waiting = {name: [entry["agent_id"] for entry in queue if now - entry["seen_at"] <= WAITER_FRESH_SECONDS]
+    waiting = {name: [entry["agent_id"] for entry in sorted(queue, key=rank or (lambda _entry: 0))
+                      if now - entry["seen_at"] <= WAITER_FRESH_SECONDS]
                for name, queue in data.get("queues", {}).items()}
     return {name: agents for name, agents in sorted(waiting.items()) if agents}
+
+
+def hand_over(name: str, holder: Holder, minutes: float):
+    """The lead's explicit take-over: `holder` has it now, whoever held it > the record it replaced ({} when free)"""
+    name = normalise_lock_name(name)
+    with store.locked(_path()):
+        data = _read()
+        record = data["locks"].get(name)
+        if record is not None and record["run_id"] != holder.run_id:
+            return Refusal("lock_not_yours", {"name": name, "holder_run": record["run_name"] or record["run_id"],
+                                              "holder_agent": record["agent_id"]})
+        data["last_grant"] += 1
+        data["locks"][name] = {"run_id": holder.run_id, "project": holder.project, "run_name": holder.run_name,
+                               "agent_id": holder.agent_id, "runtime": holder.runtime, "session_ids": [],
+                               "since": now_text(), "lease_until": lease_end_text(minutes), "seen_at": time.time(),
+                               "held_from": time.time(), "grant": data["last_grant"],
+                               "waiting": (record or {}).get("waiting", []), "minutes": minutes, "told": [],
+                               "is_kept": True, "runner": None}
+        queue = data.setdefault("queues", {}).setdefault(name, [])
+        queue[:] = [entry for entry in queue if (entry["run_id"], entry["agent_id"]) != (holder.run_id, holder.agent_id)]
+        store.write_json(_path(), data)
+    return record or {}
 
 
 def release(name: str, run_id: str, agent_id: str, is_lead: bool):
@@ -308,11 +336,12 @@ def _look_in_queue(queue: list, holder: Holder) -> None:
     entry["seen_at"] = time.time()
 
 
-def _first_waiter(queue: list, is_stopped) -> Optional[dict]:
-    """The oldest waiter that still looks and can work"""
+def _first_waiter(queue: list, is_stopped, rank=None) -> Optional[dict]:
+    """Of the waiters that still look and can work: the lowest rank, the oldest among equals"""
     now = time.time()
-    return next((entry for entry in queue if now - entry["seen_at"] <= WAITER_FRESH_SECONDS
-                 and not (is_stopped and is_stopped(entry["project"], entry["run_id"], entry["agent_id"]))), None)
+    able = [entry for entry in queue if now - entry["seen_at"] <= WAITER_FRESH_SECONDS
+            and not (is_stopped and is_stopped(entry["project"], entry["run_id"], entry["agent_id"]))]
+    return min(able, key=rank) if rank and able else next(iter(able), None)
 
 
 def held() -> list:

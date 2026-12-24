@@ -1,7 +1,7 @@
 """`dispatch t1 t2 ...`: several workers at once, and the tasks no worker ever claimed"""
 from __future__ import annotations
 
-from . import ledger
+from . import ledger, priority
 from .dispatch_commands import dispatch_one
 from .run_context import in_run
 
@@ -16,6 +16,9 @@ def cmd_dispatch(args) -> dict:
         return {"ok": False, "code": "bad_args", "summary": "--session takes one task at a time",
                 "next": "orchestra_cli.py dispatch <task id> --session <agent id>"}
     dispatched, refused = [], []
+    levels = in_run(args, lambda context: {"ranks": {task["id"]: priority.rank(task)
+                                                    for task in ledger.list_tasks(context.run)}}).get("ranks") or {}
+    task_ids.sort(key=lambda task_id: levels.get(task_id, priority.LEVELS.index(priority.DEFAULT_LEVEL)))
     for task_id in task_ids:
         args.task_id = task_id
         answer = dispatch_one(args)

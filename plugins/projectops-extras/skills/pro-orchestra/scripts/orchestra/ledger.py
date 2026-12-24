@@ -112,6 +112,15 @@ def _add_tasks(run: Path, title: str, kind: str, scope: Sequence[str], depends_o
     return _change_tasks(run, append_tasks)
 
 
+def set_priority(run: Path, task_id: str, level: str) -> Union[Task, Refusal]:
+    """The level is checked by priority.set_level; a task in any state takes it"""
+    def change(task: Task, tasks: list) -> Optional[Refusal]:
+        task["priority"] = level
+        return None
+
+    return _change_one_task(run, task_id, change)
+
+
 def claim(run: Path, task_id: str, role: str, agent_id: str, runtime: Optional[str], profile: Optional[str],
           model: Optional[str], lease_minutes: float, allow_overlap: bool = False,
           retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY, session_id: Optional[str] = None) -> Union[Task, Refusal]:
@@ -502,8 +511,11 @@ def ready_tasks(run: Path, retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY) -> 
     Read under the lock, so a writer never replaces the file while this reads it (Windows refuses that)
     """
     def pick_ready(tasks: list) -> list:
-        return [copy.deepcopy(task) for task in tasks
-                if _claim_status_refusal(task, retry_policy) is None and _pending_dependency_refusal(task, tasks) is None]
+        from . import priority  # it imports this module
+
+        ready = [copy.deepcopy(task) for task in tasks
+                 if _claim_status_refusal(task, retry_policy) is None and _pending_dependency_refusal(task, tasks) is None]
+        return sorted(ready, key=priority.rank)
 
     return _read_tasks(run, pick_ready)
 
