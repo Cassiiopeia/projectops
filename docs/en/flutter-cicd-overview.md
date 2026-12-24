@@ -407,6 +407,8 @@ A secret cannot be read back and local builds use the local `.env`, so an old se
 | Before the build | Call every http(s) address in the settings, certificate verified | does not open, a `health_urls` entry is not 200, holds a `blocked_domains` entry |
 | Before submission | Values inside the AAB/IPA, commits of the released issues | the app's `.env` differs, an old domain remains |
 
+In a public repository the success lines of the run log carry no key or host names, only the status code. Failures and warnings still name them so they can be fixed.
+
 **Non-secret values (server URL, terms URL, feature switches) belong in `public.env`, committed.** To move them:
 
 ```bash
