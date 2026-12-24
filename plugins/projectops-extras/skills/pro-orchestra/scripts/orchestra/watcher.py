@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import (accounts, app_state, statuses, worker_watch, build_outputs, machine, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
+from . import (accounts, anomalies, app_state, statuses, worker_watch, build_outputs, machine, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
                runtimes, seat, stops, store, successor, successor_claim, early_handover, handoff_points)
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import HOME_FOLDER_NAME, projectops_home
@@ -151,7 +151,8 @@ def loop() -> None:
             try:
                 tick(run)
             except (store.StoreError, store.LockTimeoutError, OSError, ValueError) as error:
-                _change_state(state_path(run), lambda saved: saved.update(last_error=type(error).__name__))
+                failed = type(error).__name__
+                _change_state(state_path(run), lambda saved: saved.update(last_error=failed))
         time.sleep(TICK_SECONDS)
 
 
@@ -415,9 +416,6 @@ def _say_stopped_workers(run: Path, stopped: list, is_lead_stopped: bool) -> lis
         else:
             task_ids = ", ".join(entry["task_id"] for entry in entries)
             key = f"limit:{profile}:{when}:{task_ids}"
-        # Marked per worker too, so the next look does not say it again
-        _change_state(state_path(run), lambda state: state.setdefault("said", []).extend(
-            entry["key"] for entry in entries if entry["key"] != key))
         started = " ".join(f"{entry['task_id']}: {entry['started']}" for entry in entries if entry["started"])
         next_step = {ON_LIMIT_WAIT: f"They are woken after the reset at {when}.",
                      ON_LIMIT_TELL: f"Reset at {when}. Their save points stay; after the reset run reap, it names the dispatches."
@@ -425,6 +423,9 @@ def _say_stopped_workers(run: Path, stopped: list, is_lead_stopped: bool) -> lis
         text = (f"usage limit: {profile} stopped {len(entries)} worker(s): {task_ids}. Proof {entries[0]['proof']}. "
                 f"{' '.join(part for part in (started, next_step) if part)}")
         done += _say_once(run, key, text, is_lead_stopped=is_lead_stopped)
+        # Marked per worker too, so the next look does not say it again
+        _change_state(state_path(run), lambda state: state.setdefault("said", []).extend(
+            entry["key"] for entry in entries if entry["key"] != key))
     return done
 
 
@@ -537,10 +538,15 @@ def _say_once(run: Path, key: str, text: str, is_lead_stopped: bool = False) -> 
     """Into the inbox (kept for whoever leads next) and, when the lead can read it, to the lead"""
     if key in store.read_json(state_path(run), {}).get("said", []):
         return []
-    _change_state(state_path(run), lambda state: state.setdefault("said", []).append(key))
-    text = anomalies.seen(run, key, text)
+    try:
+        text = anomalies.seen(run, key, text)
+    except Exception as error:  # noqa: BLE001 - the record is extra: the message goes out without it
+        failed = type(error).__name__
+        _change_state(state_path(run), lambda state: state.update(last_error=failed))
     if not inbox.text_refusal(text):
         inbox.add(run, "watcher", "report", None, text)
+    # Marked only once it is in the inbox: a message that failed on the way is said at the next look
+    _mark_said(run, key)
     holder = seat.holder_entry(run)
     if not is_lead_stopped and holder:
         lead = roster.agent_by_id(run, holder["agent_id"])
