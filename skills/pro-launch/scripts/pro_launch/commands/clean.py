@@ -13,6 +13,7 @@ from common import reclaim
 
 from pro_launch import clean_rules
 from pro_launch.registry import Command
+from pro_launch.runtime import procs
 from pro_launch.runtime.output import out
 
 LIST_SCOPE = "launch"
@@ -46,7 +47,7 @@ def _apply(launch: Path, list_path: str) -> dict:
     def is_still_idle(path: Path) -> bool:
         for parent in path.parents:
             if parent.name == ".browser-profile" or parent.parent.name == "browser-profiles":
-                return clean_rules.idle_skip_reason(parent, paths.process_commands()) is None
+                return clean_rules.idle_skip_reason(parent, procs.process_commands()) is None
         return True
 
     before = reclaim.measure(launch)[0]

@@ -13,6 +13,7 @@ from pathlib import Path
 from common import projectops_paths as paths
 from common import reclaim
 from common.upload_record import uploaded_hashes
+from pro_launch.runtime import procs
 
 # Downloaded by the browser into the profile root, the same copy in every profile
 COMPONENT_NAMES = (
@@ -46,7 +47,7 @@ def idle_skip_reason(profile: Path, commands: dict | None) -> str | None:
 
 def survey(launch: Path) -> dict:
     """{offered, listed_only, skipped, profiles}: what may go now, what is only shown, what is left alone and why"""
-    commands = paths.process_commands()
+    commands = procs.process_commands()
     offered, skipped, profiles = [], [], []
     scratch_age = _scratch_ages(launch)
     for profile in paths.browser_profile_folders(launch):
