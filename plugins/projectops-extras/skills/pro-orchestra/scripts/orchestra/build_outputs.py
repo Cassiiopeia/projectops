@@ -23,7 +23,7 @@ MINIMUM_BYTES = 50 * 1024 * 1024
 def removable(run: Path, only_task_id: str | None = None) -> list:
     """[{task_id, path, bytes}] largest first"""
     tasks = ledger.list_tasks(run)
-    worktrees = {task["id"]: _worktree_of(run, task) for task in tasks}
+    worktrees = {task["id"]: worktree_of(run, task) for task in tasks}
     busy = {worktrees[task["id"]] for task in tasks if task["status"] != statuses.STATUS_VERIFIED}
     found: dict = {}
     for task in tasks:
@@ -54,7 +54,7 @@ def remove(entries: list) -> list:
     return done
 
 
-def _worktree_of(run: Path, task: dict) -> Path | None:
+def worktree_of(run: Path, task: dict) -> Path | None:
     agent = roster.agent_by_id(run, task["agent_id"]) if task.get("agent_id") else None
     return Path(os.path.realpath(agent.worktree)) if agent and agent.worktree else None
 

@@ -35,7 +35,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Renew a lease | `heartbeat tN --agent-id A` |
 | Hand in a result | `report tN --agent-id A --summary-file F [--path P ...]` |
 | Record the final reply of a worker on another machine or in a group | `report tN --reply-file F` |
-| Accept a reported task (lead) | `verify tN --seen "one line" [--allow-identical "why"]`; a task added with `add --issue <URL\|number>` needs its proof on that issue first (a UI issue with no picture, GIF or video only adds a `visual_evidence_recommended` warning) |
+| Accept a reported task (lead) | `verify tN --seen "one line" [--allow-identical "why"] [--second-reader AGENT_ID]`; it warns when the diff touches saving, deleting, exporting or migrating data with no second reader, and offers `remove-worktree` for a clean, pushed worktree whose issues are closed; a task added with `add --issue <URL\|number>` needs its proof on that issue first (a UI issue with no picture, GIF or video only adds a `visual_evidence_recommended` warning) |
 | Send a report or design back, approve a design (lead) | `return tN --points-file F` / `approve tN` |
 | Hand in a design, or a report after `return` (worker) | `report tN --design-file F` / `report tN --summary-file F --answers-file F` |
 | Time limit of a task; more time, or cut it (lead) | `add ... --minutes M` / `extend tN --minutes M` / `split tN --tasks-file F` |

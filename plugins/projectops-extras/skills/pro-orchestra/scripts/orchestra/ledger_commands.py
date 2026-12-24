@@ -7,7 +7,7 @@ import argparse
 from pathlib import Path
 from typing import Optional, Union
 
-from . import (inbox, app_state, priority, computer_locks, statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, flows, git_source, group_commands, groups, issue_proof, ledger, model_seats, proof_files, replies, reply_dispatch, review, start_records,
+from . import (inbox, app_state, priority, computer_locks, statuses, notes, journal, accounts, build_outputs, caller_identity, caller_run, data_review, worktree_offer, flows, git_source, group_commands, groups, issue_proof, ledger, model_seats, proof_files, replies, reply_dispatch, review, start_records,
                roster, runtimes, seat, unlimited, verify_proof, watcher)
 from .defaults import DEFAULTS
 from .leases import lease_end_text
@@ -368,11 +368,26 @@ def cmd_verify(args) -> dict:
             if builds:
                 answer["build_outputs"] = builds
                 warnings.append(f"{len(builds)} build folder(s) of this task can go: clean-builds --run {context.run_id} --apply")
+        if not isinstance(outcome, Refusal) and not isinstance(task, Refusal):
+            _check_after_verify(context, task, args.second_reader, answer, warnings)
         if warnings and not isinstance(outcome, Refusal):
             answer["warnings"] = warnings
         return answer
 
     return in_run(args, execute)
+
+
+def _check_after_verify(context: RunContext, task: dict, second_reader, answer: dict, warnings: list) -> None:
+    """Data change without a second reader > warning; closed issue with a clean worktree > removal offered"""
+    worktree = build_outputs.worktree_of(context.run, task)
+    unread = data_review.warning(worktree, task["id"], task.get("agent_id"), second_reader)
+    if unread:
+        warnings.append(unread)
+    references = [value for value in (task.get("issue"), *(task.get("more_issues") or [])) if value]
+    offered = worktree_offer.offer(worktree, references)
+    if offered:
+        answer["worktree_cleanup"] = offered
+        warnings.append(worktree_offer.line(offered))
 
 
 def cmd_fail(args) -> dict:
@@ -515,6 +530,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     verify.add_argument("task_id")
     verify.add_argument("--seen", help="one line: what you looked at in the reported files")
     verify.add_argument("--allow-identical", help="why two reported pictures may be the same")
+    verify.add_argument("--second-reader", help="agent that read the diff and did not write it (changes to user data)")
     verify.set_defaults(handler=cmd_verify, lead_only=seat.always)
 
     close_task = commands_parser.add_parser("close-task", parents=[common, run_option],
