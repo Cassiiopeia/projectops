@@ -1,14 +1,46 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T01:24:05Z",
-    "currentVersion": "4.184.0",
+    "lastUpdated": "2026-12-24T01:49:14Z",
+    "currentVersion": "4.185.0",
     "projectType": "basic",
-    "totalReleases": 564,
+    "totalReleases": 565,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.185.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 1979,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Set task priority for locks and dispatch; a lead can take a lock over\n  * Status and lead take start with what stands still\n  * Status shows where each open task spends its time\n  * Heavy builds and tests share a settable number of slots\n  * Lock holders can yield between runs; long and idle holds are reported\n  * Owner questions that block a device are listed first\n\n* **Bug fixes**\n  * Reports of verified or closed tasks no longer stay in the inbox\n  * Dispatch refuses a session that is archived or ended\n  * Setup guide is written under .github/ and keeps your existing copy",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Set task priority for locks and dispatch; a lead can take a lock over",
+            "Status and lead take start with what stands still",
+            "Status shows where each open task spends its time",
+            "Heavy builds and tests share a settable number of slots",
+            "Lock holders can yield between runs; long and idle holds are reported",
+            "Owner questions that block a device are listed first"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Reports of verified or closed tasks no longer stay in the inbox",
+            "Dispatch refuses a session that is archived or ended",
+            "Setup guide is written under .github/ and keeps your existing copy"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.184.0",
       "project_type": "basic",

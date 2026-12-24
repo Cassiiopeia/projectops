@@ -1,7 +1,26 @@
 # Changelog
 
-**Current version:** 4.184.0  
-**Last updated:** 2026-12-24T01:24:05Z  
+**Current version:** 4.185.0  
+**Last updated:** 2026-12-24T01:49:14Z  
+
+---
+
+## [4.185.0] - 2026-12-24
+
+**PR:** #1979  
+
+**New features**
+- Set task priority for locks and dispatch; a lead can take a lock over
+- Status and lead take start with what stands still
+- Status shows where each open task spends its time
+- Heavy builds and tests share a settable number of slots
+- Lock holders can yield between runs; long and idle holds are reported
+- Owner questions that block a device are listed first
+
+**Bug fixes**
+- Reports of verified or closed tasks no longer stay in the inbox
+- Dispatch refuses a session that is archived or ended
+- Setup guide is written under .github/ and keeps your existing copy
 
 ---
 
