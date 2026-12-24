@@ -342,3 +342,7 @@ base64 -i AuthKey_XXXXXXXXXX.p8 | pbcopy
 ## Skip unchanged screenshots
 
 A `Fastfile` that uploads screenshots can ask first: `ios_screenshots.py --bundle-id ID --version 1.2.3 --path ios/fastlane/screenshots` prints `{"changed": false, ...}` when App Store Connect already holds the same pictures (compared by checksum). Pass `skip_screenshots: true` to `deliver` then.
+
+## When xcode-27 gives no runner
+
+When a job fails with "not acquired by Runner of type hosted", run the workflow again with the inputs `runner` = `macos-26` and `xcode_version` = `26.6`. No file change is needed; the default stays `xcode-27`. The job "Explain a missing runner" prints the command.

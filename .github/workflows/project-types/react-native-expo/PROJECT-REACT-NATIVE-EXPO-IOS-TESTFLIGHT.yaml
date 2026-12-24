@@ -69,6 +69,17 @@ on:
     # @wizard paths-anchor (for monorepos the integrator injects the paths filter here)
   workflow_dispatch:
     inputs:
+      # Another runner for this run only, e.g. when xcode-27 gives none ("not acquired by Runner")
+      runner:
+        description: "Runner for this run (empty = repo variable IOS_RUNNER, then xcode-27). e.g. macos-26"
+        required: false
+        default: ""
+        type: string
+      xcode_version:
+        description: "Xcode for this run (empty = the workflow or repo setting, then the runner's latest). e.g. 26.6"
+        required: false
+        default: ""
+        type: string
       branch:
         description: "Branch to build (empty = the branch this run starts from)"
         required: false
@@ -134,7 +145,7 @@ jobs:
   # @release-gate when: github.event_name == 'push' || inputs.mode == 'release'
   testflight:
     name: iOS build and TestFlight upload
-    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
+    runs-on: ${{ github.event.inputs.runner || vars.IOS_RUNNER || 'xcode-27' }}
     timeout-minutes: 120
     defaults:
       run:
@@ -247,7 +258,7 @@ jobs:
       # Before prebuild ios/ does not exist, so the UIScene check is skipped; Expo's template handles the lifecycle
       - name: Select Xcode version
         env:
-          XCODE_VERSION: ${{ env.XCODE_VERSION || vars.XCODE_VERSION }}
+          XCODE_VERSION: ${{ github.event.inputs.xcode_version || env.XCODE_VERSION || vars.XCODE_VERSION }}
         run: python3 .github/scripts/select_xcode.py select --apply --app-root "$APP_ROOT"
 
       - name: Install iOS device platform
@@ -565,3 +576,25 @@ jobs:
         run: |
           python3 .github/scripts/store_review.py queue-record --platform ios --action "$ACTION" \
             --version "$VERSION" --build "$BUILD" --sha "$COMMIT_SHA"
+
+  # A job that got no runner fails with nothing in its log: this says what to run instead
+  runner-help:
+    name: Explain a missing runner
+    needs: [testflight]
+    if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    steps:
+      - name: Checkout scripts
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Explain
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/ios_runner_help.py
