@@ -1,14 +1,49 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-23T23:34:36Z",
-    "currentVersion": "4.183.0",
+    "lastUpdated": "2026-12-24T01:24:05Z",
+    "currentVersion": "4.184.0",
     "projectType": "basic",
-    "totalReleases": 563,
+    "totalReleases": 564,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.184.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 1968,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * UI mockups now get an address that opens from outside this computer; the access key is required and it closes once you decide or stop\n  * The tunnel tool is downloaded only after you say yes, and a no is remembered\n  * Mockup pages gain one top bar for options, languages and on/off conditions, with the recommended option named\n\n* **Bug fixes**\n  * Orchestra no longer lets work stand still unnoticed when a worker or lock holder session has closed\n  * Store \"What's New\" text no longer names the other platform, and Spanish listings get Spanish text\n  * A refused tunnel request no longer leaves a tunnel process running\n\n* **Documentation**\n  * The README shows the install command for each tool and the right skill count in every language",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "UI mockups now get an address that opens from outside this computer; the access key is required and it closes once you decide or stop",
+            "The tunnel tool is downloaded only after you say yes, and a no is remembered",
+            "Mockup pages gain one top bar for options, languages and on/off conditions, with the recommended option named"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Orchestra no longer lets work stand still unnoticed when a worker or lock holder session has closed",
+            "Store \"What's New\" text no longer names the other platform, and Spanish listings get Spanish text",
+            "A refused tunnel request no longer leaves a tunnel process running"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "The README shows the install command for each tool and the right skill count in every language"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.183.0",
       "project_type": "basic",
