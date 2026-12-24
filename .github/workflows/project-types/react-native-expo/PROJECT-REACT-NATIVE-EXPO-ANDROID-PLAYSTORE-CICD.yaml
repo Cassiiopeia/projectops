@@ -279,6 +279,21 @@ jobs:
       - name: Smoke test the release build
         run: python3 .github/scripts/android_smoke.py --aab "$(find aab -name '*.aab' | head -n 1)"
 
+      # The same file and resolver as the Flutter workflow. This pipeline ends at closed testing, so only that switch
+      # applies here; a setting for the production track is named in a warning instead of silently doing nothing.
+      - name: Resolve store deploy config
+        env:
+          INPUT_PROMOTE_TO_CLOSED_TESTING: ${{ github.event.inputs.promote_to_closed_testing }}
+        run: |
+          resolved="$RUNNER_TEMP/store-deploy.env"
+          : > "$resolved"
+          GITHUB_ENV="$resolved" python3 .github/scripts/store_deploy_config.py resolve --platform android
+          grep '^PROMOTE_TO_CLOSED_TESTING=' "$resolved" >> "$GITHUB_ENV" || true
+          ignored=$(grep -E '^(DEPLOY_MODE=store_(prepare|submit)|PRODUCTION_ROLLOUT=|PROMOTE_TO_OPEN_TESTING=true|STORE_RELEASE_MODE=)' "$resolved" | cut -d= -f1 | tr '\n' ' ' || true)
+          if [ -n "$ignored" ]; then
+            echo "::warning title=store-deploy.json::Not applied by the Expo Android workflow, which ends at closed testing: $ignored"
+          fi
+
       - name: Set up Ruby
         uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1
         with:

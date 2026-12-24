@@ -21,6 +21,8 @@ Six workflows are installed:
 | `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` | Every hour, manual | Submits the newest queued iOS build for App Store review once the earlier review ends (no build, ends in seconds when nothing is queued) |
 | `PROJECT-REACT-NATIVE-EXPO-IOS-RERUN` | When the iOS workflow ends | Reruns, once, the jobs cancelled because no macOS runner was given |
 
+**`.github/config/store-deploy.json`**: the Android workflow reads `android.promote_closed_testing` (promotion to closed testing) and `wait_for_review`. This pipeline ends at closed testing, so production settings (`deploy_mode`, `production_rollout`, `release_after_approval`) are not applied and a warning names them.
+
 When `version.yml` sets `deploy_trigger_branch`, the two store workflows run on that branch instead of `main`.
 
 ## How the builds work
