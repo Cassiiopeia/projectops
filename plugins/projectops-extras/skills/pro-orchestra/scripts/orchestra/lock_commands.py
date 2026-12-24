@@ -99,7 +99,7 @@ def cmd_run(args) -> dict:
         if not args.run_command:
             return {"ok": False, "code": "bad_args", "summary": "no command to run",
                     "next": f"orchestra_cli.py lock run {args.name} -- <command>"}
-        name = device_lock_bridge.normalise_lock_name(args.name)
+        name = computer_locks.normalise_lock_name(args.name)
         agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
         is_nested = name in os.environ.get(RUNNING_UNDER_VARIABLE, "").split(",")
         if not is_nested:
@@ -312,7 +312,8 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
         return refusal_answer(context, Refusal("lock_taker_stopped", {"agent_id": agent_id}))
     agent = roster.agent_by_id(context.run, agent_id)
     run_meta = store.read_json(context.run / store.RUN_FILE_NAME, {})
-    name = device_lock_bridge.normalise_lock_name(args.name)
+    name = computer_locks.normalise_lock_name(args.name)
+    slots = max(1, int(context.effective.get("machine.heavy_slots") or 1)) if name == computer_locks.HEAVY_NAME else 1
     # Ids pro-launch recognises the holder by: this shell's ids when the caller takes it for itself (a lead taking one for a worker
     # has other ids), and the session the roster bound to the holder
     own_ids = caller_identity.environment_ids()
@@ -324,8 +325,10 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
                                    tuple(dict.fromkeys(holder_session_ids)))
     # Check the pro-launch lease and write the lock in one step under the shared lock (pro-launch claims under it too)
     # Before the take: a lock seen in use is renewed before it could be judged stale
-    _note_ended_holder(name, agent_id)
-    _look_at_holder(name, agent_id)
+    held_names = computer_locks.family(name) or [name]
+    for held_name in held_names:
+        _note_ended_holder(held_name, agent_id)
+        _look_at_holder(held_name, agent_id)
     try:
         with device_lock_bridge.exclusive(_bridge_lock_path()):
             # A device that a pro-launch lease of another session holds is not taken (the same device, the same answer)
@@ -336,9 +339,11 @@ def _take(context: RunContext, args, is_waiting: bool) -> dict:
                 return refusal_answer(context, Refusal("device_leased", leased))
             # The caller already drives the device by its own lease: whoever queues for it cannot use it yet anyway
             is_leased_by_caller = device_lock_bridge.blocking_launch_lease(_launch_ledger_path(), name, (), proc.pid_alive)
-            granted = computer_locks.take(name, holder, minutes, args.holder_observed, _dead_grant(context, name, agent_id),
+            dead_grant = next((grant for grant in (_dead_grant(context, held_name, agent_id) for held_name in held_names)
+                               if grant is not None), None)
+            granted = computer_locks.take(name, holder, minutes, args.holder_observed, dead_grant,
                                           (lambda *_waiter: True) if is_leased_by_caller else _is_stopped, is_waiting,
-                                          args.lock_command != "run", _queue_rank, _expected_minutes(args, name))
+                                          args.lock_command != "run", _queue_rank, _expected_minutes(args, name), slots)
     except device_lock_bridge.BridgeLockBusy as error:
         return refusal_answer(context, Refusal("device_check_busy", {"name": name, "reason": str(error)[:200]}))
     if isinstance(granted, Refusal):
