@@ -21,9 +21,15 @@ def _watch(context: run_context.RunContext, args) -> dict:
             store.write_json(path, {**store.read_json(path, {}), "is_off": bool(args.off), "is_on": bool(args.on)}, 0o600)
     if args.auto_next:
         below = args.auto_next_below
-        setting = {"below_percent": below} if args.auto_next == "on" else None
         with store.locked(path):
-            store.write_json(path, {**store.read_json(path, {}), "auto_next": setting}, 0o600)
+            saved = store.read_json(path, {})
+            resting = (saved.get("auto_next") or {}).get("resting") or []
+            setting = {"below_percent": below, "resting": resting} if args.auto_next == "on" else None
+            store.write_json(path, {**saved, "auto_next": setting}, 0o600)
+    if args.rest or args.wake:
+        refused = _rest(path, args)
+        if refused:
+            return refused
     if args.once:
         return {"ok": True, "summary": "looked once", "done": watcher.tick(context.run)}
     watcher.ensure_started(context.run, context.effective)
@@ -33,6 +39,20 @@ def _watch(context: run_context.RunContext, args) -> dict:
     return {"ok": True, "summary": f"this run is {'watched' if is_running else 'not watched'}", "is_running": is_running,
             "waiting": state.get("waiting") or [], "auto_next": state.get("auto_next"), "last_error": state.get("last_error"),
             "next": "orchestra_cli.py watch --off" if is_running else "orchestra_cli.py watch --on"}
+
+
+def _rest(path, args) -> dict | None:
+    """--rest / --wake: a worker told to stand down is given nothing by auto next"""
+    with store.locked(path):
+        saved = store.read_json(path, {})
+        setting = saved.get("auto_next")
+        if not setting:
+            return {"ok": False, "code": "auto_next_off", "summary": "auto next is off for this run",
+                    "next": "orchestra_cli.py watch --auto-next on"}
+        resting = [agent_id for agent_id in setting.get("resting") or [] if agent_id != (args.rest or args.wake)]
+        setting["resting"] = [*resting, args.rest] if args.rest else resting
+        store.write_json(path, {**saved, "auto_next": setting}, 0o600)
+    return None
 
 
 def register(commands, common: argparse.ArgumentParser) -> None:
@@ -45,7 +65,9 @@ def register(commands, common: argparse.ArgumentParser) -> None:
                        help="this run only: an idle worker takes the next ready task (not held, its locks free)")
     watch.add_argument("--auto-next-below", type=float, metavar="PERCENT",
                        help="with --auto-next on: give work only while every account window is below this")
+    watch.add_argument("--rest", metavar="AGENT", help="auto next gives this worker nothing until --wake")
+    watch.add_argument("--wake", metavar="AGENT", help="let auto next use this worker again")
     watch.add_argument("--once", action="store_true", help="look once now and act")
     watch.add_argument("--loop", action="store_true", help=argparse.SUPPRESS)
     # Handing out work spends usage: the switch is the lead's
-    watch.set_defaults(handler=cmd_watch, lead_only=lambda args, _run: bool(args.auto_next))
+    watch.set_defaults(handler=cmd_watch, lead_only=lambda args, _run: bool(args.auto_next or args.rest or args.wake))

@@ -12,9 +12,12 @@ from typing import Optional
 from . import (computer_locks, dispatch_commands, ledger, limit_signals, project, roster, runtimes, session_dispatch,
                statuses, stops, strings)
 from .defaults import LEAD_ROLE_NAME
+from .leases import is_within_minutes
 from .run_context import RunContext
 
 FINISHED_STATUSES = (statuses.STATUS_VERIFIED, statuses.STATUS_CANCELLED)
+# A task just added is left alone this long: the lead is about to start a worker for it
+NEW_TASK_GRACE_MINUTES = 10
 
 
 def give(run: Path, root, setting: Optional[dict], read: dict) -> list:
@@ -26,7 +29,8 @@ def give(run: Path, root, setting: Optional[dict], read: dict) -> list:
     ready = _open_tasks(run)
     if not ready:
         return []
-    for agent in _idle_workers(run):
+    resting = set(setting.get("resting") or [])
+    for agent in (agent for agent in _idle_workers(run) if agent.agent_id not in resting):
         if not _has_room(agent.profile, setting.get("below_percent"), read):
             continue
         context = RunContext(strings.Strings("en"), project.detect(Path(root)), run, run.name)
@@ -40,8 +44,10 @@ def give(run: Path, root, setting: Optional[dict], read: dict) -> list:
 
 
 def _open_tasks(run: Path) -> list:
-    """Ready tasks of this computer that nobody holds back and whose locks are neither held nor waited for"""
-    ready = [task for task in ledger.ready_tasks(run) if not task.get("machine") and not task.get("held")]
+    """Ready tasks of this computer that nobody holds back and whose locks are neither held nor waited for
+    (a task just added is left to the lead)"""
+    ready = [task for task in ledger.ready_tasks(run) if not task.get("machine") and not task.get("held")
+             and not is_within_minutes(task.get("added_at"), NEW_TASK_GRACE_MINUTES)]
     if not any(task.get("locks") for task in ready):
         return ready
     in_use = {row["name"] for row in computer_locks.held() if not row["is_stale"]} | set(computer_locks.queues())

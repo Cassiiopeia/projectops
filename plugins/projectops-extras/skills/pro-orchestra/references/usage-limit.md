@@ -13,6 +13,9 @@ With a `PROJECTOPS_HOME` of its own (tests, trials) a run is watched only after 
 | The lead's five-hour window at its handoff point (`config.md`: by plan or profile), or nearly full at this speed | `lead.on_limit=successor`: starts the successor now, while the old lead still has room; otherwise tells the lead once to run `lead check` and hand over |
 | The lead or a worker at its limit, proven | `lead.on_limit`: `wait` (default: wakes it after the reset, one per look), `tell` (inbox, system notification, the sentence to paste) or `successor` (starts a new session in its place) |
 
+When the stopped lead's account resets late and an earlier lead's account is free, that earlier lead is asked to take
+over (no new session, so the daily cap on successors does not hold it back).
+
 A worker stopped by a limit is marked in the ledger (`limit_stop`), so it is not taken for a crash. With `tell` its task is
 also set to `interrupted`; `reap` then lists it under `limit_stopped` and, once usage-guard says go for that account, names
 `dispatch <id> --profile <alias>`. Run `reap` at `lead take`, after a wake-up and after `usage-guard wait` returns.
@@ -21,7 +24,8 @@ A stop at your own cap counts too (a usage-guard rule such as 90% of the five-ho
 for that account, so a cap is never crossed. `watch --auto-next on` (one run at a time) also gives an idle worker the next ready task: never a held one
 (`add --hold`, `hold tN`, `hold tN --release`), never while a lock it needs (`add --lock device:<serial>`) is held or waited
 for, and with `--auto-next-below 70` only while every window of the account is under 70%. A device or release task needs its
-`--lock` or `--hold`: the title alone does not tell.
+`--lock` or `--hold`: the title alone does not tell. A task added less than 10 minutes ago is left alone, and
+`watch --rest <agent>` / `--wake <agent>` keeps a worker the lead told to stand down out of it.
 The watcher runs on macOS, Linux and Windows.
 
 Proof, one of: (C) usage-guard says stop for the account and the session stands still as in (B); (A) the transcript ends at the usage-limit error and the window is full; (B) the window is full, the
