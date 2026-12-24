@@ -27,8 +27,10 @@ def read_numeric_argument(args, name: str):
                            "hint": f"actions {args.sub} {args.owner} {args.repo} <{name}>"})
 
 
-# Maximum wait for one call (so it finishes within the harness command time limit)
-_WAIT_MAX_SECONDS = 540
+# Maximum wait for one call (6h, the Actions job limit); a call past the harness command limit runs in the background
+_WAIT_MAX_SECONDS = 6 * 60 * 60
+# Exit code of a wait that timed out with a run still going, so a wrapper never reads it as finished
+_WAIT_STILL_RUNNING_EXIT_CODE = 3
 
 # actions operation names (first positional argument)
 ACTIONS_SUBCOMMANDS = ("show-run", "joblog", "list-failed", "resolve-pr", "resolve-branch",
@@ -164,7 +166,7 @@ def cmd_actions(args, api) -> int:
                 return _emit_wait_many(args, api, run_ids, pat, timeout_seconds)
             run_id = run_ids[0]
             result = api.wait_for_run(args.owner, args.repo, run_id, pat, timeout_seconds)
-            return emit({
+            return _emit_wait_result({
                 **result,
                 "summary": (f"Run {run_id} {result.get('conclusion')}" if result["finished"]
                             else f"Run {run_id} still {result.get('status')} (waited {result['waited_seconds']}s)"),
@@ -216,6 +218,14 @@ def cmd_actions(args, api) -> int:
         return api_error(e)
 
 
+def _emit_wait_result(payload: dict) -> int:
+    """Finished > exit 0, still running at the timeout > code still_running and a non-zero exit"""
+    if payload["finished"]:
+        return emit(payload)
+    emit({**payload, "code": "still_running"})
+    return _WAIT_STILL_RUNNING_EXIT_CODE
+
+
 def _is_run_id(api, args, value: int, pat: str) -> bool:
     """When the job log is 404: whether that number is a run id (run id if the run lookup works)"""
     try:
@@ -251,7 +261,7 @@ def _emit_wait_many(args, api, run_ids: list, pat: str, timeout_seconds: int) ->
     else:
         next_step = None
     conclusions = ", ".join(f"{run.get('run_id')} {run.get('conclusion') or run.get('status')}" for run in result["runs"])
-    return emit({**result, "failed_job_ids": failed_job_ids,
+    return _emit_wait_result({**result, "failed_job_ids": failed_job_ids,
                  "summary": (f"all {len(run_ids)} run(s) finished: {conclusions}" if result["finished"]
                              else f"{len(result['pending_run_ids'])} run(s) still running (waited {result['waited_seconds']}s)"),
                  "next": next_step})
@@ -282,7 +292,7 @@ def _configure_actions(parser) -> None:
     parser.add_argument("--input", action="append", default=None, metavar="KEY=VALUE", help="dispatch: workflow input (repeatable)")
     parser.add_argument("--failed-only", dest="failed_only", action="store_true", help="rerun: failed jobs only")
     parser.add_argument("--force", action="store_true", help="cancel: force cancel (also stops always() steps). dispatch: run even if checkout uses a fixed ref")
-    parser.add_argument("--timeout", type=int, default=300, help="wait: max seconds to wait (up to 540)")
+    parser.add_argument("--timeout", type=int, default=300, help="wait: max seconds to wait (default 300); a run still going then exits 3 with code still_running")
     parser.add_argument("--tail", type=int, default=30, help="Log line count")
     parser.add_argument("--limit", type=int, default=10, help="Run count limit")
 

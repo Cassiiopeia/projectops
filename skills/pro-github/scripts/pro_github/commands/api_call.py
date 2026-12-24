@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from urllib.parse import unquote
 
 from common.emit import emit
 from common.gh_client import GitHubAPIError
@@ -35,7 +36,9 @@ def resolve_api_path(owner: str, repo: str, path: str) -> str:
 
 def is_path_in_scope(method: str, path: str, prefix: str) -> bool:
     """Only paths under this repo, or allowed global paths called with GET"""
-    if ".." in path or "://" in path:
+    # Only a whole ".." segment (also percent-encoded) climbs out; compare/a...b is a normal segment
+    segments = unquote(path.split("?", 1)[0]).replace("\\", "/").split("/")
+    if ".." in segments or "://" in path:
         return False
     if method in READ_METHODS and path.split("?", 1)[0] in READ_ONLY_GLOBAL_PATHS:
         return True
