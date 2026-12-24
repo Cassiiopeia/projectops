@@ -16,6 +16,7 @@
 
 **Bug fixes**
 - iOS release archive works with Swift packages: the team goes to every target and the profile to app targets only, the encryption key is written to the root dictionary, and an IPA missing a plugin usage description is stopped (shipped in 4.195.0)
+- Nested dictionaries that still hold a stray encryption key are named in the report
 
 ---
 
