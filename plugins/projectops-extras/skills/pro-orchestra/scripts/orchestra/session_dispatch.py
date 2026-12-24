@@ -41,6 +41,9 @@ def assign(context: RunContext, task: dict, session_ref: str, role: str, runtime
     if runtime is None:
         return refusal_answer(context, Refusal("runtime_mismatch", {"reason": "no runtime can message that session: pass --runtime"}))
     target = (entry or {}).get("runtime_ref") or agent_id
+    ended = runtime.ended_refs()
+    if ended is not None and target in ended:
+        return refusal_answer(context, Refusal("session_ended", {"agent_id": agent_id, "task_id": task["id"]}))
     # worker_ref marks the session as busy for the next dispatch; the claim then makes the agent the task's owner
     recorded = ledger.record_route_reason(context.run, task["id"], f"existing session {target}", context.retry_policy(),
                                           worker_ref=target, allow_overlap=allow_overlap, agent_id=agent_id)
