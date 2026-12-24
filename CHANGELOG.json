@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T11:36:56Z",
-    "currentVersion": "4.199.5",
+    "lastUpdated": "2026-12-24T14:25:49Z",
+    "currentVersion": "4.199.6",
     "projectType": "basic",
-    "totalReleases": 593,
+    "totalReleases": 594,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.199.6",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2127,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * When the lead stops at a usage limit, an earlier lead on a free account is asked to take the seat\n  * Automatic next-task assignment leaves just-added tasks and resting workers alone",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "When the lead stops at a usage limit, an earlier lead on a free account is asked to take the seat",
+            "Automatic next-task assignment leaves just-added tasks and resting workers alone"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.199.5",
       "project_type": "basic",

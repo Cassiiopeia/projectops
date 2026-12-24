@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.199.5  
-**Last updated:** 2026-12-24T11:36:56Z  
+**Current version:** 4.199.6  
+**Last updated:** 2026-12-24T14:25:49Z  
+
+---
+
+## [4.199.6] - 2026-12-24
+
+**PR:** #2127  
+
+**Bug fixes**
+- When the lead stops at a usage limit, an earlier lead on a free account is asked to take the seat
+- Automatic next-task assignment leaves just-added tasks and resting workers alone
 
 ---
 
