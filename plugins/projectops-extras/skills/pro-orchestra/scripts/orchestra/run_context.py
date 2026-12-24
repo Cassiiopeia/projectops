@@ -196,6 +196,8 @@ REFUSAL_NEXT_STEPS = {
     "device_check_busy": "another process holds the device check for a long time: run the command again in a minute (nothing was changed)",
     "lock_needs_agent": "pass --agent-id (your id in this run)",
     "lock_not_yours": "only the holder or the lead of its run releases it; orchestra_cli.py lock list",
+    "lock_leave_denied": "only the waiting agent or the lead of its run removes it from the line; a lead passes --run and --agent-id",
+    "lock_left": "nothing to do; run orchestra_cli.py lock wait <name> again only if the lock is needed again",
     "resume_not_allowed": "run orchestra_cli.py lead resume as the current lead (--agent-id), or after details.resume_after "
                           "when the save point recorded one; orchestra_cli.py lead check ends the pause too when it continues",
 }
