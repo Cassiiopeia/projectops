@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.201.1  
-**Last updated:** 2026-12-24T20:11:12Z  
+**Current version:** 4.201.2  
+**Last updated:** 2026-12-24T20:16:44Z  
+
+---
+
+## [4.201.2] - 2026-12-24
+
+**PR:** #2169  
+
+**Bug fixes**
+- The lead of a multi-agent run is no longer woken by an empty "workers" message
+- A worker that is still writing or waiting on its own background command is no longer reported as stalled
+- A task that belongs to another repository is now worked there, with that repository's forbidden commands
+- Results written in the issue body are now counted when looking for missing evidence
 
 ---
 

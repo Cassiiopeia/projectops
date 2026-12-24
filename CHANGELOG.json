@@ -1,14 +1,36 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T20:11:12Z",
-    "currentVersion": "4.201.1",
+    "lastUpdated": "2026-12-24T20:16:44Z",
+    "currentVersion": "4.201.2",
     "projectType": "basic",
-    "totalReleases": 604,
+    "totalReleases": 605,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.201.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2169,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The lead of a multi-agent run is no longer woken by an empty \"workers\" message\n  * A worker that is still writing or waiting on its own background command is no longer reported as stalled\n  * A task that belongs to another repository is now worked there, with that repository's forbidden commands\n  * Results written in the issue body are now counted when looking for missing evidence",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The lead of a multi-agent run is no longer woken by an empty \"workers\" message",
+            "A worker that is still writing or waiting on its own background command is no longer reported as stalled",
+            "A task that belongs to another repository is now worked there, with that repository's forbidden commands",
+            "Results written in the issue body are now counted when looking for missing evidence"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.201.1",
       "project_type": "basic",
