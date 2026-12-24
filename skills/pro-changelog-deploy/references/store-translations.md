@@ -15,9 +15,11 @@ All three are values CI reads, so they live in the repo, not in `config.json`. I
 
 ## Why
 
-Stores have a separate "What's New" field per language. If you upload one text to every language, English, Japanese and Chinese users see Korean. But you cannot leave untranslated languages empty either: App Store Connect rejects a review submission if even one language has an empty What's New. So **make translation drafts and get user approval**; for languages without a translation, the deploy step fills in the base-language text, or a short general sentence when that text is Korean and the listing is English, Japanese or Chinese.
+Stores have a separate "What's New" field per language. If you upload one text to every language, English, Japanese and Chinese users see Korean. But you cannot leave untranslated languages empty either: App Store Connect rejects a review submission if even one language has an empty What's New. So **make translation drafts and get user approval**; for languages without a translation, the deploy step fills in the base-language text, or a short general sentence when that text is Korean and the listing is English, Japanese, Chinese or Spanish.
 
 Do not call an external AI service. The agent running this skill translates directly.
+
+The App Store text leaves out lines that name Android or Google Play, and the Play text leaves out lines that name iOS, iPhone, iPad or the App Store (#1955).
 
 ## Choosing target languages
 
@@ -29,7 +31,7 @@ Do not call an external AI service. The agent running this skill translates dire
 | `store_locales_ios` | (optional) only when the App Store differs — if present, the App Store uses this list |
 | `store_locales_play` | (optional) only when Play differs — if present, Play uses this list |
 
-- **The first entry is the base language** (`base_locale`). For languages without a translation, the deploy step fills in the notes text (never Korean text into an English, Japanese or Chinese listing). Per-store lists also keep the same base language as their first entry.
+- **The first entry is the base language** (`base_locale`). For languages without a translation, the deploy step fills in the notes text (never Korean text into an English, Japanese, Chinese or Spanish listing). Per-store lists also keep the same base language as their first entry.
 - A language that only one store has is still a translation target, because that store uses it. Example: shared `[ko-KR, en-US]`, play `[ko-KR, en-US, ja-JP]`, notes `ko` → `en-US`, `ja-JP`.
 - **If the notes language differs from the base language, the base language is a translation target too.** Example: notes `en`, `store_locales: [ko-KR, en-US]` → `ko-KR`. Miss it and English notes go up to the Korean store.
 - On the approval screen, state in one line for each translation which store uses it (`App Store`/`Play`/`both`).

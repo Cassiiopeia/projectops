@@ -102,11 +102,31 @@ _INTERNAL_WORDS = re.compile(
 _SECTION_LINE = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*(?P<bold>[^*]+)\*\*|#{1,6}\s+(?P<heading>.+?))\s*:?\s*$")
 _BULLET_LINE = re.compile(r"^\s*[-*•]\s+(?P<item>.+)$")
 
+# A store must not show the other platform's name in What's New (App Review Guideline 2.3.10)
+_OTHER_PLATFORM = {
+    "ios": re.compile(
+        r"(?<![A-Za-z])(?:android|google ?play|play ?store)(?![A-Za-z])|안드로이드|구글 ?플레이|플레이 ?스토어|アンドロイド|安卓",
+        re.IGNORECASE),
+    "play": re.compile(
+        r"(?<![A-Za-z])(?:ios|ipados|iphone|ipad|app ?store|testflight)(?![A-Za-z])|아이폰|아이패드|앱 ?스토어|アイフォン",
+        re.IGNORECASE),
+}
+
+
+def drop_other_platform_lines(text: str, platform: str | None) -> str:
+    """Lines naming the other platform are left out. Without a platform the text is returned as is."""
+    pattern = _OTHER_PLATFORM.get(platform or "")
+    if not pattern:
+        return text
+    return "\n".join(line for line in (text or "").splitlines() if not pattern.search(line)).strip()
+
+
 # Sentence per language for a listing that must not receive Korean text
 FALLBACK_BY_LANGUAGE = {
     "en": "Bug fixes and stability improvements.",
     "ja": "不具合の修正と安定性の向上を行いました。",
     "zh": "修复了一些问题，提升了稳定性。",
+    "es": "Corrección de errores y mejoras de estabilidad.",
 }
 _HANGUL = re.compile(r"[가-힣]")
 
@@ -121,11 +141,11 @@ def _plain_item(line: str) -> str:
     return re.sub(r"\s{2,}", " ", line).strip(" -:,")
 
 
-def plain_store_text(notes: str) -> str:
+def plain_store_text(notes: str, platform: str | None = None) -> str:
     """Release notes > the user-facing bullet lines as plain text. Empty when nothing is left.
 
     Only bullets count, so headers like "version X update" drop out. A whole internal section and any line
-    with a development word are left out.
+    with a development word are left out. With a platform, lines naming the other platform are left out too.
     """
     items: list[str] = []
     is_internal_section = False
@@ -141,7 +161,7 @@ def plain_store_text(notes: str) -> str:
         item = _plain_item(bullet.group("item"))
         if len(item) > 1 and not _INTERNAL_WORDS.search(item) and item not in items:
             items.append(item)
-    return "\n".join("• " + item for item in items)
+    return drop_other_platform_lines("\n".join("• " + item for item in items), platform)
 
 
 def canonical(locale: str) -> str:
@@ -197,14 +217,16 @@ def read_store_locales(version_yml_text: str, platform: str | None = None) -> li
     return _read_list(version_yml_text, "store_locales") or []
 
 
-def locale_text(release: dict | None, locale: str, default_text: str) -> tuple[str, str]:
+def locale_text(release: dict | None, locale: str, default_text: str,
+                platform: str | None = None) -> tuple[str, str]:
     """(text, source). An empty per-language text falls back to the default-language text — an empty What's New fails review submission."""
     notes = (release or {}).get("store_notes") or {}
     for key, value in notes.items():
         if canonical(key) == locale and str(value or "").strip():
             # A translation written without bullets is kept as written
-            text = plain_store_text(str(value)) or str(value).strip()
-            return text, "store_notes"
+            text = drop_other_platform_lines(plain_store_text(str(value)) or str(value).strip(), platform)
+            if text:
+                return text, "store_notes"
     return default_text, "default"
 
 
@@ -256,7 +278,7 @@ def cmd_write(args) -> dict:
 
     default_text = (args.override or "").strip()
     if not default_text:
-        default_text = _read(args.default_file)
+        default_text = drop_other_platform_lines(_read(args.default_file), args.platform)
     if not default_text:
         default_text = FALLBACK_TEXT
 
@@ -287,7 +309,7 @@ def cmd_write(args) -> dict:
             continue
         # A translation wins for its language (the default one too) unless a fixed text was asked for
         is_fixed = bool((args.override or "").strip())
-        text, source = (default_text, "default") if is_fixed else locale_text(release, loc, default_text)
+        text, source = (default_text, "default") if is_fixed else locale_text(release, loc, default_text, args.platform)
         if source == "default" and not is_fixed:
             text = guarded_default(loc, default_text)
         if args.platform == "play":

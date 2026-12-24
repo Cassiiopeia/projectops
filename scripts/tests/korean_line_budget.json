@@ -10,7 +10,7 @@
     ".github/scripts/ios_release_rules.py": 2,
     ".github/scripts/issue_assignment.cjs": 1,
     ".github/scripts/issue_helper.py": 9,
-    ".github/scripts/store_notes.py": 6,
+    ".github/scripts/store_notes.py": 8,
     ".github/scripts/template_initializer.py": 2,
     ".github/util/common/github-projects-sync-worker/GITHUB_PROJECTS_SYNC_WORKER_GUIDE.md": 7,
     ".github/util/common/github-projects-sync-worker/src/index.ts": 1,
