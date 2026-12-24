@@ -31,7 +31,7 @@ Claude 계정에 플러그인으로 추가하면 채팅(웹·데스크톱·모�
 1. 브라우저에서 [claude.ai/plugins/marketplaces](https://claude.ai/plugins/marketplaces)를 엽니다. 데스크톱 앱에서는 **Customize > Plugins**(플러그인)를 엽니다([claude.ai/customize/plugins](https://claude.ai/customize/plugins)와 같은 화면입니다).
 2. **Add > Add marketplace > Add from a repository**(마켓플레이스 추가 > 저장소에서 추가)를 누르고 `Cassiiopeia/projectops`를 입력합니다. 전체 주소 `https://github.com/Cassiiopeia/projectops`도 됩니다.
 3. 마켓플레이스의 **Sync automatically**(자동 동기화)를 켜 두면 릴리스마다 새 버전이 계정에 알아서 들어옵니다. 지금 바로 받으려면 **Check for updates**를 누릅니다.
-4. `projectops`(핵심 19종)를 추가하고, 필요하면 `projectops-extras`(선택 9종)도 추가합니다.
+4. `projectops`(핵심 18종)를 추가하고, 필요하면 `projectops-extras`(선택 9종)도 추가합니다.
 
 자주 헷갈리는 점:
 

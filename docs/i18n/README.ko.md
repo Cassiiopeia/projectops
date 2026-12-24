@@ -89,7 +89,7 @@ Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필�
   <img src="https://raw.githubusercontent.com/Cassiiopeia/projectops/main/docs/images/readme-skills.ko.webp" alt="스킬 18개를 개발 사이클, 만들고 확인하기, 디자인·미디어·관리 세 묶음으로 정리한 그림" width="100%">
 </picture>
 
-**Agent Skills** (19종)는 Claude Code, Codex CLI, Gemini CLI, Cursor, GitHub Copilot, omp(oh-my-pi)에서 동작하고 내 스타일로 씁니다 (`~/.projectops/config/config.json`, [Skills 가이드](https://cassiiopeia.github.io/projectops/ko/skills) 참고). 설계·계획·구현은 `superpowers`(brainstorming → writing-plans → executing-plans)가 맡습니다.
+**Agent Skills** (18종)는 Claude Code, Codex CLI, Gemini CLI, Cursor, GitHub Copilot, omp(oh-my-pi)에서 동작하고 내 스타일로 씁니다 (`~/.projectops/config/config.json`, [Skills 가이드](https://cassiiopeia.github.io/projectops/ko/skills) 참고). 설계·계획·구현은 `superpowers`(brainstorming → writing-plans → executing-plans)가 맡습니다.
 
 ### Claude 앱(claude.ai·데스크톱)에서 쓰기
 
@@ -101,8 +101,26 @@ Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필�
 
 휴대폰 앱에는 이 메뉴가 없으니 브라우저에서 한 번 해 주세요. **커스텀 커넥터 추가(Add custom connector)**는 MCP 서버 주소를 받는 창이라 여기에 넣으면 https 오류가 납니다. 설치할 때 나오는 "코드를 실행하는 구성요소" 경고는 플러그인의 hooks 이야기이고, hooks는 Cowork와 Claude Code에서 내 컴퓨터에서만 돕니다. git이나 GitHub 토큰이 필요한 스킬은 여전히 Claude Code가 있어야 합니다: [채팅에서 되는 것](https://cassiiopeia.github.io/projectops/ko/skills).
 
+```bash
+# Claude Code
+claude plugin marketplace add Cassiiopeia/projectops
+claude plugin install projectops@projectops-marketplace --scope user
+# Gemini CLI
+gemini extensions install https://github.com/Cassiiopeia/projectops
+# Codex CLI
+codex plugin marketplace add Cassiiopeia/projectops
+codex plugin add projectops@projectops
+# 선택 (설치 후 Codex에서 /hooks 로 hook 신뢰 승인 한 번)
+# codex plugin add projectops-extras@projectops
+# omp (oh-my-pi)
+omp plugin marketplace add Cassiiopeia/projectops
+omp plugin install projectops@projectops-marketplace
+# Cursor, GitHub Copilot, 전체 메뉴
+npx projectops --mode skills
+```
+
 <details>
-<summary>Agent Skills 19종 전체와 설치 방법 보기</summary>
+<summary>Agent Skills 18종 전체와 설치 방법 보기</summary>
 
 | 묶음 | 스킬 | 용도 |
 |---|---|---|
@@ -126,24 +144,6 @@ Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필�
 | 디자인·관리 | `/pro-skill-creator` | 스킬 생성·리뷰·개선 |
 
 **고급 기능** (선택 플러그인 `projectops-extras`, `npx projectops`가 스킬을 설치한 뒤 설치 명령을 알려 줍니다): `/pro-synology-expose`, `/pro-skill-bug` (어느 세션에서든 스킬 버그 의심 보고), `/pro-disk-cleanup` (디스크 용량 안전 정리), `/pro-remote-link` (밖에서 Orca·Paseo를 여는 링크), `/pro-project-blueprint` (평소 구조·브랜치·공개 레포 시크릿·배포 방식으로 새 프로젝트 시작), `/pro-brain` (이슈, 변경 묶음, 머지마다 팀 브레인용 지식 노트, 질문 두 개로 설정), `/pro-gbrain` (질문 하나로 레포를 GBrain에 연결: 레포, 서버 브레인, 동기화, 등록부, 끝까지 검증), `/pro-usage-guard` (도구·프로필별 사용 한도를 읽고 내 규칙으로 일을 맡겨도 되는지 답함), `/pro-orchestra` (리드 하나와 워커 여럿으로 계정·도구를 넘나들며 일을 나눔: 작업 장부, 작업 종류별 배정, 임대, 한도 전 리드 인계). 설치: `claude plugin install projectops-extras@projectops-marketplace --scope user`
-
-```bash
-# Claude Code
-claude plugin marketplace add Cassiiopeia/projectops
-claude plugin install projectops@projectops-marketplace --scope user
-# Gemini CLI
-gemini extensions install https://github.com/Cassiiopeia/projectops
-# Codex CLI
-codex plugin marketplace add Cassiiopeia/projectops
-codex plugin add projectops@projectops
-# 선택 (설치 후 Codex에서 /hooks 로 hook 신뢰 승인 한 번)
-# codex plugin add projectops-extras@projectops
-# omp (oh-my-pi)
-omp plugin marketplace add Cassiiopeia/projectops
-omp plugin install projectops@projectops-marketplace
-# Cursor, GitHub Copilot, 전체 메뉴
-npx projectops --mode skills
-```
 
 </details>
 
