@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.199.12  
-**Last updated:** 2026-12-24T16:27:06Z  
+**Current version:** 4.200.0  
+**Last updated:** 2026-12-24T16:32:28Z  
+
+---
+
+## [4.200.0] - 2026-12-24
+
+**PR:** #2147  
+
+**New features**
+- Limit how many workers use one self-hosted model at once, for the whole computer (`max_sessions`) and per lead (`max_sessions_per_lead`). Settings without these keys, subscription profiles and the build lock behave as before.
 
 ---
 
