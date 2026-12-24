@@ -110,7 +110,7 @@ npx projectops --mode skills
 
 등록만 하면 두 플러그인 모두 설치되지 않습니다. 마법사는 기본 플러그인을 설치하고 고급 기능은 따로 물어봅니다. `codex plugin list`로 확인하세요. 비활성 상태를 유지하려면 해당 플러그인의 add 명령은 건너뛰세요.
 
-기본 플러그인에도 hook이 있습니다. 기기를 직접 만들거나 지우는 명령을 막는 보호 hook과, 세션이 끝날 때 빌린 기기를 돌려주고 브라우저를 닫는 정리 hook입니다. Codex는 승인하기 전까지 이 hook을 실행하지 않으니 Codex에서 `/hooks`를 한 번 열어 승인하세요.
+기본 플러그인에도 hook이 있습니다. 기기를 직접 만들거나 지우는 명령을 막는 보호 hook과, 세션이 끝날 때 빌린 기기를 돌려주고 브라우저를 닫는 정리 hook입니다. Codex는 승인하기 전까지 이 hook을 실행하지 않으니 Codex에서 `/hooks`를 한 번 열어 승인하세요. 플러그인이 업데이트되면 승인이 다시 필요할 수 있습니다. hook이 `Failed`로 나오고 `plugin contents changed; hook approval required`가 원인이면 `/hooks`에서 다시 승인하세요 (extras hook도 같음).
 
 업데이트:
 
