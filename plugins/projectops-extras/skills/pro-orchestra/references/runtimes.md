@@ -7,7 +7,7 @@ Read when you dispatch a worker, change how workers start, or a runtime call is 
 `dispatch` returns a runtime call with short model names (`opus`, `sonnet`) and a hint. You drive Paseo with Paseo's own
 skill and resolve the exact model id (`list_models`) and session mode yourself; a rejected name is retried once with the
 resolved id. `runtimes.paseo.models` and `runtimes.paseo.mode` are optional overrides, empty by default. An Orca worker
-starts on its agent's own default model unless `runtimes.orca.models` maps the short name to an id from `orca agent models`
+starts on its agent's own default model unless the model is a full id or `runtimes.orca.models` maps the short name to an id from `orca agent models`
 (an Antigravity free login may offer no choice at all). An unlimited profile (`config.md`) starts with its own model id as it
 is: `--agent omp --model custom-provider/redhorse`, plus `--effort` from `workers.effort`.
 
