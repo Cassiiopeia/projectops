@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (app_state, standstill, time_breakdown, statuses, assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, model_seats, run_lookup,  # noqa: E402
+from orchestra import (agent_ids, app_state, standstill, time_breakdown, statuses, assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, model_seats, run_lookup,  # noqa: E402
                        init_commands, lead_state, ledger_commands, review_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands, wait_commands, watch_commands, watcher, anomalies, find_commands, restore_commands, capability_check,
@@ -116,6 +116,10 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
 
     saved_tasks = ledger.get("tasks") if isinstance(ledger.get("tasks"), list) else []
     saved_roles = roster.get("roles") if isinstance(roster.get("roles"), dict) else {}
+    # Ids stored short are shown as the full ones, like every other reader
+    for entry in [*saved_tasks, *saved_roles.values()]:
+        if isinstance(entry, dict) and entry.get("agent_id"):
+            entry["agent_id"] = agent_ids.expand(entry["agent_id"])
     task_rows = [_task_row(task) for task in saved_tasks if isinstance(task, dict)]
     role_rows = [_role_row(name, entry) for name, entry in saved_roles.items() if isinstance(entry, dict)]
     task_counts = _count_by_status(task_rows)
@@ -378,6 +382,12 @@ def main(argv: list) -> int:
     except BadArgumentsExit as error:
         return emit(bad_args_response(error))
     try:
+        refused = agent_ids.resolve_arguments(args)
+        if refused:
+            return emit({"ok": False, "code": refused.code, "details": refused.details,
+                         "summary": f"{refused.details['given']} is not exactly one session: "
+                         + (", ".join(refused.details["candidates"]) or "none listed"),
+                         "next": "pass the full id (paseo ls --json)"})
         return emit(args.handler(args), getattr(args, "brief", False))
     except store.LockTimeoutError as error:
         return emit({"ok": False, "code": "lock_timeout", "summary": str(error)[:300],
