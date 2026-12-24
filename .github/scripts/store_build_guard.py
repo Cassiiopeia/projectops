@@ -160,7 +160,7 @@ def is_local_host(host: str) -> bool:
 
 def probe(url: str, should_follow_redirects: bool = False) -> tuple:
     """(HTTP status or 0 when it did not open, curl's reason); certificates are verified"""
-    done = subprocess.run(["curl", "-sS", *(["-L"] if follow_redirects else []), "-o", os.devnull, "-w", "%{http_code}", "--max-time", str(PROBE_TIMEOUT_SECONDS),
+    done = subprocess.run(["curl", "-sS", *(["-L"] if should_follow_redirects else []), "-o", os.devnull, "-w", "%{http_code}", "--max-time", str(PROBE_TIMEOUT_SECONDS),
                            "--retry", str(PROBE_RETRIES), "--retry-connrefused", url],
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     status = int(done.stdout[-3:]) if done.stdout[-3:].isdigit() else 0
@@ -206,7 +206,7 @@ def check_urls(env_file: Path, config: dict, sources: list, pages: list) -> None
             say(f"  healthy: {urlsplit(url).hostname}")
     for label, url in pages:
         host = urlsplit(url).hostname
-        status, reason = probe(url, follow_redirects=True)
+        status, reason = probe(url, should_follow_redirects=True)
         problems += [f"{label}: holds the blocked domain {domain}" for domain in blocked if domain in url.lower()]
         if status != 200:
             problems.append(f"{label}: the page on {host} answered {status or reason}, not 200")
