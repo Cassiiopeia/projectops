@@ -256,3 +256,60 @@ def cmd_sync_base(args) -> int:
                      "next": "read the cause and fix it (git config user.name/email, overlapping uncommitted changes, ...). It is not a conflict, so there is nothing to abort"})
     return emit({"ok": False, "code": "merge_conflict", "conflicted_files": conflicted[:30], "behind": behind[:20],
                  "error": "merge conflict", "next": "resolve the conflict keeping both sides' intent, or decide with the user (do not merge --abort or reset on your own)"})
+
+
+# Commits the release pipeline writes itself: never something a person meant to ship
+_BOOKKEEPING_SUBJECT = re.compile(r"\[skip ci\]|version management", re.IGNORECASE)
+_ISSUE_REFERENCE = re.compile(r"(?:issues/|#)(\d+)")
+_LISTED_COMMITS = 30
+
+
+def _commits(root: Path, revision: str) -> list[dict]:
+    """Non-merge commits of a revision range, newest first, with the issues their message names"""
+    log = _git(root, "log", "--no-merges", "--format=%h%x09%s%x09%b%x00", revision).stdout
+    commits = []
+    for entry in log.split("\x00"):
+        parts = entry.strip().split("\t", 2)
+        if len(parts) < 2 or _BOOKKEEPING_SUBJECT.search(parts[1]):
+            continue
+        issues = sorted({int(number) for number in _ISSUE_REFERENCE.findall(entry)})
+        commits.append({"commit": parts[0], "subject": parts[1][:120], "issues": issues})
+    return commits
+
+
+def _is_released(root: Path, commit: str, released: str) -> bool:
+    return _git(root, "merge-base", "--is-ancestor", commit, released).returncode == 0
+
+
+def _missing_requirement(root: Path, requirement: str, released: str, waiting: list[dict]) -> str | None:
+    """Why an issue number or commit SHA that had to ship is not in the release; None when it is"""
+    number = requirement.lstrip("#")
+    if number.isdigit():
+        left = [c["commit"] for c in waiting if int(number) in c["issues"]]
+        if left:
+            return f"#{number}: commits {', '.join(left)} are not in the release"
+        named = [c for c in _commits(root, released) if int(number) in c["issues"]]
+        return None if named else f"#{number}: no commit of the release names it"
+    return None if _is_released(root, requirement, released) else f"{requirement}: not an ancestor of the release"
+
+
+def cmd_release_check(args) -> int:
+    """After a release merged: what stayed on the head branch, and whether everything required is in the base"""
+    root = Path(args.project_root).resolve() if args.project_root else Path.cwd()
+    error = _fetch_origin(root)
+    if error:
+        return emit({"ok": False, "code": "fetch_failed", "error": error, "next": None})
+    released, head = f"origin/{args.base}", f"origin/{args.head}"
+    if not (_ref_exists(root, released) and _ref_exists(root, head)):
+        return emit({"ok": False, "code": "branch_not_found", "error": f"{released} or {head} does not exist", "next": None})
+    waiting = _commits(root, f"{released}..{head}")
+    requirements = [item.strip() for item in (args.require or "").split(",") if item.strip()]
+    missing = [reason for reason in (_missing_requirement(root, item, released, waiting) for item in requirements) if reason]
+    result = {"released": released, "not_in_release": waiting[:_LISTED_COMMITS], "not_in_release_count": len(waiting),
+              "not_in_release_issues": sorted({n for c in waiting for n in c["issues"]}), "missing": missing}
+    if missing:
+        return emit({"ok": False, "code": "required_missing", "error": "; ".join(missing), **result,
+                     "next": "do not report these as released: release them next, and tell the user"})
+    return emit({"ok": True, "code": "released" if not waiting else "commits_left", **result,
+                 "summary": f"{len(waiting)} commit(s) on {head} are not in this release",
+                 "next": "report them as 'not in this release'" if waiting else "continue with the issue reports"})
