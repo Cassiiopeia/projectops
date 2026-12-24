@@ -126,6 +126,7 @@ FALLBACK_BY_LANGUAGE = {
     "en": "Bug fixes and stability improvements.",
     "ja": "不具合の修正と安定性の向上を行いました。",
     "zh": "修复了一些问题，提升了稳定性。",
+    "es": "Corrección de errores y mejoras de estabilidad.",
 }
 _HANGUL = re.compile(r"[가-힣]")
 
