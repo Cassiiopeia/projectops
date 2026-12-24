@@ -1,7 +1,24 @@
 # Changelog
 
-**Current version:** 4.196.1  
-**Last updated:** 2026-12-24T10:25:37Z  
+**Current version:** 4.197.0  
+**Last updated:** 2026-12-24T10:28:41Z  
+
+---
+
+## [4.197.0] - 2026-12-24
+
+**PR:** #2070  
+
+**New features**
+- The React Native Expo Android workflow reads store-deploy.json: the closed testing switch comes from the file, and production settings it cannot apply are named in a warning
+- `store-review: hold-ios` holds the App Store while Play releases, and status and the release PR mark name installed workflows that never read the policy
+
+**Bug fixes**
+- Android launch reports a crash and names a dark screen, and app wake, send and pull work
+- `web close` keeps a browser another session is using, and a missing tab error says why
+
+**Documentation**
+- Desktop control guides cover the macOS Automation error -1743, routing to other skills and checking the Trash
 
 ---
 

@@ -1,14 +1,47 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T10:25:37Z",
-    "currentVersion": "4.196.1",
+    "lastUpdated": "2026-12-24T10:28:41Z",
+    "currentVersion": "4.197.0",
     "projectType": "basic",
-    "totalReleases": 584,
+    "totalReleases": 585,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.197.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2070,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * The React Native Expo Android workflow reads store-deploy.json: the closed testing switch comes from the file, and production settings it cannot apply are named in a warning\n  * `store-review: hold-ios` holds the App Store while Play releases, and status and the release PR mark name installed workflows that never read the policy\n\n* **Bug fixes**\n  * Android launch reports a crash and names a dark screen, and app wake, send and pull work\n  * `web close` keeps a browser another session is using, and a missing tab error says why\n\n* **Documentation**\n  * Desktop control guides cover the macOS Automation error -1743, routing to other skills and checking the Trash",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "The React Native Expo Android workflow reads store-deploy.json: the closed testing switch comes from the file, and production settings it cannot apply are named in a warning",
+            "`store-review: hold-ios` holds the App Store while Play releases, and status and the release PR mark name installed workflows that never read the policy"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Android launch reports a crash and names a dark screen, and app wake, send and pull work",
+            "`web close` keeps a browser another session is using, and a missing tab error says why"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Desktop control guides cover the macOS Automation error -1743, routing to other skills and checking the Trash"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.196.1",
       "project_type": "basic",
