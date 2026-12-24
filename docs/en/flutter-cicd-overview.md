@@ -574,3 +574,7 @@ It uses the same `RELEASE_*` signing Secrets as Play Store; only the upload cred
 - [Firebase App Distribution wizard details](./flutter-firebase-wizard.md)
 - [OAuth login wizard details](./flutter-oauth-wizard.md)
 - [Test build trigger details](./flutter-test-build-trigger.md)
+
+## Addresses written in code
+
+When the server address is a constant in code, `.env` has nothing to call. Name the file in `.github/config/store-guard.json`: `{"address_sources": ["lib/models/app_urls.dart"]}`. Its http(s) literals are called before the build, blocked domains stop it, and the built AAB or IPA is checked for those hosts. An app without a server sets `"has_server": false`; otherwise a run that checked no address warns.

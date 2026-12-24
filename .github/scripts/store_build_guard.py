@@ -9,7 +9,10 @@
 
 A repository that configures nothing only fails when an address does not open or the built .env differs.
 Optional .github/config/store-guard.json:
-  {"health_urls": [], "blocked_domains": [], "skip_hosts": [], "require_issue_commits": false}
+  {"health_urls": [], "blocked_domains": [], "skip_hosts": [], "require_issue_commits": false,
+   "address_sources": [], "has_server": true}
+address_sources: code files (from the repository root) whose http(s) literals are called before the build and looked
+for in the built app, for addresses written in code. has_server false: checking no address is expected.
 Values are never printed: key names and host names only.
 """
 from __future__ import annotations
@@ -34,6 +37,8 @@ SECRET_KEY_WORDS = ("TOKEN", "SECRET", "PASSWORD", "PRIVATE", "CREDENTIAL", "KEY
 SWITCH_VALUES = ("true", "false")
 PROBE_TIMEOUT_SECONDS = 15
 PROBE_RETRIES = 2
+URL_LITERAL = re.compile(r"(?:https?|wss?)://[^\s\"'`<>)\\]+")
+COMMENT_STARTS = ("//", "#", "*", "/*", "<!--")
 ISSUE_URL = re.compile(r"github\.com/[\w.-]+/[\w.-]+/issues/(\d+)")
 
 
@@ -77,6 +82,24 @@ def address_of(value: str):
     """The parsed address when the value is a web address, else None"""
     parts = urlsplit(value.strip())
     return parts if parts.scheme.lower() in ADDRESS_SCHEMES and parts.hostname else None
+
+
+def source_urls(config_path: Path, config: dict) -> list[tuple]:
+    """(file, parsed address) of every literal in the address_sources; a host built from a variable is left out"""
+    root = config_path.resolve().parents[2]
+    found = []
+    for name in config.get("address_sources") or []:
+        path = root / name
+        if not path.is_file():
+            fail(f"address_sources names {name}, which does not exist")
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.lstrip().startswith(COMMENT_STARTS):
+                continue
+            for literal in URL_LITERAL.findall(line):
+                parts = address_of(literal)
+                if parts and not set("${}") & set(parts.netloc):
+                    found.append((name, parts))
+    return found
 
 
 # merge
@@ -125,23 +148,26 @@ def probe(url: str) -> tuple:
     return 0, re.sub(r"\w+://\S+", "<address>", reason)
 
 
-def check_urls(env_file: Path, config: dict) -> None:
+def check_urls(env_file: Path, config: dict, sources: list) -> None:
     values = read_env_file(env_file)
     blocked = [domain.lower() for domain in config.get("blocked_domains") or []]
     skipped = {host.lower() for host in config.get("skip_hosts") or []}
     problems, origins = [], {}
-    for key, value in values.items():
+    settings = [(key, value, address_of(value)) for key, value in values.items()]
+    settings += [(name, parts.geturl(), parts) for name, parts in sources]
+    for key, value, parts in settings:
         for domain in blocked:
             if domain in value.lower():
                 problems.append(f"{key}: holds the blocked domain {domain}")
-        parts = address_of(value)
         if parts and is_local_host(parts.hostname):
             warn(f"{key} points to a local or private address ({parts.hostname}): a released app cannot reach it")
         elif parts and parts.hostname not in skipped:
             # Only the origin is called: a webhook or action address is never triggered
             scheme = {"ws": "http", "wss": "https"}.get(parts.scheme.lower(), parts.scheme.lower())
             port = f":{parts.port}" if parts.port else ""
-            origins.setdefault(f"{scheme}://{parts.hostname}{port}/", []).append(key)
+            keys = origins.setdefault(f"{scheme}://{parts.hostname}{port}/", [])
+            if key not in keys:
+                keys.append(key)
     for origin, keys in origins.items():
         status, reason = probe(origin)
         host = urlsplit(origin).hostname
@@ -160,17 +186,25 @@ def check_urls(env_file: Path, config: dict) -> None:
             print(f"::error::{problem}", file=sys.stderr)
         fail(f"{len(problems)} address problem(s): the store build stops here. A host that only refuses the build "
              f"machine goes into skip_hosts of {DEFAULT_CONFIG}")
-    say(f"Checked {len(origins)} address(es)" if origins else "No web address in the settings")
+    checked = len(origins) + len(config.get("health_urls") or [])
+    if checked:
+        say(f"Checked {checked} address(es)")
+    elif config.get("has_server", True):
+        warn("No address was checked: the settings hold none. For an address written in code, name its file in "
+             f"address_sources of {DEFAULT_CONFIG}; for an app without a server, set has_server to false")
+    else:
+        say("No address to check: has_server is false")
 
 
 # verify-artifact
 
-def verify_artifact(artifact: Path, env_file: Path, public_file: Path, config: dict) -> None:
+def verify_artifact(artifact: Path, env_file: Path, public_file: Path, config: dict, sources: list) -> None:
     # .env wins: it is already merged, and a build profile may have changed a switch after the merge
     expected = {**read_env_file(public_file), **read_env_file(env_file)}
     blocked = [domain.lower().encode() for domain in config.get("blocked_domains") or []]
     problems, packed, seen = [], None, set()
     wanted = {value.encode() for key, value in expected.items() if key.startswith("EXPO_PUBLIC_") and address_of(value)}
+    hosts = {parts.hostname.encode() for _, parts in sources if not is_local_host(parts.hostname)}
     with zipfile.ZipFile(artifact) as archive:
         for name in archive.namelist():
             data = archive.read(name)
@@ -178,7 +212,7 @@ def verify_artifact(artifact: Path, env_file: Path, public_file: Path, config: d
                 packed = read_env(data.decode("utf-8", errors="surrogateescape"))
             lowered = data.lower() if blocked else b""
             problems += [f"{name}: holds the blocked domain {domain.decode()}" for domain in blocked if domain in lowered]
-            seen |= {value for value in wanted if value in data}
+            seen |= {value for value in wanted | hosts if value in data}
     if packed is not None:
         different = sorted(key for key, value in expected.items()
                            if (address_of(value) or address_of(packed.get(key, ""))) and packed.get(key) != value)
@@ -191,6 +225,14 @@ def verify_artifact(artifact: Path, env_file: Path, public_file: Path, config: d
             if value.encode() in wanted - seen:
                 warn(f"{key} is not found in the built app")
         say("Addresses are compiled into the app: blocked domains and EXPO_PUBLIC_ values checked")
+    if hosts:
+        # A constant the app never uses is dropped by the compiler: only none at all means the wrong code was built
+        missing = sorted(host.decode() for host in hosts - seen)
+        if len(missing) == len(hosts):
+            problems.append(f"none of the addresses of address_sources is inside the app: {', '.join(missing)}")
+        elif missing:
+            warn(f"Not found in the built app: {', '.join(missing)}")
+        say(f"Found {len(hosts) - len(missing)} of {len(hosts)} host(s) of address_sources inside the app")
     if problems:
         for problem in problems:
             print(f"::error::{problem}", file=sys.stderr)
@@ -205,9 +247,13 @@ def git(*arguments: str):
 
 
 def development_branch(version_yml: Path) -> str:
+    """development_branch (old name deploy_branch), else the default branch of a trunk repository, else develop"""
     text = version_yml.read_text(encoding="utf-8", errors="replace") if version_yml.is_file() else ""
-    match = re.search(r"^\s+(?:development_branch|deploy_branch):\s*[\"']?([\w./-]+)", text, re.M)
-    return match.group(1) if match else "develop"
+    for keys in ("development_branch|deploy_branch", "default_branch"):
+        match = re.search(rf"^\s+(?:{keys}):\s*[\"']?([\w./-]+)", text, re.M)
+        if match:
+            return match.group(1)
+    return "develop"
 
 
 def check_issues(config: dict) -> None:
@@ -272,12 +318,13 @@ def main(argv=None) -> int:
     if len(args.paths) != needed:
         parser.error(f"{args.command} takes {needed} path(s)")
     paths, public, config = [Path(p) for p in args.paths], Path(args.public), read_config(Path(args.config))
+    sources = source_urls(Path(args.config), config)
     if args.command == "merge":
         merge(paths[0], public)
     elif args.command == "check-urls":
-        check_urls(paths[0], config)
+        check_urls(paths[0], config, sources)
     elif args.command == "verify-artifact":
-        verify_artifact(paths[0], paths[1], public, config)
+        verify_artifact(paths[0], paths[1], public, config, sources)
     elif args.command == "check-issues":
         check_issues(config)
     else:
