@@ -100,6 +100,24 @@ No terminal needed. Add the marketplace once and the skills follow your account 
 
 The phone app has no menu for this, so do it once in a browser. **Add custom connector** is the wrong dialog: it takes MCP server URLs and fails with an https error. The install warning about components that run code means the plugins' hooks, which run only in Cowork and Claude Code on your computer. Skills that need git or your GitHub token still need Claude Code: [what works in chat](https://cassiiopeia.github.io/projectops/skills#claude-app-claudeai-desktop-mobile-and-cowork).
 
+```bash
+# Claude Code
+claude plugin marketplace add Cassiiopeia/projectops
+claude plugin install projectops@projectops-marketplace --scope user
+# Gemini CLI
+gemini extensions install https://github.com/Cassiiopeia/projectops
+# Codex CLI
+codex plugin marketplace add Cassiiopeia/projectops
+codex plugin add projectops@projectops
+# Optional (then trust its hooks once with /hooks in Codex)
+# codex plugin add projectops-extras@projectops
+# omp (oh-my-pi)
+omp plugin marketplace add Cassiiopeia/projectops
+omp plugin install projectops@projectops-marketplace
+# Cursor, GitHub Copilot and the full menu
+npx projectops --mode skills
+```
+
 <details>
 <summary>See all 18 Agent Skills and how to install them</summary>
 
@@ -125,24 +143,6 @@ The phone app has no menu for this, so do it once in a browser. **Add custom con
 | Design & upkeep | `/pro-skill-creator` | Create, review and improve a skill |
 
 **Advanced features** (optional `projectops-extras` plugin; `npx projectops` shows the command after installing the skills): `/pro-synology-expose`, `/pro-skill-bug` (report a suspected skill bug from any session), `/pro-disk-cleanup` (reclaim disk space safely), `/pro-remote-link` (a link to open Orca or Paseo from outside), `/pro-project-blueprint` (start a new repo with your usual layout, branches, public-repo secrets and deploy), `/pro-brain` (knowledge notes per issue, change set or merge, written where you choose: the repo, your local gbrain, remote or team gbrains; `doctor` checks each one), `/pro-gbrain` (attach a repo to GBrain in one command: one question, then repo, server brain, sync, registry and an end-to-end check; status, repair, share, remove), `/pro-usage-guard` (usage limits of every AI coding tool profile and a go/stop answer from your rules before work is handed out), `/pro-orchestra` (one lead and many workers across accounts and tools: task ledger, routing by task kind, leases, lead handoff before a limit). Install: `claude plugin install projectops-extras@projectops-marketplace --scope user`
-
-```bash
-# Claude Code
-claude plugin marketplace add Cassiiopeia/projectops
-claude plugin install projectops@projectops-marketplace --scope user
-# Gemini CLI
-gemini extensions install https://github.com/Cassiiopeia/projectops
-# Codex CLI
-codex plugin marketplace add Cassiiopeia/projectops
-codex plugin add projectops@projectops
-# Optional (then trust its hooks once with /hooks in Codex)
-# codex plugin add projectops-extras@projectops
-# omp (oh-my-pi)
-omp plugin marketplace add Cassiiopeia/projectops
-omp plugin install projectops@projectops-marketplace
-# Cursor, GitHub Copilot and the full menu
-npx projectops --mode skills
-```
 
 </details>
 
