@@ -26,7 +26,7 @@ from pro_launch.commands.web.options import ALWAYS_OPTIONS, SHARED_OPTIONS, time
 from pro_launch.commands.web.request_capture import RequestCapture
 from pro_launch.commands.web.saved_values import read_saved_values
 from pro_launch.commands.web.session import DIALOG_EVENT_KEY, web_connect
-from pro_launch.commands.web.tabs import REPORTED_POPUPS_KEY, attach_reload_notice, drift_warning, mark_tab, opened_tabs, reload_notice
+from pro_launch.commands.web.tabs import REPORTED_POPUPS_KEY, attach_reload_notice, attach_tab_warning, drift_warning, mark_tab, opened_tabs, reload_notice
 from pro_launch.commands.web.targets import SELECTOR_SYNTAX_HINT, is_selector_syntax_error
 from pro_launch.commands.web.watchdog import HUNG_MARK_KEY, Watchdog, deadline_seconds, set_watched_browser
 from pro_launch.registry import Command, action_usage_lines, add_action_parsers, discover_actions
@@ -198,7 +198,7 @@ def _dispatch(args, action, root, state_f, secret_value: str | None) -> int:
     if isinstance(payload, dict):
         attach_match_warning(payload)
     if tab_warning and isinstance(payload, dict):
-        payload["tab_warning"] = tab_warning
+        attach_tab_warning(payload, tab_warning)
     if reloaded and isinstance(payload, dict):
         attach_reload_notice(payload, reloaded)
     _attach_dialog_event(payload, state, state_f)

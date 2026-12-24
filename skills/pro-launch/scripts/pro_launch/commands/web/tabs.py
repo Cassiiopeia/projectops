@@ -225,8 +225,18 @@ def active_other_sessions(state: dict) -> list[dict]:
         if key.endswith(f"@{me}") or (last_seen and now - last_seen > OTHER_SESSION_ACTIVE_SECONDS):
             continue
         found.append({"tab": tab_of_mark_key(key), "url": mark.get("url"), "target_id": mark.get("target_id"),
+                      "at": last_seen,
                       "idle_minutes": round((now - last_seen) / 60) if last_seen else None})
     return found
+
+
+def sessions_active_since_mine(state: dict) -> list[dict]:
+    """Other sessions that drove this browser after this session's last command (any recent one if this session never drove it)"""
+    me = session_identity()
+    last_mine = max((mark.get("at") or 0 for key, mark in (state.get("tab_marks") or {}).items()
+                     if key.endswith(f"@{me}")), default=0)
+    # Old records carry no time: they count as newer, closing over another session's work is worse
+    return [entry for entry in active_other_sessions(state) if entry["at"] is None or entry["at"] > last_mine]
 
 
 def is_other_session_tab(page, state: dict) -> bool:
@@ -257,6 +267,14 @@ def attach_reload_notice(payload: dict, notice: dict) -> None:
     payload["page_reloaded"] = notice
     sentence = f"The page reloaded by itself {notice['seconds_ago']:g}s ago, so earlier refs and typed text are gone"
     key = "error" if payload.get("ok") is False and payload.get("error") else "summary"
+    payload[key] = f"{payload[key]} — {sentence}" if payload.get(key) else sentence
+
+
+def attach_tab_warning(payload: dict, warning: dict) -> None:
+    """Report a tab another session moved. The sentence is in summary/error so --brief keeps it"""
+    payload["tab_warning"] = warning
+    key = "error" if payload.get("ok") is False and payload.get("error") else "summary"
+    sentence = f"Another session changed this tab: the page is now {warning.get('current_url')}"
     payload[key] = f"{payload[key]} — {sentence}" if payload.get(key) else sentence
 
 
