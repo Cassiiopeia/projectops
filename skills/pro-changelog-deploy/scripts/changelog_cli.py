@@ -2,7 +2,7 @@
 """changelog_cli — CLI for the changelog-deploy skill.
 
 deploy PR automation + combined Actions/CodeRabbit status.
-Subcommands: actions, deploy-status, list-prs, update-pr, create-pr, sync-base, detect-release-context, store-review
+Subcommands: actions, deploy-status, list-prs, update-pr, create-pr, sync-base, release-check, detect-release-context, store-review
 
 Usage:
     cd skills/pro-changelog-deploy/scripts
@@ -32,7 +32,7 @@ from common.gh_client import (  # noqa: E402
 # Find sibling modules even when loaded by file path (tests, harness)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from deploy_status import cmd_deploy_status  # noqa: E402,F401
-from release_tools import branches_check, cmd_sync_base, detect_release_shape, wrap_release_notes  # noqa: E402,F401
+from release_tools import branches_check, cmd_release_check, cmd_sync_base, detect_release_shape, wrap_release_notes  # noqa: E402,F401
 from release_context import collect_app_signals, load_config as _load_config  # noqa: E402
 from release_language import collect_release_language  # noqa: E402
 from release_pr import cmd_create_pr, cmd_notes_path, _resolve_body_file  # noqa: E402,F401
@@ -419,6 +419,13 @@ def build_parser() -> JSONArgumentParser:
     p_sb.add_argument("--base", required=True, help="release base branch")
     p_sb.add_argument("--project-root", help="repo root (default: cwd)")
     p_sb.set_defaults(func=cmd_sync_base)
+
+    p_rc = sub.add_parser("release-check", help="after the merge: commits left on the head branch, and required issues/commits missing from the release")
+    p_rc.add_argument("--head", required=True, help="release head branch")
+    p_rc.add_argument("--base", required=True, help="release base branch")
+    p_rc.add_argument("--require", help="comma separated issue numbers or commit SHAs that had to ship")
+    p_rc.add_argument("--project-root", help="repo root (default: cwd)")
+    p_rc.set_defaults(func=cmd_release_check)
 
     # Collect 'signals' of app store review relevance (judgement and confirmation by the agent). No PAT — scans local files only.
     p_drc = sub.add_parser("detect-release-context", help="collect signals that the repo feeds app store review (signals/hint JSON)")
