@@ -8,7 +8,7 @@
 
 - [Web (`web`)](#web-web) — 19 entries
 - [Android (`android`)](#android-android) — 10 entries
-- [iOS (`ios`)](#ios-ios) — 10 entries
+- [iOS (`ios`)](#ios-ios) — 11 entries
 - [SSH (`ssh`)](#ssh-ssh) — 2 entries
 - [General (`general`)](#general-general) — 12 entries
 - [desktop (`desktop`)](#desktop-desktop) — 5 entries
@@ -423,6 +423,7 @@
 | `ios-maestro-session-reconnect` | The resident session dropped — another maestro test attached to the same device | `session_start_failed` |
 | `ios-maestro-slow-cold-start` | iOS app tap · swipe · tree take tens of seconds — Maestro JVM starts per call | — |
 | `ios-maestro-stale-driver-or-overload` | iOS tap fails at 90 s and session start fails too — leftover driver or load | `session_start_failed` |
+| `ios-physical-hid-tap-not-pressed` | Physical iPhone: hid tap exits 0 but nothing is pressed | — |
 | `ios-status-bar-custom-time` | iOS capture status bar time must match the notification time | — |
 
 ### `ios-app-vanishes-after-launch` — iOS app vanishes right after launch, and app shot captures the home screen
@@ -536,6 +537,16 @@
   4. If load is high, retry with MAESTRO_DRIVER_STARTUP_TIMEOUT=180000 (iOS driver not ready in time)
 - Refs: #922 · verified 2026-10-18
 - See also: `ios-maestro-slow-cold-start`, `ios-maestro-session-reconnect`
+
+### `ios-physical-hid-tap-not-pressed` — Physical iPhone: hid tap exits 0 but nothing is pressed
+
+- Keywords: hid tap, pymobiledevice3, core-device, 실기기 탭
+- Symptom: pymobiledevice3 developer core-device hid tap returns rc=0 on a physical iPhone (seen on iOS 18.7.8) and the screen does not react
+- Cause: The default tap path does not deliver the touch on this iOS; the native path with a short hold does
+- Fix:
+  1. pymobiledevice3 developer core-device hid tap X Y --udid <udid> --native --hold 0.2 (X and Y are 0 to 1 ratios)
+  2. Capture afterwards to confirm the press; --native shares the tunnel of remoted, so devicectl may drop for a moment
+- Refs: #2185 · verified 2026-12-25
 
 ### `ios-status-bar-custom-time` — iOS capture status bar time must match the notification time
 
