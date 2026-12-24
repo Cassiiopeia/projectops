@@ -534,14 +534,15 @@ def cmd_take_over(args) -> dict:
         run_meta = store.read_json(context.run / store.RUN_FILE_NAME, {})
         holder = computer_locks.Holder(context.run_id, context.project_info.key, run_meta.get("name"), args.agent_id,
                                        agent.runtime if agent else None)
-        previous = computer_locks.hand_over(name, holder, minutes)
-        if isinstance(previous, Refusal):
-            return refusal_answer(context, previous)
+        outcome = computer_locks.hand_over(name, holder, minutes)
+        if isinstance(outcome, Refusal):
+            return refusal_answer(context, outcome)
+        previous, holder = outcome
         lost_by = previous.get("agent_id") if previous.get("agent_id") != args.agent_id else None
         if lost_by and not previous.get("closed_since"):
             _tell_holder(previous, f"lock {name}: the lead passed it to {args.agent_id}. Stop using it now; "
                                    f"queue again if you still need it: orchestra_cli.py lock wait {name}")
-        _tell_holder({"project": context.project_info.key, "run_id": context.run_id, "agent_id": args.agent_id},
+        _tell_holder({"project": holder.project, "run_id": holder.run_id, "agent_id": args.agent_id},
                      f"lock {name} is yours now (the lead passed it to you)")
         return {"ok": True, "code": "ok", "run_id": context.run_id, "name": name, "from_agent": lost_by,
                 "summary": f"{name} is now held by {args.agent_id}" + (f"; {lost_by} was told to stop" if lost_by else ""),
