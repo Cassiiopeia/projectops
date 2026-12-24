@@ -1,0 +1,40 @@
+# ===================================================================
+# iOS rerun — a release or test build whose job got no runner is run again, once
+# ===================================================================
+#
+# A job that waits for a macOS runner and gets none is cancelled before its first step, and the release stays half done.
+# When an iOS workflow ends that way on its first attempt, this reruns the failed jobs. Nothing is rerun when any
+# job failed for another reason. Runs only from the default branch (workflow_run rule of GitHub).
+
+name: PROJECT-REACT-NATIVE-EXPO-IOS-RERUN
+
+on:
+  workflow_run:
+    workflows:
+      - PROJECT-REACT-NATIVE-EXPO-IOS-TESTFLIGHT
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: write
+  checks: read
+
+jobs:
+  rerun:
+    name: Rerun jobs that got no runner
+    if: ${{ github.event.workflow_run.run_attempt == 1 && (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout scripts
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Rerun once
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: python3 .github/scripts/ios_runner_help.py --rerun

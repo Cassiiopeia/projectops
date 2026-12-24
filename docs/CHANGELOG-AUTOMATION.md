@@ -182,6 +182,14 @@ develop에서 main으로 병합
 
 ---
 
+## 릴리스 전 프로젝트 검사
+
+레포에 `.github/pre-release-check.sh` 를 두면 버전과 태그를 만들기 전에 실행합니다(`bash`, `ubuntu-latest`, 릴리스 head 체크아웃). 0이 아닌 코드로 끝나면 릴리스가 멈추고 버전·병합·태그가 생기지 않습니다. 파일은 레포 소유라 템플릿 업데이트가 건드리지 않습니다. 필요한 도구는 스크립트에서 설치합니다.
+
+```bash
+npm ci && npm run lint && npm test
+```
+
 ## 워크플로우
 
 ### PROJECT-COMMON-RELEASE-CHANGELOG.yaml

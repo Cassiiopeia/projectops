@@ -182,6 +182,14 @@ Merge develop into main
 
 ---
 
+## A project check before the release
+
+Put `.github/pre-release-check.sh` in the repository and it runs before any version or tag is made (`bash`, `ubuntu-latest`, the release head checked out). A non-zero exit stops the release: no version, merge or tag. The file belongs to the repository, so template updates never touch it. Install the tools it needs inside the script.
+
+```bash
+npm ci && npm run lint && npm test
+```
+
 ## Workflow
 
 ### PROJECT-COMMON-RELEASE-CHANGELOG.yaml
