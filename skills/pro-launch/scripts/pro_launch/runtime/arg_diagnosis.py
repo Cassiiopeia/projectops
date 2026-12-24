@@ -69,6 +69,16 @@ def empty_value_options(raw: list[str]) -> list[str]:
     return empty
 
 
+def merged_option(raw: list[str]) -> str | None:
+    """`--device X` passed as one argument (an unquoted zsh variable does not split) > the hint, else None"""
+    for token in raw:
+        name, has_space, value = token.partition(" ")
+        if has_space and value and name.startswith("--") and "=" not in name:
+            return (f"'{name} {value}' arrived as one argument: pass the option and its value as two words "
+                    "(zsh does not split unquoted variables; use an array or ${=VAR})")
+    return None
+
+
 def _example(parser: argparse.ArgumentParser) -> str:
     """For action parsers, the declared example (the 'e.g. ...' in the epilog), otherwise the one-line usage."""
     match = re.search(r"e\.g\.\s*(.+)", parser.epilog or "")
@@ -78,8 +88,10 @@ def _example(parser: argparse.ArgumentParser) -> str:
 
 
 def diagnose(parser: argparse.ArgumentParser, raw: list[str], reason: str) -> dict:
-    """Fields added to bad_args: unknown · did_you_mean · valid_options (or commands/actions) · example · empty_values."""
+    """Fields added to bad_args: unknown · did_you_mean · valid_options (or commands/actions) · example · empty_values · merged_argument_hint."""
     found: dict = {}
+    if merged := merged_option(raw):
+        found["merged_argument_hint"] = merged
     target, parent, path = parser, None, []
     tokens = list(raw)
     # Walk down command > action to find the target parser. On an unknown name, stop there and offer similar names

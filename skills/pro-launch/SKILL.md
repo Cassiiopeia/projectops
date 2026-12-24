@@ -18,7 +18,7 @@ Fixed entry point `~/.projectops/bin/launch_cli.py` (#897; appears after the fir
 
 - `{PYTHON} {SCRIPTS}/launch_cli.py <command>` in these docs stands for either call. The Bash tool resets its state on every call, so write the actual path literally. In zsh do not store the command in a variable (`L="python3 …"; $L web …` fails with `no such file`); call it directly or wrap it: `launch() { python3 "$HOME/.projectops/bin/launch_cli.py" "$@"; }`.
 - `newer_installed` in a response: switch to the `use` command it suggests. If `docs_dir` from `doctor` differs from this SKILL.md's folder, your docs are an old version.
-- From outside the repo add `--root <project>`; without it the root is `$PROJECT_ROOT` > working directory (git) > most recently used root, and a failed lookup returns `root_candidates` and `retry` (#885).
+- From outside the repo add `--root <project>`; without it the root is `$PROJECT_ROOT` > working directory (git) > most recently used root, and a failed lookup returns `root_candidates` and `retry` (#885), unless a browser is attached to that root.
 
 ## Output location — get it first. Never invent a path
 

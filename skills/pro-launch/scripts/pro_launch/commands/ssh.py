@@ -183,6 +183,7 @@ def cmd_ssh(args) -> int:
 
 
 def configure_ssh(p) -> None:
+    p.add_argument("--root", default=".", help="Project root (repo whose server memory and guide apply)")
     p.add_argument("--cred", default=None, help="Saved server credential name (cred list)")
     p.add_argument("--host", default=None, help="Direct connection without saving: host (overrides the saved value when given with --cred)")
     p.add_argument("--port", type=int, default=None, help="SSH port")

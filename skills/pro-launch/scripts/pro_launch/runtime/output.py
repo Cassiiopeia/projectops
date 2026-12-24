@@ -16,7 +16,7 @@ import journal
 import knowledge
 
 from pro_launch.runtime.plugin_version import plugin_version, take_newer_installed
-from pro_launch.runtime.recent_roots import root_candidates
+from pro_launch.runtime.recent_roots import has_live_browser, root_candidates
 from pro_launch.runtime.context import ACCESS_CTX, INPUT_CTX, MEMORY_CTX, MIGRATION, OUTPUT_CTX, ROOT_CTX, TARGET_CTX
 
 # skills/pro-launch — where the official troubleshooting (troubleshooting/) lives
@@ -221,6 +221,9 @@ def _root_warning(payload: dict) -> None:
 
 def _attach_root_candidates(payload: dict) -> None:
     """Candidate roots (those with a live browser first) and retry commands to copy as is."""
+    # A browser is attached here: a selector or frame failure is not a wrong-root failure
+    if payload.get("code") not in ROOT_SENSITIVE_CODES and has_live_browser(Path(ROOT_CTX.get("resolved") or ".")):
+        return
     try:
         candidates = root_candidates()
     except Exception:   # noqa: BLE001 — candidates are auxiliary
