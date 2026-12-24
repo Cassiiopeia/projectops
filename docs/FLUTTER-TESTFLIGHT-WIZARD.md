@@ -373,3 +373,7 @@ base64 -i AuthKey_XXXXXXXXXX.p8 | pbcopy
 - [Flutter CI/CD 전체 가이드](FLUTTER-CICD-OVERVIEW.md)
 - [테스트 빌드 트리거](FLUTTER-TEST-BUILD-TRIGGER.md)
 - [Apple Developer 공식 문서](https://developer.apple.com/documentation/)
+
+## 바뀌지 않은 스크린샷 건너뛰기
+
+스크린샷을 올리는 `Fastfile`은 먼저 `ios_screenshots.py --bundle-id ID --version 1.2.3 --path ios/fastlane/screenshots`를 부릅니다. App Store Connect에 같은 그림이 있으면(체크섬 비교) `{"changed": false, ...}`를 출력하므로 `deliver`에 `skip_screenshots: true`를 넘깁니다.

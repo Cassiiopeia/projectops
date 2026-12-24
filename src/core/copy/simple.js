@@ -45,6 +45,8 @@ export function copyScripts(tempDir, targetRoot = ".") {
     "github_output.py",
     // App Store Connect lookups. Used by ios_release.py, so it must be copied with it.
     "asc_client.py",
+    // Whether App Store screenshots changed (by checksum); app Fastfiles that upload pictures call it.
+    "ios_screenshots.py",
     // iOS version pre-check, upload rejection classification, retries from archive to upload.
     "ios_release.py",
     // Pure rules imported by ios_release.py (version closing, upload error classification, IPA check), copied with it.
