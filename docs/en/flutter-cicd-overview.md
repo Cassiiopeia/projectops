@@ -129,6 +129,7 @@ The projectops Flutter CI/CD system combines **wizard tools** with **GitHub Acti
 | `PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml` | iOS TestFlight deployment | main push |
 | `PROJECT-FLUTTER-IOS-ASC-STATUS.yaml` | Looks up App Store Connect version status and the latest build number (read-only, Linux runner) | Manual run |
 | `PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml` | Submits the newest queued iOS build for App Store review once the earlier review ends (see "Version in review" below) | Every hour, manual |
+| `PROJECT-FLUTTER-IOS-RERUN.yaml` | Reruns, once, the iOS jobs that were cancelled because no macOS runner was given (nothing when any job failed for another reason) | When an iOS workflow ends |
 | `PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml` | Android Play Store internal testing deployment | main push |
 | `PROJECT-FLUTTER-ANDROID-FIREBASE-CICD.yaml` | Firebase App Distribution deployment | main push |
 | `PROJECT-FLUTTER-ANDROID-SELFHOSTED-CICD.yaml` | APK deployment to your own server (SMB) | main push |

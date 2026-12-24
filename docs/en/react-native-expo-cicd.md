@@ -19,6 +19,7 @@ Six workflows are installed:
 | `PROJECT-REACT-NATIVE-EXPO-ANDROID-PLAYSTORE-CICD` | Push to `main`, manual | Signed AAB > Play Store internal testing > closed testing |
 | `PROJECT-REACT-NATIVE-EXPO-PROJECTOPS-APP-BUILD-TRIGGER` | Issue or PR comment | Starts the test APK and TestFlight builds for the comment's branch |
 | `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` | Every hour, manual | Submits the newest queued iOS build for App Store review once the earlier review ends (no build, ends in seconds when nothing is queued) |
+| `PROJECT-REACT-NATIVE-EXPO-IOS-RERUN` | When the iOS workflow ends | Reruns, once, the jobs cancelled because no macOS runner was given |
 
 When `version.yml` sets `deploy_trigger_branch`, the two store workflows run on that branch instead of `main`.
 
