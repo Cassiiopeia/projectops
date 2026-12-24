@@ -61,6 +61,7 @@
     "always": "항상",
     "span": "{from}~{to}",
     "pace_text": "{days} {span} {window} 페이스 +{margin}%p",
+    "keep_suffix": "(초기화 직전까지 적용)",
     "reset_day_suffix": "(초기화 당일 제외)",
     "until_suffix": "({date}까지)",
     "expired_suffix": "({date} 만료)",

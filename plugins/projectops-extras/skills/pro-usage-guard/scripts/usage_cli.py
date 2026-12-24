@@ -125,6 +125,10 @@ def build_parser() -> argparse.ArgumentParser:
     rule_add.add_argument("--from", dest="from_time", help="HH:MM (with --to)")
     rule_add.add_argument("--to", dest="to_time", help="HH:MM; earlier than --from = past midnight")
     rule_add.add_argument("--until", help="YYYY-MM-DD: last local day the rule applies (default no end)")
+    rule_add.add_argument("--until-reset", action="store_true",
+                          help="the rule ends at the window's next reset (--target is one profile)")
+    rule_add.add_argument("--keep-near-reset", action="store_true",
+                          help="keep the rule in the reset-soon minutes too (an account shared with someone else)")
     rule_add.set_defaults(handler=manage.cmd_rules_add)
     rule_remove = rule_actions.add_parser("remove", parents=[common])
     rule_remove.add_argument("--index", required=True, type=int)

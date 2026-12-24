@@ -61,6 +61,7 @@
     "always": "always",
     "span": "{from}-{to}",
     "pace_text": "{days} {span} {window} pace +{margin} pts",
+    "keep_suffix": "(held up to the reset)",
     "reset_day_suffix": "(not on the reset day)",
     "until_suffix": "(until {date})",
     "expired_suffix": "(expired {date})",

@@ -1,6 +1,7 @@
 """Rule engine: snapshot + rules + now > go / stop / unknown (order and fields: references/rules.md)
-Rules: {target, days?, from?, to?, until?, window, cap} or {target, ..., window, pace: true, margin}; no days/from/to = always
-until (YYYY-MM-DD) = last local day the rule applies; from the next midnight it is expired and ignored
+Rules: {target, days?, from?, to?, until?, until_at?, window, cap} or {target, ..., window, pace: true, margin}; no days/from/to = always
+until (YYYY-MM-DD) = last local day the rule applies; until_at (UTC ISO) = the moment it ends; after either it is expired and ignored
+keep_near_reset: the rule holds inside the reset-soon minutes too
 """
 from __future__ import annotations
 
@@ -25,6 +26,8 @@ SPECIFICITY_ALIAS, SPECIFICITY_PROVIDER, SPECIFICITY_ANY = 3, 2, 1
 FULL_LIMIT_PERCENT = 100.0
 DEFAULT_PACE_MARGIN = 10
 DEFAULT_WEEKLY_CAP = 90
+# Step of cap_schedule: how finely a cap that changes by clock is found
+CAP_SCHEDULE_STEP = timedelta(minutes=5)
 
 
 class RuleError(ValueError):
@@ -109,9 +112,26 @@ def normalize_rule(raw: dict) -> dict:
     if is_pace:
         rule["pace"] = True
     rule[limit_key] = int(limit) if limit.is_integer() else limit
-    if raw.get("exempt_on_reset_day") is True:
-        rule["exempt_on_reset_day"] = True
+    until_at = parse_until_at(raw.get("until_at"))
+    if until_at is not None:
+        rule["until_at"] = until_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+    for flag in ("exempt_on_reset_day", "keep_near_reset"):
+        if raw.get(flag) is True:
+            rule[flag] = True
     return rule
+
+
+def parse_until_at(text) -> datetime | None:
+    """"2026-12-25T00:20:00Z" > that moment; empty > None"""
+    if text in (None, ""):
+        return None
+    try:
+        moment = datetime.fromisoformat(str(text).strip().replace("Z", "+00:00"))
+    except ValueError as error:
+        raise RuleError(f"bad time (ISO 8601): {text}") from error
+    if moment.tzinfo is None:
+        raise RuleError(f"the time needs a time zone: {text}")
+    return moment
 
 
 def is_pace_rule(rule: dict) -> bool:
@@ -139,21 +159,24 @@ def specificity(rule: dict, alias: str, default_alias: str, provider: str) -> in
 
 
 def is_expired(rule: dict, now: datetime, zone: tzinfo) -> bool:
-    """Past the rule's until day in the configured zone"""
+    """Past the rule's until_at moment, or its until day in the configured zone"""
+    until_at = parse_until_at(rule.get("until_at"))
+    if until_at is not None and now >= until_at:
+        return True
     until = parse_until(rule.get("until"))
     return until is not None and now.astimezone(zone).date() > until
 
 
 def active_until(rule: dict, now: datetime, zone: tzinfo) -> tuple[bool, datetime | None]:
     """(is the rule in force at now, when it stops being in force; None = no end)"""
-    until = parse_until(rule.get("until"))
-    if until is None:
-        return _active_span(rule, now, zone)
     if is_expired(rule, now, zone):
         return False, None
     is_active, ends = _active_span(rule, now, zone)
-    expires = datetime.combine(until + timedelta(days=1), time(0), tzinfo=zone)
-    return is_active, (min(ends, expires) if ends else expires) if is_active else None
+    until = parse_until(rule.get("until"))
+    expiries = [moment for moment in (
+        parse_until_at(rule.get("until_at")),
+        datetime.combine(until + timedelta(days=1), time(0), tzinfo=zone) if until else None) if moment]
+    return is_active, min([*expiries, *([ends] if ends else [])], default=None) if is_active else None
 
 
 def _active_span(rule: dict, now: datetime, zone: tzinfo) -> tuple[bool, datetime | None]:
@@ -274,11 +297,10 @@ def evaluate(snapshot: UsageSnapshot, rules: list[dict], default_alias: str, now
                 "used_percent": window.used_percent, "cap": rule.get("cap"), "resets_at": window.resets_at,
                 "rule_index": rule["index"], "rule": _rule_view(rule)}
         soon = timedelta(minutes=soon_by_window.get(window.name.lower(), reset_soon_minutes))
-        if window.resets_at and timedelta(0) < window.resets_at - now <= soon:
+        if _is_reset_soon(rule, window.resets_at, now, soon):
             ignored.append({**fact, "why": "reset_soon"})
             continue
-        if rule.get("exempt_on_reset_day") and window.resets_at and window.resets_at > now \
-                and window.resets_at.astimezone(zone).date() == now.astimezone(zone).date():
+        if _is_reset_day_exempt(rule, window.resets_at, now, zone):
             ignored.append({**fact, "why": "reset_day"})
             continue
         if is_pace_rule(rule):
@@ -311,9 +333,41 @@ def evaluate(snapshot: UsageSnapshot, rules: list[dict], default_alias: str, now
             "free_at": None, **_headroom(snapshot, [rule for rule in applied if rule["index"] not in ignored_indexes], model)}
 
 
+def _is_reset_soon(rule: dict, resets_at: datetime | None, at: datetime, soon: timedelta) -> bool:
+    return not rule.get("keep_near_reset") and bool(resets_at) and timedelta(0) < resets_at - at <= soon
+
+
+def _is_reset_day_exempt(rule: dict, resets_at: datetime | None, at: datetime, zone: tzinfo) -> bool:
+    return bool(rule.get("exempt_on_reset_day") and resets_at and resets_at > at
+                and resets_at.astimezone(zone).date() == at.astimezone(zone).date())
+
+
+def cap_schedule(rules: list[dict], snapshot: UsageSnapshot, default_alias: str, window_name: str, now: datetime,
+                 zone: tzinfo, soon: timedelta) -> list:
+    """[[minutes from now, cap]] of one window up to its reset: a new row where the cap rules in force change the cap
+    Pace rules move with the usage itself and are left out; 100 = no cap rule in force
+    """
+    window = snapshot.window(window_name)
+    if window is None or window.resets_at is None:
+        return []
+    schedule: list = []
+    moment = now
+    while moment < window.resets_at:
+        caps = [float(rule["cap"]) for rule in select_rules(rules, snapshot.profile_alias, default_alias,
+                                                            snapshot.provider, moment, zone)
+                if rule["window"] == window_name and not is_pace_rule(rule)
+                and not _is_reset_soon(rule, window.resets_at, moment, soon)
+                and not _is_reset_day_exempt(rule, window.resets_at, moment, zone)]
+        cap = min(caps, default=FULL_LIMIT_PERCENT)
+        if not schedule or schedule[-1][1] != cap:
+            schedule.append([round((moment - now).total_seconds() / 60), cap])
+        moment += CAP_SCHEDULE_STEP
+    return schedule
+
+
 def _rule_view(rule: dict) -> dict:
-    return {key: rule[key] for key in ("index", "target", "days", "from", "to", "until", "window", "cap", "pace",
-                                       "margin", "exempt_on_reset_day")
+    return {key: rule[key] for key in ("index", "target", "days", "from", "to", "until", "until_at", "window", "cap",
+                                       "pace", "margin", "exempt_on_reset_day", "keep_near_reset")
             if key in rule}
 
 
