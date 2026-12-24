@@ -34,7 +34,6 @@ export default {
   "options.deploy.intro": "(1) Where do you deploy the runnable (server or app)?",
   "options.deploy.hint": "   Pick one if you plan to host it on a server. Otherwise keep 'Do not deploy to a server'.",
   "options.deploy.dockerSsh": "Docker + SSH server deployment",
-  "options.deploy.noWorkflow": " (no {types} workflow yet)",
   "options.deploy.prompt": "Choose how to deploy the runnable",
   "options.deploy.none": "Do not deploy to a server (build checks only; choose library publish next)",
   "options.deploy.chosen": "Runnable deployment: {value}",

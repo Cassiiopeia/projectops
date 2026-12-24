@@ -1,7 +1,7 @@
 // New install at a real terminal: one card with every detected value. Starting takes one Enter,
 // and a row is opened only to change it, so the card is also the menu.
 import { applicableTargets } from "../core/options-ask.js";
-import { detectDeploy, hasServerDeployWorkflows, typeEvidence, versionEvidence } from "../core/start-defaults.js";
+import { detectDeploy, typeEvidence, versionEvidence } from "../core/start-defaults.js";
 import { inferIntent } from "../core/version-yml.js";
 import { layoutBranches, LAYOUT_A } from "../core/release-layout.js";
 import { planReleaseBranch } from "../core/development-branch.js";
@@ -17,11 +17,8 @@ const MENU_GUTTER_COLUMNS = 8;
 const MENU_LABEL_COLUMNS = 14;
 
 // Deploy default of a new repo: what the files say, none without evidence
-function applyDetectedDeploy(settings, cwd, tempDir) {
-  // A Dockerfile means nothing when the template has no deploy workflow for the type
-  const applicable = applicableTargets(settings.types).deploy
-    .filter((target) => target !== "docker-ssh" || hasServerDeployWorkflows(tempDir, settings.types));
-  const found = detectDeploy(cwd, applicable);
+function applyDetectedDeploy(settings, cwd) {
+  const found = detectDeploy(cwd, applicableTargets(settings.types).deploy);
   settings.deployTarget = found.deploy;
   settings.intent = inferIntent(found.deploy, settings.publishTargets);
   return found;
@@ -130,7 +127,7 @@ export async function runStartCard({ cwd, tempDir, settings, io, trace, edit, pr
     io.note?.(t("start.unknownType"), t("start.unknownTypeTitle"));
     await edit("type");
   }
-  let found = applyDetectedDeploy(settings, cwd, tempDir);
+  let found = applyDetectedDeploy(settings, cwd);
   const firstShown = new Map();
 
   while (true) {
@@ -156,7 +153,7 @@ export async function runStartCard({ cwd, tempDir, settings, io, trace, edit, pr
       if (!what) continue;
       await edit(what);
       // Another type has other deploy targets: detect again unless the person already chose
-      if (what === "type" && !isDeployChosen) found = applyDetectedDeploy(settings, cwd, tempDir);
+      if (what === "type" && !isDeployChosen) found = applyDetectedDeploy(settings, cwd);
     } else if (choice === "release") {
       await edit("release-branch");
     } else if (choice === "deploy") {

@@ -11,7 +11,6 @@ import { listYamlFiles } from "./fsutil.js";
 import { PATHS } from "./paths.js";
 import { t as msg } from "../i18n/index.js";
 import { parseTemplateOptions, inferIntent } from "./version-yml.js";
-import { hasServerDeployWorkflows } from "./start-defaults.js";
 import { branchStatus, createBranch, pushBranch } from "./git-branch.js";
 import { DEPLOY_TARGETS, PUBLISH_TARGETS, CHANGELOG_PROVIDERS, DEFAULT_CODE_REVIEW_CODERABBIT } from "./constants.js";
 import { PROJECT_TYPES } from "./project-types.js";
@@ -328,10 +327,8 @@ export async function askAllOptionalWorkflows({
         say(msg("options.deploy.intro"));
         say(msg("options.deploy.hint"));
         // Filter choices to applicable targets — 'none' is always shown.
-        // Not every type that may pick Docker + SSH has a workflow for it: say so on the choice
-        const noWorkflow = hasServerDeployWorkflows(tempDir, types) ? "" : msg("options.deploy.noWorkflow", { types: types.join(", ") });
         const deployLabels = [
-          { value: "docker-ssh", label: `${msg("options.deploy.dockerSsh")}${noWorkflow}` },
+          { value: "docker-ssh", label: msg("options.deploy.dockerSsh") },
           { value: "vercel", label: "Vercel" },
         ];
         const choices = [
