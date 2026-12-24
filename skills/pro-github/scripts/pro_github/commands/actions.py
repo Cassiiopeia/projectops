@@ -113,9 +113,7 @@ def cmd_actions(args, api) -> int:
                                  "error": f"{job_id} is a run id, not a job id",
                                  "next": f"actions show-run {args.owner} {args.repo} {job_id}  # returns the failed job ids"})
                 if e.status_code in (404, 410):
-                    return emit({"ok": False, "code": "log_expired",
-                                 "error": f"Job {job_id} log is missing or past its retention period ({e.status_code})",
-                                 "next": f"actions show-run {args.owner} {args.repo} <run_id>  # failed step names are still available"})
+                    return _emit_missing_log(args, api, job_id, pat, e.status_code)
                 raise
             return emit({
                 **result,
@@ -224,6 +222,31 @@ def _emit_wait_result(payload: dict) -> int:
         return emit(payload)
     emit({**payload, "code": "still_running"})
     return _WAIT_STILL_RUNNING_EXIT_CODE
+
+
+def _emit_missing_log(args, api, job_id: int, pat: str, status_code: int) -> int:
+    """A job without a log: still running, never picked up by a runner, or a log that is gone"""
+    try:
+        job = api.get_job(args.owner, args.repo, job_id, pat)
+    except GitHubAPIError:
+        job = {}
+    run_id = job.get("run_id") or "<run_id>"
+    if job and job["status"] != "completed":
+        return emit({"ok": False, "code": "log_not_ready", "error": f"Job {job_id} is {job['status']}; its log is not there yet",
+                     "next": f"actions wait {args.owner} {args.repo} {run_id}"})
+    if job and not job["has_steps"] and not job["has_runner"]:
+        try:
+            annotations = api.get_job_annotations(args.owner, args.repo, job_id, pat)
+        except GitHubAPIError:
+            annotations = []
+        reason = " ".join(annotations) or "GitHub attached no reason"
+        return emit({"ok": False, "code": "job_never_started", "job": job, "annotations": annotations,
+                     "error": f"Job {job_id} ended ({job['conclusion']}) without running a step on any runner: {reason}",
+                     "next": f"actions rerun {args.owner} {args.repo} {run_id} --failed-only  # if the reason was passing; "
+                             "otherwise check the runs-on label"})
+    return emit({"ok": False, "code": "log_expired",
+                 "error": f"Job {job_id} log is missing or past its retention period ({status_code})",
+                 "next": f"actions show-run {args.owner} {args.repo} {run_id}  # failed step names are still available"})
 
 
 def _is_run_id(api, args, value: int, pat: str) -> bool:
