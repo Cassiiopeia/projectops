@@ -206,19 +206,20 @@ def tick(run: Path) -> list:
     done += _say_stopped_workers(run, stopped, is_lead_stopped)
     done += _say_disk_low(run, root, effective)
     done += say_all_over_limit(run)
-    done += _give_next_task(run, root, effective)
+    done += _give_next_task(run, root, read)
     return done + resumed + _wake_after_reset(run, read, root, effective)
 
 
-def _give_next_task(run: Path, root, effective) -> list:
-    """workers.auto_next: an idle worker takes the next ready task; the lead is told"""
+def _give_next_task(run: Path, root, read: dict) -> list:
+    """`watch --auto-next on`: an idle worker takes the next ready task; the lead is told"""
     from . import auto_next  # dispatch imports this module
 
     done: list = []
-    for agent, task_id, message in auto_next.give(run, root, effective):
+    setting = store.read_json(state_path(run), {}).get("auto_next")
+    for agent, task_id, message in auto_next.give(run, root, setting, read):
         if _send(agent, message):
             done += _say_once(run, f"auto_next:{task_id}", f"{task_id} was given to the idle worker {agent.agent_id} "
-                              "(workers.auto_next). Nothing to do unless you meant it for someone else.")
+                              "(auto next). Nothing to do unless you meant it for someone else.")
         else:
             ledger.mark_interrupted(run, task_id, {})
             done += _say_once(run, f"auto_next_failed:{task_id}", f"{task_id} could not be sent to {agent.agent_id}; "

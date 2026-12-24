@@ -37,6 +37,10 @@ def cmd_add(args) -> dict:
         if args.priority and not isinstance(outcome, Refusal):
             for task in outcome if isinstance(outcome, list) else [outcome]:
                 task["priority"] = priority.set_level(context.run, task["id"], args.priority)["priority"]
+        if (args.hold or args.lock) and not isinstance(outcome, Refusal):
+            names = [computer_locks.normalise_lock_name(name) for name in args.lock or []]
+            for task in outcome if isinstance(outcome, list) else [outcome]:
+                task.update(ledger.set_dispatch_marks(context.run, task["id"], args.hold or None, names))
         if isinstance(outcome, list):
             return _with_uncommitted_warning(context, args, _group_answer(context, outcome), outcome[0]["commit"])
         if not isinstance(outcome, Refusal) and reply_dispatch.is_reply_task(outcome):
@@ -46,6 +50,19 @@ def cmd_add(args) -> dict:
             return _flow_answer(context, outcome, flow)
         return _task_answer(context, outcome, "ledger.added",
                             "orchestra_cli.py claim {task_id} --role <role> --agent-id <id> --runtime <runtime>")
+
+    return in_run(args, execute)
+
+
+def cmd_hold(args) -> dict:
+    """Keep a task back from workers.auto_next, or let it go again (--release)"""
+    def execute(context: RunContext) -> dict:
+        outcome = ledger.set_dispatch_marks(context.run, args.task_id, is_held=not args.release)
+        if isinstance(outcome, Refusal):
+            return refusal_answer(context, outcome)
+        state = "may be handed out again" if args.release else "is held back: auto next leaves it"
+        return {"ok": True, "code": "ok", "run_id": context.run_id, "task_id": args.task_id,
+                "summary": f"{args.task_id} {state}", "next": None}
 
     return in_run(args, execute)
 
@@ -426,6 +443,14 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     add.add_argument("--flow", help="add the follow-up steps of a flow (deploy-first, hackathon, your own; none: a plain task)")
     add.add_argument("--priority", choices=priority.LEVELS, help="served first in lock queues and dispatch (default: normal)")
     add.set_defaults(handler=cmd_add, lead_only=seat.always)
+
+    add.add_argument("--hold", action="store_true", help="auto next never hands this task out (release with hold --release)")
+    add.add_argument("--lock", action="append",
+                     help="lock the work needs, e.g. device:<serial> (repeat); auto next waits until it is free")
+    hold = commands_parser.add_parser("hold", parents=[common, run_option], help="keep a task back from auto next")
+    hold.add_argument("task_id")
+    hold.add_argument("--release", action="store_true", help="let auto next take it again")
+    hold.set_defaults(handler=cmd_hold, lead_only=seat.always)
 
     change_priority = commands_parser.add_parser("priority", parents=[common, run_option],
                                                  help="change a task's priority at any time; waiting queues follow")

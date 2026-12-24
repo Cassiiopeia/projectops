@@ -66,8 +66,7 @@ DEFAULTS = {
     # mode: how workers that need their own session start: auto | open-tabs | spawn | subagent (WORKER_MODES)
     # permissions: bypass (workers never stop at a permission prompt) | runtime-default
     # effort: thinking effort id every new worker starts with (low, medium, ...); None leaves it to the runtime
-    # auto_next: on gives an idle worker the next ready task by itself (auto_next.py)
-    "workers": {"mode": "auto", "max_model": None, "permissions": "bypass", "effort": None, "auto_next": "off"},
+    "workers": {"mode": "auto", "max_model": None, "permissions": "bypass", "effort": None},
     # Agents on models with no subscription quota: [{alias, agent, model, tiers}] (unlimited.py); from your own settings only
     "unlimited_profiles": [],
     # Flow name > follow-up steps of a task, in order; a step listed in flow_commands is run by the CLI, any other by a worker
