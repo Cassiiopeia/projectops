@@ -80,7 +80,7 @@ metadata:
 | `workers.permissions` | `bypass` | `bypass`: workers never stop at a permission prompt (see SKILL.md "Worker permissions"); `runtime-default`: each runtime's own default. `version.yml` can only set `runtime-default` |
 | `runtimes.paseo.mode` | unset | One exact Paseo session mode id for workers (for example `acceptEdits`); wins over `workers.permissions` |
 | `runtimes.orca.agents` | `{}` | Provider > Orca agent id when it is not the provider's own (`{"claude": "omp"}`); built in: claude, codex, antigravity, omp, pi |
-| `runtimes.orca.models` | `{}` | Short name > Orca model id (`orca agent models`); unmapped: no `--model`, the agent's own default |
+| `runtimes.orca.models` | `{}` | Short name > Orca model id (`orca agent models`); unmapped full id: passed as it is; unmapped short name: no `--model`, the agent's own default |
 | `unlimited_profiles` | `[]` | Agents on a model with no subscription quota (below). Only read from your own layers, never from `version.yml` |
 | `machine.min_free_mb.<kind>` | `implement` 800, `verify` 1500, others 0 | Free memory this machine needs before a worker of that kind starts |
 

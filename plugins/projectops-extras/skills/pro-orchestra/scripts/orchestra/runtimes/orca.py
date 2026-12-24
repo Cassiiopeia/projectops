@@ -55,6 +55,8 @@ SEND_COMMAND_PATTERN = re.compile(r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*(?:['\"])?(
 
 # Minutes between the scheduled looks at the usage limit while a lead waits for its window to reset
 RESUME_POLL_MINUTES = 5
+# A full model id carries a version number; short names (opus, sonnet) do not
+VERSIONED_MODEL_PATTERN = re.compile(r"\d")
 
 
 class OrcaRuntime:
@@ -101,12 +103,14 @@ class OrcaRuntime:
         return None
 
     def model_name_for(self, model: str, settings: dict) -> str:
-        """The Orca model id runtimes.orca.models maps the short name to; "" leaves the model to the agent's own default
-        Orca takes opaque provider ids, and a free login (Antigravity) may not offer a choice at all
+        """The Orca model id runtimes.orca.models maps the name to; an unmapped full id (it has a version number) goes as it
+        is, an unmapped short name gives "" (the agent's own default): a free login (Antigravity) may offer no choice
         """
         models = settings.get("models")
         mapped = models.get(model) if isinstance(models, dict) else None
-        return mapped if isinstance(mapped, str) and mapped else ""
+        if isinstance(mapped, str) and mapped:
+            return mapped
+        return model if VERSIONED_MODEL_PATTERN.search(model) else ""
 
     def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
                    brief_path: str = "", provider: str = "", effort: Optional[str] = None) -> dict:
