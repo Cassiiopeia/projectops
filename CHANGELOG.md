@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.201.2  
-**Last updated:** 2026-12-24T20:16:44Z  
+**Current version:** 4.201.3  
+**Last updated:** 2026-12-24T20:19:48Z  
+
+---
+
+## [4.201.3] - 2026-12-24
+
+**PR:** #2171  
+
+**Bug fixes**
+- A lead stopped at its usage limit is now noticed even when its scheduled heartbeats are still listed
 
 ---
 

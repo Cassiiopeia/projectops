@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T20:16:44Z",
-    "currentVersion": "4.201.2",
+    "lastUpdated": "2026-12-24T20:19:48Z",
+    "currentVersion": "4.201.3",
     "projectType": "basic",
-    "totalReleases": 605,
+    "totalReleases": 606,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.201.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2171,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A lead stopped at its usage limit is now noticed even when its scheduled heartbeats are still listed",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A lead stopped at its usage limit is now noticed even when its scheduled heartbeats are still listed"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.201.2",
       "project_type": "basic",
