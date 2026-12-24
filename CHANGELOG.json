@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T20:19:48Z",
-    "currentVersion": "4.201.3",
+    "lastUpdated": "2026-12-24T20:34:50Z",
+    "currentVersion": "4.201.4",
     "projectType": "basic",
-    "totalReleases": 606,
+    "totalReleases": 607,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.201.4",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2174,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A task handed to a session by its short id no longer shows that worker as stalled while it works",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A task handed to a session by its short id no longer shows that worker as stalled while it works"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.201.3",
       "project_type": "basic",

@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.201.3  
-**Last updated:** 2026-12-24T20:19:48Z  
+**Current version:** 4.201.4  
+**Last updated:** 2026-12-24T20:34:50Z  
+
+---
+
+## [4.201.4] - 2026-12-24
+
+**PR:** #2174  
+
+**Bug fixes**
+- A task handed to a session by its short id no longer shows that worker as stalled while it works
 
 ---
 
