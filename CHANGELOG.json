@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T11:29:35Z",
-    "currentVersion": "4.199.4",
+    "lastUpdated": "2026-12-24T11:36:56Z",
+    "currentVersion": "4.199.5",
     "projectType": "basic",
-    "totalReleases": 592,
+    "totalReleases": 593,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.199.5",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2121,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Windows now shows watcher notifications",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Windows now shows watcher notifications"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.199.4",
       "project_type": "basic",

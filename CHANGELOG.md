@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.199.4  
-**Last updated:** 2026-12-24T11:29:35Z  
+**Current version:** 4.199.5  
+**Last updated:** 2026-12-24T11:36:56Z  
+
+---
+
+## [4.199.5] - 2026-12-24
+
+**PR:** #2121  
+
+**Bug fixes**
+- Windows now shows watcher notifications
 
 ---
 
