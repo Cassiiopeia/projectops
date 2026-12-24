@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.199.10  
-**Last updated:** 2026-12-24T16:03:44Z  
+**Current version:** 4.199.11  
+**Last updated:** 2026-12-24T16:05:53Z  
+
+---
+
+## [4.199.11] - 2026-12-24
+
+**PR:** #2141  
+
+**Bug fixes**
+- A replaced lead is no longer woken after a limit reset
 
 ---
 

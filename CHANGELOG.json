@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T16:03:44Z",
-    "currentVersion": "4.199.10",
+    "lastUpdated": "2026-12-24T16:05:53Z",
+    "currentVersion": "4.199.11",
     "projectType": "basic",
-    "totalReleases": 598,
+    "totalReleases": 599,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.199.11",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2141,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A replaced lead is no longer woken after a limit reset",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A replaced lead is no longer woken after a limit reset"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.199.10",
       "project_type": "basic",
