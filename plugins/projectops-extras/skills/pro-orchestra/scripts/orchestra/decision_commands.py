@@ -4,7 +4,7 @@ Runs against the current run (or --run); decisions.py keeps decisions.json and r
 from __future__ import annotations
 
 import argparse
-from . import decisions, ledger, seat
+from . import blocking_questions, decisions, ledger, seat
 from .brief import one_line
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
@@ -65,7 +65,8 @@ def cmd_decide_answer(args) -> dict:
 def cmd_decide_list(args) -> dict:
     """Open decisions, or every decision with --all"""
     def execute(context: RunContext) -> dict:
-        rows = decisions.list_all_decisions(context.run) if args.is_all else decisions.list_open_decisions(context.run)
+        rows = (decisions.list_all_decisions(context.run) if args.is_all
+                else blocking_questions.ordered(context.run, decisions.list_open_decisions(context.run)))
         return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
                 "decisions": rows, "summary": _list_summary(context, rows, args.is_all), "next": None}
 
@@ -77,7 +78,8 @@ def _list_summary(context: RunContext, rows: list, is_all: bool) -> str:
         return context.texts.text("decision.none_all" if is_all else "decision.none_open")
     heading = context.texts.text("decision.listed_all" if is_all else "decision.listed_open", count=len(rows))
     lines = [f"- {row['id']} ({row.get('task_id') or 'run'}, {row.get('status')}): "
-             f"{one_line(row.get('question'), SUMMARY_QUESTION_MAX_CHARACTERS)}" for row in rows]
+             f"{one_line(row.get('question'), SUMMARY_QUESTION_MAX_CHARACTERS)}"
+             + (blocking_questions.words(row["blocks"]) if row.get("blocks") else "") for row in rows]
     return "\n".join([heading, *lines])
 
 
