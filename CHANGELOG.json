@@ -1,14 +1,42 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T11:12:58Z",
-    "currentVersion": "4.199.2",
+    "lastUpdated": "2026-12-24T11:22:08Z",
+    "currentVersion": "4.199.3",
     "projectType": "basic",
-    "totalReleases": 590,
+    "totalReleases": 591,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.199.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2116,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * New sessions now hear about every stalled run\n  * Worker commands now work in PowerShell\n  * The setup wizard now says to approve core hooks\n  * The hook approval notice shows after a core-only install\n\n* **Other**\n  * Automated checks now catch undefined names",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "New sessions now hear about every stalled run",
+            "Worker commands now work in PowerShell",
+            "The setup wizard now says to approve core hooks",
+            "The hook approval notice shows after a core-only install"
+          ]
+        },
+        "other": {
+          "title": "Other",
+          "items": [
+            "Automated checks now catch undefined names"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.199.2",
       "project_type": "basic",

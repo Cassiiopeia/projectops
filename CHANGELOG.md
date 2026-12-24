@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.199.2  
-**Last updated:** 2026-12-24T11:12:58Z  
+**Current version:** 4.199.3  
+**Last updated:** 2026-12-24T11:22:08Z  
+
+---
+
+## [4.199.3] - 2026-12-24
+
+**PR:** #2116  
+
+**Bug fixes**
+- New sessions now hear about every stalled run
+- Worker commands now work in PowerShell
+- The setup wizard now says to approve core hooks
+- The hook approval notice shows after a core-only install
+
+**Other**
+- Automated checks now catch undefined names
 
 ---
 
