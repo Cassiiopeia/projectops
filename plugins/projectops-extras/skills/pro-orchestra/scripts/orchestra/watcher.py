@@ -438,9 +438,9 @@ def _at_limit(run: Path, agent, who: str, verdict, on_limit: str, effective, roo
     _change_state(state_path(run), lambda state: state.update(stopped_why=text if who == LEAD_ROLE_NAME and on_limit else None))
     if on_limit == ON_LIMIT_WAIT:
         entry = {"who": who, "agent_id": agent.agent_id, "profile": agent.profile, "window": verdict.window["name"]}
-        # A cap stop leaves no error line: a transcript that grew later shows somebody woke it
+        # A cap stop with no error or refusal line: a transcript that grew later shows somebody woke it
         transcript = limit_signals.transcript_of(agent, root) if verdict.proof == "C" else None
-        if transcript:
+        if transcript and not runtimes.limit_in_transcript(transcript):
             entry["stopped_mtime"] = transcript.stat().st_mtime
         _change_state(state_path(run), lambda state: state.setdefault("waiting", []).append(entry))
     if who != LEAD_ROLE_NAME and stopped is not None:
