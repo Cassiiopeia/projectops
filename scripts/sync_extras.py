@@ -24,6 +24,7 @@ COPIES = [
     ("scripts/common/credentials.py", "skills/pro-gbrain/scripts/gbrain_ops/credentials.py"),  # provisioner admin key by credential name
     # projectops home layout (config / work / log / OS temp): every extras package that touches the home
     ("scripts/common/reclaim.py", "skills/pro-orchestra/scripts/orchestra/reclaim.py"),
+    ("scripts/common/shell_words.py", "skills/pro-orchestra/scripts/orchestra/shell_words.py"),   # pasteable command words on every shell
     ("scripts/common/device_lock_bridge.py", "skills/pro-orchestra/scripts/orchestra/device_lock_bridge.py"),   # device lock name rule + pro-launch lease reader
     ("scripts/common/proc.py", "skills/pro-orchestra/scripts/orchestra/proc.py"),   # OS-safe pid liveness for the pro-launch lease check
     ("scripts/common/projectops_paths.py", "hooks/projectops_paths.py"),

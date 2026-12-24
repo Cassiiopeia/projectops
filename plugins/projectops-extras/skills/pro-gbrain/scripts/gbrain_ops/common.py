@@ -67,10 +67,12 @@ def run(command: list[str], cwd: Path | None = None, env: dict | None = None, ti
         secrets: list[str] | None = None) -> tuple[int, str]:
     """Run a command > (exit code, combined output with every secret masked); 127 when the program is missing"""
     # Resolve against the caller's PATH (scheduled runs lack the user's Bun bin)
-    if shutil.which(command[0], path=env.get("PATH") if env is not None else None) is None and not Path(command[0]).exists():
+    program = shutil.which(command[0], path=env.get("PATH") if env is not None else None)
+    if program is None and not Path(command[0]).exists():
         return 127, f"{command[0]} not found"
     try:
-        completed = subprocess.run(command, cwd=str(cwd) if cwd else None, env=env, capture_output=True,
+        # The found path: Windows searches the parent's PATH, not env, and a bare name never starts a .cmd
+        completed = subprocess.run([program or command[0], *command[1:]], cwd=str(cwd) if cwd else None, env=env, capture_output=True,
                                    encoding="utf-8", errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired:
         return 124, f"{command[0]} timed out after {timeout}s"

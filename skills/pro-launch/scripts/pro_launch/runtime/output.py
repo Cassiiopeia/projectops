@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 import json
-import shlex
 import time
 from pathlib import Path
 
 from common import troubleshoot
 from common.access import needs_verify, record_result
 from common.emit import emit
+from common.shell_words import quoted
 from common.state import repo_unknown
 
 import harness_store
@@ -262,7 +262,7 @@ def retry_command_with_root(root: str) -> str:
         if not raw[index].startswith("--root="):
             kept.append(raw[index])
         index += 1
-    return "launch_cli.py " + " ".join(shlex.quote(token) for token in [*kept, "--root", root])
+    return "launch_cli.py " + " ".join(quoted(token) for token in [*kept, "--root", root])
 
 
 _ACCESS_FAIL_CODES = {"db_query_failed", "db_timeout", "logs_failed", "logs_timeout",

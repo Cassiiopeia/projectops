@@ -1,4 +1,4 @@
-"""One shell word: the only quoting the command lines orchestra hands out (brief, handover, wait) go through"""
+"""One shell word: the quoting of every command line a CLI hands out to be pasted (orchestra, pro-launch, init-worktree)"""
 from __future__ import annotations
 
 import os
