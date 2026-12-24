@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.199.6  
-**Last updated:** 2026-12-24T14:25:49Z  
+**Current version:** 4.199.7  
+**Last updated:** 2026-12-24T14:28:42Z  
+
+---
+
+## [4.199.7] - 2026-12-24
+
+**PR:** #2129  
+
+**Bug fixes**
+- `web close` no longer closes a browser started by another or an unknown session without `--force`
+- `evidence-gaps` counts short output blocks under a result heading and tables with a 확인 column as result evidence
 
 ---
 
