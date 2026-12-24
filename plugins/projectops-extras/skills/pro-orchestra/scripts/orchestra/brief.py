@@ -131,6 +131,15 @@ def build(task: dict, effective: Effective, run_id: str, role: str, placement: W
     return "\n\n".join(sections) + "\n"
 
 
+def forbidden_for(task: dict, effective: Effective) -> list:
+    """Commands the run forbids, plus those of the task's own repository (add --repo)"""
+    commands, _ = forbidden_commands(effective)
+    if task.get("repo"):
+        own, _ = forbidden_commands(load_config(project.detect(Path(task["repo"]))))
+        commands = commands + [entry for entry in own if entry not in commands]
+    return commands
+
+
 def work_style_lines(task: dict, effective: Effective, project_key: str) -> list:
     """The work style section of the task's own repository (add --repo), else of the run's project"""
     if not task.get("repo"):
@@ -141,7 +150,7 @@ def work_style_lines(task: dict, effective: Effective, project_key: str) -> list
 
 def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, placement: WorkerPlacement) -> list:
     task_id = task["id"]
-    forbidden, _ = forbidden_commands(effective)
+    forbidden = forbidden_for(task, effective)
     forbidden_text = ", ".join(json.dumps(one_line(entry), ensure_ascii=False) for entry in forbidden) \
         or NO_FORBIDDEN_COMMANDS_TEXT
     checkpoint_place = f"{placement.checkpoint_dir}/{task_id}/" if placement.checkpoint_dir \
@@ -155,7 +164,9 @@ def preamble_lines(task: dict, effective: Effective, run_id: str, role: str, pla
     later_agent = "" if is_found_by_session else f" --agent-id {agent_reference}"
     fallback_note = (f" No session id? Add {run_flag} --agent-id {agent_reference} to the later commands."
                      if is_found_by_session else "")
-    workplace = f"Work in {placement.repo_root}" if placement.repo_root else "Work inside this repo"
+    # A task of another repository (portfolio run) is worked there, not in the run's folder
+    work_root = task.get("repo") or placement.repo_root
+    workplace = f"Work in {work_root}" if work_root else "Work inside this repo"
     return [
         f"Orchestra run {run_id}: you are the {role}, your task is {task_id}. {workplace} (a worktree of it is fine). "
         f"ORCH below stands for: {cli_command()}{fallback_note}",

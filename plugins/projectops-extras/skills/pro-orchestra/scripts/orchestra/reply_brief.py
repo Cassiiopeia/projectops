@@ -18,7 +18,7 @@ def build(task: dict, effective: Effective, run_id: str, repo_url: str, project_
 
 
 def _rule_lines(task: dict, effective: Effective, run_id: str, repo_url: str) -> list:
-    forbidden, _ = brief.forbidden_commands(effective)
+    forbidden = brief.forbidden_for(task, effective)
     forbidden_text = ", ".join(json.dumps(brief.one_line(entry), ensure_ascii=False) for entry in forbidden) or brief.NO_FORBIDDEN_COMMANDS_TEXT
     return [
         f"You are a worker of orchestra run {run_id}, task {task['id']}. The lead agent reads only your final reply; you have no tool to reach it.",
