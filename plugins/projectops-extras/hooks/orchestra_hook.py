@@ -216,21 +216,32 @@ def lead_wait_limit(project_info, run: Path, caller_ids: set) -> float | None:
 
 
 def note_stopped_run(payload: dict) -> dict | None:
-    """One line for a session that opens in a project whose run stands still at a usage limit"""
+    """One line for a session that opens in a project whose runs stand still at a usage limit; names each stopped one"""
     if not has_any_current_run():
         return None
     scripts = find_skill_scripts()
     if scripts is None:
         return None
     sys.path.insert(0, str(scripts))
-    from orchestra import project, store, watcher
+    from orchestra import project, run_lookup, store, watcher
 
-    run = current_run_of(project.detect(Path(str(payload.get("cwd") or os.getcwd()))).key)
-    why = store.read_json(watcher.state_path(run), {}).get("stopped_why") if run else None
-    if not why:
+    key = project.detect(Path(str(payload.get("cwd") or os.getcwd()))).key
+    stopped = []
+    for record in run_lookup.open_runs():
+        if record.project != key and key not in record.listed_projects:
+            continue
+        # A broken run is skipped, so it does not hide the others
+        try:
+            why = store.read_json(watcher.state_path(record.path), {}).get("stopped_why")
+        except (store.StoreError, OSError, ValueError):
+            continue
+        if why:
+            stopped.append(f"{record.label}: {why}")
+    if not stopped:
         return None
+    head = "A run of this project stands" if len(stopped) == 1 else f"{len(stopped)} runs of this project stand"
     return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": (
-        f"[pro-orchestra] A run of this project stands still: {why} (orchestra_cli.py find shows the way back)")}}
+        f"[pro-orchestra] {head} still: {' | '.join(stopped)} (orchestra_cli.py find shows the way back)")}}
 
 
 def note_slow_call(event: str, payload: dict, tool_name, tool_input: dict, session_id: str) -> dict | None:
