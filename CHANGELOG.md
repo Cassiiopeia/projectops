@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.201.8  
-**Last updated:** 2026-12-24T21:23:43Z  
+**Current version:** 4.201.9  
+**Last updated:** 2026-12-24T21:38:41Z  
+
+---
+
+## [4.201.9] - 2026-12-24
+
+**PR:** #2194  
+
+**Bug fixes**
+- On Windows, cancelling or stopping a wait now also ends the processes the command started
+
+**Documentation**
+- Codex hooks may need to be approved again after an update
 
 ---
 
