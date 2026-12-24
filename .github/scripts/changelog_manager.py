@@ -547,7 +547,8 @@ def read_release_summary(summary_file: str | None) -> str:
 def _is_store_text_optional() -> bool:
     """A TestFlight or internal-track run, or a run with a fixed text, needs no notes of its own"""
     override = os.environ.get("INPUT_WHATS_NEW_OVERRIDE", "") + os.environ.get("STORE_WHATS_NEW_OVERRIDE", "")
-    return os.environ.get("DEPLOY_MODE") == "store_only" or bool(override.strip())
+    # testflight_only is the old name of store_only
+    return os.environ.get("DEPLOY_MODE") in ("store_only", "testflight_only") or bool(override.strip())
 
 
 def cmd_export_release_notes(version: str, output_path: str | None, is_for_store: bool = False,
