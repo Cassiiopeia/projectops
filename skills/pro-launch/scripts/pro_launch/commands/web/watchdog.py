@@ -18,7 +18,6 @@ import time
 
 from pro_launch.runtime.browser import read_state, write_state
 from pro_launch.runtime.output import out
-from pro_launch.runtime.procs import read_windows_load
 
 # Limit (seconds) for attaching (connect_over_cdp, picking a tab, reinstalling hooks) — normally under 3 seconds
 CONNECT_DEADLINE_SECONDS = 30
@@ -38,19 +37,19 @@ HUNG_MARK_KEY = "hung_at"
 
 # Most a busy host stretches the probe and attach limits (the attach limit stays under MINIMUM_DEADLINE_SECONDS)
 MAXIMUM_LOAD_FACTOR = 2.5
+# Where the load cannot be read the host may be busy: a hung browser found seconds later costs less than a slow one killed
+UNREADABLE_LOAD_FACTOR = MAXIMUM_LOAD_FACTOR
 
 _ACTIVE: dict = {}
 
 
 def load_factor() -> float:
-    """Load per CPU, held to 1.0..MAXIMUM_LOAD_FACTOR: a slow browser on a busy host is not a hung one.
-    The 1-minute load average; Windows has none, so the threads running or waiting now. 1.0 if unreadable"""
+    """1-minute load average per CPU, held to 1.0..MAXIMUM_LOAD_FACTOR: a slow browser on a busy host is not a hung one.
+    UNREADABLE_LOAD_FACTOR where the OS gives no load average (Windows)"""
     try:
         load = os.getloadavg()[0]
     except (AttributeError, OSError):
-        load = read_windows_load()
-    if load is None:
-        return 1.0
+        return UNREADABLE_LOAD_FACTOR
     return min(max(load / (os.cpu_count() or 1), 1.0), MAXIMUM_LOAD_FACTOR)
 
 
