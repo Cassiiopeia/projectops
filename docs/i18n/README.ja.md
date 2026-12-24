@@ -47,6 +47,8 @@ Node.js 20.12 以上と Git が必要です（Agent Skills には Python 3 も�
 
 **このリポジトリで計測しました。** 2026-11-07 から 2026-11-13 に develop から main へ開かれたリリース PR 29 件は、開いてからバージョン決定、CHANGELOG・README 更新、タグ作成を終えてマージされるまで中央値 **30 秒**でした（最速 25 秒、最遅 50 秒）。開いた後は誰も触っていません。確認方法：マージ済みリリース PR の `created_at` と `merged_at` を比べてください（`GET /repos/Cassiiopeia/projectops/pulls?state=closed&base=main`）。
 
+**同じ所有者の別の 2 リポジトリでも計測しました**（外部ユーザーではありません。2026-12-24 時点）。[gbrain-dock](https://github.com/Cassiiopeia/gbrain-dock/pulls?q=is%3Apr+base%3Amain)：2026-12-04 からのマージ済みリリース PR 70 件、中央値 **36 秒**（24～70 秒）。[ProKaTalk](https://github.com/Cassiiopeia/ProKaTalk/pulls?q=is%3Apr+base%3Amain)：2026-12-11 から 53 件、中央値 **37 秒**（23～83 秒）。どちらもマージせずに閉じたリリース PR が 1 件あります。
+
 <details>
 <summary>実際の動き：Issue、PR 要約、リリース（サンプルリポジトリで録画、隅の時計は実時間）</summary>
 
