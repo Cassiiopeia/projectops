@@ -10,6 +10,7 @@ from pro_github.commands import (
 )
 from pro_github.commands import defer_line, issue_status
 from pro_github.commands import capture, umbrella
+from pro_github.commands import moved_check
 from pro_github.registry import Command
 
 # Order shown in help and the invalid choice list. Commands not listed here follow by name
@@ -28,6 +29,7 @@ _MODULES = (issues, finish, issue_proof, evidence_gaps, comments, labels, assign
 _MODULES += (issue_status, defer_line)
 # Issue-driven work across many issues: requests in, umbrella status out
 _MODULES += (capture, umbrella)
+_MODULES += (moved_check,)
 
 
 def load_commands() -> list[Command]:

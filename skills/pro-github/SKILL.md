@@ -36,6 +36,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py <subco
 | Create a repository (PAT user or org; `repo_exists` if taken) | `create-repo {owner} {name} [--private] [--description D] [--auto-init] [--dry-run]` | `references/explore.md` |
 | Change repo visibility or About text (**`--confirm` only after the user asked in this conversation**) | `update-repo {owner} {repo} --visibility public\|private` or `--description D --homepage URL --topics a,b`, `[--dry-run] [--confirm]` | `references/explore.md` |
 | Delete a repository (**destructive, irreversible; dry run first, `--confirm` only after the user asked**) | `delete-repo {owner} {repo} [--dry-run] [--confirm {owner}/{repo}]` | `references/explore.md` |
+| After a server or domain move: where the old address may remain (checkout, local env, variables, secrets older than the move, outside consoles) | `moved-check {owner} {repo} --old <domain> --moved-on YYYY-MM-DD [--project-root PATH]` | `references/secrets.md` |
 | Actions secrets: list · create/update · store and deploy readiness (read-only: missing secrets or files, which wizard to run) | `secrets list\|set` · `secrets check {owner} {repo} [--project-root PATH]` | `references/secrets.md` |
 
 ## Before you start

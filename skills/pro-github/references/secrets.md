@@ -67,3 +67,9 @@ After the user runs a wizard, register its secrets with `secrets set` (never pas
 | `404` on secrets list | No permission on a private repo | Tell the user to check permissions |
 | `pynacl_missing` / `nacl` import error | PyNaCl install failed | Tell the user to run `pip install PyNaCl --user` manually |
 | Special characters in `.env` content | Argument escaping issue | Pass it through the `SECRET_VALUE` environment variable |
+
+## After a server or domain move
+
+`moved-check {owner} {repo} --old api.old-example.com --moved-on 2026-01-31 --project-root "{PROJECT_ROOT}"` (read-only).
+A secret cannot be read back, so every secret not changed since the move is listed as suspect: open the source of the env
+secrets (`ENV_FILE`, `ENV`) and register them again. `check_by_hand` names what no command can read; go through it with the user.
