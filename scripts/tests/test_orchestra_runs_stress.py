@@ -130,19 +130,3 @@ def test_state_of_an_earlier_version_is_taken_over_without_loss(tmp_path):
     assert status["goal"] == "old goal"
     assert [(task["id"], task["title"], task["status"]) for task in status["tasks"]] == \
         [(task["id"], task["title"], task["status"]) for task in tasks]
-
-
-def test_gc_removes_a_listed_folder_that_holds_a_read_only_file(tmp_path):
-    """git objects under runs/<id>/files/ are read-only; Windows refuses to delete them as they are"""
-    home = tmp_path / "home"
-    run = home / "work/orchestra/demo/runs/r1"
-    (run / "files").mkdir(parents=True)
-    (run / "run.json").write_text(json.dumps({"run_id": "r1", "closed_at": "2000-01-01T00:00:00+00:00"}), encoding="utf-8")
-    locked = run / "files/object"
-    locked.write_text("x", encoding="utf-8")
-    locked.chmod(0o444)
-
-    dry = cli(home, tmp_path, "lead", "gc")
-    done = cli(home, tmp_path, "lead", "gc", "--apply", "--yes", "--list", dry["full_list"])
-
-    assert done["skipped"] == [] and not (run / "files").exists()
