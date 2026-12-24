@@ -314,9 +314,27 @@ class PaseoRuntime:
                                          "serverId, isolation local and a folder the user names")}
 
 
+# PowerShell reads no quoting that Git Bash needs for these, so a title on a Windows command line goes without them
+_WINDOWS_TITLE_CHARACTERS = str.maketrans({'"': "'", "\u201c": "'", "\u201d": "'", "\u201e": "'",
+                                           "\\": "/", "$": None, "`": None, "!": None})
+
+
+def _program_word(path: str) -> str:
+    """The first word of a command. PowerShell takes a quoted first word as a string, not a program, so a Windows
+    path with spaces is written in its short form (unquoted; kept quoted where the volume has no short names)"""
+    if os.name == "nt" and " " in path:
+        import ctypes
+        buffer = ctypes.create_unicode_buffer(32768)
+        if ctypes.windll.kernel32.GetShortPathNameW(path, buffer, len(buffer)):
+            short = buffer.value.replace("\\", "/")
+            if re.fullmatch(r"[A-Za-z0-9_.:/~-]+", short):
+                return short
+    return quoted(path)
+
+
 def _cli_call(arguments: list, description: str, note: Optional[str] = None) -> dict:
     """The command line way of a tool: the same thing for a lead that is not inside Paseo"""
-    command = " ".join([quoted(paseo_hosts.cli_path() or "paseo"), *(quoted(word) for word in arguments)])
+    command = " ".join([_program_word(paseo_hosts.cli_path() or "paseo"), *(quoted(word) for word in arguments)])
     return bash_call(command, description, note=note)
 
 
@@ -325,7 +343,10 @@ def _cli_spawn(tool_input: dict, brief_path: str, cwd: str) -> dict:
     settings = tool_input.get("settings") or {}
     folder, cli = os.path.realpath(cwd), paseo_hosts.cli_path()
     workspace = _workspace_for(cli, folder, should_create=False) if cli else None
-    flags = ["run", "--no-wait", "--json", "--title", tool_input["title"], "--provider", tool_input["provider"],
+    title = tool_input["title"]
+    if os.name == "nt":
+        title = title.translate(_WINDOWS_TITLE_CHARACTERS)
+    flags = ["run", "--no-wait", "--json", "--title", title, "--provider", tool_input["provider"],
              *(["--workspace", workspace] if workspace else ["--cwd", folder])]
     flags += ["--mode", settings["modeId"]] if settings.get("modeId") else []
     flags += ["--thinking", settings["thinkingOptionId"]] if settings.get("thinkingOptionId") else []
