@@ -467,3 +467,51 @@ def _command_output(command: list[str]) -> str:
         return subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=10).stdout or ""
     except (OSError, subprocess.SubprocessError):
         return ""
+
+
+# SYSTEM_PROCESS_INFORMATION on 64-bit Windows: entry header size, one thread record, the fields read from each
+_PROCESS_INFORMATION_CLASS = 5
+_PROCESS_HEADER_BYTES = 256
+_THREAD_RECORD_BYTES = 80
+_PROCESS_ID_OFFSET = 80
+_THREAD_STATE_OFFSET = 68
+# Thread states that want a CPU: ready, running, deferred ready
+_WANTS_CPU_STATES = (1, 2, 7)
+_STATUS_INFO_LENGTH_MISMATCH = 0xC0000004
+
+
+def read_windows_load() -> int | None:
+    """What a load average counts, read now: threads running or waiting for a CPU, this one left out.
+    None when not 64-bit Windows or unreadable"""
+    if sys.platform != "win32" or sys.maxsize <= 2 ** 32:
+        return None
+    import ctypes
+
+    size = ctypes.c_ulong(1 << 20)
+    for _attempt in range(3):
+        buffer = ctypes.create_string_buffer(size.value)
+        status = ctypes.windll.ntdll.NtQuerySystemInformation(_PROCESS_INFORMATION_CLASS, buffer, len(buffer),
+                                                              ctypes.byref(size))
+        if status == 0:
+            return max(0, _count_wanting_threads(buffer.raw) - 1)
+        if status & 0xFFFFFFFF != _STATUS_INFO_LENGTH_MISMATCH:
+            break
+        size.value += 1 << 18  # processes can appear between the two calls
+    return None
+
+
+def _count_wanting_threads(data: bytes) -> int:
+    def number(offset: int, width: int = 4) -> int:
+        return int.from_bytes(data[offset:offset + width], "little")
+
+    total, entry = 0, 0
+    while True:
+        next_offset, thread_count = number(entry), number(entry + 4)
+        # Process 0 is the idle loop: its threads run exactly when nothing else wants the CPU
+        if number(entry + _PROCESS_ID_OFFSET, 8):
+            first = entry + _PROCESS_HEADER_BYTES + _THREAD_STATE_OFFSET
+            total += sum(number(first + index * _THREAD_RECORD_BYTES) in _WANTS_CPU_STATES
+                         for index in range(thread_count))
+        if not next_offset:
+            return total
+        entry += next_offset
