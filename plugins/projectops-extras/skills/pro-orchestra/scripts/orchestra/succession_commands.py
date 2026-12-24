@@ -7,7 +7,7 @@ import argparse
 import os
 from typing import Optional
 
-from . import accounts, caller_identity, early_handover, inbox, journal, lead_state, ledger, messages, notes, package, presence, rearm, roster, runtimes, seat, start_records, successor_claim, succession, succession_policy, usage, watcher
+from . import standstill, accounts, caller_identity, early_handover, inbox, journal, lead_state, ledger, messages, notes, package, presence, rearm, roster, runtimes, seat, start_records, successor_claim, succession, succession_policy, usage, watcher
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -191,6 +191,10 @@ def cmd_lead_take(args) -> dict:
             answer["stop_call"] = _stop_call(context, taken, args.reason)
             if answer["stop_call"]:
                 answer["next"] += "; then make stop_call so the replaced lead stops now"
+        stopped = standstill.lines(context.run)
+        if stopped:
+            answer = {"ok": True, "code": "ok", "standstill": stopped, **answer,
+                      "summary": "\n".join([*stopped, answer["summary"]])}
         armed = rearm.waits_for(context)
         answer.update({key: value for key, value in armed.items() if value})
         if armed["waits_manual"]:
