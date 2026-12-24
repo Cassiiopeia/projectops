@@ -56,6 +56,13 @@ REMOTE_STOP_TEXT = ("Stop the current task now. Delete the temporary folder you 
                     "outcome blocked, with what was not done in not_done.")
 
 
+
+def _has_background_work(row: dict) -> bool:
+    """A background command of the row runs; a heartbeat alone is a timer, not work (count includes them)"""
+    work = row.get("backgroundWork") or {}
+    running = work.get("runningCount")
+    return bool(work.get("count") if running is None else running)
+
 class PaseoRuntime:
     name = "paseo"
     capabilities_file = "paseo_capabilities.json"
@@ -182,7 +189,7 @@ class PaseoRuntime:
         rows = _listed_agents()
         if rows is None:
             return None
-        return {row.get("id"): row.get("status") in ALIVE_STATUSES or bool((row.get("backgroundWork") or {}).get("count"))
+        return {row.get("id"): row.get("status") in ALIVE_STATUSES or _has_background_work(row)
                 for row in rows}
 
     def ended_refs(self) -> Optional[set]:
@@ -201,7 +208,7 @@ class PaseoRuntime:
         rows = _listed_agents()
         if rows is None:
             return None
-        return {row.get("id") for row in rows if (row.get("backgroundWork") or {}).get("count")}
+        return {row.get("id") for row in rows if _has_background_work(row)}
 
     def session_rows(self) -> Optional[dict]:
         cli = paseo_hosts.cli_path()
@@ -239,7 +246,7 @@ class PaseoRuntime:
         row = next((row for row in rows if isinstance(row, dict) and row.get("id") == agent_id), None) if isinstance(rows, list) else None
         if row is None:
             return None
-        return row.get("status") == "running" or bool((row.get("backgroundWork") or {}).get("count"))
+        return row.get("status") == "running" or _has_background_work(row)
 
     def start_session(self, title: str, prompt: str, cwd: str, agent_name: str, model: str, settings: dict) -> tuple:
         """paseo run in the workspace of cwd (--cwd is ignored inside a Paseo agent), checked against the folder it names"""
