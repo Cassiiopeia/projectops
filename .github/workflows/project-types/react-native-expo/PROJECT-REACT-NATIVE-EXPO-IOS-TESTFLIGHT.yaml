@@ -294,6 +294,18 @@ jobs:
             fi
           fi
 
+      # Non-secret values (.github/config/public.env) are the source; a different value in the secret fails here.
+      - name: Merge public app settings
+        working-directory: ${{ env.APP_ROOT }}
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" merge "$ENV_FILE_PATH" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+
+      # A store build never starts with an address that does not open.
+      - name: Check app addresses
+        working-directory: ${{ env.APP_ROOT }}
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" check-urls "$ENV_FILE_PATH" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+
       - name: Install signing certificate and profile
         uses: Apple-Actions/import-codesign-certs@8f3fb608891dd2244cdab3d69cd68c0d37a7fe93 # v2
         with:
@@ -400,6 +412,14 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           DEVELOPER_DIR: ${{ env.XCODE_DEVELOPER_DIR }}
         run: python3 .github/scripts/ios_release.py archive-upload --phase build
+
+      # Same addresses inside the app, and every commit of the released issues is in this build.
+      - name: Check the built app before submission
+        working-directory: ${{ env.APP_ROOT }}
+        run: |
+          APP=$(ls ios/build/ipa/*.ipa | head -n 1)
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" verify-artifact "$APP" "$ENV_FILE_PATH" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" check-issues --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
 
       # TestFlight upload (deploy lane of the shared Fastfile; up to review submission depending on DEPLOY_MODE, release builds only)
       - name: Upload to TestFlight (+ App Store review when store_submit)

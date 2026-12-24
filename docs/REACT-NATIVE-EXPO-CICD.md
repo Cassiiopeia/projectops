@@ -92,3 +92,5 @@ Play 업로드 전에 릴리스 AAB를 에뮬레이터에서 실행해 보고, �
 - 4개 ABI 네이티브 빌드는 호스팅 러너에서 오래 걸립니다. Play 스토어 작업은 90분까지 허용하고,
   테스트 APK는 `arm64-v8a`만 빌드합니다 (워크플로 env의 `ANDROID_ARCHITECTURES`).
 - Expo 없는 `react-native`(bare)는 아직 앱 워크플로가 없고 버전 동기화만 설치됩니다.
+
+스토어에 잘못된 설정이 나가지 않게 하는 확인(`public.env`, `store-guard.json`)은 [Flutter CI/CD 개요](FLUTTER-CICD-OVERVIEW.md#스토어에-잘못된-설정이-나가지-않게)와 같다.

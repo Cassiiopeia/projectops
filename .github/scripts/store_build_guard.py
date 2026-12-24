@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Keeps an app with wrong settings out of the store (stdlib + curl + git).
+
+  merge <env file>                      add .github/config/public.env to the secret .env
+  check-urls <env file>                 every address opens (certificate verified), health addresses answer 200
+  verify-artifact <aab|ipa> <env file>  the built app carries the same addresses, no blocked domain
+  check-issues                          the build holds every development-branch commit of its issues
+  split <local .env>                    move non-secret values into public.env (prints key names only)
+
+A repository that configures nothing only fails when an address does not open or the built .env differs.
+Optional .github/config/store-guard.json:
+  {"health_urls": [], "blocked_domains": [], "skip_hosts": [], "require_issue_commits": false}
+Values are never printed: key names and host names only.
+"""
+from __future__ import annotations
+
+import argparse
+import ipaddress
+import json
+import os
+import re
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from apply_build_profile import parse_env_line
+
+DEFAULT_PUBLIC = Path(".github/config/public.env")
+DEFAULT_CONFIG = Path(".github/config/store-guard.json")
+ADDRESS_SCHEMES = ("http", "https", "ws", "wss")
+SECRET_KEY_WORDS = ("TOKEN", "SECRET", "PASSWORD", "PRIVATE", "CREDENTIAL", "KEY", "DSN", "WEBHOOK")
+SWITCH_VALUES = ("true", "false")
+PROBE_TIMEOUT_SECONDS = 15
+PROBE_RETRIES = 2
+ISSUE_URL = re.compile(r"github\.com/[\w.-]+/[\w.-]+/issues/(\d+)")
+
+
+def fail(message: str):
+    print(f"::error::{message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def warn(message: str):
+    print(f"::warning::{message}", file=sys.stderr)
+
+
+def say(message: str):
+    print(message, file=sys.stderr)
+
+
+# Files
+
+def read_env(text: str) -> dict:
+    """key > value, the last declaration wins (dotenv behavior)"""
+    return dict(parsed for parsed in map(parse_env_line, text.splitlines()) if parsed)
+
+
+def read_env_file(path: Path) -> dict:
+    return read_env(path.read_text(encoding="utf-8", errors="surrogateescape")) if path.is_file() else {}
+
+
+def read_config(path: Path) -> dict:
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        fail(f"Cannot read {path}: {error}")
+    if not isinstance(data, dict):
+        fail(f"{path} is not a JSON object")
+    return data
+
+
+def address_of(value: str):
+    """The parsed address when the value is a web address, else None"""
+    parts = urlsplit(value.strip())
+    return parts if parts.scheme.lower() in ADDRESS_SCHEMES and parts.hostname else None
+
+
+# merge
+
+def merge(env_file: Path, public_file: Path) -> None:
+    public = read_env_file(public_file)
+    if not public:
+        say(f"No {public_file}: the secret .env is used as it is")
+        return
+    if not env_file.is_file():
+        env_file.write_text("", encoding="utf-8")
+    text = env_file.read_text(encoding="utf-8", errors="surrogateescape")
+    secret = read_env(text)
+    different = sorted(key for key in public if key in secret and secret[key] != public[key])
+    if different:
+        fail(f"These keys differ between the secret .env and {public_file}: {', '.join(different)}. "
+             "The repository file is the source: remove them from the secret")
+    added = [f"{key}={value}" for key, value in public.items() if key not in secret]
+    if added:
+        separator = "" if not text or text.endswith("\n") else "\n"
+        env_file.write_text(text + separator + "\n".join(added) + "\n", encoding="utf-8", errors="surrogateescape")
+    say(f"Merged {public_file}: {len(public)} key(s)")
+
+
+# check-urls
+
+def is_local_host(host: str) -> bool:
+    """A loopback or private-network host: the build machine cannot tell whether a phone reaches it"""
+    if host == "localhost" or host.endswith(".local"):
+        return True
+    try:
+        return not ipaddress.ip_address(host).is_global
+    except ValueError:
+        return False
+
+def probe(url: str) -> tuple:
+    """(HTTP status or 0 when it did not open, curl's reason); certificates are verified"""
+    done = subprocess.run(["curl", "-sS", "-o", os.devnull, "-w", "%{http_code}", "--max-time", str(PROBE_TIMEOUT_SECONDS),
+                           "--retry", str(PROBE_RETRIES), "--retry-connrefused", url],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+    status = int(done.stdout[-3:]) if done.stdout[-3:].isdigit() else 0
+    if done.returncode == 0:
+        return status, ""
+    reason = next((line for line in done.stderr.splitlines() if line.startswith("curl:")), f"curl exit {done.returncode}")
+    # curl's message can quote the address: keep the text, drop anything that looks like one
+    return 0, re.sub(r"\w+://\S+", "<address>", reason)
+
+
+def check_urls(env_file: Path, config: dict) -> None:
+    values = read_env_file(env_file)
+    blocked = [domain.lower() for domain in config.get("blocked_domains") or []]
+    skipped = {host.lower() for host in config.get("skip_hosts") or []}
+    problems, origins = [], {}
+    for key, value in values.items():
+        for domain in blocked:
+            if domain in value.lower():
+                problems.append(f"{key}: holds the blocked domain {domain}")
+        parts = address_of(value)
+        if parts and is_local_host(parts.hostname):
+            warn(f"{key} points to a local or private address ({parts.hostname}): a released app cannot reach it")
+        elif parts and parts.hostname not in skipped:
+            # Only the origin is called: a webhook or action address is never triggered
+            scheme = {"ws": "http", "wss": "https"}.get(parts.scheme.lower(), parts.scheme.lower())
+            port = f":{parts.port}" if parts.port else ""
+            origins.setdefault(f"{scheme}://{parts.hostname}{port}/", []).append(key)
+    for origin, keys in origins.items():
+        status, reason = probe(origin)
+        host = urlsplit(origin).hostname
+        if status:
+            say(f"  opens: {', '.join(keys)} ({host}, HTTP {status})")
+        else:
+            problems.append(f"{', '.join(keys)}: {host} does not open ({reason})")
+    for url in config.get("health_urls") or []:
+        status, reason = probe(url)
+        if status != 200:
+            problems.append(f"health address on {urlsplit(url).hostname} answered {status or reason}, not 200")
+        else:
+            say(f"  healthy: {urlsplit(url).hostname}")
+    if problems:
+        for problem in problems:
+            print(f"::error::{problem}", file=sys.stderr)
+        fail(f"{len(problems)} address problem(s): the store build stops here. A host that only refuses the build "
+             f"machine goes into skip_hosts of {DEFAULT_CONFIG}")
+    say(f"Checked {len(origins)} address(es)" if origins else "No web address in the settings")
+
+
+# verify-artifact
+
+def verify_artifact(artifact: Path, env_file: Path, public_file: Path, config: dict) -> None:
+    # .env wins: it is already merged, and a build profile may have changed a switch after the merge
+    expected = {**read_env_file(public_file), **read_env_file(env_file)}
+    blocked = [domain.lower().encode() for domain in config.get("blocked_domains") or []]
+    problems, packed, seen = [], None, set()
+    wanted = {value.encode() for key, value in expected.items() if key.startswith("EXPO_PUBLIC_") and address_of(value)}
+    with zipfile.ZipFile(artifact) as archive:
+        for name in archive.namelist():
+            data = archive.read(name)
+            if name.endswith("flutter_assets/" + env_file.name):
+                packed = read_env(data.decode("utf-8", errors="surrogateescape"))
+            lowered = data.lower() if blocked else b""
+            problems += [f"{name}: holds the blocked domain {domain.decode()}" for domain in blocked if domain in lowered]
+            seen |= {value for value in wanted if value in data}
+    if packed is not None:
+        different = sorted(key for key, value in expected.items()
+                           if (address_of(value) or address_of(packed.get(key, ""))) and packed.get(key) != value)
+        if different:
+            problems.append(f"the .env inside the app differs from the build settings: {', '.join(different)}")
+        say("Compared the .env inside the app")
+    else:
+        # Compiled into the code: a value the app never reads is not there, so this only warns
+        for key, value in expected.items():
+            if value.encode() in wanted - seen:
+                warn(f"{key} is not found in the built app")
+        say("Addresses are compiled into the app: blocked domains and EXPO_PUBLIC_ values checked")
+    if problems:
+        for problem in problems:
+            print(f"::error::{problem}", file=sys.stderr)
+        fail("The built app does not match the settings: it is not submitted")
+
+
+# check-issues
+
+def git(*arguments: str):
+    done = subprocess.run(["git", *arguments], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def development_branch(version_yml: Path) -> str:
+    text = version_yml.read_text(encoding="utf-8", errors="replace") if version_yml.is_file() else ""
+    match = re.search(r"^\s+(?:development_branch|deploy_branch):\s*[\"']?([\w./-]+)", text, re.M)
+    return match.group(1) if match else "develop"
+
+
+def check_issues(config: dict) -> None:
+    branch = development_branch(Path(git("rev-parse", "--show-toplevel") or ".") / "version.yml")
+    depth = ["--unshallow"] if git("rev-parse", "--is-shallow-repository") == "true" else []
+    fetched = git("fetch", "-q", "--tags", *depth, "origin", branch)
+    previous = git("describe", "--tags", "--abbrev=0", "HEAD^")
+    if fetched is None or previous is None:
+        warn(f"Issue commits not checked: no previous release tag or no '{branch}' branch")
+        return
+    shipped = set(ISSUE_URL.findall(git("log", "--format=%B", f"{previous}..HEAD") or ""))
+    missing: dict = {}
+    for line in (git("log", "--no-merges", "--format=%h%x09%s %b%x00", "HEAD..FETCH_HEAD") or "").split("\x00"):
+        commit, _, message = line.strip().partition("\t")
+        for number in set(ISSUE_URL.findall(message)) & shipped:
+            missing.setdefault(number, []).append(commit)
+    if not missing:
+        say(f"Every '{branch}' commit of the {len(shipped)} issue(s) since {previous} is in this build")
+        return
+    listed = "; ".join(f"#{number}: {', '.join(commits)}" for number, commits in sorted(missing.items()))
+    message = f"Commits of issues in this release are not in this build ({listed}): do not report them as released"
+    if config.get("require_issue_commits"):
+        fail(message)
+    warn(message)
+
+
+# split
+
+def is_public(key: str, value: str) -> bool:
+    """A web address without credentials, or an on/off switch, under a key that does not name a secret"""
+    if any(word in key.upper() for word in SECRET_KEY_WORDS):
+        return False
+    parts = address_of(value)
+    if parts:
+        return not (parts.username or parts.password or parts.query)
+    return value.lower() in SWITCH_VALUES
+
+
+def split(local_env: Path, public_file: Path) -> None:
+    values = read_env_file(local_env)
+    if not values:
+        fail(f"No values in {local_env}")
+    moved = {key: value for key, value in values.items() if is_public(key, value)}
+    public = {**read_env_file(public_file), **moved}
+    public_file.parent.mkdir(parents=True, exist_ok=True)
+    public_file.write_text("".join(f"{key}={value}\n" for key, value in public.items()), encoding="utf-8")
+    rest = local_env.with_name(local_env.name + ".secret-only")
+    with open(rest, "w", encoding="utf-8", opener=lambda path, flags: os.open(path, flags, 0o600)) as handle:
+        handle.write("".join(f"{key}={value}\n" for key, value in values.items() if key not in moved))
+    say(f"To {public_file} (commit it): {', '.join(moved) or 'nothing'}")
+    say(f"Left secret in {rest} (do not commit; register it as ENV_FILE): {', '.join(k for k in values if k not in moved) or 'nothing'}")
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Keep wrong app settings out of the store")
+    parser.add_argument("command", choices=("merge", "check-urls", "verify-artifact", "check-issues", "split"))
+    parser.add_argument("paths", nargs="*", help="env file; for verify-artifact the app file first")
+    parser.add_argument("--public", default=str(DEFAULT_PUBLIC))
+    parser.add_argument("--config", default=str(DEFAULT_CONFIG))
+    args = parser.parse_args(argv)
+    needed = {"check-issues": 0, "verify-artifact": 2}.get(args.command, 1)
+    if len(args.paths) != needed:
+        parser.error(f"{args.command} takes {needed} path(s)")
+    paths, public, config = [Path(p) for p in args.paths], Path(args.public), read_config(Path(args.config))
+    if args.command == "merge":
+        merge(paths[0], public)
+    elif args.command == "check-urls":
+        check_urls(paths[0], config)
+    elif args.command == "verify-artifact":
+        verify_artifact(paths[0], paths[1], public, config)
+    elif args.command == "check-issues":
+        check_issues(config)
+    else:
+        split(paths[0], public)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

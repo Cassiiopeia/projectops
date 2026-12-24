@@ -389,6 +389,11 @@ jobs:
           printf '%s\n' "$ENV_CONTENT" > .env
           echo "✅ .env file created (size: $(wc -c < .env) bytes)"
 
+      # Non-secret values (.github/config/public.env) are the source; a different value in the secret fails here.
+      - name: Merge public app settings
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" merge ".env" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+
       # Build profile — runtime (.env) and compile time (dart-define) decided in one place (#603)
       #
       # A release build must never ship with dev keys on. This step cleans .env and
@@ -401,6 +406,11 @@ jobs:
           python3 "${{ github.workspace }}/.github/scripts/apply_build_profile.py" \
             release .env \
             --config "${{ github.workspace }}/.github/config/build-profile.json"
+
+      # A store build never starts with an address that does not open.
+      - name: Check app addresses
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" check-urls ".env" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
 
       # Set up the release keystore
       - name: Setup Release Keystore
@@ -692,6 +702,13 @@ jobs:
           echo "🎯 Final AAB: $AAB_FILE"
           echo "📱 File size: $(du -h "$AAB_FILE" | cut -f1)"
           echo "=========================================="
+
+      # Same addresses inside the app, and every commit of the released issues is in this build.
+      - name: Check the built app before submission
+        run: |
+          APP=$(ls build/app/outputs/bundle/release/app-release.aab | head -n 1)
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" verify-artifact "$APP" ".env" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" check-issues --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
 
       # Upload the AAB as an artifact
       - name: Upload AAB artifact

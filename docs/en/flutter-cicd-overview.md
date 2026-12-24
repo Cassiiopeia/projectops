@@ -383,6 +383,35 @@ Detailed guide: [flutter-test-build-trigger.md](./flutter-test-build-trigger.md)
 
 ---
 
+## Keeping wrong settings out of the store
+
+A secret cannot be read back and local builds use the local `.env`, so an old server address can stay in the secret unnoticed. The store workflows (Flutter Android and iOS, Expo Android and iOS) check three times with `.github/scripts/store_build_guard.py`.
+
+| When | What | Fails on |
+|---|---|---|
+| Before the build | Merge `.github/config/public.env` into the `.env` secret | the same key with a different value |
+| Before the build | Call every http(s) address in the settings, certificate verified | does not open, a `health_urls` entry is not 200, holds a `blocked_domains` entry |
+| Before submission | Values inside the AAB/IPA, commits of the released issues | the app's `.env` differs, an old domain remains |
+
+**Non-secret values (server URL, terms URL, feature switches) belong in `public.env`, committed.** To move them:
+
+```bash
+python3 .github/scripts/store_build_guard.py split .env   # writes public.env and .env.secret-only (prints key names only)
+```
+
+Commit `public.env`, register `.env.secret-only` as the `ENV_FILE` secret again, then delete that file.
+
+Optional `.github/config/store-guard.json`:
+
+```json
+{"health_urls": ["https://api.example.com/health"], "blocked_domains": ["old.example.com"],
+ "skip_hosts": [], "require_issue_commits": false}
+```
+
+A repository that configures nothing fails only when an address does not open or the app's `.env` differs. A missing issue commit fails only with `require_issue_commits: true`, otherwise it warns. Local and private-network addresses only warn.
+
+---
+
 ## Quick start
 
 ### Step 1: Generate the settings files with a wizard

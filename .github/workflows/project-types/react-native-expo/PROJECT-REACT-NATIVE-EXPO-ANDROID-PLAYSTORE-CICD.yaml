@@ -154,6 +154,18 @@ jobs:
           if [ -n "$ENV_FILE" ]; then printf '%s\n' "$ENV_FILE" > "$ENV_FILE_PATH"; fi
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json; fi
 
+      # Non-secret values (.github/config/public.env) are the source; a different value in the secret fails here.
+      - name: Merge public app settings
+        working-directory: ${{ env.APP_ROOT }}
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" merge "$ENV_FILE_PATH" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+
+      # A store build never starts with an address that does not open.
+      - name: Check app addresses
+        working-directory: ${{ env.APP_ROOT }}
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" check-urls "$ENV_FILE_PATH" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+
       # Package: repo variable > app config (app.config.js included)
       - name: Read the Android package
         id: package
@@ -207,6 +219,14 @@ jobs:
       - name: Remove the keystore (success or failure)
         if: always()
         run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      # Same addresses inside the app, and every commit of the released issues is in this build.
+      - name: Check the built app before submission
+        working-directory: ${{ env.APP_ROOT }}
+        run: |
+          APP=$(ls android/app/build/outputs/bundle/release/*.aab | head -n 1)
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" verify-artifact "$APP" "$ENV_FILE_PATH" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" check-issues --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
 
       - name: Upload the AAB artifact
         uses: actions/upload-artifact@v4
