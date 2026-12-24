@@ -204,11 +204,15 @@ def is_done_when_title(title: str) -> bool:
 
 
 def done_when_items(body_lines: list[str]) -> list[tuple[int, DoneLine]] | None:
-    """Raw body lines > (line index, parsed line) of the "Done when" section. None when there is no section"""
+    """Raw body lines > (line index, parsed line) of the "Done when" section. None when there is no section
+
+    A section without a list line reads each paragraph as one line (index of its last raw line)
+    """
     scanned = [(index, text) for index, text, is_code in _scan_lines(body_lines) if not is_code]
     visible = [text for _, text in scanned]
 
     items: list[tuple[int, DoneLine]] | None = None
+    paragraphs: list[list[tuple[int, str]]] = [[]]
     section_level = None
     for position, (index, text) in enumerate(scanned):
         title = _heading_at(visible, position)
@@ -219,10 +223,20 @@ def done_when_items(body_lines: list[str]) -> list[tuple[int, DoneLine]] | None:
                 section_level = level if is_done_when_title(_plain_title(title)) else None
                 if section_level is not None and items is None:
                     items = []
+            paragraphs.append([])
             continue
-        item = _LIST_ITEM_PATTERN.match(text) if section_level is not None else None
+        if section_level is None:
+            continue
+        item = _LIST_ITEM_PATTERN.match(text)
         if item and item.group(1).strip():
             items.append((index, _parse_line(item.group(1).strip())))
+        # A table row or a list marker is not prose; a blank line ends the paragraph
+        if item or not text.strip() or text.lstrip().startswith("|"):
+            paragraphs.append([])
+        else:
+            paragraphs[-1].append((index, text.strip()))
+    if items == []:
+        return [(rows[-1][0], _parse_line(" ".join(row for _, row in rows))) for rows in paragraphs if rows]
     return items
 
 
@@ -230,6 +244,12 @@ def parse_done_when(body: str | None) -> list[DoneLine] | None:
     """Issue body > lines of the "Done when" section. None when there is no section"""
     items = done_when_items(_split_body(body))
     return None if items is None else [line for _, line in items]
+
+
+def unchecked_task_items(body: str | None) -> list[str]:
+    """Texts of the "- [ ]" items anywhere in a body, outside code blocks and comments"""
+    matches = (_CHECKBOX_PATTERN.match(line) for line in _visible_lines(body))
+    return [match.group(2).strip() for match in matches if match and match.group(1) in ("", " ")]
 
 
 def is_helper_comment(body: str) -> bool:

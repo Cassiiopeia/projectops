@@ -76,7 +76,8 @@ the user or an urgent message can still reach you. Do not use curl to run a work
 # Run (workflow_dispatch). It does not return a run id, so find the new run with runs
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions dispatch {owner} {repo} build.yaml --ref develop --input env=test
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions runs {owner} {repo} build.yaml --on-branch develop --limit 3   # --branch works too
-# Wait inside the tool until it finishes (up to 540 s; if not done, finished: false and the same command as next). Do not use sleep or polling loops
+# Wait inside the tool until it finishes, at most --timeout seconds (not done: exit code 3, code still_running, finished: false and the same command as next).
+# Over about 9 minutes, run it through `orchestra_cli.py wait --for` or in the background: the harness stops a longer foreground command. Do not use sleep or polling loops
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions wait {owner} {repo} {run_id} --timeout 300
 # Wait until several runs all finish (runs[] · pending_run_ids · failed_job_ids)
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions wait {owner} {repo} {run_id} {run_id2} {run_id3}
