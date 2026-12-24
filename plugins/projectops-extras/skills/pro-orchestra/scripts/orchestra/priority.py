@@ -23,10 +23,13 @@ def rank(task: dict) -> int:
 
 
 def agent_rank(project: str, run_id: str, agent_id: str) -> int:
-    """The highest priority among the unfinished tasks this agent holds; normal when it holds none"""
-    ranks = [rank(task) for task in ledger.list_tasks(store.run_dir(project, run_id))
-             if task.get("agent_id") == agent_id and task["status"] != statuses.STATUS_VERIFIED]
-    return min(ranks, default=LEVELS.index(DEFAULT_LEVEL))
+    """The highest priority among the tasks this agent holds; with none held, among its reported ones (a follow-up runs)
+    Cancelled, failed and verified tasks give no rank. normal when nothing counts
+    """
+    tasks = [task for task in ledger.list_tasks(store.run_dir(project, run_id)) if task.get("agent_id") == agent_id]
+    working = ([task for task in tasks if task["status"] in statuses.HELD_STATUSES]
+               or [task for task in tasks if task["status"] == statuses.STATUS_REPORTED])
+    return min((rank(task) for task in working), default=LEVELS.index(DEFAULT_LEVEL))
 
 
 def set_level(run: Path, task_id: str, level: str) -> Union[dict, Refusal]:
