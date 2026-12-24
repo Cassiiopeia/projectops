@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from orchestra import (app_state, standstill, time_breakdown, statuses, assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, run_lookup,  # noqa: E402
                        init_commands, lead_state, ledger_commands, review_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
-                       succession_commands, wait_commands, watch_commands, watcher, find_commands, restore_commands,
+                       succession_commands, wait_commands, watch_commands, watcher, anomalies, find_commands, restore_commands,
                        lock_commands, stop_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
@@ -351,6 +351,7 @@ def build_parser() -> argparse.ArgumentParser:
     lock_commands.register(commands_parser, common)
     stop_commands.register(commands_parser, common)
     gc_commands.register(commands_parser, common)
+    anomalies.register(commands_parser, common)
     return parser
 
 
