@@ -4,13 +4,14 @@ after the holder's agent was seen gone or idle. Every new grant has a higher num
 """
 from __future__ import annotations
 
+import difflib
 import re
 import time
 from dataclasses import dataclass
 from typing import Optional
 
 from . import store
-from . import model_seats
+from . import agent_ids, model_seats
 from .device_lock_bridge import normalise_lock_name as _lowercased
 from . import proc
 from .leases import has_passed, lease_end_text, now_text, parse_timestamp
@@ -34,6 +35,8 @@ HEAVY_NAME = "heavy-build"
 HEAVY_ALIAS = "heavy"
 # Most slots one lock name can have (a model without a computer limit still counts its holders)
 MAX_SLOTS = 16
+# How alike two lock names must be for a new one to be called a likely typo (difflib ratio)
+SIMILAR_NAME_RATIO = 0.85
 # A holder is looked at once per this many seconds; seconds with no build before it counts as not working
 IDLE_LOOK_SECONDS = 60
 IDLE_HOLDER_SECONDS = 600
@@ -518,7 +521,38 @@ def read_locks() -> dict:
             record["waiting"] = [entry for entry in record["waiting"] if _is_run_open(entry["project"], entry["run_id"])]
             live[name] = record
     data["locks"] = live
+    _with_full_ids(data)
     return data
+
+
+def _with_full_ids(data: dict) -> None:
+    """Ids stored short read as the full ones; a queue that then holds one agent twice keeps its first place"""
+    records = list(data["locks"].values())
+    for entry in [*records, *data.get("lost", [])]:
+        entry["agent_id"] = agent_ids.expand(entry["agent_id"])
+    for entries in [*data.get("queues", {}).values(), *(record["waiting"] for record in records)]:
+        kept: dict = {}
+        for entry in entries:
+            entry["agent_id"] = agent_ids.expand(entry["agent_id"])
+            first = kept.setdefault((entry["run_id"], entry["agent_id"]), entry)
+            if first is not entry and "seen_at" in entry:
+                first["seen_at"] = max(first.get("seen_at", 0), entry["seen_at"])
+        entries[:] = kept.values()
+
+
+def similar_name(name: str) -> Optional[str]:
+    """A name in use that a new one resembles (a typo makes a second lock beside the real one), else None
+    Names with a colon (device:, release:, model:) name different things and are left alone
+    """
+    name = normalise_lock_name(name)
+    with store.locked(locks_path()):
+        data = read_locks()
+    used = {*data["locks"], *(queued for queued, entries in data.get("queues", {}).items() if entries)}
+    if name in used or ":" in name:
+        return None
+    plain = sorted(other for other in used if ":" not in other and "/" not in other)
+    extended = [other for other in plain if other.startswith(name + "-") or name.startswith(other + "-")]
+    return next(iter(extended or difflib.get_close_matches(name, plain, 1, SIMILAR_NAME_RATIO)), None)
 
 
 def _is_run_open(project: str, run_id: str) -> bool:
