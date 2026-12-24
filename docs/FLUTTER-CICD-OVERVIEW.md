@@ -568,3 +568,7 @@ Play Store와 동일한 `RELEASE_*` 서명 Secret을 쓰고, 업로드 자격만
 - [Firebase App Distribution 마법사 상세](FLUTTER-FIREBASE-WIZARD.md)
 - [OAuth 로그인 마법사 상세](FLUTTER-OAUTH-WIZARD.md)
 - [테스트 빌드 트리거 상세](FLUTTER-TEST-BUILD-TRIGGER.md)
+
+## 코드에 적힌 주소
+
+서버 주소가 코드의 상수면 `.env` 에는 부를 것이 없습니다. `.github/config/store-guard.json` 에 `{"address_sources": ["lib/models/app_urls.dart"]}` 처럼 파일을 적으면, 그 안의 http(s) 주소를 빌드 전에 부르고, 차단 도메인이 있으면 멈추며, 만든 AAB·IPA 에 그 호스트가 있는지 확인합니다. 서버가 없는 앱은 `"has_server": false` 를 적습니다. 적지 않았는데 확인한 주소가 0개면 경고합니다.
