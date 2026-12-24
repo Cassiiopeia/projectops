@@ -88,7 +88,7 @@ def cmd_capture(args) -> int:
             return emit({"ok": False, "code": "bad_steps", "error": problem, "next": "Format: references/sharing.md"})
 
     job = {"port": session.port, "key": session.key, "screen": screen, "device": args.device, "theme": args.theme,
-           "speed": args.speed, "option": args.option, "all_options": args.all_options, "gif": args.gif, "steps": steps,
+           "speed": args.speed, "lang": args.lang, "on": args.on, "option": args.option, "all_options": args.all_options, "gif": args.gif, "steps": steps,
            "max_frames": args.max_frames, "max_width": args.max_width,
            "out_dir": args.out or str(Path(session.run_dir) / CAPTURES_FOLDER_NAME)}
     job_file = session.state_dir / JOB_FILE_NAME

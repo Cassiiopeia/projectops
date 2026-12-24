@@ -49,6 +49,11 @@ CORE_COPIES = [
     ("scripts/common/json_arguments.py", "skills/pro-code-consult/scripts/arch/json_arguments.py"),
     ("scripts/common/projectops_paths.py", "skills/pro-code-consult/scripts/arch/projectops_paths.py"),   # config.json for personal comment rules
     ("scripts/common/json_arguments.py", "skills/pro-image/scripts/pro_image/json_arguments.py"),
+    # Quick tunnel (consent, download, open, check): pro-remote-link owns it, pro-ui-design uses the same code
+    *((f"plugins/projectops-extras/skills/pro-remote-link/scripts/tunnel/{name}.py", f"skills/pro-ui-design/scripts/pro_ui_design/tunnel/{name}.py")
+      for name in ("__init__", "cloudflared", "opening", "probe", "processes", "state")),
+    ("scripts/common/proc.py", "skills/pro-ui-design/scripts/pro_ui_design/tunnel/proc.py"),
+    ("scripts/common/projectops_paths.py", "skills/pro-ui-design/scripts/pro_ui_design/tunnel/projectops_paths.py"),
     # Store review policy rules: the original is a workflow script (installed into app repos), the skill CLI reuses the same pure rules
     (".github/scripts/store_review.py", "skills/pro-changelog-deploy/scripts/store_review.py"),
 ]

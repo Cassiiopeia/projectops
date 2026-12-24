@@ -14,6 +14,7 @@ from pathlib import Path
 from common.emit import emit
 from common.preferences import detect_repo, resolve as resolve_preferences
 
+from pro_ui_design import outside_link
 from pro_ui_design.config import resolve_config
 from pro_ui_design.tokens import read_project_profile
 from pro_ui_design.session import (EVENTS_FILE_NAME, SERVER_INFO_FILE_NAME, SERVER_LOG_FILE_NAME, Session,
@@ -29,8 +30,8 @@ LOG_TAIL_CHARACTERS = 500
 # The url redirects (302) to turn ?key= into a cookie, so curl -s on it prints nothing even when the server is fine
 URL_REDIRECT_NOTE = ("The url answers 302 (it turns ?key= into a cookie and redirects to the same path), so curl -s on it "
                      "prints an empty body. That is normal, not a dead server.")
-NEXT_AFTER_START = ("Write mockup HTML into screens_dir as a new file, run check, then give the user the full url. "
-                    "If the user cannot open localhost, use capture and show the image instead.")
+NEXT_AFTER_START = ("Write mockup HTML into screens_dir as a new file, run check, then share: it returns the local address "
+                    "and the one that opens from outside. If there is no outside address, use capture and show the image.")
 NEXT_WITHOUT_PROFILE = "First run tokens to find this project's design files. "
 NEXT_WITH_CHANGED_PROFILE = "Design files changed since the notes were saved: reread them, then run tokens --save. "
 
@@ -81,6 +82,7 @@ def _wait_for_server_info(session: Session) -> dict | None:
 
 def _start_server(session: Session) -> dict | None:
     """Start server > wait until ready > save port and identity"""
+    outside_link.close(session.state_dir)   # A server that died hard may have left a tunnel to its old port
     (session.state_dir / SERVER_INFO_FILE_NAME).unlink(missing_ok=True)
     save_session(session)
     _spawn_server(session)
@@ -187,6 +189,8 @@ def cmd_stop(args) -> int:
         current = find_session(root, args.title)
         targets = [current] if current else []
     stopped_sessions = sum(_stop_server(target) for target in targets)
+    for target in targets:   # Covers a server that was already dead
+        outside_link.close(target.state_dir)
     return emit({"stopped": stopped_sessions > 0, "stopped_sessions": stopped_sessions,
                  "summary": f"Stopped {stopped_sessions} mockup server(s); mockups are kept"})
 

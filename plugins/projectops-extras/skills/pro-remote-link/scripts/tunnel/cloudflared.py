@@ -25,6 +25,9 @@ MANAGED_PATH = MANAGED_DIR / EXECUTABLE_NAME
 # Latest official release asset (the name after /download/ is the asset for this OS and CPU)
 RELEASE_URL = "https://github.com/cloudflare/cloudflared/releases/latest/download/"
 DOWNLOAD_TIMEOUT_SECONDS = 120
+# Answer to "may the tunnel tool be downloaded?", kept in the shared state file (both skills read it)
+CONSENT_KEY = "cloudflared_install_consent"
+CONSENT_ANSWERS = ("yes", "no")
 # Quick tunnel refused because too many were asked for in a short time (cleared after a few minutes)
 RATE_LIMIT_PATTERN = re.compile(r"status(?:_code)?[\s=:\"']*429\b|429 Too Many Requests", re.IGNORECASE)
 
@@ -122,6 +125,47 @@ def install() -> tuple[str | None, str | None]:
                 leftover.unlink()
             except OSError:
                 pass
+
+
+def consent() -> str | None:
+    """Remembered answer: "yes", "no" or None (never asked)"""
+    answer = state.load().get(CONSENT_KEY)
+    return answer if answer in CONSENT_ANSWERS else None
+
+
+def _consent_question() -> str:
+    return ("Ask the user before anything is downloaded. What: cloudflared, Cloudflare's free tunnel tool. "
+            "Why: it makes the address that opens from outside this computer (traffic passes through Cloudflare; "
+            f"no Cloudflare account). Where: the official GitHub release, saved to {MANAGED_PATH} "
+            "(no admin rights, not installed system-wide)")
+
+
+def ensure(answer: str | None = None) -> dict:
+    """cloudflared ready to run, downloading it only with a yes. A new answer is remembered.
+    {"binary", "installed"} on success; {"ok": False, "code", "summary", "next"} otherwise"""
+    if answer in CONSENT_ANSWERS:
+        state.remember_value(CONSENT_KEY, answer)
+    binary = find()
+    if binary:
+        return {"binary": binary, "installed": None}
+    remembered = answer or consent()
+    if remembered is None:
+        return {"ok": False, "code": "install_needs_consent", "summary": "cloudflared is missing; nothing was downloaded",
+                "ask_user": _consent_question(),
+                "next": "run again with --install yes (the user agreed) or --install no (the user declined)"}
+    if remembered == "no":
+        return {"ok": False, "code": "install_declined",
+                "summary": "the user declined installing cloudflared; nothing was downloaded",
+                "next": "do not ask again; use --install yes only if the user now asks for the outside address"}
+    binary, reason = install()
+    if not binary:
+        return {"ok": False, "code": "tool_missing",
+                "summary": f"cloudflared is not installed and the download failed ({reason})",
+                "next": ("install it by hand, then run again: put the release binary from "
+                         "https://github.com/cloudflare/cloudflared/releases on PATH (no admin rights needed), "
+                         "or macOS `brew install cloudflared`, Windows `winget install Cloudflare.cloudflared` "
+                         "(winget waits on an admin prompt, so only with the user at the screen)")}
+    return {"binary": binary, "installed": binary}
 
 
 def is_rate_limited(log_path: Path) -> bool:

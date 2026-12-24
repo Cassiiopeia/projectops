@@ -9,6 +9,7 @@ from pathlib import Path
 
 from common.emit import emit
 
+from pro_ui_design import outside_link
 from pro_ui_design.session import Session, find_current_session, find_session, list_project_sessions, write_json_atomically
 from pro_ui_design.session_commands import read_events
 from pro_ui_design.settings import CAPTURES_FOLDER_NAME, SESSION_TOKENS_FILE_NAME
@@ -47,7 +48,8 @@ def cmd_decide(args) -> int:
                 "captures": _list_captures(session, screen), "tokens": str(tokens_file) if tokens_file.is_file() else None,
                 "comment_url": args.comment_url, "run_dir": session.run_dir}
     write_json_atomically(Path(session.run_dir) / DECISION_FILE_NAME, decision)
-    return emit({"decision": decision, "summary": f"Recorded: {args.choice}",
+    is_outside_closed = outside_link.close(session.state_dir)
+    return emit({"decision": decision, "is_outside_link_closed": is_outside_closed, "summary": f"Recorded: {args.choice}",
                  "next": ("Implement the chosen option from this mockup. Add one line under ## Decisions in the project notes. "
                           "pro-agent-test and pro-report read this with decision.")})
 

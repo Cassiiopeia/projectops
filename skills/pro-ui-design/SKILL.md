@@ -34,6 +34,8 @@ Every command is `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cl
 | Find this project's design files · save them | `tokens` · `tokens --save` | `references/fidelity.md` · `references/project-profile.md` |
 | Check a mockup before showing it | `check [--screen F]` | `references/fidelity.md` |
 | Motion, press and drag, screens that affect each other | `UIDesign` in the mockup | `references/motion.md` |
+| Address that opens from outside this computer | `share [--install yes\|no]` | `references/sharing.md` |
+| Option, language and condition switches on the page | `UIDesign.declare` in the mockup | `references/switch-bar.md` |
 | Read browser clicks | `choices` | Step 3 |
 | PNG (page or per option) · GIF of steps | `capture ...` | `references/sharing.md` |
 | Record the decision · read it later | `decide --choice b --reason "..."` · `decision` | Step 4 |
@@ -62,13 +64,16 @@ Issue work: the mockups go on the issue before code, and do not count as proof (
 - Things that move or respond must really move and respond. Comparing motion or testing a flow: `references/motion.md`. Build as much of the interaction as the decision needs.
 - **Fixed device size.** Draw a phone at fixed pixels (for example 393x852), never `100vh`/`100dvh`. Keep the first state readable: controls visible, badges outside the device screen, no large empty area.
 - **Wide page = Desktop page.** A board that puts several real-size phones side by side is wider than Phone and Tablet: add `<meta name="ui-design-device" content="desktop">` so the viewer opens it on Desktop, or use `.ui-options`. The viewer warns when a page is wider than the selected device.
+- **One top bar, real places.** Declare options, languages and conditions, put each option inside the real screen where it would really appear, and name the recommended one with one short reason (`references/switch-bar.md`).
+- Draw pictures from the product's own parts and brand colors, not generic icons; follow its spacing and type.
+- Sample data only (`user@example.com`, `010-0000-0000`): the mockup can be opened from outside.
 - Run `check`. Fix what it finds or say why it stays.
 
 ### 3. Show it and wait
 
-Give the full `url` (it has the key), say in one line what is on the page, and **end your turn**. The url answers `302` with an empty body (it turns the key into a cookie); check a running server with `liveness_check` from `start`, not `curl` on the url. New files appear in the open tab by themselves; earlier ones stay in its list.
+Run `share`, then give both full addresses (they have the key): this computer (`local_url`) and **opens from outside** (`outside_url`; word it that way in any language, not "opens on your phone"), say in one line what is on the page, and **end your turn**. `install_needs_consent`: ask the user with `ask_user`, then `share --install yes|no`. `install_declined` or a failed share: give the local address only and show captures. The url answers `302` with an empty body (it turns the key into a cookie); check a running server with `liveness_check` from `start`, not `curl` on the url. New files appear in the open tab by themselves; earlier ones stay in its list.
 
-**If the user cannot open localhost** (they say so, or they are on a remote session such as Remote Control): do not hand over only a URL. `capture` it, open the image with Read so it shows in the conversation, and offer to post it to the issue.
+**If there is no outside address and the user cannot open localhost** (remote session such as Remote Control): do not hand over only a URL. `capture` it, open the image with Read so it shows in the conversation, and offer to post it to the issue.
 
 Next turn: the terminal reply decides. `choices` adds what was clicked; a click alone never starts work. Reply changed something: write a new file and show it again.
 
@@ -82,7 +87,7 @@ When it is settled, run `decide`. Later skills read it, so nobody asks again. Ad
 | Post to an issue | `references/sharing.md`. **Get approval first** (`../references/approval-and-questions.md`) |
 | Cannot decide, or "ask the designer" | `references/design-request.md`. Mockups you showed become its alternatives |
 
-Then `stop` when nothing is left to show. Another session in this repo may belong to another agent: use `--all` only if you know it is yours. The server also stops itself when idle.
+`decide` closes the outside address. Then `stop` when nothing is left to show. Another session in this repo may belong to another agent: use `--all` only if you know it is yours. The server also stops itself when idle.
 
 ## What to tell the user
 
@@ -95,6 +100,10 @@ Then `stop` when nothing is left to show. Another session in this repo may belon
 
 | code | Action |
 |---|---|
+| `install_needs_consent` | Ask with `ask_user`, then `share --install yes` or `no` |
+| `install_declined` | Do not ask again; show captures |
+| `not_sample_data` | Replace the values in `findings` files with sample ones, `share` again |
+| `rate_limited` · `no_tunnel_url` · `outside_link_not_verified` · `not_answering` | `share` once more later; meanwhile show captures |
 | `server_start_failed` | Read `log_tail`, fix it, run `start` again |
 | `port_changed: true` | Give the new URL; an open tab will not follow |
 | `no_session` · `server_stopped` | `start` with the same title: same mockups, and the same URL when the port is free |

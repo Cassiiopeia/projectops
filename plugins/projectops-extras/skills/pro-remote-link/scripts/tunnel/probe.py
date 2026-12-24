@@ -52,7 +52,8 @@ def check(url: str, path: str = "/") -> dict:
     local_addresses = resolve_locally(host)
     # Public DNS can fail where local DNS works (Python on Windows may not trust the DNS-over-HTTPS certificate chain)
     addresses = resolve_public(host) or local_addresses
-    status = http_status(host, addresses[0], path) if addresses else None
+    # One edge address may drop a request: try the next ones before calling it unanswered
+    status = next((found for found in (http_status(host, address, path) for address in addresses) if found is not None), None)
     return {"answers": status is not None and 200 <= status < 400, "status": status,
             "local_dns_ready": bool(local_addresses)}
 

@@ -42,6 +42,8 @@ html[data-device="desktop"] .ui-device:not([data-device]), .ui-device[data-devic
 .ui-steps ol { margin: 0; padding-left: 18px; }
 .ui-steps li.ui-step-done { color: var(--ui-sub); text-decoration: line-through; }
 
+[hidden] { display: none !important; }
+
 .ui-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 80vw; padding: 9px 14px; border-radius: 10px;
   background: var(--ui-ink); color: var(--ui-bg); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 1000; }
 .ui-toast.ui-on { opacity: 1; }
