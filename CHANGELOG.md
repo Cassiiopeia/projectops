@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.201.0  
-**Last updated:** 2026-12-24T19:35:07Z  
+**Current version:** 4.201.1  
+**Last updated:** 2026-12-24T20:11:12Z  
+
+---
+
+## [4.201.1] - 2026-12-24
+
+**PR:** #2167  
+
+**Bug fixes**
+- A CI job that no runner ever picked up is now reported as never started, with the reason, instead of an expired log
 
 ---
 

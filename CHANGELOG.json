@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T19:35:07Z",
-    "currentVersion": "4.201.0",
+    "lastUpdated": "2026-12-24T20:11:12Z",
+    "currentVersion": "4.201.1",
     "projectType": "basic",
-    "totalReleases": 603,
+    "totalReleases": 604,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.201.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2167,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A CI job that no runner ever picked up is now reported as never started, with the reason, instead of an expired log",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A CI job that no runner ever picked up is now reported as never started, with the reason, instead of an expired log"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.201.0",
       "project_type": "basic",
