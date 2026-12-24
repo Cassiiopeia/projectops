@@ -11,6 +11,7 @@
     "no_style_rules": "아직 일하는 방식 규칙이 없습니다: orchestra_cli.py style add --text \"<영어 규칙>\" --text-user \"<하신 말>\" 로 추가하면 모든 작업 지시서에 들어갑니다."
   },
   "status": {
+    "model_seats": "모델 자리 {alias} ({name}): {count}개 사용 중, 컴퓨터 상한 {total}, 리드별 {per_lead}; {holders}",
     "project_line": "{project}: 프로젝트 run {runs}",
     "no_run": "{project}에는 아직 실행이 없습니다.",
     "no_lead": "리드 없음",
@@ -218,6 +219,7 @@
     "bad_transcript": "대화 기록은 파일 경로여야 합니다.",
     "bad_lease_until": "lease_until은 시간대가 있는 ISO 8601 시각이어야 합니다 (받은 값: {lease_until}).",
     "bad_agent_field": "역할, 런타임, 런타임 ID, 작업 폴더, 프로필은 문자열이어야 합니다 ({fields}).",
+    "model_seats_full": "{alias}: 모델 {name} 자리가 찼습니다 ({limit_key} {limit}, {scope} 기준). 사용 중: {holders}",
     "no_usable_profile": "{kind}에 쓸 수 있는 프로필이 없습니다 (등급 {tier} 이상): {skipped}.",
     "usage_guard_missing": "pro-usage-guard를 찾지 못해 프로필을 고를 수 없습니다 ({detail}).",
     "usage_guard_failed": "pro-usage-guard가 쓸 수 있는 답을 주지 않았습니다: {detail}.",
@@ -347,7 +349,7 @@
       "allow": "리드를 이어받을 수 있는 제공자:모델을 우선순위 순으로 쉼표로 구분해 알려 주세요.",
       "worker_mode": "별도 세션이 필요한 작업자는 어떻게 시작할까요? auto(놀고 있는 열린 탭 우선, 없으면 새 세션, 그다음 서브에이전트) 또는 한 가지 방식만: {modes}. 한 번 묻고 기억합니다.",
       "app_flow": "앱 프로젝트라 스토어 빌드가 오래 걸립니다. 구현 작업 뒤에 어떤 단계를 이어 붙일까요? deploy-first: 머지, 릴리스, 테스트 빌드, E2E, 증명. hackathon: 머지, 릴리스. none: 직접 추가.",
-      "unlimited": "이 컴퓨터의 omp 또는 pi에 사용자 정의 모델이 있습니다: {models}. 이 중 구독 사용량이 들지 않는 모델(자체 호스팅·사내 모델)로 쿼터 프로필 대신 low 등급 작업을 맡길 것은 무엇인가요? agent:model을 쉼표로 구분해 답하세요(더 높은 등급은 @low+mid). 없으면 none."
+      "unlimited": "이 컴퓨터의 omp 또는 pi에 사용자 정의 모델이 있습니다: {models}. 이 중 구독 사용량이 들지 않는 모델(자체 호스팅·사내 모델)로 쿼터 프로필 대신 low 등급 작업을 맡길 것은 무엇인가요? agent:model을 쉼표로 구분해 답하세요(더 높은 등급은 @low+mid, 이 컴퓨터에서 도는 모델은 동시 작업자 수를 붙입니다. 권장 #1, 또는 #전체/리드별). 없으면 none."
     },
     "project_write_failed": "내 설정은 {config_path}에 저장했지만 version.yml({version_yml_path})은 기록하지 못했습니다: {reason}",
     "backup_made": "기존 config.json을 {backup_path}에 먼저 복사해 두었습니다."

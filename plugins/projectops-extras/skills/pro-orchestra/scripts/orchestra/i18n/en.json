@@ -11,6 +11,7 @@
     "no_style_rules": "No rules on how you want work done yet: orchestra_cli.py style add --text \"<rule in English>\" --text-user \"<your words>\" puts one into every worker's order."
   },
   "status": {
+    "model_seats": "model seats {alias} ({name}): {count} held, computer limit {total}, per lead {per_lead}; {holders}",
     "project_line": "{project}: project runs {runs}",
     "no_run": "No run for {project} yet.",
     "no_lead": "no lead yet",
@@ -218,6 +219,7 @@
     "bad_transcript": "The transcript must be a file path.",
     "bad_lease_until": "lease_until must be an ISO 8601 time with its zone (got {lease_until}).",
     "bad_agent_field": "Role, runtime, runtime_ref, worktree and profile must be text ({fields}).",
+    "model_seats_full": "{alias}: model {name} is full ({limit_key} {limit}, per {scope}); held by {holders}",
     "no_usable_profile": "No usable profile for {kind} (tier {tier} and above): {skipped}.",
     "usage_guard_missing": "pro-usage-guard was not found, so no profile can be chosen ({detail}).",
     "usage_guard_failed": "pro-usage-guard gave no usable answer: {detail}.",
@@ -347,7 +349,7 @@
       "allow": "Which provider:model entries may take over the lead, most preferred first (comma separated)?",
       "worker_mode": "How should workers that need their own session start? auto (an idle open tab first, else a new session, else a sub-agent), or only one way: {modes}. Asked once, then remembered.",
       "app_flow": "This is an app project and a store build takes long. Which steps should follow an implement task? deploy-first: merge, release, test build, E2E, proof. hackathon: merge, release. none: add follow-ups yourself.",
-      "unlimited": "omp or pi has custom models on this computer: {models}. Which of them cost no subscription quota (a self-hosted or company model) and may take low-tier work instead of a quota profile? Answer agent:model, comma separated (add @low+mid for more tiers), or none."
+      "unlimited": "omp or pi has custom models on this computer: {models}. Which of them cost no subscription quota (a self-hosted or company model) and may take low-tier work instead of a quota profile? Answer agent:model, comma separated (add @low+mid for more tiers; for a model that runs on this computer add #1, the recommended number of workers at once, or #total/per-lead), or none."
     },
     "project_write_failed": "Your settings were saved to {config_path}, but version.yml ({version_yml_path}) could not be written: {reason}",
     "backup_made": "The previous config.json was copied to {backup_path} first."

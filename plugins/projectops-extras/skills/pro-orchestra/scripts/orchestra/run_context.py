@@ -109,6 +109,8 @@ REFUSAL_NEXT_STEPS = {
     "repo_not_git": "pass --repo the folder of a git repository (a clone with its .git), or run init from inside it",
     "bad_unlimited_profiles": "fix orchestra.unlimited_profiles in your config.json (alias, agent, model, tiers of low, mid, top), "
                               "or answer it again with setup --answer unlimited_profiles=<agent>:<model>",
+    "model_seats_full": "wait for a holder to report, or queue for a seat with orchestra_cli.py lock wait <name> as a background "
+                        "command and dispatch when it returns (summary names it); never start the worker by hand",
     "no_usable_profile": "wait for a window to reset (usage_cli.py status shows when), fix a profile whose login is stale, "
                          "or map the tiers to another provider (config key tiers)",
     "usage_guard_missing": "install the projectops-extras plugin so pro-usage-guard sits next to pro-orchestra, "

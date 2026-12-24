@@ -121,12 +121,22 @@ List such models as unlimited profiles:
 - `alias`: the name `route`, `dispatch --profile`, the ledger and `workers.accounts_allowed` use (never the `<provider>:.<folder>`
   form of a usage-guard alias). `agent`: the runtime's agent id (`omp`, `pi`). `model`: the agent's own model id, passed to
   it unchanged (`--model`). `tiers`: the tiers it may serve, `["low"]` when left out.
+- `max_sessions` / `max_sessions_per_lead` (optional, 1 or more): workers that may use this model at once on this computer /
+  of one run, for a model served by your own hardware. Left out: no limit. Subscription profiles never have one.
 - `route` and `dispatch` take the first entry whose `tiers` hold the kind's tier (lowered to an `assign` ceiling) before any
   quota profile, without asking usage-guard: a failing usage-guard or a stale login does not stop it. An `assign` entry
   with a `use` list, a sub-agent and a `--profile` naming a quota account keep their own way.
 - Only Orca starts one (`worker-start --agent <agent> --model <model>`, no `account select`). Under Claude Code or Paseo the
   entry is skipped with its reason; `dispatch --profile <alias>` there answers `runtime_mismatch`.
 - A broken entry refuses `route` and `dispatch` with `bad_unlimited_profiles` until it is fixed.
+- Seats: `dispatch` reserves one atomically before the call (`model:<model id>` in `lock list` and `status`, with the holders);
+  the worker's `claim` takes it over, and report, fail, cancel, reap, run close or a worker the app ended free it. A seat not
+  claimed within 5 minutes is given up and `claim` takes a new one or is refused. Full: the automatic choice goes on to the
+  next profile (`skipped` says why), `--profile` answers `model_seats_full`; `lock wait model:<id>` queues for one, and the
+  next `dispatch` of that run uses it. Seats are keyed by the model id, so two aliases of one model share them.
+- A task sent with `--machine` to a model a capped profile declares counts on this computer (per machine). A lead on a third
+  computer does not see those seats, and sessions started outside orchestra are not counted: also set the server's own limit
+  (llama-server `--parallel`, vLLM `--max-num-seqs`).
 - `setup` lists omp (`~/.omp*/agent/`) and pi (`~/.pi/agent/`) folders and the custom models of their `models.yml` or
   `models.json` (provider names and model ids only), and asks which of them cost no quota.
 
@@ -136,8 +146,8 @@ List such models as unlimited profiles:
 setting it sets; pass them back as `--answer id=value`: `runtimes.preferred`, `lead.succession`, `lead.allow`,
 `tiers.top`, `tiers.mid`, `tiers.low`, `workers.mode`, `workers.permissions`, `workers.effort`, and every runtime setting an adapter declares, such as
 `runtimes.paseo.mode` (accepted but not asked; `unset` leaves it alone). `unlimited_profiles` is asked only when omp or pi
-holds custom models: `agent:model` entries, comma separated, `@low+mid` after a model for more tiers, or `none`; the
-answer replaces the whole list.
+holds custom models: `agent:model` entries, comma separated, `@low+mid` after a model for more tiers, `#N` or `#total/per-lead` for the seat limits (recommend `#1` for a
+model that runs on this computer), or `none`; the answer replaces the whole list.
 
 ## Work style (`orchestra.style`)
 

@@ -10,14 +10,14 @@ from pathlib import Path
 from typing import Optional, Union
 
 from . import run_rules
-from . import accounts, assign, assign_choice, brief, caller_identity, flows, group_commands, ledger, reply_dispatch, roster, router, runtimes, seat, session_dispatch, unlimited, usage
+from . import accounts, assign, assign_choice, brief, caller_identity, flows, group_commands, ledger, model_seats, reply_dispatch, roster, router, runtimes, seat, session_dispatch, unlimited, usage
 from .checkpoints import CHECKPOINTS_FOLDER_NAME
 from .defaults import LEAD_ROLE_NAME, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT
 from .projectops_paths import temp_dir
 from .config import Effective
 from .refusal import Refusal
 from .router_commands import GATE_NEXT_STEPS
-from .run_context import RunContext, in_run, refusal_answer, run_option_parser
+from .run_context import RunContext, in_run, refusal_answer, run_option_parser, text_params
 from .runtimes.base import PERMISSIONS_SETTING, SESSION_ENV_ROLE, SESSION_ENV_RUN, SESSION_ENV_TASK, Runtime
 from .shell_words import quoted
 from .store import SKILL_FOLDER_NAME
@@ -67,6 +67,7 @@ def dispatch_one(args) -> dict:
             return refusal_answer(context, refusal)
         if task.get("command"):
             return _command_step(context, task)
+        model_seats.release_pending(context.run_id, task["id"])
         requested = _requested_account(args, task)
         if isinstance(requested, Refusal):
             return refusal_answer(context, requested)
@@ -115,7 +116,14 @@ def dispatch_one(args) -> dict:
             return {**refusal_answer(context, placement), **decision_fields}
         return _started_answer(context, task, decision, runtime, placement, args.role, args.allow_overlap)
 
-    return in_run(args, execute)
+    return in_run(args, lambda context: _released_when_refused(context, task_id, execute(context)))
+
+
+def _released_when_refused(context: RunContext, task_id: str, answer: dict) -> dict:
+    """A seat reserved along the way goes back when no worker is to be started"""
+    if not answer.get("ok"):
+        model_seats.release_pending(context.run_id, task_id)
+    return answer
 
 
 # Worker mode
@@ -248,12 +256,14 @@ def _choose_placement(context: RunContext, task: dict, runtime: Runtime, success
     is_sub_agent = not runtime.is_separate_session
     named_unlimited = unlimited.find(context.effective, requested.profile) if requested else None
     if named_unlimited:
-        return _requested_unlimited(context, runtime, kind, named_unlimited, requested, assignment)
+        return _requested_unlimited(context, task, runtime, named_unlimited, requested, assignment)
     unlimited_skipped: list = []
+    full_seats: list = []
     if not requested and not assignment.use and not is_sub_agent:
         # No quota to read: usage-guard is not asked, so a failing usage-guard or a stale login cannot block it
-        unlimited_choice, unlimited_skipped = router.choose_unlimited(context.effective, kind, assignment.max_tier,
-                                                                      runtime.can_run_unlimited)
+        unlimited_choice, unlimited_skipped = router.choose_unlimited(
+            context.effective, kind, assignment.max_tier, runtime.can_run_unlimited,
+            lambda profile: _seat_problem(context, task["id"], profile, full_seats))
         if unlimited_choice:
             return _placement_of(context, runtime, unlimited_choice, {}, assignment.hint)
     try:
@@ -290,6 +300,9 @@ def _choose_placement(context: RunContext, task: dict, runtime: Runtime, success
         choice = Refusal("no_usable_profile", {"kind": kind, "tier": context.effective.get("kinds")[kind],
                                                "skipped": skipped or ["usage-guard lists no profile"]})
     if isinstance(choice, Refusal):
+        # Nothing else can take it and a model seat is what is missing: waiting for the seat is the way, not a new account
+        if full_seats and choice.code == "no_usable_profile":
+            return Refusal(full_seats[0].code, {**full_seats[0].details, "skipped": [*skipped, *choice.details.get("skipped", [])]})
         # 상한 때문이면 계정 소진으로 바꾸지 않음 (안내가 "리셋 대기"가 되지 않게)
         if (choice.code == "no_usable_profile" and accounts.allowed(context.effective)
                 and not router.is_ceiling_empty(context.effective, kind, assignment.max_tier)):
@@ -317,17 +330,34 @@ def _placement_of(context: RunContext, runtime: Runtime, choice: router.Choice, 
     return _ProfilePlacement(choice, agent_name, hint)
 
 
-def _requested_unlimited(context: RunContext, runtime: Runtime, kind: str, profile: unlimited.UnlimitedProfile,
+def _seat_problem(context: RunContext, task_id: str, profile: unlimited.UnlimitedProfile, full_seats: list) -> Optional[str]:
+    """Reserves the model's seat for the task; the reason when it is full (also kept in full_seats), None when taken or
+    the model has no limit
+    """
+    seat = model_seats.seat_of(profile)
+    outcome = model_seats.reserve(context, seat, task_id) if seat else None
+    if not isinstance(outcome, Refusal):
+        return None
+    full_seats.append(outcome)
+    return context.texts.text("refusal.model_seats_full", **text_params(outcome.details))
+
+
+def _requested_unlimited(context: RunContext, task: dict, runtime: Runtime, profile: unlimited.UnlimitedProfile,
                          requested: assign_choice.Requested, assignment: assign.Assignment) -> Union[_ProfilePlacement, Refusal]:
     """--profile names an unlimited profile: its own model and a tier it declares, or a Refusal (never another account)"""
     if requested.model and requested.model not in (profile.model, profile.qualified_model):
         return Refusal("bad_account_request", {"reason": f"{profile.alias} runs {profile.model} only"})
+    kind = task["kind"]
     tier = unlimited.serving_tier(context.effective.get("kinds")[kind], assignment.max_tier)
     if tier not in profile.tiers:
         return Refusal("no_usable_profile", {"kind": kind, "tier": tier, "skipped": [
             f"{profile.alias}: unlimited profile serves {', '.join(profile.tiers)}, not {tier}"]})
     choice = router.Choice(profile.alias, profile.qualified_model, tier,
                            f"named with --profile {profile.alias}; unlimited profile, no subscription quota", is_unlimited=True)
+    seat = model_seats.seat_of(profile)
+    reserved = model_seats.reserve(context, seat, task["id"]) if seat else None
+    if isinstance(reserved, Refusal):
+        return reserved
     return _placement_of(context, runtime, choice, {}, assignment.hint)
 
 

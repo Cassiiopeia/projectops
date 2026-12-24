@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (app_state, standstill, time_breakdown, statuses, assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, run_lookup,  # noqa: E402
+from orchestra import (app_state, standstill, time_breakdown, statuses, assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, model_seats, run_lookup,  # noqa: E402
                        init_commands, lead_state, ledger_commands, review_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands, wait_commands, watch_commands, watcher, anomalies, find_commands, restore_commands, capability_check,
@@ -131,15 +131,20 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
     summary_lines += project_lines
     # What stands still comes before everything else
     stopped = standstill.lines(run)
+    seat_rows = model_seats.rows(context.effective)
+    seat_lines = [texts.text("status.model_seats", alias=row["alias"], name=row["name"], count=len(row["holders"]),
+                             total=row["max_sessions"] or "-", per_lead=row["max_sessions_per_lead"] or "-",
+                             holders=", ".join(row["holders"]) or "-") for row in seat_rows]
+    seat_field = {"model_seats": seat_rows} if seat_rows else {}
     stopped_field = {"standstill": stopped} if stopped else {}
     spent = time_breakdown.per_task(run, [task for task in saved_tasks if isinstance(task, dict)])
     time_lines = time_breakdown.lines(spent)
-    summary_lines = [*stopped, *summary_lines, *time_lines]
+    summary_lines = [*stopped, *summary_lines, *seat_lines, *time_lines]
     project_field = {"projects": project_rows} if project_rows else {}
     other_run = context.other_run.label if context.other_run else None
     if not is_all:
         # What the next step needs: each open task's id, status, holder and last sign of life
-        return {"ok": True, "code": "ok", **stopped_field, "project": project_info.key, "run_id": run_id, "lead": lead_row,
+        return {"ok": True, "code": "ok", **stopped_field, **seat_field, "project": project_info.key, "run_id": run_id, "lead": lead_row,
                 **({"succession": handover} if handover else {}), "task_counts": task_counts, **project_field,
                 "tasks": [{**_open_task_row(run, task), **({"time_min": spent[task["id"]][0]} if task.get("id") in spent else {})}
                           for task in saved_tasks
@@ -148,10 +153,10 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
                 "unhandled_messages": len(inbox.unhandled(run)),
                 "summary": "\n".join([*stopped, _lead_line(texts, lead_row), *_handover_lines(texts, handover),
                                       _task_counts_line(texts, task_counts),
-                                      *([batch_dispatch.unstarted_line(unstarted)] if unstarted else []), *project_lines, *time_lines]),
+                                      *([batch_dispatch.unstarted_line(unstarted)] if unstarted else []), *project_lines, *seat_lines, *time_lines]),
                 "next": "status --all adds closed tasks, titles, roles and a table"}
 
-    return {"ok": True, "code": "ok", **stopped_field, "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
+    return {"ok": True, "code": "ok", **stopped_field, **seat_field, "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
             "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows, **project_field,
             "unstarted": unstarted,
             "table_markdown": _table_markdown(role_rows, task_rows),
