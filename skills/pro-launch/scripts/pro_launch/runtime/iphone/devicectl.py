@@ -30,6 +30,8 @@ ALLOWED_VERBS = (
 PHONE_UDID_PATTERN = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}|[0-9a-f]{40}")
 # Longest wait for one short devicectl call (seconds)
 SHORT_CALL_SECONDS = 30
+# Takes the screenshot when devicectl cannot (older iOS)
+FALLBACK_CAPTURE_TOOL = "pymobiledevice3"
 
 _DEVICE_CACHE: dict[str, list[dict]] = {}
 
@@ -63,8 +65,37 @@ def call(verb: tuple[str, ...], *args: str, udid: str | None = None,
         except (OSError, json.JSONDecodeError):
             answer = {}
         result = answer.get("result")
-        error_text = ((done.stderr or "") + (done.stdout or "")).strip()[-300:]
+        text = ((done.stderr or "") + (done.stdout or "")).strip()
+        error_text = text[-300:] if done.returncode == 0 else _error_line(text)
         return done.returncode == 0, result if isinstance(result, dict) else {}, error_text
+
+
+def screenshot(udid: str, destination: Path, timeout: int = SHORT_CALL_SECONDS) -> tuple[bool, str]:
+    """(is the PNG written, error text). devicectl first; when it cannot (iOS 18), pymobiledevice3 if installed
+    The fallback only reads the screen, through its own userspace tunnel (no root)
+    """
+    ok, _, detail = call(("device", "capture", "screenshot"), "--destination", str(destination), udid=udid,
+                         timeout=timeout)
+    if ok and destination.is_file():
+        return True, ""
+    reason = _error_line(detail) or "devicectl wrote no image"
+    tool = shutil.which(FALLBACK_CAPTURE_TOOL)
+    if not tool:
+        return False, f"{reason} ({FALLBACK_CAPTURE_TOOL} is not installed: pipx install {FALLBACK_CAPTURE_TOOL})"
+    try:
+        done = subprocess.run([tool, "developer", "dvt", "screenshot", "--udid", udid, str(destination)],
+                              capture_output=True, text=True, errors="replace", timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return False, f"{reason}; {FALLBACK_CAPTURE_TOOL}: {type(error).__name__}"
+    if done.returncode == 0 and destination.is_file():
+        return True, ""
+    return False, f"{reason}; {FALLBACK_CAPTURE_TOOL}: {_error_line(done.stderr or done.stdout) or 'no image'}"
+
+
+def _error_line(text: str) -> str:
+    """The line that says what went wrong: tools print their usage after it, so the tail alone says nothing"""
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    return next((line for line in lines if re.search(r"(?i)\berror\b", line)), lines[-1] if lines else "")[:300]
 
 
 def physical_iphones() -> list[dict]:
