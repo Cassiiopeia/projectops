@@ -6,7 +6,6 @@ unfinished one), or in the temp folder named after the task (/tmp/<task id>). Gl
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -46,7 +45,10 @@ def remove(entries: list) -> list:
     for entry in entries:
         path = Path(entry["path"])
         if path.is_dir() and not path.is_symlink():
-            shutil.rmtree(path, ignore_errors=True)
+            try:
+                reclaim.remove_path(path)
+            except OSError:
+                pass  # reported as not removed
         if not path.exists():
             done.append(entry)
     return done
