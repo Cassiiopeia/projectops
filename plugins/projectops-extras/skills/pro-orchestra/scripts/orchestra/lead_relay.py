@@ -12,6 +12,9 @@ from .defaults import LEAD_ROLE_NAME
 def candidates(run: Path, stopped_agent_id: str) -> list:
     """Earlier holders of the lead seat, newest first, that can be reached and have a free account"""
     holder = roster.snapshot(run)["roles"].get(LEAD_ROLE_NAME) or {}
+    # The seat already moved on: nobody is asked to take it from a working lead
+    if holder.get("agent_id") != stopped_agent_id:
+        return []
     found, seen = [], {stopped_agent_id}
     for earlier in reversed(holder.get("history") or []):
         agent_id = earlier.get("agent_id")
