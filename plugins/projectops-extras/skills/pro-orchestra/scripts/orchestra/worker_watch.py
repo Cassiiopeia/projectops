@@ -9,9 +9,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import leases, ledger, roster, runtimes, stops, store
+from . import app_state, leases, ledger, roster, runtimes, stops, store
 from .refusal import Refusal
-from .statuses import ACTIVE_STATUSES, STATUS_TODO, STATUS_VERIFIED
+from .statuses import ACTIVE_STATUSES, STATUS_INTERRUPTED, STATUS_TODO, STATUS_VERIFIED
 
 WATCH_FILE_NAME = "watched.json"
 WATCH_LOCK_NAME = "watch"
@@ -68,11 +68,15 @@ def event_of(run: Path, task: dict) -> tuple[str, str] | None:
     if status == STATUS_VERIFIED:
         return None
     if status not in (STATUS_TODO, *ACTIVE_STATUSES):
-        return f"{status}:{task.get('attempts', 0)}", f"{task['id']} {status}"
+        words = app_state.interrupted_words(task["id"]) if status == STATUS_INTERRUPTED else f"{task['id']} {status}"
+        return f"{status}:{task.get('attempts', 0)}", words
     if status == STATUS_TODO:
         dispatched = task.get("dispatched_at")
         if dispatched and not leases.is_within_minutes(dispatched, UNCLAIMED_MINUTES):
             return f"unclaimed:{dispatched}", f"{task['id']} dispatched but not claimed"
+        return None
+    # Quiet because it queues for a lock or a wait job: neither ended nor stalled
+    if task.get("agent_id") and app_state.waiting_for(run, task["agent_id"]):
         return None
     if _has_worker_ended(run, task):
         return f"ended:{task.get('attempts', 0)}", f"{task['id']} worker ended while {status}"
@@ -93,6 +97,7 @@ def _has_worker_ended(run: Path, task: dict) -> bool:
 
 def look(run: Path) -> tuple[list, bool]:
     """One look > (new events as (task id, key, words), whether anything is left to watch)"""
+    app_state.interrupt_ended_owners(run)
     with store.locked(_path(run)):
         state = store.read_json(_path(run), {})
         watched, told = set(state.get("tasks", [])), state.get("told", {})

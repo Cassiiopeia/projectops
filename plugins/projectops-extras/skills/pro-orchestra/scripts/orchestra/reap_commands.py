@@ -11,7 +11,8 @@ from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 from .text_input import add_text_source, text_or_file
 
 # Written into next: how to hand the answers back
-OBSERVED_EXAMPLE = '--observed \'{"<agent id>": "alive"}\' (alive or gone per agent, unreachable when its machine did not answer; --observed-file <file> for a longer answer)'
+OBSERVED_EXAMPLE = ('--observed \'{"<agent id>": <the status call\'s answer>}\' (or alive, gone, unreachable as a word; {} applies what the app '
+                    'itself says; --observed-file <file> for a longer answer)')
 
 
 def cmd_reap(args) -> dict:

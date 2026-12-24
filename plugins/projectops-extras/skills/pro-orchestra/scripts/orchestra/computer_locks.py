@@ -22,6 +22,8 @@ NAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9:._/-]{0,63}")
 HOLDER_STATES = ("gone", "idle")
 # A waiter in the queue counts while its lock wait has looked within this many seconds
 WAITER_FRESH_SECONDS = 60
+# One of the waiters asks the app whether the holder was closed, at most once per this many seconds
+ENDED_LOOK_SECONDS = 30
 # A holder is looked at once per this many seconds; seconds with no build before it counts as not working
 IDLE_LOOK_SECONDS = 60
 IDLE_HOLDER_SECONDS = 600
@@ -76,6 +78,7 @@ def take(name: str, holder: Holder, minutes: float, holder_observed: Optional[st
         granted = {"run_id": holder.run_id, "project": holder.project, "run_name": holder.run_name,
                    "agent_id": holder.agent_id, "runtime": holder.runtime, "session_ids": list(holder.session_ids),
                    "since": record["since"] if is_own else now_text(), "lease_until": lease_end_text(minutes),
+                   "seen_at": time.time(),
                    "grant": record["grant"] if is_own else data["last_grant"], "waiting": waiting,
                    "minutes": minutes, "told": record.get("told", []) if is_own else [],
                    "is_kept": is_kept or (is_own and record.get("is_kept", True)),
@@ -146,6 +149,40 @@ def claim_idle_look(name: str) -> Optional[dict]:
     return record
 
 
+def claim_ended_look(name: str) -> bool:
+    """True for the one caller that is to ask the app about the holder now"""
+    name = normalise_lock_name(name)
+    now = time.time()
+    with store.locked(_path()):
+        data = _read()
+        record = data["locks"].get(name)
+        if record is None or now - record.get("ended_looked_at", 0) < ENDED_LOOK_SECONDS:
+            return False
+        record["ended_looked_at"] = now
+        store.write_json(_path(), data)
+    return True
+
+
+def mark_holder_ended(name: str, grant: int) -> None:
+    """The app closed the holder: kept on the record, so whoever is first in line takes it at its next look"""
+    name = normalise_lock_name(name)
+    with store.locked(_path()):
+        data = _read()
+        record = data["locks"].get(name)
+        if record is not None and record["grant"] == grant:
+            record["is_holder_ended"] = True
+            store.write_json(_path(), data)
+
+
+def waiting_of(run_id: str, agent_id: str) -> list:
+    """(lock name, waiting since) of every queue this agent still looks at"""
+    with store.locked(_path()):
+        data = _read()
+    now = time.time()
+    return [(name, entry["since"]) for name, queue in sorted(data.get("queues", {}).items()) for entry in queue
+            if (entry["run_id"], entry["agent_id"]) == (run_id, agent_id) and now - entry["seen_at"] <= WAITER_FRESH_SECONDS]
+
+
 def claim_runner(name: str, grant: int, pid: int) -> bool:
     """This process runs its command under the grant; False while another living one does"""
     name = normalise_lock_name(name)
@@ -188,6 +225,7 @@ def renew_in_use(name: str, grant: int) -> None:
         if record is None or record["grant"] != grant:
             return
         record["lease_until"] = max(record["lease_until"], lease_end_text(record.get("minutes") or 30))
+        record["seen_at"] = time.time()
         store.write_json(_path(), data)
 
 

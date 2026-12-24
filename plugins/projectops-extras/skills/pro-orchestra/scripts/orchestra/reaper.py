@@ -30,6 +30,8 @@ COUNTED_ACTIONS = (ACTION_INTERRUPTED, ACTION_RENEWED, ACTION_UNREACHABLE, orpha
 # Why an observation changed nothing
 REASON_NOT_EXPIRED = "not_expired"
 REASON_HOLDS_LIVE_TASK = "holds_live_task"
+# A worker on another machine cannot be asked from here, so the plain word "alive" is not proof
+REASON_RAW_ANSWER_NEEDED = "raw_answer_needed"
 # What the next worker compares against when the task records no base commit
 DEFAULT_DIFF_BASE = "HEAD"
 # A recorded base commit is used only when it is a plain revision (no space, quote or shell character); it ends up in a command
@@ -100,12 +102,20 @@ def apply(run: Path, observed: dict, policy: ReapPolicy = ReapPolicy()) -> Union
     if not is_valid_lease_minutes(policy.lease_minutes):
         return bad_lease_refusal(policy.lease_minutes)
     checks = {check.agent_id: check for check in plan(run)}
+    from . import app_state  # it imports this module
+
+    said_by_app = {**{agent_id: observations.ALIVE for agent_id in app_state.working_ids(run, checks)},
+                   **{agent_id: observations.GONE for agent_id in app_state.ended_ids(run, checks)}}
+    raw_ids = observations.raw_answer_ids(observed)
     results: list = []
     unlisted_ids: list = []
-    for agent_id, answer in checked.items():
+    # What the app itself says wins over the caller's word, and needs no word at all
+    for agent_id, answer in {**checked, **said_by_app}.items():
         check = checks.get(agent_id)
         if check is None:
             unlisted_ids.append(agent_id)
+        elif answer == observations.ALIVE and check.machine and agent_id not in raw_ids and agent_id not in said_by_app:
+            results.append(_skipped_row(agent_id, REASON_RAW_ANSWER_NEEDED))
         elif answer == observations.GONE:
             results += _interrupt_lost_agent(run, check, policy)
         elif answer == observations.UNREACHABLE:

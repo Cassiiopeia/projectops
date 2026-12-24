@@ -145,6 +145,12 @@ class Runtime(Protocol):
         """{worker ref: is it still working} from the runtime's own list; None when it cannot be asked from here"""
         ...
 
+    def ended_refs(self) -> Optional[set]:
+        """Worker refs the runtime reports closed, archived or exited: they will not go on by themselves
+        None when it cannot be asked from here; an idle or unanswering worker is never in the set
+        """
+        ...
+
     def is_running(self, agent_id: str) -> Optional[bool]:
         """A turn or background work of the agent runs now; None when this runtime cannot say"""
 

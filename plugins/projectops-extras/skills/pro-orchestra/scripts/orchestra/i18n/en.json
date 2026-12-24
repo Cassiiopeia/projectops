@@ -413,6 +413,8 @@
     "was_free": "{name} was not held.",
     "row": "{name}: {run}, {agent}, until {until}",
     "stale_mark": "stale",
+    "silent": "silent {minutes} min",
+    "holder_ended": "holder closed in the app",
     "none": "No lock is held on this computer."
   },
   "stop": {

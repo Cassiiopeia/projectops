@@ -413,6 +413,8 @@
     "was_free": "{name}: 잡고 있는 곳이 없었습니다.",
     "row": "{name}: {run}, {agent}, {until}까지",
     "stale_mark": "기한 지남",
+    "silent": "{minutes}분째 신호 없음",
+    "holder_ended": "담당자가 앱에서 종료됨",
     "none": "이 컴퓨터에 잡힌 lock이 없습니다."
   },
   "stop": {

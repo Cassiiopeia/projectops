@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import (accounts, build_outputs, machine, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
+from . import (accounts, app_state, statuses, worker_watch, build_outputs, machine, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
                runtimes, seat, stops, store, successor, successor_claim, early_handover, handoff_points)
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import HOME_FOLDER_NAME, projectops_home
@@ -188,6 +188,7 @@ def tick(run: Path) -> list:
             _change_state(state_path(run), lambda state: state.update(stopped_why=None))
             done += _hand_over(run, lead, read, on_limit, effective, root) or (
                 [] if successor_claim.pending(run) else _near_limit(run, lead, read, effective))
+    done += _say_ended_owners(run)
     for task in ledger.list_tasks(run):
         if task.get("status") not in ledger.HELD_STATUSES or not task.get("agent_id") or task.get("machine"):
             continue
@@ -208,6 +209,17 @@ def tick(run: Path) -> list:
     done += _say_disk_low(run, root, effective)
     done += say_all_over_limit(run)
     return done + resumed + _wake_after_reset(run, read, root, effective)
+
+
+def _say_ended_owners(run: Path) -> list:
+    """Tasks whose worker the app closed are interrupted and the lead is told once, with the command"""
+    said: list = []
+    for task_id, attempts in app_state.interrupt_ended_owners(run):
+        said += _say_once(run, f"owner_ended:{task_id}:{attempts}",
+                          f"worker closed in the app: {app_state.interrupted_words(task_id)}")
+        # The per-run worker watcher would tell the same event again
+        worker_watch.mark_told(run, [(task_id, f"{statuses.STATUS_INTERRUPTED}:{attempts}", "")])
+    return said
 
 
 def _say_disk_low(run: Path, root, effective) -> list:

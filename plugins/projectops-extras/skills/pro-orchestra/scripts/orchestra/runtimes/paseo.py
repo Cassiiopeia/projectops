@@ -31,6 +31,7 @@ START_TIMEOUT_SECONDS = 60
 HOME_OVERRIDE_ENV = "PROJECTOPS_HOME"
 LIST_TIMEOUT_SECONDS = 8
 ALIVE_STATUSES = ("running", "initializing")
+CLOSED_STATUS = "closed"
 # The paseo executable at the start of a shell command: bare, a path, or a quoted path with spaces (.cmd on Windows)
 _COMMAND_START = (r"(?:^|[;&|(]|\n)\s*(?:\S+=\S*\s+)*"
                   r"(?:'(?:[^'\n]*[\\/])?paseo(?:\.cmd|\.exe)?'|\"(?:[^\"\n]*[\\/])?paseo(?:\.cmd|\.exe)?\""
@@ -166,19 +167,17 @@ class PaseoRuntime:
 
     def live_states(self) -> Optional[dict]:
         """paseo ls, archived and background agents included: working while it runs or has background work"""
-        cli = paseo_hosts.cli_path()
-        if not cli:
-            return None
-        try:
-            completed = subprocess.run([cli, "ls", "--all", "--global", "--json"], capture_output=True, encoding="utf-8", errors="replace",
-                                       timeout=LIST_TIMEOUT_SECONDS, check=False)
-            rows = json.loads(completed.stdout) if completed.returncode == 0 else None
-        except (OSError, subprocess.SubprocessError, ValueError):
-            return None
-        if not isinstance(rows, list):
+        rows = _listed_agents()
+        if rows is None:
             return None
         return {row.get("id"): row.get("status") in ALIVE_STATUSES or bool((row.get("backgroundWork") or {}).get("count"))
-                for row in rows if isinstance(row, dict)}
+                for row in rows}
+
+    def ended_refs(self) -> Optional[set]:
+        rows = _listed_agents()
+        if rows is None:
+            return None
+        return {row.get("id") for row in rows if row.get("status") == CLOSED_STATUS or row.get("archivedAt")}
 
     def session_rows(self) -> Optional[dict]:
         cli = paseo_hosts.cli_path()
@@ -321,6 +320,20 @@ def _cli_spawn(tool_input: dict, brief_path: str, cwd: str) -> dict:
     prompt = f'"$(cat {quoted(brief_path)})"' if brief_path else quoted(tool_input["initialPrompt"])
     call["input"]["command"] += f" {prompt}"
     return call
+
+
+def _listed_agents() -> Optional[list]:
+    """Every agent row of paseo ls, archived ones included; None when the list cannot be read"""
+    cli = paseo_hosts.cli_path()
+    if not cli:
+        return None
+    try:
+        completed = subprocess.run([cli, "ls", "--all", "--global", "--json"], capture_output=True, encoding="utf-8",
+                                   errors="replace", timeout=LIST_TIMEOUT_SECONDS, check=False)
+        rows = json.loads(completed.stdout) if completed.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else None
 
 
 def _cli_answer(command: list):

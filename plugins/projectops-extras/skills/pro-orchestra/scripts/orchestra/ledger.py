@@ -337,7 +337,7 @@ def fail(run: Path, task_id: str, reason: str, retry_policy: RetryPolicy = DEFAU
 
 
 def mark_interrupted(run: Path, task_id: str, resume: dict,
-                     is_expired_lease_required: bool = False) -> Union[Task, Refusal]:
+                     is_expired_lease_required: bool = False, is_lost_worker: bool = False) -> Union[Task, Refusal]:
     """The worker is gone or the work was sent back: task > interrupted with the resume record for the next worker
     is_expired_lease_required: the reaper's guard, checked under the lock: the task is still held (claimed or running) and its lease has passed;
     that interruption also counts as an attempt, so a task whose workers keep getting lost ends in the retry cap
@@ -353,7 +353,7 @@ def mark_interrupted(run: Path, task_id: str, resume: dict,
             return _lease_not_expired_refusal(task)
         task_clock.stop(task)
         task.update({"status": STATUS_INTERRUPTED, "lease_until": None})
-        if is_expired_lease_required:
+        if is_expired_lease_required or is_lost_worker:
             task["attempts"] += 1
         task["resume"] = {key: resume.get(key) for key in RESUME_KEYS}
         task["metrics"]["ended"] = now_text()

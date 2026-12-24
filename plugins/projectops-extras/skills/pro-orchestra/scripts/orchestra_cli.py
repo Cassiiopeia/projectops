@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, run_lookup,  # noqa: E402
+from orchestra import (app_state, statuses, assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, run_lookup,  # noqa: E402
                        init_commands, lead_state, ledger_commands, review_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands, wait_commands, watch_commands, watcher, find_commands, restore_commands,
@@ -135,7 +135,7 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
         # What the next step needs: each open task's id, status, holder and last sign of life
         return {"ok": True, "code": "ok", "project": project_info.key, "run_id": run_id, "lead": lead_row,
                 **({"succession": handover} if handover else {}), "task_counts": task_counts, **project_field,
-                "tasks": [_open_task_row(task) for task in saved_tasks
+                "tasks": [_open_task_row(run, task) for task in saved_tasks
                           if isinstance(task, dict) and task.get("status") not in CLOSED_TASK_STATUSES],
                 **({"unstarted": unstarted} if unstarted else {}), **({"other_run": other_run} if other_run else {}),
                 "unhandled_messages": len(inbox.unhandled(run)),
@@ -152,9 +152,12 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
             "summary": "\n".join(summary_lines), "next": None}
 
 
-def _open_task_row(task: dict) -> dict:
+def _open_task_row(run, task: dict) -> dict:
     metrics = task.get("metrics") or {}
+    is_held = task.get("status") in statuses.ACTIVE_STATUSES and task.get("agent_id")
+    waiting = app_state.waiting_for(run, task["agent_id"]) if is_held else None
     return {"id": task.get("id"), "status": task.get("status"), "agent_id": task.get("agent_id"),
+            **({"waiting": waiting} if waiting else {}),
             "last_activity": task.get("last_seen") or metrics.get("ended") or metrics.get("started")}
 
 
