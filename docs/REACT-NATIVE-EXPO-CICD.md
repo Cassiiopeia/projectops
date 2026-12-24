@@ -21,6 +21,8 @@
 | `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` | 1시간마다, 수동 | 앞선 심사가 끝나면 대기열의 가장 최신 iOS 빌드를 App Store 심사에 제출 (빌드 없음, 대기열이 비면 몇 초 만에 끝남) |
 | `PROJECT-REACT-NATIVE-EXPO-IOS-RERUN` | iOS 워크플로 종료 시 | macOS 러너를 받지 못해 취소된 작업을 한 번만 다시 실행 |
 
+**`.github/config/store-deploy.json`**: Android 워크플로는 `android.promote_closed_testing`(비공개 테스트 승급)과 `wait_for_review` 를 읽습니다. 이 파이프라인은 비공개 테스트까지라 프로덕션 설정(`deploy_mode`, `production_rollout`, `release_after_approval`)은 적용하지 않고 경고로 알립니다.
+
 `version.yml`에 `deploy_trigger_branch`가 있으면 스토어 워크플로 2개는 `main` 대신 그 브랜치에서 돕니다.
 
 ## 빌드 방식
