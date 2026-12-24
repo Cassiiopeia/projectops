@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.189.0  
-**Last updated:** 2026-12-24T03:19:40Z  
+**Current version:** 4.190.0  
+**Last updated:** 2026-12-24T05:06:37Z  
+
+---
+
+## [4.190.0] - 2026-12-24
+
+**PR:** #2012  
+
+**New features**
+- The iOS TestFlight workflows take `runner` and `xcode_version` for one run, so a release goes out on `macos-26` when `xcode-27` gives no runner.
+- A job that got no runner now says what to run.
 
 ---
 

@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T03:19:40Z",
-    "currentVersion": "4.189.0",
+    "lastUpdated": "2026-12-24T05:06:37Z",
+    "currentVersion": "4.190.0",
     "projectType": "basic",
-    "totalReleases": 571,
+    "totalReleases": 572,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.190.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2012,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * The iOS TestFlight workflows take `runner` and `xcode_version` for one run, so a release goes out on `macos-26` when `xcode-27` gives no runner.\n  * A job that got no runner now says what to run.",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "The iOS TestFlight workflows take `runner` and `xcode_version` for one run, so a release goes out on `macos-26` when `xcode-27` gives no runner.",
+            "A job that got no runner now says what to run."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.189.0",
       "project_type": "basic",
