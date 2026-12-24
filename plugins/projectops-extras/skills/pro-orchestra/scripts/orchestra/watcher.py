@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import (accounts, build_outputs, machine, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
+from . import (accounts, app_state, statuses, worker_watch, build_outputs, machine, task_clock, config, detached, handoff, inbox, ledger, limit_signals, project, roster, run_lookup, start_records, succession, usage,
                runtimes, seat, stops, store, successor, successor_claim, early_handover, handoff_points)
 from .defaults import LEAD_ROLE_NAME
 from .projectops_paths import HOME_FOLDER_NAME, projectops_home
@@ -188,6 +188,7 @@ def tick(run: Path) -> list:
             _change_state(state_path(run), lambda state: state.update(stopped_why=None))
             done += _hand_over(run, lead, read, on_limit, effective, root) or (
                 [] if successor_claim.pending(run) else _near_limit(run, lead, read, effective))
+    done += _say_ended_owners(run)
     for task in ledger.list_tasks(run):
         if task.get("status") not in ledger.HELD_STATUSES or not task.get("agent_id") or task.get("machine"):
             continue
@@ -208,6 +209,34 @@ def tick(run: Path) -> list:
     done += _say_disk_low(run, root, effective)
     done += say_all_over_limit(run)
     return done + resumed + _wake_after_reset(run, read, root, effective)
+
+
+def _say_ended_owners(run: Path) -> list:
+    """Tasks whose worker the app closed are interrupted and the lead is told once, with the command"""
+    said: list = []
+    for task_id, attempts in app_state.interrupt_ended_owners(run):
+        said += _say_once(run, f"owner_ended:{task_id}:{attempts}",
+                          f"worker closed in the app: {app_state.interrupted_words(task_id)}")
+        # The per-run worker watcher would tell the same event again
+        worker_watch.mark_told(run, [(task_id, f"{statuses.STATUS_INTERRUPTED}:{attempts}", "")])
+    app_state.tell_lost_locks(run)
+    return said + _say_closed_owners(run)
+
+
+def _say_closed_owners(run: Path) -> list:
+    """Closed but resumable sessions: one message for those not told yet; a session seen back is told again next time"""
+    owners = app_state.closed_owners(run)
+    keys = {f"owner_closed:{task['id']}:{task.get('attempts', 0)}": (task, agent_id) for task, agent_id in owners}
+    told = store.read_json(state_path(run), {}).get("said", [])
+    new_keys = [key for key in keys if key not in told]
+    _change_state(state_path(run), lambda state: state.update(
+        said=[key for key in state.get("said", []) if not key.startswith("owner_closed:") or key in keys]))
+    if not new_keys:
+        return []
+    said = _say_once(run, new_keys[0], app_state.closed_words([keys[key] for key in new_keys]))
+    _change_state(state_path(run), lambda state: state.setdefault("said", []).extend(new_keys[1:]))
+    worker_watch.mark_told(run, [(keys[key][0]["id"], f"closed:{keys[key][0].get('attempts', 0)}", "") for key in new_keys])
+    return said
 
 
 def _say_disk_low(run: Path, root, effective) -> list:

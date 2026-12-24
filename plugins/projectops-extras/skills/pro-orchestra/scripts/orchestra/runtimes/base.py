@@ -145,6 +145,16 @@ class Runtime(Protocol):
         """{worker ref: is it still working} from the runtime's own list; None when it cannot be asked from here"""
         ...
 
+    def ended_refs(self) -> Optional[set]:
+        """Worker refs ended for good (archived, exited): nothing brings them back by themselves
+        None when it cannot be asked from here; an idle or unanswering worker is never in the set
+        """
+        ...
+
+    def closed_refs(self) -> Optional[set]:
+        """Worker refs whose session is closed but can be resumed (app restart, unloaded when idle); None like ended_refs"""
+        ...
+
     def is_running(self, agent_id: str) -> Optional[bool]:
         """A turn or background work of the agent runs now; None when this runtime cannot say"""
 

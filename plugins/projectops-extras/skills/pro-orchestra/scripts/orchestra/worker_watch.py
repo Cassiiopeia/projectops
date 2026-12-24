@@ -9,9 +9,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import leases, ledger, roster, runtimes, stops, store
+from . import app_state, leases, ledger, roster, runtimes, stops, store
 from .refusal import Refusal
-from .statuses import ACTIVE_STATUSES, STATUS_TODO, STATUS_VERIFIED
+from .statuses import ACTIVE_STATUSES, STATUS_INTERRUPTED, STATUS_TODO, STATUS_VERIFIED
 
 WATCH_FILE_NAME = "watched.json"
 WATCH_LOCK_NAME = "watch"
@@ -68,12 +68,19 @@ def event_of(run: Path, task: dict) -> tuple[str, str] | None:
     if status == STATUS_VERIFIED:
         return None
     if status not in (STATUS_TODO, *ACTIVE_STATUSES):
-        return f"{status}:{task.get('attempts', 0)}", f"{task['id']} {status}"
+        words = app_state.interrupted_words(task["id"]) if status == STATUS_INTERRUPTED else f"{task['id']} {status}"
+        return f"{status}:{task.get('attempts', 0)}", words
     if status == STATUS_TODO:
         dispatched = task.get("dispatched_at")
         if dispatched and not leases.is_within_minutes(dispatched, UNCLAIMED_MINUTES):
             return f"unclaimed:{dispatched}", f"{task['id']} dispatched but not claimed"
         return None
+    # Quiet because it queues for a lock or a wait job: neither ended nor stalled
+    if task.get("agent_id") and app_state.waiting_for(run, task["agent_id"]):
+        return None
+    agent_id = task.get("agent_id")
+    if agent_id and app_state.closed_ids(run, [agent_id]):
+        return f"closed:{task.get('attempts', 0)}", app_state.closed_words([(task, agent_id)])
     if _has_worker_ended(run, task):
         return f"ended:{task.get('attempts', 0)}", f"{task['id']} worker ended while {status}"
     lease = task.get("lease_until")
@@ -93,6 +100,8 @@ def _has_worker_ended(run: Path, task: dict) -> bool:
 
 def look(run: Path) -> tuple[list, bool]:
     """One look > (new events as (task id, key, words), whether anything is left to watch)"""
+    app_state.interrupt_ended_owners(run)
+    app_state.tell_lost_locks(run)
     with store.locked(_path(run)):
         state = store.read_json(_path(run), {})
         watched, told = set(state.get("tasks", [])), state.get("told", {})
@@ -118,7 +127,17 @@ def look(run: Path) -> tuple[list, bool]:
             events.append((task_id, *event))
         if task["status"] in (STATUS_TODO, *ACTIVE_STATUSES):
             is_pending = True
-    return events, is_pending
+    return _as_one_closed_message(events, tasks), is_pending
+
+
+def _as_one_closed_message(events: list, tasks: dict) -> list:
+    """Sessions found closed together are one message: its words go on the first, the others carry none"""
+    closed = [task_id for task_id, key, _ in events if key.startswith("closed:")]
+    if len(closed) < 2:
+        return events
+    words = app_state.closed_words([(tasks[task_id], tasks[task_id]["agent_id"]) for task_id in closed])
+    return [(task_id, key, (words if task_id == closed[0] else "") if task_id in closed else text)
+            for task_id, key, text in events]
 
 
 def mark_told(run: Path, events: list) -> None:
@@ -152,7 +171,7 @@ def _watch_loop(run: Path, deliver, is_silenced, is_once: bool) -> dict:
                 events, is_pending = look(run)
             if is_silenced():
                 return {"ok": True, "summary": "stopped or closed: nobody is told"}
-            words = "; ".join(words for _, _, words in events)
+            words = "; ".join(words for _, _, words in events if words)
             deliver(words)
             mark_told(run, events)
             told_all.append(words)

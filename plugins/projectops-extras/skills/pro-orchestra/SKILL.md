@@ -36,7 +36,7 @@ Heavy or long work that would bloat one agent's context: split it across a lead 
    `add ... --flow deploy-first|hackathon --issue N` adds the follow-up steps (merge, release, test build, E2E, proof); steps with a command in `flow_commands` run by themselves and wake you only on failure or when a worker is needed: `references/flows.md`.
 5. **At each step** (not on a timer), in this order:
    - `lead check --turns <steps taken> [--transcript <file>]`: act on `action` (`continue`, `handoff`, `refresh`, `manual_handoff`, `successor_started`, `save_and_wait`) as `references/protocol.md` §Lead handoff says.
-   - `reap`: make each status call it lists, then `reap --observed-file <file>` with the answers (`alive`, `gone`, or `unreachable` for a machine that does not answer).
+   - `reap`: make each status call it lists, then `reap --observed-file <file>` with the raw answers (`unreachable` for a silent machine).
    - `route --kind K --estimate small|large [--long] [--needs-other-account]`: `inline` means do it yourself with a few short commands; otherwise `dispatch tN` (or `dispatch t1 t2 ...`, every call at once) and make the returned `call` as returned (a local worker's prompt only names its brief file: never paste the brief). The worker claims the task itself. `dispatch tN --session <agent id>` gives the task to an existing session instead (claimed for it; make the returned send call). A `gated` answer says what to do first in `next`.
    - Reports: apply the review rule below, then `verify tN` or `fail tN --reason-file <file>`.
    - Questions only the user can settle: `decide add`, relay, `decide answer`.

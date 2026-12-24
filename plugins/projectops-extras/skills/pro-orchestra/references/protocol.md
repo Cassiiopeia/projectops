@@ -135,7 +135,7 @@ model in the returned `call.input` before you make the call.
   and `fail` end the agent's own lease once it holds no other claimed or running task, so a finished worker is never reaped.
   Sub-agents and background jobs recorded by the hook carry no lease: they end with their parent.
 - `reap` is two-phase. No answers: it lists each expired agent with its runtime's status call and changes nothing. You make the
-  calls and run `reap --observed-file F` with `{"<agent id>": "alive" | "gone" | "unreachable"}`. `alive` renews the lease; `unreachable` (its machine did not answer) keeps the task; `gone` marks its
+  calls and run `reap --observed-file F` with `{"<agent id>": <status answer> | "alive" | "gone" | "unreachable"}`. What the app's own list says wins: archived is `gone`, working is `alive`; a worker on another machine is renewed only by its raw answer. `alive` renews the lease; `unreachable` (its machine did not answer) keeps the task; `gone` marks its
   tasks `interrupted` with a resume record (transcript, found by its session id when none was recorded; worktree, `git diff`
   reference, checkpoint folder) so the next worker
   continues instead of restarting. Live children of a gone parent are adopted by the lead or stopped (`reap.orphans`: `adopt` | `stop`).

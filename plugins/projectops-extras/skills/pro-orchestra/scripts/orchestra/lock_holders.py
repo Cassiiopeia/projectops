@@ -7,7 +7,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import ledger, limit_signals, roster, runtimes, statuses, stop_processes, store
+from . import app_state, ledger, limit_signals, roster, runtimes, statuses, stop_processes, store
 
 DEAD, ALIVE, UNKNOWN = "dead", "alive", "unknown"
 # Commands a lock is typically held for; a build left running under a lock keeps it until it ends
@@ -33,6 +33,8 @@ def verdict(run: Path, agent_id: str) -> tuple:
     """(DEAD | ALIVE | UNKNOWN, why)"""
     if is_limit_stopped(run, agent_id):
         return DEAD, "stopped at its usage limit (ledger)"
+    if app_state.ended_ids(run, [agent_id]):
+        return DEAD, "the app closed or archived it"
     if any(task.get("agent_id") == agent_id and task["status"] == statuses.STATUS_INTERRUPTED for task in ledger.list_tasks(run)):
         return DEAD, "its task is interrupted (ledger)"
     agent = roster.agent_by_id(run, agent_id)
