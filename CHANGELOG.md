@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.185.1  
-**Last updated:** 2026-12-24T02:14:13Z  
+**Current version:** 4.186.0  
+**Last updated:** 2026-12-24T02:32:17Z  
+
+---
+
+## [4.186.0] - 2026-12-24
+
+**PR:** #1992  
+
+**New features**
+- Store builds stop when an app address does not open
+- Keep non-secret app settings in the repository
+- The built app is checked before store submission
+- Issue commits missing from a release are reported
 
 ---
 
