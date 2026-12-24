@@ -38,7 +38,7 @@ Write the lines as a list. Sub-headings of a lower level (`### App` under `## Do
 Proof words: `screenshot`, `gif`, `log`, `output`, `test`, `run`, `link`, `number` (give before and after, or a unit).
 Korean, same order: heading `완료 조건`, `(증거: 화면, 영상, 로그, 출력, 테스트, 실행, 링크, 수치)`.
 
-A named proof counts only in a **result comment**: the `pro-report` comment, or one whose first line or a heading says result, evidence, proof or verification (or their Korean words). So a mockup or a "before" picture never closes an issue.
+A named proof counts only in a **result comment**: the `pro-report` comment, or one whose first line or a heading says result, evidence, proof or verification (or their Korean words), or one that repeats the lines under a `Done when` heading with at least one ticked. So a mockup or a "before" picture never closes an issue.
 
 Repeat the lines there as checkboxes: the newest result comment that does so decides. `- [ ]` is not done; `- [x]` is done when the named proof is found. A line it does not repeat is missing in `block`, a hint in `warn`.
 
