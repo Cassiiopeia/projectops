@@ -578,3 +578,7 @@ It uses the same `RELEASE_*` signing Secrets as Play Store; only the upload cred
 ## Addresses written in code
 
 When the server address is a constant in code, `.env` has nothing to call. Name the file in `.github/config/store-guard.json`: `{"address_sources": ["lib/models/app_urls.dart"]}`. Its http(s) literals are called before the build, blocked domains stop it, and the built AAB or IPA is checked for those hosts. An app without a server sets `"has_server": false`; otherwise a run that checked no address warns.
+
+## Pages that must answer 200
+
+`address_sources` calls the host only. For a legal page or a health address, name the constant: `{"required_pages": [{"file": "lib/links.dart", "constant": "siteBaseUrl", "path": "/privacy.html"}]}`. The address must answer 200 (redirects followed), and a constant that is gone from the file stops the build.
