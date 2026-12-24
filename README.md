@@ -46,6 +46,8 @@ Every card above is a real record from this repository. You open an issue (or `/
 
 **Measured on this repository.** The 29 release PRs opened from develop to main between 2026-11-07 and 2026-11-13 each went from opened to merged, with the version decided, CHANGELOG and README updated and the tag created, in a median of **30 seconds** (fastest 25, slowest 50). Nobody touched them after opening. Check it yourself: compare `created_at` and `merged_at` of the merged release PRs (`GET /repos/Cassiiopeia/projectops/pulls?state=closed&base=main`).
 
+**Measured in two other repositories by the same owner** (not outside users), 2026-12-24: [gbrain-dock](https://github.com/Cassiiopeia/gbrain-dock/pulls?q=is%3Apr+base%3Amain), 70 merged release PRs from 2026-12-04, median **36 seconds** (24 to 70); [ProKaTalk](https://github.com/Cassiiopeia/ProKaTalk/pulls?q=is%3Apr+base%3Amain), 53 from 2026-12-11, median **37 seconds** (23 to 83). One release PR in each was closed without merging.
+
 <details>
 <summary>See it run: issue, PR summary and release, recorded in a sample repo (real time in the corner)</summary>
 
@@ -203,7 +205,7 @@ rm -rf ~/.projectops
 Everything is on the **[docs site](https://cassiiopeia.github.io/projectops/)**, in English and [Korean](https://cassiiopeia.github.io/projectops/ko/): [Getting started](https://cassiiopeia.github.io/projectops/getting-started) · [CLI](https://cassiiopeia.github.io/projectops/cli) · [Agent Skills](https://cassiiopeia.github.io/projectops/skills) · [Versioning](https://cassiiopeia.github.io/projectops/version-control) · [Changelog](https://cassiiopeia.github.io/projectops/changelog-automation) · [SSH + Docker deploy](https://cassiiopeia.github.io/projectops/ssh-docker-deployment-guide) · [Flutter CI/CD](https://cassiiopeia.github.io/projectops/flutter-cicd-overview) · [Troubleshooting](https://cassiiopeia.github.io/projectops/troubleshooting)
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v4.192.4 (2026-12-24)
+## Latest version : v4.193.0 (2026-12-24)
 
 [View full version history](CHANGELOG.md)
 

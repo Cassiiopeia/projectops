@@ -35,7 +35,6 @@ export default {
   "done.legacyHint": "신형이 동작하는 걸 확인한 뒤 지우거나, --remove-legacy 로 다시 실행하면 .bak 으로 치웁니다.",
   "done.replacedHint": "직접 수정한 내용이 있었다면 .bak 에서 옮겨 오세요. (업데이트 기준점은 이번 실행으로 새로 기록됩니다)",
   "done.reactNativeBare": "react-native(bare)는 아직 앱 워크플로가 없어 버전 동기화만 설치됩니다. Expo 프로젝트라면 --type react-native-expo",
-  "done.noServerDeploy": "{types} 용 Docker + SSH 배포 워크플로는 아직 없어 배포되지 않습니다",
   "done.verify.bad": ".github/workflows 에서 직접 채울 값 (안 채우면 배포 실패):",
   "done.secrets.title": "Secret {count}개 등록 (없으면 워크플로 실패):",
   "done.todo.title": "다음에 할 일",

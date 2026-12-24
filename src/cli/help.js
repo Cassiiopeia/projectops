@@ -69,7 +69,7 @@ ${typeListLines("supported: ")}
                            (not the CLI screen — that is --lang). New installs en, existing installs keep the stored value
       --issue-comment-language LANG  repo | auto | en | ko. Language of the issue helper comment (auto = the issue's own, default repo)
       --deploy TARGET      where the app is deployed, pick one: docker-ssh (SSH + Docker server workflows) | vercel | none
-                           omitted: docker-ssh for server stacks; mobile types ignore it
+                           omitted: docker-ssh for spring, python, react; other types ignore it
       --publish CSV        library registries: nexus,npm,github-packages. omitted: none
       --development-branch NAME   development branch, only when the default branch deploys. Default develop
       --create-development-branch   create the development branch from the default branch and push it to origin when it

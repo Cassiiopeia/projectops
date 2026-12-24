@@ -124,11 +124,25 @@ def collect_release_changes(repo_root: str, version: str) -> list[str]:
     return [to_change_line(entry) for entry in items]
 
 
-def pick_base_ref(repo_root: str, commit: str, branch: str, default_branch: str, development_branch: str) -> str:
+def read_release_branch(version_yml_text: str) -> str:
+    """metadata.release_branch (old name deploy_trigger_branch), the branch that deploys; "" when unset"""
+    for key in ("release_branch", "deploy_trigger_branch"):
+        match = re.search(rf"^\s+{key}:\s*[\"']?([A-Za-z0-9._/-]+)", version_yml_text, re.MULTILINE)
+        if match:
+            return match.group(1)
+    return ""
+
+
+def pick_base_ref(repo_root: str, commit: str, branch: str, default_branch: str, development_branch: str,
+                  release_branch: str = "") -> str:
     """Nearest parent branch: of develop, the development branch and the default branch on origin, the one fewest
     commits behind the build commit (version.yml can name a branch the issue branch was not cut from).
-    Building the default branch itself > "" (the CHANGELOG entry is used)"""
+    Building the default branch itself > the release branch when it is a separate one (what is not released yet),
+    else "" (the CHANGELOG entry is used)"""
     if branch == default_branch:
+        is_separate = release_branch and release_branch != default_branch
+        if is_separate and _git(repo_root, "rev-parse", "--verify", "--quiet", f"origin/{release_branch}"):
+            return f"origin/{release_branch}"
         return ""
     candidates = []
     for name in [*COMMON_BASE_BRANCHES, development_branch, default_branch]:
@@ -218,7 +232,8 @@ def command_write(args: argparse.Namespace) -> dict:
     # Change list (branch commits, else the release entry on the default branch)
     changes, heading = [], ""
     if "changes" in options["sections"]:
-        base_ref = pick_base_ref(repo_root, args.commit, args.branch, args.default_branch, read_development_branch(version_yml_text))
+        base_ref = pick_base_ref(repo_root, args.commit, args.branch, args.default_branch, read_development_branch(version_yml_text),
+                                 read_release_branch(version_yml_text))
         if base_ref:
             changes = collect_branch_changes(repo_root, args.commit, base_ref)
             heading = messages.t("test_build_notes.changes", lang, count=len(changes))

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from common.emit import emit
 from common.evidence import EVIDENCE_LEVELS, LEVEL_BLOCK, LEVEL_OFF, read_evidence_settings
-from common.done_when import STATES
+from common.done_when import STATES, unchecked_task_items
 from common.gh_client import GitHubAPIError
 from common.visual_issue import review_visual_evidence, visual_warning
 from pro_github.issue_evidence import (
@@ -12,6 +12,11 @@ from pro_github.issue_evidence import (
 )
 from pro_github.registry import Command
 from pro_github.responses import api_error, missing_pat
+
+
+# What to do with open task items when the issue has no "Done when" section
+UNCHECKED_HINT = ("tick the body's open task items that are done, with their proof in a comment, "
+                  "or write a \"Done when\" section")
 
 
 def cmd_issue_proof(args, api) -> int:
@@ -34,20 +39,25 @@ def cmd_issue_proof(args, api) -> int:
     # A line can be missing without a missing_proof or not_done entry (not matched in the newest result comment, warn)
     missing += [entry for entry in (states or {}).get("missing", []) if not _is_listed(entry, missing)]
     deferred = (states or {}).get("deferred", [])
-    is_proven = not (evidence["is_missing"] or missing or deferred)
+    # Without a "Done when" section a task list is the only statement of the work: an open item is not proven
+    unchecked = unchecked_task_items(issue.get("body")) if issue and done_when is None else []
+    is_proven = not (evidence["is_missing"] or missing or deferred or unchecked)
     # A UI issue without a picture, GIF or recording is a warning here, never part of is_proven
     visual_line = visual_warning(args.number, visual) if visual else None
-    code = "proven" if is_proven else "proof_missing" if missing or evidence["is_missing"] else "lines_deferred"
+    code = ("proven" if is_proven else "proof_missing" if missing or evidence["is_missing"]
+            else "lines_deferred" if deferred else "unchecked_items")
     return emit({
         # ok is false only where finish-issue would refuse, so a caller can gate on it
-        "ok": is_proven or code == "lines_deferred" or not _is_refused(settings["level"], evidence, missing, states),
+        "ok": is_proven or code in ("lines_deferred", "unchecked_items") or not _is_refused(settings["level"], evidence, missing, states),
         "code": code, "is_proven": is_proven, "level": settings["level"], "missing_proof": missing,
         "lines": states, "evidence_found": evidence["evidence_found"], "done_when": done_when, "visual": visual,
+        "unchecked_items": unchecked,
         "warnings": settings["warnings"] + ([visual_line] if visual_line else []),
-        "summary": _summary(args.number, code, states, missing),
+        "summary": _summary(args.number, code, states, missing + unchecked),
         "next": (None if is_proven else RESULT_COMMENT_HINT if missing
                  else EVIDENCE_HINT if evidence["is_missing"]
-                 else DEFERRED_HINT.format(owner=args.owner, repo=args.repo, number=args.number)),
+                 else DEFERRED_HINT.format(owner=args.owner, repo=args.repo, number=args.number) if deferred
+                 else UNCHECKED_HINT),
     })
 
 

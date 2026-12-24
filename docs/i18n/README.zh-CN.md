@@ -47,6 +47,8 @@ npx projectops
 
 **在本仓库实测。** 2026-11-07 至 2026-11-13 期间从 develop 向 main 打开的 29 个发布 PR，从打开到完成版本决定、CHANGELOG 与 README 更新、创建标签并合并，中位数为 **30 秒**（最快 25 秒，最慢 50 秒）。打开之后无人干预。自行验证：比较已合并发布 PR 的 `created_at` 和 `merged_at`（`GET /repos/Cassiiopeia/projectops/pulls?state=closed&base=main`）。
 
+**在同一所有者的另外两个仓库中也做了测量**（并非外部用户，截至 2026-12-24）。[gbrain-dock](https://github.com/Cassiiopeia/gbrain-dock/pulls?q=is%3Apr+base%3Amain)：自 2026-12-04 起已合并的发布 PR 70 个，中位数 **36 秒**（24 至 70 秒）。[ProKaTalk](https://github.com/Cassiiopeia/ProKaTalk/pulls?q=is%3Apr+base%3Amain)：自 2026-12-11 起 53 个，中位数 **37 秒**（23 至 83 秒）。两个仓库各有 1 个发布 PR 未合并即关闭。
+
 <details>
 <summary>实际运行：Issue、PR 摘要和发布（在示例仓库录制，角落计时器为真实时间）</summary>
 

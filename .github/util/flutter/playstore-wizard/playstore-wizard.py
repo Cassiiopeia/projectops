@@ -632,16 +632,21 @@ def validate_deploy_config(ctx):
         if not ok:
             print_error(f"--production-rollout value '{rollout}' must be a number greater than 0 and at most 1.0 (e.g. 1.0, 0.1).")
             sys.exit(1)
+    wait = ctx.get("WAIT_FOR_REVIEW", "")
+    if wait and wait not in ("true", "false"):
+        print_error(f"--wait-for-review value '{wait}' must be true or false.")
+        sys.exit(1)
 
 
 def create_store_deploy_config(ctx):
-    """Record the deploy mode and rollout fraction in the android section of .github/config/store-deploy.json (#767).
+    """Record the deploy mode, rollout fraction and review wait in the android section of .github/config/store-deploy.json.
 
     Does nothing without the flags. An existing file is not deleted; only the android section is merged —
     the ios section or keys the user wrote must not be lost. The template does not ship this file, so updates never overwrite it.
     """
     mode, rollout = ctx.get("DEPLOY_MODE", ""), ctx.get("PRODUCTION_ROLLOUT", "")
-    if not mode and not rollout:
+    wait = ctx.get("WAIT_FOR_REVIEW", "")
+    if not mode and not rollout and not wait:
         return
     print_step("Writing store-deploy.json...")
     cfg_dir = os.path.join(ctx["PROJECT_PATH"], ".github", "config")
@@ -662,6 +667,8 @@ def create_store_deploy_config(ctx):
         android["deploy_mode"] = mode
     if rollout:
         android["production_rollout"] = rollout
+    if wait:
+        android["wait_for_review"] = wait == "true"
     data["android"] = android
     make_dirs(cfg_dir)
     write_text(cfg_path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
@@ -1305,7 +1312,7 @@ def cmd_setup(params):
 
     # Normalize named flags → positional (both old and new call forms supported)
     global DRY_RUN, NO_BACKUP
-    params, cli_opts = normalize_params(params, ("project-path", "application-id", "key-alias", "store-password", "key-password", "validity-days", "cert-cn", "cert-o", "cert-l", "cert-c", "deploy-mode", "production-rollout"))
+    params, cli_opts = normalize_params(params, ("project-path", "application-id", "key-alias", "store-password", "key-password", "validity-days", "cert-cn", "cert-o", "cert-l", "cert-c", "deploy-mode", "production-rollout", "wait-for-review"))
     DRY_RUN = cli_opts["dry_run"]
     NO_BACKUP = not cli_opts["backup"]
     if DRY_RUN:
@@ -1314,10 +1321,11 @@ def cmd_setup(params):
 
     # Validate parameters
     ctx = validate_params(params)
-    # Optional flags (#767): record the deploy mode and rollout fraction in the code config (store-deploy.json).
+    # Optional flags: record the deploy mode, rollout fraction and review wait in the code config (store-deploy.json).
     # Old positional calls have only 10, so these are empty then, and nothing is written.
     ctx["DEPLOY_MODE"] = (params[10] if len(params) > 10 else "").strip()
     ctx["PRODUCTION_ROLLOUT"] = (params[11] if len(params) > 11 else "").strip()
+    ctx["WAIT_FOR_REVIEW"] = (params[12] if len(params) > 12 else "").strip()
     validate_deploy_config(ctx)   # before side effects (keystore creation, etc.) — typos stop here
 
     print(f"{BLUE}Project path:{NC} {ctx['PROJECT_PATH']}")

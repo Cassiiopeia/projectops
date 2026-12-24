@@ -36,7 +36,7 @@ from release_tools import branches_check, cmd_sync_base, detect_release_shape, w
 from release_context import collect_app_signals, load_config as _load_config  # noqa: E402
 from release_language import collect_release_language  # noqa: E402
 from release_pr import cmd_create_pr, cmd_notes_path, _resolve_body_file  # noqa: E402,F401
-from store_review_cli import apply_release_label, cmd_store_review_set, cmd_store_review_status  # noqa: E402
+from store_review_cli import apply_release_label, cmd_store_review_set, cmd_store_review_status, cmd_store_review_waiting  # noqa: E402
 
 
 def cmd_actions(args) -> int:
@@ -129,7 +129,9 @@ def cmd_update_pr(args) -> int:
 
 
 def cmd_store_review(args) -> int:
-    """store-review status [OWNER REPO] (read-only) | set POLICY (repo default in version.yml)"""
+    """store-review status [OWNER REPO] | waiting (read-only) | set POLICY (repo default in version.yml)"""
+    if args.action == "waiting":
+        return cmd_store_review_waiting(args)
     if args.action == "set":
         return cmd_store_review_set(args, args.values)
     return cmd_store_review_status(args, args.values, _read_release_branches, _detect_owner_repo)
@@ -400,8 +402,8 @@ def build_parser() -> JSONArgumentParser:
                       help="App Store version in review, for this release only (label on the PR): replace = cancel it and submit this release, hold = TestFlight only. Without it the repo default applies")
     p_cp.set_defaults(func=cmd_create_pr)
 
-    p_sr = sub.add_parser("store-review", help="App Store review policy: status (read-only) | set POLICY (repo default in version.yml)")
-    p_sr.add_argument("action", choices=["status", "set"])
+    p_sr = sub.add_parser("store-review", help="Store review: status (read-only) | set POLICY (App Store, version.yml) | waiting (repos holding Play uploads)")
+    p_sr.add_argument("action", choices=["status", "set", "waiting"])
     p_sr.add_argument("values", nargs="*", help="status: [OWNER REPO] (default: origin) / set: auto | replace | queue | hold")
     p_sr.add_argument("--project-root", help="repo root (default: git root of the cwd)")
     p_sr.add_argument("--bundle-id", help="iOS bundle ID for the optional local App Store Connect lookup (needs ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH in env)")

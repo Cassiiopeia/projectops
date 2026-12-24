@@ -510,7 +510,6 @@ function printFinishSummary({ opts, cwd, context, types, version, branch, source
     legacyLeftover: migrationsResult?.confirmPending ?? [],         // Notice for old and new generations running together
     notInstalled: result?.workflows?.notInstalled ?? [],            // Notice for workflows not installed
     branchSynced: result?.workflows?.branchSynced ?? [],            // Kept files applied (branch-only diff)
-    isServerDeployMissing: result?.workflows?.isServerDeployMissing === true,
     unappliedBranches, defaultBranch: branch,                       // Typed branch values not applied
     semverAutoNewlyOn: sources.semverAutoNewlyOn && context.semverAuto === true, // Notice that the update turned it on
     storeLocalesHint,                                               // Multi-language store notice

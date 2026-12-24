@@ -1,9 +1,11 @@
-"""store-review: App Store review policy of this repo — status (read-only), set (repo default), release PR mark.
+"""store-review: App Store review policy of this repo — status (read-only), set (repo default), release PR mark;
+waiting lists the registered repos that hold Play uploads for the production review.
 
 Rules and wording live in store_review.py (generated copy of .github/scripts/store_review.py, edit only the original).
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import subprocess
@@ -16,7 +18,7 @@ if str(_SCRIPTS_ROOT) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from common.config import get_github_pat  # noqa: E402
+from common.config import get_github_pat, load as load_config  # noqa: E402
 from common.emit import emit  # noqa: E402
 from common import gh_client as client  # noqa: E402
 from common.github_rest.transport import _API_BASE  # noqa: E402
@@ -169,6 +171,41 @@ def cmd_store_review_status(args, values: list[str], read_release_branches, dete
         "summary": f"{next_release}; {mark_text}; {queue_text}. {approval_text}. {rules.INTENT_STATEMENT}",
         "next": "store-review set <auto|replace|queue|hold> for the repo default; create-pr/update-pr --store-review replace|hold for one release",
     })
+
+
+# ───────────────────────────── Play wait setting across repos ─────
+
+STORE_DEPLOY_PATH = ".github/config/store-deploy.json"
+
+
+def _wait_for_review_state(owner: str, repo: str, pat: str) -> str:
+    """on | off | no store-deploy.json or no access | unreadable, from the file on the default branch"""
+    try:
+        answer = client._request("GET", f"{_API_BASE}/repos/{owner}/{repo}/contents/{STORE_DEPLOY_PATH}", None, pat)
+        data = json.loads(base64.b64decode(answer["content"]).decode("utf-8-sig"))
+        return "on" if (data.get("android") or {}).get("wait_for_review") is True else "off"
+    except GitHubAPIError as error:
+        return "no store-deploy.json or no access" if error.status_code == 404 else "unreadable"
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return "unreadable"
+
+
+def cmd_store_review_waiting(args) -> int:
+    """Read-only: which registered repos hold Play uploads until the production review ends (android.wait_for_review)"""
+    repos = ((load_config() or {}).get("github") or {}).get("repos") or []
+    states = {}
+    for entry in repos:
+        owner, repo = entry.get("owner"), entry.get("repo")
+        if not (owner and repo):
+            continue
+        pat = get_github_pat(owner, repo)
+        states[f"{owner}/{repo}"] = _wait_for_review_state(owner, repo, pat) if pat else "unreadable"
+    waiting = [name for name, state in states.items() if state == "on"]
+    unreadable = [name for name, state in states.items() if state == "unreadable"]
+    summary = (f"wait_for_review is on in {len(waiting)} of {len(states)} registered repos: {', '.join(waiting) or 'none'}"
+               + (f"; not readable: {', '.join(unreadable)}" if unreadable else ""))
+    return emit({"ok": True, "code": "ok", "waiting": waiting, "repos": states, "summary": summary,
+                 "next": "in one repo: python3 .github/scripts/store_deploy_config.py set android wait_for_review true --apply"})
 
 
 # ───────────────────────────── release PR mark ─────────────────────────────

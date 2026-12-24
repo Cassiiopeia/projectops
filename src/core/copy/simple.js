@@ -66,6 +66,8 @@ export function copyScripts(tempDir, targetRoot = ".") {
     "store_deploy_config.py",
     // show, check and set for that config (called through store_deploy_config.py): what an automatic release does, what would override it.
     "store_deploy_switchboard.py",
+    // Holds Play uploads while the first production review runs (android.wait_for_review). Does nothing when off.
+    "play_review_gate.py",
     // Prepares store release notes per language. Does nothing without store_locales in version.yml.
     "store_notes.py",
     // Starts the built AAB on an emulator before the Play upload (Flutter and Expo Play workflows).

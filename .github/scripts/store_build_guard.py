@@ -17,7 +17,7 @@ for in the built app, for addresses written in code.
 required_pages: [{"file": "lib/links.dart", "constant": "apiBaseUrl", "path": "/health"}] - the constant's address, with
 the optional path, must answer 200 (redirects followed); a constant missing from the file fails. has_server false: checking no address is expected.
 usage_descriptions: {"plugin": ["NS...UsageDescription"]} adds a plugin or replaces its keys; [] turns a plugin off.
-Values are never printed: key names and host names only.
+Values are never printed: key names and host names only, and neither on the success lines of a public repository.
 """
 from __future__ import annotations
 
@@ -71,6 +71,19 @@ def warn(message: str):
 
 def say(message: str):
     print(message, file=sys.stderr)
+
+
+# Public run logs
+
+def is_public_log() -> bool:
+    """A GitHub Actions run of a repository not known to be private: its log is readable by anyone"""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return False
+    try:
+        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+        return event["repository"]["private"] is not True
+    except (KeyError, TypeError, OSError, ValueError):
+        return True
 
 
 # Files
@@ -192,6 +205,7 @@ def check_urls(env_file: Path, config: dict, sources: list, pages: list) -> None
     blocked = [domain.lower() for domain in config.get("blocked_domains") or []]
     skipped = {host.lower() for host in config.get("skip_hosts") or []}
     problems, origins = [], {}
+    is_hidden = is_public_log()
     settings = [(key, value, address_of(value)) for key, value in values.items()]
     settings += [(name, parts.geturl(), parts) for name, parts in sources]
     for key, value, parts in settings:
@@ -211,7 +225,7 @@ def check_urls(env_file: Path, config: dict, sources: list, pages: list) -> None
         status, reason = probe(origin)
         host = urlsplit(origin).hostname
         if status:
-            say(f"  opens: {', '.join(keys)} ({host}, HTTP {status})")
+            say(f"  opens: HTTP {status}" if is_hidden else f"  opens: {', '.join(keys)} ({host}, HTTP {status})")
         else:
             problems.append(f"{', '.join(keys)}: {host} does not open ({reason})")
     for url in config.get("health_urls") or []:
@@ -219,7 +233,7 @@ def check_urls(env_file: Path, config: dict, sources: list, pages: list) -> None
         if status != 200:
             problems.append(f"health address on {urlsplit(url).hostname} answered {status or reason}, not 200")
         else:
-            say(f"  healthy: {urlsplit(url).hostname}")
+            say("  healthy: HTTP 200" if is_hidden else f"  healthy: {urlsplit(url).hostname}")
     for label, url in pages:
         host = urlsplit(url).hostname
         status, reason = probe(url, should_follow_redirects=True)
@@ -227,7 +241,7 @@ def check_urls(env_file: Path, config: dict, sources: list, pages: list) -> None
         if status != 200:
             problems.append(f"{label}: the page on {host} answered {status or reason}, not 200")
         else:
-            say(f"  answers 200: {label} ({host})")
+            say("  page answers 200" if is_hidden else f"  answers 200: {label} ({host})")
     if problems:
         for problem in problems:
             print(f"::error::{problem}", file=sys.stderr)

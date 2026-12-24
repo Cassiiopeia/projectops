@@ -176,11 +176,6 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   const branchNames = collectBranchNames(branches, readPreviousVersionYml(targetRoot));
   const branchSynced = []; // Files applied because only branch names differed (original kept as .bak)
   Object.defineProperty(counters, "branchSynced", { value: branchSynced, enumerable: false });
-  // Docker + SSH was picked but the template ships no server deploy for any of these types
-  Object.defineProperty(counters, "isServerDeployMissing", {
-    value: deployTarget === "docker-ssh" && !types.some((type) => exists(join(projectTypesDir, type, "server-deploy"))),
-    enumerable: false,
-  });
   Object.defineProperty(counters, "isBranchOnly", {
     value: (srcDir, filename, type) => isBranchOnlyConflict({
       srcDir, filename, workflowsDir, envOpts: type === "common" ? null : envOptsFor(type), branches, branchNames }),

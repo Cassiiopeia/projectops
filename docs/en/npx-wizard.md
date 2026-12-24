@@ -103,7 +103,8 @@ Depending on the type, **an axis may not apply at all.** Only the union over the
 
 | Type | deploy | publish |
 |------|--------|---------|
-| `spring` · `react` · `node` · `python` | `docker-ssh` · `vercel` | `nexus` · `npm` · `github-packages` |
+| `spring` · `react` · `python` | `docker-ssh` · `vercel` | `nexus` · `npm` · `github-packages` |
+| `node` | `vercel` | `nexus` · `npm` · `github-packages` |
 | `flutter` · `react-native` · `react-native-expo` | None | None |
 | `basic` | None | None |
 

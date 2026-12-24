@@ -48,7 +48,7 @@ RESOLVE_INPUT_ENVS = {"deploy_mode": ("deploy_mode", "INPUT_DEPLOY_MODE"),
                       "promote_open_testing": ("promote_to_open_testing", "INPUT_PROMOTE_TO_OPEN_TESTING"),
                       "release_after_approval": ("store_release_mode", "INPUT_STORE_RELEASE_MODE")}
 # Keys `set` may change in a platform section, by value shape
-BOOLEAN_KEYS = ("auto_submit_on_push", "promote_closed_testing", "promote_open_testing")
+BOOLEAN_KEYS = ("auto_submit_on_push", "promote_closed_testing", "promote_open_testing", config.WAIT_FOR_REVIEW_KEY)
 NUMBER_KEYS = ("review_cooldown_hours",)
 TEXT_KEYS = ("deploy_mode", "production_rollout", "release_after_approval")
 # Android in plain words: `set android track <word>` sets the testing tracks a release reaches and keeps production off
@@ -132,8 +132,12 @@ def _describe_platform(data: dict, platform: str, variables: dict, source: str =
         report["review_cooldown_hours"] = _layered(section, "review_cooldown_hours", config.DEFAULT_REVIEW_COOLDOWN_HOURS, source)
         report["release_after_approval"] = _layered(section, "release_after_approval", DEFAULT_RELEASE_AFTER_APPROVAL, source,
                                                     variables, STORE_RELEASE_MODE_VARIABLE)
+        report[config.WAIT_FOR_REVIEW_KEY] = _layered(section, config.WAIT_FOR_REVIEW_KEY, False, source)
         effect = _android_effect(automatic_mode, report)
         notes += _android_notes(mode, automatic_mode, report)
+        if report[config.WAIT_FOR_REVIEW_KEY]["value"] is True:
+            notes.append("wait_for_review is on: while the app has no published production release, or one is in review, "
+                         "automatic and manual runs upload nothing (force_upload_during_review overrides one run)")
     else:
         variable = variables.get(STORE_RELEASE_MODE_VARIABLE)
         report["release_after_approval"] = {"value": variable or DEFAULT_RELEASE_AFTER_APPROVAL,
@@ -405,6 +409,10 @@ def check(data: dict | None, workflows: dict, variables: dict) -> dict:
             if value not in (None, "", config.NO_MANUAL_CHOICE):
                 problems.append(_override_problem(data, platform, name, input_name, value))
         problems += _missing_input_envs(data, platform, name, text, defaults)
+        is_waiting = platform == "android" and ((data or {}).get("android") or {}).get(config.WAIT_FOR_REVIEW_KEY) is True
+        if is_waiting and "play_review_gate.py" not in text:
+            problems.append(f"{name}: store-deploy.json sets android.{config.WAIT_FOR_REVIEW_KEY}, but this workflow never "
+                            "runs play_review_gate.py, so it still uploads. Update the workflow from the template")
     for platform in config.PLATFORMS:
         warnings += [f"{platform}: {note}" for note in _describe_platform(data or {}, platform, variables)["notes"]]
     return {"ok": not problems, "problems": problems, "warnings": warnings}

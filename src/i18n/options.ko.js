@@ -34,7 +34,6 @@ export default {
   "options.deploy.intro": "(1) 실행물(서버/앱)을 어디에 올리나요?",
   "options.deploy.hint": "   서버·호스팅에 올릴 계획이 있으면 고르고, 없으면 '서버에 올리지 않음'으로 두세요.",
   "options.deploy.dockerSsh": "Docker + SSH 서버 배포",
-  "options.deploy.noWorkflow": " ({types} 워크플로는 아직 없음)",
   "options.deploy.prompt": "실행물 배포 방식을 선택하세요",
   "options.deploy.none": "서버에 올리지 않음 (빌드 검증만, 라이브러리는 다음에서 선택)",
   "options.deploy.chosen": "실행물 배포: {value}",

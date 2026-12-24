@@ -92,7 +92,8 @@ npx projectops --deploy docker-ssh --publish nexus,npm
 
 | 타입 | deploy | publish |
 |------|--------|---------|
-| `spring` · `react` · `node` · `python` | `docker-ssh` · `vercel` | `nexus` · `npm` · `github-packages` |
+| `spring` · `react` · `python` | `docker-ssh` · `vercel` | `nexus` · `npm` · `github-packages` |
+| `node` | `vercel` | `nexus` · `npm` · `github-packages` |
 | `flutter` · `react-native` · `react-native-expo` | 없음 | 없음 |
 | `basic` | 없음 | 없음 |
 
