@@ -10,7 +10,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import detached, store
+from . import detached, job_object, store
 from .runtimes import PROCESS_ID_ENVS as ID_VARIABLES
 from .wait_commands import jobs_folder
 
@@ -30,17 +30,28 @@ def running_jobs(run: Path, task_ids: set, agent_ids: set, is_whole_run: bool) -
 
 
 def stop_job(path: Path, record: dict) -> str:
-    """Marked stopped first (nobody is woken for it) > its process tree, only if the pid is still the same process
-    > "" when nothing of it is left, else what could not be ended
+    """Marked stopped first (nobody is woken for it) > its Windows job, else its process tree, only if the pid is
+    still the same process > "" when nothing of it is left, else what could not be ended or is not known
     """
     record["status"] = "stopped"
     store.write_json(path, record, 0o600)
     pid, started = record.get("pid"), record.get("pid_started_at")
     if not pid:
         return ""  # not started yet: run_job sees the mark and does not leave it running
+    left = job_object.end(record["job_object"]) if record.get("job_object") else None
+    if left is not None:
+        return describe_left(record, left)
     if not started or detached.process_start(pid) != started:
         return f"job {record['id']}: its shell was already gone, so what it had started could not be checked"
-    return describe_left(record, detached.end_tree(pid, started, None if os.name == "nt" else record.get("pgid")))
+    left = detached.end_tree(pid, started, None if os.name == "nt" else record.get("pgid"))
+    return describe_left(record, left) or describe_ungrouped(record)
+
+
+def describe_ungrouped(record: dict) -> str:
+    """On Windows a tree walk cannot find a program whose parent had ended; "" elsewhere, where the group does"""
+    if os.name != "nt":
+        return ""
+    return f"job {record['id']}: its Windows job could not be used, so a program whose parent had already ended may still run"
 
 
 def describe_left(record: dict, left: list | None) -> str:
