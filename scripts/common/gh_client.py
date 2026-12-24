@@ -40,7 +40,7 @@ from common.github_rest.pulls import (  # noqa: F401
     _PR_HEAD_RETRIES, _PR_HEAD_WAIT, _sleep, _BOT_HEAD_PREFIXES,
 )
 from common.github_rest.actions import (  # noqa: F401
-    _run_summary, get_run, get_job_log, list_failed_runs, resolve_pr_runs, resolve_branch_runs,
+    _run_summary, get_run, get_job, get_job_annotations, get_job_log, list_failed_runs, resolve_pr_runs, resolve_branch_runs,
     list_runs, dispatch_workflow, rerun_run, wait_for_run, wait_for_runs, cancel_run,
 )
 from common.github_rest.evidence import (  # noqa: F401
