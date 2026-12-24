@@ -22,6 +22,9 @@ MANIFEST_SEARCH_DEPTH = 6
 RUN_WATCH_PATTERN = re.compile(r"^\s*(\d+)\s+.*?\s(\S+orchestra_cli\.py) wait --run-watch --run (\S+)")
 # Seconds a replaced run watcher may take to end
 END_WAIT_SECONDS = 10
+# A new release is tried with these before the watcher moves to it: the CLI imports every command module on the way
+PROBE_ARGUMENTS = ("watch", "--help")
+PROBE_TIMEOUT_SECONDS = 20
 
 
 def plugin_version(code) -> Optional[tuple]:
@@ -58,10 +61,11 @@ def newest_cli(own: Path = detached.CLI_SCRIPT) -> Optional[Path]:
 
 def switch(arguments: list) -> Optional[int]:
     """Runs `arguments` with the newest release instead of this process. POSIX: the same process (never returns);
-    Windows: the pid of the new one, and the caller ends. None when there is nothing newer
+    Windows: the pid of the new one, and the caller ends. None when there is nothing newer, or it does not start:
+    a half-copied or broken release is tried again at the next look
     """
     cli = newest_cli()
-    if cli is None:
+    if cli is None or not _starts(cli):
         return None
     command = [sys.executable, str(cli), *arguments]
     if os.name != "nt":
@@ -69,6 +73,15 @@ def switch(arguments: list) -> Optional[int]:
         os.execv(sys.executable, command)
     return subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP).pid
+
+
+def _starts(cli: Path) -> bool:
+    """The release loads: a watcher that moved to one that cannot would be gone with nobody told"""
+    try:
+        return subprocess.run([sys.executable, str(cli), *PROBE_ARGUMENTS], stdin=subprocess.DEVNULL,
+                              capture_output=True, timeout=PROBE_TIMEOUT_SECONDS).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def run_watchers() -> list:
