@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T02:45:43Z",
-    "currentVersion": "4.187.0",
+    "lastUpdated": "2026-12-24T03:02:10Z",
+    "currentVersion": "4.188.0",
     "projectType": "basic",
-    "totalReleases": 568,
+    "totalReleases": 569,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.188.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2002,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * `ios_screenshots.py` tells an app's Fastfile whether App Store screenshots changed, so unchanged pictures need no upload.\n* **Bug fixes**\n  * An open rejected App Store submission is canceled before the next one; when it cannot be, the build stays on TestFlight with what to do instead of failing the upload.",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "`ios_screenshots.py` tells an app's Fastfile whether App Store screenshots changed, so unchanged pictures need no upload."
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "An open rejected App Store submission is canceled before the next one; when it cannot be, the build stays on TestFlight with what to do instead of failing the upload."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.187.0",
       "project_type": "basic",

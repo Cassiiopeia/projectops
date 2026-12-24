@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.187.0  
-**Last updated:** 2026-12-24T02:45:43Z  
+**Current version:** 4.188.0  
+**Last updated:** 2026-12-24T03:02:10Z  
+
+---
+
+## [4.188.0] - 2026-12-24
+
+**PR:** #2002  
+
+**New features**
+- `ios_screenshots.py` tells an app's Fastfile whether App Store screenshots changed, so unchanged pictures need no upload.
+
+**Bug fixes**
+- An open rejected App Store submission is canceled before the next one; when it cannot be, the build stays on TestFlight with what to do instead of failing the upload.
 
 ---
 
