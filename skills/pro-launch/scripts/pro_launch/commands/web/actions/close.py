@@ -26,12 +26,17 @@ def _wait_for_exit(pid: int) -> None:
 
 
 def _in_use_failure(state: dict) -> dict | None:
-    """Refuse to close a browser another session has driven since this session's last command"""
+    """Refuse to close a browser another session started, or has driven since this session's last command"""
     others = tabs.sessions_active_since_mine(state)
-    if not others:
+    if others:
+        error = f"{len(others)} other session(s) drove this browser after your last command; closing it ends their work"
+    elif state.get("opened_by_session") not in (None, session_identity()):
+        # Activity records age out; an idle browser still holds the tabs of whoever started it
+        error = "Another session started this browser; closing it ends their work"
+    else:
         return None
     return {"ok": False, "code": "browser_in_use_by_other_session", "action": "close", "other_sessions": others,
-            "error": f"{len(others)} other session(s) drove this browser after your last command; closing it ends their work",
+            "error": error,
             "next": "web tab close --name <your tab>  # leave the browser open, or web close --force after asking the user"}
 
 

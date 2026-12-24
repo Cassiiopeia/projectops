@@ -156,6 +156,8 @@ def _adopt_running_browser(prev: dict, profile: Path, root: Path) -> dict | None
     adopted = {key: value for key, value in prev.items() if key != HUNG_MARK_KEY}
     adopted.update(running, profile=str(profile), profile_name=browser_profiles.chosen_profile(root))
     adopted.setdefault("opened_at", time.strftime("%Y-%m-%d %H:%M:%S"))
+    # Unknown starter: close must not treat it as this session's own
+    adopted.setdefault("opened_by_session", "unknown")
     return adopted
 
 
