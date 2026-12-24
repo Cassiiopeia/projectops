@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 4.196.0  
-**Last updated:** 2026-12-24T10:23:26Z  
+**Current version:** 4.196.1  
+**Last updated:** 2026-12-24T10:25:37Z  
+
+---
+
+## [4.196.1] - 2026-12-24
+
+**PR:** #2066  
+
+**Bug fixes**
+- A lead that stops at the owner's usage cap is detected, woken only when usage-guard allows it, and idle workers can take the next task; the watcher also runs on Windows
+- `evidence-gaps` counts logs after an Evidence line or under sub-headings, and Before/After tables, as result evidence
+- Read-only sessions can follow links, the headless clipboard is read, and iframe selectors and two-step logins work
 
 ---
 

@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T10:23:26Z",
-    "currentVersion": "4.196.0",
+    "lastUpdated": "2026-12-24T10:25:37Z",
+    "currentVersion": "4.196.1",
     "projectType": "basic",
-    "totalReleases": 583,
+    "totalReleases": 584,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.196.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 2066,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A lead that stops at the owner's usage cap is detected, woken only when usage-guard allows it, and idle workers can take the next task; the watcher also runs on Windows\n  * `evidence-gaps` counts logs after an Evidence line or under sub-headings, and Before/After tables, as result evidence\n  * Read-only sessions can follow links, the headless clipboard is read, and iframe selectors and two-step logins work",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A lead that stops at the owner's usage cap is detected, woken only when usage-guard allows it, and idle workers can take the next task; the watcher also runs on Windows",
+            "`evidence-gaps` counts logs after an Evidence line or under sub-headings, and Before/After tables, as result evidence",
+            "Read-only sessions can follow links, the headless clipboard is read, and iframe selectors and two-step logins work"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.196.0",
       "project_type": "basic",
