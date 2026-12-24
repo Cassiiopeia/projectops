@@ -10,6 +10,7 @@ from pathlib import Path
 from common.proc import run, sdk_tool
 from common.state import launch_file
 
+from pro_launch.runtime import adb_server
 from pro_launch.runtime.context import state_home
 from pro_launch.runtime.host_resources import critical_pressure_failure
 from pro_launch.runtime.iphone import devicectl
@@ -18,12 +19,10 @@ from pro_launch.runtime.output import out, set_area
 
 def list_devices() -> dict:
     android: list[str] = []
+    server_failure = None
     adb = sdk_tool("adb")
     if adb:
-        for line in run([adb, "devices"]).splitlines()[1:]:
-            parts = line.split()
-            if len(parts) >= 2 and parts[1] == "device":
-                android.append(parts[0])
+        android, server_failure = adb_server.read_devices(adb)
     ios: list[str] = []
     if shutil.which("xcrun"):
         for line in run(["xcrun", "simctl", "list", "devices", "booted"]).splitlines():
@@ -35,8 +34,21 @@ def list_devices() -> dict:
     if emu:
         avds = [l.strip() for l in run([emu, "-list-avds"]).splitlines()
                 if l.strip() and not l.startswith("INFO")]
-    return {"android": android, "ios_booted": ios, "android_avds": avds,
-            "adb_path": adb, "emulator_path": emu}
+    found = {"android": android, "ios_booted": ios, "android_avds": avds,
+             "adb_path": adb, "emulator_path": emu}
+    if server_failure:
+        found["adb_server"] = server_failure
+    return found
+
+
+def adb_failure_fields(dev: dict) -> dict:
+    """Response fields for a device listing when adb could not be asked; the answer still succeeds if iOS devices are up"""
+    failure = dev.get("adb_server")
+    if not failure:
+        return {}
+    if dev.get("ios_booted"):
+        return {"adb_server": failure}
+    return {**failure, "ok": False, "summary": failure["error"]}
 
 
 def ios_udids(dev: dict) -> list[str]:
@@ -206,6 +218,11 @@ def shutdown_device_fields(target: str | None, dev: dict) -> dict | None:
 
 def no_device_response(dev: dict, want: str | None) -> int:
     shutdown = shutdown_device_fields(want or os.environ.get("DEV"), dev)
+    if shutdown is not None and shutdown["platform"] == "ios":
+        return out(shutdown)
+    # Booting cannot help while adb does not answer
+    if dev.get("adb_server") and not dev["ios_booted"]:
+        return out({**adb_failure_fields(dev), "android_avds": dev["android_avds"]})
     if shutdown is not None:
         return out(shutdown)
     is_boot_suggested = not (dev["android"] or dev["ios_booted"])
