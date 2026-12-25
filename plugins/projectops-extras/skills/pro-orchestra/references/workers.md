@@ -67,6 +67,7 @@ computer. It kills the pids it started itself.
 Things that exist once on the computer (phone, signed-in browser or messenger, one repository's release, a heavy build):
 `lock take <name>` before using it, `lock release <name>` after. For a build or test use `lock run heavy-build -- <command>`: it waits,
 renews the lease while the command runs, releases even on failure and returns the command's exit code (3: not granted). One command at a time: a second
+A command under `lock run` that uses no processor time for 10 minutes while others queue is told to the lead once (not on Windows).
 A long job that can be split runs one `lock run` per batch: a waiting agent gets the lock between batches. `lock run` of the same lock waits, also from the same agent. After
 `take`/`wait` yourself, parse the JSON `ok`; never search the text. When others wait, only the holder is written to, and the lock stays:
 a build lock (name has `build`) after 10 minutes with no build; any other (device, simulator, browser) only once its lease has

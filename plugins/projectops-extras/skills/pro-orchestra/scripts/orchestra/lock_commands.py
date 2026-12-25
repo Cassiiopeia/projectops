@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from . import app_state, priority, caller_identity, computer_locks, device_lock_bridge, job_object, ledger, leases, lock_holders, model_seats, proc, roster, runtimes, seat, stops, store, strings, watcher
+from . import app_state, priority, caller_identity, computer_locks, device_lock_bridge, idle_command, job_object, ledger, leases, lock_holders, model_seats, proc, roster, runtimes, seat, stops, store, strings, watcher
 from .projectops_paths import work_dir
 from .leases import bad_lease_refusal, has_passed, is_valid_lease_minutes
 from .refusal import Refusal
@@ -171,11 +171,13 @@ def _run_renewing(context: RunContext, args, name: str) -> int:
         except OSError as error:
             print(f"[lock run {args.name}] cannot start: {error}", file=sys.stderr, flush=True)
             return 127
+        idle_watch = idle_command.IdleWatch()
         while True:
             try:
                 status = child.wait(timeout=interval)
                 return status if status >= 0 else 128 - status
             except subprocess.TimeoutExpired:
+                _tell_idle_command(context, name, idle_watch.idle_seconds(idle_command.tree_cpu_seconds(child.pid)))
                 renewed = _take(context, args, False)
                 if renewed["ok"]:
                     # Lost and taken back: the new grant carries no runner yet
@@ -191,6 +193,20 @@ def _run_renewing(context: RunContext, args, name: str) -> int:
         job_object.close(group)
         for value in names:
             signal.signal(getattr(signal, value), previous[value])
+
+
+def _tell_idle_command(context: RunContext, name: str, idle_seconds: float) -> None:
+    """A command that stopped using the processor while others queue for its lock: the lead is told once"""
+    if idle_seconds < idle_command.IDLE_COMMAND_SECONDS:
+        return
+    waiters = computer_locks.queues().get(name)
+    record = computer_locks.record_of(name)
+    if not waiters or record is None:
+        return
+    watcher._say_once(context.run, f"lock_idle_command:{name}:{record['grant']}",
+                      f"lock {name}: the command of {record['agent_id']} has used no processor time for {int(idle_seconds // 60)} min "
+                      f"and {len(waiters)} wait for it. It may be stuck (work handed to a background daemon looks the same): "
+                      "look at it, or stop that worker. The lock is not taken away.")
 
 
 def _stop_command(child, group: dict | None) -> None:
