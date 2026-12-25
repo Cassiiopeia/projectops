@@ -10,7 +10,8 @@ from common.code_consult_record import is_recorded
 from common.version_options import read_block, read_template_option
 from pro_github.issue_evidence import LOOKUP_ERRORS, VERSION_FILE_PATH
 
-DOCUMENT_PATH = re.compile(r"\.(md|mdx|rst|txt|png|jpe?g|gif|webp|svg)$|(^|/)docs/", re.IGNORECASE)
+# .txt and .pdf count only under docs/: requirements.txt and CMakeLists.txt are build inputs, and docs/ may hold code
+DOCUMENT_PATH = re.compile(r"\.(md|mdx|rst|png|jpe?g|gif|webp|svg)$|(^|/)docs/.*\.(txt|pdf)$", re.IGNORECASE)
 
 
 def check(api, owner: str, repo: str, number: int, pat: str) -> dict:
