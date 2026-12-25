@@ -169,7 +169,9 @@ const withoutStamps = (text) => String(text).replace(STAMP_LINE, '$1""');
 // Anything else changed > the fresh content with new stamps.
 export function keepStampsIfUnchanged(existingContent, freshContent, { filesChanged = false } = {}) {
   if (filesChanged || !existingContent) return freshContent;
-  return withoutStamps(existingContent) === withoutStamps(freshContent) ? existingContent : freshContent;
+  // A checkout with CRLF line endings is the same file
+  const comparable = (content) => withoutStamps(content.replace(/\r\n/g, "\n"));
+  return comparable(existingContent) === comparable(freshContent) ? existingContent : freshContent;
 }
 
 // State-machine parse of metadata.template.options.
