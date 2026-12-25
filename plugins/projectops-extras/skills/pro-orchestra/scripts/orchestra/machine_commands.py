@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Optional, Union
 
-from . import clipboard, ledger, machines, project, runtimes, seat, store, strings
+from . import clipboard, config, ledger, machine_seats, machines, project, runtimes, seat, store, strings
 from .refusal import Refusal
 from .run_context import REFUSAL_NEXT_STEPS, RunContext, in_run, refusal_answer, run_option_parser, text_params
 from .runtimes.base import IDENTIFIER_PATTERN, Runtime
@@ -279,6 +279,15 @@ def _step_answer(texts: strings.Strings, name: str, step: str, params: Optional[
     return answer
 
 
+def cmd_seat_take(args) -> dict:
+    """Run on the computer that serves the model, for a worker another computer is about to send"""
+    return machine_seats.take(config.Effective(config.user_settings(), {}), args.model, args.holder)
+
+
+def cmd_seat_give(args) -> dict:
+    return machine_seats.give(args.holder)
+
+
 # Parser
 
 def register(commands_parser, common: argparse.ArgumentParser) -> None:
@@ -314,6 +323,16 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     stop = commands.add_parser("stop", parents=[common, run_option_parser()], help="ask the worker of a task on another machine to stop")
     stop.add_argument("task_id")
     stop.set_defaults(handler=cmd_stop, lead_only=seat.always)
+
+    seats = commands.add_parser("seat", help="a seat of a capped model on this computer, asked for by a lead elsewhere")
+    seat_commands = seats.add_subparsers(dest="seat_command", required=True, parser_class=type(machine))
+    for name, handler, text in (("take", cmd_seat_take, "take a seat, or say the model has none free"),
+                                ("give", cmd_seat_give, "give the seat back")):
+        command = seat_commands.add_parser(name, parents=[common], help=text)
+        command.add_argument("--holder", required=True, help="<run>:<task> of the lead that sends")
+        if name == "take":
+            command.add_argument("--model", required=True, help="<agent>/<model id>")
+        command.set_defaults(handler=handler)
 
     remove = commands.add_parser("remove", parents=[common], help="forget a machine (returns the call that also disconnects it)")
     remove.add_argument("name")

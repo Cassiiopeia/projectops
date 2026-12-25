@@ -175,6 +175,8 @@ REFUSAL_NEXT_STEPS = {
     "unknown_machine": "orchestra_cli.py machine list shows the names; orchestra_cli.py machine add <name> connects a new one",
     "machine_in_use": "wait for those tasks, or pass --force (their workers keep running there)",
     "machine_not_ready": "orchestra_cli.py machine add <name> finishes its setup",
+    "machine_seat_unknown": "that computer did not say whether the model has room: wake it, update projectops there, then "
+                            "dispatch again without --seat-file",
     "machine_offline": "ask the user to wake that computer and start the app there, or run the task on another machine",
     "no_machine_worker": "only a claimed task on another machine is stopped this way; orchestra_cli.py status",
     "needs_machine": "add --machine <name> or --on <names>, or leave those flags out",

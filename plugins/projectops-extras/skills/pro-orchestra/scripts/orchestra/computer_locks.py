@@ -519,7 +519,9 @@ def read_locks() -> dict:
     _with_full_ids(data)
     live = {}
     for name, record in data["locks"].items():
-        if _is_run_open(record["project"], record["run_id"]) and (not record.get("task_id") or model_seats.refresh(record)):
+        is_live_external = record.get("is_external") and not has_passed(record["lease_until"])
+        if is_live_external or (_is_run_open(record["project"], record["run_id"])
+                                and (not record.get("task_id") or model_seats.refresh(record))):
             record["waiting"] = [entry for entry in record["waiting"] if _is_run_open(entry["project"], entry["run_id"])]
             live[name] = record
     data["locks"] = live

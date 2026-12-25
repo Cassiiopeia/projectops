@@ -134,9 +134,13 @@ List such models as unlimited profiles:
   claimed within 5 minutes is given up and `claim` takes a new one or is refused. Full: the automatic choice goes on to the
   next profile (`skipped` says why), `--profile` answers `model_seats_full`; `lock wait model:<id>` queues for one, and the
   next `dispatch` of that run uses it. Seats are keyed by the model id, so two aliases of one model share them.
-- A task sent with `--machine` to a model a capped profile declares counts on this computer (per machine). A lead on a third
-  computer does not see those seats, and sessions started outside orchestra are not counted: also set the server's own limit
-  (llama-server `--parallel`, vLLM `--max-num-seqs`).
+- A task sent with `--machine` is counted on the computer that serves the model, by its own config and `lock list`. `dispatch`
+  asks there first when the worker's agent is not a subscription tool or a capped profile here declares the model: it answers
+  `machine_seat_lookup` with a helper call (never the capped model), then takes `--seat-file <its reply>`. No clear reply
+  (offline, older projectops) is `machine_seat_unknown` and nothing starts. `report`, `fail` and `close-task` name a `seat_call`
+  that gives the seat back; a forgotten one frees itself after 12 hours (`machine seat give --holder <run>:<task>` sooner).
+  Sessions started outside orchestra are not counted: also set the server's own limit (llama-server `--parallel`, vLLM
+  `--max-num-seqs`).
 - `setup` lists omp (`~/.omp*/agent/`) and pi (`~/.pi/agent/`) folders and the custom models of their `models.yml` or
   `models.json` (provider names and model ids only), and asks which of them cost no quota.
 
