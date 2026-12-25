@@ -342,42 +342,52 @@ def _handle_settled_reports(context: RunContext, task_id: str, answer: dict) -> 
 
 def cmd_verify(args) -> dict:
     def execute(context: RunContext) -> dict:
-        # Asked outside the ledger lock: the check reads GitHub
         task = ledger.get_task(context.run, args.task_id)
-        issue_warnings: list[str] = []
-        if not isinstance(task, Refusal) and task.get("issue") and task["status"] == ledger.STATUS_REPORTED:
-            refusal, issue_warnings = issue_proof.check_issues(args.task_id, [task["issue"], *(task.get("more_issues") or [])])
-            if refusal:
-                return refusal_answer(context, refusal)
-        proof, warnings = None, []
-        if not isinstance(task, Refusal) and task["status"] == ledger.STATUS_REPORTED:
-            checked = verify_proof.check(context, task, args.seen, args.allow_identical)
-            if isinstance(checked, Refusal):
-                return refusal_answer(context, checked)
-            proof, warnings = checked
-        warnings = issue_warnings + list(warnings)
-        outcome = ledger.verify(context.run, args.task_id, proof)
-        _end_idle_agent_lease(context, outcome)
-        answer = _task_answer(context, outcome, "ledger.verified", "orchestra_cli.py status")
-        if not isinstance(outcome, Refusal):
-            _handle_settled_reports(context, args.task_id, answer)
-            started = flows.start_ready(context.run, group_commands.repo_folder(context),
-                                        caller_identity.known_agent_id(context.run))
-            if started:
-                answer["started"] = started
-                answer["next"] = "nothing to wait for: you are woken when a step fails or needs a worker"
-        if not isinstance(outcome, Refusal):
-            builds = build_outputs.removable(context.run, args.task_id)
-            if builds:
-                answer["build_outputs"] = builds
-                warnings.append(f"{len(builds)} build folder(s) of this task can go: clean-builds --run {context.run_id} --apply")
-        if not isinstance(outcome, Refusal) and not isinstance(task, Refusal):
-            _check_after_verify(context, task, args.second_reader, answer, warnings)
-        if warnings and not isinstance(outcome, Refusal):
-            answer["warnings"] = warnings
-        return answer
+        return accept_task(context, args.task_id, task, args.seen, args.allow_identical, args.second_reader)
 
     return in_run(args, execute)
+
+
+def accept_task(context: RunContext, task_id: str, task, seen, allow_identical=None, second_reader=None,
+                is_evidence_optional: bool = False) -> dict:
+    """verify and next: issue proof > file proof > reported to verified > what follows an accepted task
+    task: the ledger record (or the refusal of looking it up); is_evidence_optional: an empty seen is recorded, not refused
+    """
+    # Asked outside the ledger lock: the check reads GitHub
+    issue_warnings: list[str] = []
+    if not isinstance(task, Refusal) and task.get("issue") and task["status"] == ledger.STATUS_REPORTED:
+        refusal, issue_warnings = issue_proof.check_issues(task_id, [task["issue"], *(task.get("more_issues") or [])])
+        if refusal:
+            return refusal_answer(context, refusal)
+    proof, warnings = None, []
+    if not isinstance(task, Refusal) and task["status"] == ledger.STATUS_REPORTED:
+        checked = verify_proof.check(context, task, seen, allow_identical)
+        if isinstance(checked, Refusal):
+            if not (is_evidence_optional and checked.code == "seen_required"):
+                return refusal_answer(context, checked)
+            checked = None, []
+        proof, warnings = checked
+    warnings = issue_warnings + list(warnings)
+    outcome = ledger.verify(context.run, task_id, proof)
+    _end_idle_agent_lease(context, outcome)
+    answer = _task_answer(context, outcome, "ledger.verified", "orchestra_cli.py status")
+    if not isinstance(outcome, Refusal):
+        _handle_settled_reports(context, task_id, answer)
+        started = flows.start_ready(context.run, group_commands.repo_folder(context),
+                                    caller_identity.known_agent_id(context.run))
+        if started:
+            answer["started"] = started
+            answer["next"] = "nothing to wait for: you are woken when a step fails or needs a worker"
+    if not isinstance(outcome, Refusal):
+        builds = build_outputs.removable(context.run, task_id)
+        if builds:
+            answer["build_outputs"] = builds
+            warnings.append(f"{len(builds)} build folder(s) of this task can go: clean-builds --run {context.run_id} --apply")
+    if not isinstance(outcome, Refusal) and not isinstance(task, Refusal):
+        _check_after_verify(context, task, second_reader, answer, warnings)
+    if warnings and not isinstance(outcome, Refusal):
+        answer["warnings"] = warnings
+    return answer
 
 
 def _check_after_verify(context: RunContext, task: dict, second_reader, answer: dict, warnings: list) -> None:

@@ -78,9 +78,9 @@ def dispatch_one(args) -> dict:
             gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"], is_on_other_machine=True)
             if gate_reasons:
                 return _gated_answer(context, {"task_id": task["id"], "kind": task["kind"], "machine": task["machine"]}, gate_reasons)
-            return reply_dispatch.machine_answer(context, task, args.role, _write_brief, args.allow_overlap, args.workspaces_file, args.seat_file)
+            return reply_dispatch.machine_answer(context, task, args.role, write_brief, args.allow_overlap, args.workspaces_file, args.seat_file)
         if args.session:
-            return session_dispatch.assign(context, task, args.session, args.role, args.runtime, _write_brief, args.allow_overlap)
+            return session_dispatch.assign(context, task, args.session, args.role, args.runtime, write_brief, args.allow_overlap)
         # Dispatch always asks for a worker, so the work counts as large
         is_other_account = args.needs_other_account or (
             requested is not None and requested.profile != _lead_profile(context.run))
@@ -417,7 +417,7 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
     if isinstance(worker_brief, Refusal):
         return refusal_answer(context, worker_brief)
     worker_brief = run_rules.augment(context, task, worker_brief)
-    brief_path = _write_brief(context, task["id"], worker_brief)
+    brief_path = write_brief(context, task["id"], worker_brief)
     env = {SESSION_ENV_RUN: context.run_id, SESSION_ENV_ROLE: role, SESSION_ENV_TASK: task["id"]}
     # Title starts with the assigned agent id, or role and task id when the worker reads its own
     title_prefix = agent_id or f"{role} {task['id']}"
@@ -476,7 +476,7 @@ def _handed_answer(context: RunContext, task: dict, decision: router.Route, open
         runtime=runtime.name, checkpoint_dir=context.run / CHECKPOINTS_FOLDER_NAME, repo_root=repo_root, agent_id=agent_id,
         lead_agent_id=lead.agent_id if lead else None, allow_overlap=allow_overlap), context.project_info.key)
     worker_brief = run_rules.augment(context, task, worker_brief)
-    brief_path = _write_brief(context, task["id"], worker_brief)
+    brief_path = write_brief(context, task["id"], worker_brief)
     title = brief.one_line(f"{agent_id or role + ' ' + task['id']}: {task['title']}")
     call = runtime.handoff_call(str(brief_path), open_worker.ref, title)
     worker_label = brief.one_line(f"{open_worker.title or open_worker.ref} ({open_worker.agent or 'agent'})")
@@ -512,7 +512,7 @@ def _next_after_call(task_id: str, agent_id: Optional[str], runtime: Runtime, ru
     return steps + "; orchestra_cli.py status shows it"
 
 
-def _write_brief(context: RunContext, task_id: str, worker_brief: str) -> Path:
+def write_brief(context: RunContext, task_id: str, worker_brief: str) -> Path:
     folder = temp_dir(SKILL_FOLDER_NAME)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / BRIEF_FILE_NAME_TEMPLATE.format(run_id=context.run_id, task_id=task_id)

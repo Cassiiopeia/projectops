@@ -11,6 +11,7 @@
     "no_style_rules": "No rules on how you want work done yet: orchestra_cli.py style add --text \"<rule in English>\" --text-user \"<your words>\" puts one into every worker's order."
   },
   "status": {
+    "shared_files": "{tasks} share files in {repo}: {files}",
     "user_requests": "Open user requests: {count} (done: {done}). Oldest:",
     "model_seats": "model seats {alias} ({name}): {count} held, computer limit {total}, per lead {per_lead}; {holders}",
     "model_mismatch": "{task_id}: assigned {assigned}, but the worker runs on {running}.",
@@ -68,6 +69,20 @@
       "max_workers": "the worker cap is reached",
       "lead_handover": "the lead is saving its state or handing the run over"
     }
+  },
+  "next": {
+    "handed": "{task_id} is claimed for {session}: make the returned call.",
+    "closed": "{task_id} is accepted.",
+    "closed_without_evidence": "{task_id} is accepted without recorded evidence."
+  },
+  "review_diff": {
+    "files": "{count} file(s): {counts}",
+    "tests": "test files touched: {count}",
+    "move": "left over after the move: {removed} removed, {added} added, {comments} comment line(s) not shown",
+    "code_consult_present": "code-consult record: present",
+    "code_consult_missing": "code-consult record: missing",
+    "evidence": "evidence in the text: {kinds}",
+    "evidence_missing": "evidence in the text: none"
   },
   "dispatch": {
     "started": "Task {task_id} ({kind}): start a {runtime} worker on {profile} with {model}; its brief is in {brief_path}.",
@@ -219,6 +234,14 @@
     "lead_changed": "Another session became the lead first: {lead}.",
     "session_ended": "Session {agent_id} is archived or ended: it cannot take {task_id}.",
     "role_held": "Role {role} is held by {agent_id}; only lead take hands it over.",
+    "next_no_worker": "Task {task_id} is {status} and no worker has it.",
+    "next_many_tasks": "Worker {agent_id} has several tasks: {task_ids}. Name one of them.",
+    "next_design_waiting": "Task {task_id} waits for your word on its design.",
+    "next_needs_task_fields": "There is no closed task to take the kind and scope from.",
+    "review_git_failed": "git could not read the change: {reason}",
+    "review_pull_unread": "Pull request {number} could not be read: {reason}",
+    "review_bad_reference": "{reference} is neither a pull request nor a git range.",
+    "review_other_repo": "This folder is not a checkout of {repo}: pass --repo.",
     "child_already_registered": "{agent_id} is already registered under {parent}.",
     "parent_cycle": "{agent_id} cannot go under {parent}: it would be its own ancestor.",
     "bad_kind": "Unknown kind '{kind}'. Kinds: {kinds}.",

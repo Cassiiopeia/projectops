@@ -11,6 +11,7 @@
     "no_style_rules": "아직 일하는 방식 규칙이 없습니다: orchestra_cli.py style add --text \"<영어 규칙>\" --text-user \"<하신 말>\" 로 추가하면 모든 작업 지시서에 들어갑니다."
   },
   "status": {
+    "shared_files": "{tasks}가 {repo}의 같은 파일을 만집니다: {files}",
     "user_requests": "끝나지 않은 사용자 요청: {count}건 (완료 {done}건). 오래된 순:",
     "model_seats": "모델 자리 {alias} ({name}): {count}개 사용 중, 컴퓨터 상한 {total}, 리드별 {per_lead}; {holders}",
     "model_mismatch": "{task_id}: {assigned} 로 배정했지만 {running} 로 돌고 있습니다.",
@@ -68,6 +69,20 @@
       "max_workers": "작업자 수 상한에 도달했습니다",
       "lead_handover": "리드가 상태를 저장하거나 실행을 넘기는 중입니다"
     }
+  },
+  "next": {
+    "handed": "{task_id}를 {session}에게 맡겼습니다: 돌려준 호출을 하세요.",
+    "closed": "{task_id}를 수락했습니다.",
+    "closed_without_evidence": "{task_id}를 증거 기록 없이 수락했습니다."
+  },
+  "review_diff": {
+    "files": "파일 {count}개: {counts}",
+    "tests": "바뀐 테스트 파일: {count}",
+    "move": "옮기고 남은 줄: 삭제 {removed}, 추가 {added}, 주석 {comments}줄은 생략",
+    "code_consult_present": "code-consult 기록: 있음",
+    "code_consult_missing": "code-consult 기록: 없음",
+    "evidence": "본문의 증거: {kinds}",
+    "evidence_missing": "본문의 증거: 없음"
   },
   "dispatch": {
     "started": "작업 {task_id} ({kind}): {profile}에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
@@ -219,6 +234,14 @@
     "lead_changed": "다른 세션이 먼저 리드가 됐습니다: {lead}.",
     "session_ended": "{agent_id} 세션은 보관되었거나 끝났습니다. {task_id}를 맡을 수 없습니다.",
     "role_held": "역할 {role}은 {agent_id}가 맡고 있습니다. lead take로만 넘길 수 있습니다.",
+    "next_no_worker": "작업 {task_id}는 {status} 상태이고 맡은 작업자가 없습니다.",
+    "next_many_tasks": "작업자 {agent_id}의 작업이 여러 개입니다: {task_ids}. 하나를 지정하세요.",
+    "next_design_waiting": "작업 {task_id}는 설계에 대한 답을 기다립니다.",
+    "next_needs_task_fields": "종류와 범위를 가져올 끝낸 작업이 없습니다.",
+    "review_git_failed": "git이 변경을 읽지 못했습니다: {reason}",
+    "review_pull_unread": "PR {number}를 읽지 못했습니다: {reason}",
+    "review_bad_reference": "{reference}는 PR도 git 범위도 아닙니다.",
+    "review_other_repo": "이 폴더는 {repo}의 체크아웃이 아닙니다. --repo를 주세요.",
     "child_already_registered": "{agent_id}는 이미 {parent} 아래에 등록되어 있습니다.",
     "parent_cycle": "{agent_id}를 {parent} 아래에 둘 수 없습니다. 자기 자신의 조상이 됩니다.",
     "bad_kind": "알 수 없는 종류 '{kind}'입니다. 종류: {kinds}.",

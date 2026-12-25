@@ -12,7 +12,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Detect runtimes and profiles, ask only what is open, write settings | `setup [--answer id=value ...] [--apply --yes] [--project --yes]` |
 | Every setting with the layer it came from | `effective [--run R]` |
 | Start a run and become its lead | `init --goal G --session "${CODEX_SESSION_ID:-${PI_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}}" [--agent-id A] [--runtime R] [--profile P] [--transcript F] [--repo PATH]` (`--repo`: the git repository the run works in when you run from another folder; `repo_not_git` otherwise) |
-| Lead, task counts, open tasks as id · status · holder · last activity (works from any session); `--all` adds closed tasks, titles, roles and a table. Each open task has `time_min` (worked · waiting for a device or build slot · for the lead · for the owner), and the summary names what most is waited for now. Answers are one-line compact JSON in English (`--lang ko` for Korean) | `status [--run R] [--all]` |
+| Lead, task counts, open tasks as id · status · holder · last activity (works from any session); `--all` adds closed tasks, titles, roles and a table. Held tasks show `repo` and `files`, and `overlaps` names tasks of different workers that share files. Each open task has `time_min` (worked · waiting for a device or build slot · for the lead · for the owner), and the summary names what most is waited for now. Answers are one-line compact JSON in English (`--lang ko` for Korean) | `status [--run R] [--all]` |
 | Accounts this run may use (the user decides; a saved machine name works too) | `accounts [--set a,b \| --clear]` |
 | Add a task | `add --title T --kind K [--scope PATH ...] [--depends-on tN ...]` |
 | Inline or worker, which profile and model, may dispatch start | `route --kind K --estimate small\|large [--long] [--needs-other-account]` |
@@ -31,6 +31,8 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Start a worker: brief, runtime call, route reason | `dispatch tN [--runtime R] [--role ROLE] [--long] [--needs-other-account] [--profile ALIAS [--model NAME]]` (`--profile` names the account: brief and call are written for it, refused outside the allowed accounts or when usage-guard says stop; an unlimited profile's alias works too, on its own model and tiers; `--model` needs `--profile`) |
 | Start several workers: one call each; refused and never-claimed tasks are listed | `dispatch t1 t2 t3` (`status` also names tasks dispatched 5 min ago that nobody claimed) |
 | Give a task to an existing session (claimed for it; make the returned send call) | `dispatch tN --session <agent id>` |
+| Accept a worker's current task and give it the next order; returns the one send call (the same command again gives it again). Left without `--seen`, the task is accepted and marked without evidence; send work back with `return`, not this | `next <task or agent> --verdict F --order F [--seen "one line"] [--kind K] [--scope P ...]` |
+| What a change touches, before you read it: files by risk class, tests touched, lines a move does not explain, a missing `code-consult` or evidence line. Facts only | `review-diff <PR number \| URL \| base..head> [--move-only] [--repo DIR]` |
 | Worker takes a task | `claim tN --role ROLE --agent-id A --session S [--runtime R] [--profile P] [--model M]` |
 | Renew a lease | `heartbeat tN --agent-id A` |
 | Hand in a result | `report tN --agent-id A --summary-file F [--path P ...]` |
