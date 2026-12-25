@@ -63,6 +63,9 @@ def _current_task(context: RunContext, ref: str) -> Union[tuple, Refusal]:
     if named and not named.get("agent_id"):
         return Refusal("next_no_worker", {"task_id": ref, "status": named["status"]})
     agent_id, entry = session_dispatch.resolve_agent(context, named["agent_id"] if named else ref)
+    # A session outside the ledger is taken on purpose; a mistyped task id must not become one
+    if not named and not entry and ledger.TASK_ID_PATTERN.fullmatch(ref):
+        return Refusal("unknown_task", {"task_id": ref})
     if entry and entry.get("role") == LEAD_ROLE_NAME:
         return Refusal("role_held", {"role": LEAD_ROLE_NAME, "agent_id": agent_id})
     if named:
