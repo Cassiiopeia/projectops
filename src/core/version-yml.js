@@ -1,5 +1,6 @@
 // version.yml parse and generate (full regeneration strategy D4).
 // ⚠️ No YAML re-serialization — comments are data. Pinned byte for byte with template strings.
+import { readEditedText } from "./fsutil.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { DEPLOY_TARGETS, LABEL_STYLES } from "./constants.js";
@@ -662,7 +663,7 @@ export function extractCustomYml(content) {
  */
 export function customYml(file) {
   try {
-    const { optionBlocks, topBlocks } = extractCustomYml(readFileSync(file, "utf8"));
+    const { optionBlocks, topBlocks } = extractCustomYml(readEditedText(file));
     return { customOptionBlocks: optionBlocks, customTopBlocks: topBlocks };
   } catch {
     return {};

@@ -9,7 +9,7 @@ import { resolveLang, setLang, t } from "./i18n/index.js";
 import { reportFatal } from "./cli/errors.js";
 import { createContext } from "./context.js";
 import { PATHS } from "./core/paths.js";
-import { remove } from "./core/fsutil.js";
+import { remove, readEditedText } from "./core/fsutil.js";
 import { acquireTemplate, readTemplateVersion } from "./core/assets.js";
 import { SHARED_SCRIPTS_DIR_NAME } from "./core/ide/skills-copy.js";
 import { detectTypes, detectVersion, detectDefaultBranch, detectRepoName, makeResolvers } from "./core/detect-fs.js";
@@ -298,7 +298,7 @@ async function runNonInteractive(opts, { cwd, source, clock }) {
 async function detectInstallFacts({ opts, cwd, trace }) {
   // Load the existing version.yml — single source of truth for keeping version/version_code/project_paths
   const vyPath = join(cwd, "version.yml");
-  const existing = existsSync(vyPath) ? parseExisting(readFileSync(vyPath, "utf8")) : null;
+  const existing = existsSync(vyPath) ? parseExisting(readEditedText(vyPath)) : null;
   trace.event("detect", "existing-install", existing ? "found" : "none", {
     templateVersion: existing?.templateVersion || null,
     version: existing?.version || null,

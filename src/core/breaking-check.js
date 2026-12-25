@@ -1,5 +1,6 @@
 // Wiring for the breaking-changes check flow.
 // collectBreaking (pure comparison) lives in breaking.js — this module handles loading (remote → cloned copy fallback), display and the confirm gate.
+import { readEditedText } from "./fsutil.js";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { collectBreaking, localizeBreakingEntry } from "./breaking.js";
@@ -34,7 +35,7 @@ export async function loadBreakingJson(tempDir) {
 export async function runBreakingCheck({ cwd, tempDir, templateVersion, askYesNo = null, loader = loadBreakingJson, onItems = null }) {
   const vy = join(cwd, "version.yml");
   if (!existsSync(vy)) return true; // New integration — nothing to compare with
-  const { templateVersion: current } = parseExisting(readFileSync(vy, "utf8"));
+  const { templateVersion: current } = parseExisting(readEditedText(vy));
   if (!current) return true; // No template metadata (unknown) — skip
 
   const json = await loader(tempDir);

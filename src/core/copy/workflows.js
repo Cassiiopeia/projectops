@@ -6,7 +6,7 @@ import { createTemplateHistory, missedDetails } from "../template-history.js";
 import { join, basename } from "node:path";
 import { existsSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { PATHS } from "../paths.js";
-import { exists, copyFileSync, listYamlFiles, reserveBackupPath } from "../fsutil.js";
+import { exists, copyFileSync, listYamlFiles, reserveBackupPath, readEditedText } from "../fsutil.js";
 import { isUnchanged, substituteEnv, resolveGlobalTokens, extractEnvValues } from "../wizard-env.js";
 import { isUserModified, readBaseline, writeBaseline, sha256 } from "../baseline.js";
 import { substituteBranches } from "../branch-sub.js";
@@ -65,7 +65,7 @@ function utilSyncApplies(tempDir, targetRoot, types) {
 // version.yml before this run — holds the branch names the installed workflows were rendered with
 function readPreviousVersionYml(targetRoot) {
   const vy = join(targetRoot, PATHS.versionFile);
-  try { return existsSync(vy) ? readFileSync(vy, "utf8") : ""; } catch { return ""; }
+  try { return existsSync(vy) ? readEditedText(vy) : ""; } catch { return ""; }
 }
 
 // Release gate declared in version.yml before this run. full mode keeps the block verbatim and workflows mode does not

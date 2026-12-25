@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { BASELINE_PATH, readBaseline } from "./baseline.js";
-import { writeText } from "./fsutil.js";
+import { writeText, readEditedText } from "./fsutil.js";
 import { PATHS } from "./paths.js";
 import { commentsFor } from "./version-yml.js";
 
@@ -21,7 +21,7 @@ export function recordExcludedWorkflows(targetRoot, context) {
   const excluded = context.excludedWorkflows;
   if (!excluded?.length) return;
   const versionFile = join(targetRoot, PATHS.versionFile);
-  const content = existsSync(versionFile) ? readFileSync(versionFile, "utf8") : "";
+  const content = existsSync(versionFile) ? readEditedText(versionFile) : "";
   const lines = content.split("\n");
   const headerIndex = lines.findIndex((line) => OPTIONS_HEADER.test(line));
   if (headerIndex >= 0) {

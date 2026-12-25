@@ -1,5 +1,6 @@
 // Project detection on the real filesystem.
 // Drives the SP2-A detect.js pure functions with fs/git.
+import { readEditedText } from "./fsutil.js";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, basename } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -81,11 +82,11 @@ export function detectTypesInSubfolders(root, maxDepth = MONOREPO_MARKER_DEPTH) 
 export function detectTypes(root) {
   const vy = join(root, "version.yml");
   if (existsSync(vy)) {
-    const { types } = parseExisting(readFileSync(vy, "utf8"));
+    const { types } = parseExisting(readEditedText(vy));
     if (types.length) return types; // Includes basic; use as is when explicit
     // Singular project_type key from before v4.1.0 — restore the explicit value even without markers.
     // Otherwise a repo without markers drops to basic and the existing type's workflows are orphaned.
-    const legacy = (convertLegacySingularType(readFileSync(vy, "utf8")) || "").match(/^project_types: \["([a-z-]+)"\]/m);
+    const legacy = (convertLegacySingularType(readEditedText(vy)) || "").match(/^project_types: \["([a-z-]+)"\]/m);
     if (legacy && VALID_TYPES.includes(legacy[1])) return [legacy[1]];
   }
   const byMarkers = detectTypesFromMarkers({ has: hasFile(root), read: readFile(root) });
