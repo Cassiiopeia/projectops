@@ -1,6 +1,6 @@
 // workflows mode (installs workflows only).
 // Order: copy_workflows → update_version_yml_deploy (only if version.yml exists) → scripts → config → util (per type) → setup_guide.
-// (Does not generate version.yml — adds the deploy block only when a version.yml already exists.)
+// (Does not generate version.yml — writes into an existing one: deploy block, branch keys, template version.)
 import { readEditedText } from "../core/fsutil.js";
 import { isHistoryUnavailable } from "../core/template-history.js";
 import { reportScriptCalls } from "../core/script-calls.js";
@@ -11,7 +11,7 @@ import { copyWorkflows } from "../core/copy/workflows.js";
 import { applyLabelStyle } from "../core/label-style.js";
 import { copyScripts, copyConfigFolder, copySetupGuide } from "../core/copy/simple.js";
 import { copyUtilModules } from "../core/copy/util.js";
-import { convertLegacySingularType, mergeDeployValues, commentsFor, upsertBranchKeys } from "../core/version-yml.js";
+import { convertLegacySingularType, mergeDeployValues, commentsFor, upsertBranchKeys, recordWorkflowsInstall } from "../core/version-yml.js";
 import { installAgentGuide } from "../core/agent-guide.js";
 import { guardUserTemplates, traceKeptTemplates } from "../core/user-templates.js";
 import { recordExcludedWorkflows } from "../core/exclusion-record.js";
@@ -39,6 +39,13 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   // Branch keys — workflows mode does not regenerate version.yml, so the typed branches are written here
   // (same result as full mode). Without a version.yml there is nowhere to record them: the run summary says so.
   const isBranchRecorded = writeBranchKeys(vy, context, hooks.trace);
+
+  // Installed template version: without it the next run lists the same breaking changes again
+  if (existsSync(vy)) {
+    const current = readEditedText(vy);
+    const recorded = recordWorkflowsInstall(current, context);
+    if (recorded !== current) writeFileSync(vy, recorded);
+  }
 
   // Scripts and the label list the user changed are put back after the last step that rewrites them
   const userTemplates = guardUserTemplates(tempDir, targetRoot, context);
@@ -121,5 +128,6 @@ export function upsertDeployBlock(content, deployValues, language) {
       for (const [k, v] of deployValues.get(t)) text += `    ${k}: "${v}"\n`;
     }
   }
-  return text;
+  // A CRLF file stays CRLF
+  return content.includes("\r\n") ? text.replace(/\n/g, "\r\n") : text;
 }

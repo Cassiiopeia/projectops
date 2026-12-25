@@ -233,7 +233,7 @@ async function runWizardFlow({ baseCtx, cwd, source, clock, io, skills, tempDir,
   // Breaking changes gate (all modes; interactive asks for confirmation)
   let breakingReport = null; // Embeds the full action steps of entries in range into the guide
   const proceed = await trace.stepAsync("breaking-check", () => runBreakingCheck({
-    cwd, tempDir, templateVersion,
+    cwd, tempDir, templateVersion, mode,
     askYesNo: (msg, def) => io.askYesNo(msg, def),
     onItems: (items) => { breakingReport = items; },
   }));

@@ -552,12 +552,15 @@ export function parseExisting(content) {
   // version + mode in the template: block (the integration scope that update mode re-runs)
   let templateVersion = "";
   let templateMode = null;
+  let fullVersion = "";
   let inTemplate = false;
   for (const l of text.split("\n")) {
     if (/^\s*template:/.test(l)) { inTemplate = true; continue; }
     if (inTemplate) {
       const vm = l.match(/^\s*version:\s*"([0-9][0-9.]*)"/);
       if (vm && !templateVersion) templateVersion = vm[1];
+      const fm = l.match(/^\s*full_version:\s*"([0-9][0-9.]*)"/);
+      if (fm) fullVersion = fm[1];
       const mm = l.match(/^\s*mode:\s*"([a-z]+)"/);
       if (mm && ["full", "version", "workflows"].includes(mm[1])) templateMode = mm[1];
       if (/^\S/.test(l)) break;
@@ -568,13 +571,39 @@ export function parseExisting(content) {
   const deployBranch = readDevelopmentBranch(text);
   // Optional workflow options (metadata.template.options — nexus/secret_backup)
   const options = parseTemplateOptions(text);
-  return { version, versionCode, types, paths, templateVersion, templateMode, options, defaultBranch, deployBranch };
+  return { version, versionCode, types, paths, templateVersion, fullVersion, templateMode, options, defaultBranch, deployBranch };
 }
 
 // ── Keep keys the generator does not know ─────────────────────────────────────────────
 // version.yml is rewritten from scratch on every full/version run. Writing only known keys drops what the user added —
 // notably the documented `options.issue_helper` (branch prefix, commit template, time zone …) was silently reset on every update.
 // So known keys are built as now, and unknown keys are written back **verbatim** (including indentation and comments).
+/**
+ * Workflows-only run on an existing version.yml: installed template version and date written in place.
+ * full_version keeps the version the rest of the repo was last installed at, so a later full run still lists
+ * the changes outside workflows (a full or version run rewrites the block and drops the key)
+ */
+export function recordWorkflowsInstall(content, { templateVersion = "", today = "" } = {}) {
+  const previous = parseExisting(content).templateVersion;
+  if (!previous || !/^[0-9][0-9.]*$/.test(templateVersion) || previous === templateVersion) return content;
+  const eol = String(content).includes("\r\n") ? "\r\n" : "\n";
+  const lines = String(content).split(/\r?\n/);
+  const start = lines.findIndex((line) => /^ {2}template:/.test(line));
+  if (start < 0) return content;
+  let end = start + 1;
+  while (end < lines.length && (lines[end].trim() === "" || /^ {3}/.test(lines[end]))) end++;
+  const find = (pattern) => lines.findIndex((line, index) => index > start && index < end && pattern.test(line));
+  const setValue = (index, value) => { lines[index] = lines[index].replace(/"[^"]*"/, `"${value}"`); };
+
+  const versionIndex = find(/^ {4}version:\s*"/);
+  if (versionIndex < 0) return content;
+  setValue(versionIndex, templateVersion);
+  const dateIndex = find(/^ {4}last_update_date:\s*"/);
+  if (dateIndex >= 0 && today) setValue(dateIndex, today);
+  if (find(/^ {4}full_version:/) < 0) lines.splice(versionIndex + 1, 0, `    full_version: "${previous}"`);
+  return lines.join(eol);
+}
+
 // project_type (singular) was removed in v4.1.0 — keeping it makes version_manager reject the file. So it is dropped, not kept.
 const OWNED_TOP = new Set(["version", "version_code", "project_types", "project_type", "project_paths", "metadata", "deploy"]);
 // Keys under metadata.template.options that the generator writes itself. Only keys not listed here are kept.
