@@ -63,6 +63,9 @@ class JsonArgumentParser(argparse.ArgumentParser):
     """argparse that raises BadArgumentsExit. Unknown arguments after a subcommand are rejected by that subcommand's
     parser, so the answer carries its usage (argparse itself reports them from the top-level parser)"""
 
+    def print_help(self, file=None) -> None:
+        write_line(self.format_help().rstrip("\n"), file)
+
     def error(self, message: str) -> None:
         raise BadArgumentsExit(message, self)
 
