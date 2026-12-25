@@ -11,6 +11,20 @@ from pro_launch.runtime.creds import load_cred
 from pro_launch.runtime.output import out
 
 
+# sudo's own refusal messages (the command never ran)
+_SUDO_REFUSAL_TEXTS = ("incorrect password attempt", "Sorry, try again", "a password is required",
+                       "no password was provided", "is not in the sudoers file", "is not allowed to execute")
+
+
+def _classify_sudo_failure(returncode: int, stderr_text: str) -> tuple[str, str]:
+    """(code, next). sudo refusing (exit 1 + its message) <-> the command itself exiting non-zero"""
+    if returncode == 1 and any(text in stderr_text for text in _SUDO_REFUSAL_TEXTS):
+        return "sudo_failed", ("Do not retry; if the password is wrong, the user saves it again with "
+                               "cred set --name <name> --prompt")
+    return "command_exit_nonzero", ("sudo ran the command and it exited non-zero. That can be normal (e.g. grep "
+                                    "with no match) — judge by stdout and stderr, do not suspect the password")
+
+
 def cmd_local(args) -> int:
     """Run a sudo command on this Mac with a saved credential (#784).
 
@@ -45,11 +59,12 @@ def cmd_local(args) -> int:
     stdout = credentials.mask(r.stdout, cred)
     stderr = credentials.mask(r.stderr, cred)
     ok = r.returncode == 0
-    return out({"ok": ok, "code": "ok" if ok else "sudo_failed", "exit_code": r.returncode,
+    code, hint = ("ok", None) if ok else _classify_sudo_failure(r.returncode, r.stderr)
+    return out({"ok": ok, "code": code, "exit_code": r.returncode,
                 "stdout": stdout[:args.max_output], "stderr": stderr.strip()[:1000] or None,
                 "truncated": len(stdout) > args.max_output,
                 "summary": f"{args.cred}: sudo {command[0]} " + ("succeeded" if ok else f"failed (exit code {r.returncode})"),
-                "next": None if ok else "Fix the command from stderr. If the password is wrong, the user saves it again with cred set --name <name> --prompt"})
+                "next": hint})
 
 
 def configure_local(p) -> None:

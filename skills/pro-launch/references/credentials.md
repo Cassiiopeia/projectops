@@ -113,4 +113,5 @@ When a task on the local Mac needs admin rights (for example `sudo installer -pk
 | `sudo_failed` · `auth_failed` | Do not retry; ask the user whether the value changed |
 | `sshpass_missing` | Plugin older than #987 — update it; password ssh now works without sshpass |
 | `remote_exit_nonzero` | Connection and authentication succeeded, and the remote command ended non-zero. That can be normal, such as grep finding nothing. Judge by the output and do not suspect the connection details |
+| `command_exit_nonzero` | `local sudo` accepted the password and ran the command, which ended non-zero. Judge by the output and do not ask about the password |
 | `connect_failed` · `host_key_unknown` · `host_key_changed` | The connection itself failed. `host_key_changed` may mean the server changed, so do not delete known_hosts on your own; tell the user |
