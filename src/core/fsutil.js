@@ -8,6 +8,18 @@ import { dirname, join } from "node:path";
 export const exists = (p) => existsSync(p);
 export const readText = (p) => readFileSync(p, "utf8");
 
+// Text of a user's file and the encoding to write it back with. UTF-16 by its byte order mark, else UTF-8, else
+// latin1: one character per byte, so an unknown code page (cp949) survives a rewrite byte for byte.
+export function readUserText(p) {
+  const bytes = readFileSync(p);
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return { text: bytes.toString("utf16le"), encoding: "utf16le" };
+  try {
+    return { text: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes), encoding: "utf8" };
+  } catch {
+    return { text: bytes.toString("latin1"), encoding: "latin1" };
+  }
+}
+
 export function writeText(p, s) {
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, s);

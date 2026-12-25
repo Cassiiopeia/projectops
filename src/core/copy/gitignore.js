@@ -1,6 +1,7 @@
 // Ensure .gitignore (normalize entries > check missing > add).
 import { join } from "node:path";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
+import { readUserText } from "../fsutil.js";
 
 const REQUIRED_ENTRIES = ["/.idea", "/.claude/settings.local.json"];
 
@@ -38,10 +39,11 @@ export function ensureIgnoreLines(file, content) {
     writeFileSync(file, content);
     return;
   }
-  const current = readFileSync(file, "utf8");
+  const { text: current, encoding } = readUserText(file);
   const missing = content.split("\n").filter((line) => line && !entryExists(line, current));
   if (missing.length === 0) return;
-  writeFileSync(file, `${current}${current && !current.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n`);
+  const separator = current && !current.endsWith("\n") ? "\n" : "";
+  writeFileSync(file, `${current}${separator}${missing.join("\n")}\n`, encoding);
 }
 
 // Returns {created, added:[...]}
@@ -51,7 +53,8 @@ export function ensureGitignore(targetRoot = ".") {
     writeFileSync(p, NEW_FILE_CONTENT);
     return { created: true, added: REQUIRED_ENTRIES.slice() };
   }
-  let content = readFileSync(p, "utf8");
+  const { text, encoding } = readUserText(p);
+  let content = text;
   const toAdd = REQUIRED_ENTRIES.filter((e) => !entryExists(e, content));
   if (toAdd.length === 0) return { created: false, added: [] };
 
@@ -62,6 +65,6 @@ export function ensureGitignore(targetRoot = ".") {
   content += "# projectops: Auto-added entries\n";
   content += "# ====================================================================\n";
   for (const e of toAdd) content += e + "\n";
-  writeFileSync(p, content);
+  writeFileSync(p, content, encoding);
   return { created: false, added: toAdd };
 }
