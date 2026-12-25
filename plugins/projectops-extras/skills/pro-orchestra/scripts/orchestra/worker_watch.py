@@ -23,6 +23,8 @@ STALL_GRACE_MINUTES = 5
 UNCLAIMED_MINUTES = 15
 # A worker that only waits on its own background command is told stalled after this long without a heartbeat
 BACKGROUND_WAIT_LIMIT_MINUTES = 60
+# While the app's agent list cannot be read nothing is told; after this long the lead hears it cannot be checked
+UNREADABLE_LIMIT_MINUTES = 60
 
 
 def _path(run: Path) -> Path:
@@ -89,9 +91,40 @@ def event_of(run: Path, task: dict) -> tuple[str, str] | None:
     lease = task.get("lease_until")
     moment = leases.parse_timestamp(lease)
     overdue_seconds = (datetime.now(timezone.utc) - moment).total_seconds() if moment else 0
-    if overdue_seconds > STALL_GRACE_MINUTES * 60 and not _is_still_at_work(run, task, overdue_seconds):
+    if overdue_seconds <= STALL_GRACE_MINUTES * 60:
+        return None
+    # Asked at every overdue look, so that a readable one in between ends the run of unreadable ones
+    unreadable_since = _unreadable_since(run, task)
+    if _is_still_at_work(run, task, overdue_seconds):
+        return None
+    if unreadable_since is None:
         return f"stalled:{lease}", f"{task['id']} stalled (no heartbeat since its lease ended)"
-    return None
+    if time.time() - unreadable_since < UNREADABLE_LIMIT_MINUTES * 60:
+        return None                 # unknown is not "nothing": looked at again next time
+    return f"unchecked:{lease}", (f"{task['id']} cannot be checked (the app's agent list has not been readable "
+                                  f"for {UNREADABLE_LIMIT_MINUTES} minutes)")
+
+
+def _unreadable_since(run: Path, task: dict) -> float | None:
+    """Epoch of the first look in a row that could not read the agent list; None when it was read
+    Only a runtime that reports activity (last_updates) can be unreadable. Kept as watched.json unreadable: {task: [lease, epoch]}
+    """
+    agent = roster.agent_by_id(run, task["agent_id"]) if task.get("agent_id") else None
+    runtime = runtimes.get(agent.runtime) if agent and agent.runtime else None
+    last_updates = getattr(runtime, "last_updates", None)
+    is_unreadable = bool(last_updates) and last_updates() is None
+    with store.locked(_path(run)):
+        state = store.read_json(_path(run), {})
+        marks = state.get("unreadable", {})
+        mark = marks.get(task["id"])
+        if not is_unreadable:
+            if marks.pop(task["id"], None):
+                store.write_json(_path(run), {**state, "unreadable": marks})
+            return None
+        if not mark or mark[0] != task.get("lease_until"):
+            mark = marks[task["id"]] = [task.get("lease_until"), time.time()]
+            store.write_json(_path(run), {**state, "unreadable": marks})
+    return mark[1]
 
 
 def _is_still_at_work(run: Path, task: dict, overdue_seconds: float) -> bool:
