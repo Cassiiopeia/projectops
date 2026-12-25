@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T13:49:29Z",
-    "currentVersion": "4.209.1",
+    "lastUpdated": "2026-12-25T14:31:20Z",
+    "currentVersion": "4.209.2",
     "projectType": "basic",
-    "totalReleases": 643,
+    "totalReleases": 644,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.209.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2363,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * pro-orchestra: a workspaces file that cannot be read is now named in the answer, instead of being reported as an ambiguous workspace.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "pro-orchestra: a workspaces file that cannot be read is now named in the answer, instead of being reported as an ambiguous workspace."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.209.1",
       "project_type": "basic",

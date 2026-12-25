@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.209.1  
-**Last updated:** 2026-12-25T13:49:29Z  
+**Current version:** 4.209.2  
+**Last updated:** 2026-12-25T14:31:20Z  
+
+---
+
+## [4.209.2] - 2026-12-25
+
+**PR:** #2363  
+
+**Bug fixes**
+- pro-orchestra: a workspaces file that cannot be read is now named in the answer, instead of being reported as an ambiguous workspace.
 
 ---
 
