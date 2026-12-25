@@ -15,7 +15,7 @@ Later layers override earlier ones.
 | 4 | `personal` | `config.json` > `orchestra.projects.<project>` | this machine's choices for one project |
 
 Accounts and aliases are never copied here: profiles come from `pro-usage-guard`, and `effective` warns when `version.yml`
-holds one. `config.json` is read and edited with the Read and Write tools (`../../references/config-rules.md` §7); change only the `orchestra` key and keep the rest.
+holds one. Read it with `prefs config --section orchestra` and write with `prefs put orchestra.<key>` (`../../references/config-rules.md` §3 and §4), never with a file tool; keep the rest.
 `setup` writes layer 2 (`--apply --yes`) and, once and only while the block is missing, layer 3 (`--project --yes`);
 it copies `config.json` to a private backup beside it before rewriting the `orchestra` section and keeps the newest 5
 of its own backups (`config.json.bak-pro-orchestra-*`).

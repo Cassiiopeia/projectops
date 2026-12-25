@@ -20,7 +20,7 @@ Talk to the user in the user's language (or the configured `language` preference
 ## Before starting
 
 1. Apply the **absolute rules** in `common-rules.md` (no Git commits, protect sensitive information).
-2. **Check config** — the procedure in `config-rules.md` §2~5. config.json lives in one fixed place only: `{HOME}/.projectops/config/config.json` (read it directly with the Read tool; do not search with `ls` or `find`).
+2. **Check config** — the procedure in `config-rules.md` §2~5 (`prefs config`, never a file tool: the file holds tokens).
    - If it exists → take `global_pat` and `repos`. **Choose the repo**: ① match `owner/repo` from `git remote get-url origin` against `repos` → ② if that fails, the repo with `default: true` → ③ if none or several, number them and let the user choose.
    - If it does not exist → collect `global_pat`, `default_assignee`, and the first repo (owner/repo/name), and save them (format in `config-rules.md`).
 3. **Determine auto-approval mode** — `issue.auto_approve` (the key name stays `issue.*` for backward compatibility). Take the first value found:
@@ -209,9 +209,9 @@ If you like, I can skip this step and file on GitHub right away.
 3. Keep asking me to review the issue every time
 ```
 
-Update `config.json` with Read/Write based on the reply: **1** → `issue.auto_approve: true` in the `github.repos[]` entry for the current OWNER/REPO / **2** → `github.issue.auto_approve: true` / **3** → `github.issue.auto_approve: false`.
+Save the reply with `prefs put` (`config-rules.md` §4): **1** → `issue.auto_approve: true` in the `github.repos[]` entry for the current OWNER/REPO / **2** → `github.issue.auto_approve: true` / **3** → `github.issue.auto_approve: false`.
 
-> Updates follow `config-rules.md` §4: Read the whole file, change only that key, then Write. Never drop the PAT or other repos entries.
+> One `prefs put` per key; it keeps every other key.
 
 #### C-2. First assignee setup (`ASSIGNEE_HAS_KEY == false`, once only)
 

@@ -5,10 +5,13 @@ Usage: prefs_cli.py show [--repo owner/repo]        every setting: value, source
        prefs_cli.py set <key> <value> [--repo o/r]  check against the table, keep everything else
        prefs_cli.py unset <key> [--repo o/r]        back to the default
        prefs_cli.py resolve --skill pro-report      presentation values one skill applies
+       prefs_cli.py config [--section github]       config.json with secrets hidden
+       prefs_cli.py put <path> <json> [--repo o/r]  write one key that holds no secret (--delete removes it)
 Without --repo, the repo layer is found from the current directory's origin remote.
 """
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -16,6 +19,7 @@ _SCRIPTS_ROOT = Path(__file__).resolve().parent
 if str(_SCRIPTS_ROOT) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_ROOT))
 
+from common import config_view  # noqa: E402
 from common.cli_parser import JSONArgumentParser, run_cli  # noqa: E402
 from common.emit import emit  # noqa: E402
 from common.preferences import detect_repo, resolve  # noqa: E402
@@ -97,6 +101,48 @@ def cmd_resolve(args) -> int:
     return emit(payload)
 
 
+def _target_repo(args):
+    """(owner, repo) of --repo, else of the current folder's origin"""
+    owner, repo = _split_repo(args.repo)
+    return (owner, repo) if args.repo else detect_repo()
+
+
+def cmd_config(args) -> int:
+    owner, repo = _target_repo(args)
+    status = load_with_status()[1]
+    if status == "missing":
+        return emit({"ok": True, "code": "config_missing", "config": None, "this_repo": None,
+                     "summary": "no config.json yet", "next": "create keys with prefs put <path> <json>"})
+    try:
+        shown = config_view.view(args.section, owner, repo)
+    except ValueError as error:
+        return emit({"ok": False, "code": "config_unreadable", "error": str(error)})
+    return emit({"ok": True, "code": "ok", "repo": f"{owner}/{repo}" if owner else None, **shown,
+                 "summary": "config shown, secrets hidden as <set>"})
+
+
+def cmd_put(args) -> int:
+    owner, repo = _split_repo(args.repo)
+    if repo == "":
+        return emit({"ok": False, "code": "bad_repo", "error": "--repo must be owner/repo"})
+    if args.value is None and not args.delete:
+        return emit({"ok": False, "code": "bad_args", "error": "give a JSON value or --delete"})
+    value = None
+    if not args.delete:
+        # JSON keeps types (true, 3, {...}); a bare word is a string
+        try:
+            value = json.loads(args.value)
+        except json.JSONDecodeError:
+            value = args.value
+    try:
+        written = config_view.put(args.path, value, owner, repo, is_removal=args.delete)
+    except ValueError as error:
+        return emit({"ok": False, "code": "refused", "error": str(error)})
+    where = f"{owner}/{repo}" if owner else "global"
+    return emit({"ok": True, "code": "ok", "path": args.path, "value": written, "scope": where,
+                 "summary": f"{args.path} {'removed' if args.delete else 'saved'} ({where})"})
+
+
 def build_parser() -> JSONArgumentParser:
     parser = JSONArgumentParser(prog="prefs_cli", description="Look up personal preferences")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -104,6 +150,16 @@ def build_parser() -> JSONArgumentParser:
     p.add_argument("--skill", required=True)
     p.add_argument("--repo", default=None)
     p.set_defaults(func=cmd_resolve)
+    p = sub.add_parser("config", help="config.json with secrets hidden")
+    p.add_argument("--section", default=None)
+    p.add_argument("--repo", default=None)
+    p.set_defaults(func=cmd_config)
+    p = sub.add_parser("put", help="Write one config key that holds no secret")
+    p.add_argument("path", help="dotted, e.g. github.commit.auto_approve")
+    p.add_argument("value", nargs="?", default=None, help="JSON, or a plain string")
+    p.add_argument("--delete", action="store_true")
+    p.add_argument("--repo", default=None, help="write inside this repository's entry (owner/repo)")
+    p.set_defaults(func=cmd_put)
     p = sub.add_parser("show", help="Every setting with its value, source and choices")
     p.add_argument("--repo", default=None)
     p.set_defaults(func=cmd_show)
