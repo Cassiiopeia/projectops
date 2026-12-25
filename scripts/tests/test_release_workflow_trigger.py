@@ -44,3 +44,10 @@ def test_bump_brought_back_to_the_default_branch_does_not_skip_the_release_pull_
 def test_npm_publish_never_ends_green_without_publishing_on_cancelled_ci():
     workflow = ROOT / ".github" / "workflows" / "PROJECT-TEMPLATE-NPM-PUBLISH.yaml"
     assert "passed=false" not in workflow.read_text(encoding="utf-8")
+
+
+def test_npm_publish_checks_out_the_gated_commit_and_never_moves_latest_back():
+    text = (ROOT / ".github" / "workflows" / "PROJECT-TEMPLATE-NPM-PUBLISH.yaml").read_text(encoding="utf-8")
+    publish_job = text[text.index("\n  publish-npm:"):text.index("\n  github-release:")]
+    assert "ref: ${{ github.sha }}" in publish_job
+    assert "&& 'latest' || 'previous'" in publish_job

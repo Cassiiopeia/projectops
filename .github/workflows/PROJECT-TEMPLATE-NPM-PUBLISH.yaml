@@ -7,7 +7,8 @@
 # template_integrator does not copy it, and template_initializer deletes it.
 #
 # What it does:
-# - reads the version.yml version on main, injects it into package.json, then npm publish
+# - reads version.yml of the commit this run was started for (the one CI checked), injects it into package.json, then npm publish
+# - a version older than the registry's latest is published under the "previous" tag, so latest never goes back
 # - a version already in the registry ends successfully (idempotent)
 # - after publishing, creates a GitHub Release for the same version (separate job, skipped if it exists, #738)
 #   Why it lives in this repo-only file and not a shared workflow copied into installed repos:
@@ -63,6 +64,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
         run: |
+          # A manual run publishes its own commit, so only main may start one
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Publish runs from main only (started from $GITHUB_REF)."
+            exit 1
+          fi
           if [ "$EVENT" = "workflow_dispatch" ]; then
             echo "Manual run: skipping the CI wait."
             echo "passed=true" >> "$GITHUB_OUTPUT"
@@ -112,12 +118,14 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      is_latest: ${{ steps.check.outputs.is_latest }}
 
     steps:
-      - name: Check out repository (main)
+      # The commit CI checked, not whatever main has become while waiting
+      - name: Check out the gated commit
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -151,10 +159,19 @@ jobs:
           else
             echo "skip=false" >> $GITHUB_OUTPUT
           fi
+          # An older run (re-run, slow CI) must not pull latest back
+          CURRENT=$(npm view "${PKG_NAME}" dist-tags.latest --prefer-online 2>/dev/null || true)
+          NEWEST=$(printf '%s\n%s\n' "$VERSION" "$CURRENT" | sort -V | tail -n 1)
+          if [ "$NEWEST" = "$VERSION" ]; then
+            echo "is_latest=true" >> $GITHUB_OUTPUT
+          else
+            echo "is_latest=false" >> $GITHUB_OUTPUT
+            echo "::warning::latest is already ${CURRENT}. ${VERSION} is older, so it gets the 'previous' tag and latest stays."
+          fi
 
       - name: Publish to npm
         if: steps.check.outputs.skip == 'false'
-        run: npm publish --provenance --access public --tag latest
+        run: npm publish --provenance --access public --tag ${{ steps.check.outputs.is_latest == 'true' && 'latest' || 'previous' }}
 
       - name: Publish summary
         if: steps.check.outputs.skip == 'false'
@@ -180,6 +197,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.publish-npm.outputs.version }}
+          IS_LATEST: ${{ needs.publish-npm.outputs.is_latest }}
         run: |
           TAG="v${VERSION}"
           API="https://api.github.com/repos/${{ github.repository }}"
@@ -208,8 +226,9 @@ jobs:
           python3 .github/scripts/changelog_manager.py export --version "$VERSION" --output release_notes.txt || true
           [ -s release_notes.txt ] || echo "See CHANGELOG.md for the changes in release $VERSION." > release_notes.txt
 
-          jq -n --arg tag "$TAG" --arg name "$TAG" --rawfile body release_notes.txt \
-            '{tag_name:$tag, name:$name, body:$body, draft:false, prerelease:false}' > release_payload.json
+          # make_latest keeps an older version from becoming the repository's "Latest" release
+          jq -n --arg tag "$TAG" --arg name "$TAG" --arg latest "$IS_LATEST" --rawfile body release_notes.txt \
+            '{tag_name:$tag, name:$name, body:$body, draft:false, prerelease:false, make_latest:$latest}' > release_payload.json
 
           # Retry transient errors (5xx, 429) up to 3 times. 422 means it was created elsewhere first; confirm it exists and treat as success.
           for attempt in 1 2 3; do
