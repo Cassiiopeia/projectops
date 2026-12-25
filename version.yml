@@ -43,6 +43,9 @@ metadata:
   last_updated_by: "Cassiiopeia"
   template:
     options:
+      # merge-pr refuses a code PR with no code-consult record
+      merge_gate:
+        code_consult: true
       # finish-issue refuses to close an issue without result evidence (projectops #1774)
       evidence:
         level: block
