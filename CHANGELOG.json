@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T02:05:23Z",
-    "currentVersion": "4.202.3",
+    "lastUpdated": "2026-12-25T02:14:40Z",
+    "currentVersion": "4.202.4",
     "projectType": "basic",
-    "totalReleases": 620,
+    "totalReleases": 621,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.202.4",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2227,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug Fixes**\n  * `launch ssh` no longer reports `auth_failed` or `connect_failed` when a remote command merely prints \"Permission denied\" or a timeout; only an exit code of ssh or sshpass counts (#2225).\n  * `launch local sudo` reports `command_exit_nonzero` when sudo ran the command and it failed; `sudo_failed` is now only sudo's own refusal.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "`launch ssh` no longer reports `auth_failed` or `connect_failed` when a remote command merely prints \"Permission denied\" or a timeout; only an exit code of ssh or sshpass counts (#2225).",
+            "`launch local sudo` reports `command_exit_nonzero` when sudo ran the command and it failed; `sudo_failed` is now only sudo's own refusal."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.202.3",
       "project_type": "basic",

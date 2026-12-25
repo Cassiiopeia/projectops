@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.202.3  
-**Last updated:** 2026-12-25T02:05:23Z  
+**Current version:** 4.202.4  
+**Last updated:** 2026-12-25T02:14:40Z  
+
+---
+
+## [4.202.4] - 2026-12-25
+
+**PR:** #2227  
+
+**Bug Fixes**
+- `launch ssh` no longer reports `auth_failed` or `connect_failed` when a remote command merely prints "Permission denied" or a timeout; only an exit code of ssh or sshpass counts (#2225).
+- `launch local sudo` reports `command_exit_nonzero` when sudo ran the command and it failed; `sudo_failed` is now only sudo's own refusal.
 
 ---
 
