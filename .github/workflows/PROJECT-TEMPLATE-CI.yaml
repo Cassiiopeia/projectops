@@ -33,6 +33,7 @@ on:
       - ".github/scripts/**"
       - "skills/**"
       - "scripts/**"
+      - "plugins/**"
       - ".github/workflows/PROJECT-TEMPLATE-CI.yaml"
   pull_request:
     # Release PRs (develop->main) are excluded — their content was already verified on the develop push,
@@ -47,6 +48,7 @@ on:
       - ".github/scripts/**"
       - "skills/**"
       - "scripts/**"
+      - "plugins/**"
       - ".github/workflows/PROJECT-TEMPLATE-CI.yaml"
   workflow_dispatch:
 

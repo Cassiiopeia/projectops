@@ -196,7 +196,7 @@ Skills keep files outside the repo in four folders under `~/.projectops` (or `PR
 | OS temp (`temp_dir(skill)`) | Anything whose loss breaks nothing: drafts, prompts, one-off captures, candidates |
 
 - **Per file, ask: "if this disappears, does a feature break or the user lose data?"** Yes: `work/`. No: OS temp. A record of what happened: `log/`. A user setting: `config/`. A secret: `secrets/`.
-- **Build every path with the path module**: `scripts/common/projectops_paths.py` (Python) or `src/core/projectops-paths.js` (JS). Never write `~/.projectops/...` or `".projectops"` in a script; the rule `no-hand-built-projectops-home` fails CI. CLIs that cannot import `scripts/common` get a generated copy through `scripts/sync_extras.py`.
+- **Build every path with the path module**: `scripts/common/projectops_paths.py` (Python) or `src/core/projectops-paths.js` (JS). Never write `~/.projectops/...` or `".projectops"` in a script; the rule `no-hand-built-projectops-home` fails CI. CLIs that cannot import `scripts/common` get a generated copy through `scripts/sync_extras.py`. Run `python3 scripts/sync_extras.py --check` before committing a change to an original.
 - Old top-level folders (`launch/`, `image/`, `tmp/`, ...) move on the first run after the update; the map and the per-file guide are in [`docs/en/home-folder-layout.md`](docs/en/home-folder-layout.md).
 
 ### ⚠️ Keep fewer than 50 tests (agent must read)
