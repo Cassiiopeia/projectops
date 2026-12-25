@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.201.11  
-**Last updated:** 2026-12-24T22:17:19Z  
+**Current version:** 4.201.12  
+**Last updated:** 2026-12-25T00:29:05Z  
+
+---
+
+## [4.201.12] - 2026-12-25
+
+**PR:** #2202  
+
+**Bug fixes**
+- A stopped lead is no longer handed to an account that is about to reach its limit
 
 ---
 

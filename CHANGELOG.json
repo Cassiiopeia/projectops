@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T22:17:19Z",
-    "currentVersion": "4.201.11",
+    "lastUpdated": "2026-12-25T00:29:05Z",
+    "currentVersion": "4.201.12",
     "projectType": "basic",
-    "totalReleases": 614,
+    "totalReleases": 615,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.201.12",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2202,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A stopped lead is no longer handed to an account that is about to reach its limit",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A stopped lead is no longer handed to an account that is about to reach its limit"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.201.11",
       "project_type": "basic",
