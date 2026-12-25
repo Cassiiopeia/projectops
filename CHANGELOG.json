@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T01:38:13Z",
-    "currentVersion": "4.202.1",
+    "lastUpdated": "2026-12-25T01:59:34Z",
+    "currentVersion": "4.202.2",
     "projectType": "basic",
-    "totalReleases": 618,
+    "totalReleases": 619,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.202.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2221,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Orca workers now start on the assigned Claude model instead of the account default",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Orca workers now start on the assigned Claude model instead of the account default"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.202.1",
       "project_type": "basic",

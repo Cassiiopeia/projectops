@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.202.1  
-**Last updated:** 2026-12-25T01:38:13Z  
+**Current version:** 4.202.2  
+**Last updated:** 2026-12-25T01:59:34Z  
+
+---
+
+## [4.202.2] - 2026-12-25
+
+**PR:** #2221  
+
+**Bug fixes**
+- Orca workers now start on the assigned Claude model instead of the account default
 
 ---
 
