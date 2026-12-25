@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.204.1  
-**Last updated:** 2026-12-25T03:21:26Z  
+**Current version:** 4.205.0  
+**Last updated:** 2026-12-25T05:22:43Z  
+
+---
+
+## [4.205.0] - 2026-12-25
+
+**PR:** #2248  
+
+**New features**
+- Orchestra: a task sent to another computer for a capped model is counted on the computer that serves it; nothing starts there without a free seat.
 
 ---
 
