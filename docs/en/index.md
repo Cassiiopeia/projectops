@@ -64,5 +64,5 @@ Open a PR from a work branch and a **change summary** built from the commits is 
 
 ![Release PR merging automatically and a tag appearing](../images/feature-release.gif)
 
-Open a PR from the development branch to `main` and it writes the release notes, decides the version from commit titles (`feat`, `fix`, ...) and puts it in the PR title, merges automatically, and creates the **version tag**. This example had `feat` commits, so the minor version went up.
+Open the release PR (`main` → `deploy` on new installs) and it writes the release notes, decides the version from commit titles (`feat`, `fix`, ...) and puts it in the PR title, merges automatically, and creates the **version tag**. This example had `feat` commits, so the minor version went up.
 

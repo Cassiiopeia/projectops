@@ -178,7 +178,7 @@ npx projectops --mode skills
 ## 合わないケース
 
 - **GitHub 専用。** GitHub Actions と Issue・PR が前提です。
-- **2 つのブランチ。** リリースは開発ブランチからデフォルトブランチへ進みます（名前は `version.yml` で変更）。
+- **リリース用ブランチ。** 新規インストールでは、デフォルトブランチから `deploy` への PR がリリースです。デフォルトブランチからデプロイする場合は、作業は `develop` に集まり、`develop` → `main` の PR がリリースになります（このリポジトリの方式）。ブランチ名は `version.yml` で変更します。
 - **約 60 ファイル**がリポジトリに追加されます（ワークフロー、補助スクリプト、テンプレート）。
 - **リリースが頻繁です。** `latest` は `main` に追従します。`npx projectops@<version>` が固定するのはインストーラーだけで、ワークフローテンプレートは固定されません。
 - **サーバーデプロイは SSH で接続できる Docker ホストを前提とします。** 個人アクセストークンは任意です（[設定](https://cassiiopeia.github.io/projectops/getting-started)）。

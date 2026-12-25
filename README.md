@@ -177,7 +177,7 @@ It is not for you if your code is not on GitHub with GitHub Actions, or if you w
 ## When it is not a fit
 
 - **GitHub only.** It relies on GitHub Actions, issues and PRs.
-- **Two branches.** Releases go from a development branch to the default branch (names are set in `version.yml`).
+- **A release branch.** New installs release with a PR from the default branch into `deploy`. If the default branch is the one that deploys, work collects on `develop` and a `develop` → `main` PR releases (this repository works that way). Branch names are set in `version.yml`.
 - **About 60 files** land in your repo (workflows, helper scripts, templates).
 - **Frequent releases.** `latest` follows `main`; `npx projectops@<version>` pins the installer only, not the workflow templates.
 - **Server deploys assume a Docker host reachable over SSH.** A personal access token is optional ([setup](https://cassiiopeia.github.io/projectops/getting-started)).

@@ -63,7 +63,14 @@ and `.github/.projectops/` (install record). Commit them. See [CLI reference](./
 npx projectops --mode doctor
 ```
 
-**5. Create the development branch.** Work collects on `develop`. Releases go from `develop` to `main`.
+**5. Check the release branch.** By default you work on `main` and a PR from `main` into `deploy` is the release.
+The wizard creates `deploy` once the workflows are on `main` on origin; if it could not, the summary prints the command.
+
+```bash
+git fetch origin main && git push origin origin/main:refs/heads/deploy
+```
+
+If you chose `main` itself as the deploy branch, work collects on `develop` instead and a `develop` → `main` PR is the release:
 
 ```bash
 git checkout -b develop && git push -u origin develop
@@ -83,11 +90,11 @@ The type decides the next version:
 
 The highest one in the release wins. See [Version control](./version-control.md).
 
-**8. Push `develop`.** Merge your issue branches into `develop` and push it. Pushing does not release anything.
+**8. Push your work.** Merge your issue branches into `main` (`develop` in the develop layout) and push. Pushing does not release anything.
 
-**9. Open the release PR from `develop` to `main`.** Open it yourself or with the `/pro-changelog-deploy` skill.
+**9. Open the release PR from `main` to `deploy`** (`develop` to `main` in the develop layout). Open it yourself or with the `/pro-changelog-deploy` skill.
 The workflow then writes release notes, sets the version, updates `CHANGELOG.md` and `CHANGELOG.json`,
-merges the PR and tags the release. Deploy workflows run on `main`.
+merges the PR and tags the release. Deploy workflows run on the branch that received the PR.
 See [Changelog automation](./changelog-automation.md).
 
 ## If you only want Agent Skills
@@ -116,8 +123,8 @@ No. A workflow you changed is kept. The new template is saved in `.github/.proje
 **Do I need an AI key?**
 No. Release notes fall back to commit analysis. It needs no key and no network.
 
-**I pushed `develop` but no release happened.**
-That is expected. A release starts only when a `develop` → `main` PR is opened.
+**I pushed my work but no release happened.**
+That is expected. A release starts when the release PR is opened (`main` → `deploy`, or `develop` → `main`).
 
 **The release PR was not merged automatically.**
 Turn on "Allow auto-merge" in the repository settings and check branch protection.

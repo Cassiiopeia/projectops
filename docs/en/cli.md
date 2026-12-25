@@ -27,8 +27,8 @@ The wizard asks in this order. Most defaults are the recommended values, so pres
 | 3 | Choose the project kind | Fewer follow-up questions depending on whether you deploy a server or app, or publish a library |
 | 4 | Choose how to deploy the runnable | Docker + SSH server deployment (default), Vercel, or no deployment |
 | 5 | Choose the PR comment mode | Change summary, code review (CodeRabbit), both, or none |
-| 6 | Development (release source) branch | The branch that collects development and is raised to the default branch (default `develop`). If it does not exist, the wizard offers to create it and push it to the remote |
-| 7 | Deploy branch | The branch whose push runs the deploy workflows (store upload, server deploy). Defaults to the default branch; you can name a separate one such as `deploy`. If it does not exist, the wizard says so and asks whether to create it (default no), and warns that the first push to it runs the deploys |
+| 6 | Deploy branch | A push to it (or a release PR merged into it) raises the version and runs the release and deploy workflows. New installs default to `deploy`, and you work on the default branch |
+| 7 | Development (release source) branch | Asked only if you picked the default branch in 6 (default `develop`). If it does not exist, the wizard offers to create it and push it |
 | 8 | Secret server backup | Whether to include the Secret server backup workflow |
 | 9 | Deployment environment values | Service name, domain, JDK version, etc. You can choose "Install everything with the defaults above" |
 | 10 | AI agent skills | Whether to also install them for Claude Code, Cursor, Gemini CLI, Codex CLI, GitHub Copilot, PI and omp (oh-my-pi) |
@@ -73,8 +73,8 @@ The `--mode` value decides what to install. Without it, the CLI runs interactive
 | `--intent KIND` | Project kind: `app` `library` `both` `none` `manual`. If omitted, inferred from `--deploy`/`--publish`. `library`/`none` skip the deploy question, and `app`/`none` skip the publish question |
 | `--deploy TARGET` | Deployment, pick one: `docker-ssh` (default) `vercel` `none` |
 | `--publish CSV` | Publish targets: `nexus,npm,github-packages` (default: none) |
-| `--deploy-branch NAME` | Head branch of the release PR (default `develop`). It is separate from the default (deployment) branch |
-| `--deploy-trigger-branch NAME` | Branch whose push runs the deploy workflows. Set it only when it differs from the default branch (default: the default branch) |
+| `--release-branch NAME` | Branch that deploys. New installs default to `deploy` (a default branch → `deploy` PR is the release). Give the default branch name for the `develop` → default branch layout |
+| `--development-branch NAME` | Development branch (default `develop`). Only when the default branch deploys |
 | `--create-development-branch` | Non-interactive runs: create the development branch from the default branch and push it to origin when it is missing. Does nothing if it exists. The push never asks for credentials, so a remote that needs a login fails at once instead of waiting; a failed push does not fail the run and the summary prints the command to run yourself (default: off) |
 | `--secret-backup` / `--no-secret-backup` | Include or exclude the Secret backup workflow |
 | `--ai-summary` / `--no-ai-summary` | Include or exclude the PR change summary workflow |
