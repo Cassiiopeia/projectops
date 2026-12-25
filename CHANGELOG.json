@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T07:00:58Z",
-    "currentVersion": "4.208.1",
+    "lastUpdated": "2026-12-25T07:05:31Z",
+    "currentVersion": "4.208.2",
     "projectType": "basic",
-    "totalReleases": 632,
+    "totalReleases": 633,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.208.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2285,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The code-consult merge check now explains why it refuses a pull request, and lets document-only changes through, instead of failing with an internal error\n  * A full model seat is now reported as refused, so scripts that wait for it behave correctly\n  * On Windows, a command whose output reader closed early no longer prints a traceback",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The code-consult merge check now explains why it refuses a pull request, and lets document-only changes through, instead of failing with an internal error",
+            "A full model seat is now reported as refused, so scripts that wait for it behave correctly",
+            "On Windows, a command whose output reader closed early no longer prints a traceback"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.208.1",
       "project_type": "basic",

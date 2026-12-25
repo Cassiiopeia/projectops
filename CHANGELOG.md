@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 4.208.1  
-**Last updated:** 2026-12-25T07:00:58Z  
+**Current version:** 4.208.2  
+**Last updated:** 2026-12-25T07:05:31Z  
+
+---
+
+## [4.208.2] - 2026-12-25
+
+**PR:** #2285  
+
+**Bug fixes**
+- The code-consult merge check now explains why it refuses a pull request, and lets document-only changes through, instead of failing with an internal error
+- A full model seat is now reported as refused, so scripts that wait for it behave correctly
+- On Windows, a command whose output reader closed early no longer prints a traceback
 
 ---
 
