@@ -35,7 +35,7 @@ two versions and asked before running.*
 
 ## 3. Verdict and next order in one message
 
-A finished worker never waits. "Read and merged; one thing I saw: …; next: …". Keep the session that knows the subject;
+A finished worker never waits (`next <worker> --verdict F --order F` does both and keeps the ledger true). "Read and merged; one thing I saw: …; next: …". Keep the session that knows the subject;
 a new session only for a new subject or when all who know it are busy. Waiting for a build, a store or a person is not
 work: give build-free work meanwhile. Never answer a report with "got it".
 *Example: "Merged. One small gap: a paused job is given back twice if the app is updated while waiting; close it in your
