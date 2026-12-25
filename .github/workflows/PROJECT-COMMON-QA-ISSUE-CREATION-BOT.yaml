@@ -70,7 +70,7 @@ jobs:
 
     steps:
       - name: Add 👀 reaction to the comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -88,7 +88,7 @@ jobs:
       # The posted text is built by .github/scripts/qa_bot_messages.py in the version.yml language (options.language) (#787).
       # Fetch only the needed files. Settings are read from the default branch, so a PR cannot swap the language.
       - name: Check out the message module
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts
@@ -96,7 +96,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Create QA issue
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           DEFAULT_QA_ASSIGNEE: ${{ env.DEFAULT_QA_ASSIGNEE }}
         with:

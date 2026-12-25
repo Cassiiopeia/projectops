@@ -316,7 +316,7 @@ update; this setting is kept and written back in on every update.
      e2e:
        runs-on: ubuntu-latest
        steps:
-         - uses: actions/checkout@v5
+         - uses: actions/checkout@v7
          - run: ./tool/e2e/run.sh   # fail here = no release
    ```
 

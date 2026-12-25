@@ -49,7 +49,7 @@ jobs:
     steps:
       # 1. Check out the source
       - name: Check out code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # 2. Create the env file
       - name: Create environment file (${{ env.ENV_FILE }})
@@ -95,7 +95,7 @@ jobs:
       # 4. Cache npm dependencies
       - name: Cache npm dependencies
         if: steps.pm.outputs.manager == 'npm' || steps.pm.outputs.manager == 'none'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.npm
           key: ${{ runner.os }}-npm-${{ hashFiles('**/package-lock.json') }}
@@ -106,7 +106,7 @@ jobs:
       # Skip npm ci when package-lock.json has not changed
       - name: Cache node_modules
         id: node-modules-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: "**/node_modules"
           # Without a lock file the hash is empty, the key is fixed, and old caches are used even if package.json changes — use the package.json hash only then
@@ -135,7 +135,7 @@ jobs:
       # 7. Cache the Next.js build (for Next.js projects)
       # Cache the .next/cache folder to speed up incremental builds
       - name: Cache Next.js build
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .next/cache
           key: ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json', '**/yarn.lock', '**/pnpm-lock.yaml') }}-${{ hashFiles('**.[jt]s', '**.[jt]sx') }}
@@ -194,7 +194,7 @@ jobs:
       # Save the log whether the build succeeded or not
       - name: Upload build log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-log
           path: build_log.txt

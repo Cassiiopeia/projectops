@@ -120,7 +120,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -133,7 +133,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -200,7 +200,7 @@ jobs:
       - name: Create progress comment
         id: comment
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ steps.info.outputs.branch_name }}
         with:
@@ -293,7 +293,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -306,7 +306,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -325,13 +325,13 @@ jobs:
 
       - name: Record analyze start time
         id: analyze_start
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             core.setOutput('time', Date.now().toString());
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # Compare the template's pinned Flutter/Java versions <-> the repo (pubspec, .fvmrc, Gradle) — warn only on mismatch (#758)
       - name: Check toolchain versions
@@ -363,7 +363,7 @@ jobs:
 
       # Flutter cache
       - name: Cache Flutter dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-flutter-pub-${{ hashFiles('**/pubspec.lock') }}
@@ -387,7 +387,7 @@ jobs:
       - name: Record analyze result
         id: result
         if: always()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -429,7 +429,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -442,7 +442,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -461,13 +461,13 @@ jobs:
 
       - name: Record build start time
         id: build_start
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             core.setOutput('time', Date.now().toString());
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # Create the .env file
       - name: Create .env file
@@ -497,7 +497,7 @@ jobs:
 
       # Flutter cache
       - name: Cache Flutter dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-flutter-pub-${{ hashFiles('**/pubspec.lock') }}
@@ -505,7 +505,7 @@ jobs:
 
       # Gradle cache
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -522,7 +522,7 @@ jobs:
 
       # Set up Java
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: "temurin"
           java-version: ${{ vars.JAVA_VERSION || env.JAVA_VERSION }}
@@ -562,7 +562,7 @@ jobs:
       - name: Record build result
         id: result
         if: always()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -604,7 +604,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -617,7 +617,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -636,13 +636,13 @@ jobs:
 
       - name: Record build start time
         id: build_start
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             core.setOutput('time', Date.now().toString());
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # Empty = latest stable Xcode on the runner; if the pinned version is missing on the runner, print the installed list and fail (#758)
       # Can also be pinned with the repo variable XCODE_VERSION (kept across template updates)
@@ -703,7 +703,7 @@ jobs:
 
       # Flutter cache
       - name: Cache Flutter dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-flutter-pub-${{ hashFiles('**/pubspec.lock') }}
@@ -757,7 +757,7 @@ jobs:
       - name: Record build result
         id: result
         if: always()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -790,7 +790,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -803,7 +803,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -821,7 +821,7 @@ jobs:
           rm -rf .projectops-messages
 
       - name: Update the final result comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.prepare.outputs.branch_name }}
         with:

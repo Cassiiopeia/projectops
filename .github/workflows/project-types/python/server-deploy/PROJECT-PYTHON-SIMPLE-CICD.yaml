@@ -116,7 +116,7 @@ jobs:
     steps:
       # 1. Check out the source
       - name: Check out code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # Preflight (#666)
       # Right after a fresh install, a missing Secret, Dockerfile or gradlew is normal. Left alone, a later step

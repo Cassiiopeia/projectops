@@ -42,7 +42,7 @@ jobs:
     # No need to run on pushes made by the automatic version commit ([skip ci])
     if: "!contains(github.event.head_commit.message, '[skip ci]')"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           fetch-tags: true

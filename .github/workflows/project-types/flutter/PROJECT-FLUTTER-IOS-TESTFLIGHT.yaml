@@ -255,7 +255,7 @@ jobs:
           echo "✅ Preflight check passed"
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}   # the commit this run was started for, however long it waited
           fetch-depth: 0
@@ -401,14 +401,14 @@ jobs:
           fi
 
       - name: Upload release notes
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-notes
           path: final_release_notes.txt
           retention-days: 1
 
       - name: Upload project files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: project-files
           # Monorepo support: outputs are relative to APP_ROOT, so the path prefix is needed.
@@ -450,7 +450,7 @@ jobs:
     steps:
       # Check out the commit pinned by the prep job (no pull)
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare-build.outputs.commit_sha }}
           fetch-depth: 0
@@ -487,7 +487,7 @@ jobs:
           done
 
       - name: Download project files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: project-files
           # Uploads add the APP_ROOT prefix, so extracting at the repo root restores the original location
@@ -516,7 +516,7 @@ jobs:
           cache: true
 
       - name: Cache Flutter dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-flutter-pub-${{ hashFiles('**/pubspec.lock') }}
@@ -611,7 +611,7 @@ jobs:
           echo "ASC_KEY_PATH=$HOME/.appstoreconnect/private_keys/AuthKey_${API_KEY_ID}.p8" >> "$GITHUB_ENV"
 
       - name: Download release notes
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: release-notes
           path: .
@@ -836,7 +836,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout scripts
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare-build.outputs.commit_sha }}
           sparse-checkout: .github/scripts
@@ -866,7 +866,7 @@ jobs:
       checks: read
     steps:
       - name: Checkout scripts
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: .github/scripts
 

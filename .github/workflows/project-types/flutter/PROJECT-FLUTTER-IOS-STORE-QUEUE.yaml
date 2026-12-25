@@ -46,7 +46,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           # 배포 이력만 신뢰하고 이후 Fastlane에는 Git 인증 정보를 남기지 않음
           ref: refs/heads/main
