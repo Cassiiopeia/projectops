@@ -41,7 +41,7 @@ from common.gh_client import (  # noqa: E402,F401  (handler dependency — tests
     list_labels, get_issue_labels, add_issue_labels, remove_issue_label, set_issue_labels,
     add_assignees, remove_assignees,
     list_pulls, update_pull_request, create_pull_request,
-    get_pull_detail, merge_pull_request, get_branch_head,
+    get_pull_detail, list_pull_file_names, merge_pull_request, get_branch_head,
     search_issues,
     get_user_type, list_repos, get_repo_detail, get_readme, get_languages, list_commits, create_repo,
     update_repo_visibility, update_repo_about, delete_repo, list_tree_paths, get_repo_file_text,

@@ -56,6 +56,8 @@ hash of the downloaded file, the first error of the failed job) and record the c
 A proof on a fake shows the code path, not the real system: ask which one it was.
 *Example: a worker reported a query fix as proven, then corrected itself: its fake store skipped the real query
 condition.*
+*Example: a new merge check passed every case against a stub API and failed on the first real pull request: a
+function was never wired into the real command.*
 *Example: a picture showed a separator left alone at the end of a wrapped line; every test had passed.*
 
 Before you merge, look for the lines your own rules require in the pull request (a review line, a report, proof). A rule
