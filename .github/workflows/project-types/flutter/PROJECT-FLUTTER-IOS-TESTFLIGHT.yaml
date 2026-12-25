@@ -130,6 +130,8 @@ permissions:
   # GITHUB_TOKEN only reads. Declaring it keeps this workflow from gaining more permissions than needed
   # even if the repo default later changes to write (#595).
   contents: read
+  # Wait for the version bump of a direct push before judging the version
+  actions: read
   # Read the labels of the merged release PR (per-release store review choice, #1644). Only the queue job below writes (contents: write)
   pull-requests: read
 
@@ -272,6 +274,7 @@ jobs:
         working-directory: ${{ github.workspace }}
         env:
           BRANCH_NAME: ${{ github.ref_name }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/store_build_guard.py superseded "$BRANCH_NAME"
 
       # Empty = latest stable Xcode on the runner; if the pinned version is missing on the runner, print the installed list and fail (#758)

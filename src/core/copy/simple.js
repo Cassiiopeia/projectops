@@ -39,6 +39,8 @@ export function copyScripts(tempDir, targetRoot = ".") {
     // Called when the Flutter build workflow settles .env and dart-define in one place.
     // Does nothing in repos without the config (.github/config/build-profile.json).
     "apply_build_profile.py",
+    // A push run of a store workflow waits for its version bump (imported by store_build_guard.py).
+    "version_bump_wait.py",
     // Build number rules for iOS/Android test builds and iOS releases. The only home of the numbering rules.
     "build_number.py",
     // Step outputs ($GITHUB_OUTPUT) + JSON result line, imported by build_number, ios_release and expo_app
