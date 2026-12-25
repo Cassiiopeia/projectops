@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from pro_image import background, commands, history  # noqa: E402
-from pro_image.json_arguments import BadArgumentsExit, JsonArgumentParser, bad_args_response  # noqa: E402
+from pro_image.json_arguments import BadArgumentsExit, JsonArgumentParser, bad_args_response, write_line  # noqa: E402
 
 
 # Global output options (same contract as scripts/common/emit.py) — this CLI does not use common, so a small copy
@@ -82,13 +82,11 @@ def emit(payload: dict) -> int:
     shaped = _shape_output(payload)
     # String --field values print verbatim (same as common)
     if isinstance(shaped, str):
-        sys.stdout.write(shaped + "\n")
-        sys.stdout.flush()
+        write_line(shaped)
         return 0
     # Non-UTF-8 console (Windows cp949, cp1252): non-ASCII paths as \uXXXX (? replacement breaks paths; JSON restores them)
     is_utf8_stdout = (getattr(sys.stdout, "encoding", "") or "").lower().replace("-", "") == "utf8"
-    sys.stdout.write(json.dumps(shaped, ensure_ascii=not is_utf8_stdout, default=str) + "\n")
-    sys.stdout.flush()
+    write_line(json.dumps(shaped, ensure_ascii=not is_utf8_stdout, default=str))
     is_field_missing = isinstance(shaped, dict) and shaped.get("code") == "field_not_found"
     return 0 if payload["ok"] and not is_field_missing else 1
 

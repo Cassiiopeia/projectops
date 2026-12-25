@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from brain import collect, commands, connect_commands, credentials, dest_commands, install_guide, repo_facts, setup_team  # noqa: E402
-from brain.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
+from brain.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, write_line, render_fields,  # noqa: E402
                                   split_output_options)
 
 
@@ -29,13 +29,11 @@ def emit(payload: dict, text_only: bool = False) -> int:
     payload.setdefault("next", None)
     if _output_fields is not None and payload["ok"]:
         text, is_found = render_fields(payload, _output_fields)
-        sys.stdout.write(text + "\n")
-        sys.stdout.flush()
+        write_line(text)
         return 0 if is_found else 1
     # gaps --format text: plain log lines for brain sync scripts
     output = payload["text"] if text_only and payload["ok"] and "text" in payload else json.dumps(payload, ensure_ascii=False, default=str)
-    sys.stdout.write(output + "\n")
-    sys.stdout.flush()
+    write_line(output)
     return 0 if payload["ok"] else 1
 
 

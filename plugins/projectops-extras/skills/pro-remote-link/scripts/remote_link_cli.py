@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from remote_apps import SUPPORTED_APPS, harness_path  # noqa: E402
 from tunnel import cloudflared, links, opening, probe, processes, state  # noqa: E402
 from tunnel.url_path import url_path  # noqa: E402
-from tunnel.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response,  # noqa: E402
+from tunnel.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, write_line,  # noqa: E402
                                    render_fields, split_output_options)
 
 # --field / --fields of this run (set by main, read by emit)
@@ -30,11 +30,9 @@ def emit(payload: dict) -> int:
     payload.setdefault("next", None)
     if _output_fields is not None and payload["ok"]:
         text, is_found = render_fields(payload, _output_fields)
-        sys.stdout.write(text + "\n")
-        sys.stdout.flush()
+        write_line(text)
         return 0 if is_found else 1
-    sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str) + "\n")
-    sys.stdout.flush()
+    write_line(json.dumps(payload, ensure_ascii=False, default=str))
     return 0 if payload["ok"] else 1
 
 

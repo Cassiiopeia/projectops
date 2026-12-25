@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from dataclasses import dataclass
 
@@ -20,6 +21,17 @@ for _stream in (sys.stdout, sys.stderr):
 # Output options taking one value, anywhere in argv: --field a.b.0 / --fields a,b
 FIELD_OPTION = "--field"
 FIELDS_OPTION = "--fields"
+
+
+def write_line(text: str, stream=None) -> None:
+    """One answer line (stdout unless given). A reader that exited first (head, a script that never reads) is not an error:
+    later output and the exit flush go to devnull, so no traceback follows"""
+    stream = stream or sys.stdout
+    try:
+        stream.write(text + "\n")
+        stream.flush()
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
 
 
 class BadArgumentsExit(SystemExit):

@@ -15,10 +15,11 @@ Global output options (run_cli pulls them from argv):
 import difflib
 import itertools
 import json
-import os
 import sys
 from pathlib import Path
 from typing import Any, Optional
+
+from .json_arguments import write_line
 
 # A Windows code page (cp949) must not decide the output bytes, also without PYTHONIOENCODING
 for _stream in (sys.stdout, sys.stderr):
@@ -117,12 +118,7 @@ def _to_brief(payload: dict) -> dict:
 
 
 def _write(payload: Any) -> None:
-    try:
-        sys.stdout.write((payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)) + "\n")
-        sys.stdout.flush()
-    except BrokenPipeError:
-        # Reader (head etc.) exited first > send later output and exit flush to devnull (prevents re-emit and exit-warning tracebacks)
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    write_line(payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False))
 
 
 def _emit_fields(payload: dict, field: str) -> int:
