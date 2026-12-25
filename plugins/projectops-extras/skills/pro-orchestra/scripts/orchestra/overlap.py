@@ -28,6 +28,19 @@ def conflicting_task_ids(task: dict, tasks: list, agent_id: Optional[str] = None
             and scopes_overlap(task["scope"], other["scope"])]
 
 
+def shared_files(tasks: list, run_repo: str) -> list:
+    """Pairs of held tasks of different workers whose files meet in one repository, to show the lead
+    Another worktree does not hide a pair here: the two changes still meet at merge
+    """
+    held = [task for task in tasks if task.get("status") in HELD_STATUSES and not is_read_only(task)]
+    return [{"task_ids": [first["id"], second["id"]], "repo": first.get("repo") or run_repo,
+             "files": sorted({*first["scope"], *second["scope"]})}
+            for position, first in enumerate(held) for second in held[position + 1:]
+            if first.get("agent_id") != second.get("agent_id")
+            and (first.get("repo") or run_repo) == (second.get("repo") or run_repo)
+            and scopes_overlap(first["scope"], second["scope"])]
+
+
 def is_read_only(task: dict) -> bool:
     """A read-only kind, or a worker on a fixed commit that may not push (no branch)"""
     return task.get("kind") in READ_ONLY_KINDS or (bool(task.get("commit")) and not task.get("branch"))
