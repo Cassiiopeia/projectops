@@ -245,6 +245,10 @@ jobs:
     - name: Comment on PR (Failure)
       if: github.event_name == 'pull_request' && steps.report.outputs.overall_status == '❌ failed'
       uses: actions/github-script@v7
+      env:
+        COMPILE_ERRORS: ${{ steps.errors.outputs.compile_errors }}
+        TEST_ERRORS: ${{ steps.errors.outputs.test_errors }}
+        BUILD_ERRORS: ${{ steps.errors.outputs.build_errors }}
       with:
         github-token: ${{ secrets.GITHUB_TOKEN }}
         script: |
@@ -266,18 +270,18 @@ jobs:
           let errorDetails = '';
           
           // Add compile errors
-          if ('${{ steps.errors.outputs.compile_errors }}') {
-            errorDetails += '${{ steps.errors.outputs.compile_errors }}\n\n';
+          if (process.env.COMPILE_ERRORS) {
+            errorDetails += `${process.env.COMPILE_ERRORS}\n\n`;
           }
           
           // Add test errors
-          if ('${{ steps.errors.outputs.test_errors }}') {
-            errorDetails += '${{ steps.errors.outputs.test_errors }}\n\n';
+          if (process.env.TEST_ERRORS) {
+            errorDetails += `${process.env.TEST_ERRORS}\n\n`;
           }
           
           // Add build errors
-          if ('${{ steps.errors.outputs.build_errors }}') {
-            errorDetails += '${{ steps.errors.outputs.build_errors }}\n\n';
+          if (process.env.BUILD_ERRORS) {
+            errorDetails += `${process.env.BUILD_ERRORS}\n\n`;
           }
           
           // The '🔧 CI Build Check' marker that finds the existing comment stays in the title in every language

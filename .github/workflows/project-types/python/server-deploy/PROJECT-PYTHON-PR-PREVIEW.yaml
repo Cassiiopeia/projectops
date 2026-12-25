@@ -504,6 +504,8 @@ jobs:
 
       - name: Deployment complete comment
         uses: actions/github-script@v7
+        env:
+          BRANCH_NAME: ${{ steps.pr.outputs.ref }}
         with:
           script: |
             const { t, elapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -535,7 +537,7 @@ jobs:
             envRows.push(t('python_preview.row.container', { container: `${projectName}-pr-${prNumber}` }));
             envRows.push(t('python_preview.row.commit', { sha }));
 
-            const branchName = '${{ steps.pr.outputs.ref }}';
+            const branchName = process.env.BRANCH_NAME;
 
             const body = [
               t('python_preview.heading.deployed', { kind: 'PR' }),
