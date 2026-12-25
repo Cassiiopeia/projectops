@@ -55,12 +55,24 @@ export function printAnalysisCard({ mode = "", modeLabel = "", types = [], versi
   out(`${GUT}\n`);
 }
 
+// Longest wait for one tool to answer a status question; installs have no limit
+const DETECT_TIMEOUT_MS = 10_000;
+
 // IDE skills: ask every adapter what it sees (adapters never throw by contract).
-export function collectIdeStatuses(io) {
+// A tool that does not answer in time is marked isUnchecked
+export function collectIdeStatuses(io, timeoutMs = DETECT_TIMEOUT_MS) {
   return ADAPTERS.map((a) => {
+    let isUnchecked = false;
+    const boundedIo = { ...io, run: (cmd, args, opts) => {
+      // One silent tool is asked once, not once per status question
+      if (isUnchecked) return { code: 127, stdout: "", stderr: "", isTimedOut: true };
+      const answer = io.run(cmd, args, { timeoutMs, ...opts });
+      isUnchecked = !!answer.isTimedOut;
+      return answer;
+    } };
     let st;
-    try { st = a.detect(io); } catch { st = { installed: false, version: null, cliMissing: true, note: t("ide.detectFailed") }; }
-    return { id: a.id, label: a.label, ...st };
+    try { st = a.detect(boundedIo); } catch { st = { installed: false, version: null, cliMissing: true, note: t("ide.detectFailed") }; }
+    return { id: a.id, label: a.label, ...st, ...(isUnchecked && { isUnchecked, note: t("ide.unchecked") }) };
   });
 }
 
@@ -69,7 +81,10 @@ export function printIdeStatus(statuses, out = (s) => process.stdout.write(s)) {
   out(`${HEAD}  ${paint(t("ide.title"), A.bold)}\n`);
   for (const s of statuses) {
     let mark, detail;
-    if (s.installed) {
+    if (s.isUnchecked) {
+      mark = paint("?", A.yellow);
+      detail = paint(s.note, A.yellow);
+    } else if (s.installed) {
       mark = OK;
       detail = paint(`${t("ide.installed")}${s.version ? ` v${s.version}` : ""}${s.scope ? ` (${s.scope})` : ""}`, A.green);
     } else if (s.cliMissing) {
@@ -79,7 +94,7 @@ export function printIdeStatus(statuses, out = (s) => process.stdout.write(s)) {
       mark = paint("-", A.dim);
       detail = paint(t("ide.notInstalled"), A.dim);
     }
-    out(`${GUT}  ${mark} ${s.label.padEnd(14)} ${detail}${s.note && !s.cliMissing ? paint(`  ${s.note}`, A.dim) : ""}\n`);
+    out(`${GUT}  ${mark} ${s.label.padEnd(14)} ${detail}${s.note && !s.cliMissing && !s.isUnchecked ? paint(`  ${s.note}`, A.dim) : ""}\n`);
   }
   out(`${GUT}\n`);
 }

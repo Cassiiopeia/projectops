@@ -23,14 +23,14 @@ export function which(cmd) {
 }
 
 // run(cmd, args, opts) → {code, stdout, stderr}. Synchronous.
-// Supports opts.cwd and opts.env. If the launch itself fails (no file, etc.), code=127.
+// opts: cwd, env, timeoutMs. Launch failure = code 127; stopped by timeoutMs also sets isTimedOut.
 //
 // Windows: claude/gemini/codex/pi are .cmd/.ps1 shell launchers that spawnSync cannot start directly.
 // shell:true + an args array triggers the DEP0190 (unescaped args) warning → pass cmd.exe a single safely quoted
 // command string. args are only our hardcoded values + URL/scope, so they are trusted,
 // but they are still wrapped in double quotes to guard against spaces and special characters.
 export function run(cmd, args = [], opts = {}) {
-  const common = { cwd: opts.cwd, env: opts.env || process.env, encoding: "utf8", windowsHide: true };
+  const common = { cwd: opts.cwd, env: opts.env || process.env, encoding: "utf8", windowsHide: true, timeout: opts.timeoutMs, killSignal: "SIGKILL" };
   let r;
   if (process.platform === "win32") {
     const line = [cmd, ...args].map(winQuote).join(" ");
@@ -38,7 +38,7 @@ export function run(cmd, args = [], opts = {}) {
   } else {
     r = spawnSync(cmd, args, common); // POSIX needs no shell (safe)
   }
-  if (r.error) return { code: 127, stdout: "", stderr: String(r.error.message || r.error) };
+  if (r.error) return { code: 127, stdout: "", stderr: String(r.error.message || r.error), isTimedOut: r.error.code === "ETIMEDOUT" };
   return { code: r.status ?? 0, stdout: r.stdout || "", stderr: r.stderr || "" };
 }
 

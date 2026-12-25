@@ -31,6 +31,8 @@ export async function selectMode({ update = null } = {}) {
 export async function confirmProjectMenu() {
   return engine.select({
     message: t("confirm.prompt"),
+    // ESC keeps this menu open (cancel is a row of its own)
+    hint: t("confirm.hint"),
     options: [
       { value: "continue", label: t("confirm.continue") },
       { value: "edit", label: t("confirm.edit") },
@@ -122,7 +124,7 @@ export function installKind(info) { _installKind(info); }
 export function selectStart(input) { return engine.select(input); }
 // Tools the AI skills can be installed into on this machine
 export function skillTargets() {
-  return collectIdeStatuses(defaultIo()).filter((status) => !status.cliMissing).map(({ id, label }) => ({ id, label }));
+  return collectIdeStatuses(defaultIo()).filter((status) => !status.cliMissing).map(({ id, label, isUnchecked }) => ({ id, label, isUnchecked }));
 }
 export function ideStatus() { _ideStatus(collectIdeStatuses(defaultIo())); }
 export function summary(ctx, targetRoot) { _summary(ctx, targetRoot); }

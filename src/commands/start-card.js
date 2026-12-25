@@ -118,7 +118,11 @@ async function pickSetting(io, message, values) {
  * Returns { action: "start"|"cancel"|"scope", mode, skillTargets: [ids], isDeployChosen }
  */
 export async function runStartCard({ cwd, tempDir, settings, io, trace, edit, preview }) {
-  const skillTargets = io.skillTargets?.() ?? [];
+  const tools = io.skillTargets?.() ?? [];
+  // A tool that did not answer is left out of the install and named under the card
+  const skillTargets = tools.filter((tool) => !tool.isUnchecked);
+  const unchecked = tools.filter((tool) => tool.isUnchecked).map((tool) => tool.label).join(", ");
+  const uncheckedLines = unchecked ? [t("start.skills.unchecked", { names: unchecked })] : [];
   let isInstallingSkills = true;
   let isDeployChosen = false;
 
@@ -136,7 +140,7 @@ export async function runStartCard({ cwd, tempDir, settings, io, trace, edit, pr
     const choice = await io.selectStart({
       message: t("start.title"),
       options: menuOptions(rows, firstShown, process.stdout.columns || 80),
-      footer: outcomeLines({ cwd, settings, preview }),
+      footer: [...outcomeLines({ cwd, settings, preview }), ...uncheckedLines],
     });
     trace.event("prompt", "start-card", isCancel(choice) ? "esc" : String(choice));
 
