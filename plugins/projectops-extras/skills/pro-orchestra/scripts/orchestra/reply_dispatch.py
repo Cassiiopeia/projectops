@@ -140,7 +140,9 @@ def resolve_workspace(machine, project, source, runtime):
     try:
         data = json.loads(Path(source).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        data = []
+        # An unread file answered as ambiguous would send the user to fix the machine settings
+        return {"ok": False, "code": "workspaces_file_unreadable",
+                "summary": f"Cannot read JSON from --workspaces-file {source}. Save the list_workspaces reply there and repeat dispatch."}
     rows = data.get("workspaces", []) if isinstance(data, dict) else data
     # 원격 경로가 여러 개면 첫 결과를 임의로 고르지 않는다.
     matches = [row["workspaceId"] for row in (rows if isinstance(rows, list) else [])
