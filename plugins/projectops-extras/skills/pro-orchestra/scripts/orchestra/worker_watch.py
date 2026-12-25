@@ -114,7 +114,15 @@ def _is_still_at_work(run: Path, task: dict, overdue_seconds: float) -> bool:
     if running and ref in running and time.time() - running[ref] < BACKGROUND_WAIT_LIMIT_MINUTES * 60:
         return True
     waiting = runtime.background_refs()
-    return bool(waiting) and ref in waiting and overdue_seconds < BACKGROUND_WAIT_LIMIT_MINUTES * 60
+    if not waiting or ref not in waiting:
+        return False
+    # The wait is timed from the session's last move, not from the lease: work sent on by a message renews no lease
+    last_updates = getattr(runtime, "last_updates", None)
+    moves = [(last_updates() or {}).get(ref) if last_updates else None,
+             transcript.stat().st_mtime if transcript else None]
+    last_move = max((moment for moment in moves if moment), default=None)
+    quiet_seconds = overdue_seconds if last_move is None else time.time() - last_move
+    return quiet_seconds < BACKGROUND_WAIT_LIMIT_MINUTES * 60
 
 
 def _has_worker_ended(run: Path, task: dict) -> bool:

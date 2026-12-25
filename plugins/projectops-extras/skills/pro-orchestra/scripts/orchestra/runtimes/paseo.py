@@ -59,6 +59,11 @@ REMOTE_STOP_TEXT = ("Stop the current task now. Delete the temporary folder you 
 
 
 
+def _update_times(rows) -> dict:
+    parsed = ((row.get("id"), leases.parse_timestamp(row.get("updatedAt"))) for row in rows)
+    return {ref: updated.timestamp() for ref, updated in parsed if updated}
+
+
 def _has_background_work(row: dict) -> bool:
     """A background command of the row runs; a heartbeat alone is a timer, not work (count includes them)"""
     work = row.get("backgroundWork") or {}
@@ -209,14 +214,12 @@ class PaseoRuntime:
     def running_since(self) -> Optional[dict]:
         """{ref: epoch of its last update} of the rows with a turn running"""
         rows = _listed_agents()
-        if rows is None:
-            return None
-        found = {}
-        for row in rows:
-            updated = leases.parse_timestamp(row.get("updatedAt")) if row.get("status") == RUNNING_STATUS else None
-            if updated:
-                found[row.get("id")] = updated.timestamp()
-        return found
+        return None if rows is None else _update_times(row for row in rows if row.get("status") == RUNNING_STATUS)
+
+    def last_updates(self) -> Optional[dict]:
+        """{ref: epoch of its last update} of every row, idle ones too"""
+        rows = _listed_agents()
+        return None if rows is None else _update_times(rows)
 
     def background_refs(self) -> Optional[set]:
         rows = _listed_agents()
