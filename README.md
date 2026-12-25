@@ -46,7 +46,7 @@ Every card above is a real record from this repository. You open an issue (or `/
 
 **Measured on this repository.** The 29 release PRs opened from develop to main between 2026-11-07 and 2026-11-13 each went from opened to merged, with the version decided, CHANGELOG and README updated and the tag created, in a median of **30 seconds** (fastest 25, slowest 50). Nobody touched them after opening. Check it yourself: compare `created_at` and `merged_at` of the merged release PRs (`GET /repos/Cassiiopeia/projectops/pulls?state=closed&base=main`).
 
-**Running in six other public repositories.** Release PRs merged into `main`, counted 2026-12-25. All six belong to the same owner, so this is not outside adoption.
+**Shipping releases in six public repositories: 314 release PRs merged, with a median of 30 to 38 seconds from open to merged in four of them.**
 
 | Repository | What ships | Merged release PRs | Median, open → merged | Closed unmerged |
 |---|---|---|---|---|
@@ -56,6 +56,8 @@ Every card above is a real record from this repository. You open an issue (or `/
 | [secbrief](https://github.com/Cassiiopeia/secbrief/pulls?q=is%3Apr+base%3Amain) | React Native Expo app + Spring server | 37 since 2026-11-21 (latest [#416](https://github.com/Cassiiopeia/secbrief/pull/416)) | 30 s (24 s to 53 s) | 2 |
 | [suh-logger](https://github.com/Cassiiopeia/suh-logger/pulls?q=is%3Apr+base%3Amain) | Spring Boot library | 6 since 2026-10-08 (latest [#107](https://github.com/Cassiiopeia/suh-logger/pull/107)) | 61 s (25 s to 4 min) | 1 |
 | [suh-api-log](https://github.com/Cassiiopeia/suh-api-log/pulls?q=is%3Apr+base%3Amain) | Spring Boot library | 5 since 2026-10-13 (latest [#63](https://github.com/Cassiiopeia/suh-api-log/pull/63)) | 53 s (24 s to 11 min) | 0 |
+
+All six belong to the same owner (counted 2026-12-25).
 
 <details>
 <summary>See it run: issue, PR summary and release, recorded in a sample repo (real time in the corner)</summary>

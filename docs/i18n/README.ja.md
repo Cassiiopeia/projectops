@@ -47,7 +47,7 @@ Node.js 20.12 以上と Git が必要です（Agent Skills には Python 3 も�
 
 **このリポジトリで計測しました。** 2026-11-07 から 2026-11-13 に develop から main へ開かれたリリース PR 29 件は、開いてからバージョン決定、CHANGELOG・README 更新、タグ作成を終えてマージされるまで中央値 **30 秒**でした（最速 25 秒、最遅 50 秒）。開いた後は誰も触っていません。確認方法：マージ済みリリース PR の `created_at` と `merged_at` を比べてください（`GET /repos/Cassiiopeia/projectops/pulls?state=closed&base=main`）。
 
-**ほかの公開リポジトリ 6 つでも動いています。** `main` にマージされたリリース PR を 2026-12-25 に数えました。6 つとも同じ所有者のもので、外部ユーザーの事例ではありません。
+**公開リポジトリ 6 つのリリースを担っています。マージ済みリリース PR は 314 件、うち 4 つは作成からマージまでの中央値が 30～38 秒です。**
 
 | リポジトリ | リリースするもの | マージ済みリリース PR | 中央値（作成 → マージ） | マージせず終了 |
 |---|---|---|---|---|
@@ -57,6 +57,8 @@ Node.js 20.12 以上と Git が必要です（Agent Skills には Python 3 も�
 | [secbrief](https://github.com/Cassiiopeia/secbrief/pulls?q=is%3Apr+base%3Amain) | React Native Expo アプリ + Spring サーバー | 2026-11-21 から 37 件（最新 [#416](https://github.com/Cassiiopeia/secbrief/pull/416)） | 30 秒（24 秒～53 秒） | 2 |
 | [suh-logger](https://github.com/Cassiiopeia/suh-logger/pulls?q=is%3Apr+base%3Amain) | Spring Boot ライブラリ | 2026-10-08 から 6 件（最新 [#107](https://github.com/Cassiiopeia/suh-logger/pull/107)） | 61 秒（25 秒～4 分） | 1 |
 | [suh-api-log](https://github.com/Cassiiopeia/suh-api-log/pulls?q=is%3Apr+base%3Amain) | Spring Boot ライブラリ | 2026-10-13 から 5 件（最新 [#63](https://github.com/Cassiiopeia/suh-api-log/pull/63)） | 53 秒（24 秒～11 分） | 0 |
+
+6 つとも同じ所有者のリポジトリです（2026-12-25 時点）。
 
 <details>
 <summary>実際の動き：Issue、PR 要約、リリース（サンプルリポジトリで録画、隅の時計は実時間）</summary>

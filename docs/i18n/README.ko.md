@@ -47,7 +47,7 @@ Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필�
 
 **이 레포에서 측정했습니다.** 2026-11-07 ~ 2026-11-13에 develop → main으로 열린 릴리스 PR 29건은 열린 뒤 버전 결정, CHANGELOG·README 갱신, 태그 생성까지 마치고 병합되는 데 중앙값 **30초**가 걸렸습니다 (가장 빠른 것 25초, 가장 느린 것 50초). 연 뒤로 아무도 손대지 않았습니다. 직접 확인: 병합된 릴리스 PR의 `created_at`과 `merged_at`을 비교하세요 (`GET /repos/Cassiiopeia/projectops/pulls?state=closed&base=main`).
 
-**다른 공개 레포 여섯 곳에서도 돌고 있습니다.** `main`에 병합된 릴리스 PR 을 2026-12-25 에 셌습니다. 여섯 곳 모두 같은 소유자의 레포라 외부 사용 사례는 아닙니다.
+**공개 레포 여섯 곳의 배포를 맡고 있습니다. 병합된 릴리스 PR 314건, 그중 네 곳은 열림부터 병합까지 중앙값이 30~38초입니다.**
 
 | 레포 | 배포하는 것 | 병합된 릴리스 PR | 중앙값 (열림 → 병합) | 병합 없이 닫음 |
 |---|---|---|---|---|
@@ -57,6 +57,8 @@ Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필�
 | [secbrief](https://github.com/Cassiiopeia/secbrief/pulls?q=is%3Apr+base%3Amain) | React Native Expo 앱 + Spring 서버 | 2026-11-21부터 37건 (최근 [#416](https://github.com/Cassiiopeia/secbrief/pull/416)) | 30초 (24초~53초) | 2 |
 | [suh-logger](https://github.com/Cassiiopeia/suh-logger/pulls?q=is%3Apr+base%3Amain) | Spring Boot 라이브러리 | 2026-10-08부터 6건 (최근 [#107](https://github.com/Cassiiopeia/suh-logger/pull/107)) | 61초 (25초~4분) | 1 |
 | [suh-api-log](https://github.com/Cassiiopeia/suh-api-log/pulls?q=is%3Apr+base%3Amain) | Spring Boot 라이브러리 | 2026-10-13부터 5건 (최근 [#63](https://github.com/Cassiiopeia/suh-api-log/pull/63)) | 53초 (24초~11분) | 0 |
+
+여섯 곳 모두 같은 소유자의 레포입니다 (2026-12-25 기준).
 
 <details>
 <summary>실제로 도는 모습: 이슈, PR 요약, 릴리스 (예시 레포 녹화, 모서리 시계는 실제 시간)</summary>
