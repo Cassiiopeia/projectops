@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import time
 
+from pro_launch.commands.web.login_screen import describe_stuck_screen, is_shown, origins_of, site_change
 from pro_launch.commands.web.session import read_url_title
 from pro_launch.commands.web.url_match import url_without_query
 # Max wait for user handoff — the overall command time cap adds this value too, so keep it in one place
@@ -22,6 +23,11 @@ IDENTIFIER_FIELD_CANDIDATES = ("username", "account", "email", "user", "login", 
 CONDITION_POLL_SECONDS = 1.0
 # Time for a two-step form to show its second state before the same button is pressed again (seconds)
 SECOND_STEP_WAIT_SECONDS = 3
+# A password field that only fades in gets this long before the first button is pressed for it
+FIRST_LOOK_SECONDS = 2
+# How long the password field may take to show after that button
+PASSWORD_WAIT_SECONDS = 15
+FIELD_POLL_SECONDS = 0.3
 
 
 def _pick_identifier_field(cred: dict, wanted: str | None) -> str | None:
@@ -75,6 +81,31 @@ def _wait_for_condition(page, args) -> bool:
         page.wait_for_timeout(CONDITION_POLL_SECONDS * 1000)
 
 
+def _wait_until_shown(page, args, field, seconds: float) -> bool:
+    """True once the field is shown; gives up early when the done condition already holds"""
+    deadline = time.time() + seconds
+    while True:
+        if is_shown(field):
+            return True
+        if time.time() >= deadline or _is_signed_in(page, args):
+            return False
+        page.wait_for_timeout(FIELD_POLL_SECONDS * 1000)
+
+
+def _is_signed_in(page, args) -> bool:
+    """The done condition holds; without one nothing can be said"""
+    return bool(args.until_url or args.until_text) and _is_condition_met(page, args.until_url, args.until_text)
+
+
+def _stuck_payload(page, args, filled: list[str], secret_values: list[str]) -> dict:
+    """The password field never came: say what the screen holds instead"""
+    code, detail = describe_stuck_screen(page)
+    url, title = read_url_title(page, timeout=2)
+    return {"ok": False, "code": code, "action": "login", "url": url, "title": title, "filled": filled,
+            "error": _mask(f"The password was not typed: {detail}", secret_values),
+            "next": "web text  # read the screen; for a code or a device approval let the user finish, then web login --resume"}
+
+
 def _fill_credentials(page, args, timeout_ms: int, filled: list[str], secret_values: list[str]) -> dict | None:
     """Fill username, password and one-time code, then submit > failure result.
 
@@ -104,7 +135,26 @@ def _fill_credentials(page, args, timeout_ms: int, filled: list[str], secret_val
                 "error": f"'{args.login_cred}' has no '{args.password_field}' value",
                 "next": "web login ... --password-field <field name>"}
         secret_values.append(str(value))
-        page.locator(args.password_selector).first.fill(str(value), timeout=timeout_ms)
+        password = page.locator(args.password_selector).first
+        # Where the sign-in started: the password goes to the same site only
+        start_field = page.locator(args.user_selector) if args.user_selector else None
+        start_origins = origins_of(page, start_field.first.element_handle(timeout=timeout_ms) if start_field else None)
+        if not _wait_until_shown(page, args, password, FIRST_LOOK_SECONDS):
+            # Id first: the field comes after the button
+            if args.user_selector and args.submit_selector and not _is_signed_in(page, args):
+                page.locator(args.submit_selector).first.click(timeout=timeout_ms)
+                filled.append("submit")
+            if not _wait_until_shown(page, args, password, PASSWORD_WAIT_SECONDS):
+                # Signed in without a password (passkey, remembered device): nothing left to type
+                return None if _is_signed_in(page, args) else _stuck_payload(page, args, filled, secret_values)
+        # The handle stays with the checked document: a page that moves on after the check cannot receive the value
+        checked_field = password.element_handle(timeout=timeout_ms)
+        moved = site_change(start_origins, origins_of(page, checked_field), args.allow_password_site)
+        if moved:
+            return {"ok": False, "code": "login_site_changed", "action": "login", "filled": filled,
+                    "error": f"The password was not typed: the sign-in moved to another site ({moved})",
+                    "next": "check the address; only when this provider signs in there: web login ... --allow-password-site <domain>"}
+        checked_field.fill(str(value), timeout=timeout_ms)
         filled.append(f"password:{args.password_field}")
     if args.otp_env:
         code = os.environ.get(args.otp_env, "").strip()
@@ -117,8 +167,9 @@ def _fill_credentials(page, args, timeout_ms: int, filled: list[str], secret_val
         boxes = _fill_otp(page, args.otp_selector, code, timeout_ms)
         filled.append(f"otp:{boxes} boxes")
     if args.submit_selector:
+        label = "submit again" if "submit" in filled else "submit"
         page.locator(args.submit_selector).first.click(timeout=timeout_ms)
-        filled.append("submit")
+        filled.append(label)
     return None
 
 
@@ -135,7 +186,7 @@ def _press_submit_again(page, args, filled: list[str]) -> None:
         user = page.locator(args.user_selector).first
         password = page.locator(args.password_selector).first
         button = page.locator(args.submit_selector).first
-        if not (button.is_visible() and button.is_enabled() and password.is_visible()):
+        if not (button.is_visible() and button.is_enabled() and is_shown(password)):
             return
         if user.input_value(timeout=1000) and password.input_value(timeout=1000):
             button.click(timeout=args.timeout * 1000)
@@ -176,7 +227,8 @@ def execute(page, args, state: dict) -> dict:
             failure = _fill_credentials(page, args, timeout_ms, filled, secret_values)
             if failure:
                 return failure
-            _press_submit_again(page, args, filled)
+            if "submit again" not in filled:
+                _press_submit_again(page, args, filled)
         if not _wait_for_condition(page, args):
             # Include the interstitial screen policy in the user handoff too
             return with_login_policy(_handoff_payload(page, args, state, filled), args.login_cred)
@@ -200,6 +252,8 @@ def configure(p) -> None:
                    help=f"Field to enter as the user id (default: the first present of {'·'.join(IDENTIFIER_FIELD_CANDIDATES)})")
     p.add_argument("--password-selector", dest="password_selector", default=None, help="Selector of the password input")
     p.add_argument("--password-field", dest="password_field", default="password", help="Field to enter as the password")
+    p.add_argument("--allow-password-site", dest="allow_password_site", default=None,
+                   help="Domain the password may go to when the sign-in moves to another site (refused otherwise)")
     p.add_argument("--submit-selector", dest="submit_selector", default=None, help="Selector of the button to press after filling")
     p.add_argument("--otp-env", dest="otp_env", default=None, help="Name of the env var holding the one-time code")
     p.add_argument("--otp-selector", dest="otp_selector", default=None,
