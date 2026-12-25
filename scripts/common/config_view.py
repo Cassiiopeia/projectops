@@ -10,23 +10,30 @@ from common.preferences import _find_repo
 HIDDEN = "<set>"
 # Key names that hold a secret (camelCase is split first); "_cred" keys are store entry names, not secrets
 _SECRET_KEY_RE = re.compile(
-    r"(^|_)(pat|token|password|passwd|pwd|secret|api_?key|private_?key|passphrase|authorization|cookie)$")
+    r"(^|_)(pat|tokens?|password|passwd|pwd|secrets?|api_?keys?|access_?keys?(_?id)?|private_?keys?|passphrase"
+    r"|session_?id|authorization|cookie)$")
 # Token shapes and URL user:password, wherever they are stored
 _SECRET_VALUE_RE = re.compile(
     r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}"
     r"|xox[abprs]-[\w-]{10,}|figd_[\w-]{20,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY"
+    r"|hooks\.slack\.com/services/|discord(?:app)?\.com/api/webhooks/|eyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]{5,}"
     r"|://[^/\s:@]+:[^/\s@]+@")
 # Fields of a credential store entry that describe it; every other field of an entry is hidden
 _CREDENTIAL_PUBLIC_FIELDS = ("kind", "provider", "use_when", "scope", "notes", "user", "username", "host", "port")
 
 
-def _is_secret_key(name: str) -> bool:
+def _is_secret_key(name: str, path: tuple = ()) -> bool:
+    # project-blueprint registry: `secrets` lists secret names and file paths, which the skill reads
+    if name == "secrets" and path[:2] == ("project-blueprint", "projects") and path[-1:] == ("[]",):
+        return False
     snake = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", str(name)).lower().replace("-", "_")
     return bool(_SECRET_KEY_RE.search(snake))
 
 
-def _hide(value: Any) -> Any:
-    return value if value in (None, "") or isinstance(value, bool) else HIDDEN
+def _hide(value: Any, name: str) -> Any:
+    # "max_tokens": 4000 is a count, not a token
+    is_count = str(name).lower().endswith("tokens") and isinstance(value, (int, float))
+    return value if value in (None, "") or isinstance(value, bool) or is_count else HIDDEN
 
 
 def masked(node: Any, path: tuple = ()) -> Any:
@@ -34,7 +41,7 @@ def masked(node: Any, path: tuple = ()) -> Any:
     if isinstance(node, dict):
         # launch.credentials.<name>: a store entry
         is_entry = len(path) == 3 and path[:2] == ("launch", "credentials")
-        return {key: _hide(value) if _is_secret_key(key) or (is_entry and key not in _CREDENTIAL_PUBLIC_FIELDS)
+        return {key: _hide(value, key) if _is_secret_key(key, path) or (is_entry and key not in _CREDENTIAL_PUBLIC_FIELDS)
                 else masked(value, (*path, key)) for key, value in node.items()}
     if isinstance(node, list):
         return [masked(item, (*path, "[]")) for item in node]
@@ -70,7 +77,7 @@ def put(path: str, value: Any, owner: Optional[str], repo: Optional[str], *, is_
     if not parts:
         raise ValueError("empty key path")
     full_path = ("github", "repos", "[]", *parts) if owner else parts
-    if any(_is_secret_key(part) for part in parts) or full_path[:2] == ("launch", "credentials"):
+    if any(_is_secret_key(part, full_path[:len(full_path) - len(parts) + index]) for index, part in enumerate(parts)) or full_path[:2] == ("launch", "credentials"):
         raise ValueError("secrets are not written this way: the user types it into "
                          "`launch cred set --name <name> --secret-field token --prompt`, then put the name in a *_cred key")
     if not is_removal and _holds_secret({parts[-1]: value}, full_path[:-1]):
