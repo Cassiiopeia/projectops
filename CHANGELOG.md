@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.205.3  
-**Last updated:** 2026-12-25T06:03:38Z  
+**Current version:** 4.206.0  
+**Last updated:** 2026-12-25T06:21:33Z  
+
+---
+
+## [4.206.0] - 2026-12-25
+
+**PR:** #2263  
+
+**New features**
+- When a Codex session takes over an orchestra run, `lead take` warns about workers it cannot reach and about plugin hooks that are not on; vendors whose account cannot be checked are not picked as a lead successor
+
+**Bug fixes**
+- A stop order from pro-orchestra is no longer blocked by the send-loop guard (once per target session)
+- CLIs no longer print a traceback when the program reading their output exits early
 
 ---
 

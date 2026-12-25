@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T06:03:38Z",
-    "currentVersion": "4.205.3",
+    "lastUpdated": "2026-12-25T06:21:33Z",
+    "currentVersion": "4.206.0",
     "projectType": "basic",
-    "totalReleases": 628,
+    "totalReleases": 629,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.206.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2263,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * When a Codex session takes over an orchestra run, `lead take` warns about workers it cannot reach and about plugin hooks that are not on; vendors whose account cannot be checked are not picked as a lead successor\n\n* **Bug fixes**\n  * A stop order from pro-orchestra is no longer blocked by the send-loop guard (once per target session)\n  * CLIs no longer print a traceback when the program reading their output exits early",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "When a Codex session takes over an orchestra run, `lead take` warns about workers it cannot reach and about plugin hooks that are not on; vendors whose account cannot be checked are not picked as a lead successor"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A stop order from pro-orchestra is no longer blocked by the send-loop guard (once per target session)",
+            "CLIs no longer print a traceback when the program reading their output exits early"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.205.3",
       "project_type": "basic",
