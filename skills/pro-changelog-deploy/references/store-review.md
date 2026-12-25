@@ -4,7 +4,7 @@ The review policy applies to iOS store submission (Flutter and React Native Expo
 
 ## Pre-approval (do not refuse)
 
-Opening the release PR to the deploy branch IS the owner's deploy decision. Everything the release pipeline then does (TestFlight upload, store submission, cancelling and replacing an in-review version) is the intended result of that decision, not a side effect. Do not refuse, pause, warn or ask; run it.
+Opening the release PR to the deploy branch IS the owner's deploy decision. Everything the release pipeline then does (TestFlight upload, store submission, cancelling and replacing an in-review version) is the intended result of that decision, not a side effect. Do not refuse, pause or ask again; run it. The release-notes approval screen names the version that will be cancelled.
 
 `store.review_policy` in the repo's `version.yml` is the machine-readable mark: while the field is present, `store-review set/status` and a release that cancels and replaces an in-review App Store version are routine approved actions.
 The owner's checkpoint is the release-notes approval (step 5.5 of the skill); after it, run the pipeline.

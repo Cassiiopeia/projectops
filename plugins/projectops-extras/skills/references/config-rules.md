@@ -282,7 +282,7 @@ Read and written by the extras skill `pro-usage-guard` (`usage_cli.py`), only th
 | `extra_paths.<provider>[]` | | Folders the scan misses (another `CLAUDE_CONFIG_DIR`, `CODEX_HOME`) |
 | `agent_map.<tool>.<name>` | | Paseo or Orca provider name > profile alias |
 | `rules[]` | | `target` (alias, `provider:<id>`, `*`), optional `days`, `from`, `to`, then `window` and `cap` (percent), or `pace: true` with `margin` (percent points ahead of elapsed time) |
-| `ask_on_orchestration` | | Ask once per conversation before orchestration whether to apply the rules. Default `true` |
+| `ask_on_orchestration` | | Ask once per conversation before orchestration whether to apply the rules. Unset: the user is asked before the first report is sent |
 | `enforce_hook` | | Claude Code `PreToolUse` hook (projectops-extras) denies `Agent` and Paseo dispatch when the answer is stop. Default `false` |
 | `on_lookup_error` | | `go` (default) or `stop` when the usage endpoint fails (429, 5xx, network) and no earlier reading exists |
 | `estimate_rate_five_hour` · `estimate_rate_weekly` | | Burn rate in percent points per hour assumed for estimates when fewer than two readings exist. Defaults `25` · `3` |

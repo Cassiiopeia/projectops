@@ -553,7 +553,7 @@ python3 ~/.projectops/bin/projectops_cli.py prefs unset github.commit.auto_appro
 | `output.root` | docs/projectops | any text | Folder for reports and documents |
 | `image.priority` | - | a comma list of: codex, antigravity, claude-vector | Image tools to try, first one first |
 | `image.require_subscription` | on | true or false | Refuse a paid Codex API key for images |
-| `skill-bug.auto_report` | on | true or false | Report suspected projectops bugs automatically (extras) |
+| `skill-bug.auto_report` | - | true or false | Send suspected projectops bug reports to the public repository; unset asks first (extras) |
 | `ui-design.destination` | - | one of: issue, html, markdown | Where a design request goes |
 | `ui-design.designer` | - | any text | Designer's GitHub ID or name |
 | `ui-design.auto_approve` | off | true or false | Skip the confirmation before posting |

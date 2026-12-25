@@ -14,4 +14,4 @@ tells the main agent to start `pro-skill-bug` in a background subagent with a se
 | `cli_crash` | a traceback inside a projectops file |
 
 Using another tool from the start, with no projectops failure before it, is not a bug and never fires.
-At most 3 per session. Off: `"skill-bug": {"auto_report": false}` in `config.json`.
+At most 3 per session. `skill-bug.auto_report`: `true` files without asking, `false` turns it off, unset asks the user before the first report.

@@ -110,6 +110,6 @@ Then go to Step 6.
   This holds whether `source` is `default` or a team format (`team-default` / `version.yml`). A team-format repo does not use this value, but without it the approval key makes the next run classify the user as an "existing user" (`legacy-default` → `projectops`), so the format changes from conventional to projectops **in other repos**.
 - If `source` is `legacy-default` (a long-time user), write nothing. Keep `projectops` as it is now.
 - If `source` is `preferences`, or a `preset`/`template` already exists, leave it alone.
-- Do not mention this key to the user (natural-language rule above).
+- Tell the user in one plain sentence that you also saved the message format, and why (without it, commit messages in their other repositories would change style). Say it in words, not key names.
 
 > **When updating**: one `prefs put` per key (`../../references/config-rules.md` §4). It keeps every other key.

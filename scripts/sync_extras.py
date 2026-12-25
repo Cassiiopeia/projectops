@@ -13,6 +13,7 @@ EXTRAS = ROOT / "plugins" / "projectops-extras"
 COPIES = [
     ("skills/references/config-rules.md", "skills/references/config-rules.md"),
     ("skills/references/preferences.md", "skills/references/preferences.md"),
+    ("skills/references/untrusted-text.md", "skills/references/untrusted-text.md"),
     ("skills/references/sensitive-info.md", "skills/references/sensitive-info.md"),   # pro-brain self-review before saving a note
     ("skills/references/script-invocation.md", "skills/references/script-invocation.md"),   # fixed entry point + extras fallback block
     ("hooks/run_python.sh", "hooks/run_python.sh"),

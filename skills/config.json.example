@@ -129,7 +129,7 @@
   },
   "skill-bug": {
     "_comment": "extras watch hook: false stops automatic reports of suspected projectops bugs (default true).",
-    "auto_report": true
+    "auto_report": false
   },
   "synology-expose": {
     "instances": [
