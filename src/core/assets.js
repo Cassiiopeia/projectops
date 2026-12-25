@@ -7,14 +7,17 @@ import { DOCS_TO_REMOVE, PLUGIN_ITEMS_TO_REMOVE } from "./exclusions.js";
 import { DEFAULT_VERSION } from "../context.js";
 import { TEMPLATE_REPO } from "./paths.js";
 
+// Folders this process fetched; anything else left there is from a run that did not finish
+const acquired = new Set();
+
 // Fetch the template into tempDir.
 // source:
 //   {type:'git', repo?}   → git clone --depth 1 (default repo=TEMPLATE_REPO)
 //   {type:'local', path}  → copy a local tree (for offline equivalence checks)
-// Skip if tempDir/.github already exists (prevents duplicate calls). Calls applyExclusions automatically after fetching.
+// Skip if this process already fetched it (prevents duplicate calls). Calls applyExclusions automatically after fetching.
 // keep: exclusion entries to keep (skill install path needs scripts/common > ["scripts"])
 export function acquireTemplate({ tempDir, source = { type: "git" }, keep = [], onStatus = (msg) => console.error(msg) }) {
-  if (exists(join(tempDir, ".github"))) {
+  if (acquired.has(tempDir) && exists(join(tempDir, ".github"))) {
     applyExclusions(tempDir, { keep });
     return;
   }
@@ -32,6 +35,7 @@ export function acquireTemplate({ tempDir, source = { type: "git" }, keep = [], 
     mkdirSync(tempDir, { recursive: true });
     execFileSync("git", ["clone", "-c", "core.longpaths=true", "--depth", "1", "--quiet", repo, tempDir], { stdio: ["ignore", "ignore", "pipe"] });
   }
+  acquired.add(tempDir);
   onStatus(`Template ready (${((Date.now() - started) / 1000).toFixed(1)}s)`);
   applyExclusions(tempDir, { keep });
 }
