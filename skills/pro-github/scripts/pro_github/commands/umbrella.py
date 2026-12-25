@@ -73,7 +73,7 @@ def _read_sub_issues(api, owner: str, repo: str, parent: int, pat: str) -> list[
 
 
 def _failed_attach(number: int, error: GitHubAPIError) -> dict:
-    return {"step": "attach", "child": number, "ok": False, "code": f"github_api_{error.status_code}", "detail": str(error)}
+    return {"step": "attach", "child": number, "ok": False, "code": error.answer_code, "detail": str(error)}
 
 
 def _list_in_task_list(api, owner: str, repo: str, add: list[int], known: list[int], pat: str) -> list[dict]:

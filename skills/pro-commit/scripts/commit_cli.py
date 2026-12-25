@@ -58,7 +58,7 @@ def cmd_get_issue(args) -> int:
             "summary": f"#{issue['number']} — {issue['title']}",
         })
     except GitHubAPIError as e:
-        return emit({"ok": False, "code": f"github_api_{e.status_code}", "error": str(e)})
+        return emit({"ok": False, **e.answer_fields})
 
 
 def cmd_normalize_title(args) -> int:

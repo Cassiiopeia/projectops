@@ -9,8 +9,8 @@ def missing_pat() -> int:
 
 
 def api_error(error) -> int:
-    """GitHubAPIError > {"code": "github_api_<status code>"}"""
-    return emit({"ok": False, "code": f"github_api_{error.status_code}", "error": str(error)})
+    """GitHubAPIError > {"code": "github_api_<status code>"}, or github_rate_limited with when to retry"""
+    return emit({"ok": False, **error.answer_fields})
 
 
 def add_body_file_arguments(parser) -> None:

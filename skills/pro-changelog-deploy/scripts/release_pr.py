@@ -169,7 +169,7 @@ def cmd_create_pr(args) -> int:
             existing_pr = _find_existing_pr(args, pat)
             if existing_pr:
                 return emit(_pr_exists_response(args, existing_pr["number"], existing_pr.get("url")))
-        return emit({"ok": False, "code": f"github_api_{e.status_code}",
+        return emit({"ok": False, "code": e.answer_code,
                      "summary": f"PR creation failed (HTTP {e.status_code})", "error": str(e)})
 
     pr_number = result.get("number")

@@ -16,5 +16,5 @@ The rows for the `set-labels` `warning` and a refused `merge-pr` are in `../SKIL
 | `label_warning` · `assignee_warning` | Label not in the repo · assignee not applied | The action succeeded. Relay only the warning in plain language |
 | `pynacl_missing` | Failed to install the secret encryption module | Tell the user to run `pip install PyNaCl --user` (`secrets.md`) |
 | `get-pr` `computing` | mergeable_state not computed yet | Query again shortly |
-| API rate limit | `X-RateLimit-Remaining: 0` | Tell the user the limit was hit |
+| `github_rate_limited` | The token's rate limit, shared by every agent using it (403 or 429) | A wait of up to 90 s is already made and retried once by the CLI, and other sessions on this computer pause too. Follow `next`: run the same command at the time it gives. Never call the API with a script of your own |
 | Network error | Connection failed | Check the exit code, retry once, report if it fails again |

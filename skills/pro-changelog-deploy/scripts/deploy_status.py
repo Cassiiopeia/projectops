@@ -61,7 +61,7 @@ def cmd_deploy_status(args) -> int:
             payload["waited_seconds"] = waited
         return emit(payload)
     except GitHubAPIError as e:
-        return emit({"ok": False, "code": f"github_api_{e.status_code}", "error": str(e)})
+        return emit({"ok": False, **e.answer_fields})
 
 
 def _is_release_run(run: dict) -> bool:

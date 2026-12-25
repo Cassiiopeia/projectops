@@ -25,7 +25,7 @@ def tree_cpu_seconds(root_pid: int) -> Optional[float]:
     if os.name == "nt":
         return None
     try:
-        listed = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,time="], capture_output=True, text=True, timeout=10,
+        listed = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,time="], capture_output=True, text=True, errors="replace", timeout=10,
                                 env={**os.environ, "LC_ALL": "C"}).stdout
         rows = [(int(pid), int(parent), cpu_seconds_of(used)) for pid, parent, used in
                 (line.split() for line in listed.splitlines())]

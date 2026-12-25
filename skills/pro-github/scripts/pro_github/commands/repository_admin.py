@@ -220,7 +220,7 @@ def _emit_repo_not_found(full_name: str) -> int:
 
 def _emit_admin_error(error: GitHubAPIError, full_name: str, *, scope: str) -> int:
     """403 > permission hint (scope differs per command), 404 > not found, others > shared api_error"""
-    if error.status_code == 403:
+    if error.status_code == 403 and not error.is_rate_limited:
         return emit({"ok": False, "code": "github_api_403", "error": str(error),
                      "hint": PERMISSION_HINT.format(scope=scope),
                      "summary": f"GitHub refused the change on {full_name} (403); nothing changed"})

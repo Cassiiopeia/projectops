@@ -185,7 +185,7 @@ def _plan_line(entry: dict) -> str:
 
 
 def _error_code(error: Exception) -> str:
-    return f"github_api_{error.status_code}" if isinstance(error, GitHubAPIError) else "network"
+    return error.answer_code if isinstance(error, GitHubAPIError) else "network"
 
 
 def _apply(api, owner: str, repo: str, planned: list[dict], assignees: list[str], pat: str) -> list[dict]:

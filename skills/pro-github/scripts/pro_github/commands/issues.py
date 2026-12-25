@@ -51,7 +51,7 @@ def cmd_get_issues(args, api) -> int:
         try:
             issues.append(api.get_issue(args.owner, args.repo, number, pat))
         except GitHubAPIError as e:
-            issues.append({"number": number, "error": str(e), "code": f"github_api_{e.status_code}"})
+            issues.append({"number": number, "error": str(e), "code": e.answer_code})
     failed = [i for i in issues if "error" in i]
     if issues and len(failed) == len(issues):
         # If all fail but ok:true, the caller mistakes a missing issue for an existing one
