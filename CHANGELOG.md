@@ -1,7 +1,24 @@
 # Changelog
 
-**Current version:** 4.208.3  
-**Last updated:** 2026-12-25T07:20:21Z  
+**Current version:** 4.208.4  
+**Last updated:** 2026-12-25T07:41:10Z  
+
+---
+
+## [4.208.4] - 2026-12-25
+
+**PR:** #2314  
+
+**Improvements**
+- Preview teardown uses the same comment rule as deploy. Update the installed workflow templates in your repositories.
+
+**Bug Fixes**
+- The watcher announces a closed session again only after progress, and says an idle worker has not reported (#2303).
+- `next` refuses a mistyped task id instead of handing work to a session named after it (#2301).
+- Reference snippets also find plugins installed under `CLAUDE_CONFIG_DIR` (#2292).
+
+**Documentation**
+- Describe the default release layout and the current branch flags.
 
 ---
 

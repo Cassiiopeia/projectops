@@ -1,14 +1,47 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T07:20:21Z",
-    "currentVersion": "4.208.3",
+    "lastUpdated": "2026-12-25T07:41:10Z",
+    "currentVersion": "4.208.4",
     "projectType": "basic",
-    "totalReleases": 634,
+    "totalReleases": 635,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.208.4",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2314,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Improvements**\n  * Preview teardown uses the same comment rule as deploy. Update the installed workflow templates in your repositories.\n* **Bug Fixes**\n  * The watcher announces a closed session again only after progress, and says an idle worker has not reported (#2303).\n  * `next` refuses a mistyped task id instead of handing work to a session named after it (#2301).\n  * Reference snippets also find plugins installed under `CLAUDE_CONFIG_DIR` (#2292).\n* **Documentation**\n  * Describe the default release layout and the current branch flags.",
+      "parsed_changes": {
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Preview teardown uses the same comment rule as deploy. Update the installed workflow templates in your repositories."
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "The watcher announces a closed session again only after progress, and says an idle worker has not reported (#2303).",
+            "`next` refuses a mistyped task id instead of handing work to a session named after it (#2301).",
+            "Reference snippets also find plugins installed under `CLAUDE_CONFIG_DIR` (#2292)."
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "Describe the default release layout and the current branch flags."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.208.3",
       "project_type": "basic",
