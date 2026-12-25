@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T08:13:53Z",
-    "currentVersion": "4.208.5",
+    "lastUpdated": "2026-12-25T08:30:50Z",
+    "currentVersion": "4.208.6",
     "projectType": "basic",
-    "totalReleases": 636,
+    "totalReleases": 637,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.208.6",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2331,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Eight installer defects on Windows are fixed. Workflows that differed only in line endings were not updated before; they are updated now.\n  * With a separate deploy branch, the version commit brought back to the default branch no longer blocks the next release PR from running.\n* **Recommended**: if you installed or updated a project on Windows, run the installer again.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Eight installer defects on Windows are fixed. Workflows that differed only in line endings were not updated before; they are updated now.",
+            "With a separate deploy branch, the version commit brought back to the default branch no longer blocks the next release PR from running."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.208.5",
       "project_type": "basic",

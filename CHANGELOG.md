@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.208.5  
-**Last updated:** 2026-12-25T08:13:53Z  
+**Current version:** 4.208.6  
+**Last updated:** 2026-12-25T08:30:50Z  
+
+---
+
+## [4.208.6] - 2026-12-25
+
+**PR:** #2331  
+
+**Bug fixes**
+- Eight installer defects on Windows are fixed. Workflows that differed only in line endings were not updated before; they are updated now.
+- With a separate deploy branch, the version commit brought back to the default branch no longer blocks the next release PR from running.
 
 ---
 
