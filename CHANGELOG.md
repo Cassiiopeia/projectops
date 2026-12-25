@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.208.2  
-**Last updated:** 2026-12-25T07:05:31Z  
+**Current version:** 4.208.3  
+**Last updated:** 2026-12-25T07:20:21Z  
+
+---
+
+## [4.208.3] - 2026-12-25
+
+**PR:** #2300  
+
+**Bug Fixes**
+- A retried `next` no longer accepts a report nobody read; it answers `next_already_handed` (#2293).
+- The merge gate asks for the code-consult record on `requirements.txt`, `CMakeLists.txt` and code under `docs/` (#2294), and no longer reads "not run" sentences as a record (#2295).
+- Windows: a dead wait job is marked lost (#2276), state file reads are retried (#2278), `--help` into a closed pipe exits cleanly (#2287).
+- `upload-image` uploads files whose names collide as name-2, name-3 (#2277).
 
 ---
 

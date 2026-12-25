@@ -1,14 +1,36 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T07:05:31Z",
-    "currentVersion": "4.208.2",
+    "lastUpdated": "2026-12-25T07:20:21Z",
+    "currentVersion": "4.208.3",
     "projectType": "basic",
-    "totalReleases": 633,
+    "totalReleases": 634,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.208.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2300,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug Fixes**\n  * A retried `next` no longer accepts a report nobody read; it answers `next_already_handed` (#2293).\n  * The merge gate asks for the code-consult record on `requirements.txt`, `CMakeLists.txt` and code under `docs/` (#2294), and no longer reads \"not run\" sentences as a record (#2295).\n  * Windows: a dead wait job is marked lost (#2276), state file reads are retried (#2278), `--help` into a closed pipe exits cleanly (#2287).\n  * `upload-image` uploads files whose names collide as name-2, name-3 (#2277).",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "A retried `next` no longer accepts a report nobody read; it answers `next_already_handed` (#2293).",
+            "The merge gate asks for the code-consult record on `requirements.txt`, `CMakeLists.txt` and code under `docs/` (#2294), and no longer reads \"not run\" sentences as a record (#2295).",
+            "Windows: a dead wait job is marked lost (#2276), state file reads are retried (#2278), `--help` into a closed pipe exits cleanly (#2287).",
+            "`upload-image` uploads files whose names collide as name-2, name-3 (#2277)."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.208.2",
       "project_type": "basic",
