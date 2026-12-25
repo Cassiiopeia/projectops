@@ -41,6 +41,8 @@ ARGPARSE_ERROR_LINE_PATTERN = re.compile(r"^\S*: error: |\berror: ", re.MULTILIN
 RESULT_LINE_PATTERN = re.compile(r'^\{"ok":\s*(true|false)', re.MULTILINE)
 _CALL_END_PATTERN = re.compile(r"&&|\|\||[;|\n]")
 # stdout of one call sent to /dev/null (">/dev/null", "1>", "&>", ">>"; "2>/dev/null" drops only stderr)
+# argparse usage inside a bad_args answer: "usage: <program> <subcommand> ..."
+_USAGE_SUBCOMMAND_PATTERN = re.compile(r"usage: [\w.]+ ([a-z][\w-]*)")
 _STDOUT_DISCARDED_PATTERN = re.compile(r"(?:(?<!\S)(?:&|1)?|(?<=[^\s\d&]))>>?\s*/dev/null")
 # Exceptions raised inside projectops files (pipe parsers the agent added, <stdin>/<string>, excluded)
 CLI_CRASH_PATTERN = re.compile(r'File "[^"]*(?:_cli\.py|/pro_[a-z_]+/|/scripts/common/|/git_worktree/|/figma_tools/|/oss_consult/)[^"]*", line')
@@ -143,9 +145,20 @@ def _reporting_call(command: str, output: str) -> tuple[re.Match, str | None]:
     printing = [found for found in matches if not _STDOUT_DISCARDED_PATTERN.search(_call_text(command, found))]
     lines = [line for line in output.splitlines() if RESULT_LINE_PATTERN.match(line)]
     if len(matches) < 2 or not lines or len(printing) != len(lines):
-        return matches[0], None
+        return _call_named_in_usage(matches, lines) or (matches[0], None)
     index = next((position for position, line in enumerate(lines) if FAILURE_PATTERN.search(line)), 0)
     return printing[index], lines[index]
+
+
+def _call_named_in_usage(matches: list, lines: list[str]) -> tuple[re.Match, str] | None:
+    """A failing result whose `usage:` text names its subcommand > (that call, that line), else None"""
+    for line in filter(FAILURE_PATTERN.search, lines):
+        named = _USAGE_SUBCOMMAND_PATTERN.search(line)
+        for found in matches if named else []:
+            _, subcommand = _skill_and_subcommand(found.group(1), [word for word in found.groups()[1:] if word])
+            if subcommand.split(" ", 1)[0] == named.group(1):
+                return found, line
+    return None
 
 
 def _call_text(command: str, match: re.Match) -> str:

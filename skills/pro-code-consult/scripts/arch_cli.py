@@ -150,9 +150,9 @@ def build_parser() -> JsonArgumentParser:
     parser = JsonArgumentParser(prog="arch_cli", description="pro-code-consult fact-gathering CLI")
     sub = parser.add_subparsers(dest="command", parser_class=JsonArgumentParser)
 
-    def add(name, handler, help_text, has_limit=False):
+    def add(name, handler, help_text, has_limit=False, default_path=None):
         command = sub.add_parser(name, help=help_text)
-        command.add_argument("path", help="Target project root")
+        command.add_argument("path", help="Target project root", **({"nargs": "?", "default": default_path} if default_path else {}))
         if has_limit:
             command.add_argument("--limit", type=int, default=DEFAULT_LIST_LIMIT, help="Maximum list size per category")
         command.set_defaults(handler=handler)
@@ -168,7 +168,7 @@ def build_parser() -> JsonArgumentParser:
     add("assets", cmd_assets, "Image and font copies, and same name with different content", has_limit=True)
     add("deps", cmd_deps, "Reverse layer imports, direct cross-module repository use, Gradle module cycles", has_limit=True).add_argument(
         "--all", action="store_true", help="Also include tool installs, generated files and third-party libraries")
-    add("diff", cmd_diff, "Check only the diff", has_limit=True).add_argument(
+    add("diff", cmd_diff, "Check only the diff", has_limit=True, default_path=".").add_argument(
         "--base", default="HEAD", help="Base commit to compare against (default HEAD: uncommitted changes)")
     cochange_command = add("cochange", cmd_cochange, "Files that change together in git history (partners, clusters, hidden coupling)")
     cochange_command.add_argument("--target", action="append", metavar="FILE", help="File to find partners for (repeatable)")
@@ -185,7 +185,7 @@ def build_parser() -> JsonArgumentParser:
     add("comment-rules", cmd_comment_rules, "The user's own comment rules (orchestra style, ids comment-*) and the order they apply in")
     add("rule-docs", cmd_rule_docs, "Missing paths and prose-comment inducing text in rule documents")
     ledger_command = add("ledger", cmd_ledger, "Freeze list check, first freeze and cleanup")
-    ledger_command.add_argument("action", choices=["check", "freeze", "tighten"])
+    ledger_command.add_argument("action", nargs="?", default="check", choices=["check", "freeze", "tighten"])
     ledger_command.add_argument("--rule", help="Rule id to freeze")
     conventions_command = add("conventions", cmd_conventions, "Install the canonical conventions or check their status")
     conventions_command.add_argument("action", choices=["install", "check"])
