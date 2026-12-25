@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'kr.projectops.smokeprobe'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'kr.projectops.smokeprobe'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        // The server the built app calls, baked in like a release build's settings
+        resValue 'string', 'server_url', project.property('serverUrl')
+    }
+}
