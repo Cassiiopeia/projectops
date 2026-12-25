@@ -79,8 +79,8 @@
     "files": "파일 {count}개: {counts}",
     "tests": "바뀐 테스트 파일: {count}",
     "move": "옮기고 남은 줄: 삭제 {removed}, 추가 {added}, 주석 {comments}줄은 생략",
-    "code_consult_present": "code-consult 줄: 있음",
-    "code_consult_missing": "code-consult 줄: 없음",
+    "code_consult_present": "code-consult 기록: 있음",
+    "code_consult_missing": "code-consult 기록: 없음",
     "evidence": "본문의 증거: {kinds}",
     "evidence_missing": "본문의 증거: 없음"
   },

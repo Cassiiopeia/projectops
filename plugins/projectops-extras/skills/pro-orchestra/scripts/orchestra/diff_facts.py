@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
+from .code_consult_record import is_recorded
 from .data_review import DATA_CHANGE_LINES, DATA_CHANGE_PATHS
 
 # First match wins, so a test of a login is a test and a migration under config is data
@@ -26,7 +27,6 @@ IMPORT_LINE = re.compile(r"^(import\b|from\s+\S+\s+import\b|export\s+.*\bfrom\b|
 PUNCTUATION_LINE = re.compile(r"^[\s{}()\[\];,:]*$")
 COMMENT_LINE = re.compile(r"^(#|//|/\*|\*|<!--|\"\"\"|''')")
 MOVE_CLAIM = re.compile(r"\b(move[- ]only|moved only|only mov(ed|es)|pure move|no behaviou?r change)", re.IGNORECASE)
-CODE_CONSULT_LINE = re.compile(r"code-consult:\s*found\s+\d+", re.IGNORECASE)
 # What counts as shown proof in a pull request text
 EVIDENCE_PATTERNS = (
     ("picture", re.compile(r"!\[[^\]]*\]\(|<img\s|user-attachments/")),
@@ -99,8 +99,8 @@ def left_over(files: list) -> dict:
             "removed": code["removed"][:LEFT_OVER_SHOWN], "added": code["added"][:LEFT_OVER_SHOWN]}
 
 
-def pull_request_facts(title: str, body: str) -> dict:
+def pull_request_facts(title: str, body: str, comments: list) -> dict:
     body = body or ""
     return {"claims_move_only": bool(MOVE_CLAIM.search(f"{title}\n{body}")),
-            "has_code_consult_line": bool(CODE_CONSULT_LINE.search(body)),
+            "has_code_consult_line": is_recorded(body, comments),
             "evidence": [name for name, pattern in EVIDENCE_PATTERNS if pattern.search(body)]}

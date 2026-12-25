@@ -79,8 +79,8 @@
     "files": "{count} file(s): {counts}",
     "tests": "test files touched: {count}",
     "move": "left over after the move: {removed} removed, {added} added, {comments} comment line(s) not shown",
-    "code_consult_present": "code-consult line: present",
-    "code_consult_missing": "code-consult line: missing",
+    "code_consult_present": "code-consult record: present",
+    "code_consult_missing": "code-consult record: missing",
     "evidence": "evidence in the text: {kinds}",
     "evidence_missing": "evidence in the text: none"
   },

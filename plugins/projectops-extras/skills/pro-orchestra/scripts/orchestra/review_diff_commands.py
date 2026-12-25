@@ -34,18 +34,30 @@ def _git(folder: Path, *arguments: str) -> Union[str, Refusal]:
     return done.stdout
 
 
-def _pull_request(folder: Path, owner: str, repo: str, number: str) -> Union[dict, Refusal]:
+def _github(folder: Path, number: str, *arguments: str) -> Union[dict, Refusal]:
+    """One read of the pro-github CLI about a pull request"""
     cli = os.environ.get(GITHUB_CLI_PATH_ENV) or str(projectops_home() / "bin" / "projectops_cli.py")
     try:
-        done = subprocess.run([sys.executable, cli, "github", "get-pr", owner, repo, number], capture_output=True,
-                              encoding="utf-8", errors="replace", timeout=GITHUB_CLI_TIMEOUT_SECONDS, cwd=str(folder),
+        done = subprocess.run([sys.executable, cli, "github", *arguments], capture_output=True, encoding="utf-8",
+                              errors="replace", timeout=GITHUB_CLI_TIMEOUT_SECONDS, cwd=str(folder),
                               env={**os.environ, "PYTHONIOENCODING": "utf-8"}, check=False)
         answer = json.loads(done.stdout)
     except (OSError, subprocess.SubprocessError, ValueError) as error:
         return Refusal("review_pull_unread", {"number": number, "reason": type(error).__name__})
     if not answer.get("ok"):
         return Refusal("review_pull_unread", {"number": number, "reason": answer.get("summary") or answer.get("code")})
-    return answer["pr"]
+    return answer
+
+
+def _pull_request(folder: Path, owner: str, repo: str, number: str) -> Union[dict, Refusal]:
+    """The pull request with its comments"""
+    detail = _github(folder, number, "get-pr", owner, repo, number)
+    if isinstance(detail, Refusal):
+        return detail
+    listed = _github(folder, number, "list-comments", owner, repo, number)
+    if isinstance(listed, Refusal):
+        return listed
+    return {**detail["pr"], "comments": listed["comments"]}
 
 
 def _resolve(folder: Path, reference: str) -> Union[tuple, Refusal]:
@@ -88,7 +100,7 @@ def review(folder: Path, reference: str, is_move_only: bool) -> Union[dict, Refu
         return diff
     files = diff_facts.parse(diff)
     rows = diff_facts.file_rows(files)
-    pull = diff_facts.pull_request_facts(request["title"], request["body"]) if request else None
+    pull = diff_facts.pull_request_facts(request["title"], request["body"], request["comments"]) if request else None
     facts = {"range": span, "files": rows,
              "classes": {name: [row["path"] for row in rows if row["class"] == name]
                          for name in diff_facts.CLASS_ORDER if any(row["class"] == name for row in rows)},
