@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 4.202.0  
-**Last updated:** 2026-12-25T01:13:19Z  
+**Current version:** 4.202.1  
+**Last updated:** 2026-12-25T01:38:13Z  
+
+---
+
+## [4.202.1] - 2026-12-25
+
+**PR:** #2218  
+
+**Bug fixes**
+- Web login types a password only into a field that is shown, waits for it on two-step forms, and refuses after a move to another site
+- Workers waiting on their own background work are no longer reported as stalled
+- An unreadable agent list is treated as unknown instead of stalled
 
 ---
 
