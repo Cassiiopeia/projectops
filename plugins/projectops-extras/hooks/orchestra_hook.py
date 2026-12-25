@@ -82,7 +82,11 @@ def build_response(payload: dict) -> dict | None:
     if scripts is None:
         return None
     sys.path.insert(0, str(scripts))
-    from orchestra import project, runtimes, wait_guard  # noqa: E402 - path set above
+    from orchestra import hook_marks, project, runtimes, wait_guard  # noqa: E402 - path set above
+
+    # The proof lead take looks for that this session's hooks run (Codex: only once trusted)
+    if tool_name == BASH_TOOL and "lead take" in str(tool_input.get("command") or ""):
+        hook_marks.note(session_id)
 
     is_session_spawn = runtimes.is_session_spawn(tool_name, tool_input)
     send_target = runtimes.send_target(tool_name, tool_input)

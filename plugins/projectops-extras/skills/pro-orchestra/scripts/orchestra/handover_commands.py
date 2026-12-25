@@ -45,7 +45,7 @@ def _move_lead(context: RunContext, args) -> dict:
     run, root = context.run, store.root_of(context.run)
     holder = seat.holder_entry(run)
     lead = roster.agent_by_id(run, holder["agent_id"])
-    chosen = successor.choose(context.effective, lead, args.to)
+    chosen = successor.choose(context.effective, lead, args.to, is_lead_seat=True)
     if chosen is None:
         return _refused(f"{args.to or 'no allowed account'} has no room for a lead (usage-guard)")
     alias, provider, model, candidate = chosen

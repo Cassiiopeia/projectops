@@ -11,6 +11,19 @@ ENDED = "ended"
 UNKNOWN = "unknown"
 
 
+def in_process_tasks(run: Path) -> list:
+    """Ids of held tasks whose worker runs inside its lead's session, so another lead session cannot reach it"""
+    found = []
+    for task in ledger.list_tasks(Path(run)):
+        if task.get("status") not in ledger.HELD_STATUSES:
+            continue
+        entry = roster.agent_by_id(run, task["agent_id"]) if task.get("agent_id") else None
+        runtime = runtimes.get((entry.runtime if entry else None) or task.get("runtime") or "")
+        if runtime is not None and not runtime.is_separate_session:
+            found.append(task["id"])
+    return found
+
+
 def ended_workers(run: Path) -> dict:
     """{task id: ended | unknown} for claimed and running tasks; a task whose worker is alive is left out"""
     states_by_runtime: dict = {}

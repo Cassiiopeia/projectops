@@ -11,6 +11,12 @@ Read when a run has to continue on another account, app or computer.
 | Worker on another computer | started through Paseo hosts (`dispatch` with `--machine`) | same; a worker started on a Windows host by a macOS lead took later orders from it |
 | Lead successor on another computer | no | no |
 
+## A lead of another vendor
+
+A Codex session (under Paseo) takes over the same run like any successor. It cannot reach the old lead's in-process
+(Agent tool) workers, and it runs the plugin hooks only after `/hooks` trusted them; `lead take` warns about both. A vendor
+whose session shows no account sign (Antigravity) is never chosen as a lead successor for another vendor's run.
+
 ## Why a lead cannot move to another computer yet
 
 - The ledger, roster, seat lock and `handoff.md` are files under `PROJECTOPS_HOME` on the lead's computer. A lock on a

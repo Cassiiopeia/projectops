@@ -213,13 +213,13 @@ def _choose_successor(situation: _Situation) -> Optional[tuple]:
     """(Successor, is_downgrade): the best profile under the policy; with when_exhausted downgrade, one for a lower model in lead.allow"""
     lead, effective = situation.lead, situation.effective
     ranked = policy.ranked_successors(policy.policy_targets(effective, lead), lead, situation.profiles, effective,
-                                      situation.has_model_data)
+                                      situation.has_model_data, is_lead_seat=True)
     if ranked:
         return ranked[0], False
     if policy.when_exhausted_of(effective)[0] != policy.WHEN_EXHAUSTED_DOWNGRADE:
         return None
     lower = policy.ranked_successors(policy.downgrade_targets(effective, lead), lead, situation.profiles, effective,
-                                     situation.has_model_data)
+                                     situation.has_model_data, is_lead_seat=True)
     return (lower[0], True) if lower else None
 
 
@@ -278,7 +278,8 @@ def _pass_lead(situation: _Situation, trigger: str, reason: str, successor_alias
         notes.append("usage-guard gave no per-model answer, so the successor's access to the model was not checked")
     if successor_alias and trigger != TRIGGER_REFRESH and successor_used_percent is None:
         notes.append(f"the five_hour use of {successor_alias} is not readable, so its room is unknown")
-    message = successor_message(situation.run, reason, successor_alias, model, handoff_path, runtime is None, notes, situation.repo_root)
+    message = successor_message(situation.run, reason, successor_alias, model, handoff_path, runtime is None, notes, situation.repo_root,
+                                provider=_provider_of(situation, successor_alias))
     if lead_state.set_state(situation.run, lead_state.STATE_AWAITING_LEAD, action, successor_alias, handoff_path):
         handover_metrics.record_handover(situation.run, trigger == TRIGGER_REFRESH, trigger, action, successor_alias, model, runtime)
     return Check(action, situation.mode, trigger, reason, successor_alias, model, message, handoff_path=handoff_path,

@@ -97,6 +97,8 @@
     "none_all": "No decisions yet."
   },
   "succession": {
+    "unreachable_workers": "Tasks {tasks} run inside the old lead session (Agent tool): you cannot reach those workers; dispatch them again once that session has ended",
+    "no_hook_seen": "No plugin hook was seen in this Codex session: open /hooks and trust the projectops-extras hooks, or a former lead is not blocked and child sessions are not recorded",
     "noted": "Note {note_id} kept ({kind}).",
     "inbox": "{count} unhandled messages.",
     "inbox_handled": "{count} marked handled.",
