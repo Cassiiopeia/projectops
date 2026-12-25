@@ -178,7 +178,7 @@ def test_skill_frontmatter_meets_account_skill_rules():
 
 
 def test_generated_copies_match_their_originals():
-    # 릴리스 전 로컬 시험에서 옛 사본 발견 (#2317)
+    # the local run before a release catches a stale copy (#2317)
     checked = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "sync_extras.py"), "--check"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
