@@ -6,6 +6,7 @@ from pathlib import Path
 from common.emit import emit
 from common.gh_client import GitHubAPIError
 from common.listing import DEFAULT_LIST_LIMIT, limit_to_fetch, listing_payload
+from common.code_consult_record import EXAMPLE_LINE
 from pro_github import merge_gate
 from pro_github.registry import Command
 from pro_github.responses import add_body_file_arguments, api_error, merge_body_file_argument, missing_pat
@@ -235,8 +236,8 @@ def cmd_merge_pr(args, api) -> int:
                 "ok": False,
                 "code": "code_consult_missing",
                 "verdict": "not_merged",
-                "summary": f"PR #{args.number} is not merged: this repository asks for a code-consult line and the PR text has none",
-                "next": f"run pro-code-consult check and add '{merge_gate.CODE_CONSULT_LINE_EXAMPLE}' with update-pr, "
+                "summary": f"PR #{args.number} is not merged: this repository asks for a code-consult record and neither the PR text nor a comment has one",
+                "next": f"run pro-code-consult check and add '{EXAMPLE_LINE}' with update-pr, "
                         "or merge-pr --reason '<why it is not needed>' (posted on the PR)",
             })
         result = api.merge_pull_request(
@@ -246,7 +247,7 @@ def cmd_merge_pr(args, api) -> int:
         warnings = list(gate["warnings"])
         if gate["is_missing"] and result.get("merged"):
             try:
-                api.add_comment(args.owner, args.repo, args.number, f"Merged without a code-consult line: {reason}", pat)
+                api.add_comment(args.owner, args.repo, args.number, f"Merged without a code-consult record: {reason}", pat)
             except GitHubAPIError as error:
                 warnings.append(f"merged, but the reason could not be posted on the PR: {error}")
         return emit({
@@ -334,7 +335,7 @@ def _configure_merge_pr(parser) -> None:
     parser.add_argument("--method", choices=["merge", "squash", "rebase"], default="merge")
     parser.add_argument("--title", help="merge commit title")
     parser.add_argument("--message", help="merge commit body")
-    parser.add_argument("--reason", help="why a PR without the code-consult line is merged anyway; posted on the PR")
+    parser.add_argument("--reason", help="why a PR without the code-consult record is merged anyway; posted on the PR")
 
 
 COMMANDS = [

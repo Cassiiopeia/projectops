@@ -6,16 +6,15 @@ from __future__ import annotations
 
 import re
 
+from common.code_consult_record import is_recorded
 from common.version_options import read_block, read_template_option
 from pro_github.issue_evidence import LOOKUP_ERRORS, VERSION_FILE_PATH
 
-CODE_CONSULT_LINE = re.compile(r"code-consult:\s*found\s+\d+", re.IGNORECASE)
-CODE_CONSULT_LINE_EXAMPLE = "code-consult: found 2, fixed 2, left 0"
 DOCUMENT_PATH = re.compile(r"\.(md|mdx|rst|txt|png|jpe?g|gif|webp|svg)$|(^|/)docs/", re.IGNORECASE)
 
 
 def check(api, owner: str, repo: str, number: int, pat: str) -> dict:
-    """{is_missing, warnings}: is_missing only when the gate is on, the PR is work code and its text lacks the line"""
+    """{is_missing, warnings}: is_missing only when the gate is on, the PR is work code and neither its text nor a comment records the check"""
     try:
         text = api.get_repo_file_text(owner, repo, VERSION_FILE_PATH, pat)
     except LOOKUP_ERRORS as error:
@@ -24,7 +23,8 @@ def check(api, owner: str, repo: str, number: int, pat: str) -> dict:
     if settings.get("code_consult") is not True:
         return {"is_missing": False, "warnings": []}
     pull = api.get_pull_detail(owner, repo, number, pat)
-    if CODE_CONSULT_LINE.search(pull["body"]) or _is_branch_sync(text, owner, repo, pull):
+    if (_is_branch_sync(text, owner, repo, pull)
+            or is_recorded(pull["body"], api.get_issue_comments(owner, repo, number, pat))):
         return {"is_missing": False, "warnings": []}
     files = api.list_pull_file_names(owner, repo, number, pat)
     return {"is_missing": not files or not all(DOCUMENT_PATH.search(name) for name in files), "warnings": []}

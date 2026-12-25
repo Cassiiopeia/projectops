@@ -1,8 +1,5 @@
-"""Does a pull request record its code-consult check: the one definition merge-pr and review-diff share
-
-A record is a line that names code-consult and states an outcome, in English or Korean;
-a "## code-consult" heading with text under it counts too. A comment counts like the text of the pull request,
-because a check run after it was opened is usually reported there
+"""The code-consult record of a pull request (English or Korean): the one definition merge-pr and review-diff share
+A line naming the check with its outcome, or its heading with text under it, in the PR text or a comment
 """
 from __future__ import annotations
 
