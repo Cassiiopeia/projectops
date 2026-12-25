@@ -4,6 +4,7 @@ Nothing here opens a session: the answer carries the message for the successor, 
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence, Union
@@ -167,6 +168,10 @@ def _check_for_usage(situation: _Situation, trigger: str) -> Check:
     """Usage handoff: save handoff.md > single mode or nobody with room: save point and wait > else pass the lead on"""
     reason = _usage_reason(situation, trigger)
     handoff_path = write_handoff(situation.run)
+    # Triggered by speed alone, below its own point: with nobody to pass to, the room left is still used
+    is_below_point = trigger == TRIGGER_USAGE and situation.lead_used_percent < situation.handoff_at
+    if is_below_point and (situation.mode == MODE_SINGLE or _choose_successor(situation) is None):
+        return _keep_leading(situation, trigger, f"{reason}; no other profile has more room", handoff_path)
     if situation.mode == MODE_SINGLE:
         return _save_and_wait(situation, trigger, f"{reason}; only one usable profile under the succession policy", handoff_path)
     chosen = _choose_successor(situation)
@@ -175,6 +180,26 @@ def _check_for_usage(situation: _Situation, trigger: str) -> Check:
     successor, is_downgrade = chosen
     return _pass_lead(situation, trigger, reason, successor.profile.profile_alias, successor.target.model, handoff_path,
                       ACTION_HANDOFF, is_downgrade, successor.used_percent)
+
+
+def _keep_leading(situation: _Situation, trigger: str, reason: str, handoff_path: Path) -> Check:
+    """Nobody to pass the lead to and the lead is below its handoff point: dispatch stays open, the lead prepares a handover"""
+    allowed = policy.allowed_profiles(situation.effective, situation.profiles, situation.lead)
+    soonest = policy.earliest_reset(allowed)
+    reset_text = "unknown"
+    if soonest:
+        moment = datetime.now().astimezone() + timedelta(minutes=soonest[1])
+        reset_text = f"{soonest[0].profile_alias} at {moment:%H:%M} (in {soonest[1]:g} min)"
+    message = "\n".join([
+        f"Keep leading ({reason}).",
+        f"1. Record the handover now: handoff.md is at {handoff_path}; add what only you know with lead note.",
+        "2. Have workers save in small units: a heartbeat with the next step, commits, checkpoints.",
+        "3. Go on leading and run lead check again at the next lead step.",
+        f"Earliest window reset: {reset_text}."])
+    if lead_state.clear_state(situation.run):
+        handover_metrics.record_resume(situation.run, "lead_check")
+    return Check(ACTION_CONTINUE, situation.mode, trigger, reason, message=message, handoff_path=handoff_path,
+                 lead_used_percent=situation.lead_used_percent, notes=tuple(situation.notes))
 
 
 def _usage_reason(situation: _Situation, trigger: str) -> str:

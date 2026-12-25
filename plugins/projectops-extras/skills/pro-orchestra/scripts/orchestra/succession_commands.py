@@ -138,7 +138,7 @@ def _next_step(check: succession.Check, agent_name: Optional[str]) -> Optional[s
     if check.action == succession.ACTION_SUCCESSOR_STARTED:
         return f"start no other session and no new worker; stop working as lead once the successor runs lead take; {KEEP_LEADING_TEXT}"
     if check.action == succession.ACTION_CONTINUE:
-        return "run lead check again at the next lead step"
+        return f"{'follow message, then ' if check.message else ''}run lead check again at the next lead step"
     if check.action == succession.ACTION_SAVE_AND_WAIT:
         return ("follow message: start no new worker, let workers reach a checkpoint, run wait_command, then run lead check again "
                 f"({KEEP_LEADING_TEXT})")

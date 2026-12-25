@@ -198,26 +198,26 @@ def five_hour_used_percent(profile: ProfileUsage) -> Optional[float]:
     return window.used_percent if window is not None else None
 
 
-def is_roomier_than_lead(profile: ProfileUsage, lead: Lead, has_model_data: bool) -> bool:
-    """Passing the lead on to this account gains something: it is less used, or its window resets sooner
+def is_roomier_than_lead(effective, profile: ProfileUsage, lead: Lead, has_model_data: bool) -> bool:
+    """Passing the lead on to this account gains something: it has at least as much room to its handoff point as the lead has
+    A sooner reset does not count: a successor with less room stops minutes after taking over
     Unknown use counts as a gain, and so does a lead usage-guard stops for its own named model (it cannot go on there)
     """
-    mine = lead.profile.five_hour if lead.profile else None
-    theirs = profile.five_hour
+    mine = five_hour_used_percent(lead.profile) if lead.profile else None
+    theirs = five_hour_used_percent(profile)
     is_lead_stopped = (has_model_data and lead.is_model_explicit and lead.model is not None and lead.profile is not None
                        and not lead.profile.is_go_for(lead.model))
-    if is_lead_stopped or mine is None or theirs is None or mine.used_percent is None or theirs.used_percent is None:
+    if is_lead_stopped or mine is None or theirs is None:
         return True
-    if theirs.used_percent < mine.used_percent:
-        return True
-    return (mine.resets_in_minutes is not None and theirs.resets_in_minutes is not None
-            and theirs.resets_in_minutes < mine.resets_in_minutes)
+    lead_point = handoff_points.point_of(effective, lead.alias, lead.provider, lead.profile.plan)[0]
+    point = handoff_points.point_of(effective, profile.profile_alias, profile.provider, profile.plan)[0]
+    return point - theirs >= lead_point - mine
 
 
 def ranked_successors(targets: Sequence[Target], lead: Lead, profiles: Sequence[ProfileUsage], effective,
                       has_model_data: bool, limit: Optional[list] = None) -> list:
     """Profiles other than the lead's that serve a target, are still below their own handoff point (they would hand over at once)
-    and are roomier than the lead's (is_roomier_than_lead)
+    and have at least the lead's room (is_roomier_than_lead)
     Order: the more preferred target first, then known use before unknown, then the most room, then alias
     """
     options = []
@@ -230,7 +230,7 @@ def ranked_successors(targets: Sequence[Target], lead: Lead, profiles: Sequence[
         point = handoff_points.point_of(effective, profile.profile_alias, profile.provider, profile.plan)[0]
         if target_position is None or (used_percent is not None and used_percent >= point):
             continue
-        if not is_roomier_than_lead(profile, lead, has_model_data):
+        if not is_roomier_than_lead(effective, profile, lead, has_model_data):
             continue
         options.append((target_position, used_percent is None, used_percent or 0, profile.profile_alias,
                         Successor(profile, targets[target_position], used_percent)))

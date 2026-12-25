@@ -200,6 +200,7 @@ session on its own profile the same way (`refresh`), instead of compacting.
 | `handoff` / `refresh` | Start a session on `successor` (the runtime's own agent name is in `successor_agent_name`) with `message` as its first prompt, in the permission mode `workers.permissions` asks for (SKILL.md "Worker permissions"), then stop leading; dispatch stays paused until its `lead take` |
 | `manual_handoff` | No runtime here can open a session: tell the user to open one on `successor` and give it `message`; the run waits |
 | `successor_started` | The watcher already opened the successor: open none, start no worker, stop leading once it takes over |
+| `continue` with a `message` | Nobody has at least your room and you are below your handoff point: follow the message (record the handover, have workers save in small units) and keep leading. Dispatch stays open |
 | `save_and_wait` | Start no new worker, let workers reach a checkpoint, run `wait_command` in the background, then `lead check` again. Inside Orca the answer also carries `resume_command` (see below) |
 
 The successor's `message` names the repo folder to work in and passes `--run` to every command, so it works from any folder.
