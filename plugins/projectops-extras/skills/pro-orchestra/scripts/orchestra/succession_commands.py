@@ -7,7 +7,7 @@ import argparse
 import os
 from typing import Optional
 
-from . import standstill, accounts, caller_identity, early_handover, hook_marks, inbox, journal, lead_state, ledger, messages, notes, pace_forecast, package, presence, rearm, roster, runtimes, seat, start_records, successor_claim, succession, succession_policy, usage, watcher
+from . import standstill, accounts, caller_identity, early_handover, hook_marks, inbox, journal, lead_state, ledger, messages, notes, pace_forecast, package, presence, rearm, roster, runtimes, seat, start_records, stop_passes, successor_claim, succession, succession_policy, usage, watcher
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -251,7 +251,7 @@ def _stop_call(context: RunContext, taken: succession.Takeover, reason: Optional
         return None
     text = context.texts.text("succession.stop_message", run_id=context.run_id,
                               agent_id=taken.lead.agent_id, reason=reason or "-")
-    return runtime.send_call(ref, text)
+    return stop_passes.grant(runtime.send_call(ref, text))
 
 
 # lead note and inbox

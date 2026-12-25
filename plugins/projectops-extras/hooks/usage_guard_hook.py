@@ -145,6 +145,9 @@ def check_send_loop(payload: dict, now: float | None = None) -> dict | None:
     if is_already_counted(str(payload.get("tool_use_id") or "")):
         return None
     now = time.time() if now is None else now
+    # A stop order the orchestra CLI returned passes once, so a full window cannot keep a worker running
+    if is_stop_order(agent_id, str((payload.get("tool_input") or {}).get("prompt") or "")):
+        return None
     record = send_record_path(str(payload.get("session_id") or ""), agent_id)
     recent = [sent_at for sent_at in read_send_times(record) if now - sent_at < SEND_WINDOW_SECONDS]
     if len(recent) >= SEND_LIMIT_PER_WINDOW:
@@ -155,6 +158,18 @@ def check_send_loop(payload: dict, now: float | None = None) -> dict | None:
                     f"Sending opens again in {wait_seconds}s.")
     write_send_times(record, [*recent, now])
     return None
+
+
+def is_stop_order(agent_id: str, prompt: str) -> bool:
+    """Consumes the pass pro-orchestra granted for this exact send; False without pro-orchestra"""
+    scripts = str(Path(__file__).resolve().parent.parent / "skills" / "pro-orchestra" / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    try:
+        from orchestra import stop_passes  # noqa: E402 - path set above
+    except ImportError:
+        return False
+    return stop_passes.consume(agent_id, prompt)
 
 
 def is_already_counted(tool_use_id: str) -> bool:

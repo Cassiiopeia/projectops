@@ -6,7 +6,7 @@ Two layers: the orchestrator procedure in SKILL.md (the agent checks and picks b
 
 - **Claude Code / Paseo hook** (`hooks/usage_guard_hook.py` in `projectops-extras`):
   - `PreToolUse` on `Agent` and `mcp__paseo__create_agent`: enforces both usage rules and `model_rules` (using `model` from tool input when present). Never bypassed by `[handoff]`.
-  - `PreToolUse` on `mcp__paseo__send_agent_prompt`: never gated by usage, so stop/handoff messages get through; caps at 6 sends per 10 minutes per sender/receiver to stop wake loops.
+  - `PreToolUse` on `mcp__paseo__send_agent_prompt`: never gated by usage, so stop/handoff messages get through; caps at 6 sends per 10 minutes per sender/receiver to stop wake loops. A stop order pro-orchestra returned passes once per target session.
   - `PreToolUse` on every other tool: denied when this session's own profile answers `stop`, so a running turn or a `/goal` loop ends at its next tool call (usage that cannot be read never blocks here). A config folder that is not a listed profile (for example an Orca-managed Claude home) uses the listed profile signed in to the same account.
   - `UserPromptSubmit` (when `enforce_hook` and `enforce_prompt_hook` are both on): blocks new prompts on capped/disallowed sessions. For usage-only blocks, a prompt starting with `handoff_prefix` (default `[handoff]`) is allowed once to summarize state for handoff (subagents stay blocked; model `only`/`deny` is never bypassed).
 - **omp / Orca(omp) extension** (`omp-hook install --config-dir <dir> --profile <alias>`):
