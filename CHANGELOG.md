@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.208.7  
-**Last updated:** 2026-12-25T11:33:31Z  
+**Current version:** 4.208.8  
+**Last updated:** 2026-12-25T12:31:54Z  
+
+---
+
+## [4.208.8] - 2026-12-25
+
+**PR:** #2339  
+
+**Bug fixes**
+- ESC on the start card of the installer now cancels the installation, as its hint says.
 
 ---
 

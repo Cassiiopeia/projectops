@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T11:33:31Z",
-    "currentVersion": "4.208.7",
+    "lastUpdated": "2026-12-25T12:31:54Z",
+    "currentVersion": "4.208.8",
     "projectType": "basic",
-    "totalReleases": 638,
+    "totalReleases": 639,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.208.8",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2339,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * ESC on the start card of the installer now cancels the installation, as its hint says.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "ESC on the start card of the installer now cancels the installation, as its hint says."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.208.7",
       "project_type": "basic",
