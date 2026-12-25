@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T01:59:34Z",
-    "currentVersion": "4.202.2",
+    "lastUpdated": "2026-12-25T02:05:23Z",
+    "currentVersion": "4.202.3",
     "projectType": "basic",
-    "totalReleases": 619,
+    "totalReleases": 620,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.202.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2224,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Orchestra: dispatch warns when the assigned model is not passed to the worker, and status shows a worker running on a different Claude model than assigned.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Orchestra: dispatch warns when the assigned model is not passed to the worker, and status shows a worker running on a different Claude model than assigned."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.202.2",
       "project_type": "basic",

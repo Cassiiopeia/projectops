@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.202.2  
-**Last updated:** 2026-12-25T01:59:34Z  
+**Current version:** 4.202.3  
+**Last updated:** 2026-12-25T02:05:23Z  
+
+---
+
+## [4.202.3] - 2026-12-25
+
+**PR:** #2224  
+
+**Bug fixes**
+- Orchestra: dispatch warns when the assigned model is not passed to the worker, and status shows a worker running on a different Claude model than assigned.
 
 ---
 
