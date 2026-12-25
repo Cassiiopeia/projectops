@@ -235,6 +235,7 @@
     "session_ended": "Session {agent_id} is archived or ended: it cannot take {task_id}.",
     "role_held": "Role {role} is held by {agent_id}; only lead take hands it over.",
     "next_no_worker": "Task {task_id} is {status} and no worker has it.",
+    "next_already_handed": "This verdict and order already went to this worker as {task_id}, now {status}; nothing was changed. Read that task, then call next with your new verdict.",
     "next_many_tasks": "Worker {agent_id} has several tasks: {task_ids}. Name one of them.",
     "next_design_waiting": "Task {task_id} waits for your word on its design.",
     "next_needs_task_fields": "There is no closed task to take the kind and scope from.",

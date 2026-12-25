@@ -12,13 +12,17 @@ from .brief import one_line
 from .defaults import LEAD_ROLE_NAME
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
-from .statuses import CLAIMABLE_STATUSES, HELD_STATUSES, STATUS_DESIGNED, STATUS_REPORTED, STATUS_TODO
+from .statuses import CLAIMABLE_STATUSES, HELD_STATUSES, STATUS_DESIGNED, STATUS_REPORTED, STATUS_TODO, STATUS_VERIFIED
 from .text_input import text_or_file
 
 # A title taken from the first line of the order is cut here
 TITLE_MAX_CHARACTERS = 80
 # Task record: the answer that handed it over, given back when the same command runs again
 HANDED_KEY = "handed"
+# Task record: the verdict said with it; the same verdict and order again is a retried call
+HANDED_VERDICT_KEY = "handed_verdict"
+# The worker is done with the task and the lead has not sent anything new: a repeat must not accept it
+FINISHED_STATUSES = (STATUS_REPORTED, STATUS_DESIGNED, STATUS_VERIFIED)
 # A task the worker still has: working on it, or waiting for the lead
 CURRENT_STATUSES = (*HELD_STATUSES, STATUS_REPORTED)
 
@@ -34,7 +38,9 @@ def cmd_next(args) -> dict:
         if isinstance(found, Refusal):
             return refusal_answer(context, found)
         agent_id, current = found
-        repeated = _already_handed(context, agent_id, order)
+        repeated = _already_handed(context, agent_id, verdict, order)
+        if isinstance(repeated, Refusal):
+            return refusal_answer(context, repeated)
         if repeated:
             return repeated
         closed = None
@@ -71,12 +77,16 @@ def _is_of_agent(task: dict, agent_id: str) -> bool:
     return bool(task.get("agent_id")) and agent_ids.expand(task["agent_id"]) == agent_ids.expand(agent_id)
 
 
-def _already_handed(context: RunContext, agent_id: str, order: str) -> Optional[dict]:
-    """The stored answer when this order already went to this worker and it still has it"""
+def _already_handed(context: RunContext, agent_id: str, verdict: str, order: str) -> Union[dict, Refusal, None]:
+    """This verdict and order already went to this worker: the stored answer while it works on it, a refusal once it is done"""
     for task in ledger.list_tasks(context.run):
-        if (task.get(HANDED_KEY) and task.get("order") == order and task["status"] in HELD_STATUSES
+        if not (task.get(HANDED_KEY) and task.get("order") == order and task.get(HANDED_VERDICT_KEY, verdict) == verdict
                 and _is_of_agent(task, agent_id)):
+            continue
+        if task["status"] in HELD_STATUSES:
             return {**task[HANDED_KEY], "repeated": True}
+        if task["status"] in FINISHED_STATUSES:
+            return Refusal("next_already_handed", {"task_id": task["id"], "status": task["status"]})
     return None
 
 
@@ -143,7 +153,7 @@ def _hand_over(context: RunContext, args, agent_id: str, task: dict, current: Op
         key = "next.closed" if args.seen else "next.closed_without_evidence"
         lines.insert(0, context.texts.text(key, task_id=current["id"]))
     answer["summary"] = " ".join(lines)
-    ledger.change_task(context.run, task["id"], lambda kept, tasks: kept.update({HANDED_KEY: answer}))
+    ledger.change_task(context.run, task["id"], lambda kept, tasks: kept.update({HANDED_KEY: answer, HANDED_VERDICT_KEY: verdict}))
     return answer
 
 
