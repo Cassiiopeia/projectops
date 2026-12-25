@@ -326,7 +326,8 @@ def _placement_of(context: RunContext, runtime: Runtime, choice: router.Choice, 
     pick_candidate = usage.pick_candidate(pick_answers.get(_model_name_of(choice)), choice.profile)
     agent_name = runtime.agent_name_for(pick_candidate, choice.profile)
     if agent_name is None:
-        return Refusal("no_runtime_profile", {"runtime": runtime.name, "profile": choice.profile})
+        code = getattr(runtime, "profile_refusal_code", "no_runtime_profile")
+        return Refusal(code, {"runtime": runtime.name, "profile": choice.profile})
     return _ProfilePlacement(choice, agent_name, hint)
 
 

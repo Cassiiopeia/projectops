@@ -125,6 +125,7 @@ REFUSAL_NEXT_STEPS = {
     "no_open_worker": "leave a tab idle in this repo, or set workers.mode to auto or spawn (setup --answer workers.mode=auto)",
     "worker_mode_mismatch": "change workers.mode (setup --answer workers.mode=auto), or drop --long / --needs-other-account",
     "bad_text_file": "write the text to a non-empty UTF-8 file of at most 64 KB and pass its path",
+    **runtimes.profile_refusal_next_steps(),
     "no_runtime_profile": "map that profile to an agent of the runtime (usage-guard agent_map), or name another runtime",
     "ack_not_sent": "do not acknowledge: act instead (verify, next order, report); a real message names its kind and carries the content; something to ask: --kind question, never refused for length",
     "bad_message_kind": "use one of the kinds in details.kinds",
