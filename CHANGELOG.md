@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.205.0  
-**Last updated:** 2026-12-25T05:22:43Z  
+**Current version:** 4.205.1  
+**Last updated:** 2026-12-25T05:28:14Z  
+
+---
+
+## [4.205.1] - 2026-12-25
+
+**PR:** #2251  
+
+**Bug fixes**
+- Orchestra: a timed out lock wait no longer wakes the lead unless the waiter stopped; status shows the kept place.
 
 ---
 
