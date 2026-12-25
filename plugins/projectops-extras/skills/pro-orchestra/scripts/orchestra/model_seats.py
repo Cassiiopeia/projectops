@@ -22,6 +22,9 @@ LIMIT_SCOPES = {TOTAL_KEY: "computer", PER_LEAD_KEY: "lead"}
 RESERVE_MINUTES = ledger.UNSTARTED_MINUTES
 _UNSAFE_CHARACTERS = re.compile(r"[^a-z0-9._-]+")
 _NAME_LIMIT = 56  # lock name limit is 64, room for the slot number
+# A seat taken for a worker another computer sent: no run here holds it, the lease frees a forgotten one
+EXTERNAL_PREFIX = "external-"
+EXTERNAL_LEASE_MINUTES = 12 * 60
 
 
 @dataclass(frozen=True)
@@ -160,7 +163,7 @@ def _take(context, seat: Seat, task_id: str, agent_id: Optional[str], is_claim: 
                 refusal = _full_refusal(data, seat, context.run_id, task_id)
                 if refusal:
                     return refusal
-                record = _new_record(data, seat, context, run_meta)
+                record = _new_record(data, seat, context.run_id, context.project_info.key, run_meta.get("name"))
         record.update(task_id=task_id, agent_id=agent_id or f"reserved:{task_id}", is_claimed=is_claim,
                       reserved_at=time.time(), lease_until=lease_end_text(RESERVE_MINUTES), is_kept=True)
         store.write_json(computer_locks.locks_path(), data)
@@ -186,16 +189,46 @@ def _full_refusal(data: dict, seat: Seat, run_id: str, task_id: str) -> Optional
                                         "limit": limit, "scope": LIMIT_SCOPES[limit_key], "holders": holders})
 
 
-def _new_record(data: dict, seat: Seat, context, run_meta: dict) -> dict:
+def _new_record(data: dict, seat: Seat, run_id: str, project: str, run_name: Optional[str]) -> dict:
     keys = (seat.name, *(f"{seat.name}/{number}" for number in range(2, computer_locks.MAX_SLOTS + 1)))
     key = next(key for key in keys if key not in data["locks"])
     data["last_grant"] += 1
     data["locks"][key] = record = {
-        "run_id": context.run_id, "project": context.project_info.key, "run_name": run_meta.get("name"), "runtime": None,
+        "run_id": run_id, "project": project, "run_name": run_name, "runtime": None,
         "session_ids": [], "since": now_text(), "seen_at": time.time(), "used_at": time.time(), "expected_minutes": None,
         "held_from": time.time(), "grant": data["last_grant"], "waiting": [], "minutes": RESERVE_MINUTES, "told": [],
         "runner": None}
     return record
+
+
+def take_external(seat: Seat, holder: str):
+    """A seat of this computer for a worker sent from another one > its record, or Refusal model_seats_full"""
+    computer_locks.held()  # drops seats that are over
+    _drop_dead_holders(seat.name)
+    run_id = EXTERNAL_PREFIX + _UNSAFE_CHARACTERS.sub("-", holder.lower())  # a plain folder name: readers look for its run
+    with store.locked(computer_locks.locks_path()):
+        data = computer_locks.read_locks()
+        record = _find(data["locks"], run_id, holder)
+        if record is None:
+            refusal = _full_refusal(data, seat, run_id, holder)
+            if refusal:
+                return refusal
+            record = _new_record(data, seat, run_id, "-", "another computer")
+        record.update(task_id=holder, agent_id=run_id, is_claimed=False, is_external=True, reserved_at=time.time(),
+                      lease_until=lease_end_text(EXTERNAL_LEASE_MINUTES), is_kept=True)
+        store.write_json(computer_locks.locks_path(), data)
+    return record
+
+
+def give_external(holder: str) -> int:
+    with store.locked(computer_locks.locks_path()):
+        data = computer_locks.read_locks()
+        keys = [key for key, record in data["locks"].items() if record.get("is_external") and record.get("task_id") == holder]
+        for key in keys:
+            del data["locks"][key]
+        if keys:
+            store.write_json(computer_locks.locks_path(), data)
+    return len(keys)
 
 
 def _drop_dead_holders(name: str) -> bool:

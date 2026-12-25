@@ -78,7 +78,7 @@ def dispatch_one(args) -> dict:
             gate_reasons = router.gates(context.run, context.effective, task["kind"], task["id"], is_on_other_machine=True)
             if gate_reasons:
                 return _gated_answer(context, {"task_id": task["id"], "kind": task["kind"], "machine": task["machine"]}, gate_reasons)
-            return reply_dispatch.machine_answer(context, task, args.role, _write_brief, args.allow_overlap, args.workspaces_file)
+            return reply_dispatch.machine_answer(context, task, args.role, _write_brief, args.allow_overlap, args.workspaces_file, args.seat_file)
         if args.session:
             return session_dispatch.assign(context, task, args.session, args.role, args.runtime, _write_brief, args.allow_overlap)
         # Dispatch always asks for a worker, so the work counts as large
@@ -533,6 +533,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     dispatch.add_argument("--runtime", help=f"runtime to use ({', '.join(runtimes.names())}); default: the first detected one that fits")
     dispatch.add_argument("--role", default=DEFAULT_WORKER_ROLE, help="role name of the worker (default: worker)")
     dispatch.add_argument("--workspaces-file", help="JSON from the requested remote list_workspaces call")
+    dispatch.add_argument("--seat-file", help="reply of the requested seat helper on the other computer")
     dispatch.add_argument("--session", help="give the task to this existing agent (its agent id), sending only what is new to it")
     dispatch.add_argument("--allow-overlap", action="store_true",
                           help="start even when files overlap a running task (the same as claim --allow-overlap; also with --session)")

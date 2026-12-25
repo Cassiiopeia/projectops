@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional, Union
 
 from . import run_rules
-from . import brief, git_source, group_commands, ledger, machines, model_seats, reply_brief, router, runtimes
+from . import brief, git_source, group_commands, ledger, machine_seats, machines, reply_brief, router, runtimes
 from .refusal import Refusal
 from .run_context import RunContext, refusal_answer
 from .runtimes.base import PERMISSIONS_SETTING, SESSION_ENV_ROLE, SESSION_ENV_RUN, SESSION_ENV_TASK, Runtime
@@ -41,7 +41,7 @@ def recording_steps(task_id: str, role: str, runtime: Runtime, model: str, agent
 
 
 def machine_answer(context: RunContext, task: dict, role: str, write_brief, allow_overlap: bool = False,
-                   workspaces_file=None) -> dict:
+                   workspaces_file=None, seat_file=None) -> dict:
     """The call that starts the task's worker on its machine, or why that machine cannot take it now
     write_brief(context, task id, text) > path (dispatch keeps every brief in the same place)
     """
@@ -57,17 +57,19 @@ def machine_answer(context: RunContext, task: dict, role: str, write_brief, allo
     limit = run_rules.model_limit(context.effective, model)
     if limit:
         return limit
-    # A self-hosted model on that machine: its seats are counted here, the worker there never claims
-    seat = model_seats.of_machine_worker(context.effective, machine.name, agent, model)
-    reserved = model_seats.reserve(context, seat, task["id"]) if seat else None
-    if isinstance(reserved, Refusal):
-        return refusal_answer(context, reserved)
     worker_brief = run_rules.augment(context, task, worker_brief)
     if not machine.start and runtime.finds_machine_start:
         resolved = resolve_workspace(machine, group_commands.task_repository(context, task)[1], workspaces_file, runtime)
         if isinstance(resolved, dict):
             return resolved
         machine = replace(machine, start=resolved)
+    # A capped model is counted where it is served: that computer is asked before anything starts there
+    seat_model = f"{agent}/{model}" if machine_seats.has_to_ask(context.effective, agent, model) else None
+    is_seat_taken = False
+    if seat_model:
+        unmet, is_seat_taken = _ask_seat(context, task, machine, runtime, seat_model, seat_file)
+        if unmet:
+            return unmet
     title = brief.one_line(f"{role} {task['id']} ({machine.name}): {task['title']}")
     env = {SESSION_ENV_RUN: context.run_id, SESSION_ENV_ROLE: role, SESSION_ENV_TASK: task["id"]}
     settings = {PERMISSIONS_SETTING: context.effective.get(f"workers.{PERMISSIONS_SETTING}")}
@@ -76,9 +78,13 @@ def machine_answer(context: RunContext, task: dict, role: str, write_brief, allo
                               machine=machine.target(), effort=context.effective.get("workers.effort"))
     route_reason = f"{task['kind']}: runs on {machine.name} ({machine.os}) with {agent}/{model} through {runtime.name}"
     recorded = ledger.record_route_reason(context.run, task["id"], route_reason, context.retry_policy(), machine_ref=machine.ref,
-                                          allow_overlap=allow_overlap)
+                                          placed={"machine_seat": seat_model if is_seat_taken else None}, allow_overlap=allow_overlap)
     if isinstance(recorded, Refusal):
-        return refusal_answer(context, recorded)
+        refused = refusal_answer(context, recorded)
+        # Nothing starts after all: the seat taken there goes back
+        if is_seat_taken:
+            refused["seat_call"] = seat_give_call(context, task)
+        return refused
     brief_path = write_brief(context, task["id"], worker_brief)
     return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id, "task_id": task["id"],
             "kind": task["kind"], "mode": router.MODE_SESSION, "role": role, "runtime": runtime.name, "machine": machine.name,
@@ -87,6 +93,37 @@ def machine_answer(context: RunContext, task: dict, role: str, write_brief, allo
             "summary": context.texts.text("dispatch.started_on_machine", task_id=task["id"], kind=task["kind"], machine=machine.name,
                                           agent=agent, model=model, brief_path=brief_path),
             "next": recording_steps(task["id"], role, runtime, f"{agent}/{model}", allow_overlap=allow_overlap)}
+
+
+def _ask_seat(context: RunContext, task: dict, machine, runtime, seat_model: str, seat_file) -> tuple:
+    """(None, is a seat held there) to go on; else (the call that asks that computer, or why the task cannot start, False)"""
+    holder = machine_seats.holder_of(context.run_id, task["id"])
+    if not seat_file:
+        permissions = context.effective.get(f"workers.{PERMISSIONS_SETTING}")
+        call = machine_seats.helper_call(runtime, machine, f"take --model {seat_model} --holder {holder}",
+                                         f"seat for {task['id']} on {machine.name}", permissions)
+        lookup = {"ok": True, "code": "machine_seat_lookup", "action": "lookup", "task_id": task["id"], "call": call,
+                "summary": context.texts.text("dispatch.machine_seat_lookup", model=seat_model, machine=machine.name),
+                "next": f"make the call, save its final reply to a file and run orchestra_cli.py dispatch {task['id']} "
+                        "--seat-file <file>. Do not claim yet."}
+        return lookup, False
+    reply = machine_seats.read_reply(seat_file)
+    if reply is None:
+        return refusal_answer(context, Refusal("machine_seat_unknown", {"name": machine.name, "model": seat_model})), False
+    if reply["code"] == machine_seats.CODE_FULL:
+        return refusal_answer(context, Refusal(machine_seats.CODE_FULL, {**reply.get("details", {}), "task_id": task["id"]})), False
+    return None, reply["code"] == machine_seats.CODE_TAKEN
+
+
+def seat_give_call(context: RunContext, task: dict) -> Optional[dict]:
+    """The helper call that gives back the seat this task holds on its machine; None when that computer is gone"""
+    machine = machines.find(task.get("machine") or "")
+    runtime = runtimes.get(machine.runtime) if machine and machine.runtime else None
+    if runtime is None:
+        return None
+    holder = machine_seats.holder_of(context.run_id, task["id"])
+    return machine_seats.helper_call(runtime, machine, f"give --holder {holder}", f"give back the seat of {task['id']}",
+                                     context.effective.get(f"workers.{PERMISSIONS_SETTING}"))
 
 
 def resolve_workspace(machine, project, source, runtime):

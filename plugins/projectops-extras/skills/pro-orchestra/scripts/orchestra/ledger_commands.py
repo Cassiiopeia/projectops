@@ -404,11 +404,12 @@ def cmd_fail(args) -> dict:
             return refusal_answer(context, advice)
         _end_idle_agent_lease(context, ledger.get_task(context.run, args.task_id))
         action = advice["action"]
-        return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
+        answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
                 "task_id": args.task_id, "status": ledger.STATUS_FAILED, "action": action,
                 "attempts": advice["attempts"], "reason": advice["reason"], "failures": advice["failures"],
                 "summary": context.texts.text(f"ledger.failed.{action}", task_id=args.task_id, attempts=advice["attempts"]),
                 "next": FAIL_NEXT_STEPS[action]}
+        return _with_seat_return(context, ledger.get_task(context.run, args.task_id), answer)
 
     return in_run(args, execute)
 
@@ -453,10 +454,22 @@ def _task_answer(context: RunContext, outcome: Union[ledger.Task, ledger.Refusal
     """The changed task with a summary; next_step_template may use {task_id}"""
     if isinstance(outcome, ledger.Refusal):
         return refusal_answer(context, outcome)
-    return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
-            "task_id": outcome["id"], "status": outcome["status"], "task": outcome,
-            "summary": context.texts.text(summary_key, **text_params(outcome)),
-            "next": next_step_template.format(task_id=outcome["id"])}
+    answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
+              "task_id": outcome["id"], "status": outcome["status"], "task": outcome,
+              "summary": context.texts.text(summary_key, **text_params(outcome)),
+              "next": next_step_template.format(task_id=outcome["id"])}
+    return answer if summary_key == "ledger.verified" else _with_seat_return(context, outcome, answer)
+
+
+def _with_seat_return(context: RunContext, task, answer: dict) -> dict:
+    """The worker is over but its seat on the other computer is still taken: name the call that gives it back"""
+    if isinstance(task, ledger.Refusal) or not task.get("machine_seat") or task["status"] in statuses.HELD_STATUSES:
+        return answer
+    give_call = reply_dispatch.seat_give_call(context, task)
+    if give_call:
+        answer["seat_call"] = give_call
+        answer["next"] = f"make seat_call (gives back the seat on {task.get('machine')}); then {answer['next']}"
+    return answer
 
 
 # Parser
