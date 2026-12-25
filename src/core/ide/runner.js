@@ -34,12 +34,28 @@ export function run(cmd, args = [], opts = {}) {
   let r;
   if (process.platform === "win32") {
     const line = [cmd, ...args].map(winQuote).join(" ");
+    const startedAt = Date.now();
     r = spawnSync(line, { ...common, shell: true });
+    if (r.error?.code === "ETIMEDOUT") endDescendants(r.pid, startedAt);
   } else {
     r = spawnSync(cmd, args, common); // POSIX needs no shell (safe)
   }
   if (r.error) return { code: 127, stdout: "", stderr: String(r.error.message || r.error), isTimedOut: r.error.code === "ETIMEDOUT" };
   return { code: r.status ?? 0, stdout: r.stdout || "", stderr: r.stderr || "" };
+}
+
+// The time limit ends cmd.exe only: the tool behind its .cmd launcher would keep running, so everything it started is
+// ended too. Windows keeps the dead parent's id on its children; the creation time rules out a reused id.
+function endDescendants(rootPid, startedAt) {
+  const script = [
+    `$since = ([DateTimeOffset]::FromUnixTimeMilliseconds(${startedAt - 1000})).LocalDateTime`,
+    "$all = @(Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -ge $since })",
+    `$found = @(${rootPid})`,
+    "do { $next = @($all | Where-Object { $found -contains $_.ParentProcessId -and $found -notcontains $_.ProcessId } | ForEach-Object { $_.ProcessId }); $found += $next } while ($next.Count)",
+    "$found | Select-Object -Skip 1 | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }",
+  ].join("; ");
+  const powershell = join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  spawnSync(powershell, ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, stdio: "ignore", timeout: 15000 });
 }
 
 // Quoting for cmd.exe: tokens already safe (alphanumerics, path and URL characters) as is, else wrap in "..." and escape inner ".
