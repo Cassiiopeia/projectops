@@ -37,6 +37,18 @@ The App Store text leaves out lines that name Android or Google Play, and the Pl
 - On the approval screen, state in one line for each translation which store uses it (`App Store`/`Play`/`both`).
 - A workflow with `store.fixed_whats_new` uploads that fixed text instead of the notes and translations. Still create the translations (other stores and `CHANGELOG.json` use them), and say in one line on the approval screen: "The App Store gets the fixed text '{text}' ({workflow})".
 
+## When the store is behind (held versions)
+
+The store shows one What's New text, built from the released version's entry only. If earlier versions stayed on TestFlight (`store-review: hold`) or internal testing, run before writing the notes:
+
+```bash
+python3 .github/scripts/store_notes.py draft --platform ios --since <last version submitted to the store>   # play: tighter limit
+```
+
+It prints, per store language, the lines of every later `CHANGELOG.json` entry with the size against the store limit (`over_limit`) and the versions that have no text in that language (`missing_versions`). Nothing is applied: merge and rewrite it into this deploy's notes and translations, within the limit, and get approval as usual.
+
+A Korean override (`whats_new_override`, fixed text) reaches Korean listings only. Other App Store languages use this version's `store_notes`; without one, a store deploy stops before upload.
+
 ## Translation rules
 
 - **The approved notes are the source.** Do not translate the commit log again.

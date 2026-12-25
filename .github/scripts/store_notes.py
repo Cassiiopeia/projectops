@@ -17,6 +17,7 @@
 #
 # Where the text comes from
 #   default language : --default-file (Korean notes built from CHANGELOG) or --override
+#   Korean --override  : Korean listings only; other languages use their store_notes, none > exit 3
 #   other languages  : store_notes[language] of that version in CHANGELOG.json. Missing or empty -> default-language text.
 #                      But if that language file already exists and is not empty (notes the repo wrote itself), it is not overwritten.
 #
@@ -26,9 +27,10 @@
 #   store_notes.py write --platform ios  --workspace . --version 1.2.3 --out-dir DIR \
 #                        --default-file final_release_notes.txt [--override "fixed text"]
 #   store_notes.py locales --platform ios        # show only the configured languages and their conversion
+#   store_notes.py draft --platform ios --since 1.2.3   # notes of every later version, for the PR author to edit
 #
-# Output is always one JSON object. Never exits abnormally (never blocks a deploy) — except
-# invalid arguments exit 2.
+# Output is always one JSON object. Exit 2: invalid arguments. Exit 3: a Korean override has no
+# translation for another language. Anything else never blocks a deploy.
 # ===================================================================
 from __future__ import annotations
 
@@ -39,6 +41,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+from store_review import _version_key
 
 HERE = Path(__file__).resolve().parent
 
@@ -245,6 +249,69 @@ def find_release(changelog: dict | None, version: str) -> dict | None:
     return None
 
 
+def _is_wrong_language(locale: str, text: str) -> bool:
+    """Korean text for a listing that is not Korean"""
+    return locale.split("-")[0] != "ko" and bool(_HANGUL.search(text))
+
+
+def _read_changelog(ws: Path) -> dict | None:
+    try:
+        return json.loads(_read(str(ws / "CHANGELOG.json")) or "null")
+    except ValueError:
+        return None
+
+
+def _notes_language(version_yml_text: str) -> str:
+    """version.yml options.language: the language CHANGELOG.json items are written in (default ko)"""
+    match = re.search(r"^\s+language:\s*[\"']?([A-Za-z]{2})", version_yml_text, re.MULTILINE)
+    return match.group(1).lower() if match else "ko"
+
+
+def _release_lines(release: dict, locale: str, notes_language: str, platform: str) -> list[str]:
+    """One version's store lines in one language. Empty if that version has no text in it."""
+    text, source = locale_text(release, locale, "", platform)
+    if source != "store_notes":
+        if locale.split("-")[0] != notes_language:
+            return []
+        sections = [c for c in (release.get("parsed_changes") or {}).values() if isinstance(c, dict)]
+        markdown = "\n".join(f"### {c.get('title', '')}\n" + "\n".join(f"- {item}" for item in c.get("items") or [])
+                             for c in sections)
+        text = plain_store_text(markdown, platform)
+    return [line.lstrip("•-* ").strip() for line in text.splitlines() if line.strip()]
+
+
+def cmd_draft(args) -> dict:
+    """Collect the notes of every version after --since. Prints only; the deploy PR author edits and pastes."""
+    ws = Path(args.workspace)
+    version_yml = _read(str(ws / "version.yml"))
+    notes_language = _notes_language(version_yml)
+    locales = read_store_locales(version_yml, args.platform) or [notes_language]
+    since = _version_key(args.since)
+    if since is None:
+        return {"ok": False, "error": f"--since is not a version: {args.since}"}
+    releases = sorted((r for r in (_read_changelog(ws) or {}).get("releases") or []
+                       if (_version_key(r.get("version")) or ()) > since),
+                      key=lambda r: _version_key(r.get("version")), reverse=True)
+    if not releases:
+        return {"ok": False, "error": f"no CHANGELOG.json version after {args.since}"}
+
+    limit, mode = LIMITS[args.platform]
+    drafts = {}
+    for loc in locales:
+        items: list[str] = []
+        missing = []
+        for release in releases:
+            lines = _release_lines(release, loc, notes_language, args.platform)
+            if not lines:
+                missing.append(str(release.get("version")))
+            items.extend(line for line in lines if line not in items)
+        text = "\n".join("- " + item for item in items)
+        size = len(text.encode("utf-8")) if mode == "byte" else len(text)
+        drafts[loc] = {"text": text, "size": size, "limit": limit, "unit": mode, "over_limit": size > limit,
+                       "missing_versions": missing}
+    return {"ok": True, "since": args.since, "versions": [str(r.get("version")) for r in releases], "drafts": drafts}
+
+
 def _truncate(path: Path, platform: str) -> None:
     limit, mode = LIMITS[platform]
     # Truncation logic lives in one place (truncate_release_notes.py) — emoji sequences and byte boundaries are handled there
@@ -282,12 +349,15 @@ def cmd_write(args) -> dict:
     if not default_text:
         default_text = FALLBACK_TEXT
 
-    changelog = None
-    try:
-        changelog = json.loads(_read(str(ws / "CHANGELOG.json")) or "null")
-    except ValueError:
-        changelog = None
-    release = find_release(changelog, args.version)
+    release = find_release(_read_changelog(ws), args.version)
+    is_fixed = bool((args.override or "").strip())
+    if is_fixed:
+        untranslated = [loc for loc in locales
+                        if store_code(args.platform, loc) and _is_wrong_language(loc, default_text)
+                        and locale_text(release, loc, "", args.platform)[1] != "store_notes"]
+        if untranslated:
+            return {"enabled": True, "ok": False, "untranslated": untranslated,
+                    "error": f"the override is Korean and {args.version} has no store_notes for {', '.join(untranslated)}"}
 
     if args.platform == "play":
         if not args.version_code:
@@ -307,9 +377,9 @@ def cmd_write(args) -> dict:
             unsupported.append(loc)
             print(f"⚠️ store_notes: '{loc}' is not a {args.platform} store language code, skipping", file=sys.stderr)
             continue
-        # A translation wins for its language (the default one too) unless a fixed text was asked for
-        is_fixed = bool((args.override or "").strip())
-        text, source = (default_text, "default") if is_fixed else locale_text(release, loc, default_text, args.platform)
+        # A translation wins for its language unless a fixed text in that language was asked for
+        is_override = is_fixed and not _is_wrong_language(loc, default_text)
+        text, source = (default_text, "default") if is_override else locale_text(release, loc, default_text, args.platform)
         if source == "default" and not is_fixed:
             text = guarded_default(loc, default_text)
         if args.platform == "play":
@@ -347,10 +417,11 @@ def cmd_write(args) -> dict:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Prepare store release notes per language (#829)")
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("write", "locales"):
+    for name in ("write", "locales", "draft"):
         s = sub.add_parser(name)
         s.add_argument("--platform", choices=["play", "ios"], required=True)
         s.add_argument("--workspace", default=".")
+    sub.choices["draft"].add_argument("--since", required=True, help="Last version submitted or released on the store")
     w = sub.choices["write"]
     w.add_argument("--version", required=True)
     w.add_argument("--version-code", default="")
@@ -359,9 +430,9 @@ def main(argv=None) -> int:
     w.add_argument("--out-dir", default="")
     w.add_argument("--app-root", default="", help="App folder that contains android/ (default: --workspace)")
     args = p.parse_args(argv)
-    result = cmd_write(args) if args.cmd == "write" else cmd_locales(args)
+    result = {"write": cmd_write, "locales": cmd_locales, "draft": cmd_draft}[args.cmd](args)
     sys.stdout.write(json.dumps(result, ensure_ascii=False) + "\n")
-    return 0
+    return 3 if result.get("untranslated") else 0
 
 
 if __name__ == "__main__":
