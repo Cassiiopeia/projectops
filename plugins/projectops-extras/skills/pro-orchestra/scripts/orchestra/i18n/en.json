@@ -11,6 +11,7 @@
     "no_style_rules": "No rules on how you want work done yet: orchestra_cli.py style add --text \"<rule in English>\" --text-user \"<your words>\" puts one into every worker's order."
   },
   "status": {
+    "shared_files": "{tasks} share files in {repo}: {files}",
     "user_requests": "Open user requests: {count} (done: {done}). Oldest:",
     "model_seats": "model seats {alias} ({name}): {count} held, computer limit {total}, per lead {per_lead}; {holders}",
     "model_mismatch": "{task_id}: assigned {assigned}, but the worker runs on {running}.",

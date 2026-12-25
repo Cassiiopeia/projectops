@@ -15,7 +15,7 @@ from orchestra import (agent_ids, notes, package, app_state, standstill, time_br
                        init_commands, lead_state, ledger_commands, next_commands, review_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands, wait_commands, watch_commands, watcher, anomalies, find_commands, restore_commands, capability_check,
-                       lock_commands, stop_commands)
+                       lock_commands, stop_commands, overlap)
 from orchestra.brief import one_line  # noqa: E402
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, write_line, render_fields,  # noqa: E402
@@ -149,27 +149,32 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
     watcher_line = texts.text("status.watchers", computer=watchers["computer"] or "-", run=", ".join(watchers["run"]) or "-")
     spent = time_breakdown.per_task(run, [task for task in saved_tasks if isinstance(task, dict)])
     time_lines = time_breakdown.lines(spent)
+    run_repo = str(project_info.root)
+    shared = overlap.shared_files([task for task in saved_tasks if isinstance(task, dict)], run_repo)
+    shared_lines = [texts.text("status.shared_files", tasks=" + ".join(pair["task_ids"]), repo=pair["repo"],
+                               files=", ".join(pair["files"])) for pair in shared]
+    shared_field = {"overlaps": shared} if shared else {}
     requests = notes.open_requests(run)
     request_lines = _request_lines(texts, requests, notes.done_count(run)) if requests else []
     request_field = {"open_user_requests": len(requests)} if requests else {}
-    summary_lines = [*stopped, *wrong_model_lines, *summary_lines, *request_lines, *seat_lines, *time_lines, watcher_line]
+    summary_lines = [*stopped, *wrong_model_lines, *summary_lines, *shared_lines, *request_lines, *seat_lines, *time_lines, watcher_line]
     project_field = {"projects": project_rows} if project_rows else {}
     other_run = context.other_run.label if context.other_run else None
     if not is_all:
         # What the next step needs: each open task's id, status, holder and last sign of life
         return {"ok": True, "code": "ok", **stopped_field, **seat_field, "project": project_info.key, "run_id": run_id, "lead": lead_row,
-                **request_field, **({"succession": handover} if handover else {}), "task_counts": task_counts, "watchers": watchers, **project_field,
-                "tasks": [{**_open_task_row(run, task), **({"time_min": spent[task["id"]][0]} if task.get("id") in spent else {})}
+                **request_field, **shared_field, **({"succession": handover} if handover else {}), "task_counts": task_counts, "watchers": watchers, **project_field,
+                "tasks": [{**_open_task_row(run, task, run_repo), **({"time_min": spent[task["id"]][0]} if task.get("id") in spent else {})}
                           for task in saved_tasks
                           if isinstance(task, dict) and task.get("status") not in CLOSED_TASK_STATUSES],
                 **({"unstarted": unstarted} if unstarted else {}), **({"other_run": other_run} if other_run else {}),
                 "unhandled_messages": len(inbox.unhandled(run)),
                 "summary": "\n".join([*stopped, *wrong_model_lines, _lead_line(texts, lead_row), *_handover_lines(texts, handover),
                                       _task_counts_line(texts, task_counts),
-                                      *([batch_dispatch.unstarted_line(unstarted)] if unstarted else []), *request_lines, *project_lines, *seat_lines, *time_lines, watcher_line]),
+                                      *([batch_dispatch.unstarted_line(unstarted)] if unstarted else []), *shared_lines, *request_lines, *project_lines, *seat_lines, *time_lines, watcher_line]),
                 "next": "status --all adds closed tasks, titles, roles and a table"}
 
-    return {"ok": True, "code": "ok", **stopped_field, **seat_field, **request_field, "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
+    return {"ok": True, "code": "ok", **stopped_field, **seat_field, **request_field, **shared_field, "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
             "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows, **project_field,
             "unstarted": unstarted, "watchers": watchers,
             "table_markdown": _table_markdown(role_rows, task_rows),
@@ -184,12 +189,13 @@ def _request_lines(texts, requests: list, done: int) -> list:
     return [texts.text("status.user_requests", count=len(requests), done=done), *rows]
 
 
-def _open_task_row(run, task: dict) -> dict:
+def _open_task_row(run, task: dict, run_repo: str) -> dict:
     metrics = task.get("metrics") or {}
     is_held = task.get("status") in statuses.ACTIVE_STATUSES and task.get("agent_id")
     waiting = app_state.waiting_for(run, task["agent_id"]) if is_held else None
     return {"id": task.get("id"), "status": task.get("status"), "agent_id": task.get("agent_id"),
             **({"waiting": waiting} if waiting else {}),
+            **({"repo": task.get("repo") or run_repo, "files": task.get("scope")} if is_held else {}),
             **({"priority": task["priority"]} if task.get("priority") not in (None, "normal") else {}),
             "last_activity": task.get("last_seen") or metrics.get("ended") or metrics.get("started")}
 
