@@ -223,6 +223,8 @@ CLEANUP_TARGETS = [
     (".github/config/community-labels.yml", "Remove community-labels.yml (this repository's community labels)"),
     ("site", "Remove site folder (docs site settings — this repository only)"),
     (".github/workflows/PROJECT-TEMPLATE-CI.yaml", "Remove PROJECT-TEMPLATE-CI.yaml (marketplace only)"),
+    (".github/workflows/PROJECT-TEMPLATE-RELEASE-SMOKE.yaml", "Remove PROJECT-TEMPLATE-RELEASE-SMOKE.yaml (this repository only)"),
+    (".github/smoke-probe", "Remove the smoke probe app (this repository only)"),
     ("docs", "Remove docs folder"),
     (".claude-plugin", "Remove .claude-plugin folder (plugin manifest)"),
     (".codex-plugin", "Remove .codex-plugin folder (plugin manifest)"),

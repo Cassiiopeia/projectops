@@ -1,0 +1,50 @@
+# ===================================================================
+# Manual proof run of the release smoke test (this repository only, #2256)
+# ===================================================================
+# Builds .github/smoke-probe with the given server address and runs the shipped android_smoke.py on it.
+# A live address passes; an address that does not answer fails with no_signal. No store step, no secrets.
+# ===================================================================
+name: PROJECT-TEMPLATE-RELEASE-SMOKE
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_url:
+        description: "Address the probe app calls (https://smoke.invalid never answers)"
+        required: true
+        default: "https://cassiiopeia.github.io/projectops/"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke test a probe build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build the probe app bundle
+        working-directory: .github/smoke-probe
+        env:
+          SERVER_URL: ${{ inputs.server_url }}
+        run: gradle bundleRelease -PserverUrl="$SERVER_URL" --no-daemon
+
+      - name: Name the success signal
+        run: |
+          mkdir -p .github/config
+          echo '{"launch_check": {"log": "SMOKE_SERVER_OK"}}' > .github/config/store-guard.json
+
+      - name: Smoke test the release build
+        run: python3 .github/scripts/android_smoke.py --aab .github/smoke-probe/build/outputs/bundle/release/smoke-probe-release.aab
