@@ -45,7 +45,13 @@ def _lock_lines(run: Path) -> list:
         if queue:
             line += "; waiting " + _listed([f"{entry['agent_id']} {_minutes_since(entry['since'])} min" for entry in queue])
         found.append(line)
-    return found
+    return [*found, *_left_wait_lines(run)]
+
+
+def _left_wait_lines(run: Path) -> list:
+    """Places this run keeps in a queue while nobody waits on them (the wait ran out of time): status only, nobody is woken"""
+    idle = [f"{name} {entry['agent_id']}" for name, entry in computer_locks.unwatched_places(run.name)]
+    return [f"Place kept, not waiting: {_listed(idle)}"] if idle else []
 
 
 def queue_lines() -> list:

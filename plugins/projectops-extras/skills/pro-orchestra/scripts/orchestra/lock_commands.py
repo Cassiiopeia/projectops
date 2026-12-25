@@ -64,27 +64,34 @@ def _wait(context: RunContext, args) -> dict:
     if answer["ok"] and agent_id and waited >= 1:
         ledger.add_device_wait(context.run, agent_id, waited)
     if not answer["ok"] and answer["code"] in (*WAITABLE_CODES, "wait_stopped"):
-        _tell_left_queue(context, args)
-        _tell_lead_timed_out(context, args)
+        _tell_lead_timed_out(context, args, is_waiter_told=_tell_left_queue(context, args))
     return answer
 
 
-def _tell_lead_timed_out(context: RunContext, args) -> None:
-    """Once per waiter and lock: a wait that ran out of time wakes nobody else by itself"""
+def _tell_lead_timed_out(context: RunContext, args, is_waiter_told: bool) -> None:
+    """Once per waiter and lock, only when the waiter itself stopped: a live one keeps its place and queues again (status shows it)"""
     agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
-    if agent_id and not stops.is_stopped(context.run, agent_id=agent_id):
+    if agent_id and not stops.is_stopped(context.run, agent_id=agent_id) and _is_waiter_stopped(context.run, agent_id, is_waiter_told):
         name = computer_locks.normalise_lock_name(args.name)
         watcher._say_once(context.run, f"lock_timeout:{name}:{agent_id}",
                           f"lock {name}: the wait of {agent_id} timed out before it got it. Its place in the queue is kept")
 
 
-def _tell_left_queue(context: RunContext, args) -> None:
-    """A dropped wait wakes nobody by itself: the waiting session is told to queue again"""
+def _is_waiter_stopped(run, agent_id: str, is_waiter_told: bool) -> bool:
+    """Ended, closed, at its limit, or idle and out of reach"""
+    if lock_holders.verdict(run, agent_id)[0] == lock_holders.DEAD or app_state.closed_ids(run, [agent_id]):
+        return True
+    return not is_waiter_told and bool(app_state.idle_ids(run, [agent_id]))
+
+
+def _tell_left_queue(context: RunContext, args) -> bool:
+    """A dropped wait wakes nobody by itself: the waiting session is told to queue again; True when the message got there"""
     agent_id = args.agent_id or caller_identity.known_agent_id(context.run)
     agent = roster.agent_by_id(context.run, agent_id) if agent_id else None
-    if agent is not None and not stops.is_stopped(context.run, agent_id=agent_id):
-        watcher._send(agent, f"Your wait for lock {args.name} ended without it. Your place is kept, but it counts only while "
-                             f"you wait: still need it, run orchestra_cli.py lock wait {args.name} as a background command.")
+    if agent is None or stops.is_stopped(context.run, agent_id=agent_id):
+        return False
+    return watcher._send(agent, f"Your wait for lock {args.name} ended without it. Your place is kept, but it counts only while "
+                                f"you wait: still need it, run orchestra_cli.py lock wait {args.name} as a background command.")
 
 
 def _look_until_taken(context: RunContext, args) -> dict:
