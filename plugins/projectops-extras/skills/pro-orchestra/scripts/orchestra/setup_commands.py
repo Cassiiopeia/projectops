@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from . import config, config_backup, plugin_coverage, project, setup_answers, setup_flow, store, strings, watcher
+from . import config, config_backup, model_seats, plugin_coverage, project, setup_answers, setup_flow, store, strings, watcher
 from .refusal import Refusal
 from .run_context import REFUSAL_NEXT_STEPS, text_params
 
@@ -71,6 +71,11 @@ def cmd_setup(args) -> dict:
                "project_layer_writable": info.version_yml is not None, "recommended_project": plan.recommended_project,
                "config_path": str(config.config_path()), "summary": _summary(texts, plan),
                "next": _next_step(plan), "warnings": _warnings(texts, plan, effective)}
+    # Read after the write, so a limit saved by this call is shown
+    seat_rows = model_seats.rows(config.load(info))
+    if seat_rows:
+        payload["model_seats"] = seat_rows
+        payload["summary"] = "\n".join([payload["summary"], *model_seats.lines(texts, seat_rows)])
     if not payload["warnings"]:
         del payload["warnings"]
     return payload

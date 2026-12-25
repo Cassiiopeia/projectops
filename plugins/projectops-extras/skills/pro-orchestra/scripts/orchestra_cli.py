@@ -136,9 +136,7 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
     # What stands still comes before everything else
     stopped = standstill.lines(run)
     seat_rows = model_seats.rows(context.effective)
-    seat_lines = [texts.text("status.model_seats", alias=row["alias"], name=row["name"], count=len(row["holders"]),
-                             total=row["max_sessions"] or "-", per_lead=row["max_sessions_per_lead"] or "-",
-                             holders=", ".join(row["holders"]) or "-") for row in seat_rows]
+    seat_lines = model_seats.lines(texts, seat_rows)
     seat_field = {"model_seats": seat_rows} if seat_rows else {}
     stopped_field = {"standstill": stopped} if stopped else {}
     watchers = watcher.running_versions(run)
