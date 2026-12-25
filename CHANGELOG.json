@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T05:35:40Z",
-    "currentVersion": "4.205.2",
+    "lastUpdated": "2026-12-25T06:03:38Z",
+    "currentVersion": "4.205.3",
     "projectType": "basic",
-    "totalReleases": 627,
+    "totalReleases": 628,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.205.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2259,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Improvements**\n  * Code cleanup across the setup wizard, usage guard, orchestra and launch tools: corrected stale comments, shared repeated code and clearer names. No behavior change intended.",
+      "parsed_changes": {
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Code cleanup across the setup wizard, usage guard, orchestra and launch tools: corrected stale comments, shared repeated code and clearer names. No behavior change intended."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.205.2",
       "project_type": "basic",

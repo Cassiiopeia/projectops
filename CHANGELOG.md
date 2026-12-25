@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.205.2  
-**Last updated:** 2026-12-25T05:35:40Z  
+**Current version:** 4.205.3  
+**Last updated:** 2026-12-25T06:03:38Z  
+
+---
+
+## [4.205.3] - 2026-12-25
+
+**PR:** #2259  
+
+**Improvements**
+- Code cleanup across the setup wizard, usage guard, orchestra and launch tools: corrected stale comments, shared repeated code and clearer names. No behavior change intended.
 
 ---
 
