@@ -1,8 +1,10 @@
-"""cloudflared binary: find an installed one > install the official release binary into the state folder > read rate limits from its log
+"""cloudflared binary: find an installed one > install the official release binary (sha256 checked) into the state folder > read rate limits from its log
 The managed copy needs no admin rights or package manager, so an unattended session can install it (winget waits on UAC)
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import platform
 import re
@@ -22,8 +24,8 @@ EXECUTABLE_NAME = "cloudflared.exe" if IS_WINDOWS else "cloudflared"
 # Managed copy installed by this skill
 MANAGED_DIR = state.STATE_DIR / "bin"
 MANAGED_PATH = MANAGED_DIR / EXECUTABLE_NAME
-# Latest official release asset (the name after /download/ is the asset for this OS and CPU)
-RELEASE_URL = "https://github.com/cloudflare/cloudflared/releases/latest/download/"
+# Latest official release: each asset has its download address and published sha256
+RELEASE_API_URL = "https://api.github.com/repos/cloudflare/cloudflared/releases/latest"
 DOWNLOAD_TIMEOUT_SECONDS = 120
 # Answer to "may the tunnel tool be downloaded?", kept in the shared state file (both skills read it)
 CONSENT_KEY = "cloudflared_install_consent"
@@ -92,6 +94,30 @@ def _extract_tgz(archive: Path, target: Path) -> None:
             shutil.copyfileobj(source, handle)
 
 
+def _open_url(url: str):
+    request = urllib.request.Request(url, headers={"User-Agent": "remote-link-cli"})
+    return urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT_SECONDS)
+
+
+def _release_asset(name: str) -> tuple[str, str]:
+    """(download address, published sha256) of one release asset; ValueError when either is missing"""
+    with _open_url(RELEASE_API_URL) as response:
+        assets = json.load(response).get("assets") or []
+    for asset in assets:
+        algorithm, _, expected = str(asset.get("digest") or "").partition(":")
+        if asset.get("name") == name and algorithm == "sha256" and expected:
+            return str(asset["browser_download_url"]), expected.lower()
+    raise ValueError(f"no published sha256 for {name}; not installed")
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def install() -> tuple[str | None, str | None]:
     """Download the release binary into the managed folder. (path, None) on success, (None, reason) on failure.
     Writes to a temporary file first, so a failed download leaves nothing behind"""
@@ -104,9 +130,12 @@ def install() -> tuple[str | None, str | None]:
     download = Path(temporary_name)
     binary = download.with_name(download.name + "-bin")
     try:
-        request = urllib.request.Request(RELEASE_URL + asset, headers={"User-Agent": "remote-link-cli"})
-        with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response, open(download, "wb") as handle:
+        url, expected = _release_asset(asset)
+        with _open_url(url) as response, open(download, "wb") as handle:
             shutil.copyfileobj(response, handle)
+        # Nothing is unpacked or run before the file matches the published sha256
+        if _sha256(download) != expected:
+            return None, f"sha256 of {asset} does not match the release; not installed"
         if asset.endswith(".tgz"):
             _extract_tgz(download, binary)
         else:

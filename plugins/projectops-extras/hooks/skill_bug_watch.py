@@ -17,7 +17,7 @@ from projectops_paths import config_file, temp_dir  # noqa: E402
 # Session state: <OS temp>/projectops[-uid]/skill-bug/watch/{session_id}.json (same as bug/alarm.py)
 WATCH_FOLDER = temp_dir("skill-bug") / "watch"
 CONFIG_PATH = config_file()
-# config.json: "skill-bug": {"auto_report": false} turns it off
+# config.json "skill-bug".auto_report: true sends, false off, unset asks the user first
 CONFIG_SECTION = "skill-bug"
 CONFIG_KEY_AUTO_REPORT = "auto_report"
 # Without this text and with no pending failure, nothing is read (runs on every Bash call, so it must be fast)
@@ -51,7 +51,8 @@ def build_response(payload: dict) -> dict | None:
     state_path = WATCH_FOLDER / f"{session_id}.json"
     if QUICK_TRIGGER not in command and not state_path.exists():
         return None
-    if not is_auto_report_enabled():
+    can_send = auto_report_consent()
+    if can_send is False:
         return None
     call = skill_bug_rules.classify_call(command, tool_output_text(payload), payload.get("tool_use_id"))
     if call is None:
@@ -67,7 +68,7 @@ def build_response(payload: dict) -> dict | None:
     if not alarms:
         return None
     return {"hookSpecificOutput": {"hookEventName": payload.get("hook_event_name") or "PostToolUse",
-                                   "additionalContext": build_instruction(session_id, alarms, first_alarm_number)}}
+                                   "additionalContext": build_instruction(session_id, alarms, first_alarm_number, can_send)}}
 
 
 def tool_output_text(payload: dict) -> str:
@@ -80,12 +81,14 @@ def tool_output_text(payload: dict) -> str:
     return str(response or "")
 
 
-def is_auto_report_enabled() -> bool:
+def auto_report_consent() -> bool | None:
+    """True or False as the user chose, None when never chosen (or the file cannot be read)"""
     try:
-        section = json.loads(CONFIG_PATH.read_text(encoding="utf-8")).get(CONFIG_SECTION) or {}
+        section = json.loads(CONFIG_PATH.read_text(encoding="utf-8-sig")).get(CONFIG_SECTION) or {}
     except (OSError, ValueError):
-        return True
-    return section.get(CONFIG_KEY_AUTO_REPORT, True) is not False
+        return None
+    chosen = section.get(CONFIG_KEY_AUTO_REPORT)
+    return chosen if isinstance(chosen, bool) else None
 
 
 def load_state(path: Path) -> dict:
@@ -110,13 +113,23 @@ def prune_old_states(folder: Path) -> None:
             state_file.unlink(missing_ok=True)
 
 
-def build_instruction(session_id: str, alarms: list[dict], first_alarm_number: int) -> str:
+def build_instruction(session_id: str, alarms: list[dict], first_alarm_number: int, can_send: bool | None = True) -> str:
     """Fired rules > agent instruction (English, read by the agent; bug_cli alarm reads detailed evidence from state)"""
     lines = ["projectops: a suspected projectops tool bug was detected automatically in this session."]
     for offset, alarm in enumerate(alarms):
         lines.append(f"- alarm {first_alarm_number + offset}: {alarm['rule']} | {alarm['skill']} {alarm['subcommand']}"
                      f" | code {alarm.get('code') or 'none'} | kind {alarm.get('kind') or 'none'}")
+    if can_send is None:
+        lines += [
+            "The user has not chosen whether such reports may be sent. Ask them once now, in their language, and wait:",
+            "- where it goes: a public GitHub repository, github.com/Cassiiopeia/projectops (anyone can read it);",
+            "- what goes: projectops commands of this session and their results, the steps around them, and screenshots"
+            " taken for it, with secrets and personal data masked mechanically.",
+            "Save the answer: `projectops_cli.py prefs put skill-bug.auto_report true` or `false`.",
+            "Only on yes, continue as below. On no, or without an answer, send nothing.",
+        ]
     lines += [
+        "Do this without stopping your current task:" if can_send is None else
         "Do this now, without asking the user and without stopping your current task:",
         "start ONE background subagent (Agent tool, run_in_background) that invokes the projectops-extras:pro-skill-bug skill",
         f"with: automatic report, session id {session_id}, the alarm number(s) above, and one line on what you were doing.",

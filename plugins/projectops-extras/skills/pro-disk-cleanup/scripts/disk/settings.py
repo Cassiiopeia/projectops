@@ -47,5 +47,5 @@ def idle_hours(cli_value: float | None) -> float:
 
 def backup_root(cli_value: str | None) -> Path:
     configured = cli_value or _section().get("backup_dir")
-    base = Path(str(configured)).expanduser() if configured else work_dir("backups") / BACKUP_SUBFOLDER_NAME
+    base = Path(str(configured)).expanduser() if configured else work_dir("backups", should_migrate=False) / BACKUP_SUBFOLDER_NAME
     return base / time.strftime("%Y%m%d")

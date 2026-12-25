@@ -44,7 +44,7 @@ CORE_SETTINGS: tuple[Setting, ...] = (
     Setting("image.priority", "list", "Image tools to try, first one first",
             choices=("codex", "antigravity", "claude-vector")),
     Setting("image.require_subscription", "bool", "Refuse a paid Codex API key for images", True),
-    Setting("skill-bug.auto_report", "bool", "Report suspected projectops bugs automatically (extras)", True),
+    Setting("skill-bug.auto_report", "bool", "Send suspected projectops bug reports to the public repository; unset asks first (extras)"),
 )
 
 
