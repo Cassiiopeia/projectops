@@ -21,6 +21,18 @@ class ClosedOwnersTest(unittest.TestCase):
             self.assertEqual(app_state.closed_owners(Path("run")), [])
             self.assertEqual(app_state.closed_owners(Path("run")), [(task, "a1")])
 
+    def test_worker_told_to_rest_is_quiet_until_the_time(self):
+        task = {"id": "t1", "status": "running", "agent_id": "a1"}
+        with mock.patch.object(app_state.ledger, "list_tasks", return_value=[task]), \
+                mock.patch.object(app_state, "closed_ids", return_value={"a1"}), \
+                mock.patch.object(app_state, "reset_waiting_ids", return_value=set()), \
+                mock.patch.object(app_state.stops, "is_stopped", return_value=False), \
+                mock.patch.object(app_state, "waiting_for", return_value=None), \
+                mock.patch.object(app_state.store, "read_json", side_effect=[
+                    {"rest_until": {"a1": "2999-01-01T00:00:00+09:00"}}, {"rest_until": {"a1": "2000-01-01T00:00:00+09:00"}}]):
+            self.assertEqual(app_state.closed_owners(Path("run")), [])
+            self.assertEqual(app_state.closed_owners(Path("run")), [(task, "a1")])
+
 
 if __name__ == "__main__":
     unittest.main()

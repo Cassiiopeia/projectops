@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from .leases import has_passed
 from . import computer_locks, ledger, reaper, roster, runtimes, statuses, stops, store
 
 
@@ -70,13 +71,21 @@ def reset_waiting_ids(run: Path) -> set:
     return {entry.get("agent_id") for entry in waiting}
 
 
+def told_to_rest_ids(run: Path) -> set:
+    """Agents the lead told to rest until a time still ahead (watch --rest AGENT --until HH:MM)"""
+    from . import watcher  # it imports this module
+
+    until_by_agent = store.read_json(watcher.state_path(run), {}).get("rest_until") or {}
+    return {agent_id for agent_id, until in until_by_agent.items() if not has_passed(until)}
+
+
 def closed_owners(run: Path) -> list:
     """(task, agent id) of held tasks whose worker session is closed and resumable; the tasks stay with their workers
-    (not those waiting for a limit reset, a lock or a wait job of their own)
+    (not those waiting for a limit reset, a lock or a wait job of their own, nor told to rest until later)
     """
     held = [task for task in ledger.list_tasks(run)
             if task["status"] in statuses.ACTIVE_STATUSES and task.get("agent_id") and not task.get("machine")]
-    closed = closed_ids(run, {task["agent_id"] for task in held}) - reset_waiting_ids(run)
+    closed = closed_ids(run, {task["agent_id"] for task in held}) - reset_waiting_ids(run) - told_to_rest_ids(run)
     return [(task, task["agent_id"]) for task in held
             if task["agent_id"] in closed and not stops.is_stopped(run, task["id"], task["agent_id"])
             and not waiting_for(run, task["agent_id"])]
@@ -86,7 +95,8 @@ def closed_words(owners: list) -> str:
     """One text for every closed session found together (an app restart closes them all)"""
     listed = ", ".join(f"{task['id']} (agent {agent_id})" for task, agent_id in owners)
     return (f"{len(owners)} worker session(s) closed, resumable: {listed}. Resume: send a prompt to the same session. "
-            "Another worker only if you decide so: orchestra_cli.py fail <task> --reason <why>, then dispatch <task>")
+            "Another worker only if you decide so: orchestra_cli.py fail <task> --reason <why>, then dispatch <task>. "
+            "Resting on purpose: orchestra_cli.py watch --rest <agent> --until HH:MM")
 
 
 def tell_lost_locks(run: Path) -> None:

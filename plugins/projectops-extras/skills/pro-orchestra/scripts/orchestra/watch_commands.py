@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timedelta
 
 from . import run_context, store, watcher
 
@@ -26,6 +27,9 @@ def _watch(context: run_context.RunContext, args) -> dict:
             resting = (saved.get("auto_next") or {}).get("resting") or []
             setting = {"below_percent": below, "resting": resting} if args.auto_next == "on" else None
             store.write_json(path, {**saved, "auto_next": setting}, 0o600)
+    if args.until and not args.rest:
+        return {"ok": False, "code": "bad_args", "summary": "--until goes with --rest AGENT",
+                "next": "orchestra_cli.py watch --rest <agent> --until HH:MM"}
     if args.rest or args.wake:
         refused = _rest(path, args)
         if refused:
@@ -42,17 +46,43 @@ def _watch(context: run_context.RunContext, args) -> dict:
 
 
 def _rest(path, args) -> dict | None:
-    """--rest / --wake: a worker told to stand down is given nothing by auto next"""
+    """--rest / --wake: a worker told to stand down is given nothing by auto next
+    With --until the watcher also says nothing about its closed, ended or silent session before that time
+    """
+    until = None
+    if args.until:
+        until = _next_time_text(args.until)
+        if until is None:
+            return {"ok": False, "code": "bad_args", "summary": f"--until is not a time: {args.until}",
+                    "next": "orchestra_cli.py watch --rest <agent> --until 14:20"}
     with store.locked(path):
         saved = store.read_json(path, {})
         setting = saved.get("auto_next")
-        if not setting:
+        rest_until = dict(saved.get("rest_until") or {})
+        agent_id = args.rest or args.wake
+        # Without --until, resting only means something to auto next
+        if not setting and not until and agent_id not in rest_until:
             return {"ok": False, "code": "auto_next_off", "summary": "auto next is off for this run",
-                    "next": "orchestra_cli.py watch --auto-next on"}
-        resting = [agent_id for agent_id in setting.get("resting") or [] if agent_id != (args.rest or args.wake)]
-        setting["resting"] = [*resting, args.rest] if args.rest else resting
-        store.write_json(path, {**saved, "auto_next": setting}, 0o600)
+                    "next": "orchestra_cli.py watch --auto-next on, or watch --rest <agent> --until HH:MM"}
+        rest_until.pop(agent_id, None)
+        if until:
+            rest_until[agent_id] = until
+        if setting:
+            resting = [other for other in setting.get("resting") or [] if other != agent_id]
+            setting["resting"] = [*resting, args.rest] if args.rest else resting
+        store.write_json(path, {**saved, "auto_next": setting, "rest_until": rest_until}, 0o600)
     return None
+
+
+def _next_time_text(clock_text: str) -> str | None:
+    """HH:MM of this computer > the next such moment as ISO 8601 with its zone; None when it is not a time"""
+    try:
+        clock = datetime.strptime(clock_text, "%H:%M")
+    except ValueError:
+        return None
+    now = datetime.now().astimezone()
+    moment = now.replace(hour=clock.hour, minute=clock.minute, second=0, microsecond=0)
+    return (moment if moment > now else moment + timedelta(days=1)).isoformat()
 
 
 def register(commands, common: argparse.ArgumentParser) -> None:
@@ -66,6 +96,8 @@ def register(commands, common: argparse.ArgumentParser) -> None:
     watch.add_argument("--auto-next-below", type=float, metavar="PERCENT",
                        help="with --auto-next on: give work only while every account window is below this")
     watch.add_argument("--rest", metavar="AGENT", help="auto next gives this worker nothing until --wake")
+    watch.add_argument("--until", metavar="HH:MM",
+                       help="with --rest: no closed, ended or stalled alert about this worker before that time")
     watch.add_argument("--wake", metavar="AGENT", help="let auto next use this worker again")
     watch.add_argument("--once", action="store_true", help="look once now and act")
     watch.add_argument("--loop", action="store_true", help=argparse.SUPPRESS)
