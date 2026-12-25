@@ -101,7 +101,7 @@ def cmd_defer_line(args, api) -> int:
         api.update_issue(args.owner, args.repo, args.number, pat, body="\n".join(body_lines))
         steps.append({"step": "mark_parent", "ok": True, "line": body_lines[index]})
     except GitHubAPIError as error:
-        steps.append({"step": "mark_parent", "ok": False, "code": f"github_api_{error.status_code}", "detail": str(error)})
+        steps.append({"step": "mark_parent", "ok": False, "code": error.answer_code, "detail": str(error)})
     is_marked = steps[-1]["ok"]
     return emit({
         "ok": is_marked, "code": "moved" if is_marked else "moved_partial", "steps": steps,

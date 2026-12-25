@@ -77,7 +77,7 @@ def cmd_actions(args) -> int:
             return emit({"branch": args.arg, "count": len(runs), "runs": runs, "next": nxt})
         return emit({"ok": False, "code": "unknown_subcommand", "error": f"unknown: {args.sub}"})
     except GitHubAPIError as e:
-        return emit({"ok": False, "code": f"github_api_{e.status_code}", "error": str(e)})
+        return emit({"ok": False, **e.answer_fields})
     except ValueError as e:
         return emit({"ok": False, "code": "invalid_argument", "error": str(e)})
 
@@ -90,7 +90,7 @@ def cmd_list_prs(args) -> int:
         prs = list_pulls(args.owner, args.repo, pat, args.state, limit=limit_to_fetch(args.limit))
         return emit(listing_payload("prs", prs, args.limit, f"{args.owner}/{args.repo} {args.state} PRs"))
     except GitHubAPIError as e:
-        return emit({"ok": False, "code": f"github_api_{e.status_code}", "error": str(e)})
+        return emit({"ok": False, **e.answer_fields})
 
 
 def cmd_update_pr(args) -> int:
@@ -127,7 +127,7 @@ def cmd_update_pr(args) -> int:
             summary += f" / store review for this release: {args.store_review}"
         return emit({**result, "summary": summary})
     except GitHubAPIError as e:
-        return emit({"ok": False, "code": f"github_api_{e.status_code}", "error": str(e)})
+        return emit({"ok": False, **e.answer_fields})
 
 
 def cmd_store_review(args) -> int:
