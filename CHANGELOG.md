@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.205.1  
-**Last updated:** 2026-12-25T05:28:14Z  
+**Current version:** 4.205.2  
+**Last updated:** 2026-12-25T05:35:40Z  
+
+---
+
+## [4.205.2] - 2026-12-25
+
+**PR:** #2253  
+
+**Documentation**
+- Orchestra: scheduled Codex runs need the plugin hooks trusted once before they start.
 
 ---
 
