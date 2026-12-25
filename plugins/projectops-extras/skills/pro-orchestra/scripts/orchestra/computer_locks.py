@@ -386,6 +386,15 @@ def pop_lost(run_id: str, agent_id: str) -> list:
     return sorted({entry["name"] for entry in mine})
 
 
+def unwatched_places(run_id: str) -> list:
+    """(lock name, queue entry) of this run's places that no wait is looking at now"""
+    with store.locked(locks_path()):
+        data = read_locks()
+    now = time.time()
+    return [(name, entry) for name, queue in sorted(data.get("queues", {}).items()) for entry in queue
+            if entry["run_id"] == run_id and now - entry["seen_at"] > WAITER_FRESH_SECONDS]
+
+
 def waiting_of(run_id: str, agent_id: str) -> list:
     """(lock name, waiting since in epoch seconds) of every queue this agent still looks at"""
     with store.locked(locks_path()):
