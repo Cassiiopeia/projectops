@@ -11,6 +11,7 @@
 //
 // Remote checks run only with GITHUB_TOKEN. Missing it is not a failure — local checks alone
 // catch most common accidents (substitution failures, missing secrets).
+import { readEditedText } from "../core/fsutil.js";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -190,7 +191,7 @@ export function localChecks(cwd = ".") {
   const add = (r) => rows.push(r);
 
   const vyPath = join(cwd, PATHS.versionFile);
-  const existing = existsSync(vyPath) ? parseExisting(readFileSync(vyPath, "utf8")) : null;
+  const existing = existsSync(vyPath) ? parseExisting(readEditedText(vyPath)) : null;
 
   if (!existing) {
     add({ name: t("doctor.integ.name"), purpose: t("doctor.integ.purpose"), status: "INFO",

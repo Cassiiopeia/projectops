@@ -1,6 +1,7 @@
 // workflows mode (installs workflows only).
 // Order: copy_workflows → update_version_yml_deploy (only if version.yml exists) → scripts → config → util (per type) → setup_guide.
 // (Does not generate version.yml — adds the deploy block only when a version.yml already exists.)
+import { readEditedText } from "../core/fsutil.js";
 import { isHistoryUnavailable } from "../core/template-history.js";
 import { reportScriptCalls } from "../core/script-calls.js";
 import { join } from "node:path";
@@ -25,13 +26,13 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   // Minimal conversion of the pre-v4.1.0 singular project_type — the new version_manager copied here
   // rejects the singular key, so without converting, every version workflow fails in a broken state.
   if (existsSync(vy)) {
-    const converted = convertLegacySingularType(readFileSync(vy, "utf8"));
+    const converted = convertLegacySingularType(readEditedText(vy));
     if (converted !== null) writeFileSync(vy, converted);
   }
 
   // update_version_yml_deploy: update the deploy block only when a version.yml exists and there are ask values
   if (existsSync(vy) && wf.deployValues && wf.deployValues.size) {
-    const cur = readFileSync(vy, "utf8");
+    const cur = readEditedText(vy);
     writeFileSync(vy, upsertDeployBlock(cur, mergeDeployValues(cur, wf.deployValues), context.language));   // Existing values first
   }
 
@@ -84,7 +85,7 @@ function writeBranchKeys(versionYmlPath, context, trace = null) {
     if (hasBranchValues) trace?.event("branch", "not-recorded", "version.yml", { deployBranch, deployTriggerBranch, reason: "version-yml-missing" });
     return !hasBranchValues;
   }
-  const current = readFileSync(versionYmlPath, "utf8");
+  const current = readEditedText(versionYmlPath);
   const updated = upsertBranchKeys(current, { deployBranch, deployTriggerBranch, releaseBranch, language: context.language });
   if (updated !== current) {
     writeFileSync(versionYmlPath, updated);

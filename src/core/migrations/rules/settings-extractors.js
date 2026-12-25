@@ -1,6 +1,7 @@
 // Settings migrator — moves custom settings of old workflows into version.yml before neutralizing.
 // Rules: migrate only values that differ from defaults / leave an existing issue_helper section untouched (new form wins, idempotent)
 //       / skip if there is no version.yml / never block neutralization on failure (caller uses try-catch).
+import { readEditedText } from "../../fsutil.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -46,7 +47,7 @@ export function extractIssueHelperModule(targetRoot, entry) {
   const vy = join(targetRoot, "version.yml");
   if (!existsSync(wf) || !existsSync(vy)) return { carried: [] };
 
-  const vyText = readFileSync(vy, "utf8");
+  const vyText = readEditedText(vy);
   if (/^\s*issue_helper:/m.test(vyText)) return { carried: [] }; // New-form settings win
 
   const vals = parseWithValues(readFileSync(wf, "utf8"));

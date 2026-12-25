@@ -82,3 +82,15 @@ export function listYamlFiles(dir) {
   const yml = names.filter((n) => n.endsWith(".yml")).sort();
   return [...yaml, ...yml];
 }
+
+// A file of ours that people edit, as Windows editors save it: UTF-16 (PowerShell 5.1 redirection), a UTF-8 byte order
+// mark, or the Korean code page. Returned without the mark, to be written back as plain UTF-8
+export function readEditedText(p) {
+  const bytes = readFileSync(p);
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return bytes.toString("utf16le").slice(1);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("euc-kr").decode(bytes);
+  }
+}

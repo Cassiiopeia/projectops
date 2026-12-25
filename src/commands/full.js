@@ -5,7 +5,7 @@ import { isHistoryUnavailable } from "../core/template-history.js";
 import { reportScriptCalls } from "../core/script-calls.js";
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
-import { writeText } from "../core/fsutil.js";
+import { writeText, readEditedText } from "../core/fsutil.js";
 import { PATHS } from "../core/paths.js";
 import { installAgentGuide } from "../core/agent-guide.js";
 import { buildVersionYml, mergeDeployValues, resolveUpdatedBy, customYml, keepStampsIfUnchanged } from "../core/version-yml.js";
@@ -46,12 +46,12 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
     { types, deploy: deployTarget, publish: publishTargets });
   // Keep the deploy values of the existing version.yml — it is fully regenerated, so without reading them user edits vanish.
   const vyFile = join(targetRoot, PATHS.versionFile);
-  const deployValues = mergeDeployValues(existsSync(vyFile) ? readFileSync(vyFile, "utf8") : "",
+  const deployValues = mergeDeployValues(existsSync(vyFile) ? readEditedText(vyFile) : "",
     wfCounters.deployValues || new Map()); // Map<type, Map<key,value>
 
   // 1. Generate version.yml (full regeneration — metadata → deploy → template order)
   //    The stamps (last_updated and the dates) move only when something else in it changed or workflows were written.
-  const previousYml = existsSync(vyFile) ? readFileSync(vyFile, "utf8") : "";
+  const previousYml = existsSync(vyFile) ? readEditedText(vyFile) : "";
   const filesChanged = (wfCounters.copiedFiles?.length ?? 0) > 0 || (wfCounters.templateAdded ?? 0) > 0;
   step("write-version-yml", () => writeText(join(targetRoot, PATHS.versionFile), keepStampsIfUnchanged(previousYml,
     buildVersionYml({

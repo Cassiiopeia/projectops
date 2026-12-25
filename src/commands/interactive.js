@@ -7,7 +7,7 @@ import { detectStoreLocalesHint } from "../core/store-locales-hint.js";
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { PATHS } from "../core/paths.js";
-import { remove } from "../core/fsutil.js";
+import { remove, readEditedText } from "../core/fsutil.js";
 import { acquireTemplate, readTemplateVersion } from "../core/assets.js";
 import { SHARED_SCRIPTS_DIR_NAME } from "../core/ide/skills-copy.js";
 import { detectTypes, detectVersion, detectDefaultBranch, detectRepoName, makeResolvers } from "../core/detect-fs.js";
@@ -210,7 +210,7 @@ async function runWizardFlow({ baseCtx, cwd, source, clock, io, skills, tempDir,
 
   // Existing version.yml — single source of truth for keeping version/version_code/paths/options
   const vyPath = join(cwd, "version.yml");
-  const existing = existsSync(vyPath) ? parseExisting(readFileSync(vyPath, "utf8")) : null;
+  const existing = existsSync(vyPath) ? parseExisting(readEditedText(vyPath)) : null;
   record.fromVersion = existing?.templateVersion || "";
 
   // Layer 4 — current IDE skills status · Layer 5 — new vs. update

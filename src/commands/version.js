@@ -5,7 +5,7 @@ import { isHistoryUnavailable } from "../core/template-history.js";
 import { reportScriptCalls } from "../core/script-calls.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { writeText } from "../core/fsutil.js";
+import { writeText, readEditedText } from "../core/fsutil.js";
 import { PATHS } from "../core/paths.js";
 import { installAgentGuide } from "../core/agent-guide.js";
 import { buildVersionYml, mergeDeployValues, resolveUpdatedBy, customYml, keepStampsIfUnchanged } from "../core/version-yml.js";
@@ -27,10 +27,10 @@ export function runVersion(context, tempDir, targetRoot = ".", hooks = {}) {
 
   // version.yml is fully regenerated, so without reading it, deploy values left by a previous integration (including user edits) vanish
   const vyFile = join(targetRoot, PATHS.versionFile);
-  const deployValues = mergeDeployValues(existsSync(vyFile) ? readFileSync(vyFile, "utf8") : "", new Map());
+  const deployValues = mergeDeployValues(existsSync(vyFile) ? readEditedText(vyFile) : "", new Map());
 
   // The stamps (last_updated and the dates) move only when something else in version.yml changed
-  const previousYml = existsSync(vyFile) ? readFileSync(vyFile, "utf8") : "";
+  const previousYml = existsSync(vyFile) ? readEditedText(vyFile) : "";
   writeText(vyFile, keepStampsIfUnchanged(previousYml,
     buildVersionYml({
       version, types, paths, pathMarkers, branch, deployBranch, versionCode, now, today,

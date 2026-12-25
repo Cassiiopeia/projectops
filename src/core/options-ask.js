@@ -7,7 +7,7 @@
 //   io.log(line)                                   → notice output (stderr if missing)
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { listYamlFiles } from "./fsutil.js";
+import { listYamlFiles, readEditedText } from "./fsutil.js";
 import { PATHS } from "./paths.js";
 import { t as msg } from "../i18n/index.js";
 import { parseTemplateOptions, inferIntent } from "./version-yml.js";
@@ -224,7 +224,7 @@ export async function askAllOptionalWorkflows({
   if (!forceAsk) {
     const vy = join(targetRoot, PATHS.versionFile);
     if (existsSync(vy)) {
-      const saved = parseTemplateOptions(readFileSync(vy, "utf8"));
+      const saved = parseTemplateOptions(readEditedText(vy));
       if (deploy === null && saved.deploy !== null) {
         deploy = saved.deploy;
         say(msg("options.saved.deploy", { value: deploy }));
