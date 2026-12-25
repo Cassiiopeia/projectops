@@ -3,7 +3,6 @@ Asked from the runtime's own list; an app that cannot be asked, or an agent it d
 """
 from __future__ import annotations
 
-import os
 import time
 from pathlib import Path
 from typing import Optional
@@ -152,12 +151,7 @@ def waiting_for(run: Path, agent_id: str) -> Optional[str]:
 
     for path in sorted(wait_commands.jobs_folder(str(run)).glob(f"*{wait_commands.JOB_SUFFIX}")):
         record = store.read_json(path, {})
-        if record.get("status") == "running" and record.get("owner_agent_id") == agent_id and _is_wait_alive(wait_commands, record):
+        if record.get("status") == "running" and record.get("owner_agent_id") == agent_id and wait_commands._is_process_alive(record):
             minutes = int((time.time() - record["started_at"]) // 60)
             return f"waiting for wait job {record.get('id')} for {minutes} min"
     return None
-
-
-def _is_wait_alive(wait_commands, record: dict) -> bool:
-    # Windows gives no process start time here, so a running record is taken at its word
-    return os.name == "nt" or wait_commands._is_process_alive(record)

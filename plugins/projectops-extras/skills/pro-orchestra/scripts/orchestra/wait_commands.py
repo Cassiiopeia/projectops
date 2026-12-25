@@ -230,7 +230,7 @@ def _running_records(folder: Path) -> list:
         record = store.read_json(path, {})
         if record.get("status") != "running":
             continue
-        if os.name != "nt" and not _is_process_alive(record) and time.time() - record["started_at"] > STARTING_SECONDS:
+        if not _is_process_alive(record) and time.time() - record["started_at"] > STARTING_SECONDS:
             record.update(status="lost", ended_at=time.time())
             store.write_json(path, record, 0o600)
             continue
