@@ -217,6 +217,7 @@ jobs:
       build_flags: ${{ steps.build_profile.outputs.build_flags }}
       # Pass the SHA so later jobs check out the same commit (consistent even if main moves between prep and build)
       commit_sha: ${{ steps.commit.outputs.commit_sha }}
+      superseded: ${{ steps.superseded.outputs.superseded }}
 
     steps:
       # Preflight (#666)
@@ -254,19 +255,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.sha }}   # the commit this run was started for, however long it waited
           fetch-depth: 0
 
-      - name: Pull latest changes
-        run: git pull origin main
-
-      # Pin HEAD after the pull. Later jobs check out this SHA, not the branch name.
+      # Later jobs check out this SHA, not the branch name
       - name: Pin HEAD SHA
         id: commit
         run: |
           SHA=$(git rev-parse HEAD)
           echo "commit_sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "📌 Commit to build: $SHA"
+
+      # A run that waited in the queue while a newer version went out builds nothing
+      - name: Skip a superseded run
+        id: superseded
+        working-directory: ${{ github.workspace }}
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: python3 .github/scripts/store_build_guard.py superseded "$BRANCH_NAME"
 
       # Empty = latest stable Xcode on the runner; if the pinned version is missing on the runner, print the installed list and fail (#758)
       # Can also be pinned with the repo variable XCODE_VERSION (kept across template updates)
@@ -429,6 +435,7 @@ jobs:
         working-directory: ${{ env.APP_ROOT }}
     timeout-minutes: 120
     needs: prepare-build
+    if: needs.prepare-build.outputs.superseded != 'true'
 
     # Result of the App Store step for the queue bookkeeping job (store_review.py report)
     outputs:

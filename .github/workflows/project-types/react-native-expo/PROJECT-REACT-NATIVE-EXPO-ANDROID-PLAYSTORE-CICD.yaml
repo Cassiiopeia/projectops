@@ -91,6 +91,8 @@ env:
 jobs:
   # @release-gate
   build-aab:
+    needs: superseded-check
+    if: needs.superseded-check.outputs.superseded != 'true'
     name: Signed AAB
     runs-on: ubuntu-latest
     # Four ABIs of native modules take long on hosted runners (45 minutes was not enough, #1240)
@@ -263,6 +265,19 @@ jobs:
           path: ${{ env.APP_ROOT }}/android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 7
+
+  # A run that waited in the queue while a newer version went out builds nothing
+  superseded-check:
+    name: Skip a superseded run
+    runs-on: ubuntu-latest
+    outputs:
+      superseded: ${{ steps.superseded.outputs.superseded }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: superseded
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: python3 .github/scripts/store_build_guard.py superseded "$BRANCH_NAME"
 
   deploy-playstore:
     name: Play Store upload
