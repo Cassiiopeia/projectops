@@ -553,6 +553,7 @@ export function parseExisting(content) {
   let templateVersion = "";
   let templateMode = null;
   let fullVersion = "";
+  let workflowsVersion = "";
   let inTemplate = false;
   for (const l of text.split("\n")) {
     if (/^\s*template:/.test(l)) { inTemplate = true; continue; }
@@ -561,6 +562,8 @@ export function parseExisting(content) {
       if (vm && !templateVersion) templateVersion = vm[1];
       const fm = l.match(/^\s*full_version:\s*"([0-9][0-9.]*)"/);
       if (fm) fullVersion = fm[1];
+      const wm = l.match(/^\s*workflows_version:\s*"([0-9][0-9.]*)"/);
+      if (wm) workflowsVersion = wm[1];
       const mm = l.match(/^\s*mode:\s*"([a-z]+)"/);
       if (mm && ["full", "version", "workflows"].includes(mm[1])) templateMode = mm[1];
       if (/^\S/.test(l)) break;
@@ -571,7 +574,7 @@ export function parseExisting(content) {
   const deployBranch = readDevelopmentBranch(text);
   // Optional workflow options (metadata.template.options — nexus/secret_backup)
   const options = parseTemplateOptions(text);
-  return { version, versionCode, types, paths, templateVersion, fullVersion, templateMode, options, defaultBranch, deployBranch };
+  return { version, versionCode, types, paths, templateVersion, fullVersion, workflowsVersion, templateMode, options, defaultBranch, deployBranch };
 }
 
 // ── Keep keys the generator does not know ─────────────────────────────────────────────
@@ -584,8 +587,9 @@ export function parseExisting(content) {
  * the changes outside workflows (a full or version run rewrites the block and drops the key)
  */
 export function recordWorkflowsInstall(content, { templateVersion = "", today = "" } = {}) {
-  const previous = parseExisting(content).templateVersion;
-  if (!previous || !/^[0-9][0-9.]*$/.test(templateVersion) || previous === templateVersion) return content;
+  const { templateVersion: previous, workflowsVersion } = parseExisting(content);
+  const isRaised = previous !== templateVersion;
+  if (!previous || !/^[0-9][0-9.]*$/.test(templateVersion) || (!isRaised && !workflowsVersion)) return content;
   const eol = String(content).includes("\r\n") ? "\r\n" : "\n";
   const lines = String(content).split(/\r?\n/);
   const start = lines.findIndex((line) => /^ {2}template:/.test(line));
@@ -598,9 +602,15 @@ export function recordWorkflowsInstall(content, { templateVersion = "", today = 
   const versionIndex = find(/^ {4}version:\s*"/);
   if (versionIndex < 0) return content;
   setValue(versionIndex, templateVersion);
+  // The workflows are current again
+  const workflowsIndex = find(/^ {4}workflows_version:/);
+  if (workflowsIndex >= 0) {
+    lines.splice(workflowsIndex, 1);
+    end -= 1;
+  }
   const dateIndex = find(/^ {4}last_update_date:\s*"/);
   if (dateIndex >= 0 && today) setValue(dateIndex, today);
-  if (find(/^ {4}full_version:/) < 0) lines.splice(versionIndex + 1, 0, `    full_version: "${previous}"`);
+  if (isRaised && find(/^ {4}full_version:/) < 0) lines.splice(versionIndex + 1, 0, `    full_version: "${previous}"`);
   return lines.join(eol);
 }
 
@@ -778,7 +788,7 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
 
   // template options block. When templateOptions is given.
   if (templateOptions) {
-    const { templateVersion = "unknown", deployTarget = "docker-ssh", publishTargets = [], includeSecretBackup = false, optionsDate = today,
+    const { templateVersion = "unknown", workflowsVersion = "", deployTarget = "docker-ssh", publishTargets = [], includeSecretBackup = false, optionsDate = today,
             changelogProvider = "commit", changelogBaseUrl = "", codeReviewCoderabbit = true, aiPrSummary = true, intent = null, mode = null,
             semverAuto = true, appRelease = null, labelStyle = null, deployTriggerBranch = "", ciMinutesSaver = false, closeOnRelease = null, projectsSync = null, issueAssignment = null, language = null, issueCommentLanguage = null, excludedWorkflows = null, storeLocales = null, storeLocalesIos = null, storeLocalesPlay = null } = templateOptions;
     const publishJson = `[${publishTargets.map((t) => `"${t}"`).join(",")}]`;
@@ -787,6 +797,8 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
     out += `  template:\n`;
     out += `    source: "projectops"\n`;
     out += `    version: "${templateVersion}"\n`;
+    // A version-only run raises the version without installing workflows: their last installed version
+    if (workflowsVersion) out += `    workflows_version: "${workflowsVersion}"\n`;
     // mode — the scope integrated into this repo. The basis for update mode re-running the same scope.
     if (mode) out += `    mode: "${mode}"   # ${C.mode}\n`;
     out += `    integrated_date: "${optionsDate}"\n`;
