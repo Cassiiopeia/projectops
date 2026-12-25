@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.208.0  
-**Last updated:** 2026-12-25T06:56:52Z  
+**Current version:** 4.208.1  
+**Last updated:** 2026-12-25T07:00:58Z  
+
+---
+
+## [4.208.1] - 2026-12-25
+
+**PR:** #2281  
+
+**Bug fixes**
+- A repository option written on one line with a comment after it is read again, so the merge check does not stay silently off
+- `review-diff` lists the files of a pull request that is already merged
 
 ---
 
