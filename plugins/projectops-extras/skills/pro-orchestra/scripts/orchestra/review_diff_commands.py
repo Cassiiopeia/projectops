@@ -87,7 +87,8 @@ def _resolve(folder: Path, reference: str) -> Union[tuple, Refusal]:
         fetched = _git(folder, "fetch", "--quiet", "origin", wanted)
         if isinstance(fetched, Refusal):
             return fetched
-    return f"origin/{request['base']}...{request['head_sha']}", request
+    # An older pro-github answers without base_sha: the base branch still works for an open pull request
+    return f"{request.get('base_sha') or 'origin/' + request['base']}...{request['head_sha']}", request
 
 
 def review(folder: Path, reference: str, is_move_only: bool) -> Union[dict, Refusal]:

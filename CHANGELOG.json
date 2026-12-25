@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T06:56:52Z",
-    "currentVersion": "4.208.0",
+    "lastUpdated": "2026-12-25T07:00:58Z",
+    "currentVersion": "4.208.1",
     "projectType": "basic",
-    "totalReleases": 631,
+    "totalReleases": 632,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.208.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2281,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A repository option written on one line with a comment after it is read again, so the merge check does not stay silently off\n  * `review-diff` lists the files of a pull request that is already merged",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A repository option written on one line with a comment after it is read again, so the merge check does not stay silently off",
+            "`review-diff` lists the files of a pull request that is already merged"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.208.0",
       "project_type": "basic",
