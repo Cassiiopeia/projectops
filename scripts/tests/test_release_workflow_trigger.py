@@ -51,3 +51,14 @@ def test_npm_publish_checks_out_the_gated_commit_and_never_moves_latest_back():
     publish_job = text[text.index("\n  publish-npm:"):text.index("\n  github-release:")]
     assert "ref: ${{ github.sha }}" in publish_job
     assert "&& 'latest' || 'previous'" in publish_job
+
+
+def test_every_message_catalog_checkout_has_a_fallback_to_the_running_ref():
+    # The pull request that installs the template has no catalog on the default branch
+    loading = 0
+    for path in _workflow_files():
+        names = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
+        first = names.count("- name: Check out the message catalog")
+        assert names.count("- name: Check out the message catalog from this ref") == first, path
+        loading += first
+    assert loading

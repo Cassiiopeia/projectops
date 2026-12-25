@@ -217,6 +217,18 @@ jobs:
           path: .projectops-messages
           ref: ${{ github.event.repository.default_branch }}
 
+      # First install: the default branch has no catalog yet, so take it from the running ref
+      - name: Check out the message catalog from this ref
+        if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
+        continue-on-error: true
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts/i18n
+            version.yml
+          sparse-checkout-cone-mode: false
+          path: .projectops-messages
+
       - name: Load comment messages
         working-directory: ${{ github.workspace }}
         run: |
@@ -788,6 +800,18 @@ jobs:
           path: .projectops-messages
           ref: ${{ github.event.repository.default_branch }}
 
+      # First install: the default branch has no catalog yet, so take it from the running ref
+      - name: Check out the message catalog from this ref
+        if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
+        continue-on-error: true
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts/i18n
+            version.yml
+          sparse-checkout-cone-mode: false
+          path: .projectops-messages
+
       - name: Load comment messages
         working-directory: ${{ github.workspace }}
         run: |
@@ -900,6 +924,18 @@ jobs:
           sparse-checkout-cone-mode: false
           path: .projectops-messages
           ref: ${{ github.event.repository.default_branch }}
+
+      # First install: the default branch has no catalog yet, so take it from the running ref
+      - name: Check out the message catalog from this ref
+        if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
+        continue-on-error: true
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts/i18n
+            version.yml
+          sparse-checkout-cone-mode: false
+          path: .projectops-messages
 
       - name: Load comment messages
         working-directory: ${{ github.workspace }}
@@ -1525,6 +1561,18 @@ jobs:
           path: .projectops-messages
           ref: ${{ github.event.repository.default_branch }}
 
+      # First install: the default branch has no catalog yet, so take it from the running ref
+      - name: Check out the message catalog from this ref
+        if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
+        continue-on-error: true
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts/i18n
+            version.yml
+          sparse-checkout-cone-mode: false
+          path: .projectops-messages
+
       - name: Load comment messages
         working-directory: ${{ github.workspace }}
         run: |
@@ -1698,6 +1746,18 @@ jobs:
           path: .projectops-messages
           ref: ${{ github.event.repository.default_branch }}
 
+      # First install: the default branch has no catalog yet, so take it from the running ref
+      - name: Check out the message catalog from this ref
+        if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
+        continue-on-error: true
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts/i18n
+            version.yml
+          sparse-checkout-cone-mode: false
+          path: .projectops-messages
+
       - name: Load comment messages
         working-directory: ${{ github.workspace }}
         run: |
@@ -1843,6 +1903,18 @@ jobs:
           sparse-checkout-cone-mode: false
           path: .projectops-messages
           ref: ${{ github.event.repository.default_branch }}
+
+      # First install: the default branch has no catalog yet, so take it from the running ref
+      - name: Check out the message catalog from this ref
+        if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
+        continue-on-error: true
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts/i18n
+            version.yml
+          sparse-checkout-cone-mode: false
+          path: .projectops-messages
 
       - name: Load comment messages
         working-directory: ${{ github.workspace }}
@@ -2359,6 +2431,18 @@ jobs:
           path: .projectops-messages
           ref: ${{ github.event.repository.default_branch }}
 
+      # First install: the default branch has no catalog yet, so take it from the running ref
+      - name: Check out the message catalog from this ref
+        if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
+        continue-on-error: true
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts/i18n
+            version.yml
+          sparse-checkout-cone-mode: false
+          path: .projectops-messages
+
       - name: Load comment messages
         working-directory: ${{ github.workspace }}
         run: |
@@ -2479,6 +2563,18 @@ jobs:
           sparse-checkout-cone-mode: false
           path: .projectops-messages
           ref: ${{ github.event.repository.default_branch }}
+
+      # First install: the default branch has no catalog yet, so take it from the running ref
+      - name: Check out the message catalog from this ref
+        if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
+        continue-on-error: true
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts/i18n
+            version.yml
+          sparse-checkout-cone-mode: false
+          path: .projectops-messages
 
       - name: Load comment messages
         working-directory: ${{ github.workspace }}
