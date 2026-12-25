@@ -76,6 +76,8 @@ class OrcaRuntime:
     default_settings = {"agents": {}, "models": {}}
     setting_answers: dict = {}
     profile_refusal_code = "orca_profile_unavailable"
+    # An unlimited profile is no usage-guard account: nothing to select or open
+    can_start_unlimited_without_account = True
     profile_refusal_next = ("add that account in Orca (orca account add) and map it (usage-guard agent-map set), "
                             "name another profile, or another runtime")
 
@@ -293,16 +295,18 @@ def _unmapped_route(profile_alias: str) -> Optional[str]:
     """
     from .. import usage
 
+    if not profile_alias:
+        return ""
     try:
         rows = usage.run_usage_cli(["profiles", "list"]).get("profiles") or []
     except usage.UsageGuardError:
-        rows = []
+        return None
     named = next((row for row in rows if profile_alias in (row.get("alias"), row.get("default_alias"))), None)
     if named is None:
-        return ""
+        return None
     signed_in = [row for row in rows if row.get("provider") == named.get("provider")
                  and (row.get("credential") or {}).get("kind") != "none"]
-    if len(signed_in) <= 1:
+    if signed_in == [named]:
         return ""
     if named.get("provider") != "claude" or os.name == "nt" or not named.get("path"):
         return None

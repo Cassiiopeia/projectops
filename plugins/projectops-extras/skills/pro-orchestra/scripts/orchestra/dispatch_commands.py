@@ -324,7 +324,8 @@ def _placement_of(context: RunContext, runtime: Runtime, choice: router.Choice, 
     if not (runtime.can_run_unlimited if choice.is_unlimited else runtime.can_run)(provider):
         return Refusal("runtime_mismatch", {"reason": f"{runtime.name} cannot run {choice.model} (provider {provider})"})
     pick_candidate = usage.pick_candidate(pick_answers.get(_model_name_of(choice)), choice.profile)
-    agent_name = runtime.agent_name_for(pick_candidate, choice.profile)
+    is_without_account = choice.is_unlimited and getattr(runtime, "can_start_unlimited_without_account", False)
+    agent_name = "" if is_without_account else runtime.agent_name_for(pick_candidate, choice.profile)
     if agent_name is None:
         code = getattr(runtime, "profile_refusal_code", "no_runtime_profile")
         return Refusal(code, {"runtime": runtime.name, "profile": choice.profile})
