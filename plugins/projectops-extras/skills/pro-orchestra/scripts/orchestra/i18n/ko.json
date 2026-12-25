@@ -235,6 +235,7 @@
     "session_ended": "{agent_id} 세션은 보관되었거나 끝났습니다. {task_id}를 맡을 수 없습니다.",
     "role_held": "역할 {role}은 {agent_id}가 맡고 있습니다. lead take로만 넘길 수 있습니다.",
     "next_no_worker": "작업 {task_id}는 {status} 상태이고 맡은 작업자가 없습니다.",
+    "next_already_handed": "같은 판정과 지시는 이미 이 작업자에게 {task_id} 로 갔고 지금 {status} 입니다. 아무것도 바꾸지 않았습니다. 그 작업을 읽고 새 판정으로 next 를 부르세요.",
     "next_many_tasks": "작업자 {agent_id}의 작업이 여러 개입니다: {task_ids}. 하나를 지정하세요.",
     "next_design_waiting": "작업 {task_id}는 설계에 대한 답을 기다립니다.",
     "next_needs_task_fields": "종류와 범위를 가져올 끝낸 작업이 없습니다.",
