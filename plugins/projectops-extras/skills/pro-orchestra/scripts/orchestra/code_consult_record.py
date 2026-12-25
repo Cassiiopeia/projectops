@@ -16,7 +16,9 @@ _OUTCOME = re.compile(r"\d|\bno\b|\bnone\b|\bnothing\b|\bnot needed\b|\bclean|\b
 # Words that speak about the record or say the check did not happen; they count only in the sentence of the name,
 # because the rest of a line often tells what else was not checked
 _NOT_A_RECORD = re.compile(r"code-consult[`*]*\s*(?:record|line|기록|줄\s*(?:이|은|을)?\s*없)|\bnot (?:run|done)\b|\bskipped\s*$|"
-                           r"found N\b|미실행|예정|안 ?(?:돌|했|함)", re.IGNORECASE)
+                           # Also negations of the run or the check itself; "one finding not fixed" stays a record
+                           r"found N\b|미실행|예정|안 ?(?:돌|했|함)|(?:점검|검사|실행|기록)(?:은|는|을|를)? ?하지(?:는)? ?않|돌리지(?:는)? ?않|못 ?(?:돌|실행)|code-consult[`*]*\s*(?:은|는|을|를)?\s*(?:점검 ?)?(?:생략|하지(?:는)? ?않)|"
+                           r"code-consult[`*]*\s*(?:was )?skipped\s*(?:[,.;(]|because\b)", re.IGNORECASE)
 # A to-do is not a record: an unticked box or a TODO
 _TO_DO = re.compile(r"^(?:[-*]\s*\[\s\]|(?:[-*]\s*)?TODO\b)", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"\.\s|\s·\s|\s\|\s")
@@ -28,7 +30,7 @@ def has_record(text: str) -> bool:
     lines = [line.strip() for line in (text or "").splitlines() if line.strip() and not line.lstrip().startswith(">")]
     for position, line in enumerate(lines):
         name = _NAME.search(line)
-        if not name or _TO_DO.match(line) or _is_denied(line[name.start():]):
+        if not name or _TO_DO.match(line) or _DENIED_BEFORE_NAME.search(line) or _is_denied(line[name.start():]):
             continue
         # The name itself holds no outcome word, so it is cut out before looking for one
         if _OUTCOME.search(_NAME.sub(" ", line)):
@@ -46,6 +48,10 @@ def is_recorded(body: str, comments: list) -> bool:
     return has_record(body) or any(
         has_record(comment.get("body")) for comment in comments
         if not str(comment.get("author") or "").endswith("[bot]"))
+
+
+# A negation that comes before the name: "I did not run code-consult"
+_DENIED_BEFORE_NAME = re.compile(r"(?:\bnot|n't) (?:run|do|done) [`*]*code-consult", re.IGNORECASE)
 
 
 def _is_denied(from_name: str) -> bool:
