@@ -208,6 +208,9 @@ The successor runs `lead take` first: it arms a wait for every live worker with 
 `waits_manual` commands to run when nothing can message the new lead), updates the roster, prints the handoff and the fixed notice for the user, which it
 tells the user before anything else: `The lead is now <session> (<profile>).` Sends nothing back to the old lead.
 `status` (or `status --run <run>` from another folder) shows the current lead. If `lead check` cannot run (usage-guard down) while dispatch is paused,
+**Codex started by a schedule.** Trust the projectops-extras hooks once before relying on it (`/hooks` in Codex): an untrusted or
+changed hook stops the run at the "Hooks need review" screen and the prompt never runs.
+
 **Waking the lead after the reset (Orca).** `wait_command` only helps while the session is alive. When the lead runs inside an Orca
 terminal, `lead check` also returns `resume_command`: an `orca automations create` call the lead may run to arm a schedule. Every 5
 minutes its precheck runs `usage-guard check --profile <wait profile> --exit-code` (exit 0 only on `go`, 3 otherwise; a skipped run
