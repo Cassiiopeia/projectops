@@ -66,7 +66,7 @@ def _note_lines(all_notes: list) -> list:
 
 
 def _note_rows(rows) -> list:
-    return [f"- [{note.get('kind')}] {one_line(note.get('text'), VALUE_MAX_CHARACTERS)} ({age_of(note.get('time'))})"
+    return [f"- [{note.get('kind')}] {one_line(note.get('text'), VALUE_MAX_CHARACTERS)}{notes.link_text(note)} ({age_of(note.get('time'))})"
             for note in rows]
 
 

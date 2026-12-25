@@ -11,6 +11,7 @@
     "no_style_rules": "No rules on how you want work done yet: orchestra_cli.py style add --text \"<rule in English>\" --text-user \"<your words>\" puts one into every worker's order."
   },
   "status": {
+    "user_requests": "Open user requests: {count} (done: {done}). Oldest:",
     "model_seats": "model seats {alias} ({name}): {count} held, computer limit {total}, per lead {per_lead}; {holders}",
     "model_mismatch": "{task_id}: assigned {assigned}, but the worker runs on {running}.",
     "watchers": "Watchers: computer {computer}, run {run}",
@@ -97,6 +98,7 @@
     "none_all": "No decisions yet."
   },
   "succession": {
+    "note_done": "Note {note_id} is done.",
     "unreachable_workers": "Tasks {tasks} run inside the old lead session (Agent tool): you cannot reach those workers; dispatch them again once that session has ended",
     "no_hook_seen": "No plugin hook was seen in this Codex session: open /hooks and trust the projectops-extras hooks, or a former lead is not blocked and child sessions are not recorded",
     "noted": "Note {note_id} kept ({kind}).",
@@ -164,6 +166,8 @@
     "flow_step": "{task} {step}: {minutes} min, lead turns while it ran: {lead_turns}"
   },
   "refusal": {
+    "open_requests": "Run {run_id} still has open user requests: {requests}. Mark each with lead note done, or close --force.",
+    "unknown_note": "No open note {note_id}.",
     "account_not_allowed": "Account {account} is not allowed in this run (only {accounts}).",
     "accounts_exhausted": "No account this run may use ({accounts}) can take the work now.",
     "account_unknown_on_machine": "This run is limited to {accounts}; {machine} is not in the list and its account cannot be read from here.",
@@ -328,6 +332,7 @@
     "bad_unlimited_profiles": "The unlimited_profiles settings cannot be used: {problems}."
   },
   "close": {
+    "open_requests": "Closed with {count} open user request(s): {note_ids}.",
     "closed": "Run {run_id} closed at {closed_at}.",
     "forced": "Closed with {count} open task(s) left as they were: {task_ids}.",
     "unverified": "{count} reported task(s) were never verified: {task_ids}.",
