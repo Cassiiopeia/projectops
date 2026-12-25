@@ -113,7 +113,8 @@ function keySession(renderFn, onKey) {
 // ── Single select (arrow keys + Enter) ───────────────────────────────────────
 // options: [{value,label,hint?,detail?}]. Returns the selected value or CANCEL.
 // detail: a dim line under its option. footer: dim lines between the options and the key hint.
-export async function select({ message, options, initialIndex = 0, footer = [] }) {
+// hint: replaces the default key hint where ESC does something other than cancel.
+export async function select({ message, options, initialIndex = 0, footer = [], hint = t("engine.hint.select") }) {
   if (!stdin.isTTY) {
     // Non-TTY: return the default (first item) — guards pipe environments
     return options[initialIndex]?.value;
@@ -132,7 +133,7 @@ export async function select({ message, options, initialIndex = 0, footer = [] }
       if (o.detail) lines.push(`${S_BAR}      ${paint(o.detail, c.dim)}`);
     });
     if (footer.length) lines.push(S_BAR, ...footer.map((line) => `${S_BAR}  ${paint(line, c.dim)}`));
-    lines.push(paint(`└  ${t("engine.hint.select")}`, c.gray));
+    lines.push(paint(`└  ${hint}`, c.gray));
     r.render(lines);
   };
 
