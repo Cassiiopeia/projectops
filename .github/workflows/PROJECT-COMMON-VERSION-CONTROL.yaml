@@ -326,6 +326,8 @@ jobs:
           git checkout -B version-flowback "origin/$REPO_DEFAULT"
           HEAD_REF="$RELEASE_BRANCH"
           if git cherry-pick -x "$BUMP_SHA"; then
+            # A release PR whose head says [skip ci] starts no workflow. This push uses GITHUB_TOKEN, so it needs no marker.
+            git commit --amend -q -m "$(git log -1 --format=%B | sed 's/\[skip ci\]/[flow-back]/')"
             if git push origin "HEAD:$REPO_DEFAULT"; then
               echo "✅ v$NEW_VERSION brought back to $REPO_DEFAULT"
               exit 0

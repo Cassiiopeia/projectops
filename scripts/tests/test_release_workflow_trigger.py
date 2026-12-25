@@ -30,3 +30,12 @@ def test_release_entry_job_skips_pull_requests_from_other_repositories():
     assert copies
     for path in copies:
         assert FORK_GUARD in path.read_text(encoding="utf-8"), path
+
+
+def test_bump_brought_back_to_the_default_branch_does_not_skip_the_release_pull_request():
+    copies = [path for path in _workflow_files() if path.name == "PROJECT-COMMON-VERSION-CONTROL.yaml"]
+    assert copies
+    for path in copies:
+        text = path.read_text(encoding="utf-8")
+        amend_at = text.index("sed 's/\\[skip ci\\]/[flow-back]/'")
+        assert text.index('git cherry-pick -x "$BUMP_SHA"') < amend_at < text.index('git push origin "HEAD:$REPO_DEFAULT"'), path

@@ -695,7 +695,7 @@ def classify_bump_level(lines: list[str]) -> str:
 
     for raw_line in lines:
         line = raw_line.strip()
-        if not line or '[skip ci]' in line or line.startswith('Merge '):
+        if not line or '[skip ci]' in line or '[flow-back]' in line or line.startswith('Merge '):
             continue
 
         # Try tier-1 first: our convention with the title in front wins.
