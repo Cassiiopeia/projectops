@@ -1,6 +1,8 @@
 // version mode (generate/update version.yml).
 // Order: version.yml → readme → scripts → config → gitignore → setup_guide.
 // (No workflow copy → no deploy block. No util, issue or coderabbit either.)
+import { missedDetails } from "../core/template-history.js";
+import { reportScriptCalls } from "../core/script-calls.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { writeText } from "../core/fsutil.js";
@@ -41,14 +43,15 @@ export function runVersion(context, tempDir, targetRoot = ".") {
       templateOptions: toTemplateOptions(context, { mode: recordMode, optionsDate: today }),
     })));
   addVersionSectionToReadme(version, targetRoot, context.language);
-  copyScripts(tempDir, targetRoot);
-  // The label list the user changed is put back after the last step that rewrites it
+  // Scripts and the label list the user changed are put back after the last step that rewrites them
   const userTemplates = guardUserTemplates(tempDir, targetRoot, { templateVersion, now });
+  copyScripts(tempDir, targetRoot);
   copyConfigFolder(tempDir, targetRoot);
   applyLabelStyle(targetRoot, labelStyle);
   const keptTemplates = userTemplates.finish();
+  for (const kept of keptTemplates) hooks.trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming, ...missedDetails(kept.missed) });
   ensureGitignore(targetRoot);
   copySetupGuide(tempDir, targetRoot, types, context.language);
   installAgentGuide(targetRoot, templateVersion);
-  return { keptTemplates };
+  return { keptTemplates, scriptCalls: reportScriptCalls(targetRoot, hooks.trace) };
 }

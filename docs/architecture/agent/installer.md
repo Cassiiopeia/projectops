@@ -57,6 +57,12 @@ in the `skipped-conflict` event detail (`incoming`, `added`, `removed`) and in t
 - **Failure must not kill the wizard** — save or diff failures are absorbed as an `incoming-failed` event plus one warning line. The exit code is unchanged.
 - Code: `src/core/incoming.js`, called from `applyDecision` in `copy/workflows.js`.
 
+**Edited scripts, wizards and config stay too.** `guardUserTemplates` covers `.github/scripts`, `util` and `config`: a file
+is ours when it equals what this run installs, its baseline hash, or any blob in the template's git history
+(`core/template-history.js`, which unshallows the clone only when a file differs; no history means edited). It must be created before
+`copyScripts`. The same history names the fixes a kept file goes without. `core/script-calls.js` then checks, by text only,
+that the installed workflows call scripts, commands, options and imports that exist (after install and in `doctor`).
+
 **The folder carries its own tracking exclusion.** `logs/.gitignore` (`*` + `!.gitignore`) is ensured on every run,
 so the root `.gitignore` is not touched. The sibling `.github/.projectops/baseline.json` (#557) is a team-shared
 asset and **stays tracked** — that is why the folders are separate.

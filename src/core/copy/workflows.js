@@ -2,6 +2,7 @@
 //
 // Conflict decisions (differs from the existing file) come in via hooks.decisions (Map<filename, 'skip'|'backup'|'template'>).
 //   - The real wizard (commands/interactive.js) gets the conflict list from listWorkflowConflicts and builds the Map itself.
+import { createTemplateHistory, missedDetails } from "../template-history.js";
 import { join, basename } from "node:path";
 import { existsSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { PATHS } from "../paths.js";
@@ -408,6 +409,14 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   //     Update installed only for files actually written this time. Recording kept (skipped) files as if we wrote them
   //     would silently overwrite user edits on the next update.
   recordBaseline(workflowsDir, targetRoot, counters, baseline, context.templateVersion, context.now, trace);
+
+  // (8) What each kept file goes without
+  const history = createTemplateHistory(tempDir);
+  for (const kept of counters.skippedConflicts) {
+    const path = `${PATHS.workflowsDir}/${kept.filename}`;
+    kept.missed = history.missedFixes(path, readFileSync(join(targetRoot, path), "utf8"));
+    trace?.event("copy", "kept-missed-fixes", kept.filename, missedDetails(kept.missed));
+  }
 
   return counters;
 }

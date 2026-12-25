@@ -681,6 +681,7 @@ function printFinishSummary({ io, trace, cwd, mode, settings, result, files, mig
     counters: { workflows: result?.workflows?.copied ?? 0, workflowFiles: result?.workflows?.copiedFiles ?? [], utilModules: 0 },
     skippedConflicts: result?.workflows?.skippedConflicts ?? [],   // Merge notice
     keptTemplates: result?.keptTemplates ?? [],                     // Changed templates left as they were
+    scriptCalls: result?.scriptCalls,                               // Workflow calls the installed scripts cannot answer
     replacedBak: result?.workflows?.replacedBak ?? [],             // Notice for files replaced without a reference point
     legacyLeftover: migrationsResult?.confirmPending ?? [],         // Notice for old and new generations running together
     notInstalled: result?.workflows?.notInstalled ?? [],            // Notice for workflows not installed

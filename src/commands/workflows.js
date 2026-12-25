@@ -1,6 +1,8 @@
 // workflows mode (installs workflows only).
 // Order: copy_workflows → update_version_yml_deploy (only if version.yml exists) → scripts → config → util (per type) → setup_guide.
 // (Does not generate version.yml — adds the deploy block only when a version.yml already exists.)
+import { missedDetails } from "../core/template-history.js";
+import { reportScriptCalls } from "../core/script-calls.js";
 import { join } from "node:path";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { PATHS } from "../core/paths.js";
@@ -37,15 +39,15 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   // (same result as full mode). Without a version.yml there is nowhere to record them: the run summary says so.
   const isBranchRecorded = writeBranchKeys(vy, context, hooks.trace);
 
-  copyScripts(tempDir, targetRoot);
-  // The label list the user changed is put back after the last step that rewrites it
+  // Scripts and the label list the user changed are put back after the last step that rewrites them
   const userTemplates = guardUserTemplates(tempDir, targetRoot, context);
+  copyScripts(tempDir, targetRoot);
   copyConfigFolder(tempDir, targetRoot);
   applyLabelStyle(targetRoot, labelStyle); // Aligns workflows (QA bot) and label definitions to the same style
-  const keptTemplates = userTemplates.finish();
-  for (const kept of keptTemplates) hooks.trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming });
   recordExcludedWorkflows(targetRoot, context);
   for (const t of types) copyUtilModules(tempDir, t, { force }, targetRoot);
+  const keptTemplates = userTemplates.finish();
+  for (const kept of keptTemplates) hooks.trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming, ...missedDetails(kept.missed) });
   copySetupGuide(tempDir, targetRoot, types, context.language);
   installAgentGuide(targetRoot, context.templateVersion);
 
@@ -66,7 +68,7 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
     hooks.trace?.event("verify", "required-key", name, { workflows: users });
   }
 
-  return { workflows: wf, verification, isBranchRecorded, keptTemplates };
+  return { workflows: wf, verification, isBranchRecorded, keptTemplates, scriptCalls: reportScriptCalls(targetRoot, hooks.trace) };
 }
 
 /**
