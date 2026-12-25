@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.202.4  
-**Last updated:** 2026-12-25T02:14:40Z  
+**Current version:** 4.203.0  
+**Last updated:** 2026-12-25T02:26:05Z  
+
+---
+
+## [4.203.0] - 2026-12-25
+
+**PR:** #2236  
+
+**New Features**
+- `watch --rest AGENT --until HH:MM` keeps both watchers quiet about a resting worker until that time (#2229).
+- The lead is told once when a command under a lock uses no processor time while others wait (#2230).
+
+**Bug Fixes**
+- A worker whose own wait job is running is no longer reported as closed (#2228).
+- `lead check` no longer passes the lead to an account with less room; below its handoff point the lead keeps leading and dispatch stays open (#2231).
 
 ---
 

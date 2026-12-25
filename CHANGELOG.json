@@ -1,14 +1,41 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T02:14:40Z",
-    "currentVersion": "4.202.4",
+    "lastUpdated": "2026-12-25T02:26:05Z",
+    "currentVersion": "4.203.0",
     "projectType": "basic",
-    "totalReleases": 621,
+    "totalReleases": 622,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.203.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2236,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New Features**\n  * `watch --rest AGENT --until HH:MM` keeps both watchers quiet about a resting worker until that time (#2229).\n  * The lead is told once when a command under a lock uses no processor time while others wait (#2230).\n* **Bug Fixes**\n  * A worker whose own wait job is running is no longer reported as closed (#2228).\n  * `lead check` no longer passes the lead to an account with less room; below its handoff point the lead keeps leading and dispatch stays open (#2231).",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New Features",
+          "items": [
+            "`watch --rest AGENT --until HH:MM` keeps both watchers quiet about a resting worker until that time (#2229).",
+            "The lead is told once when a command under a lock uses no processor time while others wait (#2230)."
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "A worker whose own wait job is running is no longer reported as closed (#2228).",
+            "`lead check` no longer passes the lead to an account with less room; below its handoff point the lead keeps leading and dispatch stays open (#2231)."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.202.4",
       "project_type": "basic",
