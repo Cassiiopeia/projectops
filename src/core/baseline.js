@@ -71,7 +71,9 @@ export function writeBaseline(targetRoot, { templateVersion, installedAt, entrie
 export function isUserModified(baseline, filename, installedContent) {
   const rec = baseline?.files?.[filename];
   if (!rec || !rec.installed) return null;
-  return rec.installed !== sha256(installedContent);
+  // The hash was taken with the line endings of that install; a later checkout may hold the others
+  const lf = String(installedContent).replace(/\r\n/g, "\n");
+  return ![installedContent, lf, lf.replace(/\n/g, "\r\n")].some((content) => rec.installed === sha256(content));
 }
 
 // In the baseline but missing on disk = deleted by the user.

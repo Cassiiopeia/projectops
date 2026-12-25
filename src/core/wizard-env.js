@@ -156,5 +156,6 @@ export function isUnchanged(templateContent, installedContent, opts = {}) {
     substituteEnv(templateContent, { ...opts, useDefaults: true }),
     opts.branches ?? null, opts.filename ?? "",
   );
-  return virtual === installedContent;
+  // Line endings come from the checkout, not from the user
+  return virtual.replace(/\r\n/g, "\n") === installedContent.replace(/\r\n/g, "\n");
 }
