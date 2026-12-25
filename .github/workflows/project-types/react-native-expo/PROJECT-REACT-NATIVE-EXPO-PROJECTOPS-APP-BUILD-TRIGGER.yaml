@@ -103,7 +103,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -116,7 +116,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -135,7 +135,7 @@ jobs:
 
       - name: Detect build type
         id: build_type
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -196,7 +196,7 @@ jobs:
       - name: Add 👀 reaction to the comment
         # Do not react to comments that are not commands (#647)
         if: steps.build_type.outputs.buildType != ''
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -215,7 +215,7 @@ jobs:
         id: source_info
         # Comments matching only a substring (happy, application, etc.) end quietly (#647)
         if: steps.build_type.outputs.buildType != ''
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           CUSTOM_BRANCH: ${{ steps.build_type.outputs.customBranch }}
         with:
@@ -352,7 +352,7 @@ jobs:
 
       - name: Comment when the branch information is missing
         if: steps.build_type.outputs.buildType != '' && steps.source_info.outputs.found != 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           # Strings from comments/branch names may be mixed in, so pass via env instead of script source (#646)
           ERROR_MESSAGE: ${{ steps.source_info.outputs.errorMessage }}
@@ -380,7 +380,7 @@ jobs:
       - name: Check that the branch exists
         id: check_branch
         if: steps.source_info.outputs.found == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ steps.source_info.outputs.branchName }}
           CUSTOM_BRANCH: ${{ steps.build_type.outputs.customBranch }}
@@ -434,7 +434,7 @@ jobs:
 
       - name: Comment when the branch does not exist
         if: steps.source_info.outputs.found == 'true' && steps.check_branch.outputs.exists == 'false'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ steps.source_info.outputs.branchName }}
         with:
@@ -462,7 +462,7 @@ jobs:
       - name: Count builds and make the build number
         id: build_number_calc
         if: steps.source_info.outputs.found == 'true' && steps.check_branch.outputs.exists == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           SOURCE_NUMBER: ${{ steps.source_info.outputs.sourceNumber }}
           SOURCE_TYPE: ${{ steps.source_info.outputs.sourceType }}
@@ -527,7 +527,7 @@ jobs:
           steps.source_info.outputs.found == 'true' &&
           steps.check_branch.outputs.exists == 'true' &&
           steps.build_type.outputs.buildAndroid == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           SOURCE_TYPE: ${{ steps.source_info.outputs.sourceType }}
           SOURCE_NUMBER: ${{ steps.source_info.outputs.sourceNumber }}
@@ -571,7 +571,7 @@ jobs:
           steps.source_info.outputs.found == 'true' &&
           steps.check_branch.outputs.exists == 'true' &&
           steps.build_type.outputs.buildIos == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           SOURCE_TYPE: ${{ steps.source_info.outputs.sourceType }}
           SOURCE_NUMBER: ${{ steps.source_info.outputs.sourceNumber }}

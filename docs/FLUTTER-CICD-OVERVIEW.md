@@ -311,7 +311,7 @@ App Store Connect 기존값을 그대로 둔다. (예전에는 빈 파일로 '�
      e2e:
        runs-on: ubuntu-latest
        steps:
-         - uses: actions/checkout@v5
+         - uses: actions/checkout@v7
          - run: ./tool/e2e/run.sh   # 여기서 실패하면 출시 안 됨
    ```
 

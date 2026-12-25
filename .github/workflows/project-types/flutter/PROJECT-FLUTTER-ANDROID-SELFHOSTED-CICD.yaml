@@ -161,7 +161,7 @@ jobs:
           echo "✅ Preflight check passed"
 
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -262,14 +262,14 @@ jobs:
 
       # Flutter and Gradle cache
       - name: Cache Flutter dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-flutter-pub-${{ hashFiles('**/pubspec.lock') }}
           restore-keys: ${{ runner.os }}-flutter-pub-
 
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -300,7 +300,7 @@ jobs:
 
       # Set up Java and check the version
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: "temurin"
           java-version: ${{ vars.JAVA_VERSION || env.JAVA_VERSION }}
@@ -386,7 +386,7 @@ jobs:
 
       # Upload the APK as an artifact
       - name: Upload APK as Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.APP_ARTIFACT_NAME }}-apk
           # Artifact actions ignore defaults and always use the repo root, so the APP_ROOT prefix is needed
@@ -404,7 +404,7 @@ jobs:
         working-directory: ${{ env.APP_ROOT }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: List repository contents for deploy
         run: |
@@ -418,7 +418,7 @@ jobs:
           echo "SMB and jq dependencies installed"
 
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ env.APP_ARTIFACT_NAME }}-apk
           # ⚠️ When the upload path is a single file, upload-artifact flattens the path.

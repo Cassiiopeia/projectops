@@ -122,7 +122,7 @@ jobs:
       - name: Add 👀 reaction to the comment
         # Skip bot guide comments (#576) — guide text has matched the condition and misfired before
         if: ${{ !contains(github.event.comment.body, '<!-- SUH-ISSUE-HELPER -->') && contains(github.event.comment.body, '@projectops') && contains(github.event.comment.body, 'server') }}
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -207,7 +207,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: |
@@ -220,7 +220,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -239,7 +239,7 @@ jobs:
 
       - name: Get PR info
         id: pr
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const pr = await github.rest.pulls.get({
@@ -256,7 +256,7 @@ jobs:
       # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
       - name: Create progress comment
         id: progress
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { t } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -290,7 +290,7 @@ jobs:
             core.setOutput('docker_start', startTime);
 
       - name: Check out code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.pr.outputs.ref }}
 
@@ -327,7 +327,7 @@ jobs:
 
       - name: Progress - Docker done
         id: docker_progress
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { t, elapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -515,7 +515,7 @@ jobs:
             echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
       - name: Deployment complete comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ steps.pr.outputs.ref }}
         with:
@@ -594,7 +594,7 @@ jobs:
 
       - name: Error comment on build/deploy failure
         if: failure()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { t } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -688,7 +688,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: |
@@ -701,7 +701,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -720,7 +720,7 @@ jobs:
 
       - name: Extract branch name from issue comments
         id: extract
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const issueNumber = context.issue.number;
@@ -762,7 +762,7 @@ jobs:
 
       - name: Notify missing branch
         if: steps.extract.outputs.found == 'false'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { t } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -814,7 +814,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: |
@@ -827,7 +827,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -846,7 +846,7 @@ jobs:
 
       - name: Check branch exists
         id: check_branch
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.get-branch-from-issue.outputs.branch_name }}
         with:
@@ -922,7 +922,7 @@ jobs:
       - name: Create progress comment
         if: steps.check_branch.outputs.exists == 'true'
         id: progress
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.get-branch-from-issue.outputs.branch_name }}
         with:
@@ -962,7 +962,7 @@ jobs:
 
       - name: Check out code
         if: steps.check_branch.outputs.exists == 'true'
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.get-branch-from-issue.outputs.branch_name }}
 
@@ -1004,7 +1004,7 @@ jobs:
       - name: Progress - Docker done
         if: steps.check_branch.outputs.exists == 'true'
         id: docker_progress
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.get-branch-from-issue.outputs.branch_name }}
         with:
@@ -1199,7 +1199,7 @@ jobs:
 
       - name: Deployment complete comment
         if: steps.check_branch.outputs.exists == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.get-branch-from-issue.outputs.branch_name }}
         with:
@@ -1280,7 +1280,7 @@ jobs:
 
       - name: Error comment on build/deploy failure
         if: failure() && steps.check_branch.outputs.exists == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.get-branch-from-issue.outputs.branch_name }}
         with:
@@ -1370,7 +1370,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: |
@@ -1383,7 +1383,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -1419,7 +1419,7 @@ jobs:
       # Delete only when a deploy-complete comment remains, and skip quietly without the secret.
       - name: Check what to delete
         id: target
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           PROJECT_NAME: ${{ env.PROJECT_NAME }}
@@ -1512,7 +1512,7 @@ jobs:
       - name: Deletion complete comment
         # Post only when something was actually deleted — posting 'deleted' with nothing deleted caused the comment flood (#808)
         if: steps.target.outputs.should_destroy == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { t } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -1555,7 +1555,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: |
@@ -1568,7 +1568,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -1635,7 +1635,7 @@ jobs:
             docker ps --filter "name=${CONTAINER_NAME}" --format "{{.Names}}" | grep -q "${CONTAINER_NAME}"
 
       - name: Post status comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { t } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -1710,7 +1710,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: |
@@ -1723,7 +1723,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -1742,7 +1742,7 @@ jobs:
 
       - name: Check branch and extract info
         id: branch_info
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.check-command.outputs.custom_branch }}
         with:
@@ -1833,7 +1833,7 @@ jobs:
       - name: Create progress comment
         if: steps.branch_info.outputs.branch_exists == 'true'
         id: progress
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.check-command.outputs.custom_branch }}
         with:
@@ -1873,7 +1873,7 @@ jobs:
 
       - name: Check out code
         if: steps.branch_info.outputs.branch_exists == 'true'
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.check-command.outputs.custom_branch }}
 
@@ -1922,7 +1922,7 @@ jobs:
       - name: Progress - Docker done
         if: steps.branch_info.outputs.branch_exists == 'true'
         id: docker_progress
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.check-command.outputs.custom_branch }}
         with:
@@ -2109,7 +2109,7 @@ jobs:
 
       - name: Deployment complete comment
         if: steps.branch_info.outputs.branch_exists == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.check-command.outputs.custom_branch }}
         with:
@@ -2190,7 +2190,7 @@ jobs:
 
       - name: Error comment on build/deploy failure
         if: failure() && steps.branch_info.outputs.branch_exists == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.check-command.outputs.custom_branch }}
         with:
@@ -2277,7 +2277,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: |
@@ -2290,7 +2290,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -2309,7 +2309,7 @@ jobs:
 
       - name: Extract container info from branch name
         id: container_info
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.check-command.outputs.custom_branch }}
         with:
@@ -2391,7 +2391,7 @@ jobs:
             echo "✅ Deleted!"
 
       - name: Deletion complete comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.check-command.outputs.custom_branch }}
         with:
@@ -2440,7 +2440,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: |
@@ -2453,7 +2453,7 @@ jobs:
       - name: Check out the message catalog from this ref
         if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -2472,7 +2472,7 @@ jobs:
 
       - name: Extract container info from branch name
         id: container_info
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.check-command.outputs.custom_branch }}
         with:
@@ -2531,7 +2531,7 @@ jobs:
             fi
 
       - name: Post status comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.check-command.outputs.custom_branch }}
         with:

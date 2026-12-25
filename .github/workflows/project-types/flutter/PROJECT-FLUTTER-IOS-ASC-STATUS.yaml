@@ -48,7 +48,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # If the key is missing or broken the lookup script explains why, so only create the file here
       - name: Setup App Store Connect API Key

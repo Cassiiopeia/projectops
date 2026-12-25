@@ -209,7 +209,7 @@ jobs:
           esac
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           # A release builds the commit it was started for, however long it waited; a test build takes the asked branch
           ref: ${{ steps.target.outputs.mode == 'release' && github.sha || steps.target.outputs.branch }}
@@ -245,7 +245,7 @@ jobs:
         id: progress
         if: steps.target.outputs.comment_number != ''
         continue-on-error: true
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           COMMENT_NUMBER: ${{ steps.target.outputs.comment_number }}
           BRANCH_NAME: ${{ steps.target.outputs.branch }}
@@ -520,7 +520,7 @@ jobs:
       - name: Update the progress comment
         if: always() && steps.progress.outputs.comment_id != ''
         continue-on-error: true
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           COMMENT_ID: ${{ steps.progress.outputs.comment_id }}
           JOB_STATUS: ${{ job.status }}
@@ -574,7 +574,7 @@ jobs:
     outputs:
       superseded: ${{ steps.superseded.outputs.superseded }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         if: github.event_name == 'push' || inputs.mode == 'release'
       - id: superseded
         if: github.event_name == 'push' || inputs.mode == 'release'
@@ -597,7 +597,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout scripts
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.testflight.outputs.commit_sha }}
           sparse-checkout: .github/scripts
@@ -627,7 +627,7 @@ jobs:
       checks: read
     steps:
       - name: Checkout scripts
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: .github/scripts
 

@@ -120,7 +120,7 @@ jobs:
           fi
 
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
@@ -252,7 +252,7 @@ jobs:
 
       - name: Upload summary file
         if: steps.detect_summary.outputs.summary_found == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pr-content
           path: pr_body.md
@@ -278,7 +278,7 @@ jobs:
       summary_found: ${{ steps.generate.outputs.summary_found }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
@@ -345,7 +345,7 @@ jobs:
 
       - name: Upload fallback summary file
         if: steps.generate.outputs.summary_found == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pr-content
           path: pr_body.md
@@ -365,7 +365,7 @@ jobs:
        needs.fallback-summary.outputs.summary_found == 'true')
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
@@ -383,7 +383,7 @@ jobs:
       # Unpacked at the working tree root it would ride along with git add -A in "commit and push changes" below and
       # pollute the repo (#564 — pr_body.md was committed on every release since v4.4.1).
       - name: Download summary file
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: pr-content
           path: ${{ runner.temp }}/pr-content
@@ -548,7 +548,7 @@ jobs:
           fi
 
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           token: ${{ secrets._GITHUB_PAT_TOKEN || secrets.GITHUB_TOKEN }}
           fetch-depth: 0
