@@ -1,14 +1,42 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T12:31:54Z",
-    "currentVersion": "4.208.8",
+    "lastUpdated": "2026-12-25T12:56:54Z",
+    "currentVersion": "4.208.9",
     "projectType": "basic",
-    "totalReleases": 639,
+    "totalReleases": 640,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.208.9",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2346,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The installer no longer waits forever for an AI tool that does not answer; the tool is named and left out.\n  * The confirm menu says that ESC stays on it.\n* **Improvements**\n  * Skills read and write settings without opening the settings file, and tokens are never written into commands.\n  * The first automatic bug report asks before anything is sent, and report evidence uploads only after approval.\n  * The tunnel tool is installed only when it matches its published checksum.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The installer no longer waits forever for an AI tool that does not answer; the tool is named and left out.",
+            "The confirm menu says that ESC stays on it."
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Skills read and write settings without opening the settings file, and tokens are never written into commands.",
+            "The first automatic bug report asks before anything is sent, and report evidence uploads only after approval.",
+            "The tunnel tool is installed only when it matches its published checksum."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.208.8",
       "project_type": "basic",

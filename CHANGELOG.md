@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.208.8  
-**Last updated:** 2026-12-25T12:31:54Z  
+**Current version:** 4.208.9  
+**Last updated:** 2026-12-25T12:56:54Z  
+
+---
+
+## [4.208.9] - 2026-12-25
+
+**PR:** #2346  
+
+**Bug fixes**
+- The installer no longer waits forever for an AI tool that does not answer; the tool is named and left out.
+- The confirm menu says that ESC stays on it.
+
+**Improvements**
+- Skills read and write settings without opening the settings file, and tokens are never written into commands.
+- The first automatic bug report asks before anything is sent, and report evidence uploads only after approval.
+- The tunnel tool is installed only when it matches its published checksum.
 
 ---
 
