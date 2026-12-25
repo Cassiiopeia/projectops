@@ -72,6 +72,8 @@ on:
 
 permissions:
   contents: read
+  # Wait for the version bump of a direct push before judging the version
+  actions: read
   # Release PR labels (store-review: hold)
   pull-requests: read
 
@@ -277,6 +279,7 @@ jobs:
       - id: superseded
         env:
           BRANCH_NAME: ${{ github.ref_name }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/store_build_guard.py superseded "$BRANCH_NAME"
 
   deploy-playstore:

@@ -34,6 +34,7 @@ import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import version_bump_wait
 from apply_build_profile import parse_env_line
 
 DEFAULT_PUBLIC = Path(".github/config/public.env")
@@ -404,14 +405,20 @@ def version_of(version_yml_text: str):
 def check_superseded(branch: str) -> None:
     """A run that waited while a newer version was released would build and upload an older one after it"""
     own = version_of(git("show", "HEAD:version.yml"))
+    # A push run waits for the bump of its own commit first
+    bump_run = version_bump_wait.wait_for_bump()
     is_fetched = git("fetch", "origin", branch) is not None
     newest = version_of(git("show", "FETCH_HEAD:version.yml")) if is_fetched else None
     # Unreadable on either side: build as asked, the store still refuses a used number
     is_superseded = bool(own and newest and newest > own)
+    if is_superseded and bump_run and version_bump_wait.is_unbuilt_bump(branch, bump_run):
+        is_superseded = False
     text = lambda version: ".".join(map(str, version)) if version else "unknown"
     if is_superseded:
         message = f"{branch} is at {text(newest)}: this run for {text(own)} is superseded and builds nothing (its own run builds {text(newest)})"
         print(f"::notice title=Superseded run::{message}")
+    elif own and newest and newest > own:
+        print(f"{branch} moved to {text(newest)} by this push's own bump only: building {text(own)} as started")
     else:
         print(f"Version {text(own)} is current on {branch} ({text(newest)})")
     for variable, line in (("GITHUB_OUTPUT", f"superseded={'true' if is_superseded else 'false'}"),
