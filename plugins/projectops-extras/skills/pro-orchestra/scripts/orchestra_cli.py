@@ -161,7 +161,7 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
     project_field = {"projects": project_rows} if project_rows else {}
     other_run = context.other_run.label if context.other_run else None
     if not is_all:
-        # What the next step needs: each open task's id, status, holder and last sign of life
+        # What the next step needs: each open task's id, status, holder, its files while held and last sign of life
         return {"ok": True, "code": "ok", **stopped_field, **seat_field, "project": project_info.key, "run_id": run_id, "lead": lead_row,
                 **request_field, **shared_field, **({"succession": handover} if handover else {}), "task_counts": task_counts, "watchers": watchers, **project_field,
                 "tasks": [{**_open_task_row(run, task, run_repo), **({"time_min": spent[task["id"]][0]} if task.get("id") in spent else {})}
