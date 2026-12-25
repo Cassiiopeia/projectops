@@ -33,7 +33,7 @@ Reply to the user in the user's language (or the configured `language` preferenc
 
 Follow `../references/config-rules.md` §2–5 (`skill_id = synology-expose`).
 
-> **Do not search for the config.** config.json lives at one fixed path, `{HOME}/.projectops/config/config.json` — read it directly with the Read tool. Do not look for it with `ls` or glob, and do not dig through the plugin cache.
+> **Never open config.json** (it holds tokens): `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py prefs config --section synology-expose` (`../references/config-rules.md` §3).
 
 - If the file exists → parse the `instances` array.
   - One instance: use it.

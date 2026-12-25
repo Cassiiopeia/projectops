@@ -85,7 +85,7 @@ To call another skill's script, change only the `SKILL=` value. **Do not change 
 
 ## 3-layer architecture
 
-`config-get` / `init-config` were removed — the agent handles config directly with the Read/Write tools (`config-rules.md`).
+`config-get` / `init-config` were removed — config goes through `prefs config` / `prefs put` (`config-rules.md`).
 The single `scripts/suh_template/` module was removed too. Each skill owns `skills/<skill>/scripts/<scope>_cli.py`,
 and shared domain logic is imported from `scripts/common/`.
 
@@ -95,7 +95,7 @@ and shared domain logic is imported from `scripts/common/`.
 
 Examples: `pro-github/scripts/github_cli.py` · `pro-report/scripts/report_cli.py` ·
 `pro-review/scripts/review_cli.py` · `pro-changelog-deploy/scripts/changelog_cli.py` (other skills follow the same rule).
-Config is handled by the agent with Read/Write, not by the CLI (`config-rules.md`).
+Config is read with `prefs config` and written with `prefs put`, never with a file tool (`config-rules.md`).
 
 `github_cli.py` absorbed issue create, read, edit, search, comments, labels, assignees, PRs, secrets, actions, and
 `normalize-title`, `create-branch-name`, `get-commit-template` (pro-issue merge, #464).

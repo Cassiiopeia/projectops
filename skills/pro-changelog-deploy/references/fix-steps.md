@@ -2,14 +2,14 @@
 
 > When to read: when automerge failed and you close the existing deploy PR and open a new one to re-trigger ("it did not merge", "changelogfix", "do it again", "retry the PR"; Korean: "머지 안 됐어", "changelogfix", "다시 해줘", "PR 재시도"). The step order and safety rules are in SKILL.md. Show the messages below in the user's language (or the configured `language` preference).
 
-**Bash is stateless.** Write the **real values** obtained in [Before you start] into `{PAT}` · `{OWNER}` · `{REPO}` · `{PYTHON}` · `{SCRIPTS}` · `{HEAD_BRANCH}` · `{BASE_BRANCH}` (branches are the values resolved in [Before you start §5], fallback develop/main).
+**Bash is stateless.** Write the **real values** obtained in [Before you start] into `{OWNER}` · `{REPO}` · `{PYTHON}` · `{SCRIPTS}` · `{HEAD_BRANCH}` · `{BASE_BRANCH}` (branches are the values resolved in [Before you start §5], fallback develop/main).
 
 ## fix step 1: Check the current deploy PR state (deploy-status)
 
 Instead of ad-hoc curl parsing, query everything with `deploy-status`. Without `--pr` it finds the open deploy PR on its own.
 
 ```bash
-GITHUB_PAT="{PAT}" PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py \
+PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py \
   deploy-status "{OWNER}" "{REPO}" --base "{BASE_BRANCH}"
 ```
 
@@ -33,7 +33,7 @@ Close it and open a new one to re-trigger the workflow?
 After confirmation, run:
 
 ```bash
-GITHUB_PAT="{PAT}" PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py \
+PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py \
   update-pr "{OWNER}" "{REPO}" "{EXISTING_PR}" "-" --state closed
 ```
 
@@ -75,7 +75,7 @@ NOTES_FILE="$(PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py
 [ -f "$NOTES_FILE" ] || NOTES_FILE=""
 
 # Pass the absolute notes path as create-pr's body_file to create the PR with a body (same pattern as deploy 6-2b).
-GITHUB_PAT="{PAT}" PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py" \
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py" \
   create-pr "{OWNER}" "{REPO}" "🚀 Deploy $(date '+%Y%m%d') (재시도)" "$NOTES_FILE" "{HEAD_BRANCH}" "{BASE_BRANCH}" \
   --project-root "{PROJECT_ROOT}" && rm -f "$NOTES_FILE"
 # For an app review repo, add --user-approved only after approval (needs_user_approval). On a rejection the notes file stays

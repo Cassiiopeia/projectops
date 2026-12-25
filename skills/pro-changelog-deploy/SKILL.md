@@ -38,7 +38,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py <co
 | What the next release will do about a version in review (read-only) | `store-review status [{OWNER} {REPO}] --project-root {PROJECT_ROOT}` | `references/store-review.md` |
 | Change the repo default for versions in review | `store-review set auto\|replace\|queue\|hold --project-root {PROJECT_ROOT}` | `references/store-review.md` |
 | Workflow failure logs | `actions show-run\|joblog\|list-failed\|resolve-pr\|resolve-branch {OWNER} {REPO} [arg]` | `../pro-github/references/actions.md` |
-| PAT, auto approval, app review, branch resolution, config records | Read/Write tools | `references/config.md` |
+| PAT, auto approval, app review, branch resolution, config records | `prefs config` / `prefs put` | `references/config.md` |
 | Note-writing rules, fixed structure, approval messages | — | `references/release-notes.md` |
 
 ## Before you start

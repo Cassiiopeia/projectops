@@ -48,11 +48,15 @@ Before reading or writing config, check the home directory with `echo "$HOME"`. 
 
 ## 3. Reading config
 
-> **Never search for config.json.** The path is **fixed to one place**: `{HOME}/.projectops/config/config.json`. Read this path **directly** with the Read tool. Do not look for it with `ls`, `find`, or glob.
+> **Never open config.json yourself.** It holds tokens, and reading it with a file tool puts them into the conversation. Ask the CLI instead (on Windows use `python`):
 >
-> **In particular, do not dig through harness install paths (`~/.claude/...`, `~/.codex/...`, `~/.gemini/...`, `~/.pi/...`).** Skills `find` in these paths to locate *scripts* (`*_cli.py`), but that is **for scripts only**; config.json is **not** there. Carrying that pattern over to finding config picks up the wrong file, or wrongly concludes "no config" and asks again for a PAT that is already registered (a real incident). **Scripts: `find` in install paths. Config: Read the fixed path in home. Never mix the two.**
+> ```bash
+> PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py prefs config [--section github]     # secrets show as <set>; this_repo is the entry of the current repository
+> ```
+>
+> Do not look for the file with `ls`, `find` or glob, and do not dig through harness install paths (`~/.claude/...`, `~/.codex/...`, `~/.gemini/...`, `~/.pi/...`): the CLI knows the one fixed path.
 
-If the file does not exist → continue with §5 interactive collection.
+`code: config_missing` → continue with §5 interactive collection.
 
 Each skill reads only the section for its own `skill_id`:
 
@@ -64,51 +68,37 @@ launch skill    → config["launch"]  (named credentials — §7 `launch` sectio
 any secret      → config["launch"]["credentials"][name], read only through scripts/common/credentials.py (§9)
 ```
 
-**Automatic repo matching for the github skill (do right after reading):**
-
-```bash
-git remote get-url origin 2>/dev/null
-```
-
-Extract `owner/repo` from the result and compare it with the `repos` array:
-- `https://github.com/owner/repo` → extract `owner`, `repo`
-- `git@github.com:owner/repo.git` → extract `owner`, `repo`
-
-**Repo selection order:**
-1. git remote URL match → the `repos` entry where both `owner` and `repo` match
-2. If no match → the entry with `default: true`
-3. If neither exists → number the entries and let the user choose
-
+**Repo selection order:** `this_repo` (matched to the origin remote) → the `repos` entry with `default: true` → number the entries and let the user choose.
 If the repo is not in the config → ask the user whether to add it, and add it with the §4 procedure.
 
 **PAT priority**: the `GITHUB_PAT` environment variable (when set) → the repo entry's `pat` (non-null) → otherwise `global_pat` → otherwise the credential named by `global_pat_cred` (§7 PAT resolution logic, §9).
 
-**Do not extract the PAT yourself (important).** In the past, agents pulled the PAT out with inline Python, left out the
-`["github"]` namespace, and hit `KeyError`/`missing_pat` again and again. Use only one of the two paths below.
-
-- **When calling a `<scope>_cli.py` subcommand** → do not worry about the PAT. The CLI **loads it automatically** from the
-  `GITHUB_PAT` environment variable, then `config.json` (`scripts/common/config.py:get_github_pat`).
-- **When calling curl directly (emergency only)** → use the `common.config.get_github_pat` function.
-
-  ```bash
-  PROJECT_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-  PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(0)" 2>/dev/null && echo "$_path" && break; done)
-  PAT=$(PYTHONIOENCODING=utf-8 "$PYTHON" -c "import sys; sys.path.insert(0, '$PROJECT_ROOT/scripts'); from common.config import get_github_pat; print(get_github_pat('{owner}', '{repo}') or '')")
-  # Empty PAT means no config → guide interactive registration with §2~5 of this document
-  ```
+**Never handle the PAT yourself.** Every `<scope>_cli.py` subcommand loads it on its own (`GITHUB_PAT` → `config.json` → credential store). Do not write it into a command, a file or a message. `missing_pat` → register it with §5.
 
 ---
 
 ## 4. Saving config (writing)
 
-Save to `{HOME}/.projectops/config/config.json` with the Write tool. **Always Read the whole file first**, then change
-only that `skill_id` section (or key) and overwrite. Never drop other sections or the PAT.
+Write one key at a time through the CLI. It keeps every other key, never overwrites a broken file and refuses secrets:
+
+```bash
+PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py prefs put github.commit.auto_approve true
+PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py prefs put commit.auto_approve true --repo owner/repo     # inside that repository's entry
+PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py prefs put <dotted.path> --delete
+```
 
 ---
 
 ## 5. When there is no config — interactive collection
 
 Collect only the sections the skill needs, **one at a time** (do not ask several at once), then save with the §4 procedure.
+
+**A token or password is never typed into the chat.** Ask the user to run this in their own terminal (hidden input), then save only the entry name:
+
+```bash
+PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py launch cred set --name github --secret-field token --prompt
+PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py prefs put github.global_pat_cred github                   # one repository: put pat_cred <name> --repo owner/repo
+```
 
 ---
 
@@ -199,6 +189,7 @@ Shared by the `issue`, `commit`, `changelog-deploy`, `github`, and `report` skil
 | `repos[].owner` | ✅ | GitHub username or organization |
 | `repos[].repo` | ✅ | Repository name |
 | `repos[].pat` | — | Per-repo PAT. `null` means use `global_pat` |
+| `repos[].pat_cred` | — | Name of a credential store entry (field `token`) holding this repository's PAT. Read when `pat` is empty |
 | `repos[].default` | — | The entry with `true` is the default repo |
 | `repos[].{commit,issue,changelog_deploy}.auto_approve` | — | Auto-approval override for this repo only. Takes precedence over the global value |
 | `repos[].issue.assignee` | — | A different issue assignee for this repo only. Takes precedence over `default_assignee` (global). Missing → use the global one. When the user says "the assignee for this repo is X", the agent saves it |

@@ -4,17 +4,19 @@
 
 ## Contents
 
-- [Decide auto-approve mode: read the value from config with the Read tool](#decide-auto-approve-mode-read-the-value-from-config-with-the-read-tool)
+- [Decide auto-approve mode: ask the CLI for the config](#decide-auto-approve-mode-ask-the-cli-for-the-config)
 - [A. Auto mode (`AUTO_APPROVE == true`)](#a-auto-mode-auto_approve--true)
 - [B. Manual mode (`AUTO_APPROVE == false`)](#b-manual-mode-auto_approve--false)
 - [C. First-run automation offer (only when 1 was chosen in B and `CONFIG_HAS_KEY == false`, once)](#c-first-run-automation-offer-only-when-1-was-chosen-in-b-and-config_has_key--false-once)
 - [D. Format lock rule (every time you write the approval setting)](#d-format-lock-rule-every-time-you-write-the-approval-setting)
 
-## Decide auto-approve mode: read the value from config with the Read tool
+## Decide auto-approve mode: ask the CLI for the config
 
-Read the config file with the `Read` tool. **Look only at this one fixed path. Do not search with `ls` or globs, and do not dig through plugin caches (`~/.claude/plugins/cache/...`).**
-- Windows: `C:\Users\<user>\.projectops\config\config.json`
-- macOS/Linux: `~/.projectops/config/config.json`
+```bash
+PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py prefs config --section github
+```
+
+Never open `config.json` with a file tool: it holds tokens. `this_repo` is the entry of the current repository.
 
 Decide `auto_approve` from the `github` section. Precedence (check top to bottom, take the first value found):
 
@@ -47,7 +49,7 @@ Only show the message to the user, then go straight to Step 6. Do not wait for a
 Committing.
 ```
 
-> If the user sees the message and replies in natural language such as "ask me first", "switch to manual" or "confirm with me next time" (Korean: "확인받게 해줘", "수동으로 바꿔줘", "다음부턴 확인받아줘"), update `config.json` with Read/Write **before** running Step 6. If the key existed at level 1 (per repo), set that value to `false`; otherwise set level 2 (global) to `false` (apply Rule D). After the update keep the message as is and ask for approval again (switch to branch B).
+> If the user sees the message and replies in natural language such as "ask me first", "switch to manual" or "confirm with me next time" (Korean: "확인받게 해줘", "수동으로 바꿔줘", "다음부턴 확인받아줘"), update the setting with `prefs put` (no file tool **before** running Step 6. If the key existed at level 1 (per repo), set that value to `false`; otherwise set level 2 (global) to `false` (apply Rule D). After the update keep the message as is and ask for approval again (switch to branch B).
 
 ## B. Manual mode (`AUTO_APPROVE == false`)
 
@@ -85,7 +87,7 @@ If you like, I can skip this check and commit directly.
 (You can change this any time by saying "ask me first again" / "switch to automatic")
 ```
 
-Depending on the reply, the agent updates `config.json` with Read/Write:
+Depending on the reply, the agent saves it with `prefs put` (`config-rules.md` §4):
 
 - **1** → add `commit.auto_approve: true` to the `github.repos[]` entry matching the current OWNER/REPO
 - **2** → add `github.commit.auto_approve: true` (create the object if missing)
@@ -110,4 +112,4 @@ Then go to Step 6.
 - If `source` is `preferences`, or a `preset`/`template` already exists, leave it alone.
 - Do not mention this key to the user (natural-language rule above).
 
-> **When updating**: follow §4 of `../../references/config-rules.md`. Read the whole file first, keep the other sections, add or change only the key, then Write. Never drop the PAT or other repos entries.
+> **When updating**: one `prefs put` per key (`../../references/config-rules.md` §4). It keeps every other key.

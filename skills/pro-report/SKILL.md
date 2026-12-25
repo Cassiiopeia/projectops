@@ -86,7 +86,7 @@ Review the whole body with the self-review right before saving a file in `../ref
 ### Step 5: Post a GitHub comment (only when a PAT exists)
 
 Issue number detection order (worktree folder name → branch name → conversation → ask), PAT and repo checks, and image attachment order are in `references/posting.md`.
-Read only the fixed config path `{HOME}/.projectops/config/config.json`; do not dig through plugin caches. If it is missing, save locally and stop.
+Never open `config.json`: it holds tokens. `add-comment` loads the PAT itself; if it answers `missing_pat`, save locally and stop.
 
 ```bash
 PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/report_cli.py" add-comment {owner} {repo} {issue_number} "{absolute path of the report .md file}"

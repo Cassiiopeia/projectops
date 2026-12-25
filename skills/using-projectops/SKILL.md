@@ -72,7 +72,7 @@ When two rows match, the more specific one wins; GitHub work always goes through
   user's yes (`../references/common-rules.md`). Status label moves in the work pipeline do not.
 - **Blocked by an OS dialog, permission prompt or app setting**: try `pro-desktop-control` yourself, say what failed, only then ask the user,
   and only for a password, biometrics or a missing Accessibility grant (`../references/common-rules.md`).
-- **Settings**: one file, `~/.projectops/config/config.json`. Read it directly; never search the plugin cache for it.
+- **Settings**: one file, `~/.projectops/config/config.json`. Never open it (it holds tokens): read with `prefs config`, write with `prefs put` (`../references/config-rules.md` §3 and §4).
 - **"Show my settings" / "change a setting"** (these skills' settings, unless the person names the editor or agent app): `projectops_cli.py prefs show` and show its `table` as it is; change with
   `prefs set <key> <value>` (`--repo owner/repo` for one repository), back to the default with `prefs unset <key>`.
   Do not ask the user for key names: match what they say to a row.

@@ -4,30 +4,24 @@
 
 ## Contents
 
-- [§2 PAT extraction — the agent reads it directly with the `Read` tool (no bash Python extraction)](#2-pat-extraction--the-agent-reads-it-directly-with-the-read-tool-no-bash-python-extraction)
+- [§2 Settings and PAT — ask the CLI, never open the file](#2-settings-and-pat--ask-the-cli-never-open-the-file)
 - [§3 Auto approval mode — `changelog_deploy.auto_approve`](#3-auto-approval-mode--changelog_deployauto_approve)
 - [§4 App review awareness — `changelog_deploy.app_release`](#4-app-review-awareness--changelog_deployapp_release)
 - [§5 Release branch · provider resolution](#5-release-branch--provider-resolution)
 
-**Config file location**: `~/.projectops/config/config.json` (one global file). Path rules in detail: `../../references/config-rules.md §2~3`.
+**Config**: read and written only through `prefs` (`../../references/config-rules.md` §3 and §4); never open the file.
 
-**To update the config, always** follow `../../references/config-rules.md §4`: Read the whole file first, keep the other sections, add or change only the target key, and Write it back. Never drop the PAT, other repos entries, or existing `auto_approve`/`app_release`/branch values. If an entry has no `changelog_deploy` object, create one.
+**To update the config** use `prefs put <key> <value> --repo {OWNER}/{REPO}` (`../../references/config-rules.md §4`); it keeps every other key.
 
 **Talk to the user in plain language only, in the user's language.** Never put key names or file paths such as "auto_approve", "config.json" or "the changelog_deploy section" in a user message. The user states intent in plain words such as "go ahead automatically" / "ask me every time", and the agent updates the config itself.
 
-## §2 PAT extraction — the agent reads it directly with the `Read` tool (no bash Python extraction)
+## §2 Settings and PAT — ask the CLI, never open the file
 
-> In Windows Git Bash, `$HOME` is `/c/Users/...` (a POSIX path), so native Windows Python `open()` cannot open the file → PAT extraction fails (NO_PAT). This is a verified bug. So **the agent reads the config file directly with the `Read` tool** to get the PAT; this works regardless of OS or shell interpolation.
+```bash
+PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py prefs config --section github
+```
 
-1. Read the config file with the `Read` tool. **Look only at this one fixed path. Do not search with `ls` or glob, and do not dig through the plugin cache (`~/.claude/plugins/cache/...`, scripts only). The config is not in the cache.**
-   - Windows: `C:\Users\<user>\.projectops\config\config.json`
-   - macOS/Linux: `~/.projectops/config/config.json`
-   - If the file does not exist → tell the user "❌ No PAT. Register the config (PAT) with `/pro-github` first." and stop.
-2. Pick the PAT from the `github` section:
-   - the entry in `repos[]` with `repo == REPO` and a non-null `pat`
-   - otherwise `global_pat`
-   - if neither exists → same message as above, and stop.
-3. **Remember** the PAT value. (A PAT is `ghp_` + alphanumerics, so no quote escaping is needed.)
+The PAT is not needed here: `changelog_cli.py` loads it itself. On `missing_pat` tell the user to register it with `/pro-github` and stop.
 
 ## §3 Auto approval mode — `changelog_deploy.auto_approve`
 

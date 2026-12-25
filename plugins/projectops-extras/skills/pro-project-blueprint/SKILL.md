@@ -39,9 +39,8 @@ database and secret names; do not ask the user for anything the entry already ho
 The owner reuses the same infra values in every project. They live in the private projectops config, never in a repo,
 an issue, a report or this skill (reason: every repo is public, and these values identify the owner's machines).
 
-1. Read `{HOME}/.projectops/config/config.json` directly with the Read tool and take the `project-blueprint` section
-   (schema: `../references/config-rules.md` §7). Do not search for the file elsewhere.
-2. Missing section → copy the shape of `config.sample.json`, ask for each value one at a time, save it there.
+1. `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py prefs config --section project-blueprint` (schema: `../references/config-rules.md` §7). Never open config.json itself.
+2. Missing section → copy the shape of `config.sample.json`, ask for each value one at a time, save it with `prefs put` (§4).
    A section without `schema_version` is version 1: read it, and convert it when you next write
    (`references/project-registry.md` migration table). Keep every key you do not change.
 3. Passwords and tokens are not duplicated here. Server and account entries name a launch credential

@@ -28,7 +28,7 @@ If that file is missing or answers `scripts_not_found`, find the scripts with th
 | Read commit format and tone (team > personal) | `resolve-style --repo-root "{PROJECT_ROOT}"` | Step 4 · Customize |
 | Clean the issue title · build the message frame | `normalize-title "<title>"` · `get-commit-template "<title>" "<URL>" [--type fix] [--scope S] --repo-root "{PROJECT_ROOT}"` | `references/message-rules.md` |
 | Strip the mention trailer right before commit | `sanitize-message "<message>"` | `references/message-rules.md` |
-| Decide auto/manual approval · first-run offer | (config Read/Write) | `references/approval-gate.md` |
+| Decide auto/manual approval · first-run offer | `prefs config` / `prefs put` | `references/approval-gate.md` |
 
 ## Core principles
 
@@ -41,7 +41,7 @@ If that file is missing or answers `scripts_not_found`, find the scripts with th
 
 A commit does not finish an issue: that takes proof for its "Done when" lines (`../references/issue-driven-work.md`).
 
-Before Step 1, decide auto approval: Read only `~/.projectops/config/config.json` (Windows: `C:\Users\<user>\.projectops\config\config.json`) and set `AUTO_APPROVE` and `CONFIG_HAS_KEY`. Precedence (per repo → global → default `false`) and how to update it: `references/approval-gate.md`.
+Before Step 1, decide auto approval: run `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py prefs config --section github` (never open config.json with a file tool: it holds tokens) and set `AUTO_APPROVE` and `CONFIG_HAS_KEY`. Precedence (per repo → global → default `false`) and how to update it: `references/approval-gate.md`.
 
 ## Process
 

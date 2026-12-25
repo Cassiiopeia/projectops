@@ -71,7 +71,7 @@ def get_github_pat(owner: Optional[str] = None, repo: Optional[str] = None) -> O
 
     Priority (config-rules.md §3):
       0. The GITHUB_PAT environment variable, when set and not blank (CI, cloud sessions, machines with no config file)
-      1. If owner/repo are given, the pat (non-null) of the matching entry in the repos array
+      1. If owner/repo are given, the pat (non-null) of the matching repos entry, else its pat_cred store entry
       2. Otherwise global_pat
       3. Otherwise the credential store entry named by global_pat_cred (config-rules.md §9)
     None if no PAT is found.
@@ -88,6 +88,8 @@ def get_github_pat(owner: Optional[str] = None, repo: Optional[str] = None) -> O
         for r in section.get("repos", []) or []:
             if r.get("owner") == owner and r.get("repo") == repo and r.get("pat"):
                 return r["pat"]
+            if r.get("owner") == owner and r.get("repo") == repo and r.get("pat_cred"):
+                return _read_referenced_pat(r["pat_cred"])
 
     # 2. Fall back to the shared global_pat
     if section.get("global_pat"):
@@ -98,7 +100,7 @@ def get_github_pat(owner: Optional[str] = None, repo: Optional[str] = None) -> O
 
 
 def _read_referenced_pat(cred_name: Optional[str]) -> Optional[str]:
-    """github.global_pat_cred > credential store token (None when unset, missing or unreadable)"""
+    """*_cred name > credential store token (None when unset, missing or unreadable)"""
     if not cred_name:
         return None
     from common.credentials import CredentialError, read_secret

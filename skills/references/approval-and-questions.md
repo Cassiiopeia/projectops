@@ -158,13 +158,13 @@ If you like, I can skip this step and save right away.
 (You can change this any time by saying "ask me first again" or "switch to automatic".)
 ```
 
-Update the config with Read/Write based on the reply:
+Save the reply with `prefs put` (`config-rules.md` §4):
 
 - **1** → `<skill_id>.auto_approve: true` in the `github.repos[]` entry for the current OWNER/REPO
 - **2** → `output.auto_approve: true`
 - **3** → `output.auto_approve: false` (keep the key itself so you do not ask again)
 
-Updates follow the rules in `config-rules.md` §4: Read the whole file, change only that key, then Write. Never drop the PAT or any other entry.
+One `prefs put` per key; it keeps every other key.
 
 ---
 

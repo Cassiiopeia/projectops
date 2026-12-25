@@ -15,7 +15,7 @@
 - [Step 7: Verify automerge (deploy-status)](#step-7-verify-automerge-deploy-status)
 - [Step 8: Report the result](#step-8-report-the-result)
 
-**Bash is stateless.** Write the **real values** obtained in [Before you start] into `{PAT}` · `{OWNER}` · `{REPO}` · `{PYTHON}` · `{SCRIPTS}` · `{PROJECT_ROOT}` · `{HEAD_BRANCH}` · `{BASE_BRANCH}` below. Never assume a variable from an earlier Bash call is still alive. `{HEAD_BRANCH}`/`{BASE_BRANCH}` are the values resolved in [Before you start §5] (fallback develop/main). Do not hard-code them.
+**Bash is stateless.** Write the **real values** obtained in [Before you start] into `{OWNER}` · `{REPO}` · `{PYTHON}` · `{SCRIPTS}` · `{PROJECT_ROOT}` · `{HEAD_BRANCH}` · `{BASE_BRANCH}` below. Never assume a variable from an earlier Bash call is still alive. `{HEAD_BRANCH}`/`{BASE_BRANCH}` are the values resolved in [Before you start §5] (fallback develop/main). Do not hard-code them.
 
 ## Step 1: Check commit state
 
@@ -143,7 +143,7 @@ Create the deploy PR without waiting for the VERSION-CONTROL workflow. The key i
 **6-1. Find an open deploy PR** — read `pr.number` from the output JSON. If it has a value, reuse it (6-2a); if not (`no_pr`), create a new one (6-2b).
 
 ```bash
-GITHUB_PAT="{PAT}" PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py" \
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py" \
   deploy-status "{OWNER}" "{REPO}" --base "{BASE_BRANCH}" --head "{HEAD_BRANCH}"
 ```
 
@@ -156,12 +156,12 @@ NOTES_FILE="$(PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py
 [ -f "$NOTES_FILE" ] || NOTES_FILE=""
 
 # 6-2a. Reuse the existing PR — do not close it (opening a new one re-triggers the workflow and risks a body reset). Update only the body.
-GITHUB_PAT="{PAT}" PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py" \
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py" \
   update-pr "{OWNER}" "{REPO}" {EXISTING_PR} "$NOTES_FILE" && rm -f "$NOTES_FILE"
 
 # 6-2b. New — pass the absolute notes path as body_file to create the PR with a body. Title: "🚀 Deploy {YYYYMMDD}".
 # For an app review repo, append --user-approved only when the user saw and approved the notes in this conversation.
-GITHUB_PAT="{PAT}" PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py" \
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py" \
   create-pr "{OWNER}" "{REPO}" "🚀 Deploy $(date '+%Y%m%d')" "$NOTES_FILE" "{HEAD_BRANCH}" "{BASE_BRANCH}" \
   --project-root "{PROJECT_ROOT}" && rm -f "$NOTES_FILE"
 # Delete the notes file only on success — on a rejection (needs_user_approval and so on), call again with the same file
@@ -176,7 +176,7 @@ show "❌ PR create/update failed" with the response JSON and stop.
 Right after creating the PR, **do not write ad-hoc Python into `/tmp`**; check with this one reusable command. It looks up the PR merge state, the CodeRabbit body, the workflow run and the deploy HEAD at once and returns JSON with a `verdict`. Action per verdict: the SKILL.md table.
 
 ```bash
-GITHUB_PAT="{PAT}" PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py \
+PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py \
   deploy-status "{OWNER}" "{REPO}" --pr "{PR_NUMBER}" --base "{BASE_BRANCH}"
 ```
 
