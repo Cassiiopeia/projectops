@@ -499,7 +499,7 @@ def _wake_after_reset(run: Path, read: dict, root, effective) -> list:
             if holder and holder["agent_id"] != entry["agent_id"]:
                 _change_state(state_path(run), lambda state: state.update(waiting=[item for item in state.get("waiting", []) if item != entry]))
                 continue
-            relayed = _relay_lead(run, entry)
+            relayed = _relay_lead(run, entry, effective, read)
             if relayed:
                 return relayed
         windows = read["profiles"].get(entry["profile"], [])
@@ -530,11 +530,11 @@ def _wake_after_reset(run: Path, read: dict, root, effective) -> list:
     return []
 
 
-def _relay_lead(run: Path, entry: dict) -> list:
-    """The stopped lead waits for a late reset while an earlier lead's account is free > ask that one to take over"""
+def _relay_lead(run: Path, entry: dict, effective, read: dict) -> list:
+    """The stopped lead waits for a late reset while an earlier lead's account has room > ask that one to take over"""
     if limit_signals.is_account_free(entry["profile"]):
         return []
-    for agent in lead_relay.candidates(run, entry["agent_id"]):
+    for agent in lead_relay.candidates(run, entry["agent_id"], effective, read):
         if not _send(agent, lead_relay.take_over_text(run.name, entry["profile"])):
             continue
         _change_state(state_path(run), lambda state: state.update(
