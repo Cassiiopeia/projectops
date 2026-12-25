@@ -1,7 +1,7 @@
 // version mode (generate/update version.yml).
 // Order: version.yml → readme → scripts → config → gitignore → setup_guide.
 // (No workflow copy → no deploy block. No util, issue or coderabbit either.)
-import { missedDetails, isHistoryUnavailable } from "../core/template-history.js";
+import { isHistoryUnavailable } from "../core/template-history.js";
 import { reportScriptCalls } from "../core/script-calls.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ import { addVersionSectionToReadme } from "../core/copy/readme.js";
 import { applyLabelStyle } from "../core/label-style.js";
 import { copyScripts, copyConfigFolder, copySetupGuide } from "../core/copy/simple.js";
 import { ensureGitignore } from "../core/copy/gitignore.js";
-import { guardUserTemplates } from "../core/user-templates.js";
+import { guardUserTemplates, traceKeptTemplates } from "../core/user-templates.js";
 import { toTemplateOptions } from "../core/resolve-options.js";
 
 export function runVersion(context, tempDir, targetRoot = ".", hooks = {}) {
@@ -49,7 +49,7 @@ export function runVersion(context, tempDir, targetRoot = ".", hooks = {}) {
   copyConfigFolder(tempDir, targetRoot);
   applyLabelStyle(targetRoot, labelStyle);
   const keptTemplates = userTemplates.finish();
-  for (const kept of keptTemplates) hooks.trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming, ...missedDetails(kept.missed) });
+  traceKeptTemplates(hooks.trace, keptTemplates);
   ensureGitignore(targetRoot);
   copySetupGuide(tempDir, targetRoot, types, context.language);
   installAgentGuide(targetRoot, templateVersion);

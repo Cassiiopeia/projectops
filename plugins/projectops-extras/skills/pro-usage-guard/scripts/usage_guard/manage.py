@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import config, model_rules, profiles, providers, rules
 from .commands import Context, fetch_snapshot, rule_text
+from .snapshot import UTC_TIMESTAMP_FORMAT
 
 
 def _save(section: dict, summary: str, **data) -> dict:
@@ -192,7 +193,7 @@ def _next_reset(args, context: Context) -> str:
     window = fetch_snapshot(profile, context.section).window(args.window.strip().lower())
     if window is None or window.resets_at is None:
         raise rules.RuleError(f"no reset time is known for {args.window} of {args.target} now; try again or use --until")
-    return window.resets_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return window.resets_at.strftime(UTC_TIMESTAMP_FORMAT)
 
 
 def _target_warning(target: str, context: Context) -> str | None:

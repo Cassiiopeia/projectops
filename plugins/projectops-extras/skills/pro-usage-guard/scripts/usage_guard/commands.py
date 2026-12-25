@@ -7,7 +7,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from . import config, model_rules, profiles, providers, rules, state, timefmt
-from .snapshot import STATUS_OK, STATUS_PARSE_ERROR, WINDOW_FIVE_HOUR, WINDOW_SEVEN_DAY, WINDOW_WEEKLY_PREFIX, UsageSnapshot
+from .snapshot import (STATUS_OK, STATUS_PARSE_ERROR, UTC_TIMESTAMP_FORMAT, WINDOW_FIVE_HOUR, WINDOW_SEVEN_DAY,
+                       WINDOW_WEEKLY_PREFIX, UsageSnapshot)
 
 # Parallel fetches; each provider call is a few HTTP or CLI seconds
 MAX_PARALLEL_FETCHES = 6
@@ -161,7 +162,7 @@ def model_block_result(profile: profiles.Profile, block: dict, context: Context,
             "blocking": [fact], "ignored": [], "warnings": [], "missing_windows": [],
             "model": model, "extra_usage_enabled": False, "applied_rules": [rule_view],
             "headroom_percent": None,
-            "free_at": free_at.strftime("%Y-%m-%dT%H:%M:%SZ") if free_at else None,
+            "free_at": free_at.strftime(UTC_TIMESTAMP_FORMAT) if free_at else None,
             "free_at_local": free_local, "evaluated_at_local": timefmt.local_text(now, context.zone, strings),
             "stale": False, "age": None, "stale_error": None, "retry_after": None, "retry_after_local": None,
             "usage": None, "next": strings.text("check.next_stop", action="stop")}
@@ -244,7 +245,7 @@ def check_one(profile: profiles.Profile, snapshot: UsageSnapshot, context: Conte
                 config.rules(context.section), snapshot, profile.ref.default_alias, WINDOW_FIVE_HOUR, now, context.zone,
                 timedelta(minutes=config.reset_soon_by_window(context.section).get(
                     WINDOW_FIVE_HOUR, config.reset_soon_minutes(context.section))))},
-            "free_at": verdict["free_at"].strftime("%Y-%m-%dT%H:%M:%SZ") if verdict["free_at"] else None,
+            "free_at": verdict["free_at"].strftime(UTC_TIMESTAMP_FORMAT) if verdict["free_at"] else None,
             "free_at_local": free_local, "evaluated_at_local": timefmt.local_text(now, context.zone, strings),
             "stale": snapshot.is_stale, "age": view.get("age"), "stale_error": snapshot.stale_error,
             "retry_after": view["retry_after"], "retry_after_local": view.get("retry_after_local"),

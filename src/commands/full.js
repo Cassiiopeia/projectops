@@ -1,7 +1,7 @@
 // full mode orchestrator.
 // Copy order: version.yml → readme → workflows → (deploy block) → scripts → config →
 //            util (per type) → issue → discussion → coderabbit → gitignore → setup_guide → (save options)
-import { missedDetails, isHistoryUnavailable } from "../core/template-history.js";
+import { isHistoryUnavailable } from "../core/template-history.js";
 import { reportScriptCalls } from "../core/script-calls.js";
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
@@ -21,7 +21,7 @@ import { copyCoderabbit } from "../core/copy/coderabbit.js";
 import { ensureGitignore } from "../core/copy/gitignore.js";
 import { applyLabelStyle } from "../core/label-style.js";
 import { applyRepoLanguage } from "../core/repo-language.js";
-import { guardUserTemplates } from "../core/user-templates.js";
+import { guardUserTemplates, traceKeptTemplates } from "../core/user-templates.js";
 import { t } from "../i18n/index.js";
 import { verifyInstall } from "../core/verify.js";
 import { toTemplateOptions } from "../core/resolve-options.js";
@@ -106,7 +106,7 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
   } finally {
     keptTemplates = step("keep-user-templates", () => userTemplates.finish());
   }
-  for (const kept of keptTemplates) hooks.trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming, ...missedDetails(kept.missed) });
+  traceKeptTemplates(hooks.trace, keptTemplates);
 
   // 9. Post-install verification — rereads the final result written to disk.
   //    Substitution happens scattered per file and auto tokens depend on resolver results,

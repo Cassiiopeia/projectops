@@ -273,9 +273,9 @@ def _release_lines(release: dict, locale: str, notes_language: str, platform: st
     if source != "store_notes":
         if locale.split("-")[0] != notes_language:
             return []
-        sections = [c for c in (release.get("parsed_changes") or {}).values() if isinstance(c, dict)]
-        markdown = "\n".join(f"### {c.get('title', '')}\n" + "\n".join(f"- {item}" for item in c.get("items") or [])
-                             for c in sections)
+        sections = [section for section in (release.get("parsed_changes") or {}).values() if isinstance(section, dict)]
+        markdown = "\n".join(f"### {section.get('title', '')}\n" + "\n".join(f"- {item}" for item in section.get("items") or [])
+                             for section in sections)
         text = plain_store_text(markdown, platform)
     return [line.lstrip("•-* ").strip() for line in text.splitlines() if line.strip()]
 
@@ -289,9 +289,9 @@ def cmd_draft(args) -> dict:
     since = _version_key(args.since)
     if since is None:
         return {"ok": False, "error": f"--since is not a version: {args.since}"}
-    releases = sorted((r for r in (_read_changelog(ws) or {}).get("releases") or []
-                       if (_version_key(r.get("version")) or ()) > since),
-                      key=lambda r: _version_key(r.get("version")), reverse=True)
+    releases = sorted((release for release in (_read_changelog(ws) or {}).get("releases") or []
+                       if (_version_key(release.get("version")) or ()) > since),
+                      key=lambda release: _version_key(release.get("version")), reverse=True)
     if not releases:
         return {"ok": False, "error": f"no CHANGELOG.json version after {args.since}"}
 
@@ -309,7 +309,7 @@ def cmd_draft(args) -> dict:
         size = len(text.encode("utf-8")) if mode == "byte" else len(text)
         drafts[loc] = {"text": text, "size": size, "limit": limit, "unit": mode, "over_limit": size > limit,
                        "missing_versions": missing}
-    return {"ok": True, "since": args.since, "versions": [str(r.get("version")) for r in releases], "drafts": drafts}
+    return {"ok": True, "since": args.since, "versions": [str(release.get("version")) for release in releases], "drafts": drafts}
 
 
 def _truncate(path: Path, platform: str) -> None:

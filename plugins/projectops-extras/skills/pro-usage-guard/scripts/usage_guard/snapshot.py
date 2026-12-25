@@ -25,6 +25,8 @@ FAILURE_STATUSES = (STATUS_STALE_TOKEN, STATUS_MISSING_SCOPE, STATUS_RATE_LIMITE
 WINDOW_FIVE_HOUR = "five_hour"
 WINDOW_SEVEN_DAY = "seven_day"
 WINDOW_WEEKLY_PREFIX = "weekly:"
+# strftime form of every UTC moment that is saved or answered
+UTC_TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 # Window scope: only account windows are the profile's real limit; model / pool windows stop it only for that model
 SCOPE_ACCOUNT, SCOPE_MODEL, SCOPE_POOL = "account", "model", "pool"
 
@@ -108,7 +110,7 @@ def failed(ref: ProfileRef, alias: str, status: str, hint: str | None = None, de
 
 
 def to_utc_iso(moment: datetime | None) -> str | None:
-    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if moment else None
+    return moment.astimezone(timezone.utc).strftime(UTC_TIMESTAMP_FORMAT) if moment else None
 
 
 def parse_time(value) -> datetime | None:

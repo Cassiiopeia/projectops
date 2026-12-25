@@ -7,7 +7,7 @@ import { BASELINE_PATH, readBaseline, sha256 } from "./baseline.js";
 import { saveIncoming } from "./incoming.js";
 import { writeText } from "./fsutil.js";
 import { SHIPPED_TEMPLATES } from "./shipped-templates.js";
-import { createTemplateHistory } from "./template-history.js";
+import { createTemplateHistory, missedDetails } from "./template-history.js";
 
 export const PROTECTED_PATHS = [
   ".github/ISSUE_TEMPLATE",
@@ -51,6 +51,11 @@ function isUserContent({ baseline, history, tempDir }, path, content) {
   if (baseline?.templates?.[path] === hash) return false;
   if ((SHIPPED_TEMPLATES[path] || []).includes(hash)) return false;
   return !history.hasShipped(source, content);
+}
+
+// Run log record of every user file that was put back
+export function traceKeptTemplates(trace, keptTemplates) {
+  for (const kept of keptTemplates) trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming, ...missedDetails(kept.missed) });
 }
 
 /**
