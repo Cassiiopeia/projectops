@@ -1,7 +1,23 @@
 # Changelog
 
-**Current version:** 4.207.0  
-**Last updated:** 2026-12-25T06:29:53Z  
+**Current version:** 4.208.0  
+**Last updated:** 2026-12-25T06:56:52Z  
+
+---
+
+## [4.208.0] - 2026-12-25
+
+**PR:** #2275  
+
+**New features**
+- Orchestra leads get a one-page playbook: what to order, how to judge a report, what to decide alone and what to tell the user
+- `next` accepts a worker's finished task and hands over the next order in one call
+- `review-diff` shows what a pull request touches before you read it, including lines a "move only" change does not explain
+- `status` shows which repository and files each worker holds, and where they overlap
+- A repository can require a code-consult record before `merge-pr` merges a code pull request (off unless turned on)
+
+**Bug fixes**
+- A store release run that waited in the queue now builds its own commit, and an outdated run is skipped
 
 ---
 

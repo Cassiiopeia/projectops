@@ -1,14 +1,43 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T06:29:53Z",
-    "currentVersion": "4.207.0",
+    "lastUpdated": "2026-12-25T06:56:52Z",
+    "currentVersion": "4.208.0",
     "projectType": "basic",
-    "totalReleases": 630,
+    "totalReleases": 631,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.208.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2275,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Orchestra leads get a one-page playbook: what to order, how to judge a report, what to decide alone and what to tell the user\n  * `next` accepts a worker's finished task and hands over the next order in one call\n  * `review-diff` shows what a pull request touches before you read it, including lines a \"move only\" change does not explain\n  * `status` shows which repository and files each worker holds, and where they overlap\n  * A repository can require a code-consult record before `merge-pr` merges a code pull request (off unless turned on)\n\n* **Bug fixes**\n  * A store release run that waited in the queue now builds its own commit, and an outdated run is skipped",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Orchestra leads get a one-page playbook: what to order, how to judge a report, what to decide alone and what to tell the user",
+            "`next` accepts a worker's finished task and hands over the next order in one call",
+            "`review-diff` shows what a pull request touches before you read it, including lines a \"move only\" change does not explain",
+            "`status` shows which repository and files each worker holds, and where they overlap",
+            "A repository can require a code-consult record before `merge-pr` merges a code pull request (off unless turned on)"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A store release run that waited in the queue now builds its own commit, and an outdated run is skipped"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.207.0",
       "project_type": "basic",
