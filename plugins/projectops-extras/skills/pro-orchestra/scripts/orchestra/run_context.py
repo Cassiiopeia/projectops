@@ -15,6 +15,10 @@ from .refusal import Refusal
 
 # Next step to offer for each refusal code
 REFUSAL_NEXT_STEPS = {
+    "next_no_worker": "orchestra_cli.py dispatch <task id> --session <agent id>",
+    "next_many_tasks": "orchestra_cli.py next <task id> ... for one of them",
+    "next_design_waiting": "orchestra_cli.py approve <task id>, or return it",
+    "next_needs_task_fields": "give --kind and --scope",
     "unknown_flow": "use a flow from the list, or add yours to orchestra.flows in config.json",
     "flow_needs_issue": "give --issue <number>, or --flow none for a plain task",
     "flow_here_only": "drop --flow, or drop --machine / --on: flow steps run on this computer",

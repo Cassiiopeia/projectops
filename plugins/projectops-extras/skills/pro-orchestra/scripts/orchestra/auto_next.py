@@ -36,7 +36,7 @@ def give(run: Path, root, setting: Optional[dict], read: dict) -> list:
         context = RunContext(strings.Strings("en"), project.detect(Path(root)), run, run.name)
         for task in ready:
             answer = session_dispatch.assign(context, task, agent.agent_id, agent.role, agent.runtime,
-                                             dispatch_commands._write_brief)
+                                             dispatch_commands.write_brief)
             if answer.get("ok"):
                 message = session_dispatch.SESSION_MESSAGE_TEMPLATE.format(task_id=task["id"], path=answer["brief_path"])
                 return [(agent, task["id"], message)]

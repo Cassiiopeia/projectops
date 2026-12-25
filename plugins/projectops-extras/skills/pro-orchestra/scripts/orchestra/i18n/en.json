@@ -69,6 +69,11 @@
       "lead_handover": "the lead is saving its state or handing the run over"
     }
   },
+  "next": {
+    "handed": "{task_id} is claimed for {session}: make the returned call.",
+    "closed": "{task_id} is accepted.",
+    "closed_without_evidence": "{task_id} is accepted without recorded evidence."
+  },
   "dispatch": {
     "started": "Task {task_id} ({kind}): start a {runtime} worker on {profile} with {model}; its brief is in {brief_path}.",
     "started_on_lead_account": "Task {task_id} ({kind}): start a {runtime} worker with {model} on the lead's account; its brief is in {brief_path}.",
@@ -219,6 +224,10 @@
     "lead_changed": "Another session became the lead first: {lead}.",
     "session_ended": "Session {agent_id} is archived or ended: it cannot take {task_id}.",
     "role_held": "Role {role} is held by {agent_id}; only lead take hands it over.",
+    "next_no_worker": "Task {task_id} is {status} and no worker has it.",
+    "next_many_tasks": "Worker {agent_id} has several tasks: {task_ids}. Name one of them.",
+    "next_design_waiting": "Task {task_id} waits for your word on its design.",
+    "next_needs_task_fields": "There is no closed task to take the kind and scope from.",
     "child_already_registered": "{agent_id} is already registered under {parent}.",
     "parent_cycle": "{agent_id} cannot go under {parent}: it would be its own ancestor.",
     "bad_kind": "Unknown kind '{kind}'. Kinds: {kinds}.",
