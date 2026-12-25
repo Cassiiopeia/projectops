@@ -1,6 +1,7 @@
 // Add the README version section.
 import { join } from "node:path";
 import { existsSync, readFileSync, appendFileSync } from "node:fs";
+import { readUserText } from "../fsutil.js";
 
 const MARKER = "<!-- AUTO-VERSION-SECTION";
 // ## (최신 버전|최신버전|Latest version|Version|버전) : vX.Y.Z (case-insensitive)
@@ -18,11 +19,15 @@ const SECTION_TEXT = {
 export function addVersionSectionToReadme(version, targetRoot = ".", language = "ko") {
   const p = join(targetRoot, "README.md");
   if (!existsSync(p)) return "skip-no-readme";
-  const content = readFileSync(p, "utf8");
+  const { text: content, encoding } = readUserText(p);
   if (content.includes(MARKER)) return "skip-marker";
-  if (VERSION_LINE_RE.test(content)) return "skip-version-line";
+  // An unknown code page is most likely cp949: read it as such to find a Korean version heading
+  const isUnknownEncoding = encoding === "latin1";
+  const headings = isUnknownEncoding ? new TextDecoder("euc-kr").decode(readFileSync(p)) : content;
+  if (VERSION_LINE_RE.test(headings)) return "skip-version-line";
 
-  const text = SECTION_TEXT[language] ?? SECTION_TEXT.ko;
+  // Only ASCII can be added to a file whose encoding is unknown
+  const text = isUnknownEncoding ? SECTION_TEXT.en : SECTION_TEXT[language] ?? SECTION_TEXT.ko;
   // The appended body starts with a blank line + "---" (assumes the original file ends with a newline).
   const section =
     "\n" +
@@ -32,6 +37,6 @@ export function addVersionSectionToReadme(version, targetRoot = ".", language = 
     `## ${text.heading} : v${version}\n` +
     "\n" +
     `[${text.changelogLink}](CHANGELOG.md)\n`;
-  appendFileSync(p, section);
+  appendFileSync(p, section, encoding);
   return "added";
 }
