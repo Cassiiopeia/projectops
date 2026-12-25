@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T00:29:05Z",
-    "currentVersion": "4.201.12",
+    "lastUpdated": "2026-12-25T00:42:34Z",
+    "currentVersion": "4.201.13",
     "projectType": "basic",
-    "totalReleases": 615,
+    "totalReleases": 616,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.201.13",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2207,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Orca workers now start on the account named at dispatch, or are refused with what to do\n  * A Korean What's New override stays in Korean, and held versions are left out of the store notes",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Orca workers now start on the account named at dispatch, or are refused with what to do",
+            "A Korean What's New override stays in Korean, and held versions are left out of the store notes"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.201.12",
       "project_type": "basic",

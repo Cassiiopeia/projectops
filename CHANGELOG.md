@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.201.12  
-**Last updated:** 2026-12-25T00:29:05Z  
+**Current version:** 4.201.13  
+**Last updated:** 2026-12-25T00:42:34Z  
+
+---
+
+## [4.201.13] - 2026-12-25
+
+**PR:** #2207  
+
+**Bug fixes**
+- Orca workers now start on the account named at dispatch, or are refused with what to do
+- A Korean What's New override stays in Korean, and held versions are left out of the store notes
 
 ---
 
