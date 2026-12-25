@@ -30,7 +30,9 @@ export function acquireTemplate({ tempDir, source = { type: "git" }, keep = [], 
     // clone discards stdio, so the cause of failure is lost — a read-only folder would be misreported as "could not download".
     // Create it first so permission errors (EACCES/EPERM/EROFS) surface as is. clone works into an empty folder.
     mkdirSync(tempDir, { recursive: true });
-    execFileSync("git", ["clone", "-c", "core.longpaths=true", "--depth", "1", "--quiet", repo, tempDir], { stdio: ["ignore", "ignore", "pipe"] });
+    execFileSync("git", ["clone", "-c", "core.longpaths=true",
+      // Install the files with the line endings the repository stores: a CRLF shell script fails on a Linux runner
+      "-c", "core.autocrlf=false", "-c", "core.eol=lf", "--depth", "1", "--quiet", repo, tempDir], { stdio: ["ignore", "ignore", "pipe"] });
   }
   onStatus(`Template ready (${((Date.now() - started) / 1000).toFixed(1)}s)`);
   applyExclusions(tempDir, { keep });
