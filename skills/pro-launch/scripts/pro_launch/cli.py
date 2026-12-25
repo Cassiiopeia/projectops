@@ -36,8 +36,9 @@ def load_commands() -> list[Command]:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="launch_cli",
-                                     description="Launch, drive and capture apps, web and servers")
+    from common.json_arguments import PipeSafeArgumentParser
+    parser = PipeSafeArgumentParser(prog="launch_cli",
+                                    description="Launch, drive and capture apps, web and servers")
     # Output shape options — actually taken out by _pop_output_options before parsing. Listed here for help
     parser.add_argument("--brief", action="store_true",
                         help="Output only the core keys: ok·code·summary·next·error·known_fix·memory·learn_hint·journal·harness, "

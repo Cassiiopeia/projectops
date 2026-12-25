@@ -20,6 +20,7 @@ if str(_SCRIPTS_ROOT) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_ROOT))
 
 from common.emit import emit  # noqa: E402
+from common.json_arguments import PipeSafeArgumentParser  # noqa: E402
 
 DEFAULT_RULES_PATH = _HERE.parent / "harness_rules.json"
 SKILL_FILE_NAME = "SKILL.md"
@@ -288,7 +289,7 @@ def cmd_rules(args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="skill_cli", description="pro-skill-creator lean-harness meter")
+    parser = PipeSafeArgumentParser(prog="skill_cli", description="pro-skill-creator lean-harness meter")
     sub = parser.add_subparsers(dest="command", required=True)
     measure = sub.add_parser("measure", help="Size, shouting, forced checks and orphan references per skill")
     measure.add_argument("--root", "--repo", dest="root", help="checkout with skills/ (default: git root of the current folder)")
