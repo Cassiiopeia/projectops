@@ -205,7 +205,8 @@ def read_json(path: Path, default: dict) -> dict:
     A BOM at the start is accepted (editors on Windows add it); writes never add one
     """
     try:
-        text = Path(path).read_text(encoding="utf-8-sig")
+        # Windows refuses to open a file while a writer replaces it
+        text = _retry_on_permission_error(lambda: Path(path).read_text(encoding="utf-8-sig"))
     except FileNotFoundError:
         return copy.deepcopy(default)
     except UnicodeDecodeError as error:
@@ -268,12 +269,11 @@ def _replace_with_retry(temporary: Path, path: Path) -> None:
     _retry_on_permission_error(lambda: os.replace(temporary, path))
 
 
-def _retry_on_permission_error(action: Callable[[], object]) -> None:
+def _retry_on_permission_error(action: Callable[[], object]) -> object:
     """action(), tried again REPLACE_ATTEMPTS times in all, REPLACE_RETRY_SECONDS apart, while it raises PermissionError"""
     for attempt_number in range(1, REPLACE_ATTEMPTS + 1):
         try:
-            action()
-            return
+            return action()
         except PermissionError:
             if attempt_number == REPLACE_ATTEMPTS:
                 raise
