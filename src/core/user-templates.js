@@ -66,19 +66,20 @@ export function guardUserTemplates(tempDir, targetRoot = ".", { templateVersion 
   const context = { baseline: readBaseline(targetRoot), history: createTemplateHistory(tempDir), tempDir };
   const userFiles = new Map();
   for (const path of protectedFiles(targetRoot)) {
-    const content = readFileSync(join(targetRoot, path), "utf8");
-    if (isUserContent(context, path, content)) userFiles.set(path, content);
+    // Kept as bytes: a file that is not UTF-8 must come back exactly as it was
+    const bytes = readFileSync(join(targetRoot, path));
+    if (isUserContent(context, path, bytes.toString("utf8"))) userFiles.set(path, bytes);
   }
   return {
     finish() {
       const kept = [];
-      for (const [path, content] of userFiles) {
+      for (const [path, bytes] of userFiles) {
         const target = join(targetRoot, path);
-        const ours = existsSync(target) ? readFileSync(target, "utf8") : content;
-        if (ours === content) continue;
-        const incoming = saveIncoming(targetRoot, path.replace(/^\.github\//, ""), ours);
-        writeFileSync(target, content);
-        kept.push({ path, incoming, missed: context.history.missedFixes(GENERATED_FROM[path] || path, content) });
+        const ours = existsSync(target) ? readFileSync(target) : bytes;
+        if (ours.equals(bytes)) continue;
+        const incoming = saveIncoming(targetRoot, path.replace(/^\.github\//, ""), ours.toString("utf8"));
+        writeFileSync(target, bytes);
+        kept.push({ path, incoming, missed: context.history.missedFixes(GENERATED_FROM[path] || path, bytes.toString("utf8")) });
       }
       recordInstalled(tempDir, targetRoot, new Set(userFiles.keys()), { templateVersion, now });
       return kept;
