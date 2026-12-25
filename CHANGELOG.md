@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.208.10  
-**Last updated:** 2026-12-25T13:05:52Z  
+**Current version:** 4.209.0  
+**Last updated:** 2026-12-25T13:25:09Z  
+
+---
+
+## [4.209.0] - 2026-12-25
+
+**PR:** #2355  
+
+**Bug fixes**
+- A direct push that gets a version bump now ends in one store build.
+- On Windows, `--help` piped into a closing command no longer ends with an error.
+
+**Improvements**
+- Workflow templates use the current majors of the official GitHub actions. Self-hosted runners need 2.327.1 or later.
 
 ---
 

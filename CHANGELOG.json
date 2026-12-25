@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T13:05:52Z",
-    "currentVersion": "4.208.10",
+    "lastUpdated": "2026-12-25T13:25:09Z",
+    "currentVersion": "4.209.0",
     "projectType": "basic",
-    "totalReleases": 641,
+    "totalReleases": 642,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.209.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2355,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A direct push that gets a version bump now ends in one store build.\n  * On Windows, `--help` piped into a closing command no longer ends with an error.\n* **Improvements**\n  * Workflow templates use the current majors of the official GitHub actions. Self-hosted runners need 2.327.1 or later.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A direct push that gets a version bump now ends in one store build.",
+            "On Windows, `--help` piped into a closing command no longer ends with an error."
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Workflow templates use the current majors of the official GitHub actions. Self-hosted runners need 2.327.1 or later."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.208.10",
       "project_type": "basic",
