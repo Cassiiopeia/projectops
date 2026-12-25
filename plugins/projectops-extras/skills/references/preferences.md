@@ -39,7 +39,7 @@ SKILL_ID=<skill-id>
 PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(0)" 2>/dev/null && echo "$_path" && break; done)
 [ -z "$PYTHON" ] && { echo "Python not found"; exit 1; }
 PREFS="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/prefs_cli.py"
-[ -f "$PREFS" ] || for B in ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
+[ -f "$PREFS" ] || for B in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR/plugins/cache"} ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
   H=$(find "$B" -maxdepth 8 -type f -path "*/projectops/*scripts/prefs_cli.py" 2>/dev/null | grep -v "\.tmp~" | sort -V | tail -1)
   [ -n "$H" ] && { PREFS="$H"; break; }
 done
