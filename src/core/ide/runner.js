@@ -54,7 +54,8 @@ function endDescendants(rootPid, startedAt) {
     "do { $next = @($all | Where-Object { $found -contains $_.ParentProcessId -and $found -notcontains $_.ProcessId } | ForEach-Object { $_.ProcessId }); $found += $next } while ($next.Count)",
     "$found | Select-Object -Skip 1 | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }",
   ].join("; ");
-  spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, stdio: "ignore", timeout: 15000 });
+  const powershell = join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  spawnSync(powershell, ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, stdio: "ignore", timeout: 15000 });
 }
 
 // Quoting for cmd.exe: tokens already safe (alphanumerics, path and URL characters) as is, else wrap in "..." and escape inner ".
