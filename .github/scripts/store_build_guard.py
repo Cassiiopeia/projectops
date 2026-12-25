@@ -7,6 +7,7 @@
                                         usage descriptions its Flutter plugins need (pubspec.lock in $APP_ROOT)
   check-issues                          the build holds every development-branch commit of its issues
   split <local .env>                    move non-secret values into public.env (prints key names only)
+  superseded <branch>                   the branch already carries a newer version than this checkout: the run builds nothing
 
 A repository that configures nothing only fails when an address does not open or the built .env differs.
 Optional .github/config/store-guard.json:
@@ -394,13 +395,44 @@ def split(local_env: Path, public_file: Path) -> None:
     say(f"Left secret in {rest} (do not commit; register it as ENV_FILE): {', '.join(k for k in values if k not in moved) or 'nothing'}")
 
 
+def version_of(version_yml_text: str):
+    """version.yml text > (major, minor, patch); None when it names none"""
+    found = re.search(r'^version:\s*["\']?(\d+)\.(\d+)\.(\d+)', version_yml_text or "", re.MULTILINE)
+    return tuple(int(part) for part in found.groups()) if found else None
+
+
+def check_superseded(branch: str) -> None:
+    """A run that waited while a newer version was released would build and upload an older one after it"""
+    own = version_of(git("show", "HEAD:version.yml"))
+    is_fetched = git("fetch", "origin", branch) is not None
+    newest = version_of(git("show", "FETCH_HEAD:version.yml")) if is_fetched else None
+    # Unreadable on either side: build as asked, the store still refuses a used number
+    is_superseded = bool(own and newest and newest > own)
+    text = lambda version: ".".join(map(str, version)) if version else "unknown"
+    if is_superseded:
+        message = f"{branch} is at {text(newest)}: this run for {text(own)} is superseded and builds nothing (its own run builds {text(newest)})"
+        print(f"::notice title=Superseded run::{message}")
+    else:
+        print(f"Version {text(own)} is current on {branch} ({text(newest)})")
+    for variable, line in (("GITHUB_OUTPUT", f"superseded={'true' if is_superseded else 'false'}"),
+                           ("GITHUB_STEP_SUMMARY", f"Superseded run: {message}" if is_superseded else "")):
+        if line and os.environ.get(variable):
+            with open(os.environ[variable], "a", encoding="utf-8") as out:
+                out.write(line + "\n")
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Keep wrong app settings out of the store")
-    parser.add_argument("command", choices=("merge", "check-urls", "verify-artifact", "check-issues", "split"))
+    parser.add_argument("command", choices=("merge", "check-urls", "verify-artifact", "check-issues", "split", "superseded"))
     parser.add_argument("paths", nargs="*", help="env file; for verify-artifact the app file first")
     parser.add_argument("--public", default=str(DEFAULT_PUBLIC))
     parser.add_argument("--config", default=str(DEFAULT_CONFIG))
     args = parser.parse_args(argv)
+    if args.command == "superseded":
+        if len(args.paths) != 1:
+            parser.error("superseded takes the branch name")
+        check_superseded(args.paths[0])
+        return 0
     needed = {"check-issues": 0, "verify-artifact": 2}.get(args.command, 1)
     if len(args.paths) != needed:
         parser.error(f"{args.command} takes {needed} path(s)")

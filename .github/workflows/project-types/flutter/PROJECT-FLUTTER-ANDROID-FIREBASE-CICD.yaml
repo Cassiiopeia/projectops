@@ -86,6 +86,8 @@ jobs:
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name != 'workflow_run' }}
 
     outputs:
+      commit_sha: ${{ steps.commit.outputs.commit_sha }}
+      superseded: ${{ steps.superseded.outputs.superseded }}
       version: ${{ steps.current_version.outputs.version }}
       version_code: ${{ steps.current_version.outputs.version_code }}
       project_type: ${{ steps.current_version.outputs.project_type }}
@@ -116,11 +118,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.sha }}   # the commit this run was started for, however long it waited
           fetch-depth: 0
 
-      - name: Pull latest changes
-        run: git pull origin main
+      - name: Pin HEAD SHA
+        id: commit
+        working-directory: ${{ github.workspace }}
+        run: echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # A run that waited in the queue while a newer version went out builds nothing
+      - name: Skip a superseded run
+        id: superseded
+        working-directory: ${{ github.workspace }}
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: python3 .github/scripts/store_build_guard.py superseded "$BRANCH_NAME"
 
       - name: Create .env file
         env:
@@ -241,6 +253,7 @@ jobs:
     name: Build Android APK
     runs-on: ubuntu-latest
     needs: prepare-build
+    if: needs.prepare-build.outputs.superseded != 'true'
 
     defaults:
       run:
@@ -249,11 +262,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ needs.prepare-build.outputs.commit_sha }}
           fetch-depth: 0
-
-      - name: Pull latest changes
-        run: git pull origin main
 
       # Download project files
       - name: Download project files
@@ -578,7 +588,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ needs.prepare-build.outputs.commit_sha }}
           fetch-depth: 0
 
       # Download the APK

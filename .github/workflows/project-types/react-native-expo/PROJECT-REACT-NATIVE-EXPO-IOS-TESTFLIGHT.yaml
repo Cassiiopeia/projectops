@@ -144,6 +144,8 @@ env:
 jobs:
   # @release-gate when: github.event_name == 'push' || inputs.mode == 'release'
   testflight:
+    needs: superseded-check
+    if: needs.superseded-check.outputs.superseded != 'true'
     name: iOS build and TestFlight upload
     runs-on: ${{ github.event.inputs.runner || vars.IOS_RUNNER || 'xcode-27' }}
     timeout-minutes: 120
@@ -207,7 +209,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: ${{ steps.target.outputs.branch }}
+          # A release builds the commit it was started for, however long it waited; a test build takes the asked branch
+          ref: ${{ steps.target.outputs.mode == 'release' && github.sha || steps.target.outputs.branch }}
 
       # Config file > repo variable (push drops store_prepare/store_submit to store_only, #816). Test builds never read it
       - name: Resolve store deploy config
@@ -561,6 +564,21 @@ jobs:
             if [ "$MODE" = "release" ]; then echo "- Deploy mode: \`$DEPLOY_MODE\` / release mode: \`$STORE_RELEASE_MODE\` (only store_submit uses the release mode)"; fi
             if [ -n "$REASON_LINE" ]; then echo "- Reason: $REASON_LINE"; fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # A release run that waited in the queue while a newer version went out builds nothing; test builds always run
+  superseded-check:
+    name: Skip a superseded run
+    runs-on: ubuntu-latest
+    outputs:
+      superseded: ${{ steps.superseded.outputs.superseded }}
+    steps:
+      - uses: actions/checkout@v5
+        if: github.event_name == 'push' || inputs.mode == 'release'
+      - id: superseded
+        if: github.event_name == 'push' || inputs.mode == 'release'
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: python3 .github/scripts/store_build_guard.py superseded "$BRANCH_NAME"
 
   # Store review queue bookkeeping (#1644) — the only job that writes to the repo (git tags)
   #   action queue  : record this build (tag store-queue/ios/<version>/<build> on the built commit; the tag message holds the store texts)
