@@ -112,3 +112,30 @@ def test_issue_triggered_workflows_have_issues_write(path):
         f"{path.relative_to(WF)} posts issue comments but has no issues: write "
         f"(current: {scopes or 'none declared'})"
     )
+
+
+# Workflows whose comment jobs are open to everyone on purpose, with the reason
+_OPEN_COMMENT_WORKFLOWS = {
+    "PROJECT-TEMPLATE-ISSUE-ASSIGNMENT.yaml": "contributors claim community issues; it only sets assignees and labels",
+    "PROJECT-COMMON-ISSUE-ASSIGNMENT.yaml": "contributors claim community issues; it only sets assignees and labels",
+}
+
+
+def _comment_jobs(path: Path):
+    """(name, condition) of the jobs a comment can start directly; jobs with `needs` follow the job they wait for."""
+    doc = _load(path)
+    # YAML 1.1 reads the key `on` as True
+    triggers = doc.get("on", doc.get(True)) or {}
+    if "issue_comment" not in triggers:
+        return []
+    conditions = [(name, str((job or {}).get("if") or "")) for name, job in (doc.get("jobs") or {}).items() if not (job or {}).get("needs")]
+    return [(name, cond) for name, cond in conditions if "issue_comment" in cond or "github.event_name" not in cond]
+
+
+@pytest.mark.parametrize("path", workflows(), ids=lambda p: p.name)
+def test_comment_jobs_check_the_author(path):
+    """Every job started by a comment has the same author rule."""
+    if path.name in _OPEN_COMMENT_WORKFLOWS:
+        pytest.skip(_OPEN_COMMENT_WORKFLOWS[path.name])
+    open_jobs = [name for name, cond in _comment_jobs(path) if "github.event.comment.author_association" not in cond]
+    assert not open_jobs, f"{path.relative_to(WF)}: {open_jobs} start from a comment without the author_association condition"
