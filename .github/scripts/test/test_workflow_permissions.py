@@ -139,3 +139,28 @@ def test_comment_jobs_check_the_author(path):
         pytest.skip(_OPEN_COMMENT_WORKFLOWS[path.name])
     open_jobs = [name for name, cond in _comment_jobs(path) if "github.event.comment.author_association" not in cond]
     assert not open_jobs, f"{path.relative_to(WF)}: {open_jobs} start from a comment without the author_association condition"
+
+
+# Values written by whoever opens the PR, issue, comment or commit, or read from a build log.
+# Numbers, SHAs and the base branch are left out: the repository decides them.
+_EVENT_TEXT = re.compile(
+    r"github\.(head_ref|ref_name|actor|triggering_actor)\b"
+    r"|github\.event\.(?!repository\.|pull_request\.base\.ref\b)[\w.*\[\]-]*\.(title|body|message|ref|label|login|name|email|branch_name)\b"
+    r"|\.outputs\.(ref|branch|branch_name|title|body|\w+_(title|body|message|errors))\b", re.I)
+
+
+def _script_bodies(path: Path):
+    """(step name, text) of every `run` and `with.script`."""
+    for job in (_load(path).get("jobs") or {}).values():
+        for step in (job or {}).get("steps") or []:
+            for body in (step.get("run"), (step.get("with") or {}).get("script")):
+                if body:
+                    yield step.get("name") or step.get("id"), str(body)
+
+
+@pytest.mark.parametrize("path", workflows(), ids=lambda p: p.name)
+def test_event_values_reach_scripts_through_env(path):
+    """A script reads event text from its environment, so the text never becomes part of the code."""
+    pasted = [f"{name}: {expr.strip()}" for name, body in _script_bodies(path)
+              for expr in re.findall(r"\$\{\{(.*?)\}\}", body, re.S) if _EVENT_TEXT.search(expr)]
+    assert not pasted, f"{path.relative_to(WF)}: pass these through `env:` and read them from there: {pasted}"
