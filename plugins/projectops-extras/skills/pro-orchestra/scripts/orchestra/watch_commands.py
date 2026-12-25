@@ -5,6 +5,7 @@ import argparse
 from datetime import datetime, timedelta
 
 from . import run_context, store, watcher
+from .leases import has_passed, parse_timestamp
 
 
 def cmd_watch(args) -> dict:
@@ -40,7 +41,10 @@ def _watch(context: run_context.RunContext, args) -> dict:
     state = store.read_json(path, {})
     is_running = watcher.is_watched(context.run, context.effective) and watcher.is_alive(
         store.read_json(watcher.process_path(), {}))
-    return {"ok": True, "summary": f"this run is {'watched' if is_running else 'not watched'}", "is_running": is_running,
+    resting_until = {agent_id: until for agent_id, until in (state.get("rest_until") or {}).items() if not has_passed(until)}
+    listed = "".join(f"; {agent_id} rests until {parse_timestamp(until).astimezone():%H:%M}" for agent_id, until in resting_until.items())
+    return {"ok": True, "summary": f"this run is {'watched' if is_running else 'not watched'}{listed}", "is_running": is_running,
+            "rest_until": resting_until,
             "waiting": state.get("waiting") or [], "auto_next": state.get("auto_next"), "last_error": state.get("last_error"),
             "next": "orchestra_cli.py watch --off" if is_running else "orchestra_cli.py watch --on"}
 
