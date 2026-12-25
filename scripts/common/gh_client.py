@@ -38,6 +38,7 @@ from common.github_rest.pulls import (  # noqa: F401
     list_pulls, update_pull_request, create_pull_request, merge_pull_request,
     get_pull_detail, find_open_pr_by_base, get_branch_head, get_ahead_by,
     _PR_HEAD_RETRIES, _PR_HEAD_WAIT, _sleep, _BOT_HEAD_PREFIXES,
+    list_pull_file_names,
 )
 from common.github_rest.actions import (  # noqa: F401
     _run_summary, get_run, get_job, get_job_annotations, get_job_log, list_failed_runs, resolve_pr_runs, resolve_branch_runs,

@@ -70,7 +70,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py reopen-pr {owner} {repo}
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py merge-pr {owner} {repo} {pr_number} --method squash --title "Merge title"
 ```
 
-If the `get-pr` `verdict` is `computing` (mergeable_state not computed yet), query again shortly. If `merge-pr` fails, tell the cause from `verdict` (failure code table in SKILL.md). **Merging and closing PRs are destructive, so run them only when the user explicitly asks.**
+If the `get-pr` `verdict` is `computing` (mergeable_state not computed yet), query again shortly. If `merge-pr` fails, tell the cause from `verdict` (failure code table in SKILL.md). When `version.yml` has `merge_gate: { code_consult: true }`, `merge-pr` answers `code_consult_missing` for a code PR with no code-consult record in its text or a comment (English or Korean): add one, or pass `--reason` only when the user says so (it is posted on the PR). **Merging and closing PRs are destructive, so run them only when the user explicitly asks.**
 
 ## Update PR release notes (CodeRabbit fallback)
 
