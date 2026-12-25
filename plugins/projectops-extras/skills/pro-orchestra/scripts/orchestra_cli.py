@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (agent_ids, app_state, standstill, time_breakdown, statuses, assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, model_seats, run_lookup,  # noqa: E402
+from orchestra import (agent_ids, app_state, standstill, time_breakdown, statuses, assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, model_seats, run_lookup, session_model,  # noqa: E402
                        init_commands, lead_state, ledger_commands, review_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands, wait_commands, watch_commands, watcher, anomalies, find_commands, restore_commands, capability_check,
@@ -139,11 +139,16 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
     seat_lines = model_seats.lines(texts, seat_rows)
     seat_field = {"model_seats": seat_rows} if seat_rows else {}
     stopped_field = {"standstill": stopped} if stopped else {}
+    saved_agents = roster.get("agents") if isinstance(roster.get("agents"), dict) else {}
+    wrong_models = session_model.mismatches(run, project_info.root, [task for task in saved_tasks if isinstance(task, dict)], saved_agents)
+    wrong_model_lines = [texts.text("status.model_mismatch", **row) for row in wrong_models]
+    if wrong_models:
+        stopped_field["model_mismatch"] = wrong_models
     watchers = watcher.running_versions(run)
     watcher_line = texts.text("status.watchers", computer=watchers["computer"] or "-", run=", ".join(watchers["run"]) or "-")
     spent = time_breakdown.per_task(run, [task for task in saved_tasks if isinstance(task, dict)])
     time_lines = time_breakdown.lines(spent)
-    summary_lines = [*stopped, *summary_lines, *seat_lines, *time_lines, watcher_line]
+    summary_lines = [*stopped, *wrong_model_lines, *summary_lines, *seat_lines, *time_lines, watcher_line]
     project_field = {"projects": project_rows} if project_rows else {}
     other_run = context.other_run.label if context.other_run else None
     if not is_all:
@@ -155,7 +160,7 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
                           if isinstance(task, dict) and task.get("status") not in CLOSED_TASK_STATUSES],
                 **({"unstarted": unstarted} if unstarted else {}), **({"other_run": other_run} if other_run else {}),
                 "unhandled_messages": len(inbox.unhandled(run)),
-                "summary": "\n".join([*stopped, _lead_line(texts, lead_row), *_handover_lines(texts, handover),
+                "summary": "\n".join([*stopped, *wrong_model_lines, _lead_line(texts, lead_row), *_handover_lines(texts, handover),
                                       _task_counts_line(texts, task_counts),
                                       *([batch_dispatch.unstarted_line(unstarted)] if unstarted else []), *project_lines, *seat_lines, *time_lines, watcher_line]),
                 "next": "status --all adds closed tasks, titles, roles and a table"}

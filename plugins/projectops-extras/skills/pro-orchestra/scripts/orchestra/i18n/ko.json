@@ -12,6 +12,7 @@
   },
   "status": {
     "model_seats": "모델 자리 {alias} ({name}): {count}개 사용 중, 컴퓨터 상한 {total}, 리드별 {per_lead}; {holders}",
+    "model_mismatch": "{task_id}: {assigned} 로 배정했지만 {running} 로 돌고 있습니다.",
     "watchers": "감시기: 컴퓨터 {computer}, run {run}",
     "project_line": "{project}: 프로젝트 run {runs}",
     "no_run": "{project}에는 아직 실행이 없습니다.",
@@ -71,6 +72,7 @@
     "started": "작업 {task_id} ({kind}): {profile}에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
     "started_on_lead_account": "작업 {task_id} ({kind}): 리드 계정에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
     "forbid_ignored": "forbid 설정을 일부 무시했습니다: {problem}.",
+    "model_not_passed": "배정한 모델 {model} 을 {runtime} 에 전달하지 못했습니다. 그 도구의 기본값으로 시작합니다.",
     "handed_to_session": "{task_id} 를 기존 session {session} 에 맡겼습니다. 그 session 소유로 기록했습니다.",
     "handed_to_open_worker": "{task_id}({kind})를 열린 {runtime} 탭 {worker}에 넘깁니다. 그 탭의 계정과 모델을 그대로 씁니다. 지시서: {brief_path}",
     "started_on_machine": "작업 {task_id} ({kind}): {machine} 컴퓨터에서 {agent} 계정, {model} 모델로 작업자를 시작합니다. 지시서: {brief_path}.",

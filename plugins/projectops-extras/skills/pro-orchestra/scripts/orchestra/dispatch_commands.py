@@ -449,6 +449,9 @@ def _started_answer(context: RunContext, task: dict, decision: router.Route, run
             else _next_after_call(task["id"], agent_id, runtime)}
     _, forbid_problem = brief.forbidden_commands(context.effective)
     warnings = [context.texts.text("dispatch.forbid_ignored", problem=forbid_problem)] if forbid_problem else []
+    # Under workers.max_model an unpassed model was refused above; without a cap it still must not be silent
+    if placement.model_name and not model:
+        warnings.append(context.texts.text("dispatch.model_not_passed", model=choice.model, runtime=runtime.name))
     return _with_brief_size(context, answer, worker_brief, warnings)
 
 
