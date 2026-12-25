@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from bug import alarm, context, excerpt, redact, transcript  # noqa: E402
-from bug.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
+from bug.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, write_line, render_fields,  # noqa: E402
                                 split_output_options)
 from bug.projectops_paths import temp_dir  # noqa: E402
 
@@ -33,11 +33,9 @@ def emit(payload: dict) -> int:
     payload.setdefault("next", None)
     if _output_fields is not None and payload["ok"]:
         text, is_found = render_fields(payload, _output_fields)
-        sys.stdout.write(text + "\n")
-        sys.stdout.flush()
+        write_line(text)
         return 0 if is_found else 1
-    sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
-    sys.stdout.flush()
+    write_line(json.dumps(payload, ensure_ascii=False))
     return 0 if payload["ok"] else 1
 
 

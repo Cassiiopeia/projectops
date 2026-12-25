@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from gbrain_ops.repo_switch import WRITE_MODES  # noqa: E402
 from gbrain_ops import commands, common, context, credentials, management_parser, registry_commands  # noqa: E402
-from gbrain_ops.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
+from gbrain_ops.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, write_line, render_fields,  # noqa: E402
                                        split_output_options)
 
 # Same rule as scripts/common/emit.py: one unencodable char on a cp949 console must not kill the CLI
@@ -37,11 +37,9 @@ def emit(payload: dict) -> int:
     payload.setdefault("next", None)
     if _output_fields is not None and payload["ok"]:
         text, is_found = render_fields(payload, _output_fields)
-        sys.stdout.write(text + "\n")
-        sys.stdout.flush()
+        write_line(text)
         return 0 if is_found else 1
-    sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str) + "\n")
-    sys.stdout.flush()
+    write_line(json.dumps(payload, ensure_ascii=False, default=str))
     return 0 if payload["ok"] else 1
 
 

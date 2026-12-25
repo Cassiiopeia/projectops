@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from disk import (catalog, cleaners, discovery, docker_cleanup, generated, guard, launch_clean, orchestra_tasks,  # noqa: E402
                   removal, scan_report, settings, sizes, worktrees)
 from disk.processes import ProcessSnapshot  # noqa: E402
-from disk.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response,  # noqa: E402
+from disk.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, write_line,  # noqa: E402
                                  render_fields, split_output_options)
 
 
@@ -28,11 +28,9 @@ def emit(payload: dict) -> int:
     payload.setdefault("next", None)
     if _output_fields is not None and payload["ok"]:
         text, is_found = render_fields(payload, _output_fields)
-        sys.stdout.write(text + "\n")
-        sys.stdout.flush()
+        write_line(text)
         return 0 if is_found else 1
-    sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str) + "\n")
-    sys.stdout.flush()
+    write_line(json.dumps(payload, ensure_ascii=False, default=str))
     return 0 if payload["ok"] else 1
 
 

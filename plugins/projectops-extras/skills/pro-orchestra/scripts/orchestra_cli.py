@@ -17,7 +17,7 @@ from orchestra import (agent_ids, app_state, standstill, time_breakdown, statuse
                        succession_commands, wait_commands, watch_commands, watcher, anomalies, find_commands, restore_commands, capability_check,
                        lock_commands, stop_commands)
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
-from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
+from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, write_line, render_fields,  # noqa: E402
                                       split_output_options)
 
 # --brief keeps these keys, and these identifying keys inside list rows
@@ -65,16 +65,14 @@ def emit(payload: dict, is_brief: bool = False) -> int:
     payload.setdefault("next", None)
     if _output_fields is not None and payload["ok"]:
         text, _is_found = render_fields(payload, _output_fields)
-        sys.stdout.write(text + "\n")
-        sys.stdout.flush()
+        write_line(text)
         return 0
     if is_brief:
         payload = _brief(payload)
     # "ok" first and spelled as before compact output (`{"ok": true,`): scripts match that text
     body = json.dumps({"ok": payload["ok"], **payload}, ensure_ascii=False, default=str, separators=(",", ":"))
     stream = sys.stderr if _lock_command == "run" else sys.stdout
-    stream.write(body.replace('{"ok":', '{"ok": ', 1) + "\n")
-    stream.flush()
+    write_line(body.replace('{"ok":', '{"ok": ', 1), stream)
     if _lock_command is None:
         return 0
     return payload.get("command_exit", 0 if payload["ok"] else LOCK_REFUSED_EXIT)

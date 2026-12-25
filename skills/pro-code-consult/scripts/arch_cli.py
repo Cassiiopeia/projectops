@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from arch import (assets, cochange, copies, deps, detect, diff_review, installer, ledger, personal_style,  # noqa: E402
                   rule_documents, scan)
-from arch.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, render_fields,  # noqa: E402
+from arch.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, write_line, render_fields,  # noqa: E402
                                  split_output_options)
 
 # Default max items per category list (the full count stays in truncated)
@@ -37,11 +37,9 @@ def emit(payload: dict) -> int:
         text, is_found = render_fields(payload, _output_fields)
         if not is_utf8_stdout:
             text = text.encode("ascii", "backslashreplace").decode("ascii")
-        sys.stdout.write(text + "\n")
-        sys.stdout.flush()
+        write_line(text)
         return 0 if is_found else 1
-    sys.stdout.write(json.dumps(payload, ensure_ascii=not is_utf8_stdout) + "\n")
-    sys.stdout.flush()
+    write_line(json.dumps(payload, ensure_ascii=not is_utf8_stdout))
     return 0 if payload["ok"] else 1
 
 
