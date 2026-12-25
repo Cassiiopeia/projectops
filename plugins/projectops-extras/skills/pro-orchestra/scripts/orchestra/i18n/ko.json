@@ -97,6 +97,8 @@
     "none_all": "아직 결정이 없습니다."
   },
   "succession": {
+    "unreachable_workers": "작업 {tasks} 은(는) 이전 lead 세션 안의 워커(Agent tool)라 연락할 수 없습니다. 그 세션이 끝난 뒤 다시 배정하세요",
+    "no_hook_seen": "이 Codex 세션에서 플러그인 훅이 보이지 않았습니다. /hooks 에서 projectops-extras 훅을 신뢰하세요. 안 하면 이전 lead 차단과 하위 세션 기록이 동작하지 않습니다",
     "noted": "메모 {note_id}를 남겼습니다({kind}).",
     "inbox": "처리하지 않은 메시지 {count}건.",
     "inbox_handled": "{count}건을 처리됨으로 표시했습니다.",

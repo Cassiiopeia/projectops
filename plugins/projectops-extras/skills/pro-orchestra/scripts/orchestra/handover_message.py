@@ -13,8 +13,14 @@ from .caller_identity import agent_id_env_text, session_id_env_text
 from .shell_words import quoted
 
 
+CODEX_PROVIDER = "codex"
+# What a Codex lead lacks compared with the Claude Code lead whose run it takes over
+CODEX_LEAD_NOTE = ("You run in Codex: the old lead's in-process (Agent tool) workers cannot be reached, so dispatch their "
+                   "tasks again. Trust the projectops-extras hooks once (/hooks) before the first command.")
+
+
 def successor_message(run: Path, reason: str, successor_alias: Optional[str], model: Optional[str], handoff_path: Path,
-                      is_manual: bool, notes: Sequence[str], repo_root: Optional[Path] = None) -> str:
+                      is_manual: bool, notes: Sequence[str], repo_root: Optional[Path] = None, provider: Optional[str] = None) -> str:
     """The first text the new lead session gets: where to work, take the role, read the handoff, tell the user"""
     orchestra = cli_command()
     run_flag = f"--run {quoted(run.name)}"
@@ -36,6 +42,8 @@ def successor_message(run: Path, reason: str, successor_alias: Optional[str], mo
     ]
     if model:
         lines.append(f"4. Work on the model {model}.")
+    if provider == CODEX_PROVIDER:
+        lines.append(CODEX_LEAD_NOTE)
     if notes:
         lines.append(f"Notes: {'; '.join(notes)}")
     return "\n".join(lines)

@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
+from .runtimes.account_signs import SESSION_SIGNS
 from . import handoff_points
 from .config import Effective
 from .defaults import DEFAULTS, TIER_ORDER
@@ -214,8 +215,13 @@ def is_roomier_than_lead(effective, profile: ProfileUsage, lead: Lead, has_model
     return point - theirs >= lead_point - mine
 
 
+def is_unverifiable_vendor(provider: str, lead_provider: Optional[str]) -> bool:
+    """Another vendor whose session shows no account sign: nothing can tell which account took the lead seat"""
+    return provider != lead_provider and provider not in SESSION_SIGNS
+
+
 def ranked_successors(targets: Sequence[Target], lead: Lead, profiles: Sequence[ProfileUsage], effective,
-                      has_model_data: bool, limit: Optional[list] = None) -> list:
+                      has_model_data: bool, limit: Optional[list] = None, is_lead_seat: bool = False) -> list:
     """Profiles other than the lead's that serve a target, are still below their own handoff point (they would hand over at once)
     and have at least the lead's room (is_roomier_than_lead)
     Order: the more preferred target first, then known use before unknown, then the most room, then alias
@@ -223,6 +229,8 @@ def ranked_successors(targets: Sequence[Target], lead: Lead, profiles: Sequence[
     options = []
     for profile in profiles:
         if profile.profile_alias == lead.alias or not profile.is_usable or (limit and profile.profile_alias not in limit):
+            continue
+        if is_lead_seat and is_unverifiable_vendor(profile.provider, lead.provider):
             continue
         target_position = next((position for position, target in enumerate(targets)
                                 if serves(profile, target, has_model_data)), None)

@@ -19,7 +19,8 @@ PROMPT_FILE_NAME = "successor_{who}.md"
 LIMIT_REASON = "usage limit"
 
 
-def choose(effective, agent: roster.AgentRef, only_alias: Optional[str] = None) -> Optional[tuple]:
+def choose(effective, agent: roster.AgentRef, only_alias: Optional[str] = None,
+           is_lead_seat: bool = False) -> Optional[tuple]:
     """(alias, provider, model, pick candidate) of the best account the succession policy and usage-guard allow, else None
     An account at the handoff point is never chosen, so two nearly empty accounts cannot pass work back and forth
     """
@@ -30,10 +31,10 @@ def choose(effective, agent: roster.AgentRef, only_alias: Optional[str] = None) 
     profiles = usage.with_go_models(profiles, picks)
     lead = policy.lead_of(effective, agent.profile, profiles, None)
     ranked = policy.ranked_successors(policy.policy_targets(effective, lead), lead, profiles, effective, True,
-                                     effective.get("workers.accounts_allowed"))
+                                     effective.get("workers.accounts_allowed"), is_lead_seat)
     if not ranked and policy.when_exhausted_of(effective)[0] == policy.WHEN_EXHAUSTED_DOWNGRADE:
         ranked = policy.ranked_successors(policy.downgrade_targets(effective, lead), lead, profiles, effective, True,
-                                     effective.get("workers.accounts_allowed"))
+                                     effective.get("workers.accounts_allowed"), is_lead_seat)
     best = next((option for option in ranked if not option.profile.is_estimated
                  and only_alias in (None, option.profile.profile_alias)), None)
     if best is None:
@@ -51,7 +52,7 @@ def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Op
     runtime = runtimes.starting_from_outside()
     if runtime is None:
         return None, None, "no app here can open a session from outside"
-    chosen = chosen or choose(effective, agent)
+    chosen = chosen or choose(effective, agent, is_lead_seat=task is None)
     if chosen is None:
         return None, None, "no allowed account has room"
     alias, provider, model, candidate = chosen
@@ -75,7 +76,7 @@ def start(run: Path, root, effective, agent: roster.AgentRef, who: str, task: Op
                               SESSION_ENV_TASK: task["id"]}
     folder = str((task and agent.worktree) or root or Path.cwd())
     path = run / PROMPT_FILE_NAME.format(who=who)
-    store.write_text(path, _lead_text(run, alias, model, root, effective, agent, is_lead_stopped) if task is None else _worker_text(run, task, agent, alias))
+    store.write_text(path, _lead_text(run, alias, provider, model, root, effective, agent, is_lead_stopped) if task is None else _worker_text(run, task, agent, alias))
     why = "stopped at its usage limit" if is_lead_stopped else "is close to its usage limit"
     prompt = (f"A session of orchestra run {run.name} {why} and you take its place.\n"
               f"Read {path} and do what it says, starting with its first command.\n"
@@ -110,9 +111,9 @@ def _without_bad_agents(candidate) -> dict:
                                             for tool, names in agents.items()}}
 
 
-def _lead_text(run: Path, alias: str, model: str, root, effective, old_lead: roster.AgentRef, is_lead_stopped: bool) -> str:
+def _lead_text(run: Path, alias: str, provider: str, model: str, root, effective, old_lead: roster.AgentRef, is_lead_stopped: bool) -> str:
     reason = "its account reached the usage limit" if is_lead_stopped else "its account reached the handoff point"
-    message = successor_message(run, reason, alias, model, handoff.write_handoff(run), False, [], root)
+    message = successor_message(run, reason, alias, model, handoff.write_handoff(run), False, [], root, provider=provider)
     ending = (f"The old lead cannot act: run lead take with --force --reason {quoted(LIMIT_REASON)}." if is_lead_stopped
               else "Run lead take without --force. If it is refused, the lead has already moved on: stop and do nothing else.")
     text = f"{message}\n{ending}\n"

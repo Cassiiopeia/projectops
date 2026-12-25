@@ -20,7 +20,7 @@ ACTION_BY_WATCHER = "watcher_handoff"
 def start(run: Path, root, effective, lead, chosen: Optional[tuple] = None,
           must_verify_account: bool = False) -> Optional[tuple]:
     """(alias, agent id or None, problem or None); None when nothing is to be done now"""
-    chosen = chosen or successor.choose(effective, lead)
+    chosen = chosen or successor.choose(effective, lead, is_lead_seat=True)
     if chosen is None:
         return None, None, "no allowed account has room"
     alias = chosen[0]

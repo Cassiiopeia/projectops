@@ -7,10 +7,11 @@ import argparse
 import os
 from typing import Optional
 
-from . import standstill, accounts, caller_identity, early_handover, inbox, journal, lead_state, ledger, messages, notes, pace_forecast, package, presence, rearm, roster, runtimes, seat, start_records, successor_claim, succession, succession_policy, usage, watcher
+from . import standstill, accounts, caller_identity, early_handover, hook_marks, inbox, journal, lead_state, ledger, messages, notes, pace_forecast, package, presence, rearm, roster, runtimes, seat, start_records, successor_claim, succession, succession_policy, usage, watcher
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
+from .handover_message import CODEX_PROVIDER
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
 from .runtimes.base import CONFIG_FOLDER_PREFIX
@@ -76,7 +77,7 @@ def _has_other_room(context: RunContext, lead_profile, profiles: list, has_model
     lead = succession_policy.lead_of(effective, lead_profile, profiles, None)
     return bool(succession_policy.ranked_successors(
         succession_policy.policy_targets(effective, lead), lead, profiles, effective,
-        has_model_data, effective.get("workers.accounts_allowed")))
+        has_model_data, effective.get("workers.accounts_allowed"), is_lead_seat=True))
 
 
 def _with_resume_hint(context: RunContext, answer: dict) -> dict:
@@ -216,12 +217,26 @@ def cmd_lead_take(args) -> dict:
         if armed["waits_manual"]:
             answer["next"] += "; run each command of waits_manual as a background command, so its worker's end wakes you"
         warnings += watcher.readiness_problems(context.run, context.effective)
+        warnings += _takeover_warnings(context, taken, args.session_id)
         if warnings:
             answer["warnings"] = warnings
             answer["summary"] += " Warning: " + "; ".join(warnings) + "."
         return answer
 
     return in_run(args, execute)
+
+
+def _takeover_warnings(context: RunContext, taken: succession.Takeover, session_id: Optional[str]) -> list:
+    """What the new lead cannot reach or does not have (another session than the old lead's)"""
+    warnings = []
+    unreachable = presence.in_process_tasks(context.run) if taken.previous_lead else []
+    if unreachable:
+        warnings.append(context.texts.text("succession.unreachable_workers", tasks=", ".join(unreachable)))
+    session = runtimes.session_account()
+    is_codex = bool(session) and session[0] == CODEX_PROVIDER
+    if is_codex and not hook_marks.is_seen(session_id or caller_identity.environment_session_id()):
+        warnings.append(context.texts.text("succession.no_hook_seen"))
+    return warnings
 
 
 def _stop_call(context: RunContext, taken: succession.Takeover, reason: Optional[str]) -> Optional[dict]:
