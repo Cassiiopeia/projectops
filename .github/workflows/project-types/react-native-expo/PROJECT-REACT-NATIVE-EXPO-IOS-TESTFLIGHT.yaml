@@ -485,10 +485,18 @@ jobs:
             export STORE_NOTES_DIR=""
             NOTES_OUT="$RUNNER_TEMP/store-notes-ios"
             rm -rf "$NOTES_OUT"
+            NOTES_STATUS=0
             python3 .github/scripts/store_notes.py write --platform ios \
               --workspace "$GITHUB_WORKSPACE" --version "$VERSION" \
               --out-dir "$NOTES_OUT" --default-file "$NOTES_FILE" \
-              --override "${STORE_WHATS_NEW_OVERRIDE:-}" || echo "::warning::Could not prepare per-language What's New, continuing with the default text"
+              --override "${STORE_WHATS_NEW_OVERRIDE:-}" || NOTES_STATUS=$?
+            # 3: the override is Korean and a listing language has no translation. Stop before a wrong-language store text goes up (#2204)
+            if [ "$NOTES_STATUS" = "3" ] && [ "${DEPLOY_MODE:-store_only}" != "store_only" ]; then
+              echo "::error title=What's New override language::The override is Korean and a listing language has no store_notes. Add the translations to the release, or write the override in that language."
+              exit 1
+            elif [ "$NOTES_STATUS" != "0" ]; then
+              echo "::warning::Could not prepare per-language What's New, continuing with the default text"
+            fi
             if [ -n "$(ls -A "$NOTES_OUT" 2>/dev/null)" ]; then export STORE_NOTES_DIR="$NOTES_OUT"; fi
           fi
           echo "DEPLOY_MODE: $DEPLOY_MODE / STORE_RELEASE_MODE: $STORE_RELEASE_MODE / STORE_REVIEW_POLICY: ${STORE_REVIEW_POLICY:-auto} / APP_IDENTIFIER: $APP_IDENTIFIER"
