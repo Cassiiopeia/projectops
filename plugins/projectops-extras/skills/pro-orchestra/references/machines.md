@@ -133,6 +133,7 @@ is and reap again when it is back. A worker that waits for a permission is waiti
 | `no_clipboard` | The user pastes the link into a terminal window here, as `next` says |
 | `own_pairing_link` | The line was run on this computer. It has to run on the other one |
 | `machine_offline` · `machine_not_ready` | `machine add <name>` continues its setup; ask the user to wake it |
+| `machine_seat_unknown` | That computer did not say whether the capped model has room: wake it, update projectops there, `dispatch` again |
 | `no_checks` | Name the checks: every machine has to answer the same ones |
 | `protected_branch` · `bad_branch` | Use an issue branch |
 | `unknown_commit` | `git fetch` first |
