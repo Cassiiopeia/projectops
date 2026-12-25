@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Optional, Union
 
 from . import paseo_hosts
+from .. import stop_passes
 from .. import leases
 from .base import (PERMISSIONS_BYPASS, PERMISSIONS_SETTING, MachineTarget, agent_names_in, bash_call,
                    checked_identifier, tool_call)
@@ -184,9 +185,10 @@ class PaseoRuntime:
     def stop_call(self, agent_id: str, machine_ref: Optional[str] = None) -> dict:
         if machine_ref:
             # cancel_agent takes no server: the message interrupts the turn, and the worker cleans up itself
-            return tool_call(f"{TOOL_NAME_PREFIX}send_agent_prompt",
-                             _on({"agentId": agent_id, "prompt": REMOTE_STOP_TEXT, "activeTurnBehavior": "interrupt"}, machine_ref),
-                             note="this asks the worker to stop; it is not a kill")
+            return stop_passes.grant(tool_call(
+                f"{TOOL_NAME_PREFIX}send_agent_prompt",
+                _on({"agentId": agent_id, "prompt": REMOTE_STOP_TEXT, "activeTurnBehavior": "interrupt"}, machine_ref),
+                note="this asks the worker to stop; it is not a kill"))
         if not self.is_caller():
             return _cli_call(["stop", agent_id], f"Stop Paseo agent {agent_id}")
         return tool_call(f"{TOOL_NAME_PREFIX}cancel_agent", {"agentId": agent_id})
