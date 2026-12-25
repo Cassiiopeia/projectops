@@ -92,10 +92,9 @@ jobs:
                 exit 1
               fi
               if [ "$cancelled" != "0" ]; then
-                # A new push cancelled this run. That push's publish takes over
-                echo "CI was replaced by a newer push, leaving the publish to that run."
-                echo "passed=false" >> "$GITHUB_OUTPUT"
-                exit 0
+                # Ending green here hid versions that never reached npm when the newer run failed too
+                echo "::error::CI was cancelled, so this run does not publish. The newer push's run has to."
+                exit 1
               fi
               echo "All $total CI jobs passed."
               echo "passed=true" >> "$GITHUB_OUTPUT"

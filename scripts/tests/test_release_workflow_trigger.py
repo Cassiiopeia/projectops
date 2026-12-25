@@ -39,3 +39,8 @@ def test_bump_brought_back_to_the_default_branch_does_not_skip_the_release_pull_
         text = path.read_text(encoding="utf-8")
         amend_at = text.index("sed 's/\\[skip ci\\]/[flow-back]/'")
         assert text.index('git cherry-pick -x "$BUMP_SHA"') < amend_at < text.index('git push origin "HEAD:$REPO_DEFAULT"'), path
+
+
+def test_npm_publish_never_ends_green_without_publishing_on_cancelled_ci():
+    workflow = ROOT / ".github" / "workflows" / "PROJECT-TEMPLATE-NPM-PUBLISH.yaml"
+    assert "passed=false" not in workflow.read_text(encoding="utf-8")
