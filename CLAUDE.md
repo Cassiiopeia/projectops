@@ -324,7 +324,9 @@ Picking any commit type at random ships the wrong version.
 - **Add `!` only when compatibility breaks** — changes after which existing users' settings, API or CLI arguments
   no longer work. If you are not sure, do not add it; ask the user.
 - When mixed in one release range, the highest wins (major > minor > patch).
-- Commits containing `[skip ci]` and commits starting with `Merge` are excluded from the decision.
+- Commits containing `[skip ci]` or `[flow-back]` and commits starting with `Merge` are excluded from the decision.
+- A release is finished only when `npm view projectops version --prefer-online` equals the new version
+  (the registry lags the publish job by about 5 minutes).
 - Decision logic: `classify_bump_level()` in `.github/scripts/changelog_manager.py`.
 
 ## Feature implementation workflow
