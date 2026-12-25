@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { writeText, readEditedText } from "../core/fsutil.js";
 import { PATHS } from "../core/paths.js";
 import { installAgentGuide } from "../core/agent-guide.js";
-import { buildVersionYml, mergeDeployValues, resolveUpdatedBy, customYml, keepStampsIfUnchanged } from "../core/version-yml.js";
+import { buildVersionYml, mergeDeployValues, resolveUpdatedBy, customYml, keepStampsIfUnchanged, parseExisting } from "../core/version-yml.js";
 import { markerForType } from "../core/detect.js";
 import { addVersionSectionToReadme } from "../core/copy/readme.js";
 import { applyLabelStyle } from "../core/label-style.js";
@@ -31,6 +31,10 @@ export function runVersion(context, tempDir, targetRoot = ".", hooks = {}) {
 
   // The stamps (last_updated and the dates) move only when something else in version.yml changed
   const previousYml = existsSync(vyFile) ? readEditedText(vyFile) : "";
+  // Workflows stay as they are: keep the version they were last installed at, so a later run lists their changes
+  const previous = parseExisting(previousYml);
+  const isRaised = !!previous.templateVersion && previous.templateVersion !== templateVersion;
+  const workflowsVersion = previous.workflowsVersion || (isRaised ? previous.templateVersion : "");
   writeText(vyFile, keepStampsIfUnchanged(previousYml,
     buildVersionYml({
       version, types, paths, pathMarkers, branch, deployBranch, versionCode, now, today,
@@ -40,7 +44,7 @@ export function runVersion(context, tempDir, targetRoot = ".", hooks = {}) {
       updatedBy: resolveUpdatedBy(previousYml, targetRoot),
       // mode: so version mode does not downgrade an existing full integration record to "version",
       // the caller passes the existing value as recordMode (full wins — prevents shrinking the update re-run scope).
-      templateOptions: toTemplateOptions(context, { mode: recordMode, optionsDate: today }),
+      templateOptions: { ...toTemplateOptions(context, { mode: recordMode, optionsDate: today }), workflowsVersion },
     })));
   addVersionSectionToReadme(version, targetRoot, context.language);
   // Scripts and the label list the user changed are put back after the last step that rewrites them

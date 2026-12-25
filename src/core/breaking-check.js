@@ -3,7 +3,7 @@
 import { readEditedText } from "./fsutil.js";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { collectBreaking, localizeBreakingEntry } from "./breaking.js";
+import { collectBreaking, compareVersions, localizeBreakingEntry } from "./breaking.js";
 import { parseExisting } from "./version-yml.js";
 import { t, getLang } from "../i18n/index.js";
 import { TEMPLATE_RAW_URL } from "./paths.js";
@@ -36,9 +36,14 @@ export async function loadBreakingJson(tempDir) {
 export async function runBreakingCheck({ cwd, tempDir, templateVersion, mode = "", askYesNo = null, loader = loadBreakingJson, onItems = null }) {
   const vy = join(cwd, "version.yml");
   if (!existsSync(vy)) return true; // New integration — nothing to compare with
-  const { templateVersion: installed, fullVersion } = parseExisting(readEditedText(vy));
-  // A workflows-only run raised the version without covering the rest (full_version)
-  const current = (mode === "full" || mode === "version") && fullVersion ? fullVersion : installed;
+  const { templateVersion: installed, fullVersion, workflowsVersion } = parseExisting(readEditedText(vy));
+  // A partial run raised the version: list from the last version that covered what this mode installs
+  const covered = {
+    full: [fullVersion, workflowsVersion],
+    version: [fullVersion],
+    workflows: [workflowsVersion],
+  }[mode] || [];
+  const current = covered.filter(Boolean).reduce((lowest, v) => (compareVersions(v, lowest) < 0 ? v : lowest), installed);
   if (!current) return true; // No template metadata (unknown) — skip
 
   const json = await loader(tempDir);
