@@ -24,8 +24,10 @@ export function describeError(err) {
     };
   }
   // Permission / read-only filesystem
-  if (code === "EACCES" || code === "EPERM" || code === "EROFS") {
-    const where = err?.path ? ` (${err.path})` : "";
+  if (code === "EACCES" || code === "EPERM" || code === "EROFS" || code === "EBUSY") {
+    // A copy reports its source as path; the file that cannot be written is dest
+    const file = err?.dest ?? err?.path;
+    const where = file ? ` (${file})` : "";
     return {
       message: t("errors.write.message", { where }),
       hint: t("errors.write.hint"),
