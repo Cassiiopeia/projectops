@@ -189,6 +189,10 @@ def check(args) -> int:
     if section is None:
         return 1
     if section.get(config.WAIT_FOR_REVIEW_KEY) is not True:
+        # No answer yet (an explicit false is one): say once what the default does
+        if config.WAIT_FOR_REVIEW_KEY not in section:
+            print(f"::notice title=Play review guard is off::android.{config.WAIT_FOR_REVIEW_KEY} is not set in "
+                  f"{config.DEFAULT_PATH}: an upload during a production review restarts that review.")
         _report(True, [])
         return 0
     if os.environ.get("FORCE_UPLOAD_DURING_REVIEW", "").strip().lower() == "true":

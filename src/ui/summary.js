@@ -3,7 +3,7 @@
 // All wording lives in src/i18n/summary.*.js so the screen follows the display language.
 import { isColorOff } from "./ansi.js";
 import { AI_KEY_NAMES } from "../core/verify.js";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { TEMPLATE_REPO_WEB_URL } from "../core/paths.js";
 import { t } from "../i18n/index.js";
@@ -179,8 +179,21 @@ function printUnresolvedValues({ err, ctx, YELLOW, NC }) {
   printWrappedList(err, [...new Set(unresolved.map((u) => u.token))]);
 }
 
+// A Play upload workflow is installed and store-deploy.json never answered android.wait_for_review
+function isPlayReviewGuardUnanswered(targetRoot) {
+  const workflowDir = join(targetRoot, ".github", "workflows");
+  if (!existsSync(workflowDir) || !readdirSync(workflowDir).some((file) => file.endsWith("ANDROID-PLAYSTORE-CICD.yaml"))) return false;
+  const configPath = join(targetRoot, ".github", "config", "store-deploy.json");
+  if (!existsSync(configPath)) return true;
+  try {
+    return JSON.parse(readFileSync(configPath, "utf8")).android?.wait_for_review === undefined;
+  } catch {
+    return false; // a broken file is reported by the workflows and doctor
+  }
+}
+
 // Notices about files the install kept, replaced or left out, each only when it applies
-function printWorkflowNotices({ err, ctx, YELLOW, CYAN, NC }) {
+function printWorkflowNotices({ err, ctx, targetRoot, YELLOW, CYAN, NC }) {
   // Workflows the user modified are kept as-is: say what differs and how to merge.
   const kept = ctx?.skippedConflicts ?? [];
   if (kept.length > 0) {
@@ -233,6 +246,11 @@ function printWorkflowNotices({ err, ctx, YELLOW, CYAN, NC }) {
     err("");
     err(`  ${CYAN}ℹ️  ${t("done.storeLocalesTitle", { locales: ctx.storeLocalesHint.locales.join(", ") })}${NC}`);
     err(`     ${t("done.storeLocalesHint")}`);
+  }
+
+  if (targetRoot && isPlayReviewGuardUnanswered(targetRoot)) {
+    err("");
+    err(`  ${CYAN}ℹ️  ${t("done.playReviewGuard")}${NC}`);
   }
 
   // Workflows left out on purpose: deleted by the user, listed in excluded_workflows, or needing a branch this repo lacks.
