@@ -5,6 +5,7 @@ export default {
   "done.keptTitle": "{count} workflows you modified were kept as they are",
   "done.keptDiff": "vs. the new template: {added} lines added, {removed} removed",
   "done.keptTemplatesTitle": "{count} scripts, config or template files you changed were kept; the new versions are in .github/.projectops/incoming/",
+  "done.historyUnavailable": "Could not get the template history, so your files were not checked and the differing ones were all kept. Run the update again when the network works",
   "done.missedSince": "Missing from your copy (closest shipped version: {version}):",
   "done.missedSinceUnknown": "Missing from your copy:",
   "done.missedMore": "and {n} more (full list in the run log)",

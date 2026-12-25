@@ -1,7 +1,7 @@
 // version mode (generate/update version.yml).
 // Order: version.yml → readme → scripts → config → gitignore → setup_guide.
 // (No workflow copy → no deploy block. No util, issue or coderabbit either.)
-import { missedDetails } from "../core/template-history.js";
+import { missedDetails, isHistoryUnavailable } from "../core/template-history.js";
 import { reportScriptCalls } from "../core/script-calls.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,7 +17,7 @@ import { ensureGitignore } from "../core/copy/gitignore.js";
 import { guardUserTemplates } from "../core/user-templates.js";
 import { toTemplateOptions } from "../core/resolve-options.js";
 
-export function runVersion(context, tempDir, targetRoot = ".") {
+export function runVersion(context, tempDir, targetRoot = ".", hooks = {}) {
   // Option values are decided by resolveOptions and put in context — defaults are not picked again here
   const { version, types = [], paths = new Map(), branch = "main", versionCode = 1,
     now, today, templateVersion, deployBranch = "", recordMode = "version", labelStyle } = context;
@@ -53,5 +53,5 @@ export function runVersion(context, tempDir, targetRoot = ".") {
   ensureGitignore(targetRoot);
   copySetupGuide(tempDir, targetRoot, types, context.language);
   installAgentGuide(targetRoot, templateVersion);
-  return { keptTemplates, scriptCalls: reportScriptCalls(targetRoot, hooks.trace) };
+  return { keptTemplates, scriptCalls: reportScriptCalls(targetRoot, hooks.trace), isHistoryUnavailable: isHistoryUnavailable(tempDir) };
 }

@@ -328,7 +328,7 @@ async function runWizardFlow({ baseCtx, cwd, source, clock, io, skills, tempDir,
   await yieldToSignals();
   let result = null;
   if (mode === "full") result = trace.step("install-full", () => runFull(ctx, tempDir, cwd, { ...hooks, trace }));
-  else if (mode === "version") result = trace.step("install-version", () => runVersion(ctx, tempDir, cwd));
+  else if (mode === "version") result = trace.step("install-version", () => runVersion(ctx, tempDir, cwd, { ...hooks, trace }));
   else if (mode === "workflows") result = trace.step("install-workflows", () => runWorkflows(ctx, tempDir, cwd, { ...hooks, trace }));
 
   // Layout A: offer to create the deploy branch (it waits until the release workflow is on the default branch)
@@ -378,8 +378,8 @@ function runIssuesMode({ baseCtx, mode, existing, io, tempDir, cwd }) {
     language: resolveRepoLanguage({ flag: null, stored: existing?.options?.language, existing: !!existing }),
     labelStyle: resolveLabelStyle({ flag: null, stored: existing?.options?.labelStyle, existing: !!existing }),
   });
-  const { keptTemplates } = runIssues(ctx, tempDir, cwd);
-  io.summary?.({ mode, types: [], version: "", counters: {}, keptTemplates }, cwd);
+  const { keptTemplates, isHistoryUnavailable } = runIssues(ctx, tempDir, cwd);
+  io.summary?.({ mode, types: [], version: "", counters: {}, keptTemplates, isHistoryUnavailable }, cwd);
   io.outro?.(t("flow.doneIssues"));
   return 0;
 }
@@ -681,6 +681,7 @@ function printFinishSummary({ io, trace, cwd, mode, settings, result, files, mig
     counters: { workflows: result?.workflows?.copied ?? 0, workflowFiles: result?.workflows?.copiedFiles ?? [], utilModules: 0 },
     skippedConflicts: result?.workflows?.skippedConflicts ?? [],   // Merge notice
     keptTemplates: result?.keptTemplates ?? [],                     // Changed templates left as they were
+    isHistoryUnavailable: result?.isHistoryUnavailable,
     scriptCalls: result?.scriptCalls,                               // Workflow calls the installed scripts cannot answer
     replacedBak: result?.workflows?.replacedBak ?? [],             // Notice for files replaced without a reference point
     legacyLeftover: migrationsResult?.confirmPending ?? [],         // Notice for old and new generations running together

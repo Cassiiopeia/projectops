@@ -237,6 +237,11 @@ function printWorkflowNotices({ err, ctx, targetRoot, YELLOW, CYAN, NC }) {
     }
   }
 
+  if (ctx?.isHistoryUnavailable) {
+    err("");
+    err(`  ${YELLOW}⚠️  ${t("done.historyUnavailable")}${NC}`);
+  }
+
   // Workflows and scripts may now be of different versions: say whether every call still has its target
   const scriptCalls = ctx?.scriptCalls;
   if (scriptCalls) {

@@ -59,7 +59,8 @@ in the `skipped-conflict` event detail (`incoming`, `added`, `removed`) and in t
 
 **Edited scripts, wizards and config stay too.** `guardUserTemplates` covers `.github/scripts`, `util` and `config`: a file
 is ours when it equals what this run installs, its baseline hash, or any blob in the template's git history
-(`core/template-history.js`, which unshallows the clone only when a file differs; no history means edited). It must be created before
+(`core/template-history.js`, which unshallows the clone only when a file differs, with a 60 s limit and no password
+prompt; no history means edited, and the finish screen says the files were not checked). It must be created before
 `copyScripts`. The same history names the fixes a kept file goes without. `core/script-calls.js` then checks, by text only,
 that the installed workflows call scripts, commands, options and imports that exist (after install and in `doctor`).
 

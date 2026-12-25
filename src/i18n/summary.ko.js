@@ -5,6 +5,7 @@ export default {
   "done.keptTitle": "수정한 워크플로 {count}개는 덮어쓰지 않고 그대로 두었습니다",
   "done.keptDiff": "새 템플릿 기준 추가 {added}줄, 삭제 {removed}줄",
   "done.keptTemplatesTitle": "수정한 스크립트, 설정, 템플릿 파일 {count}개는 그대로 두었습니다. 새 버전은 .github/.projectops/incoming/ 에 있습니다",
+  "done.historyUnavailable": "템플릿 이력을 받지 못해 확인하지 못했고, 내용이 다른 파일은 모두 그대로 두었습니다. 네트워크가 될 때 업데이트를 다시 실행하면 됩니다",
   "done.missedSince": "내 사본에 없는 수정 (가장 가까운 배포 버전: {version}):",
   "done.missedSinceUnknown": "내 사본에 없는 수정:",
   "done.missedMore": "외 {n}건 (전체 목록은 실행 기록에 있습니다)",

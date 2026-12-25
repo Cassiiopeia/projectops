@@ -1,7 +1,7 @@
 // full mode orchestrator.
 // Copy order: version.yml → readme → workflows → (deploy block) → scripts → config →
 //            util (per type) → issue → discussion → coderabbit → gitignore → setup_guide → (save options)
-import { missedDetails } from "../core/template-history.js";
+import { missedDetails, isHistoryUnavailable } from "../core/template-history.js";
 import { reportScriptCalls } from "../core/script-calls.js";
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
@@ -127,5 +127,5 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
     hooks.trace?.event("verify", "required-key", name, { workflows: users });
   }
 
-  return { workflows: wfCounters, verification, keptTemplates, scriptCalls: reportScriptCalls(targetRoot, hooks.trace) };
+  return { workflows: wfCounters, verification, keptTemplates, scriptCalls: reportScriptCalls(targetRoot, hooks.trace), isHistoryUnavailable: isHistoryUnavailable(tempDir) };
 }

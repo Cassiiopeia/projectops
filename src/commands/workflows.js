@@ -1,7 +1,7 @@
 // workflows mode (installs workflows only).
 // Order: copy_workflows → update_version_yml_deploy (only if version.yml exists) → scripts → config → util (per type) → setup_guide.
 // (Does not generate version.yml — adds the deploy block only when a version.yml already exists.)
-import { missedDetails } from "../core/template-history.js";
+import { missedDetails, isHistoryUnavailable } from "../core/template-history.js";
 import { reportScriptCalls } from "../core/script-calls.js";
 import { join } from "node:path";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -68,7 +68,7 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
     hooks.trace?.event("verify", "required-key", name, { workflows: users });
   }
 
-  return { workflows: wf, verification, isBranchRecorded, keptTemplates, scriptCalls: reportScriptCalls(targetRoot, hooks.trace) };
+  return { workflows: wf, verification, isBranchRecorded, keptTemplates, scriptCalls: reportScriptCalls(targetRoot, hooks.trace), isHistoryUnavailable: isHistoryUnavailable(tempDir) };
 }
 
 /**
