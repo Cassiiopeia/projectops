@@ -23,6 +23,7 @@ import { layoutBranches, releaseLayoutLine, LAYOUT_A } from "../core/release-lay
 import { detectMigrations } from "../core/migrations/index.js";
 import { scanPlaceholderTriggers } from "../core/placeholder-triggers.js";
 import { t } from "../i18n/index.js";
+import { checkScriptCalls } from "../core/script-calls.js";
 
 // Kept as a function so it is evaluated at language switch time (withLang, etc.)
 const permPurpose = () => t("doctor.perm.purpose");
@@ -241,6 +242,20 @@ export function localChecks(cwd = ".") {
         ...w.values.map((p) => `    ${w.file}:${p.line}  ${p.key}: "${p.value}"`),
       ]),
       t("doctor.ph.fix"),
+    ] : null,
+  });
+
+  // Workflows calling a script, command or option the installed scripts do not have
+  const calls = checkScriptCalls(cwd);
+  add({
+    name: t("doctor.calls.name"), purpose: t("doctor.calls.purpose"),
+    status: calls.length ? "WARN" : "OK",
+    value: calls.length ? t("doctor.cases", { n: calls.length }) : t("doctor.none"),
+    detail: calls.length ? [
+      t("doctor.calls.l1"),
+      ...calls.slice(0, 8).map((call) => `  ${call.workflow}:${call.line}  ${t(`done.scriptCall.${call.kind}`, { script: call.script, detail: call.detail })}`),
+      ...(calls.length > 8 ? [t("doctor.unres.more", { n: calls.length - 8 })] : []),
+      t("doctor.calls.fix"),
     ] : null,
   });
 

@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T00:42:34Z",
-    "currentVersion": "4.201.13",
+    "lastUpdated": "2026-12-25T01:13:19Z",
+    "currentVersion": "4.202.0",
     "projectType": "basic",
-    "totalReleases": 616,
+    "totalReleases": 617,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.202.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2214,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * The deploy log and the installer summary say once when Play review holding is unanswered\n* **Bug fixes**\n  * Update keeps the scripts, wizards and config you edited, and lists the fixes each kept file misses\n  * Orchestra setup shows the model session limit and who holds the seats",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "The deploy log and the installer summary say once when Play review holding is unanswered"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Update keeps the scripts, wizards and config you edited, and lists the fixes each kept file misses",
+            "Orchestra setup shows the model session limit and who holds the seats"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.201.13",
       "project_type": "basic",

@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.201.13  
-**Last updated:** 2026-12-25T00:42:34Z  
+**Current version:** 4.202.0  
+**Last updated:** 2026-12-25T01:13:19Z  
+
+---
+
+## [4.202.0] - 2026-12-25
+
+**PR:** #2214  
+
+**New features**
+- The deploy log and the installer summary say once when Play review holding is unanswered
+
+**Bug fixes**
+- Update keeps the scripts, wizards and config you edited, and lists the fixes each kept file misses
+- Orchestra setup shows the model session limit and who holds the seats
 
 ---
 
