@@ -44,6 +44,9 @@ class ReleaseAssetLimitError(GitHubAPIError):
         self.tried_tags = tried_tags
 
 
+_MAX_NAME_ATTEMPTS = 20
+
+
 def is_asset_limit_error(error: GitHubAPIError) -> bool:
     """Whether it is the 1000-asset-per-release limit 422"""
     return error.status_code == 422 and any(marker in str(error) for marker in _ASSET_LIMIT_MARKERS)
@@ -106,7 +109,7 @@ def upload_evidence_image(
     ctype = mimetypes.guess_type(src.name)[0] or "application/octet-stream"
     name = client._asset_name(src.name, prefix)
 
-    used_tag, asset = _upload_with_rollover(owner, repo, pat, tag, name, data, ctype)
+    used_tag, asset, name = _upload_with_rollover(owner, repo, pat, tag, name, data, ctype)
     record_upload(data, f"{owner}/{repo}")
 
     url = asset["browser_download_url"]
@@ -125,15 +128,32 @@ def upload_evidence_image(
     }
 
 
-def _upload_with_rollover(owner, repo, pat, tag, name, data, ctype) -> tuple[str, dict]:
-    """Upload to the tag's release > on asset-limit 422, overflow to the next tag's release (create if missing) > (tag used, asset)"""
+def _upload_under_free_name(release, name, data, ctype, pat) -> tuple[dict, str]:
+    """Upload as name, or name-2, name-3 … while the release already holds it > (asset, name used)
+
+    Names collide when two files of one second share their ASCII part (every Korean-only name becomes "image").
+    """
+    stem, suffix = pathlib.PurePath(name).stem, pathlib.PurePath(name).suffix
+    candidate, number = name, 1
+    while True:
+        upload_url = release["upload_url"].split("{")[0] + f"?name={urllib.parse.quote(candidate)}"
+        try:
+            return client._upload_request(upload_url, data, ctype, pat), candidate
+        except GitHubAPIError as error:
+            if number >= _MAX_NAME_ATTEMPTS or error.status_code != 422 or "already_exists" not in str(error):
+                raise
+        number += 1
+        candidate = f"{stem}-{number}{suffix}"
+
+
+def _upload_with_rollover(owner, repo, pat, tag, name, data, ctype) -> tuple[str, dict, str]:
+    """Upload to the tag's release > on asset-limit 422, overflow to the next tag's release (create if missing) > (tag used, asset, name used)"""
     tried: list[str] = []
     for candidate in evidence_tag_candidates(tag):
         tried.append(candidate)
         release = client.ensure_evidence_release(owner, repo, pat, candidate)
-        upload_url = release["upload_url"].split("{")[0] + f"?name={urllib.parse.quote(name)}"
         try:
-            return candidate, client._upload_request(upload_url, data, ctype, pat)
+            return (candidate, *_upload_under_free_name(release, name, data, ctype, pat))
         except GitHubAPIError as error:
             if not is_asset_limit_error(error):
                 raise
