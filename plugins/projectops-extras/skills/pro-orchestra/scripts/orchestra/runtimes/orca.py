@@ -112,14 +112,17 @@ class OrcaRuntime:
         return None
 
     def model_name_for(self, model: str, settings: dict) -> str:
-        """The Orca model id runtimes.orca.models maps the name to; an unmapped full id (it has a version number) goes as it
-        is, an unmapped short name gives "" (the agent's own default): a free login (Antigravity) may offer no choice
+        """The Orca model id runtimes.orca.models maps the name to; an unmapped full id (it has a version number) or Claude
+        family name (the claude CLI takes it) goes as it is, any other short name gives "" (the agent's own default):
+        a free login (Antigravity) may offer no choice
         """
+        from ..assign import FAMILY_TIERS
+
         models = settings.get("models")
         mapped = models.get(model) if isinstance(models, dict) else None
         if isinstance(mapped, str) and mapped:
             return mapped
-        return model if VERSIONED_MODEL_PATTERN.search(model) else ""
+        return model if model in FAMILY_TIERS or VERSIONED_MODEL_PATTERN.search(model) else ""
 
     def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
                    brief_path: str = "", provider: str = "", effort: Optional[str] = None) -> dict:
