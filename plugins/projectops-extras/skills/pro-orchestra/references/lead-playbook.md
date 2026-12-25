@@ -49,6 +49,7 @@ hash of the downloaded file, the first error of the failed job) and record the c
 - state counted twice or given back twice · a wait counted as work time · a second send after a timeout
 - a flag that changes what a merge or push does · versions that go down · a queued run that builds newer code
 - "moved only": compare removed and added lines as two sets; what is left over is the real change
+  (`review-diff <PR> --move-only` lists it, with the risk classes and the missing lines)
 - screens: open the picture
 - money, deletion, accounts, sending, install: ask for a table of cases in the pull request first
 

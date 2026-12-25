@@ -75,6 +75,15 @@
     "closed": "{task_id}를 수락했습니다.",
     "closed_without_evidence": "{task_id}를 증거 기록 없이 수락했습니다."
   },
+  "review_diff": {
+    "files": "파일 {count}개: {counts}",
+    "tests": "바뀐 테스트 파일: {count}",
+    "move": "옮기고 남은 줄: 삭제 {removed}, 추가 {added}, 주석 {comments}줄은 생략",
+    "code_consult_present": "code-consult 기록: 있음",
+    "code_consult_missing": "code-consult 기록: 없음",
+    "evidence": "본문의 증거: {kinds}",
+    "evidence_missing": "본문의 증거: 없음"
+  },
   "dispatch": {
     "started": "작업 {task_id} ({kind}): {profile}에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
     "started_on_lead_account": "작업 {task_id} ({kind}): 리드 계정에서 {model}로 {runtime} 작업자를 시작합니다. 지시서: {brief_path}.",
@@ -229,6 +238,10 @@
     "next_many_tasks": "작업자 {agent_id}의 작업이 여러 개입니다: {task_ids}. 하나를 지정하세요.",
     "next_design_waiting": "작업 {task_id}는 설계에 대한 답을 기다립니다.",
     "next_needs_task_fields": "종류와 범위를 가져올 끝낸 작업이 없습니다.",
+    "review_git_failed": "git이 변경을 읽지 못했습니다: {reason}",
+    "review_pull_unread": "PR {number}를 읽지 못했습니다: {reason}",
+    "review_bad_reference": "{reference}는 PR도 git 범위도 아닙니다.",
+    "review_other_repo": "이 폴더는 {repo}의 체크아웃이 아닙니다. --repo를 주세요.",
     "child_already_registered": "{agent_id}는 이미 {parent} 아래에 등록되어 있습니다.",
     "parent_cycle": "{agent_id}를 {parent} 아래에 둘 수 없습니다. 자기 자신의 조상이 됩니다.",
     "bad_kind": "알 수 없는 종류 '{kind}'입니다. 종류: {kinds}.",
