@@ -28,8 +28,11 @@ interstitial screens, profiles) apply; this file only adds the order and the pro
 | 9. Record | `web profile mark --kind login --name <provider> --note "<account hint>"` | Next time step 1 finds it and no sign-in is needed |
 | 10. Learn | `learn --area web --key <provider>.signin --how "<one line>"` | Only a method that is new, never values |
 
-The flow is the same with `web login` (`--user-selector` · `--password-selector` · `--submit-selector` · `--until-url`) when the form is on the top page.
-`web login` has no `--frame`; for iframe forms use the steps above.
+The flow is the same with `web login` (`--user-selector` · `--password-selector` · `--submit-selector` · `--until-url`).
+For a form in an iframe, write the selectors as `'iframe >> #id'` (`web login` has no `--frame`).
+When the password field is not shown yet, `web login` presses the button and waits up to 15 seconds for it; a field that is
+hidden (also `aria-hidden`) is never typed into. When it does not come, the code says what the screen holds:
+`login_code_requested`, `login_error_shown` or `password_field_not_shown`.
 
 ## Ego Lite engine
 
