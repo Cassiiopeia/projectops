@@ -59,7 +59,7 @@ LOCK_REFUSED_EXIT = 3
 
 def emit(payload: dict, is_brief: bool = False) -> int:
     """Print the JSON answer. Exit 0 for ok and not ok alike: the verdict is in `ok`, so no harness drops stdout
-    Except `lock take` / `lock wait`: exit 3 when not granted, so `lock take x && build` never builds without the lock
+    Except `lock take` / `lock wait` / `machine seat take`: exit 3 when not granted, so `lock take x && build` never builds without it
     `lock run`: the command's exit status (3: not granted); the JSON goes to stderr, stdout stays the command's
     """
     payload.setdefault("ok", True)
@@ -399,6 +399,8 @@ def main(argv: list) -> int:
         argv, run_command = argv[:separator], argv[separator + 1:]
     argv, _output_fields = split_output_options(argv)
     _lock_command = argv[1] if argv[:2] in (["lock", "take"], ["lock", "wait"], ["lock", "run"]) else None
+    if argv[:3] == ["machine", "seat", "take"]:
+        _lock_command = "take"
     _use_utf8_output()
     try:
         args = build_parser().parse_args(argv)
