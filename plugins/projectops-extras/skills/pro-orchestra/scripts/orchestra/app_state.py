@@ -71,12 +71,15 @@ def reset_waiting_ids(run: Path) -> set:
 
 
 def closed_owners(run: Path) -> list:
-    """(task, agent id) of held tasks whose worker session is closed and resumable; the tasks stay with their workers (not those waiting for a limit reset)"""
+    """(task, agent id) of held tasks whose worker session is closed and resumable; the tasks stay with their workers
+    (not those waiting for a limit reset, a lock or a wait job of their own)
+    """
     held = [task for task in ledger.list_tasks(run)
             if task["status"] in statuses.ACTIVE_STATUSES and task.get("agent_id") and not task.get("machine")]
     closed = closed_ids(run, {task["agent_id"] for task in held}) - reset_waiting_ids(run)
     return [(task, task["agent_id"]) for task in held
-            if task["agent_id"] in closed and not stops.is_stopped(run, task["id"], task["agent_id"])]
+            if task["agent_id"] in closed and not stops.is_stopped(run, task["id"], task["agent_id"])
+            and not waiting_for(run, task["agent_id"])]
 
 
 def closed_words(owners: list) -> str:
