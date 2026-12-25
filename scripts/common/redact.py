@@ -35,12 +35,26 @@ PAGE_TEXT_REPLY_RE = re.compile(r'"action"\s*:\s*"text"')
 PAGE_TEXT_VALUE_RE = re.compile(r'("text"\s*:\s*")(?!<redacted)(?:\\.|[^"\\])+')
 
 
-def _home_forms() -> list[tuple[str, str]]:
-    """Two forms of home path > ~ (/Users/<name>, -Users-<name> inside transcript folder names)"""
-    home = str(Path.home()).rstrip("/")
-    if not home or home == "/":
+def _home_patterns() -> list[tuple[re.Pattern, str]]:
+    """Spellings of the home path > ~ (/Users/<name>, -Users-<name> inside transcript folder names)"""
+    home = str(Path.home()).rstrip("/\\")
+    if not home:
         return []
-    return [(home, "~"), ("-" + home.strip("/").replace("/", "-"), "-~")]
+    drive_path = re.match(r"([A-Za-z]):[\\/]+(.+)", home)
+    if not drive_path:
+        folder = "-" + home.strip("/").replace("/", "-")
+        return [(re.compile(re.escape(home)), "~"), (re.compile(re.escape(folder)), "-~")]
+    # Windows writes one folder many ways: either slash, doubled in JSON, /c/ and /mnt/c/, any letter case, the 8.3 name
+    letter, rest = drive_path.groups()
+    names = re.split(r"[\\/]+", rest)
+    parts = [re.escape(name) for name in names]
+    short_name = re.sub(r"[ .]", "", names[-1])[:6]
+    parts[-1] = rf"(?:{parts[-1]}|{re.escape(short_name)}~\d)"
+    separator = r"(?:\\+|/)"
+    root = rf"(?:(?<![A-Za-z]){letter}:|/(?:mnt/|cygdrive/)?{letter})"
+    path = re.compile(root + separator + separator.join(parts) + r"(?![\w-])", re.IGNORECASE)
+    folder = re.compile(re.escape(re.sub(r"[^A-Za-z0-9]", "-", home)) + r"(?![A-Za-z0-9])", re.IGNORECASE)
+    return [(path, "~"), (folder, "~")]
 
 
 def redact_text(text: str) -> tuple[str, dict[str, int]]:
@@ -65,9 +79,6 @@ def redact_text(text: str) -> tuple[str, dict[str, int]]:
     apply("query", URL_QUERY_RE, lambda m: m.group(1) + m.group(2)[0] + MASK.format(kind="query"))
     if PAGE_TEXT_REPLY_RE.search(text):
         apply("page-text", PAGE_TEXT_VALUE_RE, lambda m: m.group(1) + MASK.format(kind="page-text"))
-    for original, replacement in _home_forms():
-        hits = text.count(original)
-        if hits:
-            text = text.replace(original, replacement)
-            counts["home-path"] = counts.get("home-path", 0) + hits
+    for pattern, replacement in _home_patterns():
+        apply("home-path", pattern, replacement)
     return text, counts
