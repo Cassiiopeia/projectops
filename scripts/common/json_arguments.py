@@ -8,8 +8,10 @@ through scripts/sync_extras.py. Edit this original only.
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
+import stat
 import sys
 from dataclasses import dataclass
 
@@ -23,6 +25,18 @@ FIELD_OPTION = "--field"
 FIELDS_OPTION = "--fields"
 
 
+def _is_reader_gone(error: OSError, stream) -> bool:
+    """A closed pipe: BrokenPipeError, on Windows EINVAL. EINVAL of anything that is not a pipe (bad handle) stays an error"""
+    if isinstance(error, BrokenPipeError):
+        return True
+    if os.name != "nt" or error.errno != errno.EINVAL:
+        return False
+    try:
+        return stat.S_ISFIFO(os.fstat(stream.fileno()).st_mode)
+    except (OSError, ValueError):
+        return False
+
+
 def write_line(text: str, stream=None) -> None:
     """One answer line (stdout unless given). A reader that exited first (head, a script that never reads) is not an error:
     later output and the exit flush go to devnull, so no traceback follows"""
@@ -30,7 +44,9 @@ def write_line(text: str, stream=None) -> None:
     try:
         stream.write(text + "\n")
         stream.flush()
-    except BrokenPipeError:
+    except OSError as error:
+        if not _is_reader_gone(error, stream):
+            raise
         os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
 
 
