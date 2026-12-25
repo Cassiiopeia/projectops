@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.208.9  
-**Last updated:** 2026-12-25T12:56:54Z  
+**Current version:** 4.208.10  
+**Last updated:** 2026-12-25T13:05:52Z  
+
+---
+
+## [4.208.10] - 2026-12-25
+
+**PR:** #2348  
+
+**Bug fixes**
+- A workflows-only install now records the installed version, so changes already listed are not listed again. A later full install still lists the changes outside workflows.
 
 ---
 

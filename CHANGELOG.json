@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T12:56:54Z",
-    "currentVersion": "4.208.9",
+    "lastUpdated": "2026-12-25T13:05:52Z",
+    "currentVersion": "4.208.10",
     "projectType": "basic",
-    "totalReleases": 640,
+    "totalReleases": 641,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.208.10",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2348,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A workflows-only install now records the installed version, so changes already listed are not listed again. A later full install still lists the changes outside workflows.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A workflows-only install now records the installed version, so changes already listed are not listed again. A later full install still lists the changes outside workflows."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.208.9",
       "project_type": "basic",
