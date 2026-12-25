@@ -1,7 +1,18 @@
 # Changelog
 
-**Current version:** 4.208.4  
-**Last updated:** 2026-12-25T07:41:10Z  
+**Current version:** 4.208.5  
+**Last updated:** 2026-12-25T08:13:53Z  
+
+---
+
+## [4.208.5] - 2026-12-25
+
+**PR:** #2328  
+
+**Bug fixes**
+- The Nexus publish workflow posts its CI failure comment again.
+- Shipped workflows pass branch names, user names and build log text to scripts through environment variables.
+- The extras plugin carries the current code-consult record helper.
 
 ---
 

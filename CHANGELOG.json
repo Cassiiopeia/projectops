@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T07:41:10Z",
-    "currentVersion": "4.208.4",
+    "lastUpdated": "2026-12-25T08:13:53Z",
+    "currentVersion": "4.208.5",
     "projectType": "basic",
-    "totalReleases": 635,
+    "totalReleases": 636,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.208.5",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2328,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * The Nexus publish workflow posts its CI failure comment again.\n  * Shipped workflows pass branch names, user names and build log text to scripts through environment variables.\n  * The extras plugin carries the current code-consult record helper.\n* **Recommended**: update the template in your repository to get the workflow fixes.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "The Nexus publish workflow posts its CI failure comment again.",
+            "Shipped workflows pass branch names, user names and build log text to scripts through environment variables.",
+            "The extras plugin carries the current code-consult record helper."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.208.4",
       "project_type": "basic",
