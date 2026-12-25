@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from orchestra import (agent_ids, notes, package, app_state, standstill, time_breakdown, statuses, assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, model_seats, run_lookup, session_model,  # noqa: E402
-                       init_commands, lead_state, ledger_commands, next_commands, review_commands, machine_commands, message_commands, metrics_commands, project,
+                       init_commands, lead_state, ledger_commands, next_commands, review_commands, review_diff_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands, wait_commands, watch_commands, watcher, anomalies, find_commands, restore_commands, capability_check,
                        lock_commands, stop_commands)
@@ -373,6 +373,7 @@ def build_parser() -> argparse.ArgumentParser:
     wait_commands.register(commands_parser, common)
     watch_commands.register(commands_parser, common)
     find_commands.register(commands_parser, common)
+    review_diff_commands.register(commands_parser, common)
     restore_commands.register(commands_parser, common)
     lock_commands.register(commands_parser, common)
     stop_commands.register(commands_parser, common)

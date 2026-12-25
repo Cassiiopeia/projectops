@@ -32,6 +32,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Start several workers: one call each; refused and never-claimed tasks are listed | `dispatch t1 t2 t3` (`status` also names tasks dispatched 5 min ago that nobody claimed) |
 | Give a task to an existing session (claimed for it; make the returned send call) | `dispatch tN --session <agent id>` |
 | Accept a worker's current task and give it the next order; returns the one send call (the same command again gives it again). Left without `--seen`, the task is accepted and marked without evidence; send work back with `return`, not this | `next <task or agent> --verdict F --order F [--seen "one line"] [--kind K] [--scope P ...]` |
+| What a change touches, before you read it: files by risk class, tests touched, lines a move does not explain, a missing `code-consult` or evidence line. Facts only | `review-diff <PR number \| URL \| base..head> [--move-only] [--repo DIR]` |
 | Worker takes a task | `claim tN --role ROLE --agent-id A --session S [--runtime R] [--profile P] [--model M]` |
 | Renew a lease | `heartbeat tN --agent-id A` |
 | Hand in a result | `report tN --agent-id A --summary-file F [--path P ...]` |

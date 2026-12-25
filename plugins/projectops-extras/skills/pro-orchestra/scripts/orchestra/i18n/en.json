@@ -74,6 +74,15 @@
     "closed": "{task_id} is accepted.",
     "closed_without_evidence": "{task_id} is accepted without recorded evidence."
   },
+  "review_diff": {
+    "files": "{count} file(s): {counts}",
+    "tests": "test files touched: {count}",
+    "move": "left over after the move: {removed} removed, {added} added, {comments} comment line(s) not shown",
+    "code_consult_present": "code-consult line: present",
+    "code_consult_missing": "code-consult line: missing",
+    "evidence": "evidence in the text: {kinds}",
+    "evidence_missing": "evidence in the text: none"
+  },
   "dispatch": {
     "started": "Task {task_id} ({kind}): start a {runtime} worker on {profile} with {model}; its brief is in {brief_path}.",
     "started_on_lead_account": "Task {task_id} ({kind}): start a {runtime} worker with {model} on the lead's account; its brief is in {brief_path}.",
@@ -228,6 +237,10 @@
     "next_many_tasks": "Worker {agent_id} has several tasks: {task_ids}. Name one of them.",
     "next_design_waiting": "Task {task_id} waits for your word on its design.",
     "next_needs_task_fields": "There is no closed task to take the kind and scope from.",
+    "review_git_failed": "git could not read the change: {reason}",
+    "review_pull_unread": "Pull request {number} could not be read: {reason}",
+    "review_bad_reference": "{reference} is neither a pull request nor a git range.",
+    "review_other_repo": "This folder is not a checkout of {repo}: pass --repo.",
     "child_already_registered": "{agent_id} is already registered under {parent}.",
     "parent_cycle": "{agent_id} cannot go under {parent}: it would be its own ancestor.",
     "bad_kind": "Unknown kind '{kind}'. Kinds: {kinds}.",
