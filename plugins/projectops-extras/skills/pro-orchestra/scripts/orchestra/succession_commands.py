@@ -20,6 +20,8 @@ from .text_input import add_text_source, text_or_file
 USER_ROLE_NAME = "user"
 KIND_HANDOFF = messages.KIND_HANDOFF
 RESUME_COMMAND_TEXT = "orchestra_cli.py lead resume"
+# Said with every answer that pauses dispatch: a lead that does not hand over must know how to lift it
+KEEP_LEADING_TEXT = f"to keep leading here instead, {RESUME_COMMAND_TEXT} ends the dispatch pause"
 
 
 # lead check
@@ -134,18 +136,18 @@ def _successor_agent_name(check: succession.Check, pick_answers: dict) -> Option
 
 def _next_step(check: succession.Check, agent_name: Optional[str]) -> Optional[str]:
     if check.action == succession.ACTION_SUCCESSOR_STARTED:
-        return "start no other session and no new worker; stop working as lead once the successor runs lead take"
+        return f"start no other session and no new worker; stop working as lead once the successor runs lead take; {KEEP_LEADING_TEXT}"
     if check.action == succession.ACTION_CONTINUE:
         return "run lead check again at the next lead step"
     if check.action == succession.ACTION_SAVE_AND_WAIT:
         return ("follow message: start no new worker, let workers reach a checkpoint, run wait_command, then run lead check again "
-                f"({RESUME_COMMAND_TEXT} ends the pause if usage-guard keeps failing)")
+                f"({KEEP_LEADING_TEXT})")
     if check.action == succession.ACTION_MANUAL_HANDOFF:
         return ("open a new session on the successor's profile yourself and give it message; the run waits for its lead take "
-                "(new dispatch stays paused until then)")
+                f"(new dispatch stays paused until then; {KEEP_LEADING_TEXT})")
     place = f"the {check.runtime} agent {agent_name}" if agent_name else f"profile {check.successor or 'of this lead'} ({check.runtime})"
     return (f"start a new session on {place} with message as its first prompt, then stop working as lead; "
-            "new dispatch stays paused until its lead take runs")
+            f"new dispatch stays paused until its lead take runs; {KEEP_LEADING_TEXT}")
 
 
 # lead take
