@@ -320,8 +320,15 @@ def refusal_answer(context: RunContext, refusal: Refusal) -> dict:
               "task_id": refusal.details.get("task_id")}
     answer.update({"details": refusal.details,
                    "summary": context.texts.text(f"refusal.{refusal.code}", **text_params(refusal.details)),
-                   "next": REFUSAL_NEXT_STEPS.get(refusal.code)})
+                   "next": _next_step_of(refusal)})
     return answer
+
+
+def _next_step_of(refusal: Refusal) -> Optional[str]:
+    """The next step, with the lock name the refusal carries in place of <name>"""
+    step = REFUSAL_NEXT_STEPS.get(refusal.code)
+    name = refusal.details.get("name")
+    return step.replace("<name>", str(name)) if step and name else step
 
 
 def text_params(values: dict) -> dict:

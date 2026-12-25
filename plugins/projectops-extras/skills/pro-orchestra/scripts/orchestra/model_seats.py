@@ -128,6 +128,13 @@ def rows(effective) -> list:
             for seat in seats_configured(effective)]
 
 
+def lines(texts, seat_rows: list) -> list:
+    """One summary line per capped model (status and setup word it alike)"""
+    return [texts.text("status.model_seats", alias=row["alias"], name=row["name"], count=len(row["holders"]),
+                       total=row[TOTAL_KEY] or "-", per_lead=row[PER_LEAD_KEY] or "-",
+                       holders=", ".join(row["holders"]) or "-") for row in seat_rows]
+
+
 def _holder_text(record: dict) -> str:
     run = record.get("run_name") or record["run_id"]
     return f"{run} {record.get('task_id') or '-'} ({record['agent_id']})"
