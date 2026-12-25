@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.209.0  
-**Last updated:** 2026-12-25T13:25:09Z  
+**Current version:** 4.209.1  
+**Last updated:** 2026-12-25T13:49:29Z  
+
+---
+
+## [4.209.1] - 2026-12-25
+
+**PR:** #2360  
+
+**Bug fixes**
+- On Windows, masking now covers the user name in every spelling of the home path.
+- On Windows, an AI tool that does not answer is no longer left running after the installer.
+- A version-only run no longer hides workflow changes from a later workflows or full run.
+- Browser find and inspect list elements that cannot be pressed last and mark them hidden.
 
 ---
 
