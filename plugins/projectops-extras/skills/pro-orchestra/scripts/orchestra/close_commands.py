@@ -8,7 +8,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Union
 
-from . import run_lookup, ledger, metrics, metrics_tables, roster, seat, store
+from .brief import one_line
+from . import run_lookup, ledger, metrics, metrics_tables, notes, roster, seat, store
 from .leases import now_text
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
@@ -64,6 +65,10 @@ def _close_under_ledger_lock(run: Path, tasks: list, is_forced: bool) -> Union[_
     open_tasks = [task for task in tasks if task["status"] in ledger.HELD_STATUSES]
     if open_tasks and not is_forced:
         return Refusal("open_tasks", {"run_id": run.name, "task_ids": [task["id"] for task in open_tasks]})
+    requests = notes.open_requests(run)
+    if requests and not is_forced:
+        listed = "; ".join(f"{note['id']} {one_line(note.get('text'), notes.REQUEST_LINE_MAX_CHARACTERS)}" for note in requests)
+        return Refusal("open_requests", {"run_id": run.name, "requests": listed})
     run_file = run / store.RUN_FILE_NAME
     with store.locked(run_file):
         run_meta = store.read_json(run_file, {})
@@ -95,6 +100,10 @@ def _closed_answer(context: RunContext, closing: _Closing, is_current_cleared: b
     if figures["lead_transcript_problem"]:
         warnings.append(texts.text("metrics.transcript_unreadable", transcript_path=figures["lead_transcript"],
                                    problem=figures["lead_transcript_problem"]))
+    open_requests = notes.open_requests(context.run)
+    if open_requests:
+        warnings.append(texts.text("close.open_requests", count=len(open_requests),
+                                   note_ids=", ".join(note["id"] for note in open_requests)))
     worktrees = _finished_task_worktrees(context.run, closing.tasks)
     answer = {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
               "closed_at": closing.closed_at, "is_already_closed": closing.is_already_closed,
@@ -128,6 +137,6 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     close = commands_parser.add_parser("close", parents=[common, run_option_parser()],
                                        help="end the run: closed_at, current pointer cleared, figures, next steps")
     close.add_argument("--force", dest="is_forced", action="store_true",
-                       help="close although tasks are still claimed or running (they stay as they are)")
+                       help="close although tasks are still claimed or running or user requests are open")
     close.add_argument("--transcript", help="the lead's transcript for the figures (default: the one recorded for the lead)")
     close.set_defaults(handler=cmd_close, lead_only=seat.always)

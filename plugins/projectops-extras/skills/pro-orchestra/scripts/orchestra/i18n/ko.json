@@ -11,6 +11,7 @@
     "no_style_rules": "아직 일하는 방식 규칙이 없습니다: orchestra_cli.py style add --text \"<영어 규칙>\" --text-user \"<하신 말>\" 로 추가하면 모든 작업 지시서에 들어갑니다."
   },
   "status": {
+    "user_requests": "끝나지 않은 사용자 요청: {count}건 (완료 {done}건). 오래된 순:",
     "model_seats": "모델 자리 {alias} ({name}): {count}개 사용 중, 컴퓨터 상한 {total}, 리드별 {per_lead}; {holders}",
     "model_mismatch": "{task_id}: {assigned} 로 배정했지만 {running} 로 돌고 있습니다.",
     "watchers": "감시기: 컴퓨터 {computer}, run {run}",
@@ -97,6 +98,7 @@
     "none_all": "아직 결정이 없습니다."
   },
   "succession": {
+    "note_done": "메모 {note_id} 를 완료로 표시했습니다.",
     "unreachable_workers": "작업 {tasks} 은(는) 이전 lead 세션 안의 워커(Agent tool)라 연락할 수 없습니다. 그 세션이 끝난 뒤 다시 배정하세요",
     "no_hook_seen": "이 Codex 세션에서 플러그인 훅이 보이지 않았습니다. /hooks 에서 projectops-extras 훅을 신뢰하세요. 안 하면 이전 lead 차단과 하위 세션 기록이 동작하지 않습니다",
     "noted": "메모 {note_id}를 남겼습니다({kind}).",
@@ -164,6 +166,8 @@
     "flow_step": "{task} {step}: {minutes}분, 도는 동안 리드 턴: {lead_turns}"
   },
   "refusal": {
+    "open_requests": "실행 {run_id}에 끝나지 않은 사용자 요청이 있습니다: {requests}. 각각 lead note done 으로 표시하거나 close --force 하세요.",
+    "unknown_note": "열려 있는 메모 {note_id} 가 없습니다.",
     "account_not_allowed": "{account} 계정은 이 run에서 쓸 수 없습니다(허용: {accounts}).",
     "accounts_exhausted": "이 run에서 허용한 계정({accounts}) 중 지금 일을 받을 수 있는 것이 없습니다.",
     "account_unknown_on_machine": "이 run은 {accounts} 로 제한되어 있습니다. {machine} 은 목록에 없고 그 컴퓨터의 계정은 여기서 확인할 수 없습니다.",
@@ -328,6 +332,7 @@
     "bad_unlimited_profiles": "unlimited_profiles 설정을 쓸 수 없습니다: {problems}."
   },
   "close": {
+    "open_requests": "끝나지 않은 사용자 요청 {count}건을 남기고 닫았습니다: {note_ids}.",
     "closed": "실행 {run_id}를 {closed_at}에 닫았습니다.",
     "forced": "열린 작업 {count}건을 그대로 둔 채 닫았습니다: {task_ids}.",
     "unverified": "보고만 되고 검증되지 않은 작업 {count}건: {task_ids}.",

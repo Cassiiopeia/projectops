@@ -7,7 +7,7 @@ import argparse
 import os
 from typing import Optional
 
-from . import standstill, accounts, caller_identity, early_handover, hook_marks, inbox, journal, lead_state, ledger, messages, notes, pace_forecast, package, presence, rearm, roster, runtimes, seat, start_records, stop_passes, successor_claim, succession, succession_policy, usage, watcher
+from . import standstill, accounts, caller_identity, early_handover, hook_marks, inbox, issue_proof, journal, lead_state, ledger, messages, notes, pace_forecast, package, presence, rearm, roster, runtimes, seat, start_records, stop_passes, successor_claim, succession, succession_policy, usage, watcher
 from .caller_identity import agent_id_env_text, session_id_env_text
 from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
@@ -262,11 +262,36 @@ def cmd_lead_note(args) -> dict:
         text = text_or_file(args.text, args.text_file)
         if isinstance(text, Refusal):
             return refusal_answer(context, text)
-        note_id = notes.add(context.run, args.kind, text)
+        links = _note_links(context, args)
+        if isinstance(links, Refusal):
+            return refusal_answer(context, links)
+        note_id = notes.add(context.run, args.kind, text or "", *links)
         if isinstance(note_id, Refusal):
             return refusal_answer(context, note_id)
         return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
                 "note_id": note_id, "summary": context.texts.text("succession.noted", note_id=note_id, kind=args.kind)}
+
+    return in_run(args, execute)
+
+
+def _note_links(context: RunContext, args):
+    """(task id, issue reference) of --task and --issue, or the refusal of one of them"""
+    if args.task_id:
+        task = ledger.get_task(context.run, args.task_id)
+        if isinstance(task, Refusal):
+            return task
+    issue = issue_proof.reference_of(args.issue, context.project_info.root) if args.issue else None
+    return issue if isinstance(issue, Refusal) else (args.task_id, issue)
+
+
+def cmd_lead_note_done(args) -> dict:
+    """Close a note; the entry itself stays"""
+    def execute(context: RunContext) -> dict:
+        refusal = notes.mark_done(context.run, args.note_id, args.proof)
+        if refusal:
+            return refusal_answer(context, refusal)
+        return {"ok": True, "code": "ok", "project": context.project_info.key, "run_id": context.run_id,
+                "note_id": args.note_id, "summary": context.texts.text("succession.note_done", note_id=args.note_id)}
 
     return in_run(args, execute)
 
@@ -355,9 +380,16 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
 
     note = lead_commands.add_parser("note", parents=[common, run_option],
                                     help="keep what only the lead knows for the next lead")
-    note.add_argument("--kind", required=True, help=f"one of {', '.join(notes.NOTE_KINDS)}")
-    add_text_source(note, "text", "the note, one or two sentences", is_required=True)
+    note.add_argument("--kind", help=f"one of {', '.join(notes.NOTE_KINDS)}")
+    add_text_source(note, "text", "the note, one or two sentences (waiting: the user's own words)", is_required=False)
+    note.add_argument("--task", dest="task_id", help="task that answers it")
+    note.add_argument("--issue", help="issue that tracks it (URL, owner/repo#n or a number)")
     note.set_defaults(handler=cmd_lead_note, lead_only=seat.always)
+    note_commands = note.add_subparsers(dest="note_command", parser_class=type(lead))
+    done = note_commands.add_parser("done", parents=[common, run_option], help="mark a note as done")
+    done.add_argument("note_id", help="id from lead note, e.g. n1")
+    done.add_argument("--proof", help="what shows it is done (link or output, one sentence)")
+    done.set_defaults(handler=cmd_lead_note_done, lead_only=seat.always)
 
     inbox_parser = lead_commands.add_parser("inbox", parents=[common, run_option],
                                             help="messages to the lead that are not handled yet")

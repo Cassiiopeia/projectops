@@ -58,6 +58,7 @@ The table lists the main commands and flags; run `<command> --help` for all flag
 | Keep a run for good | `keep <run> [--remove]` |
 | The usage-limit watcher of the run | `watch` / `watch --off` / `watch --on` / `watch --once` |
 | Keep what only the lead knows | `lead note --kind decided\|promised\|watch\|waiting --text-file F` |
+| Keep what the user asked for, then close it | `lead note --kind waiting --text '<their words>' [--task tN] [--issue URL]` · `lead note done <id> --proof <text>`; open ones show in `status`, and `close` lists them |
 | Messages to the lead not handled yet | `lead inbox`, then `lead inbox ack <id>...` |
 | Write `handoff.md` for a successor now | `handoff` |
 | Pass the lead to another account in one step (lead only) | `handover --dry-run` first, then `handover [--to ALIAS] [--wait-min 5]`: starts the successor with your model and returns once it holds the seat on that account, else you stay lead |

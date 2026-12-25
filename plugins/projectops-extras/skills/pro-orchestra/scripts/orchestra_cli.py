@@ -11,11 +11,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (agent_ids, app_state, standstill, time_breakdown, statuses, assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, model_seats, run_lookup, session_model,  # noqa: E402
+from orchestra import (agent_ids, notes, package, app_state, standstill, time_breakdown, statuses, assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, model_seats, run_lookup, session_model,  # noqa: E402
                        init_commands, lead_state, ledger_commands, review_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands, wait_commands, watch_commands, watcher, anomalies, find_commands, restore_commands, capability_check,
                        lock_commands, stop_commands)
+from orchestra.brief import one_line  # noqa: E402
 from orchestra.defaults import LEAD_ROLE_NAME  # noqa: E402
 from orchestra.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, write_line, render_fields,  # noqa: E402
                                       split_output_options)
@@ -44,6 +45,8 @@ STATUS_DISPLAY_ORDER = ("todo", "claimed", "running", "reported", "verified", "f
 TABLE_CELL_MAX_CHARACTERS = 60
 # Tasks in these statuses are closed: status lists them only with --all, task_counts still counts them
 CLOSED_TASK_STATUSES = ("verified", "cancelled")
+# Open user requests status lists, oldest first; the rest are only counted
+STATUS_REQUEST_LIMIT = 5
 
 
 # --field / --fields of this run (set by main, read by emit)
@@ -146,13 +149,16 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
     watcher_line = texts.text("status.watchers", computer=watchers["computer"] or "-", run=", ".join(watchers["run"]) or "-")
     spent = time_breakdown.per_task(run, [task for task in saved_tasks if isinstance(task, dict)])
     time_lines = time_breakdown.lines(spent)
-    summary_lines = [*stopped, *wrong_model_lines, *summary_lines, *seat_lines, *time_lines, watcher_line]
+    requests = notes.open_requests(run)
+    request_lines = _request_lines(texts, requests, notes.done_count(run)) if requests else []
+    request_field = {"open_user_requests": len(requests)} if requests else {}
+    summary_lines = [*stopped, *wrong_model_lines, *summary_lines, *request_lines, *seat_lines, *time_lines, watcher_line]
     project_field = {"projects": project_rows} if project_rows else {}
     other_run = context.other_run.label if context.other_run else None
     if not is_all:
         # What the next step needs: each open task's id, status, holder and last sign of life
         return {"ok": True, "code": "ok", **stopped_field, **seat_field, "project": project_info.key, "run_id": run_id, "lead": lead_row,
-                **({"succession": handover} if handover else {}), "task_counts": task_counts, "watchers": watchers, **project_field,
+                **request_field, **({"succession": handover} if handover else {}), "task_counts": task_counts, "watchers": watchers, **project_field,
                 "tasks": [{**_open_task_row(run, task), **({"time_min": spent[task["id"]][0]} if task.get("id") in spent else {})}
                           for task in saved_tasks
                           if isinstance(task, dict) and task.get("status") not in CLOSED_TASK_STATUSES],
@@ -160,15 +166,22 @@ def _status_of_run(context: run_context.RunContext, is_all: bool = False) -> dic
                 "unhandled_messages": len(inbox.unhandled(run)),
                 "summary": "\n".join([*stopped, *wrong_model_lines, _lead_line(texts, lead_row), *_handover_lines(texts, handover),
                                       _task_counts_line(texts, task_counts),
-                                      *([batch_dispatch.unstarted_line(unstarted)] if unstarted else []), *project_lines, *seat_lines, *time_lines, watcher_line]),
+                                      *([batch_dispatch.unstarted_line(unstarted)] if unstarted else []), *request_lines, *project_lines, *seat_lines, *time_lines, watcher_line]),
                 "next": "status --all adds closed tasks, titles, roles and a table"}
 
-    return {"ok": True, "code": "ok", **stopped_field, **seat_field, "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
+    return {"ok": True, "code": "ok", **stopped_field, **seat_field, **request_field, "project": project_info.key, "run_id": run_id, "goal": run_meta.get("goal"),
             "lead": lead_row, "succession": handover, "task_counts": task_counts, "roles": role_rows, "tasks": task_rows, **project_field,
             "unstarted": unstarted, "watchers": watchers,
             "table_markdown": _table_markdown(role_rows, task_rows),
             "name": run_meta.get("name"), "other_run": other_run, "unhandled_messages": len(inbox.unhandled(run)),
             "summary": "\n".join(summary_lines), "next": None}
+
+
+def _request_lines(texts, requests: list, done: int) -> list:
+    """The count, then the oldest open user requests with their age"""
+    rows = [f"- {note['id']} [{note.get('kind')}] {one_line(note.get('text'), notes.REQUEST_LINE_MAX_CHARACTERS)}{notes.link_text(note)} "
+            f"({package.age_of(note.get('time'))})" for note in requests[:STATUS_REQUEST_LIMIT]]
+    return [texts.text("status.user_requests", count=len(requests), done=done), *rows]
 
 
 def _open_task_row(run, task: dict) -> dict:
