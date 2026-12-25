@@ -27,15 +27,18 @@ export async function loadBreakingJson(tempDir) {
 // opts:
 //   cwd             - integration target root (reads the current template version from the existing version.yml)
 //   tempDir         - cloned template (for the bundled fallback)
+//   mode            - install mode: full and version list from the last version that covered the whole repo
 //   templateVersion - template version being installed (not the fixed DEFAULT_VERSION — design D2)
 //   askYesNo        - async(message, defaultYes)→bool. null means non-interactive: print a warning and proceed
 //   loader          - test injection (default loadBreakingJson)
 //   onItems         - callback with the entries in range ({current, target, critical, warnings}) —
 //                     the migration guide embeds the full action steps from it (called whether or not shown)
-export async function runBreakingCheck({ cwd, tempDir, templateVersion, askYesNo = null, loader = loadBreakingJson, onItems = null }) {
+export async function runBreakingCheck({ cwd, tempDir, templateVersion, mode = "", askYesNo = null, loader = loadBreakingJson, onItems = null }) {
   const vy = join(cwd, "version.yml");
   if (!existsSync(vy)) return true; // New integration — nothing to compare with
-  const { templateVersion: current } = parseExisting(readEditedText(vy));
+  const { templateVersion: installed, fullVersion } = parseExisting(readEditedText(vy));
+  // A workflows-only run raised the version without covering the rest (full_version)
+  const current = (mode === "full" || mode === "version") && fullVersion ? fullVersion : installed;
   if (!current) return true; // No template metadata (unknown) — skip
 
   const json = await loader(tempDir);

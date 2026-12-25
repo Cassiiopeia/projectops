@@ -437,7 +437,7 @@ async function runInstallGates({ opts, cwd, tempDir, context, types, deployTarge
   let orphanPending = [];
   // Breaking changes gate (non-interactive warns and proceeds)
   const proceed = await trace.stepAsync("breaking-check", () => runBreakingCheck({
-    cwd, tempDir, templateVersion: context.templateVersion,
+    cwd, tempDir, templateVersion: context.templateVersion, mode: opts.mode,
     onItems: (items) => { breakingReport = items; },
   }));
   trace.event("breaking", "result", proceed ? "proceed" : "halt", { items: (breakingReport ?? []).length });
