@@ -15,7 +15,7 @@ MAXIMUM_CANDIDATES = 10
 # Number of elements scanned for ranking (this many get refs)
 CANDIDATE_SCAN_LIMIT = 60
 # Fields included per candidate — no value (so typed personal data doesn't end up in results)
-CANDIDATE_FIELDS = ("ref", "role", "tag", "label", "type", "name", "id", "href")
+CANDIDATE_FIELDS = ("ref", "role", "tag", "label", "type", "name", "id", "href", "hidden")
 
 # Words that come from selector syntax — not compared with on-screen text
 SELECTOR_SYNTAX_WORDS = frozenset({
@@ -70,7 +70,7 @@ def candidate_score(item: dict, words: list[str], action: str) -> int:
         score += SELECTOR_ROLE_SCORE
     if item.get("role") in PREFERRED_ROLES_BY_ACTION.get(action, ()):
         score += ACTION_ROLE_SCORE
-    if item.get("disabled"):
+    if item.get("disabled") or item.get("hidden"):
         score -= DISABLED_PENALTY
     return score
 

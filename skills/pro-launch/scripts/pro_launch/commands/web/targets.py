@@ -34,11 +34,27 @@ CLICKABLE = ("a[href],button,[role=button],[role=link],[role=tab],[role=menuitem
               "input[type=button],input[type=checkbox],summary")
 
 
+# Out of reach: drawn but not pressable (a previous step's screen moved away, a faded or clipped panel).
+#   Ranked last and marked hidden, not dropped: a transparent checkbox or file input is a real target
+OUT_OF_REACH_JS = """const isOutOfReach = e => {
+    const own = e.getBoundingClientRect();
+    if (getComputedStyle(e).pointerEvents === 'none' || e.closest('[inert]')) return true;
+    for (let n = e; n && n !== document.body; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      if (s.opacity === '0') return true;
+      if (n !== e && /hidden|clip/.test(s.overflow + s.overflowX + s.overflowY)) {
+        const box = n.getBoundingClientRect();
+        if (own.right <= box.left || own.left >= box.right || own.bottom <= box.top || own.top >= box.bottom) return true;
+      }
+    }
+    return false;
+  };"""
+
 # Modal first (projectops#1023) — the confirm modal's load button was pushed past the limit (20) by 60 same-text buttons in the panel behind.
 #   Modal: topmost of dialog[open], role=dialog/alertdialog, aria-modal=true (higher z-index > later in the document)
 #   Otherwise a fixed layer (z-index > 0) covering the screen center counts as a modal. Don't mistake a fixed frame wrapping the whole page for a modal
 #   Accepted only if there are also visible click targets outside it
-#   Order: inside modal > element kind (rank) > document order. Candidates inside get in_modal: true, the result gets a modal summary
+#   Order: reachable > inside modal > element kind (rank) > document order. Candidates inside get in_modal: true, the result gets a modal summary
 FIND_JS = """(o) => {
   const ATTR = o.attr;
   document.querySelectorAll('[' + ATTR + ']').forEach(e => e.removeAttribute(ATTR));
@@ -106,8 +122,9 @@ FIND_JS = """(o) => {
   // (Observed in Play Console: the row came first and clicking it did nothing; the real link was the arrow inside the row)
   const rank = e => (e.matches('a[href]') ? 0 : e.matches('button,input[type=submit],input[type=button]') ? 1
     : e.matches('[role=link],[role=button],[role=tab],[role=menuitem]') ? 2 : e.matches('[role=row]') ? 4 : 3);
-  els = els.map((e, i) => [e, i, inModal(e) ? 0 : 1])
-    .sort((a, b) => a[2] - b[2] || rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
+  __OUT_OF_REACH__
+  els = els.map((e, i) => [e, i, inModal(e) ? 0 : 1, isOutOfReach(e) ? 1 : 0])
+    .sort((a, b) => a[3] - b[3] || a[2] - b[2] || rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
   const items = [];
   for (const e of els) {
     if (items.length >= o.limit) break;
@@ -121,6 +138,7 @@ FIND_JS = """(o) => {
       disabled: !!e.disabled || e.getAttribute('aria-disabled') === 'true' };
     if (shown.icons.length) item.icons = shown.icons;
     if (inModal(e)) item.in_modal = true;
+    if (isOutOfReach(e)) item.hidden = true;
     items.push(item);
   }
   const modalInfo = modal ? { kind: modal.kind, role: modal.el.getAttribute('role'),
@@ -204,6 +222,8 @@ INSPECT_JS = """(o) => {
     };
     els = els.map(e => [e, distance(e)]).filter(x => x[1] !== Infinity).sort((a, b) => a[1] - b[1]).map(x => x[0]);
   }
+  __OUT_OF_REACH__
+  els = [...els.filter(e => !isOutOfReach(e)), ...els.filter(isOutOfReach)];
   const items = [];
   for (const e of els) {
     if (items.length >= o.limit) break;
@@ -228,7 +248,11 @@ INSPECT_JS = """(o) => {
     if (item.role === 'link') item.href = e.getAttribute('href');
     item.disabled = !!e.disabled || e.getAttribute('aria-disabled') === 'true' || !!e.closest('fieldset[disabled]');
     if (e.required || e.getAttribute('aria-required') === 'true') item.required = true;
+    if (isOutOfReach(e)) item.hidden = true;
     items.push(item);
   }
   return { items, total: els.length, anchor_found: anchorFound };
 }"""
+
+FIND_JS = FIND_JS.replace("__OUT_OF_REACH__", OUT_OF_REACH_JS)
+INSPECT_JS = INSPECT_JS.replace("__OUT_OF_REACH__", OUT_OF_REACH_JS)
