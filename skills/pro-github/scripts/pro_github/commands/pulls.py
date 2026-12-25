@@ -243,7 +243,7 @@ def cmd_merge_pr(args, api) -> int:
         )
         return emit({
             "ok": False,
-            "code": f"github_api_{e.status_code}",
+            "code": e.answer_code,
             "verdict": verdict,
             "error": str(e),
             "summary": f"PR #{args.number} merge failed: {verdict}",

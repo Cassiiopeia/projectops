@@ -1,14 +1,41 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T03:11:46Z",
-    "currentVersion": "4.204.0",
+    "lastUpdated": "2026-12-25T03:21:26Z",
+    "currentVersion": "4.204.1",
     "projectType": "basic",
-    "totalReleases": 623,
+    "totalReleases": 624,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.204.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2246,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug Fixes**\n  * A GitHub rate limit is waited out once, shared with other sessions on the computer and answered as `github_rate_limited` with when to retry (#2238).\n  * `code-consult diff` and `ledger` work without their optional arguments, and a failure in a chained command is named correctly (#2239).\n  * A task sent to another computer is no longer refused as `wrong_account` (#2242).\n* **Documentation**\n  * The README lists outside proof of use (#1390).",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "A GitHub rate limit is waited out once, shared with other sessions on the computer and answered as `github_rate_limited` with when to retry (#2238).",
+            "`code-consult diff` and `ledger` work without their optional arguments, and a failure in a chained command is named correctly (#2239).",
+            "A task sent to another computer is no longer refused as `wrong_account` (#2242)."
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "The README lists outside proof of use (#1390)."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.204.0",
       "project_type": "basic",

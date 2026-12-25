@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.204.0  
-**Last updated:** 2026-12-25T03:11:46Z  
+**Current version:** 4.204.1  
+**Last updated:** 2026-12-25T03:21:26Z  
+
+---
+
+## [4.204.1] - 2026-12-25
+
+**PR:** #2246  
+
+**Bug Fixes**
+- A GitHub rate limit is waited out once, shared with other sessions on the computer and answered as `github_rate_limited` with when to retry (#2238).
+- `code-consult diff` and `ledger` work without their optional arguments, and a failure in a chained command is named correctly (#2239).
+- A task sent to another computer is no longer refused as `wrong_account` (#2242).
+
+**Documentation**
+- The README lists outside proof of use (#1390).
 
 ---
 

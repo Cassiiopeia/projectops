@@ -67,7 +67,7 @@ def cmd_finish_issue(args, api) -> int:
     try:
         current = api.get_issue_labels(args.owner, args.repo, args.number, pat)
     except GitHubAPIError as e:
-        return emit({"ok": False, "code": f"github_api_{e.status_code}", "error": str(e), "steps": steps})
+        return emit({"ok": False, "code": e.answer_code, "error": str(e), "steps": steps})
 
     # Swap the status label and drop the triage label (other labels kept)
     wanted = [label for label in current if label not in STATUS_LABEL_NAMES and label != _TRIAGE_LABEL] + [status_label]
@@ -79,7 +79,7 @@ def cmd_finish_issue(args, api) -> int:
         else:
             steps.append({"step": "labels", "ok": True, "labels": replaced.get("labels")})
     except GitHubAPIError as e:
-        steps.append({"step": "labels", "ok": False, "code": f"github_api_{e.status_code}", "detail": str(e)})
+        steps.append({"step": "labels", "ok": False, "code": e.answer_code, "detail": str(e)})
 
     # Close (tried even if the label step failed: a closed issue missing a status label beats an open one with only the label changed)
     if close_reason:
@@ -87,7 +87,7 @@ def cmd_finish_issue(args, api) -> int:
             api.update_issue(args.owner, args.repo, args.number, pat, state="closed", state_reason=close_reason)
             steps.append({"step": "close", "ok": True, "reason": close_reason})
         except GitHubAPIError as e:
-            steps.append({"step": "close", "ok": False, "code": f"github_api_{e.status_code}", "detail": str(e)})
+            steps.append({"step": "close", "ok": False, "code": e.answer_code, "detail": str(e)})
 
     failed = [step["step"] for step in steps if not step["ok"]]
     warnings = review["warnings"] if review else []
@@ -170,7 +170,7 @@ def _post_line_result(args, api, pat: str, review: dict) -> dict:
         posted = api.add_comment(args.owner, args.repo, args.number, body, pat)
         return {"step": "result_comment", "ok": True, "url": posted.get("url")}
     except LOOKUP_ERRORS as error:
-        return {"step": "result_comment", "ok": False, "code": f"github_api_{getattr(error, 'status_code', 'network')}", "detail": str(error)}
+        return {"step": "result_comment", "ok": False, "code": getattr(error, "answer_code", "github_api_network"), "detail": str(error)}
 
 
 def is_release_unseen(comment_bodies: list[str]) -> bool:

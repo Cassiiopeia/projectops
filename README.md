@@ -46,7 +46,18 @@ Every card above is a real record from this repository. You open an issue (or `/
 
 **Measured on this repository.** The 29 release PRs opened from develop to main between 2026-11-07 and 2026-11-13 each went from opened to merged, with the version decided, CHANGELOG and README updated and the tag created, in a median of **30 seconds** (fastest 25, slowest 50). Nobody touched them after opening. Check it yourself: compare `created_at` and `merged_at` of the merged release PRs (`GET /repos/Cassiiopeia/projectops/pulls?state=closed&base=main`).
 
-**Measured in two other repositories by the same owner** (not outside users), 2026-12-24: [gbrain-dock](https://github.com/Cassiiopeia/gbrain-dock/pulls?q=is%3Apr+base%3Amain), 70 merged release PRs from 2026-12-04, median **36 seconds** (24 to 70); [ProKaTalk](https://github.com/Cassiiopeia/ProKaTalk/pulls?q=is%3Apr+base%3Amain), 53 from 2026-12-11, median **37 seconds** (23 to 83). One release PR in each was closed without merging.
+**Shipping releases in six public repositories: 314 release PRs merged, with a median of 30 to 38 seconds from open to merged in four of them.**
+
+| Repository | What ships | Merged release PRs | Median, open → merged | Closed unmerged |
+|---|---|---|---|---|
+| [EarLocAlert](https://github.com/Cassiiopeia/EarLocAlert/pulls?q=is%3Apr+base%3Amain) | Flutter app (Android, iOS) | 123 since 2026-08-04 (latest [#506](https://github.com/Cassiiopeia/EarLocAlert/pull/506)) | 30 s (12 s to 31 min) | 0 |
+| [gbrain-dock](https://github.com/Cassiiopeia/gbrain-dock/pulls?q=is%3Apr+base%3Amain) | Node app | 86 since 2026-12-04 (latest [#650](https://github.com/Cassiiopeia/gbrain-dock/pull/650)) | 36 s (24 s to 70 s) | 1 |
+| [ProKaTalk](https://github.com/Cassiiopeia/ProKaTalk/pulls?q=is%3Apr+base%3Amain) | Python CLI | 57 since 2026-12-11 (latest [#280](https://github.com/Cassiiopeia/ProKaTalk/pull/280)) | 38 s (23 s to 83 s) | 2 |
+| [secbrief](https://github.com/Cassiiopeia/secbrief/pulls?q=is%3Apr+base%3Amain) | React Native Expo app + Spring server | 37 since 2026-11-21 (latest [#416](https://github.com/Cassiiopeia/secbrief/pull/416)) | 30 s (24 s to 53 s) | 2 |
+| [suh-logger](https://github.com/Cassiiopeia/suh-logger/pulls?q=is%3Apr+base%3Amain) | Spring Boot library | 6 since 2026-10-08 (latest [#107](https://github.com/Cassiiopeia/suh-logger/pull/107)) | 61 s (25 s to 4 min) | 1 |
+| [suh-api-log](https://github.com/Cassiiopeia/suh-api-log/pulls?q=is%3Apr+base%3Amain) | Spring Boot library | 5 since 2026-10-13 (latest [#63](https://github.com/Cassiiopeia/suh-api-log/pull/63)) | 53 s (24 s to 11 min) | 0 |
+
+All six belong to the same owner (counted 2026-12-25).
 
 <details>
 <summary>See it run: issue, PR summary and release, recorded in a sample repo (real time in the corner)</summary>
@@ -206,7 +217,7 @@ rm -rf ~/.projectops
 Everything is on the **[docs site](https://cassiiopeia.github.io/projectops/)**, in English and [Korean](https://cassiiopeia.github.io/projectops/ko/): [Getting started](https://cassiiopeia.github.io/projectops/getting-started) · [CLI](https://cassiiopeia.github.io/projectops/cli) · [Agent Skills](https://cassiiopeia.github.io/projectops/skills) · [Versioning](https://cassiiopeia.github.io/projectops/version-control) · [Changelog](https://cassiiopeia.github.io/projectops/changelog-automation) · [SSH + Docker deploy](https://cassiiopeia.github.io/projectops/ssh-docker-deployment-guide) · [Flutter CI/CD](https://cassiiopeia.github.io/projectops/flutter-cicd-overview) · [Troubleshooting](https://cassiiopeia.github.io/projectops/troubleshooting)
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v4.203.0 (2026-12-25)
+## Latest version : v4.204.0 (2026-12-25)
 
 [View full version history](CHANGELOG.md)
 

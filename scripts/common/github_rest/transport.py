@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.request
 from typing import Any
 
 from common import gh_client as client
+from common.github_rest import rate_limit
 
 
 _API_BASE = "https://api.github.com"
@@ -19,8 +21,40 @@ class GitHubAPIError(Exception):
         super().__init__(f"GitHub API {status_code}: {message}")
         self.status_code = status_code
         self.message = message
-        # Response headers (lowercase keys). Used to detect rate limits; filled by request_json
+        # Response headers (lowercase keys). Used to detect rate limits
         self.headers: dict[str, str] = {}
+
+    @property
+    def is_rate_limited(self) -> bool:
+        """429, or a 403 that GitHub says is a rate limit (not a permission problem)"""
+        if self.status_code == 429:
+            return True
+        return self.status_code == 403 and (
+            "rate limit" in self.message.lower() or self.headers.get("x-ratelimit-remaining") == "0"
+            or "retry-after" in self.headers)
+
+    @property
+    def answer_code(self) -> str:
+        return "github_rate_limited" if self.is_rate_limited else f"github_api_{self.status_code}"
+
+    @property
+    def answer_fields(self) -> dict:
+        """code and error of a CLI answer; a rate limit adds the next step"""
+        fields = {"code": self.answer_code, "error": str(self)}
+        if self.is_rate_limited:
+            fields["next"] = self.rate_limit_next_step
+        return fields
+
+    @property
+    def rate_limit_next_step(self) -> str:
+        """When to run the same command again"""
+        seconds = rate_limit.retry_seconds(self.headers)
+        if seconds is None:
+            when = "a few minutes from now (GitHub gave no time; this is usually its limit on many requests at once)"
+        else:
+            when = f"after {time.strftime('%H:%M:%S', time.localtime(time.time() + seconds))} (in {seconds} s)"
+        return ("Rate limit, not an argument or permission problem. Run the same command again " + when
+                + "; do not call the API by hand. Every agent on this token shares the limit")
 
 
 class GitHubNetworkError(Exception):
@@ -129,21 +163,52 @@ def _send_once(method: str, url: str, data: dict | None, pat: str, raw: bool, as
             "User-Agent": "projectops",
         },
     )
-    try:
-        with client._opener.open(req, timeout=client._DEFAULT_TIMEOUT) as resp:
-            content = resp.read()
-            if as_bytes:
-                return content
-            if not content:
-                return {} if not raw else ""
-            if raw:
-                return content.decode("utf-8", "replace")
-            return json.loads(content.decode())
-    except urllib.error.HTTPError as e:
-        body_bytes = e.fp.read() if e.fp else b""
-        msg = _error_message(e, body_bytes)
-        raise GitHubAPIError(e.code, msg) from e
+    with _open(req, pat, timeout=client._DEFAULT_TIMEOUT) as resp:
+        content = resp.read()
+        if as_bytes:
+            return content
+        if not content:
+            return {} if not raw else ""
+        if raw:
+            return content.decode("utf-8", "replace")
+        return json.loads(content.decode())
 
+
+
+def _api_error_of(e: urllib.error.HTTPError, body_bytes: bytes) -> GitHubAPIError:
+    """HTTPError > GitHubAPIError carrying the response headers"""
+    error = GitHubAPIError(e.code, _error_message(e, body_bytes))
+    error.headers = {k.lower(): v for k, v in (e.headers or {}).items()}
+    return error
+
+
+def _open(req: urllib.request.Request, pat: str, **options):
+    """opener.open with the rate limit honoured: rest while this computer is told to, wait once and send again
+
+    A rate-limited request was refused, not carried out, so sending it again is safe for every method.
+    """
+    resting = rate_limit.pause_seconds_left(pat)
+    if resting > rate_limit.MAX_WAIT_SECONDS:
+        error = GitHubAPIError(429, "API rate limit: this computer is pausing its GitHub calls")
+        error.headers = {"retry-after": str(resting)}
+        raise error
+    if resting:
+        client._sleep(resting)
+    is_retry = False
+    while True:
+        try:
+            return client._opener.open(req, **options)
+        except urllib.error.HTTPError as e:
+            error = _api_error_of(e, e.fp.read() if e.fp else b"")
+            if not error.is_rate_limited:
+                raise error from e
+            said = rate_limit.retry_seconds(error.headers)
+            seconds = rate_limit.DEFAULT_PAUSE_SECONDS if said is None else said
+            rate_limit.note_pause(pat, seconds)
+            if is_retry or seconds > rate_limit.MAX_WAIT_SECONDS:
+                raise error from e
+            is_retry = True
+            client._sleep(seconds)
 
 
 def request_json(method: str, url: str, data: dict | None, pat: str, timeout: float = 20) -> Any:
@@ -166,15 +231,9 @@ def request_json(method: str, url: str, data: dict | None, pat: str, timeout: fl
         },
     )
     try:
-        with client._opener.open(req, timeout=timeout) as resp:
+        with _open(req, pat, timeout=timeout) as resp:
             content = resp.read()
             return json.loads(content.decode()) if content else {}
-    except urllib.error.HTTPError as e:
-        body_bytes = e.fp.read() if e.fp else b""
-        msg = _error_message(e, body_bytes)
-        err = GitHubAPIError(e.code, msg)
-        err.headers = {k.lower(): v for k, v in (e.headers or {}).items()}
-        raise err from e
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         # The message never includes request headers (PAT)
         raise GitHubNetworkError(f"{type(e).__name__}: {e}") from e
@@ -196,9 +255,5 @@ def _upload_request(url: str, data: bytes, content_type: str, pat: str) -> dict:
             "User-Agent": "projectops",
         },
     )
-    try:
-        with client._opener.open(req) as resp:
-            return json.loads(resp.read().decode())
-    except urllib.error.HTTPError as e:
-        body = e.fp.read() if e.fp else b""
-        raise GitHubAPIError(e.code, _error_message(e, body)) from e
+    with _open(req, pat) as resp:
+        return json.loads(resp.read().decode())

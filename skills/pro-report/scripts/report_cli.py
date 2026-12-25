@@ -55,7 +55,7 @@ def cmd_add_comment(args) -> int:
         result = add_comment(args.owner, args.repo, args.number, body, pat)
         return emit({**result, "summary": f"added a comment to #{args.number}"})
     except GitHubAPIError as e:
-        return emit({"ok": False, "code": f"github_api_{e.status_code}", "error": str(e)})
+        return emit({"ok": False, **e.answer_fields})
 
 
 def build_parser() -> JSONArgumentParser:
