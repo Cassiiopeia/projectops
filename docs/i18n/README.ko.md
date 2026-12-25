@@ -47,7 +47,16 @@ Node.js 20.12 이상과 Git이 필요합니다 (Agent Skills는 Python 3도 필�
 
 **이 레포에서 측정했습니다.** 2026-11-07 ~ 2026-11-13에 develop → main으로 열린 릴리스 PR 29건은 열린 뒤 버전 결정, CHANGELOG·README 갱신, 태그 생성까지 마치고 병합되는 데 중앙값 **30초**가 걸렸습니다 (가장 빠른 것 25초, 가장 느린 것 50초). 연 뒤로 아무도 손대지 않았습니다. 직접 확인: 병합된 릴리스 PR의 `created_at`과 `merged_at`을 비교하세요 (`GET /repos/Cassiiopeia/projectops/pulls?state=closed&base=main`).
 
-**같은 소유자의 다른 레포 두 곳에서도 측정했습니다** (외부 사용자 아님, 2026-12-24 기준). [gbrain-dock](https://github.com/Cassiiopeia/gbrain-dock/pulls?q=is%3Apr+base%3Amain): 2026-12-04부터 병합된 릴리스 PR 70건, 중앙값 **36초** (24~70초). [ProKaTalk](https://github.com/Cassiiopeia/ProKaTalk/pulls?q=is%3Apr+base%3Amain): 2026-12-11부터 53건, 중앙값 **37초** (23~83초). 두 레포 모두 병합하지 않고 닫은 릴리스 PR 이 1건씩 있습니다.
+**다른 공개 레포 여섯 곳에서도 돌고 있습니다.** `main`에 병합된 릴리스 PR 을 2026-12-25 에 셌습니다. 여섯 곳 모두 같은 소유자의 레포라 외부 사용 사례는 아닙니다.
+
+| 레포 | 배포하는 것 | 병합된 릴리스 PR | 중앙값 (열림 → 병합) | 병합 없이 닫음 |
+|---|---|---|---|---|
+| [EarLocAlert](https://github.com/Cassiiopeia/EarLocAlert/pulls?q=is%3Apr+base%3Amain) | Flutter 앱 (Android, iOS) | 2026-08-04부터 123건 (최근 [#506](https://github.com/Cassiiopeia/EarLocAlert/pull/506)) | 30초 (12초~31분) | 0 |
+| [gbrain-dock](https://github.com/Cassiiopeia/gbrain-dock/pulls?q=is%3Apr+base%3Amain) | Node 앱 | 2026-12-04부터 86건 (최근 [#650](https://github.com/Cassiiopeia/gbrain-dock/pull/650)) | 36초 (24초~70초) | 1 |
+| [ProKaTalk](https://github.com/Cassiiopeia/ProKaTalk/pulls?q=is%3Apr+base%3Amain) | Python CLI | 2026-12-11부터 57건 (최근 [#280](https://github.com/Cassiiopeia/ProKaTalk/pull/280)) | 38초 (23초~83초) | 2 |
+| [secbrief](https://github.com/Cassiiopeia/secbrief/pulls?q=is%3Apr+base%3Amain) | React Native Expo 앱 + Spring 서버 | 2026-11-21부터 37건 (최근 [#416](https://github.com/Cassiiopeia/secbrief/pull/416)) | 30초 (24초~53초) | 2 |
+| [suh-logger](https://github.com/Cassiiopeia/suh-logger/pulls?q=is%3Apr+base%3Amain) | Spring Boot 라이브러리 | 2026-10-08부터 6건 (최근 [#107](https://github.com/Cassiiopeia/suh-logger/pull/107)) | 61초 (25초~4분) | 1 |
+| [suh-api-log](https://github.com/Cassiiopeia/suh-api-log/pulls?q=is%3Apr+base%3Amain) | Spring Boot 라이브러리 | 2026-10-13부터 5건 (최근 [#63](https://github.com/Cassiiopeia/suh-api-log/pull/63)) | 53초 (24초~11분) | 0 |
 
 <details>
 <summary>실제로 도는 모습: 이슈, PR 요약, 릴리스 (예시 레포 녹화, 모서리 시계는 실제 시간)</summary>

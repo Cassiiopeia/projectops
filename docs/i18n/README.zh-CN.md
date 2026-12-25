@@ -47,7 +47,16 @@ npx projectops
 
 **在本仓库实测。** 2026-11-07 至 2026-11-13 期间从 develop 向 main 打开的 29 个发布 PR，从打开到完成版本决定、CHANGELOG 与 README 更新、创建标签并合并，中位数为 **30 秒**（最快 25 秒，最慢 50 秒）。打开之后无人干预。自行验证：比较已合并发布 PR 的 `created_at` 和 `merged_at`（`GET /repos/Cassiiopeia/projectops/pulls?state=closed&base=main`）。
 
-**在同一所有者的另外两个仓库中也做了测量**（并非外部用户，截至 2026-12-24）。[gbrain-dock](https://github.com/Cassiiopeia/gbrain-dock/pulls?q=is%3Apr+base%3Amain)：自 2026-12-04 起已合并的发布 PR 70 个，中位数 **36 秒**（24 至 70 秒）。[ProKaTalk](https://github.com/Cassiiopeia/ProKaTalk/pulls?q=is%3Apr+base%3Amain)：自 2026-12-11 起 53 个，中位数 **37 秒**（23 至 83 秒）。两个仓库各有 1 个发布 PR 未合并即关闭。
+**另有六个公开仓库在使用。** 以下为合并到 `main` 的发布 PR，统计于 2026-12-25。六个仓库均属同一所有者，因此不代表外部用户。
+
+| 仓库 | 发布内容 | 已合并的发布 PR | 中位数（打开 → 合并） | 未合并即关闭 |
+|---|---|---|---|---|
+| [EarLocAlert](https://github.com/Cassiiopeia/EarLocAlert/pulls?q=is%3Apr+base%3Amain) | Flutter 应用（Android、iOS） | 自 2026-08-04 起 123 个（最近 [#506](https://github.com/Cassiiopeia/EarLocAlert/pull/506)） | 30 秒（12 秒 至 31 分钟） | 0 |
+| [gbrain-dock](https://github.com/Cassiiopeia/gbrain-dock/pulls?q=is%3Apr+base%3Amain) | Node 应用 | 自 2026-12-04 起 86 个（最近 [#650](https://github.com/Cassiiopeia/gbrain-dock/pull/650)） | 36 秒（24 秒 至 70 秒） | 1 |
+| [ProKaTalk](https://github.com/Cassiiopeia/ProKaTalk/pulls?q=is%3Apr+base%3Amain) | Python CLI | 自 2026-12-11 起 57 个（最近 [#280](https://github.com/Cassiiopeia/ProKaTalk/pull/280)） | 38 秒（23 秒 至 83 秒） | 2 |
+| [secbrief](https://github.com/Cassiiopeia/secbrief/pulls?q=is%3Apr+base%3Amain) | React Native Expo 应用 + Spring 服务端 | 自 2026-11-21 起 37 个（最近 [#416](https://github.com/Cassiiopeia/secbrief/pull/416)） | 30 秒（24 秒 至 53 秒） | 2 |
+| [suh-logger](https://github.com/Cassiiopeia/suh-logger/pulls?q=is%3Apr+base%3Amain) | Spring Boot 库 | 自 2026-10-08 起 6 个（最近 [#107](https://github.com/Cassiiopeia/suh-logger/pull/107)） | 61 秒（25 秒 至 4 分钟） | 1 |
+| [suh-api-log](https://github.com/Cassiiopeia/suh-api-log/pulls?q=is%3Apr+base%3Amain) | Spring Boot 库 | 自 2026-10-13 起 5 个（最近 [#63](https://github.com/Cassiiopeia/suh-api-log/pull/63)） | 53 秒（24 秒 至 11 分钟） | 0 |
 
 <details>
 <summary>实际运行：Issue、PR 摘要和发布（在示例仓库录制，角落计时器为真实时间）</summary>
