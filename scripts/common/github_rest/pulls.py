@@ -142,6 +142,8 @@ def get_pull_detail(owner: str, repo: str, pr_number: int, pat: str) -> dict:
         "mergeable_state": pr.get("mergeable_state"),
         "body": pr.get("body") or "",
         "head_sha": pr.get("head", {}).get("sha"),
+        # Base commit the PR was compared with; after the merge the base branch already holds the head
+        "base_sha": (pr.get("base") or {}).get("sha"),
         "url": pr["html_url"],
         "created_at": pr.get("created_at"),
         "updated_at": pr.get("updated_at"),

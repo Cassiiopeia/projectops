@@ -24,7 +24,7 @@ def _strip_comment(value: str) -> str:
         elif character in "\"'":
             quote = character
         elif character == "#" and (index == 0 or value[index - 1].isspace()):
-            return value[:index].rstrip()
+            return value[:index].strip()
     return value.strip()
 
 
