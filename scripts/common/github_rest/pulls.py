@@ -138,6 +138,7 @@ def get_pull_detail(owner: str, repo: str, pr_number: int, pat: str) -> dict:
         # Branch name (same key name as list_pulls)
         "base": (pr.get("base") or {}).get("ref"),
         "head": (pr.get("head") or {}).get("ref"),
+        "head_repo": ((pr.get("head") or {}).get("repo") or {}).get("full_name"),
         "mergeable_state": pr.get("mergeable_state"),
         "body": pr.get("body") or "",
         "head_sha": pr.get("head", {}).get("sha"),
@@ -145,6 +146,25 @@ def get_pull_detail(owner: str, repo: str, pr_number: int, pat: str) -> dict:
         "created_at": pr.get("created_at"),
         "updated_at": pr.get("updated_at"),
     }
+
+
+# GitHub lists at most 3000 files of one PR, 100 per page
+_PR_FILE_PAGE_SIZE = 100
+_PR_FILE_PAGES = 30
+
+
+def list_pull_file_names(owner: str, repo: str, pr_number: int, pat: str) -> list[str]:
+    """Paths a PR changes (a rename gives the new and the old one)"""
+    names: list[str] = []
+    for page in range(1, _PR_FILE_PAGES + 1):
+        data = client._request(
+            "GET", f"{_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}/files?per_page={_PR_FILE_PAGE_SIZE}&page={page}",
+            None, pat)
+        for entry in data:
+            names += [name for name in (entry.get("filename"), entry.get("previous_filename")) if name]
+        if len(data) < _PR_FILE_PAGE_SIZE:
+            break
+    return names
 
 
 # Bot branch prefixes excluded from deploy PR candidates. Dependency bot PRs also target the default branch (main),
