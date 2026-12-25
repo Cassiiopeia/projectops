@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from .base import PERMISSIONS_BYPASS, PERMISSIONS_SETTING, agent_names_in, bash_call
+from .base import CONFIG_FOLDER_PREFIX, PERMISSIONS_BYPASS, PERMISSIONS_SETTING, agent_names_in, bash_call
 from ..shell_words import quoted
 
 # Calls run in the agent's Bash tool, a POSIX shell on every OS (Git Bash on Windows): POSIX quoting, never list2cmdline
@@ -42,6 +42,8 @@ IDLE_AGENT_STATES = ("done", "idle")
 # Reading the open tabs must not stall dispatch: one budget for both list commands
 LIST_BUDGET_SECONDS = 8
 TITLE_MAX_CHARACTERS = 60
+# How long a tab opened with its own account may take until the agent waits for input
+TAB_READY_TIMEOUT_MILLISECONDS = 90000
 SUBJECT_MAX_CHARACTERS = 80
 # Commands that open an Orca agent session (the lineage hook denies them to workers): only at the start of a command segment,
 # so echo or grep of the phrase is not one
@@ -73,6 +75,11 @@ class OrcaRuntime:
     # agents: provider > Orca agent id (adds to AGENT_BY_PROVIDER); models: short name > Orca model id (unmapped: no --model)
     default_settings = {"agents": {}, "models": {}}
     setting_answers: dict = {}
+    profile_refusal_code = "orca_profile_unavailable"
+    # An unlimited profile is no usage-guard account: nothing to select or open
+    can_start_unlimited_without_account = True
+    profile_refusal_next = ("add that account in Orca (orca account add) and map it (usage-guard agent-map set), "
+                            "name another profile, or another runtime")
 
     def detect(self) -> bool:
         """Inside an Orca terminal with the orca CLI on PATH"""
@@ -95,9 +102,11 @@ class OrcaRuntime:
                 "--body '<one line>' --task-id <taskId> --dispatch-id <dispatchId> --outcome succeeded (failed after fail).")
 
     def agent_name_for(self, pick_candidate: dict, profile_alias: str) -> Optional[str]:
-        """The Orca account mapped to the profile (usage-guard agent-map orca), else "" for Orca's current selection"""
+        """The Orca account mapped to the profile (usage-guard agent-map orca); without one, how to start it anyway
+        "" Orca's own selection (the provider has one account), a config folder to open the tab with, None when neither
+        """
         names = agent_names_in(pick_candidate, PICK_AGENTS_KEY)
-        return names[0] if names else ""
+        return names[0] if names else _unmapped_route(profile_alias)
 
     def session_model(self, ref: str) -> Optional[str]:
         return None
@@ -115,6 +124,8 @@ class OrcaRuntime:
     def spawn_call(self, brief: str, profile: str, model: str, cwd: str, env: dict, title: str, settings: dict,
                    brief_path: str = "", provider: str = "", effort: Optional[str] = None) -> dict:
         agent = _agent_for(provider, settings)
+        if profile.startswith(CONFIG_FOLDER_PREFIX):
+            return _tab_spawn_call(profile[len(CONFIG_FOLDER_PREFIX):], model, cwd, title, settings, brief_path, effort)
         words = [CLI_NAME, "orchestration", "worker-start", "--spec-file", shlex.quote(brief_path), "--task-title",
                  shlex.quote(title[:TITLE_MAX_CHARACTERS]), "--agent", shlex.quote(agent), "--worktree", shlex.quote(f"path:{cwd}"), "--json"]
         if model:
@@ -276,6 +287,55 @@ def _cli_word() -> str:
 def agent_for_provider(provider: str) -> str:
     """Orca agent id of a usage-guard provider with the built-in mapping (no per-install override)"""
     return _agent_for(provider, {})
+
+
+def _unmapped_route(profile_alias: str) -> Optional[str]:
+    """Orca holds one selected account per provider, so a second account is started with its own config folder
+    Claude only, and not on Windows (the tab's shell there has no env): otherwise None, never a silent other account
+    """
+    from .. import usage
+
+    if not profile_alias:
+        return ""
+    try:
+        rows = usage.run_usage_cli(["profiles", "list"]).get("profiles") or []
+    except usage.UsageGuardError:
+        return None
+    named = next((row for row in rows if profile_alias in (row.get("alias"), row.get("default_alias"))), None)
+    if named is None:
+        return None
+    signed_in = [row for row in rows if row.get("provider") == named.get("provider")
+                 and (row.get("credential") or {}).get("kind") != "none"]
+    if signed_in == [named]:
+        return ""
+    if named.get("provider") != "claude" or os.name == "nt" or not named.get("path"):
+        return None
+    folder = Path(named["path"])
+    # Naming the default folder would make Claude Code look for another stored sign-in
+    return CONFIG_FOLDER_PREFIX + ("" if folder == Path.home() / ".claude" else str(folder))
+
+
+def _tab_spawn_call(folder: str, model: str, cwd: str, title: str, settings: dict, brief_path: str,
+                    effort: Optional[str]) -> dict:
+    """Open a Claude tab on that account > wait until it takes input > hand it the task (worker-start --terminal)"""
+    launch = ["env", *([f"CLAUDE_CONFIG_DIR={folder}"] if folder else ["-u", "CLAUDE_CONFIG_DIR"]), "claude"]
+    if model:
+        launch += ["--model", model, *(["--effort", effort] if effort else [])]
+    if settings.get(PERMISSIONS_SETTING) == PERMISSIONS_BYPASS:
+        launch.append("--dangerously-skip-permissions")
+    short_title = shlex.quote(title[:TITLE_MAX_CHARACTERS])
+    command_line_interface = _cli_word()
+    command = (f"orca_tab=$({command_line_interface} terminal create --worktree {shlex.quote(f'path:{cwd}')} --title {short_title} "
+               f"--command {shlex.quote(shlex.join(launch))} --json | sed -n 's/.*\"handle\": *\"\\([^\"]*\\)\".*/\\1/p' | head -n 1) "
+               f'&& [ -n "$orca_tab" ] && echo "orca tab $orca_tab" '
+               f'&& {command_line_interface} terminal wait --terminal "$orca_tab" --for tui-idle '
+               f"--timeout-ms {TAB_READY_TIMEOUT_MILLISECONDS} --json "
+               f"&& {command_line_interface} orchestration worker-start --spec-file {shlex.quote(brief_path)} "
+               f'--task-title {short_title} --terminal "$orca_tab" --json')
+    note = (f"the receipt's dispatchId is the worker: record it with agent register --runtime-ref {DISPATCH_REF_PREFIX}<dispatchId>; "
+            "the tab was opened for this worker: worker-stop cannot end it, so close it to stop the worker and when it is done "
+            "(`orca terminal close --terminal <handle printed above>`)")
+    return bash_call(command, f"Start Orca claude worker on its own account: {title[:TITLE_MAX_CHARACTERS]}", note=note)
 
 
 def _agent_for(provider: str, settings: dict) -> str:

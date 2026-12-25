@@ -228,6 +228,7 @@
     "unknown_runtime": "Unknown runtime '{runtime}'. Runtimes: {runtimes}.",
     "runtime_unavailable": "No runtime can start this worker: {reason}.",
     "runtime_mismatch": "This runtime cannot start this worker: {reason}.",
+    "orca_profile_unavailable": "Orca cannot start a worker on the profile {profile}: no Orca account is mapped to it and it cannot be opened with its own config folder.",
     "no_runtime_profile": "Runtime {runtime} has no agent for the profile {profile} (usage-guard maps none).",
     "bad_text_file": "The file {file} cannot be used as text: {problem}.",
     "ack_not_sent": "Not sent: this is an acknowledgement ({problem}). Never send 'got it'; act instead.",

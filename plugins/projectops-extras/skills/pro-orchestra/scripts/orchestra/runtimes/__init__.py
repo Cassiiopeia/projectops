@@ -36,6 +36,12 @@ def names() -> list:
     return list(RUNTIMES)
 
 
+def profile_refusal_next_steps() -> dict:
+    """{refusal code: what to do} of runtimes that name their own refusal for a profile they cannot start"""
+    return {runtime.profile_refusal_code: runtime.profile_refusal_next
+            for runtime in _REGISTERED if getattr(runtime, "profile_refusal_code", None)}
+
+
 def session_runtime_names() -> list:
     """Runtimes that give a worker its own agent session"""
     return [runtime.name for runtime in _REGISTERED if runtime.is_separate_session]

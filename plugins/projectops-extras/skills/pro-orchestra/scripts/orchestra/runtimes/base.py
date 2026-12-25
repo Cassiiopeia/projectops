@@ -194,6 +194,10 @@ def bash_call(command: str, description: str, note: Optional[str] = None) -> dic
     return tool_call(BASH_TOOL_NAME, {"command": command, "description": description}, note=note)
 
 
+# agent_name_for answer that is not a name: start under this account config folder (empty: the default folder)
+CONFIG_FOLDER_PREFIX = "config-folder:"
+
+
 def agent_names_in(pick_candidate: dict, tool_name: str) -> list:
     """Names of one usage-guard pick candidate's agents for a tool: pick lists them under agents.<tool>"""
     agents = pick_candidate.get("agents") if isinstance(pick_candidate, dict) else None

@@ -13,6 +13,7 @@ from .defaults import LEAD_ROLE_NAME
 from .handoff import write_handoff
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
+from .runtimes.base import CONFIG_FOLDER_PREFIX
 from .text_input import add_text_source, text_or_file
 
 # Role of the user in the message log
@@ -126,7 +127,9 @@ def _successor_agent_name(check: succession.Check, pick_answers: dict) -> Option
     # The pick for the successor's model first, then any other model's pick that lists the profile
     answers = ([pick_answers[check.model]] if check.model in pick_answers else []) + list(pick_answers.values())
     candidate = next((row for row in (usage.pick_candidate(answer, check.successor) for answer in answers) if row), {})
-    return runtime.agent_name_for(candidate, check.successor)
+    name = runtime.agent_name_for(candidate, check.successor)
+    # A config folder is how to start, not an agent's name
+    return None if (name or "").startswith(CONFIG_FOLDER_PREFIX) else name
 
 
 def _next_step(check: succession.Check, agent_name: Optional[str]) -> Optional[str]:
