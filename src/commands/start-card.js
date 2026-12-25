@@ -144,7 +144,7 @@ export async function runStartCard({ cwd, tempDir, settings, io, trace, edit, pr
       const targets = isInstallingSkills ? skillTargets.map((target) => target.id) : [];
       return { action: "start", mode: "full", skillTargets: targets, isDeployChosen };
     }
-    if (choice === "cancel") return { action: "cancel" };
+    if (choice === "cancel" || isCancel(choice)) return { action: "cancel" };
     if (choice === "scope") {
       const mode = await io.selectMode({});
       if (!isCancel(mode) && mode && mode !== "full") return { action: "scope", mode };
