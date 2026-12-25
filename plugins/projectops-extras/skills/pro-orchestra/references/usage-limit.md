@@ -29,6 +29,8 @@ for that account, so a cap is never crossed. `watch --auto-next on` (one run at 
 for, and with `--auto-next-below 70` only while every window of the account is under 70%. A device or release task needs its
 `--lock` or `--hold`: the title alone does not tell. A task added less than 10 minutes ago is left alone, and
 `watch --rest <agent>` / `--wake <agent>` keeps a worker the lead told to stand down out of it.
+`watch --rest <agent> --until 14:20` also works with auto next off: the watcher says nothing about that worker's
+closed, ended or silent session before the time, and tells it once if it still rests afterwards.
 The watcher runs on macOS, Linux and Windows.
 
 Proof, one of: (C) usage-guard says stop for the account and the session stands still as in (B); (A) the transcript ends at the usage-limit error and the window is full; (B) the window is full, the
