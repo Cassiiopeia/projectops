@@ -1,8 +1,15 @@
 """What the sign-in screen shows: whether a field may be filled, and why a password field did not come"""
 from __future__ import annotations
 
+import ipaddress
 import re
+from urllib.parse import urlsplit
 
+# Country second levels under which the registered domain has three labels (example.co.kr)
+COUNTRY_SECOND_LEVELS = ("ac", "co", "com", "edu", "go", "gov", "ne", "net", "or", "org")
+# Hosts where every customer gets a subdomain: the whole host is the site. Not a full public suffix list
+SHARED_HOSTING_SUFFIXES = ("amazonaws.com", "appspot.com", "azurewebsites.net", "cloudfront.net", "firebaseapp.com",
+                           "github.io", "herokuapp.com", "netlify.app", "pages.dev", "vercel.app", "web.app", "workers.dev")
 # Frames of a page that could not show the password field are searched in this order: code prompt > error > nothing
 CODE_INPUT_SELECTOR = "input[autocomplete='one-time-code']"
 SINGLE_CHARACTER_INPUT_SELECTOR = "input[maxlength='1']"
@@ -21,6 +28,42 @@ _IS_OFFERED_SCRIPT = """element => {
     const box = element.getBoundingClientRect();
     return opacity > 0.05 && box.width >= 2 && box.height >= 2 && box.right > 0 && box.bottom > 0;
 }"""
+
+
+def site_of(url: str) -> str:
+    """The registered domain of a page address; an address by number or a single name is its own site"""
+    host = (urlsplit(url).hostname or "").rstrip(".").lower()
+    labels = host.split(".")
+    if len(labels) < 3 or _is_address(host) or any(host.endswith("." + suffix) for suffix in SHARED_HOSTING_SUFFIXES):
+        return host
+    is_country_form = len(labels[-1]) == 2 and labels[-2] in COUNTRY_SECOND_LEVELS
+    return ".".join(labels[-3 if is_country_form else -2:])
+
+
+def _is_address(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
+def origins_of(page, element) -> tuple[str, str]:
+    """(page, frame holding the element) as scheme://host, without path or query; an empty frame counts as its parent
+    element None (not on the page yet): the page itself
+    """
+    frame = element.owner_frame() if element else page.main_frame
+    while frame.parent_frame and frame.url.startswith("about:"):
+        frame = frame.parent_frame
+    return tuple(f"{parts.scheme}://{parts.netloc.rsplit('@', 1)[-1]}" for parts in (urlsplit(page.url), urlsplit(frame.url)))
+
+
+def site_change(before: tuple, now: tuple, allowed_site: str | None) -> str:
+    """"from to" of the first place that moved to another site; empty when both stayed or the move is the named one"""
+    for start, current in zip(before, now):
+        if site_of(start) != site_of(current) and site_of(current) != (allowed_site or "").lower():
+            return f"{start} -> {current}"
+    return ""
 
 
 def is_shown(field) -> bool:

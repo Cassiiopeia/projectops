@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import time
 
-from pro_launch.commands.web.login_screen import describe_stuck_screen, is_shown
+from pro_launch.commands.web.login_screen import describe_stuck_screen, is_shown, origins_of, site_change
 from pro_launch.commands.web.session import read_url_title
 from pro_launch.commands.web.url_match import url_without_query
 # Max wait for user handoff — the overall command time cap adds this value too, so keep it in one place
@@ -136,6 +136,9 @@ def _fill_credentials(page, args, timeout_ms: int, filled: list[str], secret_val
                 "next": "web login ... --password-field <field name>"}
         secret_values.append(str(value))
         password = page.locator(args.password_selector).first
+        # Where the sign-in started: the password goes to the same site only
+        start_field = page.locator(args.user_selector) if args.user_selector else None
+        start_origins = origins_of(page, start_field.first.element_handle(timeout=timeout_ms) if start_field else None)
         if not _wait_until_shown(page, args, password, FIRST_LOOK_SECONDS):
             # Id first: the field comes after the button
             if args.user_selector and args.submit_selector and not _is_signed_in(page, args):
@@ -144,7 +147,14 @@ def _fill_credentials(page, args, timeout_ms: int, filled: list[str], secret_val
             if not _wait_until_shown(page, args, password, PASSWORD_WAIT_SECONDS):
                 # Signed in without a password (passkey, remembered device): nothing left to type
                 return None if _is_signed_in(page, args) else _stuck_payload(page, args, filled, secret_values)
-        password.fill(str(value), timeout=timeout_ms)
+        # The handle stays with the checked document: a page that moves on after the check cannot receive the value
+        checked_field = password.element_handle(timeout=timeout_ms)
+        moved = site_change(start_origins, origins_of(page, checked_field), args.allow_password_site)
+        if moved:
+            return {"ok": False, "code": "login_site_changed", "action": "login", "filled": filled,
+                    "error": f"The password was not typed: the sign-in moved to another site ({moved})",
+                    "next": "check the address; only when this provider signs in there: web login ... --allow-password-site <domain>"}
+        checked_field.fill(str(value), timeout=timeout_ms)
         filled.append(f"password:{args.password_field}")
     if args.otp_env:
         code = os.environ.get(args.otp_env, "").strip()
@@ -242,6 +252,8 @@ def configure(p) -> None:
                    help=f"Field to enter as the user id (default: the first present of {'·'.join(IDENTIFIER_FIELD_CANDIDATES)})")
     p.add_argument("--password-selector", dest="password_selector", default=None, help="Selector of the password input")
     p.add_argument("--password-field", dest="password_field", default="password", help="Field to enter as the password")
+    p.add_argument("--allow-password-site", dest="allow_password_site", default=None,
+                   help="Domain the password may go to when the sign-in moves to another site (refused otherwise)")
     p.add_argument("--submit-selector", dest="submit_selector", default=None, help="Selector of the button to press after filling")
     p.add_argument("--otp-env", dest="otp_env", default=None, help="Name of the env var holding the one-time code")
     p.add_argument("--otp-selector", dest="otp_selector", default=None,

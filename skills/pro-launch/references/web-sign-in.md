@@ -33,6 +33,8 @@ For a form in an iframe, write the selectors as `'iframe >> #id'` (`web login` h
 When the password field is not shown yet, `web login` presses the button and waits up to 15 seconds for it; a field that is
 hidden (also `aria-hidden`) is never typed into. When it does not come, the code says what the screen holds:
 `login_code_requested`, `login_error_shown` or `password_field_not_shown`.
+A sign-in that moved to another site after the first button stops with `login_site_changed` before the password is typed;
+name that site with `--allow-password-site <domain>` only when the provider really signs in there.
 
 ## Ego Lite engine
 
