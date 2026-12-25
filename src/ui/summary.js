@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { TEMPLATE_REPO_WEB_URL } from "../core/paths.js";
 import { t } from "../i18n/index.js";
+import { describeFix } from "../core/template-history.js";
 import { LAYOUT_A } from "../core/release-layout.js";
 
 const SEPARATOR = "────────────────────────────────────────";
@@ -192,6 +193,16 @@ function isPlayReviewGuardUnanswered(targetRoot) {
   }
 }
 
+const MISSED_FIX_SCREEN_LIMIT = 8;
+
+// What a kept file goes without; the run log holds the whole list
+function printMissedFixes(err, missed) {
+  if (!missed || missed.fixes.length === 0) return;
+  err(`        ${missed.since ? t("done.missedSince", { version: missed.since }) : t("done.missedSinceUnknown")}`);
+  for (const fix of missed.fixes.slice(0, MISSED_FIX_SCREEN_LIMIT)) err(`          - ${describeFix(fix)}`);
+  if (missed.fixes.length > MISSED_FIX_SCREEN_LIMIT) err(`          ${t("done.missedMore", { n: missed.fixes.length - MISSED_FIX_SCREEN_LIMIT })}`);
+}
+
 // Notices about files the install kept, replaced or left out, each only when it applies
 function printWorkflowNotices({ err, ctx, targetRoot, YELLOW, CYAN, NC }) {
   // Workflows the user modified are kept as-is: say what differs and how to merge.
@@ -206,6 +217,7 @@ function printWorkflowNotices({ err, ctx, targetRoot, YELLOW, CYAN, NC }) {
         err(`        diff -u .github/workflows/${k.filename} ${k.incoming}`);
         err(`        git diff --no-index .github/workflows/${k.filename} ${k.incoming}`);
       }
+      printMissedFixes(err, k.missed);
     }
     if (kept.some((k) => k.incoming)) {
       err(`     💡 ${t("done.keptHint1")}`);
@@ -221,6 +233,25 @@ function printWorkflowNotices({ err, ctx, targetRoot, YELLOW, CYAN, NC }) {
     for (const k of keptTemplates) {
       err(`     📝 ${k.path}`);
       err(`        git diff --no-index ${k.path} ${k.incoming}`);
+      printMissedFixes(err, k.missed);
+    }
+  }
+
+  if (ctx?.isHistoryUnavailable) {
+    err("");
+    err(`  ${YELLOW}⚠️  ${t("done.historyUnavailable")}${NC}`);
+  }
+
+  // Workflows and scripts may now be of different versions: say whether every call still has its target
+  const scriptCalls = ctx?.scriptCalls;
+  if (scriptCalls) {
+    err("");
+    if (scriptCalls.length === 0) err(`  ✓ ${t("done.scriptCallsOk")}`);
+    else {
+      err(`  ${YELLOW}⚠️  ${t("done.scriptCallsTitle", { count: scriptCalls.length })}${NC}`);
+      for (const problem of scriptCalls) {
+        err(`     ${problem.workflow}:${problem.line}  ${t(`done.scriptCall.${problem.kind}`, { script: problem.script, detail: problem.detail })}`);
+      }
     }
   }
 

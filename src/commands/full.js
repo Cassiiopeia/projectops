@@ -1,6 +1,8 @@
 // full mode orchestrator.
 // Copy order: version.yml → readme → workflows → (deploy block) → scripts → config →
 //            util (per type) → issue → discussion → coderabbit → gitignore → setup_guide → (save options)
+import { missedDetails, isHistoryUnavailable } from "../core/template-history.js";
+import { reportScriptCalls } from "../core/script-calls.js";
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { writeText } from "../core/fsutil.js";
@@ -66,9 +68,9 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
 
   // 5. scripts / config
   //    Areas outside workflows are recorded too — so the log alone shows "were my scripts updated".
-  step("copy-scripts", () => copyScripts(tempDir, targetRoot));
-  // Templates and the label list the user changed are put back after the last step that rewrites them
+  // Scripts, templates and the label list the user changed are put back after the last step that rewrites them
   const userTemplates = guardUserTemplates(tempDir, targetRoot, { templateVersion, now });
+  step("copy-scripts", () => copyScripts(tempDir, targetRoot));
   let keptTemplates = [];
   try {
     step("copy-config", () => copyConfigFolder(tempDir, targetRoot));
@@ -104,7 +106,7 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
   } finally {
     keptTemplates = step("keep-user-templates", () => userTemplates.finish());
   }
-  for (const kept of keptTemplates) hooks.trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming });
+  for (const kept of keptTemplates) hooks.trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming, ...missedDetails(kept.missed) });
 
   // 9. Post-install verification — rereads the final result written to disk.
   //    Substitution happens scattered per file and auto tokens depend on resolver results,
@@ -125,5 +127,5 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
     hooks.trace?.event("verify", "required-key", name, { workflows: users });
   }
 
-  return { workflows: wfCounters, verification, keptTemplates };
+  return { workflows: wfCounters, verification, keptTemplates, scriptCalls: reportScriptCalls(targetRoot, hooks.trace), isHistoryUnavailable: isHistoryUnavailable(tempDir) };
 }

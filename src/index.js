@@ -223,7 +223,7 @@ async function runNonInteractive(opts, { cwd, source, clock }) {
 
     switch (opts.mode) {
       case "full": result = trace.step("install-full", () => runFull(context, tempDir, cwd, { trace })); break;
-      case "version": result = trace.step("install-version", () => runVersion(context, tempDir, cwd)); break;
+      case "version": result = trace.step("install-version", () => runVersion(context, tempDir, cwd, { trace })); break;
       case "workflows": result = trace.step("install-workflows", () => runWorkflows(context, tempDir, cwd, { trace })); break;
       case "issues": result = trace.step("install-issues", () => runIssues(context, tempDir, cwd)); break;
       default:
@@ -506,6 +506,8 @@ function printFinishSummary({ opts, cwd, context, types, version, branch, source
     counters: { workflows: result?.workflows?.copied ?? 0, workflowFiles: result?.workflows?.copiedFiles ?? [], utilModules: 0 },
     skippedConflicts: result?.workflows?.skippedConflicts ?? [],   // Merge notice
     keptTemplates: result?.keptTemplates ?? [],                     // Changed templates left as they were
+    isHistoryUnavailable: result?.isHistoryUnavailable,
+    scriptCalls: result?.scriptCalls,                               // Workflow calls the installed scripts cannot answer
     replacedBak: result?.workflows?.replacedBak ?? [],             // Notice for files replaced without a reference point
     legacyLeftover: migrationsResult?.confirmPending ?? [],         // Notice for old and new generations running together
     notInstalled: result?.workflows?.notInstalled ?? [],            // Notice for workflows not installed

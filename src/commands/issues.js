@@ -1,5 +1,6 @@
 // issues mode (installs issue/PR templates only).
 // Copies only issue/PR templates + Discussion templates.
+import { isHistoryUnavailable } from "../core/template-history.js";
 import { applyLabelStyle } from "../core/label-style.js";
 import { applyRepoLanguage } from "../core/repo-language.js";
 import { guardUserTemplates } from "../core/user-templates.js";
@@ -14,5 +15,6 @@ export function runIssues(context, tempDir, targetRoot = ".") {
   if (failed.length) console.error(t("language.overlayFailed", { n: failed.length, files: failed.map((f) => f.file).join(", ") }));
   stripIssueTemplateAssignees(targetRoot); // The overlay puts it back, so after it
   applyLabelStyle(targetRoot, context.labelStyle ?? "en");
-  return { keptTemplates: userTemplates.finish() };
+  const keptTemplates = userTemplates.finish();
+  return { keptTemplates, isHistoryUnavailable: isHistoryUnavailable(tempDir) };
 }
