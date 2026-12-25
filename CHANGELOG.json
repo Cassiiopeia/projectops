@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T06:21:33Z",
-    "currentVersion": "4.206.0",
+    "lastUpdated": "2026-12-25T06:29:53Z",
+    "currentVersion": "4.207.0",
     "projectType": "basic",
-    "totalReleases": 629,
+    "totalReleases": 630,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.207.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2266,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Orchestra lead notes can name a task or issue and be marked done; `status` shows the oldest open user requests, and `close` lists them before ending a run",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Orchestra lead notes can name a task or issue and be marked done; `status` shows the oldest open user requests, and `close` lists them before ending a run"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.206.0",
       "project_type": "basic",

@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.206.0  
-**Last updated:** 2026-12-25T06:21:33Z  
+**Current version:** 4.207.0  
+**Last updated:** 2026-12-25T06:29:53Z  
+
+---
+
+## [4.207.0] - 2026-12-25
+
+**PR:** #2266  
+
+**New features**
+- Orchestra lead notes can name a task or issue and be marked done; `status` shows the oldest open user requests, and `close` lists them before ending a run
 
 ---
 
