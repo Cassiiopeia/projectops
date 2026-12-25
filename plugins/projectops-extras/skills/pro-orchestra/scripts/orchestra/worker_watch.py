@@ -88,7 +88,11 @@ def event_of(run: Path, task: dict) -> tuple[str, str] | None:
     if agent_id and app_state.closed_ids(run, [agent_id]):
         return f"closed:{task.get('attempts', 0)}", app_state.closed_words([(task, agent_id)])
     if _has_worker_ended(run, task):
-        return f"ended:{task.get('attempts', 0)}", f"{task['id']} worker ended while {status}"
+        # Archived sessions are interrupted before this look, so the session here is alive and only not working
+        return f"ended:{task.get('attempts', 0)}", (
+            f"{task['id']} worker is not working and has not reported (status {status}); last step: "
+            f"{task.get('last_step') or 'none recorded'}. Read it or send it a prompt; resting on purpose: "
+            f"orchestra_cli.py watch --rest {agent_id} --until HH:MM")
     lease = task.get("lease_until")
     moment = leases.parse_timestamp(lease)
     overdue_seconds = (datetime.now(timezone.utc) - moment).total_seconds() if moment else 0
