@@ -12,6 +12,7 @@ Heavy or long work that would bloat one agent's context: split it across a lead 
 ## Rules that always apply
 
 - **Never answer a permission or folder-trust prompt for the user** (Claude started for the first time in a folder, an Orca tab, a terminal): tell them and wait.
+- **A scheduled or started Codex run needs its hooks trusted first** (`/hooks` in Codex), else it stops at "Hooks need review".
 - **Never wait in the foreground.** CI, builds, test suites, deploys, sleeps and polling never run inside your turn: `wait --for "<command>"` returns at once and wakes the lead when the job ends (`wait --worker tN` for one worker). Before the first one read `references/waiting.md`. In omp (also under Orca), close your own todo items before you end your turn to wait: open ones bring back incomplete-todo reminders.
 - **Workers start without permission prompts by default** (`workers.permissions=bypass`): do not ask before the `dispatch` call. Only the worker's prompt limits such a worker, which is an instruction, not enforcement: keep work that must not go wrong in the lead, or set `runtime-default` (`references/runtimes.md`).
 - Never run heavy commands (builds, test suites, E2E, large searches, device runs) or read large outputs as the lead: dispatch them. Workers return up to 10 lines plus file paths.
