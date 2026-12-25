@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T08:30:50Z",
-    "currentVersion": "4.208.6",
+    "lastUpdated": "2026-12-25T11:33:31Z",
+    "currentVersion": "4.208.7",
     "projectType": "basic",
-    "totalReleases": 637,
+    "totalReleases": 638,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.208.7",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2337,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * A new version now reaches npm even when a newer push cancels its checks: only a checked commit is published, the run turns red when nothing was published, and an older run never moves the latest version back\n  * The pull request that first installs the template no longer fails at the comment step",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A new version now reaches npm even when a newer push cancels its checks: only a checked commit is published, the run turns red when nothing was published, and an older run never moves the latest version back",
+            "The pull request that first installs the template no longer fails at the comment step"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.208.6",
       "project_type": "basic",

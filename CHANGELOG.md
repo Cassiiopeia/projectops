@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.208.6  
-**Last updated:** 2026-12-25T08:30:50Z  
+**Current version:** 4.208.7  
+**Last updated:** 2026-12-25T11:33:31Z  
+
+---
+
+## [4.208.7] - 2026-12-25
+
+**PR:** #2337  
+
+**Bug fixes**
+- A new version now reaches npm even when a newer push cancels its checks: only a checked commit is published, the run turns red when nothing was published, and an older run never moves the latest version back
+- The pull request that first installs the template no longer fails at the comment step
 
 ---
 
