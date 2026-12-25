@@ -178,7 +178,7 @@ npx projectops --mode skills
 ## 不适合的情况
 
 - **仅支持 GitHub。** 依赖 GitHub Actions 以及 Issue 和 PR。
-- **两个分支。** 发布从开发分支到默认分支（名称可在 `version.yml` 中修改）。
+- **发布分支。** 新安装时，从默认分支到 `deploy` 的 PR 就是发布。如果让默认分支负责部署，工作汇总到 `develop`，`develop` → `main` 的 PR 就是发布（本仓库采用这种方式）。分支名在 `version.yml` 中设置。
 - **约 60 个文件**会加入你的仓库（工作流、辅助脚本、模板）。
 - **发布频繁。** `latest` 跟随 `main`；`npx projectops@<version>` 只固定安装器，不固定工作流模板。
 - **服务器部署假定有可通过 SSH 访问的 Docker 主机。** 个人访问令牌是可选的（[设置](https://cassiiopeia.github.io/projectops/getting-started)）。

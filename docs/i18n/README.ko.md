@@ -178,7 +178,7 @@ npx projectops --mode skills
 ## 맞지 않는 경우
 
 - **GitHub 전용.** GitHub Actions와 이슈·PR을 전제로 합니다.
-- **브랜치 두 개.** 릴리스는 개발 브랜치에서 기본 브랜치로 갑니다 (이름은 `version.yml`에서 바꿈).
+- **릴리스용 브랜치.** 새로 설치하면 기본 브랜치에서 `deploy`로 가는 PR이 릴리스입니다. 기본 브랜치에서 배포하도록 고르면 작업은 `develop`에 모이고 `develop` → `main` PR이 릴리스입니다(이 레포의 방식). 브랜치 이름은 `version.yml`에서 바꿉니다.
 - **약 60개 파일**이 레포에 추가됩니다 (워크플로, 보조 스크립트, 템플릿).
 - **릴리스가 잦습니다.** `latest`는 `main`을 따릅니다. `npx projectops@<버전>`은 설치 도구만 고정하고 워크플로 템플릿은 고정하지 않습니다.
 - **서버 배포는 SSH로 접속되는 Docker 호스트를 가정합니다.** 개인 액세스 토큰은 선택입니다 ([설정](https://cassiiopeia.github.io/projectops/ko/getting-started)).

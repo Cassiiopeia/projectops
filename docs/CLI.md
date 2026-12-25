@@ -27,8 +27,8 @@
 | 3 | 프로젝트 성격 | 서버·앱을 배포하는지, 라이브러리를 배포하는지에 따라 이후 질문을 줄입니다 |
 | 4 | 실행물 배포 방식 | Docker + SSH 서버 배포(기본), Vercel, 배포 안 함 |
 | 5 | PR 댓글 방식 | 변경 요약, 코드 리뷰(CodeRabbit), 둘 다, 사용 안 함 |
-| 6 | 개발(릴리스 소스) 브랜치 | 개발을 모아 기본 브랜치로 올리는 브랜치(기본 `develop`). 없으면 만들고 원격 push까지 제안합니다 |
-| 7 | 배포 브랜치 | push되면 배포 워크플로(스토어 업로드, 서버 배포)가 도는 브랜치. 기본값은 기본 브랜치이고, `deploy`처럼 따로 둘 수 있습니다. 없으면 알려 주고 만들지 물어봅니다(기본 아니요). 처음 push하면 배포가 돈다고 경고합니다 |
+| 6 | 배포 브랜치 | push되면(또는 릴리스 PR이 병합되면) 버전이 오르고 릴리스·배포 워크플로가 도는 브랜치. 새 설치 기본값은 `deploy`이고, 이때 작업은 기본 브랜치에서 합니다 |
+| 7 | 개발(릴리스 소스) 브랜치 | 6에서 기본 브랜치를 골랐을 때만 묻습니다(기본 `develop`). 없으면 만들고 원격 push까지 제안합니다 |
 | 8 | Secret 서버 백업 워크플로우 | 포함 여부 |
 | 9 | 배포 환경 값 | 서비스 이름, 도메인, JDK 버전 등. "기본값 그대로 전부 설치"를 고를 수 있습니다 |
 | 10 | AI 에이전트 스킬 | Claude Code, Cursor, Gemini CLI, Codex CLI, GitHub Copilot, PI, omp(oh-my-pi)에 함께 설치할지 |
@@ -73,8 +73,8 @@ npx projectops --intent library
 | `--intent KIND` | 프로젝트 성격: `app` `library` `both` `none` `manual`. 생략하면 `--deploy`/`--publish`에서 추정. `library`/`none`은 배포 질문을, `app`/`none`은 publish 질문을 건너뜁니다 |
 | `--deploy TARGET` | 배포 방식 택1: `docker-ssh`(기본) `vercel` `none` |
 | `--publish CSV` | publish 대상: `nexus,npm,github-packages` (기본 없음) |
-| `--deploy-branch NAME` | 릴리스 PR의 head 브랜치(기본 `develop`). 기본(배포) 브랜치와는 별개입니다 |
-| `--deploy-trigger-branch NAME` | push되면 배포 워크플로우가 도는 브랜치. 기본 브랜치와 다를 때만 지정 (기본: 기본 브랜치) |
+| `--release-branch NAME` | 배포되는 브랜치. 새 설치 기본값은 `deploy`(기본 브랜치 → `deploy` PR이 릴리스). 기본 브랜치 이름을 주면 `develop` → 기본 브랜치 구성 |
+| `--development-branch NAME` | 개발 브랜치(기본 `develop`). 기본 브랜치에서 배포할 때만 씁니다 |
 | `--create-development-branch` | 비대화형 실행에서 개발 브랜치가 없으면 기본 브랜치에서 만들고 origin에 push. 이미 있으면 아무것도 하지 않고, push 때 자격 증명을 묻지 않아 로그인이 필요한 원격이면 기다리지 않고 바로 실패하며, push가 실패해도 실행은 계속되고 직접 실행할 명령을 안내합니다 (기본 꺼짐) |
 | `--secret-backup` / `--no-secret-backup` | Secret 백업 워크플로우 포함 / 제외 |
 | `--ai-summary` / `--no-ai-summary` | PR 변경 요약 워크플로우 포함 / 제외 |
