@@ -123,8 +123,11 @@ def _with_uncommitted_warning(context: RunContext, args, answer: dict, commit: s
 def cmd_claim(args) -> dict:
     """Worker takes a task (one winner when several claim at once); files and dependencies are checked"""
     def execute(context: RunContext) -> dict:
-        profile, model, correction = _real_account(context, args)
-        mismatch = _dispatched_elsewhere(context, args, profile)
+        # A task on a fresh clone is claimed by the lead for a worker that runs no command: not this process's account
+        task = ledger.get_task(context.run, args.task_id)
+        is_recorded_for_worker = not isinstance(task, Refusal) and reply_dispatch.is_reply_task(task)
+        profile, model, correction = (args.profile, args.model, None) if is_recorded_for_worker else _real_account(context, args)
+        mismatch = None if is_recorded_for_worker else _dispatched_elsewhere(context, args, profile)
         if mismatch:
             return refusal_answer(context, mismatch)
         refusal = accounts.refusal(context.effective, profile)
