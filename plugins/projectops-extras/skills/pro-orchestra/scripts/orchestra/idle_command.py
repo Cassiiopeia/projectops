@@ -42,7 +42,7 @@ def tree_cpu_seconds(root_pid: int) -> Optional[float]:
 
 
 class IdleWatch:
-    """Minutes since the command tree last used the processor, from one reading per look"""
+    """Seconds since the command tree last used the processor, from one reading per look"""
 
     def __init__(self):
         self._baseline: Optional[float] = None

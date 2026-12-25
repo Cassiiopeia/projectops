@@ -263,7 +263,7 @@ class PaseoRuntime:
         row = next((row for row in rows if isinstance(row, dict) and row.get("id") == agent_id), None) if isinstance(rows, list) else None
         if row is None:
             return None
-        return row.get("status") == "running" or _has_background_work(row)
+        return row.get("status") == RUNNING_STATUS or _has_background_work(row)
 
     def start_session(self, title: str, prompt: str, cwd: str, agent_name: str, model: str, settings: dict) -> tuple:
         """paseo run in the workspace of cwd (--cwd is ignored inside a Paseo agent), checked against the folder it names"""

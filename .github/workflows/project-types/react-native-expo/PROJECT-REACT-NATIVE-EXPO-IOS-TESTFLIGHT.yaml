@@ -490,7 +490,7 @@ jobs:
               --workspace "$GITHUB_WORKSPACE" --version "$VERSION" \
               --out-dir "$NOTES_OUT" --default-file "$NOTES_FILE" \
               --override "${STORE_WHATS_NEW_OVERRIDE:-}" || NOTES_STATUS=$?
-            # 3: the override is Korean and a listing language has no translation. Stop before a wrong-language store text goes up (#2204)
+            # 3: the override is Korean and a listing language has no translation. Stop before a wrong-language store text goes up
             if [ "$NOTES_STATUS" = "3" ] && [ "${DEPLOY_MODE:-store_only}" != "store_only" ]; then
               echo "::error title=What's New override language::The override is Korean and a listing language has no store_notes. Add the translations to the release, or write the override in that language."
               exit 1

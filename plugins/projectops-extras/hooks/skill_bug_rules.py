@@ -40,9 +40,9 @@ ARGPARSE_ERROR_LINE_PATTERN = re.compile(r"^\S*: error: |\berror: ", re.MULTILIN
 # One JSON result line printed by a projectops CLI
 RESULT_LINE_PATTERN = re.compile(r'^\{"ok":\s*(true|false)', re.MULTILINE)
 _CALL_END_PATTERN = re.compile(r"&&|\|\||[;|\n]")
-# stdout of one call sent to /dev/null (">/dev/null", "1>", "&>", ">>"; "2>/dev/null" drops only stderr)
 # argparse usage inside a bad_args answer: "usage: <program> <subcommand> ..."
 _USAGE_SUBCOMMAND_PATTERN = re.compile(r"usage: [\w.]+ ([a-z][\w-]*)")
+# stdout of one call sent to /dev/null (">/dev/null", "1>", "&>", ">>"; "2>/dev/null" drops only stderr)
 _STDOUT_DISCARDED_PATTERN = re.compile(r"(?:(?<!\S)(?:&|1)?|(?<=[^\s\d&]))>>?\s*/dev/null")
 # Exceptions raised inside projectops files (pipe parsers the agent added, <stdin>/<string>, excluded)
 CLI_CRASH_PATTERN = re.compile(r'File "[^"]*(?:_cli\.py|/pro_[a-z_]+/|/scripts/common/|/git_worktree/|/figma_tools/|/oss_consult/)[^"]*", line')

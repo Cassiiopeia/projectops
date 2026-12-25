@@ -1,7 +1,7 @@
 // workflows mode (installs workflows only).
 // Order: copy_workflows → update_version_yml_deploy (only if version.yml exists) → scripts → config → util (per type) → setup_guide.
 // (Does not generate version.yml — adds the deploy block only when a version.yml already exists.)
-import { missedDetails, isHistoryUnavailable } from "../core/template-history.js";
+import { isHistoryUnavailable } from "../core/template-history.js";
 import { reportScriptCalls } from "../core/script-calls.js";
 import { join } from "node:path";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,7 +12,7 @@ import { copyScripts, copyConfigFolder, copySetupGuide } from "../core/copy/simp
 import { copyUtilModules } from "../core/copy/util.js";
 import { convertLegacySingularType, mergeDeployValues, commentsFor, upsertBranchKeys } from "../core/version-yml.js";
 import { installAgentGuide } from "../core/agent-guide.js";
-import { guardUserTemplates } from "../core/user-templates.js";
+import { guardUserTemplates, traceKeptTemplates } from "../core/user-templates.js";
 import { recordExcludedWorkflows } from "../core/exclusion-record.js";
 import { verifyInstall } from "../core/verify.js";
 
@@ -47,7 +47,7 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   recordExcludedWorkflows(targetRoot, context);
   for (const t of types) copyUtilModules(tempDir, t, { force }, targetRoot);
   const keptTemplates = userTemplates.finish();
-  for (const kept of keptTemplates) hooks.trace?.event("copy", "kept-user-template", kept.path, { incoming: kept.incoming, ...missedDetails(kept.missed) });
+  traceKeptTemplates(hooks.trace, keptTemplates);
   copySetupGuide(tempDir, targetRoot, types, context.language);
   installAgentGuide(targetRoot, context.templateVersion);
 

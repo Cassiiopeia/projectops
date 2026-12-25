@@ -19,7 +19,7 @@ SAME_WINDOW_MINUTES = 10
 FULL_PERCENT = 100.0
 
 
-def record_and_warn(run: Path, profiles: Iterable, other_room: bool, now: Optional[float] = None) -> list:
+def record_and_warn(run: Path, profiles: Iterable, has_other_room: bool, now: Optional[float] = None) -> list:
     """Stores this reading of every profile the run works on > one warning line per account that fills before its reset"""
     now = time.time() if now is None else now
     running = _running_by_profile(run)
@@ -35,7 +35,7 @@ def record_and_warn(run: Path, profiles: Iterable, other_room: bool, now: Option
                 continue
             reading = [now, window.used_percent, now + window.resets_in_minutes * 60]
             recent = [row for row in kept.get(alias, []) if now - row[0] <= LOOKBACK_MINUTES * 60]
-            line = _line(alias, recent, reading, running[alias], other_room, _cap_schedule(alias))
+            line = _line(alias, recent, reading, running[alias], has_other_room, _cap_schedule(alias))
             if line:
                 lines.append(line)
             kept[alias] = [*recent, reading]
@@ -62,7 +62,7 @@ def _minutes_to_cap(used: float, rate: float, reset_minutes: float, schedule: li
     return None
 
 
-def _line(alias: str, earlier: list, reading: list, running: int, other_room: bool, schedule: list) -> Optional[str]:
+def _line(alias: str, earlier: list, reading: list, running: int, has_other_room: bool, schedule: list) -> Optional[str]:
     """None while the pace cannot be read, or when the reset comes first"""
     now, used, resets_at = reading
     same_window = [row for row in earlier if abs(row[2] - resets_at) <= SAME_WINDOW_MINUTES * 60
@@ -78,7 +78,7 @@ def _line(alias: str, earlier: list, reading: list, running: int, other_room: bo
         return None
     full_minutes, cap = met
     fits = int(running * full_minutes / reset_minutes)
-    room = ("another allowed account has room" if other_room else "no other allowed account has room")
+    room = ("another allowed account has room" if has_other_room else "no other allowed account has room")
     limit = "is full" if cap >= FULL_PERCENT else f"meets its {cap:g}% cap"
     when = f"in about {round(full_minutes)} min at this pace" if full_minutes >= 1 else "now"
     return (f"{alias} {limit} {when}, {round(reset_minutes - full_minutes)} min before its reset "

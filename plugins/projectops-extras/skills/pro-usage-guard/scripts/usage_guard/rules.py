@@ -8,7 +8,7 @@ import re
 from datetime import date, datetime, time, timedelta, tzinfo
 
 from .pace import WEEKLY_LENGTH, pace_check, window_length
-from .snapshot import STATUS_NETWORK, STATUS_OK, STATUS_RATE_LIMITED, STATUS_RENEWS_ON_START, STATUS_SERVER, UsageSnapshot, Window
+from .snapshot import STATUS_NETWORK, STATUS_OK, STATUS_RATE_LIMITED, STATUS_RENEWS_ON_START, STATUS_SERVER, UTC_TIMESTAMP_FORMAT, UsageSnapshot, Window
 
 # Endpoint trouble, not the account: answered by on_lookup_error instead of on_unknown
 LOOKUP_ERROR_STATUSES = (STATUS_RATE_LIMITED, STATUS_SERVER, STATUS_NETWORK)
@@ -113,7 +113,7 @@ def normalize_rule(raw: dict) -> dict:
     rule[limit_key] = int(limit) if limit.is_integer() else limit
     until_at = parse_until_at(raw.get("until_at"))
     if until_at is not None:
-        rule["until_at"] = until_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+        rule["until_at"] = until_at.strftime(UTC_TIMESTAMP_FORMAT)
     for flag in ("exempt_on_reset_day", "keep_near_reset"):
         if raw.get(flag) is True:
             rule[flag] = True

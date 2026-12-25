@@ -155,7 +155,7 @@ def _pull(args, udid: str, bundle_id: str) -> int:
 def run(action: str, args, udid: str) -> int:
     set_area("ios")
     problem = guards.require_unlocked(udid)
-    # 읽기만 하는 shot: 잠금 상태를 못 읽어도 진행 (devicectl 이 못 붙는 iOS 18 폰)
+    # shot only reads: go on when the lock state is unreadable (iOS 18 phones devicectl cannot attach to)
     if problem is not None and not (action == "shot" and problem["code"] == "phone_lock_state_unknown"):
         return _failed(action, udid, problem)
     if action == "install":
