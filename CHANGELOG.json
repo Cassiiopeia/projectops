@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T02:26:05Z",
-    "currentVersion": "4.203.0",
+    "lastUpdated": "2026-12-25T03:11:46Z",
+    "currentVersion": "4.204.0",
     "projectType": "basic",
-    "totalReleases": 622,
+    "totalReleases": 623,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.204.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 2240,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Improvements**\n  * The `watch` answer lists who rests until when (`rest_until`), so a lead can see that `watch --rest --until` took effect (#2229).",
+      "parsed_changes": {
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "The `watch` answer lists who rests until when (`rest_until`), so a lead can see that `watch --rest --until` took effect (#2229)."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.203.0",
       "project_type": "basic",

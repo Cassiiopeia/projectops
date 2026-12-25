@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.203.0  
-**Last updated:** 2026-12-25T02:26:05Z  
+**Current version:** 4.204.0  
+**Last updated:** 2026-12-25T03:11:46Z  
+
+---
+
+## [4.204.0] - 2026-12-25
+
+**PR:** #2240  
+
+**Improvements**
+- The `watch` answer lists who rests until when (`rest_until`), so a lead can see that `watch --rest --until` took effect (#2229).
 
 ---
 
