@@ -42,28 +42,21 @@ import subprocess
 import sys
 from pathlib import Path
 
+import release_notes
 from store_review import _version_key
 
 # ------------------------- What may leave the repository ---------------------------
 # Every outlet (CHANGELOG.md, testers, stores) reads notes through these two functions
 
-# Heading that opens the release notes block of a release PR: an internal contract, never shown to users
-_SUMMARY_HEADING_RE = re.compile(r"^\s*(?:#+\s*)?summary by coderabbit(?:\.ai)?\s*$", re.IGNORECASE | re.MULTILINE)
-_SUMMARY_END = "<!-- end of auto-generated comment"
-# Block headings and rules that carry no note ("\ub9b4..." = "release notes" in Korean)
-_FRAME_LINE_RE = re.compile(
-    "^\\s*(?:#+\\s*(?:release notes|\ub9b4\ub9ac\uc2a4 \ub178\ud2b8|\ub9b4\ub9ac\uc988 \ub178\ud2b8)\\s*$|(?:-{3,}|\\*{3,})\\s*$)",
-    re.IGNORECASE)
+def strip_release_frame(text: str, *, is_for_app_users: bool) -> str:
+    """Release notes inside the block that has them, without marker and headings.
 
-
-def strip_release_frame(text: str) -> str:
-    """Release notes without the block marker, its headings and HTML comments"""
-    heading = _SUMMARY_HEADING_RE.search(text or "")
-    if heading:
-        text = text[heading.end():].split(_SUMMARY_END, 1)[0]
-    text = re.sub(r"<!--.*?-->", "", text or "", flags=re.DOTALL)
-    lines = [line.rstrip() for line in text.split("\n") if not _FRAME_LINE_RE.match(line)]
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    Links and authors go for app users and from another tool's generated notes, else they stay
+    """
+    found = release_notes.read(text)
+    source, notes = found if found and found[0] != "person" else (None, text)
+    return release_notes.public_notes(
+        notes, should_drop_links=is_for_app_users or source in release_notes.GENERATED_BY_OTHER_TOOLS)
 
 
 def note_groups(parsed_changes: dict | None) -> list[tuple[str, list[str]]]:
@@ -193,7 +186,7 @@ def plain_store_text(notes: str, platform: str | None = None) -> str:
     """
     items: list[str] = []
     is_internal_section = False
-    for line in (notes or "").splitlines():
+    for line in release_notes.public_notes(notes, should_drop_links=True).splitlines():
         section = _SECTION_LINE.match(line)
         if section:
             is_internal_section = bool(_INTERNAL_SECTION.search(section.group("bold") or section.group("heading")))
@@ -268,7 +261,8 @@ def locale_text(release: dict | None, locale: str, default_text: str,
     for key, value in notes.items():
         if canonical(key) == locale and str(value or "").strip():
             # A translation written without bullets is kept as written
-            text = drop_other_platform_lines(plain_store_text(str(value)) or str(value).strip(), platform)
+            text = drop_other_platform_lines(
+                plain_store_text(str(value)) or release_notes.public_notes(str(value), should_drop_links=True), platform)
             if text:
                 return text, "store_notes"
     return default_text, "default"

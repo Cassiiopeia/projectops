@@ -54,7 +54,7 @@ Write as if an ordinary user is reading "what changed in this update?".
 
 **Save with the Write tool to the `path` that `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy notes-path {OWNER} {REPO}` returns** (the OS temp folder, not inside the repo: a lost draft breaks nothing, and the `{OWNER}__{REPO}` prefix keeps several repos or agents deploying at once from colliding). The command creates the folder. Then pass this **absolute path** (`NOTES_FILE`) to the CLI as is.
 
-Use a structure **100% identical** to the format the workflow parses. Use only the `release_language.headings` values from `detect-release-context` for the heading and category names (#977), and omit categories with no items. Write the note lines in `release_language.notes_language` too.
+Write **only the notes**: group headings and items, no markers. `create-pr` and `update-pr` put them into the release-notes block themselves and refuse empty or broken input with a `code` and the next command. Use only the `release_language.headings` values from `detect-release-context` for the category names (#977), and omit categories with no items. Write the note lines in `release_language.notes_language` too.
 
 | Field | `ko` | `en` |
 |---|---|---|
@@ -63,12 +63,6 @@ Use a structure **100% identical** to the format the workflow parses. Use only t
 | `docs` · `etc` | 문서 · 기타 | Documentation · Other |
 
 ```
-<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
-
-## Summary by CodeRabbit
-
-## {headings.heading}
-
 * **{headings.feat}**
   * (item)
 
@@ -83,8 +77,6 @@ Use a structure **100% identical** to the format the workflow parses. Use only t
 
 * **{headings.etc}**
   * (item)
-
-<!-- end of auto-generated comment: release notes by coderabbit.ai -->
 ```
 
 > Per-language store translations (when `release_language.store.translation_targets` is not empty) are appended as a separate block **after** this structure. Format and rules: `store-translations.md`. Do not change the structure above itself.

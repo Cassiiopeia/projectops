@@ -22,7 +22,8 @@ from common.gh_client import (  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_context import APP_SIGNAL_HINTS, collect_app_signals, load_config, read_app_release  # noqa: E402
-from release_tools import read_repo_language, wrap_release_notes  # noqa: E402
+import release_notes  # noqa: E402
+from release_tools import merge_release_notes, outdated_workflow_note, read_repo_language, wrap_release_notes  # noqa: E402
 from store_review_cli import apply_release_label, unsupported_message, workflows_without_review_policy  # noqa: E402
 
 SKILL_FOLDER_NAME = "changelog-deploy"
@@ -156,9 +157,14 @@ def cmd_create_pr(args) -> int:
         ahead_by = None
     if ahead_by == 0 and not args.allow_empty:
         return emit(_nothing_to_deploy_response(args))
-    # The tool wraps the marker block — hand-written ones go wrong and the body gets wiped
+    # The tool writes the marker block — hand-written ones go wrong
     project_root = Path(args.project_root).resolve() if args.project_root else _git_root_or_cwd()
-    body, wrapped = wrap_release_notes(body, read_repo_language(project_root))
+    language = read_repo_language(project_root)
+    try:
+        body, wrapped = wrap_release_notes(body, language)
+    except release_notes.NotesRefused as refused:
+        return emit({"ok": False, "code": refused.code, "summary": refused.reason, "error": refused.reason,
+                     "next": refused.next_step})
     try:
         result = create_pull_request(args.owner, args.repo, args.title, body, args.head, args.base, pat)
     except GitHubAPIError as e:
@@ -174,7 +180,7 @@ def cmd_create_pr(args) -> int:
 
     pr_number = result.get("number")
     mark = _mark_store_review(args, pat, pr_number)
-    guard_summary = _reinject_body_if_cleared(args, pat, pr_number, body)
+    guard_summary = _reinject_body_if_cleared(args, pat, pr_number, body, language)
     out = {
         **result,
         **mark,
@@ -186,6 +192,9 @@ def cmd_create_pr(args) -> int:
         out["notes_wrapped"] = True
     if guard_summary:
         out["body_guard"] = guard_summary
+    template_note = outdated_workflow_note(project_root)
+    if template_note:
+        out["template_note"] = template_note
     return emit(out)
 
 
@@ -203,8 +212,8 @@ def _mark_store_review(args, pat, pr_number) -> dict:
         return {"store_review_warning": f"the PR was created but the store-review label failed ({e}); add it with update-pr {args.owner} {args.repo} {pr_number} --store-review {args.store_review}"}
 
 
-def _reinject_body_if_cleared(args, pat, pr_number, body) -> str | None:
-    """Re-inject the body if the workflow emptied it right after PR creation. Returns a result summary (None if no body)
+def _reinject_body_if_cleared(args, pat, pr_number, body, language) -> str | None:
+    """Re-inject the notes if an older workflow emptied the body right after PR creation. Returns a result summary (None if no body)
 
     RELEASE-CHANGELOG step 2 can reset the body usually within 3~10 seconds after the PR opens.
     Check the body after 15 seconds and re-inject with update-pr if empty > step 8 polling catches the body on the first try.
@@ -215,8 +224,9 @@ def _reinject_body_if_cleared(args, pat, pr_number, body) -> str | None:
     time.sleep(15)
     try:
         detail = get_pull_detail(args.owner, args.repo, pr_number, pat)
-        if "Summary by CodeRabbit" not in (detail.get("body") or ""):
-            update_pull_request(args.owner, args.repo, pr_number, pat, body=body)
+        current = detail.get("body") or ""
+        if release_notes.read_ours(current) is None:
+            update_pull_request(args.owner, args.repo, pr_number, pat, body=merge_release_notes(current, body, language))
             return "body re-injected (recovered from the workflow step 2 race)"
         return "body intact; no re-injection needed"
     except GitHubAPIError:

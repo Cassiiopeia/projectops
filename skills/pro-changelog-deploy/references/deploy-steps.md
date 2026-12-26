@@ -138,7 +138,7 @@ Note writing, file location, fixed structure and approval messages: `release-not
 
 ## Step 6: Create the deploy PR (with the release notes in the body)
 
-Create the deploy PR without waiting for the VERSION-CONTROL workflow. The key is to **create it with the release notes file from step 5 as the body**. The PR must contain `Summary by CodeRabbit` from the start, or RELEASE-CHANGELOG resets the body.
+Create the deploy PR without waiting for the VERSION-CONTROL workflow. The key is to **create it with the release notes file from step 5 as the body**. The PR must contain the notes from the start, or RELEASE-CHANGELOG resets the body.
 
 **6-1. Find an open deploy PR** — read `pr.number` from the output JSON. If it has a value, reuse it (6-2a); if not (`no_pr`), create a new one (6-2b).
 
@@ -173,7 +173,7 @@ show "❌ PR create/update failed" with the response JSON and stop.
 
 ## Step 7: Verify automerge (deploy-status)
 
-Right after creating the PR, **do not write ad-hoc Python into `/tmp`**; check with this one reusable command. It looks up the PR merge state, the CodeRabbit body, the workflow run and the deploy HEAD at once and returns JSON with a `verdict`. Action per verdict: the SKILL.md table.
+Right after creating the PR, **do not write ad-hoc Python into `/tmp`**; check with this one reusable command. It looks up the PR merge state, the release notes in the body, the workflow run and the deploy HEAD at once and returns JSON with a `verdict`. Action per verdict: the SKILL.md table.
 
 ```bash
 PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py \
@@ -182,7 +182,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py \
 
 > **Do not use sleep when re-checking.** Wait inside the tool with `deploy-status --wait` (in a pro-orchestra run: as an `orchestra_cli.py wait --for` job, then end your turn), then call the `deploy-status` command from the `next` hint again. (Claude Code Bash blocks `sleep 120`; there, pace longer waits with `ScheduleWakeup`.)
 >
-> **Re-check interval (measured)**: when the PR is created with the release notes in the body, there is no 10-minute CodeRabbit wait, so automerge **usually finishes within 60 seconds** (one cycle of VERSION-CONTROL → CHANGELOG → automerge; measured in #317 and #318, both merged within 60 seconds). So in Claude Code re-check with `ScheduleWakeup(delaySeconds=60)` and repeat every 60 seconds until `merged`. **The minimum `ScheduleWakeup` value is 60 seconds**, so 45 or 30 is clamped to 60 — 60 seconds is effectively the shortest interval. Do not use longer values like 90 seconds; they notice a finished deploy late and waste time. (60 seconds is within the 270-second cache window, so there is no cost penalty.)
+> **Re-check interval (measured)**: when the PR is created with the release notes in the body, there is no wait for notes, so automerge **usually finishes within 60 seconds** (one cycle of VERSION-CONTROL → CHANGELOG → automerge; measured in #317 and #318, both merged within 60 seconds). So in Claude Code re-check with `ScheduleWakeup(delaySeconds=60)` and repeat every 60 seconds until `merged`. **The minimum `ScheduleWakeup` value is 60 seconds**, so 45 or 30 is clamped to 60 — 60 seconds is effectively the shortest interval. Do not use longer values like 90 seconds; they notice a finished deploy late and waste time. (60 seconds is within the 270-second cache window, so there is no cost penalty.)
 
 ## Step 8: Report the result
 
@@ -194,7 +194,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py \
   • deploy PR: #NNN
   • release notes: written
 
-The RELEASE-CHANGELOG workflow uses the release notes in the body ("Summary by CodeRabbit" format)
+The RELEASE-CHANGELOG workflow uses the release notes in the body
 as is, updates CHANGELOG, and then automerges into {BASE_BRANCH}.
 
 Progress: https://github.com/{owner}/{repo}/actions

@@ -422,7 +422,7 @@ issue title : feat : change description https://github.com/.../issues/123
 ### `/pro-changelog-deploy`
 
 **What does it do?**
-It pushes the `develop` branch, creates a release PR (`deploy` PR) to `main`, and **writes the release notes itself** into the PR body. When the `PROJECT-COMMON-RELEASE-CHANGELOG` workflow detects the "Summary by CodeRabbit" phrase, it updates the CHANGELOG and automerge proceeds automatically. If automerge fails, it closes the existing PR and retries with a new one.
+It pushes the `develop` branch, creates a release PR (`deploy` PR) to `main`, and **writes the release notes itself** into the PR body. When the `PROJECT-COMMON-RELEASE-CHANGELOG` workflow finds the release notes, it updates the CHANGELOG and automerge proceeds automatically. If automerge fails, it closes the existing PR and retries with a new one.
 
 **Modifies**: nothing (only GitHub API calls)
 **Returns**: the `develop → main` release PR (deploy PR) URL + a notice that the release notes are written

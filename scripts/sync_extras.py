@@ -63,6 +63,8 @@ CORE_COPIES = [
     ("scripts/common/projectops_paths.py", "skills/pro-ui-design/scripts/pro_ui_design/tunnel/projectops_paths.py"),
     # Store review policy rules: the original is a workflow script (installed into app repos), the skill CLI reuses the same pure rules
     (".github/scripts/store_review.py", "skills/pro-changelog-deploy/scripts/store_review.py"),
+    # Release-notes markers and writing: the skill writes the PR body with the same code the workflow reads it with
+    (".github/scripts/release_notes.py", "skills/pro-changelog-deploy/scripts/release_notes.py"),
 ]
 
 def copy_pairs():

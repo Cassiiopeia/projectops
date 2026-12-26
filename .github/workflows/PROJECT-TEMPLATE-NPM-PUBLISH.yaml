@@ -223,7 +223,7 @@ jobs:
             exit 1
           fi
 
-          python3 .github/scripts/changelog_manager.py export --version "$VERSION" --output release_notes.txt || true
+          python3 .github/scripts/changelog_manager.py export --version "$VERSION" --output release_notes.txt --for-repository || true
           [ -s release_notes.txt ] || echo "See CHANGELOG.md for the changes in release $VERSION." > release_notes.txt
 
           # make_latest keeps an older version from becoming the repository's "Latest" release
