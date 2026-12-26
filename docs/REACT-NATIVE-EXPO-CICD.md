@@ -18,7 +18,7 @@
 | `PROJECT-REACT-NATIVE-EXPO-IOS-TESTFLIGHT` | `main` push(릴리스), 수동, `@projectops app build` / `ios build` 댓글(테스트) | `expo prebuild` > 서명된 IPA > TestFlight (릴리스 빌드는 App Store 심사까지 가능, 아래 참고) |
 | `PROJECT-REACT-NATIVE-EXPO-ANDROID-PLAYSTORE-CICD` | `main` push, 수동 | 서명된 AAB > Play 스토어 내부 테스트 > 비공개 테스트 |
 | `PROJECT-REACT-NATIVE-EXPO-PROJECTOPS-APP-BUILD-TRIGGER` | 이슈·PR 댓글 | 댓글의 브랜치로 테스트 APK·TestFlight 빌드 시작 |
-| `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` | 1시간마다, 수동 | 앞선 심사가 끝나면 대기열의 가장 최신 iOS 빌드를 App Store 심사에 제출 (빌드 없음, 대기열이 비면 몇 초 만에 끝남) |
+| `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` | 예약(보통 몇 시간 간격), 수동 | 앞선 심사가 끝나면 대기열의 가장 최신 iOS 빌드를 App Store 심사에 제출 (빌드 없음, 대기열이 비면 몇 초 만에 끝남) |
 | `PROJECT-REACT-NATIVE-EXPO-IOS-RERUN` | iOS 워크플로 종료 시 | macOS 러너를 받지 못해 취소된 작업을 한 번만 다시 실행 |
 
 **`.github/config/store-deploy.json`**: Android 워크플로는 `android.promote_closed_testing`(비공개 테스트 승급)과 `wait_for_review` 를 읽습니다. 이 파이프라인은 비공개 테스트까지라 프로덕션 설정(`deploy_mode`, `production_rollout`, `release_after_approval`)은 적용하지 않고 경고로 알립니다.
@@ -43,7 +43,7 @@
   push는 설정 파일에 `ios.auto_submit_on_push`가 없으면 `store_only`로 낮춥니다(#816). 테스트 빌드(댓글, `mode: test`)는 항상 TestFlight까지만 갑니다.
   `STORE_RELEASE_MODE`(`auto`/`manual`, 승인 뒤 출시 주체)는 [Flutter 안내](./FLUTTER-CICD-OVERVIEW.md#출시-방식-store_release_mode)와 같습니다.
   심사 중인 이전 버전은 [`store.review_policy`](./FLUTTER-CICD-OVERVIEW.md#심사-중인-버전-storereview_policy) 규칙을 따릅니다(#1644): 심사 시작 전이면 취소하고 새 버전 제출,
-  심사 중이거나 첫 출시면 건드리지 않고 대기열에 둔 뒤 `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE`(1시간마다)가 심사가 끝나면 가장 최신 빌드를 제출합니다.
+  심사 중이거나 첫 출시면 건드리지 않고 대기열에 둔 뒤 `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE`(보통 몇 시간 간격)가 심사가 끝나면 가장 최신 빌드를 제출합니다.
   수동 실행 입력 `store_review`로 그 실행만 바꿀 수 있습니다. Android는 `hold`만 적용하며 내부 테스트까지만 올립니다.
   스토어 '새로운 기능' 문구는 해당 버전의 CHANGELOG입니다(수동 실행 입력 `whats_new_override`로 그 실행만 바꿉니다).
 - **패키지·번들 ID**는 해석된 앱 설정(`npx expo config`, `app.config.js`도 지원)에서 읽습니다.
