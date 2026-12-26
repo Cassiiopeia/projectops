@@ -385,5 +385,7 @@
   "test_build.version_note": "ℹ️ 버전 조정: {reason}",
   "test_build.stale_note": "⚠️ 이 브랜치가 기본 브랜치보다 오래됐습니다 ({reason}). 기본 브랜치를 병합하는 것을 권장합니다.",
   "test_testflight.deployed.message": "📱 **TestFlight에서 테스트 앱을 다운로드할 수 있습니다.**",
-  "test_testflight.notes.version_update": "v{version} 업데이트"
+  "test_testflight.notes.version_update": "v{version} 업데이트",
+  "store_review.held.title": "대기 중인 버전 확인 필요: {build}",
+  "store_review.held.body": "대기 중인 {build} 는 자동으로 제출하지 않았습니다. App Store Connect 를 확인한 뒤 거기서 제출하거나 배포를 다시 실행해 주세요."
 }

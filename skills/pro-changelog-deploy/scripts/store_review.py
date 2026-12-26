@@ -718,11 +718,10 @@ def open_held_issue_once(entry: dict) -> None:
                 return
             if len(issues) < 100:
                 break
+        from i18n.messages import t
         _github_call("POST", "issues", {
-            "title": f"대기 중인 버전 확인 필요 / Queued version needs a check: {build}",
-            "body": (f"대기 중인 {build} 는 자동으로 제출하지 않았습니다. App Store Connect 를 확인한 뒤 거기서 제출하거나 "
-                     f"배포를 다시 실행해 주세요.\n\nQueued build {build} was not submitted automatically. Check App Store Connect, "
-                     f"then submit there or run the deploy again.\n\n{marker}"),
+            "title": t("store_review.held.title", build=build),
+            "body": f"{t('store_review.held.body', build=build)}\n\n{marker}",
             "assignees": [name for name in [os.environ.get("GITHUB_REPOSITORY_OWNER")] if name]})
     except Exception as error:   # 알림 실패가 대기열 처리를 멈추지 않음
         print(f"::warning::Could not open the notice issue ({type(error).__name__}). The workflow needs issues: write.")

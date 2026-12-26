@@ -385,5 +385,7 @@
   "test_build.version_note": "ℹ️ Version adjusted: {reason}",
   "test_build.stale_note": "⚠️ This branch is behind the default branch ({reason}). Merging the default branch into it is recommended.",
   "test_testflight.deployed.message": "📱 **You can download the test app in TestFlight.**",
-  "test_testflight.notes.version_update": "v{version} update"
+  "test_testflight.notes.version_update": "v{version} update",
+  "store_review.held.title": "Queued version needs a check: {build}",
+  "store_review.held.body": "Queued build {build} was not submitted automatically. Check App Store Connect, then submit it there or run the deploy again."
 }
