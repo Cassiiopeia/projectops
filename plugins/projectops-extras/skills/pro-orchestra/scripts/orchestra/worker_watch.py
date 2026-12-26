@@ -134,7 +134,7 @@ def _unreadable_since(run: Path, task: dict) -> float | None:
 
 def _is_still_at_work(run: Path, task: dict, overdue_seconds: float) -> bool:
     """A missed heartbeat alone is not a stall: the session still writes, has a turn running, or waits on its
-    background command. A turn with no update for BACKGROUND_WAIT_LIMIT_MINUTES counts as stuck
+    background command or its own timer. A turn with no update for BACKGROUND_WAIT_LIMIT_MINUTES counts as stuck
     """
     agent = roster.agent_by_id(run, task["agent_id"]) if task.get("agent_id") else None
     if agent is None:
@@ -151,8 +151,9 @@ def _is_still_at_work(run: Path, task: dict, overdue_seconds: float) -> bool:
     running = running_since() if running_since else None
     if running and ref in running and time.time() - running[ref] < BACKGROUND_WAIT_LIMIT_MINUTES * 60:
         return True
-    waiting = runtime.background_refs()
-    if not waiting or ref not in waiting:
+    timer_refs = getattr(runtime, "timer_refs", None)
+    waiting = (runtime.background_refs() or set()) | ((timer_refs() or set()) if timer_refs else set())
+    if ref not in waiting:
         return False
     # The wait is timed from the session's last move, not from the lease: work sent on by a message renews no lease
     last_updates = getattr(runtime, "last_updates", None)

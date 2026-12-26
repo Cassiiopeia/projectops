@@ -229,6 +229,13 @@ class PaseoRuntime:
             return None
         return {row.get("id") for row in rows if _has_background_work(row)}
 
+    def timer_refs(self) -> Optional[set]:
+        """Sessions with a heartbeat set: idle now, but they wake themselves. Only the stall check waits for them"""
+        rows = _listed_agents()
+        if rows is None:
+            return None
+        return {row.get("id") for row in rows if (row.get("backgroundWork") or {}).get("heartbeatCount")}
+
     def session_rows(self) -> Optional[dict]:
         cli = paseo_hosts.cli_path()
         rows = _cli_answer([cli, "ls", "--all", "--global", "--json"]) if cli else None
