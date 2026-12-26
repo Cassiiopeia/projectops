@@ -67,6 +67,7 @@ Judgment criteria — read the one that matches the moment:
 | `references/conventions.md` | Any judgment: the rule source |
 | `references/stacks/flutter.md` · `references/stacks/spring.md` · `references/stacks/python.md` · `references/stacks/javascript.md` | Audit or refactor of that stack (`detect` names it): layers, smells, first rules |
 | `references/proposal-template.md` | Writing a refactor design proposal |
+| `references/settings-registry.md` | A setting, command or action is declared in several places |
 | `references/report-template.md` | Writing the audit report |
 
 ## Calling the CLI
