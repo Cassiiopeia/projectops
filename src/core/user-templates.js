@@ -8,6 +8,7 @@ import { saveIncoming } from "./incoming.js";
 import { writeText } from "./fsutil.js";
 import { SHIPPED_TEMPLATES } from "./shipped-templates.js";
 import { createTemplateHistory, missedDetails } from "./template-history.js";
+import { keepLabelDescriptions } from "./label-style.js";
 
 export const PROTECTED_PATHS = [
   ".github/ISSUE_TEMPLATE",
@@ -17,6 +18,7 @@ export const PROTECTED_PATHS = [
 ];
 // Folders checked against the template's git history instead of the generated list
 const HISTORY_PROTECTED_PATHS = [".github/scripts", ".github/util", ".github/config"];
+const LABELS_PATH = ".github/config/issue-labels.yml";
 // Made by running the scripts or appended to by the installer
 const NEVER_PROTECTED = /(^|\/)(__pycache__|\.gitignore|\.DS_Store)$|\.pyc$/;
 // Generated copies: installed path > template path they are made from
@@ -62,7 +64,7 @@ export function traceKeptTemplates(trace, keptTemplates) {
  * Call before the templates and scripts are copied; call finish() after the last step that rewrites them.
  * finish() > [{ path, incoming, missed }] for every user file that was put back
  */
-export function guardUserTemplates(tempDir, targetRoot = ".", { templateVersion = "", now = "" } = {}) {
+export function guardUserTemplates(tempDir, targetRoot = ".", { templateVersion = "", now = "", language = "" } = {}) {
   const context = { baseline: readBaseline(targetRoot), history: createTemplateHistory(tempDir), tempDir };
   const userFiles = new Map();
   for (const path of protectedFiles(targetRoot)) {
@@ -70,8 +72,14 @@ export function guardUserTemplates(tempDir, targetRoot = ".", { templateVersion 
     const bytes = readFileSync(join(targetRoot, path));
     if (isUserContent(context, path, bytes.toString("utf8"))) userFiles.set(path, bytes);
   }
+  const labelsFile = join(targetRoot, LABELS_PATH);
+  // Not English (an existing repo without a saved language is Korean): the label descriptions stay as they are
+  const previousLabels = language === "ko" && existsSync(labelsFile) ? readFileSync(labelsFile, "utf8") : null;
   return {
     finish() {
+      if (previousLabels !== null && !userFiles.has(LABELS_PATH) && existsSync(labelsFile)) {
+        writeText(labelsFile, keepLabelDescriptions(previousLabels, readFileSync(labelsFile, "utf8")));
+      }
       const kept = [];
       for (const [path, bytes] of userFiles) {
         const target = join(targetRoot, path);

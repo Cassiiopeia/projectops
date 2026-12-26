@@ -44,6 +44,19 @@ function rewrite(file, fn) {
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// Label list text with the descriptions the repository already had: the template ships English only,
+// so an update must not translate them. Matched by name, or by the old name in from_name
+export function keepLabelDescriptions(previous, incoming) {
+  const field = (block, key) => block.match(new RegExp(`^(?:- |  )${key}:[ \\t]*(.*?)[ \\t\\r]*$`, "m"))?.[1];
+  const unquoted = (value) => value?.replace(/^(["'])(.*)\1$/, "$2");
+  const blocks = (text) => text.split(/^(?=- name:)/m);
+  const descriptions = new Map(blocks(previous).map((block) => [unquoted(field(block, "name")), field(block, "description")]));
+  return blocks(incoming).map((block) => {
+    const kept = descriptions.get(unquoted(field(block, "name"))) ?? descriptions.get(unquoted(field(block, "from_name")));
+    return kept ? block.replace(/^(  description:[ \t]*).*?(\r?)$/m, (line, key, end) => key + kept + end) : block;
+  }).join("");
+}
+
 // Korean mode: rename labels in copied files back to Korean. English mode does nothing.
 // Returns the relative paths of changed files.
 export function applyLabelStyle(targetRoot, style) {

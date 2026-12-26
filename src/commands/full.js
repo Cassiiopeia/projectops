@@ -69,7 +69,7 @@ export function runFull(context, tempDir, targetRoot = ".", hooks = {}) {
   // 5. scripts / config
   //    Areas outside workflows are recorded too — so the log alone shows "were my scripts updated".
   // Scripts, templates and the label list the user changed are put back after the last step that rewrites them
-  const userTemplates = guardUserTemplates(tempDir, targetRoot, { templateVersion, now });
+  const userTemplates = guardUserTemplates(tempDir, targetRoot, { templateVersion, now, language });
   step("copy-scripts", () => copyScripts(tempDir, targetRoot));
   let keptTemplates = [];
   try {
