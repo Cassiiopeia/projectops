@@ -44,6 +44,46 @@ from pathlib import Path
 
 from store_review import _version_key
 
+# ------------------------- What may leave the repository ---------------------------
+# Every outlet (CHANGELOG.md, testers, stores) reads notes through these two functions
+
+# Heading that opens the release notes block of a release PR: an internal contract, never shown to users
+_SUMMARY_HEADING_RE = re.compile(r"^\s*(?:#+\s*)?summary by coderabbit(?:\.ai)?\s*$", re.IGNORECASE | re.MULTILINE)
+_SUMMARY_END = "<!-- end of auto-generated comment"
+# Block headings and rules that carry no note ("\ub9b4..." = "release notes" in Korean)
+_FRAME_LINE_RE = re.compile(
+    "^\\s*(?:#+\\s*(?:release notes|\ub9b4\ub9ac\uc2a4 \ub178\ud2b8|\ub9b4\ub9ac\uc988 \ub178\ud2b8)\\s*$|(?:-{3,}|\\*{3,})\\s*$)",
+    re.IGNORECASE)
+
+
+def strip_release_frame(text: str) -> str:
+    """Release notes without the block marker, its headings and HTML comments"""
+    heading = _SUMMARY_HEADING_RE.search(text or "")
+    if heading:
+        text = text[heading.end():].split(_SUMMARY_END, 1)[0]
+    text = re.sub(r"<!--.*?-->", "", text or "", flags=re.DOTALL)
+    lines = [line.rstrip() for line in text.split("\n") if not _FRAME_LINE_RE.match(line)]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def note_groups(parsed_changes: dict | None) -> list[tuple[str, list[str]]]:
+    """(title, items) of a CHANGELOG.json entry. A title without items is a note: older parsers saved each bullet so"""
+    groups: list[tuple[str, list[str]]] = []
+    for value in (parsed_changes or {}).values():
+        if not isinstance(value, dict):
+            continue
+        title = (value.get("title") or "").strip()
+        items = [item for item in value.get("items") or [] if item]
+        if not items and title:
+            title, items = "", [title]
+        if not items:
+            continue
+        if not title and groups and not groups[-1][0]:
+            groups[-1][1].extend(items)
+        else:
+            groups.append((title, items))
+    return groups
+
 HERE = Path(__file__).resolve().parent
 
 # Language codes the stores accept — same as the fastlane 2.240.1 source.
@@ -273,9 +313,8 @@ def _release_lines(release: dict, locale: str, notes_language: str, platform: st
     if source != "store_notes":
         if locale.split("-")[0] != notes_language:
             return []
-        sections = [section for section in (release.get("parsed_changes") or {}).values() if isinstance(section, dict)]
-        markdown = "\n".join(f"### {section.get('title', '')}\n" + "\n".join(f"- {item}" for item in section.get("items") or [])
-                             for section in sections)
+        markdown = "\n".join(f"### {title}\n" + "\n".join(f"- {item}" for item in items)
+                             for title, items in note_groups(release.get("parsed_changes")))
         text = plain_store_text(markdown, platform)
     return [line.lstrip("•-* ").strip() for line in text.splitlines() if line.strip()]
 

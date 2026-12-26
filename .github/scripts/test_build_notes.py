@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from i18n import messages  # noqa: E402
+from store_notes import note_groups  # noqa: E402
 
 DEFAULT_SECTIONS = ["build", "issue", "changes"]
 DEFAULT_MAX_CHANGES = 20
@@ -119,8 +120,7 @@ def collect_release_changes(repo_root: str, version: str) -> list[str]:
     release = next((item for item in changelog.get("releases") or [] if str(item.get("version")) == version), None)
     if not release:
         return []
-    items = [entry for group in (release.get("parsed_changes") or {}).values()
-             for entry in (group.get("items") or []) if entry]
+    items = [entry for _, entries in note_groups(release.get("parsed_changes")) for entry in entries]
     return [to_change_line(entry) for entry in items]
 
 
