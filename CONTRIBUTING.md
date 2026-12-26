@@ -29,10 +29,8 @@ a release-note provider, a language, a skill), read [ARCHITECTURE.md](ARCHITECTU
     Over the limit, the bot lists your claims; open a pull request for one or `/unassign` one first.
   - Issues labeled `needs triage`, `status: on hold` or `status: feedback` are not ready and cannot be claimed.
   - After the bot has released the same issue from you twice, it no longer assigns it to you; ask a maintainer instead.
-  - Once your pull request is open, the claim stays while it waits on review. If it waits on you (a draft, changes
-    requested with no push or comment from you since, or failing checks) and you push no commit and post no comment for
-    14 days, the bot labels it `stale`; 7 quiet days after that notice it closes the pull request and releases the
-    issue. A comment removes the label at once, a push at the next daily pass. A pull request closed without merge releases the issue at the next daily pass.
+  - Once your pull request is open, the claim stays. The bot does not warn or close a quiet pull request in this
+    repository. A pull request closed without merge releases the issue at the next daily pass.
   - Opened a pull request without claiming first? If it says `Fixes #<number>` for a free `good first issue` or
     `help wanted` issue and you are within your limit, the bot assigns the issue to you at its next daily pass. If the
     issue is taken, you are over the limit or you were unassigned from it before, the pull request is labeled `needs issue assignment` and stays open; it

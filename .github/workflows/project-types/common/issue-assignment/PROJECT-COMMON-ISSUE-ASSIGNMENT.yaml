@@ -11,7 +11,7 @@
 # - Reminder and release: once a day, a claim with no open pull request linked to the issue gets one reminder
 #   on day 5 and is removed on day 7 (never sooner than 2 days after the reminder), with a comment, so the issue is free
 #   again. Pinned issues, and claims of the owner, collaborators and members, are left alone.
-# - Pull requests: a claimed pull request waiting on its author (draft, changes requested, failing checks) with no
+# - Pull requests (idle ones only with version.yml issue_assignment_close_idle_prs: true): a claimed pull request waiting on its author (draft, changes requested, failing checks) with no
 #   commit or comment from them for 14 days is labeled "stale", and closed 7 days after that notice with the issue
 #   released unless they comment or the branch moves; one waiting on review (or pushed to since changes were requested)
 #   never goes stale, and a "stale" label the bot did not explain closes nothing. A claimed pull request closed without merge releases the issue at the next daily pass.
