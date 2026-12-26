@@ -37,6 +37,8 @@ CODE_PATTERN = re.compile(r'"code":\s*"([\w-]+)"')
 # Help request (-h/--help): normal when argparse prints usage: without an error line
 HELP_FLAG_PATTERN = re.compile(r"(?:^|\s)(?:-h|--help)(?=[\s;|&)]|$)")
 ARGPARSE_ERROR_LINE_PATTERN = re.compile(r"^\S*: error: |\berror: ", re.MULTILINE)
+# --field NAME: print one value of the result instead of the JSON line
+_FIELD_FLAG_PATTERN = re.compile(r"(?<!\S)--field(?=[\s=])")
 # One JSON result line printed by a projectops CLI
 RESULT_LINE_PATTERN = re.compile(r'^\{"ok":\s*(true|false)', re.MULTILINE)
 _CALL_END_PATTERN = re.compile(r"&&|\|\||[;|\n]")
@@ -144,10 +146,25 @@ def _reporting_call(command: str, output: str) -> tuple[re.Match, str | None]:
     matches = list(PROJECTOPS_CLI_PATTERN.finditer(command))
     printing = [found for found in matches if not _STDOUT_DISCARDED_PATTERN.search(_call_text(command, found))]
     lines = [line for line in output.splitlines() if RESULT_LINE_PATTERN.match(line)]
+    if len(printing) > len(lines):
+        printing = _without_silent_field_calls(command, printing, len(lines))
     if len(matches) < 2 or not lines or len(printing) != len(lines):
         return _call_named_in_usage(matches, lines) or (matches[0], None)
     index = next((position for position, line in enumerate(lines) if FAILURE_PATTERN.search(line)), 0)
     return printing[index], lines[index]
+
+
+def _without_silent_field_calls(command: str, calls: list, line_count: int) -> list:
+    """A --field call that succeeds prints the bare value, no result line. Results are given out from the last call back,
+    and a --field call takes one only while enough lines stay for the calls before it that always print one"""
+    is_field_call = [bool(_FIELD_FLAG_PATTERN.search(_call_text(command, call))) for call in calls]
+    paired, remaining = [], line_count
+    for index in range(len(calls) - 1, -1, -1):
+        always_printing_before = is_field_call[:index].count(False)
+        if remaining and (not is_field_call[index] or remaining > always_printing_before):
+            paired.append(calls[index])
+            remaining -= 1
+    return paired[::-1]
 
 
 def _call_named_in_usage(matches: list, lines: list[str]) -> tuple[re.Match, str] | None:
