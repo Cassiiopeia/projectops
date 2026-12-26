@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -402,6 +403,8 @@ def main(argv: list) -> int:
     if argv[:3] == ["machine", "seat", "take"]:
         _lock_command = "take"
     _use_utf8_output()
+    # usage-guard and GitHub answers are read here as data: a first-use card in one would never reach a person
+    os.environ.setdefault("PROJECTOPS_FIRST_USE", "off")
     try:
         args = build_parser().parse_args(argv)
         args.run_command = run_command

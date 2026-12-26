@@ -37,6 +37,8 @@ COPIES = [
     ("scripts/common/projectops_paths.py", "skills/pro-gbrain/scripts/gbrain_ops/projectops_paths.py"),
     ("scripts/common/projectops_paths.py", "skills/pro-usage-guard/scripts/usage_guard/projectops_paths.py"),
     ("scripts/common/projectops_paths.py", "skills/pro-orchestra/scripts/orchestra/projectops_paths.py"),
+    # first-use offer: whether to show a recommended setup and remembering it
+    ("scripts/common/first_use.py", "skills/pro-usage-guard/scripts/usage_guard/first_use.py"),
     # JSON argument parser and bad_args answer: every standalone extras CLI
     ("scripts/common/json_arguments.py", "skills/pro-skill-bug/scripts/bug/json_arguments.py"),
     ("scripts/common/json_arguments.py", "skills/pro-brain/scripts/brain/json_arguments.py"),

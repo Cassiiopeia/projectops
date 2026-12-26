@@ -45,7 +45,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py <subco
 
 **Calling the CLI**: `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py github <subcommand> [args]` (Windows: `python`) is `{PYTHON} {SCRIPTS}/github_cli.py` in these blocks. If it is missing or answers `scripts_not_found`, use the fallback block in `../references/script-invocation.md` §Fallback lookup block (`SKILL=pro-github`). `{PROJECT_ROOT}` is the git root.
 
-**Config / PAT** (`../references/config-rules.md` §2–3): `github_cli` loads the PAT itself (`GITHUB_PAT` env → `config.json` per-repo `pat`, then `github.global_pat`); do not extract it at the call site. `config.json` lives only at `{HOME}/.projectops/config/config.json`: read it there and do not search the plugin cache (that is for scripts only; a miss there falsely asks for an already registered PAT). If the file is missing, collect the PAT and repos with §2–5 of `config-rules.md` and save them.
+**Config / PAT** (`../references/config-rules.md` §3, §5): `github_cli` loads the PAT itself (`GITHUB_PAT` env, then the saved settings); never open `config.json` (it holds tokens), and read settings with `prefs config --section github`. On `missing_pat` follow `next`: a `first_use` offer, or register the token as §5 says.
 
 **Pick the repo**: `$ARGUMENTS` naming `owner/repo` wins. Otherwise match `git remote get-url origin` against config `repos`, or list `repos` with numbers if nothing matches. In multi-repo worktrees the remote can point at the wrong repo: pass the repo as an argument.
 

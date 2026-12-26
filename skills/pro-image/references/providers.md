@@ -19,10 +19,10 @@ They work in a scratch run folder outside the repo. To restrict them, override `
 ## First use: ask once
 
 When `providers` says `ask_priority`, ask the user once with your agent's choice prompt (AskUserQuestion in Claude Code; a numbered list elsewhere) which tools to use and in what order,
-showing only the ready ones (`ready_in_order`). Save the answer in `~/.projectops/config/config.json`:
+showing only the ready ones (`ready_in_order`). Save the answer with `prefs put`, never by editing `config.json` (it holds tokens):
 
-```json
-{ "image": { "priority": ["codex", "antigravity", "claude-vector"] } }
+```bash
+PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py prefs put image.priority '["codex","antigravity","claude-vector"]'
 ```
 
 ## When a run fails

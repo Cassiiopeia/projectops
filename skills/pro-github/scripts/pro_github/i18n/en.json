@@ -1,0 +1,9 @@
+{
+  "looked_repo": "I looked at this folder: it is the repository {repository}.",
+  "looked_none": "I looked at this folder: it has no GitHub repository yet.",
+  "card": "I can do GitHub work for you here: issues, commits, reports and release requests. It needs one thing from you, a GitHub token, which you type in your own terminal, never in this chat.\n{looked}\nI suggest: remember this repository, write in English, and keep asking you before anything is created.\n1 yes (recommended)  2 change something  3 no, don't ask again",
+  "change": "Ask what they want different (the language is --lang en or ko on the yes command), then run yes.",
+  "saved": "Saved. Say \"show my settings\" to see or change them.",
+  "token_needed": "One step is left: make a token with the repo and workflow permissions at {page}, then run the command below in your own terminal.",
+  "declined": "Nothing saved, and I will not offer this again. Say \"set up GitHub\" any time."
+}

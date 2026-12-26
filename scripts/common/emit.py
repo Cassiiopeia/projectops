@@ -32,7 +32,7 @@ _HEAD_KEYS = ("ok", "code", "summary", "next")
 _FAILURE_GUIDE_KEYS = ("hint", "ask_user", "fix", "known_fix", "usage", "example")
 # Guidance keys kept under --brief too
 _GUIDE_KEYS = _HEAD_KEYS + ("error", "hint", "usage", "example", "did_you_mean", "available_subcommands",
-                              "newer_installed", "count", "warning", "warnings")
+                              "newer_installed", "count", "warning", "warnings", "first_use")
 # Identity keys kept per list row under --brief (number, title, state) — the list stays, so no re-call is needed
 _BRIEF_ROW_KEYS = ("number", "id", "run_id", "job_id", "title", "name", "state", "status", "conclusion")
 # Nesting depth expanded for field_not_found candidates
