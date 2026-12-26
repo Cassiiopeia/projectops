@@ -13,6 +13,12 @@ WAIT = {"version": "2.0", "appStoreState": "WAITING_FOR_REVIEW"}
 ACTIVE = {**WAIT, "appVersionState": "IN_REVIEW"}
 
 
+@pytest.fixture(autouse=True)
+def passed_queue(monkeypatch):
+    monkeypatch.setattr(review, "read_queue_entry", lambda e: {"commit_sha": e["object_sha"], "payload": {"waiting_for": "1.0"}})
+    monkeypatch.setattr(review, "has_open_submission", lambda _: False)
+
+
 @pytest.mark.parametrize("policy,versions,version,submits,expected", [
     ("auto", [SALE, WAIT], "2.1", True, "replace"),
     ("auto", [SALE, ACTIVE], "2.1", True, "queue"),
@@ -113,3 +119,35 @@ def test_first_release_gate_stops_only_a_running_first_review(states, uploads):
     releases = [{"releaseLifecycleState": f"RELEASE_LIFECYCLE_STATE_{state}"} for state in states]
     assert gate.judge("first-release", releases, "")[0] is uploads
     assert gate.judge("first-release", None, "unread")[0] and not gate.judge("strict", None, "unread")[0]
+
+
+@pytest.mark.parametrize("state,canceled_at,resubmitted,deploy_mode,submits", [
+    ("REJECTED", None, False, "", False),
+    ("METADATA_REJECTED", None, False, "", False),
+    ("DEVELOPER_REJECTED", None, False, "", False),
+    ("PREPARE_FOR_SUBMISSION", None, False, "", False),
+    ("DEVELOPER_REJECTED", 100, False, "", True),
+    ("DEVELOPER_REJECTED", 100, True, "", False),
+    ("READY_FOR_SALE", None, False, "", True),
+    ("READY_FOR_SALE", None, False, "store_submit", True),
+    ("READY_FOR_SALE", None, False, "store_only", False),
+])
+def test_queued_submit_needs_proof(monkeypatch, tmp_path, state, canceled_at, resubmitted, deploy_mode, submits):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_OUTPUT", "out")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", "summary")
+    monkeypatch.setenv("STORE_QUEUE_DEPLOY_MODE", deploy_mode)
+    monkeypatch.delenv("STORE_DEPLOY_SHA", raising=False)
+    refs = [{"ref": "refs/tags/store-queue/ios/3.0/7", "object": {"sha": "a" * 40, "type": "commit"}}]
+    payload = {"waiting_for": "2.0", "canceled_at": canceled_at}
+    monkeypatch.setattr(review, "read_queue_entry", lambda e: {"commit_sha": "a" * 40, "payload": payload})
+    monkeypatch.setattr(review, "is_deploy_ancestor", lambda sha: True)
+    monkeypatch.setattr(review, "list_queue_entries", lambda p: review.queue_entries_from_refs(refs, p))
+    monkeypatch.setattr(review, "read_app_store_versions", lambda _: [SALE, {"version": "2.0", "appVersionState": state}])
+    monkeypatch.setattr(review, "read_submissions_since", lambda *_: resubmitted)
+    monkeypatch.setattr(review, "delete_queue_entries", lambda entries: pytest.fail("the tag must stay") if entries else [])
+    review.main(["queue-due", "--platform", "ios", "--bundle-id", "app", "--payload-out", "payload"])
+    review.main(["queue-check", "--platform", "ios", "--bundle-id", "app", "--expected-ref", refs[0]["ref"], "--expected-object", "a" * 40])
+    output = Path("out").read_text()
+    assert ("due=true" in output) == submits
+    assert ("ready=true" in output) == submits

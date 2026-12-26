@@ -32,6 +32,7 @@ import textwrap
 import time
 import urllib.error
 import urllib.parse
+from datetime import datetime
 from pathlib import Path
 
 POLICIES = ("auto", "replace", "queue", "hold")
@@ -79,6 +80,16 @@ QUEUE_PLATFORMS = ("ios",)
 ACTIONS = ("submit", "prepare", "replace", "queue", "hold", "skip")
 # GitHub Actions: android supports only hold (Play replaces the previous review with the new release by itself)
 REVIEW_DEPLOY_MODES = frozenset({"store_prepare", "store_submit", "appstore_prepare", "appstore_submit"})
+
+
+# A version in one of these states needs a person to look before anything else is submitted
+STOPPED_STATES = frozenset({"REJECTED", "METADATA_REJECTED", "DEVELOPER_REJECTED", "INVALID_BINARY"})
+# Where the version the deploy cancelled itself may rest: the only states a queued build may follow without an approval
+CANCELED_BY_DEPLOY_STATES = frozenset({"DEVELOPER_REJECTED", "PREPARE_FOR_SUBMISSION"})
+# IOS_DEPLOY_MODE / store-deploy.json deploy_mode values that still ask for a review submission
+SUBMIT_DEPLOY_MODES = frozenset({"store_submit", "appstore_submit"})
+# Public run logs: says what to do, never what happened in review
+HELD_QUEUE_NOTICE = "Queued build kept, not submitted: a person needs to check App Store Connect (submit it there, or run the deploy again)."
 
 
 class StoreReviewError(Exception):
@@ -523,7 +534,7 @@ REJECTED_OPEN_STATE = "UNRESOLVED_ISSUES"
 # Wait until a canceled submission is gone: every 10 seconds, 30 times (5 minutes max)
 CANCEL_POLL_SECONDS = 10
 CANCEL_POLL_COUNT = 30
-REJECTED_OPEN_HELP = ("open App Store Connect > App Review, cancel the rejected submission, then add this build to the version "
+REJECTED_OPEN_HELP = ("open App Store Connect > App Review, clear the earlier submission, then add this build to the version "
                       "and submit")
 
 
@@ -553,7 +564,7 @@ def clear_rejected_submission(bundle_id: str, new_version: str | None, may_cance
         app_id = asc_client.find_app_id(bundle_id, token)
         opened = _open_version_submissions(app_id, REJECTED_OPEN_STATE, token) if app_id else []
     except asc_client.AscError as error:
-        print(f"warning: rejected submission lookup failed: {error}", file=sys.stderr)
+        print(f"warning: review submission lookup failed ({type(error).__name__})", file=sys.stderr)
         return "unknown"
     if not opened:
         return "none"
@@ -564,27 +575,118 @@ def clear_rejected_submission(bundle_id: str, new_version: str | None, may_cance
         for submission_id, version in opened:
             asc_client.patch(f"/v1/reviewSubmissions/{submission_id}",
                              {"type": "reviewSubmissions", "id": submission_id, "attributes": {"canceled": True}}, token)
-            print(f"[store review] canceled the rejected submission of version {version} ({submission_id}) "
-                  f"to submit {new_version}", file=sys.stderr)
+            print(f"[store review] canceled the earlier submission of version {version} to submit {new_version}", file=sys.stderr)
         for _ in range(CANCEL_POLL_COUNT):
             time.sleep(CANCEL_POLL_SECONDS)
             if not _open_version_submissions(app_id, f"{REJECTED_OPEN_STATE},CANCELING", token):
                 return "canceled"
     except asc_client.AscError as error:
-        print(f"warning: canceling the rejected submission failed: {error}", file=sys.stderr)
+        print(f"warning: canceling the earlier submission failed ({type(error).__name__})", file=sys.stderr)
     return "kept"
 
 
 def handle_rejected_submission(decision: dict, bundle_id: str, new_version: str) -> dict:
-    """A "submit" decision while a rejected submission is open: cancel it, or hold the build with what to do"""
+    """A "submit" decision while an earlier submission is stuck open: cancel it, or hold the build with what to do"""
     outcome = clear_rejected_submission(bundle_id, new_version, may_cancel=decision.get("policy") != "hold")
     if outcome == "canceled":
-        return {**decision, "rule": "replaced_rejected", "reason": "the open rejected submission was canceled"}
+        return {**decision, "rule": "replaced_open", "reason": "the earlier open submission was canceled"}
     if outcome == "kept":
-        reason = f"a rejected review submission is still open and was not canceled: {REJECTED_OPEN_HELP}"
+        reason = f"an earlier review submission is still open and was not canceled: {REJECTED_OPEN_HELP}"
         print(f"::warning::{reason}", file=sys.stderr)
-        return {**decision, "action": "hold", "rule": "rejected_open", "reason": reason}
+        return {**decision, "action": "hold", "rule": "open_submission", "reason": reason}
     return decision
+
+
+# ───────────────────────────── queued submit gate ─────────────────────────────
+
+def read_submissions_since(bundle_id: str, since: float) -> bool | None:
+    """True when a review submission was sent after `since` (epoch seconds). None when it cannot be read"""
+    import asc_client
+    token = asc_client.token_from_env()
+    if not token or not bundle_id:
+        return None
+    try:
+        app_id = asc_client.find_app_id(bundle_id, token)
+        if not app_id:
+            return None
+        found = asc_client.get_all("/v1/reviewSubmissions", {"filter[app]": app_id, "filter[platform]": "IOS"}, token)
+        sent = [(row.get("attributes") or {}).get("submittedDate") for row in found]
+        return any(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp() > since for value in sent if value)
+    except (asc_client.AscError, ValueError) as error:
+        print(f"warning: review submission lookup failed ({type(error).__name__})", file=sys.stderr)
+        return None
+
+
+def has_open_submission(bundle_id: str) -> bool | None:
+    """True when an unresolved submission is still open. None when it cannot be read"""
+    import asc_client
+    token = asc_client.token_from_env()
+    if not token or not bundle_id:
+        return None
+    try:
+        app_id = asc_client.find_app_id(bundle_id, token)
+        return bool(_open_version_submissions(app_id, REJECTED_OPEN_STATE, token)) if app_id else None
+    except asc_client.AscError as error:
+        print(f"warning: review submission lookup failed ({type(error).__name__})", file=sys.stderr)
+        return None
+
+
+def is_clear_to_follow(payload: dict, versions: list[dict], bundle_id: str) -> bool:
+    """True only with proof: the version the build waited behind passed, or the deploy itself cancelled it.
+
+    payload waiting_for = that version, canceled_at = when the deploy cancelled it (epoch seconds). No proof > False.
+    """
+    waited = payload.get("waiting_for")
+    canceled_at = payload.get("canceled_at")
+    target = next((v for v in versions if v.get("version") == waited), None)
+    if target is None:
+        return False
+    floor = closed_floor_version(versions)
+    for version in versions:
+        is_own_cancel = version is target and canceled_at and "DEVELOPER_REJECTED" in _states(version)
+        is_old = floor and not is_newer_version(version.get("version"), floor)
+        if not is_own_cancel and not is_old and any(state in STOPPED_STATES for state in _states(version)):
+            return False
+    if has_open_submission(bundle_id) is not False:
+        return False
+    if any(state in APPROVED_OR_ON_SALE_STATES for state in _states(target)):
+        return True
+    if not canceled_at or not any(state in CANCELED_BY_DEPLOY_STATES for state in _states(target)):
+        return False
+    # 배포가 취소한 뒤 누가 다시 제출했으면 지금 상태는 사람이 만든 것
+    return read_submissions_since(bundle_id, canceled_at) is False
+
+
+def read_deploy_file(path: str) -> str | None:
+    """The file as the deploy branch has it now (the queued commit may be checked out by then). None if absent"""
+    anchor = os.environ.get("STORE_DEPLOY_SHA")
+    if anchor:
+        shown = subprocess.run(["git", "show", f"{anchor}:{path}"], capture_output=True, encoding="utf-8")
+        return shown.stdout if shown.returncode == 0 else None
+    return Path(path).read_text(encoding="utf-8") if Path(path).is_file() else None
+
+
+def queue_pause_reason(platform: str) -> str | None:
+    """Pause reason for the whole queue: policy hold, or a deploy mode without submission. None = running"""
+    version_text = read_deploy_file("version.yml")
+    policy, _ = resolve_policy(file_policy=read_review_policy(version_text, platform) if version_text else None,
+                               legacy_replace_flag=os.environ.get("STORE_REPLACE_IN_REVIEW", ""))
+    if policy == "hold":
+        return "Repository policy hold: queue paused."
+    config = read_deploy_file(".github/config/store-deploy.json")
+    try:
+        configured = ((json.loads(config) if config else {}).get(platform) or {}).get("deploy_mode")
+    except (ValueError, AttributeError):
+        return "store-deploy.json cannot be read: queue paused."
+    for mode in (os.environ.get("STORE_QUEUE_DEPLOY_MODE", ""), configured or ""):
+        if str(mode).strip() and str(mode).strip() not in SUBMIT_DEPLOY_MODES:
+            return f"Deploy mode {str(mode).strip()} does not submit: queue paused."
+    return None
+
+
+def _report_held_queue() -> None:
+    print(f"::warning::{HELD_QUEUE_NOTICE}")
+    _append_step_summary(f"### Store queue\n\n- {HELD_QUEUE_NOTICE}\n")
 
 
 # ───────────────────────────── workflow subcommands ─────────────────────────────
@@ -716,7 +818,10 @@ def cmd_report(args) -> int:
     outputs = {"store_review_action": result.get("action") or "none",
                "store_review_version": result.get("version") or "", "store_review_build": result.get("build") or ""}
     if result.get("action") == "queue":
-        outputs["store_review_payload"] = json.dumps(result.get("payload") or {}, separators=(",", ":"))   # ASCII-only, one line
+        payload = {**(result.get("payload") or {}), "waiting_for": result.get("locked_version")}
+        if result.get("canceled_at"):
+            payload["canceled_at"] = result["canceled_at"]
+        outputs["store_review_payload"] = json.dumps(payload, separators=(",", ":"))   # ASCII-only, one line
     _write_github_output(outputs)
     return 0
 
@@ -759,13 +864,9 @@ def trusted_queue_entries(platform: str) -> list[dict]:
 
 def cmd_queue_due(args) -> int:
     """Scheduled check: is a queued build due? Writes the payload for the Fastfile and the outputs for the next steps"""
-    version_file = Path("version.yml")
-    policy, _ = resolve_policy(
-        file_policy=read_review_policy(version_file.read_text(encoding="utf-8"), args.platform) if version_file.is_file() else None,
-        legacy_replace_flag=os.environ.get("STORE_REPLACE_IN_REVIEW", ""))
-    # 보류 중에는 제출뿐 아니라 오래된 태그 정리도 중단
-    if policy == "hold":
-        reason = "Repository policy hold: queue paused."
+    reason = queue_pause_reason(args.platform)
+    # 정지(hold, 제출 아닌 배포 모드) 중에는 제출과 태그 정리 모두 중단
+    if reason:
         print(f"::notice::{reason}")
         _append_step_summary(f"### Store queue\n\n- {reason}\n")
         _write_github_output({"due": "false"})
@@ -781,6 +882,11 @@ def cmd_queue_due(args) -> int:
     if result["due"]:
         entry = result["entry"]
         detail = read_queue_entry(entry)
+        if not is_clear_to_follow(detail["payload"], versions, args.bundle_id):
+            _report_held_queue()
+            result = {**result, "due": False, "reason": HELD_QUEUE_NOTICE}
+            outputs["due"] = "false"
+    if result["due"]:
         Path(args.payload_out).write_text(json.dumps(detail["payload"], ensure_ascii=False), encoding="utf-8")
         outputs.update(version=entry["version"], build=str(entry["build"]), commit_sha=detail["commit_sha"] or "",
                        queue_ref=entry["ref"], queue_object=entry["object_sha"])
@@ -793,17 +899,17 @@ def cmd_queue_due(args) -> int:
 
 def cmd_queue_check(args) -> int:
     """설치 중 새 빌드가 도착하거나 태그가 교체되면 제출과 삭제를 모두 보류"""
-    entries = trusted_queue_entries(args.platform)
+    pause = queue_pause_reason(args.platform)
+    entries = [] if pause else trusted_queue_entries(args.platform)
     versions = read_app_store_versions(args.bundle_id) if entries else None
     result = evaluate_queue(entries, versions)
     entry = result["entry"]
     ready = (result["due"] and entry["ref"] == args.expected_ref
              and entry["object_sha"] == args.expected_object)
     if not ready:
-        print("::notice::Queue or review state changed. Skipping this submission and retaining the queue.")
-    # A queued build after a rejection: the rejected submission is still open and would refuse the new one
-    elif clear_rejected_submission(args.bundle_id, entry["version"], may_cancel=True) == "kept":
-        print(f"::warning::a rejected review submission is still open and was not canceled: {REJECTED_OPEN_HELP}. Keeping the queue.")
+        print(f"::notice::{pause or 'Queue or review state changed.'} Skipping this submission and retaining the queue.")
+    elif not is_clear_to_follow(read_queue_entry(entry)["payload"], versions, args.bundle_id):
+        _report_held_queue()
         ready = False
     _write_github_output({"ready": "true" if ready else "false"})
     return 0

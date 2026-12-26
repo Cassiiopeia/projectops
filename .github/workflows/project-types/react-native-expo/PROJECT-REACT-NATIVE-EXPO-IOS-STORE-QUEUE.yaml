@@ -37,7 +37,27 @@ env:
   APP_ROOT: "."  # @wizard auto:expo-root
 
 jobs:
+  # 대기 태그가 없으면 체크아웃 없이 끝냄
+  has-queued-build:
+    name: Look for a queued build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      has_queue: ${{ steps.tags.outputs.has_queue }}
+    steps:
+      - id: tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/store-queue/ios/" --jq length)
+          echo "has_queue=$([ "$count" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
   submit-queued-build:
+    needs: has-queued-build
+    # IOS_DEPLOY_MODE 로 자동 제출을 끄면 대기열도 멈춤
+    if: needs.has-queued-build.outputs.has_queue == 'true' && contains(fromJSON('["", "store_submit", "appstore_submit"]'), vars.IOS_DEPLOY_MODE)
     name: Submit the queued build
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -90,6 +110,7 @@ jobs:
         id: queue
         env:
           STORE_REPLACE_IN_REVIEW: ${{ vars.STORE_REPLACE_IN_REVIEW }}
+          STORE_QUEUE_DEPLOY_MODE: ${{ vars.IOS_DEPLOY_MODE }}
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           BUNDLE_ID: ${{ steps.app.outputs.bundle_id }}
@@ -138,6 +159,8 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           BUNDLE_ID: ${{ steps.app.outputs.bundle_id }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STORE_REPLACE_IN_REVIEW: ${{ vars.STORE_REPLACE_IN_REVIEW }}
+          STORE_QUEUE_DEPLOY_MODE: ${{ vars.IOS_DEPLOY_MODE }}
           EXPECTED_REF: ${{ steps.queue.outputs.queue_ref }}
           EXPECTED_OBJECT: ${{ steps.queue.outputs.queue_object }}
         run: |

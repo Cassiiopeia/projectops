@@ -165,6 +165,8 @@ def cancel_review_in_progress(app_id, decision, new_version, build_number, polic
     return false
   end
   submission.cancel_submission
+  # 대기열로 갈 때 "배포가 직접 취소함"의 근거
+  decision["canceled_at"] = Time.now.to_i
   UI.message("[store replace] canceled review of #{locked_version}, waiting for unlock")
   REVIEW_UNLOCK_POLL_COUNT.times do
     sleep(REVIEW_UNLOCK_POLL_SECONDS)
@@ -329,7 +331,7 @@ platform :ios do
           summary = decision["summary_cancel_failed"] || summary
         end
       end
-      result = { "action" => decision["action"], "rule" => decision["rule"], "policy" => policy, "locked_version" => decision["locked_version"],
+      result = { "action" => decision["action"], "rule" => decision["rule"], "policy" => policy, "locked_version" => decision["locked_version"], "canceled_at" => decision["canceled_at"],
                  "version" => app_ver, "build" => ENV["BUILD_NUMBER"], "summary" => summary }
       UI.message("[store review] #{decision['action']} (#{policy}): #{summary}")
       if ["submit", "prepare"].include?(decision["action"])
