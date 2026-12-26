@@ -123,8 +123,10 @@ def _policy_lines(lines: list[str], block: tuple[int, int]) -> tuple[dict, dict]
             scope = platform.group("platform") if platform else None
             if scope:
                 headers[scope] = index
-        if _POLICY_LINE_RE.match(line):
-            policies.setdefault(scope if _indent(line) > shared_indent else None, index)
+        is_shared = _indent(line) <= shared_indent
+        # A deeper key inside any other block is that block's own, not the shared value
+        if _POLICY_LINE_RE.match(line) and (is_shared or scope):
+            policies.setdefault(None if is_shared else scope, index)
     return policies, headers
 
 

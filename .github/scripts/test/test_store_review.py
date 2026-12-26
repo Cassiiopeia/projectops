@@ -90,6 +90,8 @@ def test_platform_policy_overrides_the_shared_one():
     text = "store:\n  review_policy: auto\n  android:\n    review_policy: hold\n"
     assert review.read_review_policy(text, "ios") == "auto"
     assert review.read_review_policy_entry(text, "android") == ("hold", "store.android.review_policy")
+    other_block = "store:\n  macos:\n    review_policy: hold\n"
+    assert review.read_review_policy(other_block, "ios") is None and review.read_review_policy(other_block) is None
     nested_only = "store:\n  android:\n    review_policy: hold\n"
     assert review.read_review_policy(nested_only, "ios") is None and review.read_review_policy(nested_only) is None
 
