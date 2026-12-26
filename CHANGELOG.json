@@ -1,14 +1,41 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-26T05:00:14Z",
-    "currentVersion": "4.210.1",
+    "lastUpdated": "2026-12-26T05:40:35Z",
+    "currentVersion": "4.211.0",
     "projectType": "basic",
-    "totalReleases": 650,
+    "totalReleases": 651,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.211.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-26",
+      "pr_number": 2384,
+      "raw_summary": "## Release notes\n\n**New Features**\n* Release notes now live in their own projectops block of the release PR; the workflow no longer empties the PR body, so CodeRabbit, GitHub generated notes and hand-written text can sit next to it\n* Release notes are also read from CodeRabbit, release-please, changesets, GitHub generated notes and a \"Release notes\" section a person wrote\n\n**Improvements**\n* Links and names you write stay in the CHANGELOG and the GitHub release; they are removed only for app users (stores, TestFlight, Firebase) and from other tools' generated notes\n* A `.coderabbit.yaml` file alone no longer selects CodeRabbit as the notes provider",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New Features",
+          "items": [
+            "Release notes now live in their own projectops block of the release PR; the workflow no longer empties the PR body, so CodeRabbit, GitHub generated notes and hand-written text can sit next to it",
+            "Release notes are also read from CodeRabbit, release-please, changesets, GitHub generated notes and a \"Release notes\" section a person wrote"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "Links and names you write stay in the CHANGELOG and the GitHub release; they are removed only for app users (stores, TestFlight, Firebase) and from other tools' generated notes",
+            "A `.coderabbit.yaml` file alone no longer selects CodeRabbit as the notes provider"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.210.1",
       "project_type": "basic",

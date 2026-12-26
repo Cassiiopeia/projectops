@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.210.1  
-**Last updated:** 2026-12-26T05:00:14Z  
+**Current version:** 4.211.0  
+**Last updated:** 2026-12-26T05:40:35Z  
+
+---
+
+## [4.211.0] - 2026-12-26
+
+**PR:** #2384  
+
+**New Features**
+- Release notes now live in their own projectops block of the release PR; the workflow no longer empties the PR body, so CodeRabbit, GitHub generated notes and hand-written text can sit next to it
+- Release notes are also read from CodeRabbit, release-please, changesets, GitHub generated notes and a "Release notes" section a person wrote
+
+**Improvements**
+- Links and names you write stay in the CHANGELOG and the GitHub release; they are removed only for app users (stores, TestFlight, Firebase) and from other tools' generated notes
+- A `.coderabbit.yaml` file alone no longer selects CodeRabbit as the notes provider
 
 ---
 
