@@ -29,8 +29,15 @@ One decision, made by `.github/scripts/store_review.py decide` (the Fastfile onl
 ## Policy values and order
 
 `auto` · `replace` (cancel even an in-review version) · `queue` (never cancel, queue) · `hold` (never cancel, no queue, TestFlight only).
-Highest first: manual run input `store_review` > `store-review: replace|hold|hold-ios` label on the merged release PR (that release only) > `store.review_policy` in `version.yml` > legacy repo variable `STORE_REPLACE_IN_REVIEW=false` (read as `hold`) > `auto`.
+Highest first: manual run input `store_review` > `store-review: replace|hold|hold-ios` label on the merged release PR (that release only) > `store.ios.review_policy` / `store.android.review_policy` in `version.yml` > `store.review_policy` (both platforms) > legacy repo variable `STORE_REPLACE_IN_REVIEW=false` (read as `hold`) > `auto`.
 Several labels on one PR resolve to `hold`. Android: only `hold` (lowers `store_prepare`/`store_submit` to `store_only` for that run); `hold-ios` holds iOS only. `status` says so when the installed workflows do not read the policy.
+
+```yaml
+store:
+  review_policy: auto        # both platforms
+  android:
+    review_policy: hold      # Android only; iOS stays auto
+```
 
 ## Commands
 
@@ -42,7 +49,7 @@ PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-dep
 ```
 
 - `status` is read-only. It prints the effective policy and its source, whether the owner pre-approved the actions, the open release PR's mark, the queue, the review state (only when an App Store Connect key and the bundle id are available locally) and one line on what the next release will do, plus the statement above.
-- `set` writes only `store.review_policy` (and its statement comment) into `version.yml`; commit the change like any other file.
+- `set` writes only `store.review_policy` (with `--platform ios|android`, that platform's value) and its statement comment into `version.yml`; commit the change like any other file.
 - `--store-review` puts the label `store-review: replace|hold` on the release PR. It affects that release only; nothing needs resetting afterwards. `update-pr ... --store-review none` removes it.
 
 ## Owner phrase > flag / policy
@@ -62,13 +69,22 @@ PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-dep
 ## Play: wait for the first production review
 
 Anything new saved on Play while a review runs joins that review and starts it over, internal testing uploads included.
-`store.review_policy` and `--store-review` do not stop those uploads; this switch does. It is off by default.
+A published app: the newer build replaces what is in review. An app never published: its first review must not be
+restarted. That is the default, with nothing to configure:
+
+| Play says (`android.wait_for_review` unset) | Run |
+|---|---|
+| No `PUBLISHED` production release and one `IN_REVIEW` or `QUEUED` | Succeeds, uploads nothing |
+| Anything else (published, or no review running) | Uploads as usual |
+| State unreadable | Warns and uploads |
+
+`review_policy: replace` for Android turns this off; `wait_for_review: false` too. `true` is the strict rule:
 
 ```json
 { "android": { "wait_for_review": true } }
 ```
 
-With it on, both Play workflows (automatic and manual runs) read the production track
+With `true`, both Play workflows (automatic and manual runs) read the production track
 (`applications.tracks.releases.list`, `releaseLifecycleState`) before building and again before uploading:
 
 | Play says | Run |

@@ -12,7 +12,7 @@ Default rules (policy auto):
 
 Policy values: auto | replace (cancel even an in-review version) | queue (never cancel, queue instead) | hold (never cancel, no queue)
 Choice order (highest first): manual run input > store-review label on the merged release PR (this release only)
-  > version.yml store.review_policy > legacy repo variable STORE_REPLACE_IN_REVIEW=false (= hold) > auto
+  > version.yml store.<ios|android>.review_policy > store.review_policy > legacy repo variable STORE_REPLACE_IN_REVIEW=false (= hold) > auto
 
 Queue storage: one git tag per queued build, store-queue/<platform>/<version>/<build>, pointing at the built commit.
 The annotated tag message holds the store texts the submission needs. Tags need only contents: write and trigger no workflows.
@@ -89,6 +89,7 @@ class StoreReviewError(Exception):
 
 _STORE_BLOCK_RE = re.compile(r"^store:\s*(#.*)?$")
 _POLICY_LINE_RE = re.compile(r"^(?P<indent>\s+)review_policy:\s*(?P<value>[^\s#]*)(?P<rest>.*)$")
+_PLATFORM_LINE_RE = re.compile(r"^\s+(?P<platform>ios|android):\s*(#.*)?$")
 
 
 def _store_block_range(lines: list[str]) -> tuple[int, int] | None:
@@ -106,21 +107,51 @@ def _store_block_range(lines: list[str]) -> tuple[int, int] | None:
     return None
 
 
-def read_review_policy(version_yml_text: str) -> str | None:
-    """version.yml > store.review_policy value. None if the key is absent. A value outside POLICIES raises."""
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def _policy_lines(lines: list[str], block: tuple[int, int]) -> tuple[dict, dict]:
+    """(review_policy line by scope, platform header line by name) inside store:. Scope None is the shared value"""
+    body = [index for index in range(block[0] + 1, block[1]) if lines[index].strip() and not lines[index].lstrip().startswith("#")]
+    shared_indent = _indent(lines[body[0]]) if body else 0
+    policies, headers, scope = {}, {}, None
+    for index in body:
+        line = lines[index]
+        if _indent(line) <= shared_indent:
+            platform = _PLATFORM_LINE_RE.match(line)
+            scope = platform.group("platform") if platform else None
+            if scope:
+                headers[scope] = index
+        is_shared = _indent(line) <= shared_indent
+        # A deeper key inside any other block is that block's own, not the shared value
+        if _POLICY_LINE_RE.match(line) and (is_shared or scope):
+            policies.setdefault(None if is_shared else scope, index)
+    return policies, headers
+
+
+def read_review_policy_entry(version_yml_text: str, platform: str | None = None) -> tuple[str, str] | None:
+    """(value, key) for a platform: store.<platform>.review_policy, else store.review_policy. None if neither is set.
+    A value outside POLICIES raises."""
     lines = (version_yml_text or "").splitlines()
     block = _store_block_range(lines)
     if not block:
         return None
-    for line in lines[block[0] + 1:block[1]]:
-        match = _POLICY_LINE_RE.match(line)
-        if match:
-            value = match.group("value").strip().strip("\"'")
-            if value not in POLICIES:
-                raise StoreReviewError(
-                    f"version.yml store.review_policy '{value}' is not valid. Use one of: {' | '.join(POLICIES)}")
-            return value
-    return None
+    policies, _ = _policy_lines(lines, block)
+    scope = platform if platform in policies else None
+    if scope not in policies:
+        return None
+    value = _POLICY_LINE_RE.match(lines[policies[scope]]).group("value").strip().strip("\"'")
+    key = ".".join(part for part in (VERSION_YML_BLOCK_KEY, scope, VERSION_YML_POLICY_KEY) if part)
+    if value not in POLICIES:
+        raise StoreReviewError(f"version.yml {key} '{value}' is not valid. Use one of: {' | '.join(POLICIES)}")
+    return value, key
+
+
+def read_review_policy(version_yml_text: str, platform: str | None = None) -> str | None:
+    """version.yml > the review policy of a platform (the shared one without a platform). None if unset"""
+    entry = read_review_policy_entry(version_yml_text, platform)
+    return entry[0] if entry else None
 
 
 def _comment_lines() -> list[str]:
@@ -128,30 +159,39 @@ def _comment_lines() -> list[str]:
     return [f"  # {line}" for line in wrapped]
 
 
-def set_review_policy(version_yml_text: str, policy: str) -> str:
-    """version.yml text > same text with store.review_policy set (block and statement added when missing). Other lines stay"""
+def set_review_policy(version_yml_text: str, policy: str, platform: str | None = None) -> str:
+    """version.yml text > same text with the shared or one platform's review_policy set (missing blocks and the
+    statement are added). Other lines stay"""
     if policy not in POLICIES:
         raise StoreReviewError(f"policy '{policy}' is not valid. Use one of: {' | '.join(POLICIES)}")
     text = version_yml_text or ""
     eol = "\r\n" if "\r\n" in text else "\n"
+    ending = eol if text.endswith(("\n", "\r\n")) else ""
     lines = text.splitlines()
-    policy_line = f"  {VERSION_YML_POLICY_KEY}: {policy}   # {' | '.join(POLICIES)}"
+    indent = "    " if platform else "  "
+    policy_line = f"{indent}{VERSION_YML_POLICY_KEY}: {policy}   # {' | '.join(POLICIES)}"
     block = _store_block_range(lines)
     if block is None:
         if lines and lines[-1].strip() != "":
             lines.append("")
-        lines += [f"{VERSION_YML_BLOCK_KEY}:"] + _comment_lines() + [policy_line]
+        lines += [f"{VERSION_YML_BLOCK_KEY}:"] + _comment_lines() + ([f"  {platform}:"] if platform else []) + [policy_line]
         return eol.join(lines) + eol
     start, end = block
-    for index in range(start + 1, end):
+    policies, headers = _policy_lines(lines, block)
+    if platform in policies:
+        index = policies[platform]
         match = _POLICY_LINE_RE.match(lines[index])
-        if match:
-            lines[index] = f"{match.group('indent')}{VERSION_YML_POLICY_KEY}: {policy}{match.group('rest') or '   # ' + ' | '.join(POLICIES)}"
-            return eol.join(lines) + (eol if text.endswith(("\n", "\r\n")) else "")
+        lines[index] = f"{match.group('indent')}{VERSION_YML_POLICY_KEY}: {policy}{match.group('rest') or '   # ' + ' | '.join(POLICIES)}"
+        return eol.join(lines) + ending
     # Block exists without the key: statement (only when the block has no comments yet) + key
     has_comment = any(lines[i].lstrip().startswith("#") for i in range(start + 1, end))
-    lines[end:end] = ([] if has_comment else _comment_lines()) + [policy_line]
-    return eol.join(lines) + (eol if text.endswith(("\n", "\r\n")) else "")
+    comment = [] if has_comment else _comment_lines()
+    if platform in headers:
+        lines[headers[platform] + 1:headers[platform] + 1] = [policy_line]
+        lines[start + 1:start + 1] = comment
+    else:
+        lines[end:end] = comment + ([f"  {platform}:"] if platform else []) + [policy_line]
+    return eol.join(lines) + ending
 
 
 # ───────────────────────────── policy resolution ─────────────────────────────
@@ -171,7 +211,8 @@ def policy_from_labels(label_names, platform: str = "ios") -> str | None:
 
 
 def resolve_policy(*, input_value: str = "", release_labels=(), file_policy: str | None = None,
-                   legacy_replace_flag: str = "", platform: str = "ios") -> tuple[str, str]:
+                   legacy_replace_flag: str = "", platform: str = "ios",
+                   file_key: str = "store.review_policy") -> tuple[str, str]:
     """Pick the policy for this run. Returns (policy, where it came from). An invalid manual input raises"""
     chosen = (input_value or "").strip()
     if chosen and chosen != "default":
@@ -182,7 +223,7 @@ def resolve_policy(*, input_value: str = "", release_labels=(), file_policy: str
     if from_label:
         return from_label, f"release PR label '{POLICY_LABEL_PREFIX}{from_label}'"
     if file_policy:
-        return file_policy, "version.yml store.review_policy"
+        return file_policy, f"version.yml {file_key}"
     if (legacy_replace_flag or "").strip().lower() == "false":
         return "hold", "repo variable STORE_REPLACE_IN_REVIEW=false"
     return DEFAULT_POLICY, "default"
@@ -581,7 +622,8 @@ def cmd_resolve(args) -> int:
     """Pick the policy for this run and export it (STORE_REVIEW_POLICY, source, old-Fastfile compatibility flag)"""
     try:
         version_yml = Path(args.version_file)
-        file_policy = read_review_policy(version_yml.read_text(encoding="utf-8")) if version_yml.is_file() else None
+        entry = read_review_policy_entry(version_yml.read_text(encoding="utf-8"), args.platform) if version_yml.is_file() else None
+        file_policy, file_key = entry or (None, "store.review_policy")
         labels: list[str] = []
         # PAT 없는 자동 병합은 push 대신 workflow_dispatch로 같은 SHA를 배포
         event = os.environ.get("GITHUB_EVENT_NAME")
@@ -597,7 +639,7 @@ def cmd_resolve(args) -> int:
                 _append_step_summary(f"- {notice}\n")
         policy, source = resolve_policy(input_value=os.environ.get("INPUT_STORE_REVIEW", ""), release_labels=labels,
                                         file_policy=file_policy, legacy_replace_flag=os.environ.get("STORE_REPLACE_IN_REVIEW", ""),
-                                        platform=args.platform)
+                                        platform=args.platform, file_key=file_key)
     except StoreReviewError as error:
         print(f"::error title=Store review policy::{error}")
         return 1
@@ -719,7 +761,7 @@ def cmd_queue_due(args) -> int:
     """Scheduled check: is a queued build due? Writes the payload for the Fastfile and the outputs for the next steps"""
     version_file = Path("version.yml")
     policy, _ = resolve_policy(
-        file_policy=read_review_policy(version_file.read_text(encoding="utf-8")) if version_file.is_file() else None,
+        file_policy=read_review_policy(version_file.read_text(encoding="utf-8"), args.platform) if version_file.is_file() else None,
         legacy_replace_flag=os.environ.get("STORE_REPLACE_IN_REVIEW", ""))
     # 보류 중에는 제출뿐 아니라 오래된 태그 정리도 중단
     if policy == "hold":

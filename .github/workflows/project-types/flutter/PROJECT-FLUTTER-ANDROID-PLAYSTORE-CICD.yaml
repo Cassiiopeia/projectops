@@ -241,7 +241,7 @@ jobs:
         run: python3 .github/scripts/store_build_guard.py superseded "$BRANCH_NAME"
 
       # Preflight (#666) — check in advance that the Fastfile the deploy job copies exists in the repo
-      # Does nothing unless store-deploy.json sets android.wait_for_review. Waiting skips the build and the upload.
+      # Unset android.wait_for_review: only a running first production review stops the run; true is strict, false is off.
       - name: Play review gate
         id: play_gate
         working-directory: ${{ github.workspace }}   # .github/scripts and .github/config are relative to the repo root

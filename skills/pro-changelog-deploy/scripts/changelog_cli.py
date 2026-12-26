@@ -422,6 +422,7 @@ def build_parser() -> JSONArgumentParser:
     p_sr.add_argument("action", choices=["status", "set", "waiting"])
     p_sr.add_argument("values", nargs="*", help="status: [OWNER REPO] (default: origin) / set: auto | replace | queue | hold")
     p_sr.add_argument("--project-root", help="repo root (default: git root of the cwd)")
+    p_sr.add_argument("--platform", choices=["ios", "android"], help="set: write store.<platform>.review_policy instead of the shared value")
     p_sr.add_argument("--bundle-id", help="iOS bundle ID for the optional local App Store Connect lookup (needs ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH in env)")
     p_sr.set_defaults(func=cmd_store_review)
 

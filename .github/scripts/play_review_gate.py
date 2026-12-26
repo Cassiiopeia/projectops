@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Play upload gate: upload nothing while the first production release is unreleased or a production review runs — stdlib only.
+"""Play upload gate: upload nothing that would restart a production review the app cannot afford to restart — stdlib only.
 
 Saving anything new on Play while a review runs adds it to that review and starts it over, internal testing uploads
-included. With "android": {"wait_for_review": true} in .github/config/store-deploy.json the Play workflows ask this
-script before building and again before uploading. Off (the default) it makes no request and changes nothing.
+included. The Play workflows ask this script before building and again before uploading.
+"android": {"wait_for_review": ...} in .github/config/store-deploy.json picks the rule:
+  unset (default)  first release only: skip while nothing is published and the production review runs.
+                   Unreadable state > warn and upload. Android review_policy replace > never skip
+  true             strict: upload only when a release is published and none is in review; unreadable > skip
+  false            off, no request
 
 The state comes from the Play Developer API, applications.tracks.releases.list (releaseLifecycleState), a read that
 opens no edit: https://developers.google.com/android-publisher/api-ref/rest/v3/applications.tracks.releases
-  a release IN_REVIEW or QUEUED > wait    a PUBLISHED release and none in review > upload
-  nothing published yet > wait            anything unreadable or unknown > wait
 A store listing or declaration change in review without a release is not reported by that API.
 
   python3 .github/scripts/play_review_gate.py check | state [--app-root .] [--releases-file fake.json]
@@ -31,6 +33,7 @@ import urllib.request
 from pathlib import Path
 
 import store_deploy_config as config
+import store_review
 
 API_ROOT = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
 TOKEN_URI = "https://oauth2.googleapis.com/token"
@@ -60,6 +63,17 @@ def decide(releases: list[dict]) -> tuple[bool, str]:
         return True, "a production release is published and none is in review"
     seen = f" (production releases: {', '.join(states)})" if states else ""
     return False, f"the app has no published production release yet{seen}"
+
+
+def decide_first_release(releases: list[dict]) -> tuple[bool, str]:
+    """Production track releases > (may upload, why), when the repository set nothing: only a running first review stops it"""
+    states = [str(release.get("releaseLifecycleState", "")).removeprefix(STATE_PREFIX) for release in releases]
+    in_review = [state for state in states if state in REVIEW_STATES]
+    if PUBLISHED in states:
+        return True, "the app is published, a newer build may replace what is in review"
+    if in_review:
+        return False, f"the first production release is {in_review[0]} at Play"
+    return True, "no production review is running"
 
 
 def _base64url(data: bytes) -> str:
@@ -120,24 +134,51 @@ def find_package_name(section: dict, app_root: Path) -> str | None:
     return None
 
 
-def read_state(section: dict, app_root: Path, releases_file: str | None) -> tuple[bool, str, list[dict]]:
-    """(may upload, why, production releases). Every failure to read is a reason to wait."""
+def read_releases(section: dict, app_root: Path, releases_file: str | None) -> tuple[list[dict] | None, str]:
+    """(production releases, "") or (None, why they could not be read)"""
     try:
         if releases_file:
-            releases = json.loads(Path(releases_file).read_text(encoding="utf-8")).get("releases") or []
-            return (*decide(releases), releases)
+            return json.loads(Path(releases_file).read_text(encoding="utf-8")).get("releases") or [], ""
         package_name = find_package_name(section, app_root)
         if not package_name:
-            return False, "the package name was not found: set android.package_name in store-deploy.json", []
+            return None, "the package name was not found: set android.package_name in store-deploy.json"
         encoded = os.environ.get("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64", "")
         if not encoded:
-            return False, "the secret GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 is empty", []
-        releases = fetch_production_releases(json.loads(base64.b64decode(encoded)), package_name)
-        return (*decide(releases), releases)
-    except Exception as error:  # noqa: BLE001 — unreadable state must not upload
+            return None, "the secret GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 is empty"
+        return fetch_production_releases(json.loads(base64.b64decode(encoded)), package_name), ""
+    except Exception as error:  # noqa: BLE001 — the caller decides what an unreadable state means
         # The class and HTTP status only: an error text can carry key or token material
         status = getattr(error, "code", "")
-        return False, f"the review state could not be read ({type(error).__name__}{f' {status}' if status else ''})", []
+        return None, f"the review state could not be read ({type(error).__name__}{f' {status}' if status else ''})"
+
+
+def android_policy(version_file: str) -> str:
+    """Store review policy of this Android run: the resolve step's answer, else version.yml"""
+    chosen = os.environ.get("STORE_REVIEW_POLICY", "").strip()
+    if chosen:
+        return chosen
+    try:
+        text = Path(version_file).read_text(encoding="utf-8")
+        return store_review.read_review_policy(text, "android") or store_review.DEFAULT_POLICY
+    except (OSError, store_review.StoreReviewError):   # the resolve step reports a bad value
+        return store_review.DEFAULT_POLICY
+
+
+def gate_mode(section: dict, version_file: str) -> str:
+    """strict | off | first-release"""
+    setting = section.get(config.WAIT_FOR_REVIEW_KEY)
+    if setting is True:
+        return "strict"
+    if setting is False or android_policy(version_file) == "replace":
+        return "off"
+    return "first-release"
+
+
+def judge(mode: str, releases: list[dict] | None, unread_reason: str) -> tuple[bool, str]:
+    """(may upload, why) under a mode. Unreadable: strict waits, first-release goes on"""
+    if releases is None:
+        return mode != "strict", unread_reason
+    return decide(releases) if mode == "strict" else decide_first_release(releases)
 
 
 def _append(variable: str, text: str) -> None:
@@ -170,15 +211,16 @@ def state(args) -> int:
     section = _android_section(args.file)
     if section is None:
         return 1
-    is_on = section.get(config.WAIT_FOR_REVIEW_KEY) is True
-    can_upload, reason, releases = read_state(section, Path(args.app_root), args.releases_file)
-    outcome = "upload" if can_upload or not is_on else "skip before building and uploading"
+    mode = gate_mode(section, args.version_file)
+    releases, unread_reason = read_releases(section, Path(args.app_root), args.releases_file)
+    can_upload, reason = judge(mode, releases, unread_reason)
+    outcome = "upload" if can_upload or mode == "off" else "skip before building and uploading"
     lines = ["### Play review state (read only, nothing is uploaded)",
-             f"- `android.{config.WAIT_FOR_REVIEW_KEY}`: {'on' if is_on else 'off'}",
+             f"- Rule: {mode} (`android.{config.WAIT_FOR_REVIEW_KEY}`, review_policy)",
              f"- Read from Play: {reason}",
              f"- A Play workflow run now would: **{outcome}**"]
     lines += [f"  - production release `{release.get('releaseName', '?')}`: "
-              f"{str(release.get('releaseLifecycleState', '?')).removeprefix(STATE_PREFIX)}" for release in releases]
+              f"{str(release.get('releaseLifecycleState', '?')).removeprefix(STATE_PREFIX)}" for release in releases or []]
     _append("GITHUB_STEP_SUMMARY", "\n".join(lines))
     print("\n".join(lines))
     return 0
@@ -188,28 +230,28 @@ def check(args) -> int:
     section = _android_section(args.file)
     if section is None:
         return 1
-    if section.get(config.WAIT_FOR_REVIEW_KEY) is not True:
-        # No answer yet (an explicit false is one): say once what the default does
-        if config.WAIT_FOR_REVIEW_KEY not in section:
-            print(f"::notice title=Play review guard is off::android.{config.WAIT_FOR_REVIEW_KEY} is not set in "
-                  f"{config.DEFAULT_PATH}: an upload during a production review restarts that review.")
+    mode = gate_mode(section, args.version_file)
+    if mode == "off":
         _report(True, [])
         return 0
     if os.environ.get("FORCE_UPLOAD_DURING_REVIEW", "").strip().lower() == "true":
         print(f"::warning title=Play review gate skipped::{FORCE_INPUT} is on. An upload during a review restarts it.")
         _report(True, [f"### Play upload forced", f"`{FORCE_INPUT}` is on: the review state was not checked."])
         return 0
-    can_upload, reason, _ = read_state(section, Path(args.app_root), args.releases_file)
+    releases, unread_reason = read_releases(section, Path(args.app_root), args.releases_file)
+    can_upload, reason = judge(mode, releases, unread_reason)
     if can_upload:
+        if releases is None:
+            print(f"::warning title=Play review state not read::{reason}. Uploading; a running first review would restart.")
         _report(True, ["### Play review gate: upload", f"Reason: {reason}."])
         return 0
-    print(f"::warning title=Play upload skipped::Waiting for the first production review: {reason}. Nothing was uploaded.")
+    print(f"::warning title=Play upload skipped::Waiting for the Play review: {reason}. Nothing was uploaded.")
     _report(False, [
         "### Skipped: waiting for the Play review",
         f"Reason: {reason}. Nothing was uploaded, so a running review is not restarted.",
         "",
         "How this ends:",
-        "- By itself: the next run uploads once Play reports a published production release and none in review.",
+        "- By itself: the next run uploads once the review is over" + (" and a release is published." if mode == "strict" else "."),
         f"- Once, now: run this workflow by hand with `{FORCE_INPUT}` on (this restarts a running review).",
         f"- For good: set `android.{config.WAIT_FOR_REVIEW_KEY}` to false in `{config.DEFAULT_PATH}`.",
     ])
@@ -224,6 +266,7 @@ def main(argv: list[str] | None = None) -> int:
         command = sub.add_parser(name, help=description)
         command.add_argument("--file", default=config.DEFAULT_PATH)
         command.add_argument("--app-root", default=".")
+        command.add_argument("--version-file", default="version.yml")
         command.add_argument("--releases-file", help="dry run: read a saved releases.list answer instead of calling Play")
         command.set_defaults(func=func)
     args = parser.parse_args(argv)

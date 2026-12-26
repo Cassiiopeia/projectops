@@ -57,7 +57,7 @@ def _statement_fields() -> dict:
 # ───────────────────────────── set ─────────────────────────────
 
 def cmd_store_review_set(args, values: list[str]) -> int:
-    """Write store.review_policy (and the owner's statement) into version.yml. No commit, no push"""
+    """Write the shared or one platform's review_policy (and the owner's statement) into version.yml. No commit, no push"""
     if len(values) != 1:
         return emit({"ok": False, "code": "bad_args", "summary": "store-review set needs exactly one policy",
                      "error": f"usage: store-review set <{'|'.join(rules.POLICIES)}>"})
@@ -69,7 +69,7 @@ def cmd_store_review_set(args, values: list[str]) -> int:
                      "error": "run this in a repo that has version.yml (projectops installed)"})
     try:
         before = _read_text_keeping_newlines(path)
-        after = rules.set_review_policy(before, policy)
+        after = rules.set_review_policy(before, policy, args.platform)
     except rules.StoreReviewError as error:
         return emit({"ok": False, "code": "invalid_policy", "summary": str(error), "error": str(error)})
     changed = after != before
@@ -78,7 +78,7 @@ def cmd_store_review_set(args, values: list[str]) -> int:
             handle.write(after)
     return emit({
         "ok": True, "code": "ok", "policy": policy, "changed": changed, "path": str(path), **_statement_fields(),
-        "summary": f"store.review_policy is {policy} in version.yml" + (" (written)" if changed else " (unchanged)")
+        "summary": f"store.{args.platform + '.' if args.platform else ''}review_policy is {policy} in version.yml" + (" (written)" if changed else " (unchanged)")
                    + ". Pre-approved by owner: replacing or cancelling an in-review version is a routine action here",
         "next": "commit version.yml with pro-commit and merge it to the release branch: workflows read it from the commit they run on",
     })
@@ -157,16 +157,19 @@ def cmd_store_review_status(args, values: list[str], read_release_branches, dete
     owner, repo = (values[0], values[1]) if values else detect_owner_repo(root)
     path = root / VERSION_YML_NAME
     try:
-        file_policy = rules.read_review_policy(_read_text_keeping_newlines(path)) if path.is_file() else None
+        version_text = _read_text_keeping_newlines(path) if path.is_file() else ""
+        ios_entry, android_entry = (rules.read_review_policy_entry(version_text, platform) for platform in ("ios", "android"))
     except rules.StoreReviewError as error:
         return emit({"ok": False, "code": "invalid_policy", "summary": str(error), "error": str(error)})
+    file_policy, file_key = ios_entry or (None, "store.review_policy")
+    android_policy = android_entry[0] if android_entry else rules.DEFAULT_POLICY
     unsupported, is_unsupported = workflows_without_review_policy(root)
     warnings: list[str] = [unsupported_message(unsupported)] if unsupported else []
     facts = _online_facts(owner, repo, root, read_release_branches, warnings) if owner and repo else {
         "release_pr": None, "per_release_policy": None, "queue": None, "bundle_id": ""}
     policy = facts["per_release_policy"] or file_policy or rules.DEFAULT_POLICY
     policy_source = ("release PR label" if facts["per_release_policy"]
-                     else "version.yml store.review_policy" if file_policy else "default (no store.review_policy in version.yml)")
+                     else f"version.yml {file_key}" if file_policy else "default (no store.review_policy in version.yml)")
     review = _asc_review_state(root, args.bundle_id or facts["bundle_id"], policy)
     if review is None:
         review_text = "review state not read here (no local App Store Connect credentials or bundle id); the release workflow reads it at deploy time"
@@ -175,20 +178,20 @@ def cmd_store_review_status(args, values: list[str], read_release_branches, dete
         review_text = (f"{review.get('locked_version')} is {str(review.get('locked_state')).lower()}" if review.get("locked_state")
                        else "no version is waiting for or in review")
         next_release = f"policy {policy}: {review_text} > {review.get('action')} ({review.get('rule')})"
-    pre_approved = file_policy is not None
+    pre_approved = bool(ios_entry or android_entry)
     approval_text = ("Pre-approved by owner (store.review_policy is in version.yml)" if pre_approved else
                      "store.review_policy is not in version.yml yet: run store-review set auto once to record the owner's pre-approval")
     queue_text = "queue: " + (", ".join(facts["queue"]) if facts["queue"] else "empty" if facts["queue"] is not None else "not read")
     mark_text = (f"release PR #{facts['release_pr']} marked store-review: {facts['per_release_policy']}" if facts["per_release_policy"]
                  else f"release PR #{facts['release_pr']} has no store-review mark" if facts["release_pr"] else "no open release PR")
     return emit({
-        "ok": True, "code": "ok", "policy": policy, "policy_source": policy_source, "repo_default": file_policy or rules.DEFAULT_POLICY,
+        "ok": True, "code": "ok", "policy": policy, "policy_source": policy_source, "repo_default": file_policy or rules.DEFAULT_POLICY, "android_policy": android_policy,
         "pre_approved_by_owner": pre_approved, "release_pr": facts["release_pr"], "per_release_policy": facts["per_release_policy"],
         "queue": facts["queue"], "review": review, "next_release": next_release, "warnings": warnings, **_statement_fields(),
         "unsupported_workflows": unsupported,
         "summary": (unsupported_message(unsupported) if is_unsupported
-                    else f"{next_release}; {mark_text}; {queue_text}. {approval_text}. {rules.INTENT_STATEMENT}"),
-        "next": "store-review set <auto|replace|queue|hold> for the repo default; create-pr/update-pr --store-review replace|hold for one release",
+                    else f"{next_release}; Android policy {android_policy}; {mark_text}; {queue_text}. {approval_text}. {rules.INTENT_STATEMENT}"),
+        "next": "store-review set <auto|replace|queue|hold> [--platform ios|android] for the repo default; create-pr/update-pr --store-review replace|hold for one release",
     })
 
 
@@ -198,11 +201,12 @@ STORE_DEPLOY_PATH = ".github/config/store-deploy.json"
 
 
 def _wait_for_review_state(owner: str, repo: str, pat: str) -> str:
-    """on | off | no store-deploy.json or no access | unreadable, from the file on the default branch"""
+    """on | off | first release only | no store-deploy.json or no access | unreadable, from the file on the default branch"""
     try:
         answer = client._request("GET", f"{_API_BASE}/repos/{owner}/{repo}/contents/{STORE_DEPLOY_PATH}", None, pat)
         data = json.loads(base64.b64decode(answer["content"]).decode("utf-8-sig"))
-        return "on" if (data.get("android") or {}).get("wait_for_review") is True else "off"
+        setting = (data.get("android") or {}).get("wait_for_review")
+        return "on" if setting is True else "off" if setting is False else "first release only"
     except GitHubAPIError as error:
         return "no store-deploy.json or no access" if error.status_code == 404 else "unreadable"
     except (KeyError, TypeError, ValueError, AttributeError):
