@@ -150,6 +150,9 @@ omp는 자체 플러그인 관리자(`omp plugin`)로 Claude Code와 같은 mark
 ```bash
 omp plugin marketplace add Cassiiopeia/projectops
 omp plugin install projectops@projectops-marketplace
+# 설계와 계획 스킬 (brainstorming, writing-plans)
+omp plugin marketplace add obra/superpowers
+omp plugin install superpowers@superpowers-dev
 ```
 
 마법사 설치:

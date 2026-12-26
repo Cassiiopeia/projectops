@@ -128,6 +128,9 @@ codex plugin add projectops@projectops
 # omp (oh-my-pi)
 omp plugin marketplace add Cassiiopeia/projectops
 omp plugin install projectops@projectops-marketplace
+# Design and planning skills (brainstorming, writing-plans)
+omp plugin marketplace add obra/superpowers
+omp plugin install superpowers@superpowers-dev
 # Cursor, GitHub Copilot and the full menu
 npx projectops --mode skills
 ```
