@@ -1,5 +1,6 @@
 """심사 정책과 배포 경합 회귀 검증. 외부 API 호출은 모두 대체한다."""
 import importlib.util
+import sys
 from pathlib import Path
 
 import pytest
@@ -83,3 +84,30 @@ def test_skip_untrusted_tags_without_deletion(monkeypatch, tmp_path, capsys, tru
         assert [e["version"] for e in deleted] == ["2.0"]
     else:
         assert "due=false" in Path("out").read_text()
+
+
+def test_platform_policy_overrides_the_shared_one():
+    text = "store:\n  review_policy: auto\n  android:\n    review_policy: hold\n"
+    assert review.read_review_policy(text, "ios") == "auto"
+    assert review.read_review_policy_entry(text, "android") == ("hold", "store.android.review_policy")
+    nested_only = "store:\n  android:\n    review_policy: hold\n"
+    assert review.read_review_policy(nested_only, "ios") is None and review.read_review_policy(nested_only) is None
+
+
+@pytest.mark.parametrize("before", ["version: 1\n", "store:\n  review_policy: auto\n", "store:\n  ios:\n"])
+def test_set_platform_policy_keeps_the_other(before):
+    after = review.set_review_policy(before, "hold", "ios")
+    after = review.set_review_policy(after, "queue", "android")
+    after = review.set_review_policy(after, "replace")
+    assert [review.read_review_policy(after, platform) for platform in ("ios", "android", None)] == ["hold", "queue", "replace"]
+
+
+@pytest.mark.parametrize("states,uploads", [
+    ([], True), (["IN_REVIEW"], False), (["QUEUED"], False), (["PUBLISHED", "IN_REVIEW"], True), (["DRAFT"], True),
+])
+def test_first_release_gate_stops_only_a_running_first_review(states, uploads):
+    sys.path.insert(0, str(Path(__file__).parents[1]))
+    import play_review_gate as gate
+    releases = [{"releaseLifecycleState": f"RELEASE_LIFECYCLE_STATE_{state}"} for state in states]
+    assert gate.judge("first-release", releases, "")[0] is uploads
+    assert gate.judge("first-release", None, "unread")[0] and not gate.judge("strict", None, "unread")[0]

@@ -202,7 +202,7 @@ jobs:
           echo "android_package=$PACKAGE_NAME" >> "$GITHUB_OUTPUT"
           echo "package $PACKAGE_NAME"
 
-      # Does nothing unless store-deploy.json sets android.wait_for_review. Waiting skips the build and the upload.
+      # Unset android.wait_for_review: only a running first production review stops the run; true is strict, false is off.
       - name: Play review gate
         id: play_gate
         env:
