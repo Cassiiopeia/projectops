@@ -12,6 +12,8 @@ import { fileURLToPath } from "node:url";
 import { runInteractive } from "../src/commands/interactive.js";
 import { createContext } from "../src/context.js";
 import { run } from "../src/index.js";
+import { substituteBranches } from "../src/core/branch-sub.js";
+import { templateHash } from "../src/core/user-templates.js";
 
 const TEMPLATE_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const FIXED_CLOCK = { now: "2026-12-15 00:00:00", today: "2026-12-15" };
@@ -145,4 +147,37 @@ test("update: keeps the recorded release branch and stops on a trigger branch ch
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
+});
+
+// The template ships English label descriptions only: a repository without a saved language keeps its own
+test("update: keeps the label descriptions unless English is chosen", async () => {
+  const cwd = newTargetRepo();
+  const labelsFile = join(cwd, ".github", "config", "issue-labels.yml");
+  const install = (...flags) => run(["--mode", "workflows", "--force", "--type", "basic", "--no-create-branch", ...flags],
+    { cwd, source: { type: "local", path: TEMPLATE_ROOT }, clock: FIXED_CLOCK });
+  try {
+    writeFileSync(join(cwd, "version.yml"), 'version: "1.0.0"\nversion_code: 1\nproject_type: "basic"\n');
+    assert.equal(await install(), 0);
+    // An untouched older copy: the install record says we wrote it
+    const older = readFileSync(labelsFile, "utf8").replace("description: Urgent work", "description: 긴급한 작업");
+    const baselineFile = join(cwd, ".github", ".projectops", "baseline.json");
+    const baseline = JSON.parse(readFileSync(baselineFile, "utf8"));
+    baseline.templates[".github/config/issue-labels.yml"] = templateHash(older);
+    writeFileSync(labelsFile, older);
+    writeFileSync(baselineFile, JSON.stringify(baseline));
+    assert.equal(await install(), 0);
+    assert.match(readFileSync(labelsFile, "utf8"), /description: 긴급한 작업/);
+    assert.equal(await install("--language", "en"), 0);
+    assert.match(readFileSync(labelsFile, "utf8"), /description: Urgent work/);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+// A release branch recorded in version.yml (main > deploy) is not where labels are synced
+test("branch settings: label sync keeps the repository branch, not the release branch", () => {
+  const template = "on:\n  push:\n    branches: [main]\n";
+  const branches = { defaultBranch: "deploy", deployBranch: "main", labelSyncBranch: "main" };
+  assert.equal(substituteBranches(template, branches, "PROJECT-COMMON-SYNC-ISSUE-LABELS.yaml"), template);
+  assert.match(substituteBranches(template, branches, "PROJECT-COMMON-VERSION-CONTROL.yaml"), /\[deploy\]/);
 });

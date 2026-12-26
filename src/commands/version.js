@@ -48,7 +48,7 @@ export function runVersion(context, tempDir, targetRoot = ".", hooks = {}) {
     })));
   addVersionSectionToReadme(version, targetRoot, context.language);
   // Scripts and the label list the user changed are put back after the last step that rewrites them
-  const userTemplates = guardUserTemplates(tempDir, targetRoot, { templateVersion, now });
+  const userTemplates = guardUserTemplates(tempDir, targetRoot, { templateVersion, now, language: context.language });
   copyScripts(tempDir, targetRoot);
   copyConfigFolder(tempDir, targetRoot);
   applyLabelStyle(targetRoot, labelStyle);
