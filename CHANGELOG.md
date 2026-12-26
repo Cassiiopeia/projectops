@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.211.1  
-**Last updated:** 2026-12-26T06:31:41Z  
+**Current version:** 4.211.2  
+**Last updated:** 2026-12-26T06:44:44Z  
+
+---
+
+## [4.211.2] - 2026-12-26
+
+**PR:** #2391  
+
+**Bug Fixes**
+- Updating an installed repository keeps the release branch it recorded, even when the GitHub default branch is the development branch
+- An update that would start a workflow on another branch now writes nothing and lists the changes (`--allow-branch-change` applies them)
 
 ---
 

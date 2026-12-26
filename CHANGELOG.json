@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-26T06:31:41Z",
-    "currentVersion": "4.211.1",
+    "lastUpdated": "2026-12-26T06:44:44Z",
+    "currentVersion": "4.211.2",
     "projectType": "basic",
-    "totalReleases": 652,
+    "totalReleases": 653,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.211.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-26",
+      "pr_number": 2391,
+      "raw_summary": "## Release notes\n\n**Bug Fixes**\n* Updating an installed repository keeps the release branch it recorded, even when the GitHub default branch is the development branch\n* An update that would start a workflow on another branch now writes nothing and lists the changes (`--allow-branch-change` applies them)",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "Updating an installed repository keeps the release branch it recorded, even when the GitHub default branch is the development branch",
+            "An update that would start a workflow on another branch now writes nothing and lists the changes (`--allow-branch-change` applies them)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.211.1",
       "project_type": "basic",
