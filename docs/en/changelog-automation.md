@@ -64,12 +64,12 @@ metadata:
         # base_url: "http://localhost:11434/v1"   # ollama only (required)
 ```
 
-**When unset**, the provider is `coderabbit` if `.coderabbit.yaml` exists at the repository root, and `commit` otherwise (#821). An explicit value always wins. The workflow and the `/pro-changelog-deploy` skill resolve it with the same rule.
+**When unset**, the provider is `commit`. A `.coderabbit.yaml` file alone does not make a CodeRabbit repository; notes the bot did write are found in the PR body.
 
 | provider | Method | Requirements |
 |----------|------|---------|
-| `commit` (unset, no `.coderabbit.yaml`) | Commit message analysis (`commit.py`). If an AI key is registered, AI is tried first | None. No AI or network dependency; the last resort |
-| `coderabbit` (unset, `.coderabbit.yaml` present) | Uses the CodeRabbit Summary already in the PR body (no waiting, #566). Otherwise AI key, then commit | CodeRabbit app installed on the repository |
+| `commit` (unset) | Commit message analysis (`commit.py`). If an AI key is registered, AI is tried first | None. No AI or network dependency; the last resort |
+| `coderabbit` | Uses the CodeRabbit summary in the PR body (no waiting). Otherwise AI key, then commit | CodeRabbit app installed on the repository |
 | `copilot` | Copilot CLI (`copilot.py`) | None. Works with the job's `permissions: copilot-requests: write` and GITHUB_TOKEN only (no API key; default model `openai/gpt-4o-mini`). Consumes Premium Requests |
 | `openai` / `gemini` / `claude` | OpenAI-compatible API (`openai_compatible.py`) | `MODEL_API_KEY` secret |
 | `ollama` | OpenAI-compatible API (self-hosted) | `changelog.base_url` required (default model `qwen2.5`) |
@@ -134,7 +134,7 @@ A Markdown format that is easy for people to read.
 ### Basic commands
 
 ```bash
-# update from the CodeRabbit summary
+# update from the release notes
 python3 .github/scripts/changelog_manager.py update-from-summary
 
 # regenerate Markdown
@@ -209,7 +209,7 @@ on:
 - **Head guard**: if the PR head branch is not `develop`, the whole pipeline is skipped. This prevents a feature PR whose base was set to main by mistake (main is the default branch).
 
 **What it does**:
-1. Reads the changelog provider from version.yml (when unset: coderabbit if `.coderabbit.yaml` exists, otherwise commit)
+1. Reads the changelog provider from version.yml (when unset: commit)
 2. If the PR body already has release notes (a Summary), uses them as is. No provider is waited for (#566)
 3. If there is no Summary, the fallback-summary job runs the provider ladder (ladder.py)
 4. Parses the Summary/release notes, updates CHANGELOG.json, generates CHANGELOG.md
@@ -218,50 +218,30 @@ on:
 
 ---
 
-## CodeRabbit integration (provider=coderabbit, or unset with `.coderabbit.yaml`)
+## Working with other tools
 
-### Requirements
-
-1. CodeRabbit app installed on the repository
-2. `.coderabbit.yaml` configuration (optional)
-
-### Summary format
-
-The Summary format CodeRabbit leaves on the PR:
+Release notes written by projectops sit in their own block.
 
 ```markdown
-## Summary by CodeRabbit
+<!-- projectops:release-notes v1 (Summary by CodeRabbit: kept for older workflows) -->
+## Release notes
 
-### Changes
-- Added new login feature
-- Fixed signup validation bug
-
-### Files Changed
-- src/auth/login.ts
-- src/auth/signup.ts
+* **Bug fixes**
+  * item
+<!-- /projectops:release-notes -->
 ```
 
----
+When several tools wrote into one body, only the first of this list is read. Other text is never removed or edited.
 
-## Dual parsing strategy
+| Order | What is read |
+|---|---|
+| 1 | The projectops block |
+| 2 | `Summary by CodeRabbit` from an older projectops or typed by hand |
+| 3 | The block CodeRabbit itself wrote |
+| 4 | release-please, changesets, GitHub generated notes and Release Drafter (`What's Changed`) |
+| 5 | Text a person wrote under a "Release notes" title |
 
-Both the legacy and the current CodeRabbit formats are supported.
-
-### Current format
-```markdown
-## Summary by CodeRabbit
-<details>
-  <summary>Changes</summary>
-  ...
-</details>
-```
-
-### Legacy format
-```markdown
-**Summary**
-- Change 1
-- Change 2
-```
+With none of these, notes are built from the commits. Markers, links, @names and HTML tags are left out of everything users read.
 
 ---
 
@@ -272,17 +252,15 @@ Both the legacy and the current CodeRabbit formats are supported.
 **Symptom**: CHANGELOG is not updated even after the PR is merged
 
 **What to check**:
-1. Check `options.changelog.provider` in `version.yml` (if coderabbit, check that CodeRabbit left a Summary)
+1. Check `options.changelog.provider` in `version.yml`
 2. Check that the `_GITHUB_PAT_TOKEN` secret is set (for openai-family providers, also check `MODEL_API_KEY`)
 3. In the Actions log, check which provider the fallback-summary job finished with (look for the `PROVIDER=<winner>` output)
 
-### Summary parsing failure
+### Release notes not read
 
-**Symptom**: "Could not parse CodeRabbit summary" error
+**Symptom**: the body had text but the notes were built from commits
 
-**Fix**:
-1. Check the CodeRabbit Summary format in the PR comments
-2. Check that the HTML tags are not broken
+**Check**: the text matches one of the shapes under "Working with other tools", and each marker has its pair
 
 ### PR automerge failure
 

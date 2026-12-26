@@ -64,12 +64,12 @@ metadata:
         # base_url: "http://localhost:11434/v1"   # ollama 전용 (필수)
 ```
 
-**미설정이면** 레포 루트에 `.coderabbit.yaml`이 있을 때 `coderabbit`, 없으면 `commit`입니다 (#821). 명시값이 항상 우선합니다. 워크플로우와 `/pro-changelog-deploy` 스킬이 같은 규칙으로 판정합니다.
+**미설정이면** `commit`입니다. `.coderabbit.yaml` 파일이 있다고 CodeRabbit 저장소로 보지 않습니다. 봇이 실제로 쓴 글은 PR 본문에서 찾아 읽습니다.
 
 | provider | 방식 | 요구사항 |
 |----------|------|---------|
-| `commit` (미설정 + `.coderabbit.yaml` 없음) | 커밋 메시지 분석 (`commit.py`). AI 키가 등록돼 있으면 AI를 먼저 시도 | 없음 — AI·네트워크 무의존 최후 보루 |
-| `coderabbit` (미설정 + `.coderabbit.yaml` 있음) | PR 본문의 CodeRabbit Summary를 그대로 사용 (기다리지 않음 — #566). 없으면 AI 키 → commit | 저장소에 CodeRabbit 앱 설치 |
+| `commit` (미설정) | 커밋 메시지 분석 (`commit.py`). AI 키가 등록돼 있으면 AI를 먼저 시도 | 없음 — AI·네트워크 무의존 최후 보루 |
+| `coderabbit` | PR 본문의 CodeRabbit 요약을 사용 (기다리지 않음). 없으면 AI 키 → commit | 저장소에 CodeRabbit 앱 설치 |
 | `copilot` | Copilot CLI (`copilot.py`) | 없음 — job의 `permissions: copilot-requests: write` + GITHUB_TOKEN만으로 동작 (API 키 불필요, 기본 모델 `openai/gpt-4o-mini`). Premium Request 소모 |
 | `openai` / `gemini` / `claude` | OpenAI 호환 API (`openai_compatible.py`) | `MODEL_API_KEY` secret |
 | `ollama` | OpenAI 호환 API (자체 호스팅) | `changelog.base_url` 필수 (기본 모델 `qwen2.5`) |
@@ -134,7 +134,7 @@ metadata:
 ### 기본 명령어
 
 ```bash
-# CodeRabbit Summary로 업데이트
+# 릴리스 노트로 업데이트
 python3 .github/scripts/changelog_manager.py update-from-summary
 
 # Markdown 재생성
@@ -209,7 +209,7 @@ on:
 - **head 가드**: PR head 브랜치가 `develop`이 아니면 전체 파이프라인이 스킵됩니다. main이 default 브랜치라 feature PR의 base가 실수로 main이 되는 경우를 막기 위한 장치입니다.
 
 **실행 내용**:
-1. version.yml에서 changelog provider 판독 (미설정 시 `.coderabbit.yaml` 있으면 coderabbit, 없으면 commit)
+1. version.yml에서 changelog provider 판독 (미설정 시 commit)
 2. PR 본문에 릴리스 노트(Summary)가 이미 있으면 그대로 사용 — 어떤 provider든 기다리지 않는다 (#566)
 3. Summary가 없으면 fallback-summary job이 provider 사다리(ladder.py) 실행
 4. Summary/릴리스 노트 파싱 → CHANGELOG.json 업데이트 → CHANGELOG.md 생성
@@ -218,50 +218,30 @@ on:
 
 ---
 
-## CodeRabbit 연동 (provider=coderabbit, 또는 미설정 + `.coderabbit.yaml`)
+## 다른 도구와 함께 쓰기
 
-### 필수 조건
-
-1. 저장소에 CodeRabbit 앱 설치
-2. `.coderabbit.yaml` 설정 (선택)
-
-### Summary 형식
-
-CodeRabbit이 PR에 남기는 Summary 형식:
+projectops 가 쓰는 릴리스 노트는 자체 표식 안에 들어갑니다.
 
 ```markdown
-## Summary by CodeRabbit
+<!-- projectops:release-notes v1 (Summary by CodeRabbit: kept for older workflows) -->
+## 릴리스 노트
 
-### Changes
-- Added new login feature
-- Fixed signup validation bug
-
-### Files Changed
-- src/auth/login.ts
-- src/auth/signup.ts
+* **버그 수정**
+  * 항목
+<!-- /projectops:release-notes -->
 ```
 
----
+본문에 여러 도구의 글이 있으면 위에서부터 하나만 읽습니다. 다른 글은 지우거나 고치지 않습니다.
 
-## 이중 파싱 전략
+| 순위 | 읽는 것 |
+|---|---|
+| 1 | projectops 구역 |
+| 2 | 옛 projectops·손으로 쓴 `Summary by CodeRabbit` |
+| 3 | CodeRabbit 이 실제로 쓴 구역 |
+| 4 | release-please, changesets, GitHub 자동 노트·Release Drafter(`What's Changed`) |
+| 5 | "릴리스 노트 / Release notes" 제목 아래 사람이 쓴 글 |
 
-레거시 및 최신 CodeRabbit 형식 모두 지원합니다.
-
-### 최신 형식
-```markdown
-## Summary by CodeRabbit
-<details>
-  <summary>Changes</summary>
-  ...
-</details>
-```
-
-### 레거시 형식
-```markdown
-**Summary**
-- Change 1
-- Change 2
-```
+어느 것도 없으면 커밋으로 만듭니다. 밖으로 나가는 글에서는 표식·링크·@이름·HTML 태그를 뺍니다.
 
 ---
 
@@ -272,17 +252,15 @@ CodeRabbit이 PR에 남기는 Summary 형식:
 **증상**: PR 머지 후에도 CHANGELOG가 업데이트 안됨
 
 **확인 사항**:
-1. `version.yml`의 `options.changelog.provider` 값 확인 (coderabbit이면 CodeRabbit이 Summary를 남겼는지 확인)
+1. `version.yml` 의 `options.changelog.provider` 값 확인
 2. `_GITHUB_PAT_TOKEN` Secret 설정 확인 (openai 계열 provider는 `MODEL_API_KEY`도 확인)
 3. Actions 로그에서 fallback-summary job이 어느 provider로 완주했는지 확인 (`PROVIDER=<승자>` 출력)
 
-### Summary 파싱 실패
+### 릴리스 노트를 못 읽음
 
-**증상**: "Could not parse CodeRabbit summary" 에러
+**증상**: 본문에 글이 있는데 커밋으로 만든 노트가 올라감
 
-**해결**:
-1. PR 댓글에서 CodeRabbit Summary 형식 확인
-2. HTML 태그가 깨지지 않았는지 확인
+**확인**: 위 "다른 도구와 함께 쓰기" 표의 형식 중 하나인지, 표식의 시작과 끝이 짝을 이루는지 확인
 
 ### PR 자동 머지 실패
 

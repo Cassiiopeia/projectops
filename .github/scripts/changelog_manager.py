@@ -33,6 +33,7 @@ import sys
 import traceback
 import urllib.request
 
+import release_notes
 from store_notes import note_groups, strip_release_frame
 
 # Keep emoji output from crashing a cp949 console
@@ -43,11 +44,8 @@ for _stream in (sys.stdout, sys.stderr):
 # Used in the release step, so it must not crash on old installs without the i18n folder.
 # In that case it keeps the old Korean headers.
 try:
-    from i18n.contracts import CODERABBIT_MARKER
     from i18n.messages import resolve_language, t
 except ImportError:  # pragma: no cover
-    CODERABBIT_MARKER = "Summary by CodeRabbit"
-
     def resolve_language():
         return "ko"
 
@@ -60,22 +58,6 @@ except ImportError:  # pragma: no cover
 def _normalize_text(text: str) -> str:
     """Normalize text: decode HTML entities and tidy whitespace."""
     return html.unescape(text).strip()
-
-
-# Fenced block or one-line code span: angle brackets inside are text, not HTML
-_CODE_SPAN_RE = re.compile(r'```.*?```|(?<!`)(`{1,2})(?!`)[^\n]+?(?<!`)\1(?!`)', re.DOTALL)
-_HTML_TAG_RE = re.compile(r'<[^>]+>')
-
-
-def _strip_html_tags(text: str) -> str:
-    """Remove HTML tags outside code; code spans and fenced blocks stay as written."""
-    pieces, end = [], 0
-    for code in _CODE_SPAN_RE.finditer(text):
-        pieces.append(_HTML_TAG_RE.sub('', text[end:code.start()]))
-        pieces.append(code.group(0))
-        end = code.end()
-    pieces.append(_HTML_TAG_RE.sub('', text[end:]))
-    return ''.join(pieces)
 
 
 def _clean_summary_noise(text: str) -> str:
@@ -100,7 +82,7 @@ def _clean_summary_noise(text: str) -> str:
     text = re.sub(r'^\s*Tip:.*$', '', text, flags=re.MULTILINE | re.IGNORECASE)
 
     # 3. Remove leftover HTML tags
-    text = _strip_html_tags(text)
+    text = release_notes.strip_html_tags(text)
 
     # 4. Collapse blank lines (3 or more -> 2)
     text = re.sub(r'\n{3,}', '\n\n', text)
@@ -442,7 +424,7 @@ def cmd_release_pr_body(output_path: str) -> int:
             pulls = [pull for pull in json.load(response) if pull.get("merged_at")]
         # The release branch may have any name: the PR into the running branch wins, any PR with notes is next
         pulls.sort(key=lambda pull: pull["base"]["ref"] != os.environ.get("GITHUB_REF_NAME"))
-        body = next((pull["body"] for pull in pulls if CODERABBIT_MARKER in (pull.get("body") or "")), "")
+        body = next((pull["body"] for pull in pulls if release_notes.read(pull.get("body"))), "")
     except Exception as e:
         print(f"[warn] Could not read the release PR body: {e}", file=sys.stderr)
     with open(output_path, "w", encoding="utf-8") as f:
@@ -460,10 +442,8 @@ def read_release_summary(summary_file: str | None) -> str:
         return ""
     with open(summary_file, "r", encoding="utf-8", errors="replace") as f:
         body, _ = extract_store_notes(f.read())
-    start = body.find(CODERABBIT_MARKER)
-    if start < 0:
-        return ""
-    return strip_release_frame(body[start:])
+    found = release_notes.read(body)
+    return release_notes.public_notes(found[1]) if found else ""
 
 
 def _commit_titles_since_last_tag() -> list[str]:

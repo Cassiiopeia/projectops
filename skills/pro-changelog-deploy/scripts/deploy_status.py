@@ -8,6 +8,8 @@ _SCRIPTS_ROOT = Path(__file__).resolve().parents[3] / "scripts"
 if str(_SCRIPTS_ROOT) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_ROOT))
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import release_notes  # noqa: E402
 from common.config import get_github_pat  # noqa: E402
 from common.emit import emit  # noqa: E402
 from common.gh_client import (  # noqa: E402
@@ -125,13 +127,14 @@ def _deploy_status_once(args, pat) -> dict:
     workflow = _find_release_workflow(args.owner, args.repo, pr["number"], pat)
 
     body = pr.get("body") or ""
-    has_summary = "Summary by CodeRabbit" in body
+    has_summary = release_notes.read(body) is not None
     pr_out = {
         "number": pr["number"],
         "state": pr["state"],
         "merged": pr["merged"],
         "mergeable_state": pr["mergeable_state"],
-        "has_coderabbit_summary": has_summary,
+        "has_release_notes": has_summary,
+        "has_coderabbit_summary": has_summary,  # old name, kept for older instructions
         "head_sha": pr["head_sha"],
         "url": pr["url"],
         "created_at": pr.get("created_at"),
@@ -204,8 +207,8 @@ def _deploy_status_once(args, pat) -> dict:
                      "Merging starts this repo's deploy workflow")
     elif not has_summary:
         # Not running and the PR is not fresh: judged as a real body-reset incident
-        verdict = "missing_coderabbit_summary"
-        summary = f"PR #{pr['number']} body has no 'Summary by CodeRabbit'; rewrite it in fix mode"
+        verdict = "missing_release_notes"
+        summary = f"PR #{pr['number']} body has no release notes; rewrite them in fix mode (update-pr --body-file)"
     else:
         verdict = "waiting_for_automerge"
         summary = (f"PR #{pr['number']} open, {pr['mergeable_state']}; waiting for automerge" if workflow

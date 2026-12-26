@@ -25,6 +25,7 @@ from common.emit import emit  # noqa: E402
 from common.listing import DEFAULT_LIST_LIMIT, limit_to_fetch, listing_payload  # noqa: E402
 from common.config import get_github_pat  # noqa: E402
 from common.gh_client import (  # noqa: E402
+    get_pull_detail,
     GitHubAPIError,
     list_pulls, update_pull_request,
     get_run, get_job_log, list_failed_runs, resolve_pr_runs, resolve_branch_runs,
@@ -33,7 +34,8 @@ from common.gh_client import (  # noqa: E402
 # Find sibling modules even when loaded by file path (tests, harness)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from deploy_status import cmd_deploy_status  # noqa: E402,F401
-from release_tools import branches_check, cmd_release_check, cmd_sync_base, detect_release_shape, wrap_release_notes  # noqa: E402,F401
+import release_notes  # noqa: E402
+from release_tools import branches_check, cmd_release_check, cmd_sync_base, detect_release_shape, merge_release_notes, read_repo_language, wrap_release_notes  # noqa: E402,F401
 from release_context import collect_app_signals, load_config as _load_config  # noqa: E402
 from release_language import collect_release_language  # noqa: E402
 from release_pr import cmd_create_pr, cmd_notes_path, _git_root_or_cwd, _resolve_body_file  # noqa: E402,F401
@@ -101,6 +103,16 @@ def cmd_update_pr(args) -> int:
     if args.body_file:
         body_path = _resolve_body_file(args.body_file)
         body = body_path.read_text(encoding="utf-8") if body_path else None
+    # Release notes replace only our block: what people and other tools wrote in the body stays
+    if body is not None and release_notes.read(body):
+        root = _git_root_or_cwd()
+        try:
+            current = get_pull_detail(args.owner, args.repo, args.number, pat).get("body") or ""
+            body = merge_release_notes(current, body, read_repo_language(root))
+        except release_notes.NotesRefused as refused:
+            return emit({"ok": False, "code": refused.code, "error": refused.reason, "next": refused.next_step})
+        except GitHubAPIError as e:
+            return emit({"ok": False, **e.answer_fields})
     # Nothing to change: skip the PATCH and say so — never misreport "updated"
     if args.title is None and body is None and args.state is None and args.store_review is None:
         return emit({
@@ -143,9 +155,10 @@ def _normalize_provider(provider: str, project_root: Path) -> str:
     """Normalize unset/retired provider values with the same rules as the workflow (#821).
 
     The unset rule must match the workflow (RELEASE-CHANGELOG) 3-step rule:
-    explicit value → (if .coderabbit.yaml exists) coderabbit → commit. If they differ, skill and workflow decide differently."""
+    explicit value → commit. A .coderabbit.yaml says nothing about whether the bot writes here: notes it did write
+    are found in the PR body (release_notes.py). If skill and workflow differ, they decide differently."""
     if not provider:
-        provider = "coderabbit" if (project_root / ".coderabbit.yaml").is_file() else "commit"
+        provider = "commit"
     if provider == "github-ai":
         # Service retired (2026-07-30) — absorbed into commit, same as ladder.py.
         # Passing it through would make the skill present a retired generator as a valid provider.
@@ -189,8 +202,8 @@ def _read_release_branches(project_root: Path) -> dict:
 
     - head = metadata.development_branch (release PR head) > old key deploy_branch > 'develop' fallback.
     - base = metadata.default_branch (repo default) — 'main' fallback if missing.
-    - provider = metadata.template.options.changelog.provider — if missing, 'coderabbit' when
-      .coderabbit.yaml exists in the repo root, otherwise 'commit' (#821, same as the workflow).
+    - provider = metadata.template.options.changelog.provider — if missing,
+      'commit' (#821, same as the workflow).
       A stored retired 'github-ai' value is returned as 'commit'.
     Parsed with regexes only, no yaml dependency (offline networks, standard library first)."""
     return _parse_release_branches(project_root)[0]

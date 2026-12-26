@@ -1,6 +1,6 @@
-"""Release helpers: wrap release notes, check the branch pair, sync base (#945).
+"""Release helpers: put release notes in the block, check the branch pair, sync base (#945).
 
-Gathers in one place what the agent typed by hand on every deploy (CodeRabbit marker block, base merge,
+Gathers in one place what the agent typed by hand on every deploy (marker block, base merge,
 checking the branch pair is right).
 """
 from __future__ import annotations
@@ -9,33 +9,44 @@ import re
 import subprocess
 from pathlib import Path
 
+import release_notes
 from common.emit import emit
 from deploy_workflows import does_release_workflow_target, list_deploy_push_workflows
 from release_language import BUILT_IN_HEADINGS, load_headings, resolve_notes_language
-
-NOTES_MARKER = "Summary by CodeRabbit"
-_NOTES_OPEN = "<!-- This is an auto-generated comment: release notes by coderabbit.ai -->"
-_NOTES_CLOSE = "<!-- end of auto-generated comment: release notes by coderabbit.ai -->"
-
 
 def read_repo_language(project_root: Path) -> str:
     """version.yml options.language > note language (canonical: release_language — same rule as workflow i18n, #977)"""
     return resolve_notes_language(project_root, load_headings(project_root))[0]
 
 
-def wrap_release_notes(body: str, language: str = "ko") -> tuple[str, bool]:
-    """(body, whether wrapped). Leaves the body as is if empty or already marked.
+def _heading(language: str) -> str:
+    return (BUILT_IN_HEADINGS.get(language) or BUILT_IN_HEADINGS["en"])["heading"]
 
-    The workflow depends on the marker block structure. Hand-written mistakes wipe the body or
-    raise missing_coderabbit_summary, so the tool wraps it instead.
+
+def wrap_release_notes(body: str, language: str = "ko") -> tuple[str, bool]:
+    """(body, whether changed): the draft as our release-notes block, translations kept after it.
+
+    Markers are never typed by the caller. Raises release_notes.NotesRefused for input with no notes in it.
     """
-    if not body.strip() or NOTES_MARKER in body:
+    if not body.strip() or release_notes.read(body) == ("projectops", release_notes.read_ours(body)):
         return body, False
-    inner = body.strip()
-    if not inner.startswith("##"):
-        heading = (BUILT_IN_HEADINGS.get(language) or BUILT_IN_HEADINGS["en"])["heading"]
-        inner = f"## {heading}\n\n" + inner
-    return f"{_NOTES_OPEN}\n\n## {NOTES_MARKER}\n\n{inner}\n\n{_NOTES_CLOSE}\n", True
+    return merge_release_notes("", body, language), True
+
+
+def merge_release_notes(current_body: str, draft: str, language: str = "ko") -> str:
+    """The draft's notes and translations put into the body as it is now; everything else there stays"""
+    merged = release_notes.upsert(release_notes.without_translations(current_body),
+                                  release_notes.block(draft, _heading(language)))
+    translations = release_notes.translations(draft) or release_notes.translations(current_body)
+    return merged.rstrip() + "\n" + ("\n" + translations + "\n" if translations else "")
+
+
+def outdated_workflow_note(project_root: Path) -> str | None:
+    """One line when the installed release workflow still empties bodies (it predates release_notes.py). Never blocks"""
+    for path in sorted((project_root / ".github" / "workflows").glob("*RELEASE-CHANGELOG*.y*ml")):
+        if "release_notes.py" not in path.read_text(encoding="utf-8", errors="replace"):
+            return "the release workflow is older than this skill: update the templates (npx projectops --mode workflows)"
+    return None
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess:

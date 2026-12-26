@@ -18,7 +18,7 @@ Branch on `verdict`:
 - `no_pr` → no open PR. Go to fix step 3 (prepare a new PR)
 - `merged` → already merged. No retry needed; report, then follow `next` for the per-issue report and completion
 - `waiting_for_workflow` → the workflow is queued or running. **Do not close it**; wait with `--wait` from `next`
-- anything else (`waiting_for_automerge`/`missing_coderabbit_summary`/`workflow_failed`/`conflict`) → remember `pr.number` as `EXISTING_PR` and go to fix step 2
+- anything else (`waiting_for_automerge`/`missing_release_notes`/`workflow_failed`/`conflict`) → remember `pr.number` as `EXISTING_PR` and go to fix step 2
 
 ## fix step 2: Close the existing PR (after user confirmation)
 
@@ -51,7 +51,7 @@ Classify and rewrite with **exactly the same rules** as deploy steps 4 and 5 (`r
 
 ## fix step 4: Write the release notes
 
-Write with **the same location, file name rule and fixed structure** as deploy step 5 (including `Summary by CodeRabbit`): the `path` from `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy notes-path {OWNER} {REPO}` (`release-notes.md`).
+Write with **the same location, file name rule and fixed structure** as deploy step 5: the `path` from `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy notes-path {OWNER} {REPO}` (`release-notes.md`).
 
 > **After creating the notes file, do not jump straight to fix step 5 (PR creation); go through fix step 4.5 (approval gate) first.**
 
@@ -66,7 +66,7 @@ Use **the same logic and messages** as deploy step 5.5 (`AUTO_APPROVE` / `CONFIG
 
 ## fix step 5: Create the new deploy PR (with the release notes in the body)
 
-The PR must be born with `Summary by CodeRabbit`, or the workflow resets the body.
+The PR must be born with the notes (pass the notes file as the body), or the workflow writes its own.
 
 ```bash
 # Release notes temp file — must be the same absolute path written in fix step 4.

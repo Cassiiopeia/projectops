@@ -70,6 +70,8 @@ export function copyScripts(tempDir, targetRoot = ".") {
     "store_deploy_switchboard.py",
     // Holds Play uploads while the first production review runs (android.wait_for_review). Does nothing when off.
     "play_review_gate.py",
+    // Release-notes block of a release PR body: markers, readers of other tools, safe writing. Imported by changelog_manager and store_notes.
+    "release_notes.py",
     // Prepares store release notes per language. Does nothing without store_locales in version.yml.
     "store_notes.py",
     // Starts the built AAB on an emulator before the Play upload (Flutter and Expo Play workflows).

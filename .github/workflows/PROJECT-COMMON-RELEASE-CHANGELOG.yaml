@@ -84,41 +84,6 @@ jobs:
       changelog_provider: ${{ steps.get_version.outputs.changelog_provider }}
       changelog_base_url: ${{ steps.get_version.outputs.changelog_base_url }}
     steps:
-      - name: Reset PR body
-        id: clear_body
-        run: |
-          PR_NUMBER=${{ github.event.pull_request.number }}
-
-          # Right after PR opened, API replication lag can make the body look empty,
-          # so retry up to 3 times (2 seconds apart) when empty. Once a Summary is caught, the body is kept.
-          CURRENT_BODY=""
-          for attempt in 1 2 3; do
-            CURRENT_BODY=$(curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-                                "https://api.github.com/repos/${{ github.repository }}/pulls/${PR_NUMBER}" | \
-                                jq -r '.body // ""')
-            if [ -n "$CURRENT_BODY" ] && [ "$CURRENT_BODY" != "null" ]; then
-              echo "[try $attempt] body length=$(echo -n "$CURRENT_BODY" | wc -c)"
-              break
-            fi
-            echo "[try $attempt] body is empty (possible replication lag), retrying"
-            sleep 2
-          done
-
-          if echo "$CURRENT_BODY" | grep -q "Summary by CodeRabbit"; then
-            echo "✅ Found 'Summary by CodeRabbit', keeping the body"
-            echo "$CURRENT_BODY" > pr_body.md
-            echo "already_found=true" >> $GITHUB_OUTPUT
-          else
-            echo "🗑️ Resetting the body of PR #$PR_NUMBER..."
-            curl -s -H "Authorization: token ${{ secrets._GITHUB_PAT_TOKEN || secrets.GITHUB_TOKEN }}" \
-                 -H "Content-Type: application/json" \
-                 -X PATCH \
-                 -d '{"body": ""}' \
-                 "https://api.github.com/repos/${{ github.repository }}/pulls/${PR_NUMBER}"
-            echo "✅ PR body reset"
-            echo "already_found=false" >> $GITHUB_OUTPUT
-          fi
-
       - name: Check out repository
         uses: actions/checkout@v7
         with:
@@ -186,10 +151,8 @@ jobs:
           [ -z "$PROJECT_TYPES" ] && PROJECT_TYPES="$PROJECT_TYPE"
 
           # Read the changelog provider (#455) — version.yml options.changelog.provider.
-          # Unset -> 3-step decision (#821), same rule as the skill's detect-release-context:
-          #   explicit value -> coderabbit (if .coderabbit.yaml exists) -> commit.
-          # Keeps existing behavior for repos using CodeRabbit and matches the canonical default (commit) otherwise.
-          # Polling was removed in #566, so coderabbit also flows "respect body -> AI/commit" on the ladder.
+          # Unset -> commit (#821), same rule as the skill's detect-release-context. A .coderabbit.yaml says nothing
+          # about whether the bot writes here: notes it did write are found in the body (release_notes.py).
           if [ -f ".github/scripts/version_manager.py" ]; then
             CHANGELOG_PROVIDER=$(python3 .github/scripts/version_manager.py get-option changelog.provider 2>/dev/null || true)
             # #851 — version_manager interprets block lists, nested keys and comments in one place
@@ -197,7 +160,7 @@ jobs:
             CHANGELOG_PROVIDER=$(grep -A5 "changelog:" version.yml 2>/dev/null | grep "provider:" | head -1 | sed -E 's/.*provider: *"?([a-z-]+)"?.*/\1/' || true)
           fi
           if [ -z "$CHANGELOG_PROVIDER" ]; then
-            if [ -f ".coderabbit.yaml" ]; then CHANGELOG_PROVIDER="coderabbit"; else CHANGELOG_PROVIDER="commit"; fi
+            CHANGELOG_PROVIDER="commit"
           fi
           # base_url for self-hosted providers such as ollama (#455) — empty if missing
           if [ -f ".github/scripts/version_manager.py" ]; then
@@ -229,21 +192,26 @@ jobs:
 
           echo "✅ PR title changed: $NEW_TITLE"
 
-      # No waiting (#566). It used to send @coderabbitai summary and poll for up to 10 minutes.
-      # Without a response those 10 minutes were wasted, and there was no way to tell if silence was a rate limit.
-      # Now it only does "respect it if already in the body, else generate at once" — nothing to judge, so no ambiguity.
-      # If CodeRabbit left a summary, the already_found path below uses it as is.
-      - name: Check existing summary
+      # No waiting (#566). The body is only read here: nothing in it is cleared. Which tool wrote notes (ours,
+      # CodeRabbit, GitHub's and so on) is decided by release_notes.py; without any, the ladder writes ours.
+      - name: Check existing release notes
         id: detect_summary
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           PR_NUMBER="${{ github.event.pull_request.number }}"
-
-          if [ "${{ steps.clear_body.outputs.already_found }}" = "true" ]; then
-            echo "✅ The body already has release notes, using them as they are"
-            # The pr_body.md made by clear_body disappears on the next checkout, so fetch and save it again here
-            curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+          # Right after the PR opens the API can lag and return an empty body
+          for attempt in 1 2 3; do
+            curl -s -H "Authorization: token $GH_TOKEN" \
                  "https://api.github.com/repos/${{ github.repository }}/pulls/${PR_NUMBER}" | \
                  jq -r '.body // ""' > pr_body.md
+            [ -n "$(tr -d '[:space:]' < pr_body.md)" ] && break
+            sleep 2
+          done
+
+          SOURCE=$(python3 .github/scripts/release_notes.py detect --body-file pr_body.md | jq -r '.source // ""')
+          if [ -n "$SOURCE" ]; then
+            echo "✅ The body already has release notes ($SOURCE), using them"
             echo "summary_found=true" >> $GITHUB_OUTPUT
           else
             echo "ℹ️ No release notes in the body, handing over to the generation ladder"
@@ -319,13 +287,9 @@ jobs:
             exit 1
           fi
 
-          # Update the PR body
-          ESCAPED=$(cat pr_body.md | jq -Rs .)
-          curl -s -H "Authorization: token ${{ secrets._GITHUB_PAT_TOKEN || secrets.GITHUB_TOKEN }}" \
-               -H "Content-Type: application/json" \
-               -X PATCH \
-               -d "{\"body\": $ESCAPED}" \
-               "https://api.github.com/repos/${{ github.repository }}/pulls/${PR_NUMBER}"
+          # Put our block into the body as it is now: what people or other tools wrote there stays
+          GH_TOKEN="${{ secrets._GITHUB_PAT_TOKEN || secrets.GITHUB_TOKEN }}" python3 .github/scripts/release_notes.py publish \
+            --repo "${{ github.repository }}" --pr "$PR_NUMBER" --notes-file pr_body.md
 
           echo "✅ Release notes generated and PR body updated ($(jq -r '.provider // "?"' provider_result.json 2>/dev/null))"
           echo "summary_found=true" >> $GITHUB_OUTPUT

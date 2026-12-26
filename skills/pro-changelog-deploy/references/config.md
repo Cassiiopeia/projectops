@@ -106,7 +106,7 @@ If version.yml exists (even with fallback values), you never get here. There is 
   ```
 
 **Resolve the provider (do not ask):**
-- Use `branches.provider` as is. The CLI already applied the three-step rule: ① explicit `changelog.provider` in version.yml → that value ② unset + `.coderabbit.yaml` at the repo root → `coderabbit` (keeps the existing behavior of repos that use CodeRabbit) ③ neither → `commit`.
+- Use `branches.provider` as is. The CLI already applied the rule: explicit `changelog.provider` in version.yml → that value, unset → `commit`. A `.coderabbit.yaml` alone does not mean the bot writes; notes it did write are found in the PR body.
 - The workflow uses the same rule, so the skill and the workflow never disagree. If you change the rule, change both places together (`changelog_cli.py` `_normalize_provider`, and the workflow step "Read version info").
 
 **Record in the config:** Write the resolved `head_branch`/`base_branch`/`provider` into `changelog_deploy` of the current OWNER/REPO entry in `github.repos[]`. If there is no entry, create one (`owner`·`repo`·`name`, `pat: null`). **Do not write to the global `github.changelog_deploy`.**
@@ -137,4 +137,4 @@ After recording, tell the user in plain language only (no keys or paths):
 | 4 | `APP_RELEASE` | `changelog_deploy.app_release`: **per repo only** → otherwise `unset` |
 | 5 | `HEAD_BRANCH`, `BASE_BRANCH`, `PROVIDER`, `BRANCH_SOURCE` | **Use `branches` from `detect-release-context` as is.** CLI resolution order: version.yml (always, if present) → per-repo config (only without version.yml) → fallback. Global keys are not read. If there is a `conflict`, go with version.yml and say one line about it. Only when `branches_source == fallback` and there is no version.yml, do the first-time resolution (ask if unclear → record in the per-repo config) |
 
-**Provider three-step rule (#821)**: `branches.provider` is the value the CLI already resolved. ① explicit `changelog.provider` in version.yml → ② unset + `.coderabbit.yaml` at the repo root → `coderabbit` → ③ neither → `commit`. The workflow uses the same rule, so the decisions never diverge. `github-ai` (service shut down) comes back from the CLI as `commit`. Never ask about the provider.
+**Provider three-step rule (#821)**: `branches.provider` is the value the CLI already resolved. ① explicit `changelog.provider` in version.yml → ② unset → `commit`. The workflow uses the same rule, so the decisions never diverge. `github-ai` (service shut down) comes back from the CLI as `commit`. Never ask about the provider.
