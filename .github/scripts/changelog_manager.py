@@ -60,6 +60,22 @@ def _normalize_text(text: str) -> str:
     return html.unescape(text).strip()
 
 
+# Fenced block or one-line code span: angle brackets inside are text, not HTML
+_CODE_SPAN_RE = re.compile(r'```.*?```|(?<!`)(`{1,2})(?!`)[^\n]+?(?<!`)\1(?!`)', re.DOTALL)
+_HTML_TAG_RE = re.compile(r'<[^>]+>')
+
+
+def _strip_html_tags(text: str) -> str:
+    """Remove HTML tags outside code; code spans and fenced blocks stay as written."""
+    pieces, end = [], 0
+    for code in _CODE_SPAN_RE.finditer(text):
+        pieces.append(_HTML_TAG_RE.sub('', text[end:code.start()]))
+        pieces.append(code.group(0))
+        end = code.end()
+    pieces.append(_HTML_TAG_RE.sub('', text[end:]))
+    return ''.join(pieces)
+
+
 def _clean_summary_noise(text: str) -> str:
     """
     Remove noise from the Summary text.
@@ -82,7 +98,7 @@ def _clean_summary_noise(text: str) -> str:
     text = re.sub(r'^\s*Tip:.*$', '', text, flags=re.MULTILINE | re.IGNORECASE)
 
     # 3. Remove leftover HTML tags
-    text = re.sub(r'<[^>]+>', '', text)
+    text = _strip_html_tags(text)
 
     # 4. Collapse blank lines (3 or more -> 2)
     text = re.sub(r'\n{3,}', '\n\n', text)
@@ -284,7 +300,7 @@ def _parse_markdown_heuristic(md_content: str) -> dict:
         # Indented line -> item
         if line.startswith((' ', '\t')) and stripped:
             item = re.sub(r'^[\*\-\+\d\.]+\s*', '', stripped).strip()
-            item = re.sub(r'<[^>]+>', '', item).strip()
+            item = _strip_html_tags(item).strip()
 
             if current_key and item and len(item) > 3:
                 detected[current_key]['items'].append(item)
