@@ -3,7 +3,7 @@
 // Conflict decisions (differs from the existing file) come in via hooks.decisions (Map<filename, 'skip'|'backup'|'template'>).
 //   - The real wizard (commands/interactive.js) gets the conflict list from listWorkflowConflicts and builds the Map itself.
 import { createTemplateHistory, missedDetails } from "../template-history.js";
-import { join, basename } from "node:path";
+import { join, basename, relative } from "node:path";
 import { existsSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { PATHS } from "../paths.js";
 import { exists, copyFileSync, listYamlFiles, reserveBackupPath, readEditedText } from "../fsutil.js";
@@ -163,7 +163,6 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   if (!exists(projectTypesDir)) throw new Error(t("copy.templateStructureError"));
 
   const counters = { copied: 0, skipped: 0, templateAdded: 0, optionalCopied: 0, copiedFiles: [],
-    replacedBak: [], // Files replaced after a .bak backup without knowing whether they were edited (no reference point)
     skippedConflicts: [] }; // { filename, incoming, added, removed } per kept user-edited file
   const deployValues = new Map(); // Map<type, Map<key,value>> — ask values for the deploy block
   counters.deployValues = deployValues;
@@ -199,6 +198,20 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
     }
     return devMissing;
   };
+  // An update only refreshes what is installed. New files come in when asked for (--add-workflows, a target or type
+  // named in this run) or when they take over a file this run retired
+  const required = new Set(context.requiredWorkflows || []);
+  const askedFolders = context.askedWorkflowFolders || [];
+  const isNewUnasked = (srcDir, filename) => context.isUpdate && !context.addNewWorkflows && !required.has(filename)
+    && !askedFolders.includes(relative(projectTypesDir, srcDir).replaceAll("\\", "/"));
+  const history = createTemplateHistory(tempDir);
+  // Without an install record: is this file still one of the shipped versions, with the values filled in
+  const isShippedCopy = (filename, installed, type) => {
+    const path = `${PATHS.workflowsDir}/${filename}`;
+    return history.hasShipped(path, installed) || history.hasShippedRendered(path, installed, (shipped) =>
+      substituteBranches(substituteEnv(shipped, { ...envOptsFor(type), useDefaults: true }), branches, filename));
+  };
+  Object.defineProperty(counters, "isShippedCopy", { value: isShippedCopy, enumerable: false });
   const skipNew = (srcDir, filename, group) => {
     const dst = join(workflowsDir, filename);
     if (existsSync(dst)) return false;
@@ -206,6 +219,7 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
     if (excludedSet.has(filename)) reason = "excluded";
     else if (baseline?.files?.[filename] && !existsSync(dst + ".bak")) reason = "deleted-by-user";
     else if (onlyTriggersOnDevelop(readFileSync(join(srcDir, filename), "utf8")) && isDevMissing()) reason = "no-dev-branch";
+    else if (isNewUnasked(srcDir, filename)) reason = "new-on-update";
     if (!reason) return false;
     const info = { filename, reason, incoming: "" };
     try {
@@ -280,13 +294,18 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
       trace?.event("copy", "upstream-updated", filename, { group, reason: "baseline-match" });
       return;
     }
-    renameSync(dst, reserveBackupPath(dst));
+    // No record: update a file still as shipped, keep anything else and leave the new one beside it
+    if (!isShippedCopy(filename, installed, type)) {
+      onSkip(srcDir, filename, type);
+      trace?.event("copy", "kept-unrecorded", filename, { group });
+      return;
+    }
+    carry?.(filename, installed);
     copyFileSync(src, dst);
     counters.optionalCopied++;
     counters.copied++;
     counters.copiedFiles.push(filename);
-    trace?.event("copy", "replaced-bak", filename, { group, reason: "baseline-absent" });
-    counters.replacedBak.push(filename);
+    trace?.event("copy", "upstream-updated", filename, { group, reason: "shipped-copy" });
   };
   Object.defineProperty(counters, "updateOptional", { value: updateOptional, enumerable: false });
 
@@ -321,15 +340,16 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
       const dst = join(workflowsDir, filename);
       const modified = isUserModified(baseline, filename, readFileSync(dst, "utf8"));
       if (modified === null) {
-        // Cannot decide (no reference point = existing integrated repo). common's old contract is "always update to latest",
-        // so skipping here would leave existing repos without updates forever. Keep the contract but leave a way
-        // back — a .bak before overwriting. (even common/deploy left a .bak, only the main body did not)
-        renameSync(dst, reserveBackupPath(dst));
+        // No record: update a file still as shipped, keep anything else and leave the new one beside it
+        if (!isShippedCopy(filename, readFileSync(dst, "utf8"), "common")) {
+          onSkip(commonDir, filename, "common");
+          trace?.event("copy", "kept-unrecorded", filename, { group: "common" });
+          continue;
+        }
         copyFileSync(join(commonDir, filename), dst);
         counters.copied++;
         counters.copiedFiles.push(filename);
-        trace?.event("copy", "replaced-bak", filename, { group: "common", reason: "baseline-absent" });
-        counters.replacedBak.push(filename);   // Show on screen that a possibly edited file was replaced
+        trace?.event("copy", "upstream-updated", filename, { group: "common", reason: "shipped-copy" });
         continue;
       }
       // A file confirmed as touched by the user — handled by the decision (kept if unset).
@@ -411,7 +431,6 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   recordBaseline(workflowsDir, targetRoot, counters, baseline, context.templateVersion, context.now, trace);
 
   // (8) What each kept file goes without
-  const history = createTemplateHistory(tempDir);
   for (const kept of counters.skippedConflicts) {
     const path = `${PATHS.workflowsDir}/${kept.filename}`;
     kept.missed = history.missedFixes(path, readFileSync(join(targetRoot, path), "utf8"));

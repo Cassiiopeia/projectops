@@ -121,6 +121,7 @@ export default {
   "flow.cancelLog": "Run log: {dir}",
   "flow.cancelBreaking": "Cancelled safely, nothing was changed.",
   "flow.doneSkills": "AI skills installed.",
+  "flow.askAddNewWorkflows": "Also add workflows that are new since your install? (no: only installed files are updated)",
   "flow.doneIssues": "Issue and PR templates installed.",
   "flow.title.update": "Update, using saved settings",
   "flow.askVersion": "New version (e.g. 1.0.0)",

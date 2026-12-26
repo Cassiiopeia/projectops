@@ -21,6 +21,8 @@ import { createRunTrace, MIGRATION_DIR, yieldToSignals } from "./core/run-trace.
 import { appendGuideEntry } from "./core/migration-guide.js";
 import { resolveProjectPaths, markerForType } from "./core/paths-resolve.js";
 import { resolveOptions } from "./core/resolve-options.js";
+import { hasInstalledAutomation, askedWorkflowFolders } from "./core/installed-automation.js";
+import { createTemplateHistory } from "./core/template-history.js";
 import { detectStoreLocalesHint } from "./core/store-locales-hint.js";
 import { runDevelopmentBranchStep, createReleaseBranch } from "./core/development-branch.js";
 import { layoutBranches, releaseLayoutLine, LAYOUT_A, LAYOUT_B } from "./core/release-layout.js";
@@ -199,6 +201,14 @@ async function runNonInteractive(opts, { cwd, source, clock }) {
     // The 4 real resolvers (including spring-app-yml)
     resolvers: makeResolvers(cwd, repoName, paths, types),
     now, today,
+  });
+  // An update refreshes what is installed; new workflows need --add-workflows or a choice named in this run
+  context.isUpdate = hasInstalledAutomation(cwd);
+  context.addNewWorkflows = opts.addNewWorkflows === true;
+  context.askedWorkflowFolders = askedWorkflowFolders({
+    types, newTypes: types.filter((type) => !(existing?.types ?? types).includes(type)),
+    deployTarget: opts.deployTarget, publishTargets: opts.publishTargets, includeSecretBackup: opts.includeSecretBackup,
+    aiPrSummary: opts.aiPrSummary, projectsSync: opts.projectsSync, issueAssignment: opts.issueAssignment,
   });
 
   traceResolvedContext({ trace, opts, context, existing, types, version, versionCode, branch, intent, deployTarget, publishTargets });
@@ -448,7 +458,10 @@ async function runInstallGates({ opts, cwd, tempDir, context, types, deployTarge
 
   // Legacy migration — only in modes that touch workflows. Non-interactive applies the safe tier automatically.
   if (recordArtifacts) {
-    migrationsResult = await trace.stepAsync("legacy-migrations", () => runMigrations({ targetRoot: cwd, removeLegacy: opts.removeLegacy === true }));
+    const history = createTemplateHistory(tempDir);
+    const isUnchangedCopy = (fileName) => history.hasShipped(`${PATHS.workflowsDir}/${fileName}`, readFileSync(join(cwd, PATHS.workflowsDir, fileName), "utf8"));
+    migrationsResult = await trace.stepAsync("legacy-migrations", () => runMigrations({ targetRoot: cwd, removeLegacy: opts.removeLegacy === true, isUnchangedCopy }));
+    context.requiredWorkflows = migrationsResult.replacements ?? [];
     for (const a of migrationsResult.applied ?? []) trace.event("legacy", a.action === "error" ? "error" : "neutralized", a.from ?? a.id ?? "", { to: a.to ?? "", id: a.id ?? "" });
     for (const e of migrationsResult.confirmPending ?? []) trace.event("legacy", "leftover-old-gen", e.file, { replacement: e.replacedBy ?? "", reason: e.reason ?? "" });
   }
@@ -508,7 +521,6 @@ function printFinishSummary({ opts, cwd, context, types, version, branch, source
     keptTemplates: result?.keptTemplates ?? [],                     // Changed templates left as they were
     isHistoryUnavailable: result?.isHistoryUnavailable,
     scriptCalls: result?.scriptCalls,                               // Workflow calls the installed scripts cannot answer
-    replacedBak: result?.workflows?.replacedBak ?? [],             // Notice for files replaced without a reference point
     legacyLeftover: migrationsResult?.confirmPending ?? [],         // Notice for old and new generations running together
     notInstalled: result?.workflows?.notInstalled ?? [],            // Notice for workflows not installed
     branchSynced: result?.workflows?.branchSynced ?? [],            // Kept files applied (branch-only diff)

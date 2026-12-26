@@ -60,6 +60,7 @@ export function parseArgs(argv) {
     ciMinutesSaver: null, // CI minutes saver substitution (null = not given → saved value, else off)
     json: false,         // --json: machine-readable output (--mode options)
     removeLegacy: false, // Also move old-generation deploy workflows (confirm tier) aside as .bak
+    addNewWorkflows: false, // --add-workflows: an update also installs workflows that are new since the install
     createDevelopmentBranch: false, // Create and push the development branch non-interactively (writes to the remote, so only when explicit)
     pathsCsv: "",            // Raw "flutter=app,react=client" (normalized in the resolve step)
     force: false,
@@ -233,6 +234,7 @@ export function parseArgs(argv) {
       case "--ci-minutes-saver": result.ciMinutesSaver = true; break;
       case "--no-ci-minutes-saver": result.ciMinutesSaver = false; break;
       case "--remove-legacy": result.removeLegacy = true; break;
+      case "--add-workflows": result.addNewWorkflows = true; break;
       case "--create-development-branch": result.createDevelopmentBranch = true; break;
       case "--json": result.json = true; break;
       case "--npm-publish":

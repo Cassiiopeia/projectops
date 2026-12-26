@@ -79,6 +79,8 @@ export const FLAGS = [
   { flag: "--ci-minutes-saver", negation: "--no-ci-minutes-saver",
     description: "Cut GitHub Actions minutes for private repos: CI runs on PRs only and skips docs-only changes, the iOS (macOS) CI build runs only on manual dispatch, secret backup runs only on manual dispatch.",
     default: "off", versionYml: "metadata.template.options.ci_minutes_saver" },
+  { flag: "--add-workflows",
+    description: "On an update, also install workflows that are new since your install. Without it an update only refreshes installed files and lists the rest (a deploy, publish, type or feature named in the same run is still installed).", default: "off" },
   { flag: "--remove-legacy",
     description: "Rename retired old-generation workflows to .bak. Without it they are only listed in the summary and in doctor.", default: "off" },
   { flag: "--force", alias: "-y", aliases: ["-y", "--yes"], description: "Skip every confirmation and use non-interactive defaults. Required for agents and CI.", default: "off" },

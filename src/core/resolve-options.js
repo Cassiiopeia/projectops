@@ -5,6 +5,7 @@
 // and version mode, which skips questions, left deploy: docker-ssh in mobile-only repos.
 // The rule is the same for every option: CLI flag > saved version.yml value > default.
 // Interactive uses this result as initial values and overwrites only what the user answered.
+import { hasInstalledAutomation, classifiesVersionBumps } from "./installed-automation.js";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { applicableTargets, migrateProvider } from "./options-ask.js";
@@ -77,8 +78,9 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
     changelogProvider: migrateProvider(stored.changelogProvider) ?? "commit",
     changelogBaseUrl: stored.changelogBaseUrl ?? "",
     codeReviewCoderabbit: flags.codeReviewCoderabbit ?? stored.codeReviewCoderabbit ?? DEFAULT_CODE_REVIEW_CODERABBIT,
-    // An explicit false is respected; when the key is missing, on for both new and existing
-    semverAuto: stored.semverAuto ?? true,
+    // A stored value is respected. Without the key: on for new installs, and for existing ones only when their
+    // workflows already bump by commit title, so an update never changes how versions go up
+    semverAuto: stored.semverAuto ?? (!hasInstalledAutomation(cwd) || classifiesVersionBumps(cwd)),
     // Values the wizard does not ask about keep only the saved value (full regeneration drops anything not passed)
     appRelease: stored.appRelease ?? null,
     excludedWorkflows: readExcludedWorkflows(cwd, existing),
@@ -104,7 +106,7 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
     before, applicable,
     // Release layout decision: source (flag, stored, existing, default), notes to print, error that stops the run
     release: { layout: release.layout, source: release.source, notes: release.notes, error: release.error, requested: release.requested },
-    // Whether semver_auto was turned on for the first time in an existing repo — the finish screen reports it
+    // Whether an existing repo had no semver_auto key — the finish screen reports it when the value is on
     semverAutoNewlyOn: !!existing && stored.semverAuto == null,
   };
   return { values, sources };
