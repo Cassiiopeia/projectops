@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-26T06:44:44Z",
-    "currentVersion": "4.211.2",
+    "lastUpdated": "2026-12-26T07:02:36Z",
+    "currentVersion": "4.211.3",
     "projectType": "basic",
-    "totalReleases": 653,
+    "totalReleases": 654,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.211.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-26",
+      "pr_number": 2393,
+      "raw_summary": "## Release notes\n\n### 🐛 버그 수정\n* GitHub 가 잠깐 응답하지 않아도 릴리스가 멈추지 않습니다 (릴리스 노트 게시를 다시 시도하고, 안 되면 경고 후 계속)\n* CHANGELOG 항목이 없는 버전은 GitHub 자동 노트나 제목만 있는 본문을 스토어 글로 쓰지 않습니다",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "🐛 버그 수정",
+          "items": [
+            "GitHub 가 잠깐 응답하지 않아도 릴리스가 멈추지 않습니다 (릴리스 노트 게시를 다시 시도하고, 안 되면 경고 후 계속)",
+            "CHANGELOG 항목이 없는 버전은 GitHub 자동 노트나 제목만 있는 본문을 스토어 글로 쓰지 않습니다"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.211.2",
       "project_type": "basic",
