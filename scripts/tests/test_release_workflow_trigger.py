@@ -190,6 +190,20 @@ def test_links_stay_in_the_repository_and_leave_on_the_way_to_app_users(tmp_path
         assert "guide" in text and ("https://x/guide" in text) == has_link and ("@someone" in text) == has_link
 
 
+def test_translations_without_a_closing_marker_stay_out_of_the_notes():
+    manager = _changelog_manager()
+    opening = "<!-- projectops:store-notes -->\n<details><summary>Store release notes (translations)</summary>\n\n"
+    english = "**en-US**\n- English line\n"
+    later = manager.release_notes.block("* after", "Release notes")
+    for body in ("* note\n\n" + opening + english + "\n</details>\n",
+                 "* note\n\n" + opening + english,
+                 "* note\n\n" + opening + english + "\n</details>\n\n<!-- /projectops:store-notes -->"):
+        rest, translations = manager.extract_store_notes(body)
+        assert rest.strip() == "* note" and translations == {"en-US": "- English line"}, (body, rest, translations)
+    rest, _ = manager.extract_store_notes(opening + english + "\n" + later)
+    assert manager._note_lines(rest) == ["* after"]
+
+
 def test_release_notes_survive_a_write_that_got_overwritten():
     notes = _changelog_manager().release_notes
     ours = notes.block("* one", "Release notes")
