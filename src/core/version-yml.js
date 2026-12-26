@@ -614,6 +614,26 @@ export function recordWorkflowsInstall(content, { templateVersion = "", today = 
   return lines.join(eol);
 }
 
+// An existing install without semver_auto whose workflows never bumped by commit title keeps patch-only bumps:
+// the new workflows treat a missing key as on, so it has to be written
+export function recordPatchOnlyBumps(content) {
+  if (parseTemplateOptions(content).semverAuto != null) return content;
+  const eol = String(content).includes("\r\n") ? "\r\n" : "\n";
+  const lines = String(content).replace(/\s+$/, "").split(/\r?\n/);
+  // Insert under the deepest level that exists: options > template > metadata > nothing
+  const added = ["metadata:", "  template:", "    options:", "      semver_auto: false"];
+  let at = lines.length;
+  let missingFrom = 0;
+  for (const [depth, header] of [/^metadata:/, /^ {2}template:/, /^ {4}options:/].entries()) {
+    const found = lines.findIndex((line) => header.test(line));
+    if (found < 0) break;
+    at = found + 1;
+    missingFrom = depth + 1;
+  }
+  lines.splice(at, 0, ...added.slice(missingFrom));
+  return lines.join(eol) + eol;
+}
+
 // project_type (singular) was removed in v4.1.0 — keeping it makes version_manager reject the file. So it is dropped, not kept.
 const OWNED_TOP = new Set(["version", "version_code", "project_types", "project_type", "project_paths", "metadata", "deploy"]);
 // Keys under metadata.template.options that the generator writes itself. Only keys not listed here are kept.

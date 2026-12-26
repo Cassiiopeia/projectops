@@ -210,6 +210,7 @@ GITHUB_TOKEN=ghp_... npx projectops --mode doctor
 
 Running it again in a project that is already integrated works as an update.
 
+- **An update adds no new workflow by itself.** Files that are new since your install are listed; `--add-workflows` installs them.
 - **Workflows you changed are not overwritten.** They are skipped, the new template is saved in `.github/.projectops/incoming/`, and the CLI shows a command to compare them.
 - **A run record is kept.** Logs, events and a migration guide accumulate in `.github/.projectops/logs/`, and this folder is excluded from git tracking automatically. If something goes wrong, ask your AI agent to "check the run log".
 - Old workflows that were renamed are cleaned up automatically. For the detailed policy, see the migration section of the [NPX wizard guide](./npx-wizard.md).

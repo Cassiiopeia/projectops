@@ -206,7 +206,8 @@ async function runNonInteractive(opts, { cwd, source, clock }) {
   context.isUpdate = hasInstalledAutomation(cwd);
   context.addNewWorkflows = opts.addNewWorkflows === true;
   context.askedWorkflowFolders = askedWorkflowFolders({
-    types, newTypes: types.filter((type) => !(existing?.types ?? types).includes(type)),
+    // Without a stored type list nothing counts as newly added
+    types, newTypes: existing?.types?.length ? types.filter((type) => !existing.types.includes(type)) : [],
     deployTarget: opts.deployTarget, publishTargets: opts.publishTargets, includeSecretBackup: opts.includeSecretBackup,
     aiPrSummary: opts.aiPrSummary, projectsSync: opts.projectsSync, issueAssignment: opts.issueAssignment,
   });

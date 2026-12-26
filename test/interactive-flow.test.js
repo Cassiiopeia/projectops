@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInteractive } from "../src/commands/interactive.js";
 import { createContext } from "../src/context.js";
+import { run } from "../src/index.js";
 
 const TEMPLATE_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const FIXED_CLOCK = { now: "2026-12-15 00:00:00", today: "2026-12-15" };
@@ -94,3 +95,31 @@ for (const yesNoAnswer of [true, false]) {
   });
 }
 
+
+// An update only refreshes what is installed: nothing new appears, an edited file without a record stays, patch bumps stay
+test("update: adds no workflow by itself, keeps an edited unrecorded file and the bump policy", async () => {
+  const cwd = newTargetRepo();
+  const workflow = (name) => join(cwd, ".github", "workflows", name);
+  const install = () => run(["--mode", "workflows", "--force", "--type", "spring", "--no-create-branch"],
+    { cwd, source: { type: "local", path: TEMPLATE_ROOT }, clock: FIXED_CLOCK });
+  try {
+    writeFileSync(join(cwd, "version.yml"), 'version: "1.0.0"\nversion_code: 1\nproject_type: "spring"\n');
+    assert.equal(await install(), 0);
+    const removed = "PROJECT-COMMON-QA-ISSUE-CREATION-BOT.yaml";
+    const edited = "PROJECT-COMMON-README-VERSION-UPDATE.yaml";
+    rmSync(workflow(removed));
+    rmSync(join(cwd, ".github", ".projectops", "baseline.json"));
+    const mine = `${readFileSync(workflow(edited), "utf8")}# my own line\n`;
+    writeFileSync(workflow(edited), mine);
+    for (const name of readdirSync(join(cwd, ".github", "workflows"))) {
+      if (name !== edited) writeFileSync(workflow(name), readFileSync(workflow(name), "utf8").replaceAll("classify-bump", "no-bump-choice"));
+    }
+    writeFileSync(workflow(edited), mine.replaceAll("classify-bump", "no-bump-choice"));
+    assert.equal(await install(), 0);
+    assert.ok(!readdirSync(join(cwd, ".github", "workflows")).includes(removed), "a new workflow appeared on update");
+    assert.match(readFileSync(workflow(edited), "utf8"), /# my own line/);
+    assert.match(readFileSync(join(cwd, "version.yml"), "utf8"), /semver_auto: false/);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});

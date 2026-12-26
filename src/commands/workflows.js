@@ -11,7 +11,7 @@ import { copyWorkflows } from "../core/copy/workflows.js";
 import { applyLabelStyle } from "../core/label-style.js";
 import { copyScripts, copyConfigFolder, copySetupGuide } from "../core/copy/simple.js";
 import { copyUtilModules } from "../core/copy/util.js";
-import { convertLegacySingularType, mergeDeployValues, commentsFor, upsertBranchKeys, recordWorkflowsInstall } from "../core/version-yml.js";
+import { convertLegacySingularType, mergeDeployValues, commentsFor, upsertBranchKeys, recordWorkflowsInstall, recordPatchOnlyBumps} from "../core/version-yml.js";
 import { installAgentGuide } from "../core/agent-guide.js";
 import { guardUserTemplates, traceKeptTemplates } from "../core/user-templates.js";
 import { recordExcludedWorkflows } from "../core/exclusion-record.js";
@@ -39,6 +39,12 @@ export function runWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   // Branch keys — workflows mode does not regenerate version.yml, so the typed branches are written here
   // (same result as full mode). Without a version.yml there is nowhere to record them: the run summary says so.
   const isBranchRecorded = writeBranchKeys(vy, context, hooks.trace);
+
+  if (existsSync(vy) && context.isUpdate && context.semverAuto === false) {
+    const current = readEditedText(vy);
+    const recorded = recordPatchOnlyBumps(current);
+    if (recorded !== current) writeFileSync(vy, recorded);
+  }
 
   // Installed template version: without it the next run lists the same breaking changes again
   if (existsSync(vy)) {

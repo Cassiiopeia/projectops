@@ -394,7 +394,8 @@ async function settleNewWorkflows({ ctx, settings, existing, cwd, io, mode }) {
   const before = existing?.options ?? {};
   const turnedOn = (isOn, wasOn) => (isOn === true && wasOn !== true ? true : null);
   ctx.askedWorkflowFolders = askedWorkflowFolders({
-    types: settings.types, newTypes: settings.types.filter((type) => !(existing?.types ?? settings.types).includes(type)),
+    // Without a stored type list nothing counts as newly added
+    types: settings.types, newTypes: existing?.types?.length ? settings.types.filter((type) => !existing.types.includes(type)) : [],
     // Without a stored value the shown default is not a choice the person made
     deployTarget: before.deploy && settings.deployTarget !== before.deploy ? settings.deployTarget : null,
     publishTargets: (settings.publishTargets ?? []).filter((target) => !(before.publish ?? []).includes(target)),
