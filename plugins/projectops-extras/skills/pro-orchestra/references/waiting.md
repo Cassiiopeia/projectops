@@ -23,10 +23,11 @@ whoever leads only on a report, failure, stall, unclaimed dispatch or ended work
 together in one message, and never because time passed. `wait --cancel <job>`, `wait --cancel --task tN` or
 `wait --cancel --all-workers` end waits silently.
 A stall is a lease that ran out on a worker that no longer writes. A missed heartbeat alone is not one: a session that
-wrote within 5 minutes, or that waits on its own background command (up to 60 minutes after the session's last move, not
-after the lease ended), is left alone. When Paseo's agent list cannot be read, nothing is told; after 60 minutes in a row
-the lead is told the worker cannot be checked. Claude Code, Orca and Codex workers give no running or background signal:
-for them only the transcript counts, so a wait longer than 5 minutes past the lease is reported.
+wrote within 5 minutes, or that waits on its own background command or heartbeat timer (up to 60 minutes after the
+session's last move, not after the lease ended), is left alone. When Paseo's agent list cannot be read, nothing is told;
+after 60 minutes in a row the lead is told the worker cannot be checked. Claude Code, Orca and Codex workers give no
+running or background signal: for them only the transcript counts, so a wait longer than 5 minutes past the lease is
+reported.
 
 | Your session | How to wait |
 |---|---|
