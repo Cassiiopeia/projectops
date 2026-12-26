@@ -1,4 +1,6 @@
-"""Shipped release workflow: trigger and fork guard (#1524)."""
+"""Shipped release workflow: trigger, fork guard (#1524) and release notes parsing."""
+import importlib.util
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -62,3 +64,36 @@ def test_every_message_catalog_checkout_has_a_fallback_to_the_running_ref():
         assert names.count("- name: Check out the message catalog from this ref") == first, path
         loading += first
     assert loading
+
+
+def _changelog_manager():
+    scripts = ROOT / ".github" / "scripts"
+    spec = importlib.util.spec_from_file_location("changelog_manager_under_test", scripts / "changelog_manager.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(scripts))
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(scripts))
+    return module
+
+
+def test_release_notes_keep_every_line_of_the_pull_request_body():
+    manager = _changelog_manager()
+    long_line = "Delete `your own <message>` by asking. " + "It is deleted on this computer only. " * 4
+    cases = {
+        # Bold headings over flat bullets, a long first line with a code span
+        f"## Summary by CodeRabbit\n\n## Release notes\n\n**New `config <name>` features**\n- {long_line}\n- short\n":
+            [("New `config <name>` features", [long_line.strip(), "short"])],
+        # A heading with no items, a backtick without its pair, a wrapped line
+        "**Only a title**\n\n**Fixes**\n- an open ` quote <b>x</b>\n  goes on ` here\n":
+            [("Only a title", []), ("Fixes", ["an open ` quote x goes on ` here"])],
+        # CodeRabbit nested bullets, and bullets with no heading
+        "* **Chores**\n  * one\n": [("Chores", ["one"])],
+        "- one\n- two\n": [("", ["one", "two"])],
+    }
+    for body, expected in cases.items():
+        parsed = manager._parse_summary_markdown(body)
+        assert [(group["title"], group["items"]) for group in parsed.values()] == expected, body
+        assert manager._missing_note_lines(body, parsed) == []
+    assert manager._missing_note_lines("- kept\n- lost\n", {"a": {"title": "", "items": ["kept"]}}) == ["lost"]
