@@ -425,9 +425,9 @@ def cmd_release_pr_body(output_path: str) -> int:
             request.add_header("Authorization", f"Bearer {token}")
         with urllib.request.urlopen(request, timeout=30) as response:
             pulls = [pull for pull in json.load(response) if pull.get("merged_at")]
-        # The release branch may have any name: the PR into the running branch wins, any PR with notes is next
+        # The release branch may have any name: the PR into the running branch wins, any PR with written notes is next
         pulls.sort(key=lambda pull: pull["base"]["ref"] != os.environ.get("GITHUB_REF_NAME"))
-        body = next((pull["body"] for pull in pulls if release_notes.read(pull.get("body"))), "")
+        body = next((pull["body"] for pull in pulls if _has_written_notes(pull.get("body"))), "")
     except Exception as e:
         print(f"[warn] Could not read the release PR body: {e}", file=sys.stderr)
     with open(output_path, "w", encoding="utf-8") as f:
@@ -435,21 +435,24 @@ def cmd_release_pr_body(output_path: str) -> int:
     return 0
 
 
+def _has_written_notes(body: str | None) -> bool:
+    found = release_notes.read(body)
+    return bool(found) and found[0] in release_notes.WRITTEN_AS_NOTES
+
+
 # Commit titles shown to testers when nothing better exists
 MAX_FALLBACK_COMMITS = 10
 
 
 def read_release_summary(summary_file: str | None, *, is_for_app_users: bool) -> str:
-    """Release notes of a release PR body; empty when the body has no marker"""
+    """Release notes of a release PR body; empty without notes written as such (generated lists do not count)"""
     if not summary_file or not os.path.isfile(summary_file):
         return ""
     with open(summary_file, "r", encoding="utf-8", errors="replace") as f:
         body, _ = extract_store_notes(f.read())
-    found = release_notes.read(body)
-    if not found:
+    if not _has_written_notes(body):
         return ""
-    is_link_noise = is_for_app_users or found[0] in release_notes.GENERATED_BY_OTHER_TOOLS
-    return release_notes.public_notes(found[1], should_drop_links=is_link_noise)
+    return release_notes.public_notes(release_notes.read(body)[1], should_drop_links=is_for_app_users)
 
 
 def _commit_titles_since_last_tag() -> list[str]:
