@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-26T07:02:36Z",
-    "currentVersion": "4.211.3",
+    "lastUpdated": "2026-12-26T08:55:09Z",
+    "currentVersion": "4.211.4",
     "projectType": "basic",
-    "totalReleases": 654,
+    "totalReleases": 655,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.211.4",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-26",
+      "pr_number": 2398,
+      "raw_summary": "## Release notes\n\n### 🐛 버그 수정\n* 갱신해도 한국어로 쓰던 라벨 설명이 영어로 바뀌지 않습니다\n* 갱신이 라벨 동기화 브랜치를 릴리스 브랜치로 옮기지 않습니다\n* 감시 hook 이 뒤 명령의 실패를 앞의 성공한 명령에 붙이지 않습니다",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "🐛 버그 수정",
+          "items": [
+            "갱신해도 한국어로 쓰던 라벨 설명이 영어로 바뀌지 않습니다",
+            "갱신이 라벨 동기화 브랜치를 릴리스 브랜치로 옮기지 않습니다",
+            "감시 hook 이 뒤 명령의 실패를 앞의 성공한 명령에 붙이지 않습니다"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.211.3",
       "project_type": "basic",
