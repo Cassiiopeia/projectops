@@ -64,6 +64,9 @@ export const RELEASE_LANDING_WORKFLOWS = new Set([
   "PROJECT-COMMON-CLOSE-ISSUES-ON-RELEASE.yaml",
 ]);
 
+// Label sync belongs to the repository, not to releases: branches.labelSyncBranch, when known, replaces main there
+export const LABEL_SYNC_WORKFLOW = "PROJECT-COMMON-SYNC-ISSUE-LABELS.yaml";
+
 // ${{ github.event.repository.default_branch || 'main' }}: the form that means "the release branch" (REPO_DEFAULT has no fallback)
 const REPOSITORY_DEFAULT_AS_RELEASE_RE = /\$\{\{\s*github\.event\.repository\.default_branch \|\| 'main'\s*\}\}/g;
 
@@ -102,6 +105,9 @@ export function substituteBranches(content, branches = null, filename = "") {
   const T_DB = "__PJOPS_DEFAULT__";
   const T_DEV = "__PJOPS_DEPLOY__";
   const T_TRIGGER = "__PJOPS_TRIGGER__";
+  const T_LABELS = "__PJOPS_LABELS__";
+  const labelSyncBranch = filename === LABEL_SYNC_WORKFLOW ? branches.labelSyncBranch || "" : "";
+  if (labelSyncBranch) s = subDefault(s, T_LABELS);
   // 예약 작업은 push 트리거가 없어도 실제 배포 브랜치의 이력만 신뢰
   if (filename.endsWith("-IOS-STORE-QUEUE.yaml")) {
     s = s.replace("ref: refs/heads/main", `ref: refs/heads/${trigger ? T_TRIGGER : T_DB}`);
@@ -113,5 +119,5 @@ export function substituteBranches(content, branches = null, filename = "") {
   if (isReleaseBranchNotDefault(branches) && RELEASE_LANDING_WORKFLOWS.has(filename)) s = s.replace(REPOSITORY_DEFAULT_AS_RELEASE_RE, T_DB);
   if (dev !== "develop") s = subDeploy(s, T_DEV);
   if (db !== "main") s = subDefault(s, T_DB);
-  return s.replaceAll(T_TRIGGER, trigger).replaceAll(T_DEV, dev).replaceAll(T_DB, db);
+  return s.replaceAll(T_LABELS, labelSyncBranch).replaceAll(T_TRIGGER, trigger).replaceAll(T_DEV, dev).replaceAll(T_DB, db);
 }

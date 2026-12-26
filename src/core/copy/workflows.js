@@ -9,7 +9,8 @@ import { PATHS } from "../paths.js";
 import { exists, copyFileSync, listYamlFiles, reserveBackupPath, readEditedText } from "../fsutil.js";
 import { isUnchanged, substituteEnv, resolveGlobalTokens, extractEnvValues } from "../wizard-env.js";
 import { isUserModified, readBaseline, writeBaseline, sha256 } from "../baseline.js";
-import { substituteBranches, isReleaseBranchNotDefault } from "../branch-sub.js";
+import { substituteBranches, isReleaseBranchNotDefault, LABEL_SYNC_WORKFLOW } from "../branch-sub.js";
+import { triggerBranches } from "../trigger-branches.js";
 import { collectBranchNames, compareBranchLines } from "../branch-diff.js";
 import { saveIncoming, lineDiffCounts } from "../incoming.js";
 import { branchStatus } from "../git-branch.js";
@@ -102,6 +103,13 @@ function reportReleaseGate(gate, { projectTypesDir, workflowsDir, targetRoot, ty
 
 // Incoming render against the installed copy, same pipeline as install: template > env (installed values kept) > branches
 // envOpts null = common files (copied raw, no env substitution)
+// The installed label sync keeps its branch (an update moves no trigger), a new one takes the GitHub default branch
+function labelSyncBranch(workflowsDir, repositoryDefaultBranch) {
+  const installed = join(workflowsDir, LABEL_SYNC_WORKFLOW);
+  const push = existsSync(installed) ? triggerBranches(readFileSync(installed, "utf8")).push : "";
+  return push && !push.includes(",") ? push : repositoryDefaultBranch || "";
+}
+
 function renderAgainstInstalled(srcDir, filename, envOpts, branches, installed) {
   let content = readFileSync(join(srcDir, filename), "utf8");
   if (envOpts) content = substituteEnv(content, { ...envOpts, values: extractEnvValues(installed), useDefaults: false });
@@ -169,7 +177,7 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   // Branch strategy — with the standard (main/develop), substitution and virtual comparison are both no-ops
   // The release gate rides with the branch settings: every render (install, unchanged check, incoming copy) applies it the same way
   const releaseGate = readReleaseGate(targetRoot);
-  const branches = { defaultBranch: branch || "main", deployBranch: deployBranch || "develop", deployTriggerBranch: deployTriggerBranch || "", ciMinutesSaver: !!ciMinutesSaver, releaseGate: releaseGate?.usesPath || "", repositoryDefaultBranch: context.repositoryDefaultBranch || "" };
+  const branches = { defaultBranch: branch || "main", deployBranch: deployBranch || "develop", deployTriggerBranch: deployTriggerBranch || "", ciMinutesSaver: !!ciMinutesSaver, releaseGate: releaseGate?.usesPath || "", repositoryDefaultBranch: context.repositoryDefaultBranch || "", labelSyncBranch: labelSyncBranch(workflowsDir, context.repositoryDefaultBranch) };
   // values/useDefaults matter only on the substitution path (isUnchanged forces useDefaults:true internally — virtual comparison intact)
   const envOptsFor = (type) => ({ type, projectPath: paths.get(type) || ".", repoName, resolvers, values: envValues, useDefaults: envUseDefaults, branches });
   // Branch names old and new — basis for spotting kept workflows that differ only in branch names
@@ -527,7 +535,7 @@ export function listWorkflowConflicts(context, tempDir, targetRoot = ".") {
   const baseline = readBaseline(targetRoot);
   const projectTypesDir = join(tempDir, PATHS.workflowsDir, PATHS.projectTypesDir);
   const conflicts = []; // [{ filename, type }] — same order as the engine (common → type loop → server-deploy)
-  const branches = { defaultBranch: branch || "main", deployBranch: deployBranch || "develop", deployTriggerBranch: deployTriggerBranch || "", ciMinutesSaver: !!ciMinutesSaver, releaseGate: readReleaseGate(targetRoot)?.usesPath || "", repositoryDefaultBranch: context.repositoryDefaultBranch || "" }; // Same rules as the engine
+  const branches = { defaultBranch: branch || "main", deployBranch: deployBranch || "develop", deployTriggerBranch: deployTriggerBranch || "", ciMinutesSaver: !!ciMinutesSaver, releaseGate: readReleaseGate(targetRoot)?.usesPath || "", repositoryDefaultBranch: context.repositoryDefaultBranch || "", labelSyncBranch: labelSyncBranch(workflowsDir, context.repositoryDefaultBranch) }; // Same rules as the engine
   // Branch-only differences are applied by the engine without asking, so they are not listed
   const branchNames = collectBranchNames(branches, readPreviousVersionYml(targetRoot));
   const isAsked = (srcDir, filename, envOpts) => !isBranchOnlyConflict({ srcDir, filename, workflowsDir, envOpts, branches, branchNames });
