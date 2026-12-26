@@ -10,6 +10,7 @@
 # - Nothing queued > the run ends in seconds after one GitHub API call
 # - Review still running > nothing happens, the next hourly run checks again
 # - No proof the version ahead passed (or the deploy cancelled it itself) > tag kept, one issue per tag asks a person
+#   (assignee: version.yml store.queue_notify; without it the repository owner when that is a person)
 # - Needs no build: it runs `fastlane deliver` for the already uploaded build (Linux runner, no Xcode)
 # - Same texts as the deploy would have used (What's New per language, release mode) — they are saved in the tag
 # - No committed ios/: the shared Fastfile (.github/scripts/ios_fastlane/Fastfile.ios.template) is written into ios/fastlane here

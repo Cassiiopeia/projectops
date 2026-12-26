@@ -88,6 +88,11 @@ STOPPED_STATES = frozenset({"REJECTED", "METADATA_REJECTED", "DEVELOPER_REJECTED
 CANCELED_BY_DEPLOY_STATES = frozenset({"DEVELOPER_REJECTED", "PREPARE_FOR_SUBMISSION"})
 # IOS_DEPLOY_MODE / store-deploy.json deploy_mode values that still ask for a review submission
 SUBMIT_DEPLOY_MODES = frozenset({"store_submit", "appstore_submit"})
+# version.yml store.queue_notify: GitHub login assigned to the "needs a check" issue (needed when an organization owns the repo)
+VERSION_YML_NOTIFY_RE = re.compile(r"""^\s*queue_notify:\s*["']?([A-Za-z0-9-]+)["']?\s*(?:#.*)?$""")
+# Lookups in a queue run: a person is told only after this many failures in a row
+LOOKUP_ATTEMPTS = 3
+LOOKUP_RETRY_SECONDS = 30
 # Deploy summary: when a queued build really gets submitted
 QUEUED_NOTE = "queued: submitted automatically only after the version ahead of it is approved (or the deploy's own cancel settles)"
 UNREAD_QUEUED_NOTE = "queued: NOT submitted automatically (the review state was not read) — check App Store Connect"
@@ -462,7 +467,7 @@ def _github_call(method: str, path: str, payload: dict | None = None):
     if not (token and repo):
         raise StoreReviewError("GITHUB_TOKEN and GITHUB_REPOSITORY are required")
     api = _github()
-    return api.request(method, f"{api.API_ROOT}/repos/{repo}/{path}", token, payload,
+    return api.request(method, f"{api.API_ROOT}/repos/{repo}/{path}".rstrip("/"), token, payload,
                        user_agent="projectops-store-review", timeout_seconds=20)
 
 
@@ -654,6 +659,17 @@ def has_open_submission(bundle_id: str) -> bool | None:
         return None
 
 
+def retry_lookup(lookup):
+    """The first answer that is not None, else None after LOOKUP_ATTEMPTS tries"""
+    for attempt in range(LOOKUP_ATTEMPTS):
+        if attempt:
+            time.sleep(LOOKUP_RETRY_SECONDS)
+        answer = lookup()
+        if answer is not None:
+            return answer
+    return None
+
+
 def is_clear_to_follow(payload: dict, versions: list[dict], bundle_id: str) -> bool:
     """True only with proof: the version the build waited behind passed, or the deploy itself cancelled it.
 
@@ -670,14 +686,14 @@ def is_clear_to_follow(payload: dict, versions: list[dict], bundle_id: str) -> b
         is_old = floor and not is_newer_version(version.get("version"), floor)
         if not is_own_cancel and not is_old and any(state in STOPPED_STATES for state in _states(version)):
             return False
-    if has_open_submission(bundle_id) is not False:
+    if retry_lookup(lambda: has_open_submission(bundle_id)) is not False:
         return False
     if any(state in APPROVED_OR_ON_SALE_STATES for state in _states(target)):
         return True
     if not canceled_at or not any(state in CANCELED_BY_DEPLOY_STATES for state in _states(target)):
         return False
     # 배포가 취소한 뒤 누가 다시 제출했으면 지금 상태는 사람이 만든 것
-    return read_submissions_since(bundle_id, canceled_at) is False
+    return retry_lookup(lambda: read_submissions_since(bundle_id, canceled_at)) is False
 
 
 def read_deploy_file(path: str) -> str | None:
@@ -719,18 +735,60 @@ def open_held_issue_once(entry: dict) -> None:
             if len(issues) < 100:
                 break
         from i18n.messages import t
-        _github_call("POST", "issues", {
-            "title": t("store_review.held.title", build=build),
-            "body": f"{t('store_review.held.body', build=build)}\n\n{marker}",
-            "assignees": [name for name in [os.environ.get("GITHUB_REPOSITORY_OWNER")] if name]})
+        issue = {"title": t("store_review.held.title", build=build),
+                 "body": f"{t('store_review.held.body', build=build)}\n\n{marker}"}
+        _create_assigned_issue(issue, queue_notify_login())
     except Exception as error:   # 알림 실패가 대기열 처리를 멈추지 않음
-        print(f"::warning::Could not open the notice issue ({type(error).__name__}). The workflow needs issues: write.")
+        print(f"::warning::Could not open the notice issue: {_notice_failure(error)}")
+
+
+def queue_notify_login() -> str | None:
+    """version.yml store.queue_notify, else the repository owner when that is a person. None = no assignee"""
+    lines = (read_deploy_file("version.yml") or "").splitlines()
+    block = _store_block_range(lines)
+    for line in lines[block[0] + 1:block[1]] if block else []:
+        found = VERSION_YML_NOTIFY_RE.match(line)
+        if found:
+            return found.group(1)
+    repo = _github_call("GET", "") or {}
+    owner = repo.get("owner") or {}
+    return owner.get("login") if owner.get("type") == "User" else None
+
+
+def _create_assigned_issue(issue: dict, login: str | None) -> None:
+    """Assign when possible: a rejected assignee (422) must not lose the notice"""
+    if login:
+        try:
+            _github_call("POST", "issues", {**issue, "assignees": [login]})
+            return
+        except urllib.error.HTTPError as error:
+            if error.code != 422:
+                raise
+            print(f"::warning::{login} cannot be assigned here, opening the notice issue without an assignee.")
+    _github_call("POST", "issues", issue)
+
+
+def _notice_failure(error: Exception) -> str:
+    code = getattr(error, "code", None)
+    causes = {403: "the workflow needs issues: write", 410: "issues are turned off in this repository",
+              422: "GitHub rejected the issue content"}
+    return f"HTTP {code} ({causes.get(code, 'see the GitHub API')})" if code else type(error).__name__
 
 
 def _report_held_queue(entry: dict) -> None:
     print(f"::warning::{HELD_QUEUE_NOTICE}")
     _append_step_summary(f"### Store queue\n\n- {HELD_QUEUE_NOTICE}\n")
     open_held_issue_once(entry)
+
+
+def _queue_versions(entries: list[dict], bundle_id: str) -> list[dict] | None:
+    """App Store versions for a non-empty queue. Still unreadable after the retries (expired key and so on) > notify"""
+    if not entries:
+        return None
+    versions = retry_lookup(lambda: read_app_store_versions(bundle_id))
+    if versions is None:
+        _report_held_queue(entries[-1])
+    return versions
 
 
 # ───────────────────────────── workflow subcommands ─────────────────────────────
@@ -917,7 +975,7 @@ def cmd_queue_due(args) -> int:
         _emit({"ok": True, "due": False, "reason": reason})
         return 0
     entries = trusted_queue_entries(args.platform)
-    versions = read_app_store_versions(args.bundle_id) if entries else None
+    versions = _queue_versions(entries, args.bundle_id)
     result = evaluate_queue(entries, versions)
     outputs = {"due": "true" if result["due"] else "false"}
     if result["obsolete"]:
@@ -945,7 +1003,7 @@ def cmd_queue_check(args) -> int:
     """설치 중 새 빌드가 도착하거나 태그가 교체되면 제출과 삭제를 모두 보류"""
     pause = queue_pause_reason(args.platform)
     entries = [] if pause else trusted_queue_entries(args.platform)
-    versions = read_app_store_versions(args.bundle_id) if entries else None
+    versions = _queue_versions(entries, args.bundle_id)
     result = evaluate_queue(entries, versions)
     entry = result["entry"]
     ready = (result["due"] and entry["ref"] == args.expected_ref

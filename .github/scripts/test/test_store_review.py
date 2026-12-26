@@ -15,6 +15,7 @@ ACTIVE = {**WAIT, "appVersionState": "IN_REVIEW"}
 
 @pytest.fixture(autouse=True)
 def passed_queue(monkeypatch):
+    monkeypatch.setattr(review.time, "sleep", lambda _: None)
     monkeypatch.setattr(review, "read_queue_entry", lambda e: {"commit_sha": e["object_sha"], "payload": {"waiting_for": "1.0"}})
     monkeypatch.setattr(review, "has_open_submission", lambda _: False)
     monkeypatch.setattr(review, "open_held_issue_once", lambda _: None)
@@ -187,3 +188,38 @@ def test_held_issue_is_opened_once(monkeypatch):
     review.open_held_issue_once(entry)
     assert len(issues) == 1
     assert not any(word in (issues[0]["title"] + issues[0]["body"]).lower() for word in ("reject", "거절", "철회", "submission"))
+
+
+@pytest.mark.parametrize("configured,owner_type,refused,expected", [
+    ("helper", "Organization", False, ["helper"]),
+    (None, "User", False, ["owner"]),
+    (None, "Organization", False, None),
+    ("helper", "Organization", True, None),
+])
+def test_held_issue_assignee(monkeypatch, tmp_path, configured, owner_type, refused, expected):
+    monkeypatch.undo()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("STORE_DEPLOY_SHA", raising=False)
+    Path("version.yml").write_text(f"store:\n  queue_notify: {configured}\n" if configured else "version: 1\n")
+    created = []
+
+    def call(method, path, payload=None):
+        if method == "POST":
+            if refused and "assignees" in payload:
+                raise review.urllib.error.HTTPError("", 422, "", {}, None)
+            created.append(payload)
+            return {}
+        return {"owner": {"login": "owner", "type": owner_type}} if path == "" else []
+
+    monkeypatch.setattr(review, "_github_call", call)
+    review.open_held_issue_once({"platform": "ios", "version": "3.0", "build": 7})
+    assert [issue.get("assignees") for issue in created] == [expected]
+
+
+@pytest.mark.parametrize("answers,notices", [([None, None, [SALE]], 0), ([None, None, None], 1)])
+def test_version_lookup_notifies_after_three_failures(monkeypatch, answers, notices):
+    left, told = list(answers), []
+    monkeypatch.setattr(review, "read_app_store_versions", lambda _: left.pop(0))
+    monkeypatch.setattr(review, "open_held_issue_once", told.append)
+    review._queue_versions([{"platform": "ios", "version": "3.0", "build": 7}], "app")
+    assert len(told) == notices and not left
