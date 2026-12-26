@@ -127,6 +127,11 @@ export function detectDefaultBranch(root) {
   return "main";
 }
 
+// The branch releases land on: what the install recorded, else the repository default
+export function releaseBaseBranch(existing, repositoryDefaultBranch) {
+  return isValidBranchName(existing?.defaultBranch) ? existing.defaultBranch : repositoryDefaultBranch;
+}
+
 // Repo name — last segment of git remote get-url origin, folder name on failure.
 export function detectRepoName(root) {
   const url = gitOut(root, ["remote", "get-url", "origin"]);

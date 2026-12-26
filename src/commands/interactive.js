@@ -10,7 +10,7 @@ import { PATHS } from "../core/paths.js";
 import { remove, readEditedText } from "../core/fsutil.js";
 import { acquireTemplate, readTemplateVersion } from "../core/assets.js";
 import { SHARED_SCRIPTS_DIR_NAME } from "../core/ide/skills-copy.js";
-import { detectTypes, detectVersion, detectDefaultBranch, detectRepoName, makeResolvers } from "../core/detect-fs.js";
+import { detectTypes, detectVersion, detectDefaultBranch, releaseBaseBranch, detectRepoName, makeResolvers } from "../core/detect-fs.js";
 import { parseExisting } from "../core/version-yml.js";
 import { runBreakingCheck } from "../core/breaking-check.js";
 import { runMigrations } from "../core/migrations/index.js";
@@ -29,6 +29,7 @@ import { runFull } from "./full.js";
 import { runVersion } from "./version.js";
 import { runWorkflows } from "./workflows.js";
 import { hasInstalledAutomation, askedWorkflowFolders } from "../core/installed-automation.js";
+import { findTriggerBranchChanges } from "../core/trigger-branches.js";
 import { runIssues } from "./issues.js";
 import { runSkills } from "./skills.js";
 import * as prompts from "../ui/prompts.js";
@@ -301,6 +302,11 @@ async function runWizardFlow({ baseCtx, cwd, source, clock, io, skills, tempDir,
   record.now = now;
   const ctx = installContext({ mode, settings, templateVersion, envValues, envUseDefaults, now, today });
   await settleNewWorkflows({ ctx, settings, existing, cwd, io, mode });
+  ctx.repositoryDefaultBranch = settings.repositoryDefaultBranch;
+  if (ctx.isUpdate && !(await isBranchChangeAccepted({ ctx, tempDir, cwd, io, trace }))) {
+    io.cancelMessage?.(t("run.branchChangeHint"));
+    return 0;
+  }
 
   // 3-way choice for existing workflow conflicts — one decision per type, cached and applied to its files
   // Update mode decided in bulk above (updateDecisions), so the 3-way choice is skipped.
@@ -406,6 +412,17 @@ async function settleNewWorkflows({ ctx, settings, existing, cwd, io, mode }) {
   ctx.addNewWorkflows = await io.askYesNo(t("flow.askAddNewWorkflows"), false) === true;
 }
 
+// An update that would move a workflow to another branch is applied only on an explicit yes
+async function isBranchChangeAccepted({ ctx, tempDir, cwd, io, trace }) {
+  const changes = findTriggerBranchChanges({ context: ctx, tempDir, targetRoot: cwd });
+  if (!changes.length) return true;
+  io.note?.(changes.map((change) => `${change.file} (${change.event}): ${change.before} → ${change.after}`).join("\n"),
+    t("run.branchChangeTitle", { count: changes.length }));
+  const isAccepted = await io.askYesNo(t("flow.askBranchChange"), false) === true;
+  trace.event("prompt", "branch-change", isAccepted ? "apply" : "stop", { count: changes.length });
+  return isAccepted;
+}
+
 // Run context of the install from the settled settings
 function installContext({ mode, settings, templateVersion, envValues, envUseDefaults, now, today }) {
   const ctx = createContext({
@@ -449,13 +466,15 @@ function detectSettings({ cwd, existing, isUpdateRun, mode }) {
   }
   // Initial option values come from resolve-options.js, same as non-interactive.
   // Modes that skip questions (version, etc.) record these values as is, so they must already include the type applicability cleanup.
-  const branch = detectDefaultBranch(cwd);
+  const repositoryDefaultBranch = detectDefaultBranch(cwd);
+  const branch = releaseBaseBranch(existing, repositoryDefaultBranch);
   const { values: init, sources: initSources } = resolveOptions({ existing, types, cwd, defaultBranch: branch });
   const repoName = detectRepoName(cwd);
   return {
     types,
     version: (existing?.version) || detectVersion(cwd),
     branch,
+    repositoryDefaultBranch,
     repoName,
     versionCode: existing?.versionCode ?? 1, // Keep the existing build number
     init,                                    // Values not asked — the saved-value rule lives in resolve-options.js

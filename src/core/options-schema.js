@@ -79,6 +79,8 @@ export const FLAGS = [
   { flag: "--ci-minutes-saver", negation: "--no-ci-minutes-saver",
     description: "Cut GitHub Actions minutes for private repos: CI runs on PRs only and skips docs-only changes, the iOS (macOS) CI build runs only on manual dispatch, secret backup runs only on manual dispatch.",
     default: "off", versionYml: "metadata.template.options.ci_minutes_saver" },
+  { flag: "--allow-branch-change",
+    description: "Apply an update that changes the branch an installed workflow starts on. Without it such an update writes nothing, lists the changes and exits with 1.", default: "off" },
   { flag: "--add-workflows",
     description: "On an update, also install workflows that are new since your install. Without it an update only refreshes installed files and lists the rest (a deploy, publish, type or feature named in the same run is still installed).", default: "off" },
   { flag: "--remove-legacy",
