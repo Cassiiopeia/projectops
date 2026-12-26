@@ -13,6 +13,7 @@ const DEFAULT_OPTIONS = {
   reminderDays: 5, // day of the reminder comment (0 = no early reminder: it comes on the claim day); a release always follows one
   newcomerLimit: 1, // open claims without a linked pull request, for someone with no merged pull request here (0 = no limit)
   contributorLimit: 2, // the same after their first merged pull request (0 = no limit)
+  closeIdlePrs: false, // true: warn and close claimed pull requests that wait on their author
   prIdleDays: 14, // days a claimed pull request waiting on its author may sit with no commit or comment from them before it is labeled stale
   prCloseDays: 7, // days after the stale label with still no author activity before the pull request is closed and the issue released
   pinLabel: "pinned", // issues with this label are never reminded or released
@@ -84,6 +85,7 @@ function readAssignmentOptions(versionYmlText) {
     reminderDays: count("reminder_days", DEFAULT_OPTIONS.reminderDays, 0),
     newcomerLimit: count("newcomer_limit", DEFAULT_OPTIONS.newcomerLimit, 0),
     contributorLimit: count("contributor_limit", DEFAULT_OPTIONS.contributorLimit, 0),
+    closeIdlePrs: unquote(value("close_idle_prs") || "").toLowerCase() === "true",
     prIdleDays: count("pr_idle_days", DEFAULT_OPTIONS.prIdleDays, 1),
     prCloseDays: count("pr_close_days", DEFAULT_OPTIONS.prCloseDays, 1),
     pinLabel: value("pin_label") !== null ? unquote(value("pin_label")).toLowerCase() : DEFAULT_OPTIONS.pinLabel,
@@ -568,6 +570,7 @@ const labelEventTimes = (timeline, kind) => timeline
   .map((event) => Date.parse(event.created_at));
 
 /**
+ * Runs only with issue_assignment_close_idle_prs: true
  * Claimed pull request (its author holds a linked claimable issue that is not pinned; owner, collaborators and members
  * are left alone): waiting on the author with no commit or comment from them for prIdleDays > `stale` label + notice
  * with the closing time · prCloseDays after that notice with no author activity and the same head > close it and
@@ -575,6 +578,7 @@ const labelEventTimes = (timeline, kind) => timeline
  * restarts. A `stale` label without the bot's own notice never closes anything.
  */
 async function reviewClaimedPullRequest({ github, repository, pullRequest, options, writer, core, now }) {
+  if (!options.closeIdlePrs) return null;
   const author = pullRequest.user;
   if (!isAssignableUser(author, repository.owner) || EXEMPT_ASSOCIATIONS.includes(pullRequest.author_association)) return null;
   const login = author.login;
