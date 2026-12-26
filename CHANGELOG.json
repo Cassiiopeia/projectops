@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-26T17:22:19Z",
-    "currentVersion": "4.212.0",
+    "lastUpdated": "2026-12-26T19:07:32Z",
+    "currentVersion": "4.212.1",
     "projectType": "basic",
-    "totalReleases": 656,
+    "totalReleases": 657,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.212.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-26",
+      "pr_number": 2410,
+      "raw_summary": "## Release notes\n\n### 🐛 버그 수정\n* iOS 심사 대기열은 앞 버전 통과가 확인될 때만 제출합니다. 거절·철회 뒤에는 대기 빌드를 남기고 확인 이슈를 엽니다\n* 배포 모드를 제출이 아닌 값으로 바꾸면 대기열도 멈춥니다\n* 공개 실행 로그에서 심사 거절 사실과 제출 ID 를 뺐습니다",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "🐛 버그 수정",
+          "items": [
+            "iOS 심사 대기열은 앞 버전 통과가 확인될 때만 제출합니다. 거절·철회 뒤에는 대기 빌드를 남기고 확인 이슈를 엽니다",
+            "배포 모드를 제출이 아닌 값으로 바꾸면 대기열도 멈춥니다",
+            "공개 실행 로그에서 심사 거절 사실과 제출 ID 를 뺐습니다"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.212.0",
       "project_type": "basic",
