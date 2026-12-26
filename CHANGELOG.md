@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.209.2  
-**Last updated:** 2026-12-25T14:31:20Z  
+**Current version:** 4.209.3  
+**Last updated:** 2026-12-26T02:05:07Z  
+
+---
+
+## [4.209.3] - 2026-12-26
+
+**PR:** #2366  
+
+**Bug fixes**
+- pro-orchestra: a worker that set itself a wake-up timer is no longer reported as stalled while it waits (up to 60 minutes).
 
 ---
 

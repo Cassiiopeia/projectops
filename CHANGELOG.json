@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T14:31:20Z",
-    "currentVersion": "4.209.2",
+    "lastUpdated": "2026-12-26T02:05:07Z",
+    "currentVersion": "4.209.3",
     "projectType": "basic",
-    "totalReleases": 644,
+    "totalReleases": 645,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.209.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-26",
+      "pr_number": 2366,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * pro-orchestra: a worker that set itself a wake-up timer is no longer reported as stalled while it waits (up to 60 minutes).",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "pro-orchestra: a worker that set itself a wake-up timer is no longer reported as stalled while it waits (up to 60 minutes)."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.209.2",
       "project_type": "basic",
