@@ -19,7 +19,7 @@
 # Version in review (STORE_REVIEW_POLICY, #1644) — what store_submit does when an older version is waiting for or in review.
 #   The rules live in .github/scripts/store_review.py (single source); this file only calls `store_review.py decide` and acts on the answer.
 #   auto (default): review not started > cancel it and submit the new version / review started or first release > leave it,
-#                   TestFlight only, the build is queued and a scheduled workflow submits the newest one when the review ends
+#                   TestFlight only, the build is queued and a scheduled workflow submits the newest one after that version is approved
 #   replace: cancel even an in-review version / queue: never cancel, queue / hold: never cancel, nothing queued
 #   Choice order: run input > store-review label on the release PR > version.yml store.review_policy > auto.
 #   Opening the release PR to the deploy branch IS the owner's deploy decision. Everything the release pipeline then does
@@ -343,7 +343,7 @@ platform :ios do
         # Everything the later submission needs besides the build itself (the build is already on TestFlight)
         result["payload"] = { "release_notes" => release_notes, "locale_notes" => locale_notes, "release_mode" => release_mode,
                               "deliver_locales" => ENV["DELIVER_LOCALES"], "notes_source" => notes_source }
-        UI.important("Queued: version #{app_ver} is on TestFlight; the scheduled queue workflow submits it when the review ends.")
+        UI.important("Queued: version #{app_ver} is on TestFlight and queued. #{summary}")
       else
         UI.important("Skipped the App Store step: #{summary}")
       end

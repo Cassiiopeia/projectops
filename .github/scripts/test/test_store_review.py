@@ -17,6 +17,7 @@ ACTIVE = {**WAIT, "appVersionState": "IN_REVIEW"}
 def passed_queue(monkeypatch):
     monkeypatch.setattr(review, "read_queue_entry", lambda e: {"commit_sha": e["object_sha"], "payload": {"waiting_for": "1.0"}})
     monkeypatch.setattr(review, "has_open_submission", lambda _: False)
+    monkeypatch.setattr(review, "open_held_issue_once", lambda _: None)
 
 
 @pytest.mark.parametrize("policy,versions,version,submits,expected", [
@@ -151,3 +152,38 @@ def test_queued_submit_needs_proof(monkeypatch, tmp_path, state, canceled_at, re
     output = Path("out").read_text()
     assert ("due=true" in output) == submits
     assert ("ready=true" in output) == submits
+
+
+# 실제 조회 모양: 소수 2·3자리 혼재, 제출 전 항목은 null
+@pytest.mark.parametrize("dates,expected", [
+    (["2026-12-24T11:46:30.128Z", "2026-12-23T01:00:00.99Z"], False),
+    (["2026-12-26T18:23:33.99Z", "2026-12-24T11:46:30.128Z"], True),
+    (["2026-12-24T11:46:30.128Z", None], None),
+    (["2026-12-24T11:46:30.128Z", "yesterday"], None),
+    ([], None),
+])
+def test_submissions_since_needs_every_date(monkeypatch, dates, expected):
+    import sys, types
+    client = types.SimpleNamespace(AscError=type("AscError", (Exception,), {}), token_from_env=lambda: "t",
+                                   find_app_id=lambda *_: "1",
+                                   get_all=lambda *_: [{"attributes": {"submittedDate": date}} for date in dates])
+    monkeypatch.setitem(sys.modules, "asc_client", client)
+    since = review.parse_submitted_date("2026-12-25T00:00:00Z")
+    assert review.read_submissions_since("app", since) is expected
+
+
+def test_held_issue_is_opened_once(monkeypatch):
+    monkeypatch.undo()
+    issues = []
+
+    def call(method, path, payload=None):
+        if method == "POST":
+            issues.append(payload)
+        return list(issues)
+
+    monkeypatch.setattr(review, "_github_call", call)
+    entry = {"platform": "ios", "version": "3.0", "build": 7}
+    review.open_held_issue_once(entry)
+    review.open_held_issue_once(entry)
+    assert len(issues) == 1
+    assert not any(word in (issues[0]["title"] + issues[0]["body"]).lower() for word in ("reject", "거절", "철회", "submission"))

@@ -88,6 +88,9 @@ STOPPED_STATES = frozenset({"REJECTED", "METADATA_REJECTED", "DEVELOPER_REJECTED
 CANCELED_BY_DEPLOY_STATES = frozenset({"DEVELOPER_REJECTED", "PREPARE_FOR_SUBMISSION"})
 # IOS_DEPLOY_MODE / store-deploy.json deploy_mode values that still ask for a review submission
 SUBMIT_DEPLOY_MODES = frozenset({"store_submit", "appstore_submit"})
+# Deploy summary: when a queued build really gets submitted
+QUEUED_NOTE = "queued: submitted automatically only after the version ahead of it is approved (or the deploy's own cancel settles)"
+UNREAD_QUEUED_NOTE = "queued: NOT submitted automatically (the review state was not read) — check App Store Connect"
 # Public run logs: says what to do, never what happened in review
 HELD_QUEUE_NOTICE = "Queued build kept, not submitted: a person needs to check App Store Connect (submit it there, or run the deploy again)."
 
@@ -301,7 +304,7 @@ def decide(policy: str, versions: list[dict] | None, new_version: str | None, su
         raise StoreReviewError(f"policy '{policy}' is not valid. Use one of: {' | '.join(POLICIES)}")
     base = {"policy": policy, "locked_version": None, "locked_state": None, "is_first_release": None}
     if versions is None:
-        # Unreadable state: never cancel anything. The build waits in the queue (the scheduled check retries) unless hold/prepare-only
+        # Unreadable state: never cancel anything. The build is queued (kept for a person, never auto-submitted) unless hold/prepare-only
         queued = policy != "hold" and submits
         return {**base, "action": "queue" if queued else "hold", "rule": "lookup_failed", "locked_version": "unknown",
                 "reason": "could not read the App Store review state, so no review was touched"}
@@ -349,11 +352,12 @@ def summary_line(decision: dict, new_version: str | None, replaced: bool | None 
         return f"{decision.get('rule')}: {decision.get('reason')} — cancelled {locked}, {done} {target}"
     if action == "replace" and replaced is False:
         return (f"{decision.get('rule')}: cancelling the review of {locked} failed — left it untouched, "
-                f"{target} is on TestFlight and queued")
+                f"{target} is on TestFlight and {QUEUED_NOTE}")
     if action in ("submit", "prepare"):
         return f"{decision.get('rule')}: {decision.get('reason')} — {done} {target}"
     if action == "queue":
-        return f"{decision.get('rule')}: {decision.get('reason')} — {target} is on TestFlight and queued (submitted when the review ends)"
+        note = UNREAD_QUEUED_NOTE if decision.get("rule") == "lookup_failed" else QUEUED_NOTE
+        return f"{decision.get('rule')}: {decision.get('reason')} — {target} is on TestFlight and {note}"
     if action == "hold":
         return f"{decision.get('rule')}: {decision.get('reason')} — {target} is on TestFlight only"
     return f"{decision.get('rule')}: {decision.get('reason')} — {target} is on TestFlight only"
@@ -365,7 +369,7 @@ def describe_next_release(policy: str, versions: list[dict] | None) -> str:
         general = {
             "auto": "a review that has not started is cancelled and replaced; a review in progress (or a first release) is left alone and the new build is queued",
             "replace": "any review in progress, started or not, is cancelled and replaced",
-            "queue": "a review in progress is never cancelled; the new build is queued and submitted when the review ends",
+            "queue": "a review in progress is never cancelled; the new build is queued and submitted after that version is approved",
             "hold": "a review in progress is never cancelled and nothing is queued; the new build stays on TestFlight",
         }
         return f"policy {policy}: {general[policy]} (review state not read here — the release workflow reads it at deploy time)"
@@ -599,8 +603,25 @@ def handle_rejected_submission(decision: dict, bundle_id: str, new_version: str)
 
 # ───────────────────────────── queued submit gate ─────────────────────────────
 
+def parse_submitted_date(value) -> float | None:
+    """App Store Connect date > epoch seconds. None when empty or unreadable (2 and 3 fraction digits both occur)"""
+    match = re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:?\d\d)", str(value or ""))
+    if not match:
+        return None
+    moment, fraction, zone = match.groups()
+    zone = "+00:00" if zone == "Z" else f"{zone[:3]}:{zone[-2:]}"
+    try:
+        # Python 3.10 이하의 fromisoformat 은 소수 6자리만 확실히 읽음
+        return datetime.fromisoformat(f"{moment}.{(fraction or '0')[:6].ljust(6, '0')}{zone}").timestamp()
+    except ValueError:
+        return None
+
+
 def read_submissions_since(bundle_id: str, since: float) -> bool | None:
-    """True when a review submission was sent after `since` (epoch seconds). None when it cannot be read"""
+    """True when a review submission was sent after `since` (epoch seconds). False only when every date proves it.
+
+    None = unknown: lookup failed, no submission listed, or any date empty or unreadable.
+    """
     import asc_client
     token = asc_client.token_from_env()
     if not token or not bundle_id:
@@ -610,11 +631,13 @@ def read_submissions_since(bundle_id: str, since: float) -> bool | None:
         if not app_id:
             return None
         found = asc_client.get_all("/v1/reviewSubmissions", {"filter[app]": app_id, "filter[platform]": "IOS"}, token)
-        sent = [(row.get("attributes") or {}).get("submittedDate") for row in found]
-        return any(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp() > since for value in sent if value)
-    except (asc_client.AscError, ValueError) as error:
+    except asc_client.AscError as error:
         print(f"warning: review submission lookup failed ({type(error).__name__})", file=sys.stderr)
         return None
+    sent = [parse_submitted_date((row.get("attributes") or {}).get("submittedDate")) for row in found]
+    if any(moment is not None and moment > since for moment in sent):
+        return True
+    return None if not sent or None in sent else False
 
 
 def has_open_submission(bundle_id: str) -> bool | None:
@@ -684,9 +707,31 @@ def queue_pause_reason(platform: str) -> str | None:
     return None
 
 
-def _report_held_queue() -> None:
+def open_held_issue_once(entry: dict) -> None:
+    """One issue per queue tag (found again by its marker, open or closed). Public text: no review result, no ids"""
+    build = f"{entry['version']} ({entry['build']})"
+    marker = f"<!-- store-queue-held {entry['platform']}/{entry['version']}/{entry['build']} -->"
+    try:
+        for page in (1, 2, 3):
+            issues = _github_call("GET", f"issues?state=all&creator=github-actions%5Bbot%5D&per_page=100&page={page}") or []
+            if any(marker in (issue.get("body") or "") for issue in issues):
+                return
+            if len(issues) < 100:
+                break
+        _github_call("POST", "issues", {
+            "title": f"대기 중인 버전 확인 필요 / Queued version needs a check: {build}",
+            "body": (f"대기 중인 {build} 는 자동으로 제출하지 않았습니다. App Store Connect 를 확인한 뒤 거기서 제출하거나 "
+                     f"배포를 다시 실행해 주세요.\n\nQueued build {build} was not submitted automatically. Check App Store Connect, "
+                     f"then submit there or run the deploy again.\n\n{marker}"),
+            "assignees": [name for name in [os.environ.get("GITHUB_REPOSITORY_OWNER")] if name]})
+    except Exception as error:   # 알림 실패가 대기열 처리를 멈추지 않음
+        print(f"::warning::Could not open the notice issue ({type(error).__name__}). The workflow needs issues: write.")
+
+
+def _report_held_queue(entry: dict) -> None:
     print(f"::warning::{HELD_QUEUE_NOTICE}")
     _append_step_summary(f"### Store queue\n\n- {HELD_QUEUE_NOTICE}\n")
+    open_held_issue_once(entry)
 
 
 # ───────────────────────────── workflow subcommands ─────────────────────────────
@@ -814,7 +859,7 @@ def cmd_report(args) -> int:
         "### Store review\n\n"
         + (f"- Policy: `{policy}` ({source})\n" if policy else "")
         + f"- Result: **{result.get('action')}** — {line}\n"
-        + ("- Queued: submitted automatically when the review ends (scheduled queue workflow)\n" if result.get("action") == "queue" else ""))
+        + (f"- Queued: {UNREAD_QUEUED_NOTE if result.get('rule') == 'lookup_failed' else QUEUED_NOTE}\n" if result.get("action") == "queue" else ""))
     outputs = {"store_review_action": result.get("action") or "none",
                "store_review_version": result.get("version") or "", "store_review_build": result.get("build") or ""}
     if result.get("action") == "queue":
@@ -883,7 +928,7 @@ def cmd_queue_due(args) -> int:
         entry = result["entry"]
         detail = read_queue_entry(entry)
         if not is_clear_to_follow(detail["payload"], versions, args.bundle_id):
-            _report_held_queue()
+            _report_held_queue(entry)
             result = {**result, "due": False, "reason": HELD_QUEUE_NOTICE}
             outputs["due"] = "false"
     if result["due"]:
@@ -909,7 +954,7 @@ def cmd_queue_check(args) -> int:
     if not ready:
         print(f"::notice::{pause or 'Queue or review state changed.'} Skipping this submission and retaining the queue.")
     elif not is_clear_to_follow(read_queue_entry(entry)["payload"], versions, args.bundle_id):
-        _report_held_queue()
+        _report_held_queue(entry)
         ready = False
     _write_github_output({"ready": "true" if ready else "false"})
     return 0
