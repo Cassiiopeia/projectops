@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-26T02:14:29Z",
-    "currentVersion": "4.209.4",
+    "lastUpdated": "2026-12-26T02:34:49Z",
+    "currentVersion": "4.209.5",
     "projectType": "basic",
-    "totalReleases": 646,
+    "totalReleases": 647,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.209.5",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-26",
+      "pr_number": 2372,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug Fixes**\n  * The release changelog keeps angle-bracket text inside code spans, such as `config set <name>`, instead of deleting it.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "The release changelog keeps angle-bracket text inside code spans, such as `config set <name>`, instead of deleting it."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.209.4",
       "project_type": "basic",

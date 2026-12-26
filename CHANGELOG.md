@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.209.4  
-**Last updated:** 2026-12-26T02:14:29Z  
+**Current version:** 4.209.5  
+**Last updated:** 2026-12-26T02:34:49Z  
+
+---
+
+## [4.209.5] - 2026-12-26
+
+**PR:** #2372  
+
+**Bug Fixes**
+- The release changelog keeps angle-bracket text inside code spans, such as `config set <name>`, instead of deleting it.
 
 ---
 
