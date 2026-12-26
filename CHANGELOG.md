@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.211.4  
-**Last updated:** 2026-12-26T08:55:09Z  
+**Current version:** 4.212.0  
+**Last updated:** 2026-12-26T17:22:19Z  
+
+---
+
+## [4.212.0] - 2026-12-26
+
+**PR:** #2401  
+
+**✨ 새 기능**
+- 스토어 심사 정책을 iOS·Android 따로 정할 수 있습니다 (store.ios.review_policy, store.android.review_policy)
+- 설정이 없는 앱도 Android 첫 프로덕션 심사가 진행 중이면 업로드를 건너뜁니다
 
 ---
 
