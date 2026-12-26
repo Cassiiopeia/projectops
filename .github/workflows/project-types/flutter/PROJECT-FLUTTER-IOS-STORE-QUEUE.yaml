@@ -9,6 +9,8 @@
 #
 # - Nothing queued > the run ends in seconds after one GitHub API call
 # - Review still running > nothing happens, the next hourly run checks again
+# - No proof the version ahead passed (or the deploy cancelled it itself) > tag kept, one issue per tag asks a person
+#   (assignee: version.yml store.queue_notify; without it the repository owner when that is a person)
 # - Needs no build: it runs `fastlane deliver` for the already uploaded build (Linux runner, no Xcode)
 # - Same texts as the deploy would have used (What's New per language, release mode) — they are saved in the tag
 #
@@ -25,6 +27,8 @@ on:
 
 permissions:
   contents: write
+  # 보류한 대기 빌드를 이슈로 알림
+  issues: write
 
 # One queue run at a time, never cancelled half way through a submission
 concurrency:
@@ -36,7 +40,27 @@ env:
   APP_ROOT: "."  # @wizard auto:flutter-root
 
 jobs:
+  # 대기 태그가 없으면 체크아웃 없이 끝냄
+  has-queued-build:
+    name: Look for a queued build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      has_queue: ${{ steps.tags.outputs.has_queue }}
+    steps:
+      - id: tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/store-queue/ios/" --jq length)
+          echo "has_queue=$([ "$count" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
   submit-queued-build:
+    needs: has-queued-build
+    # IOS_DEPLOY_MODE 로 자동 제출을 끄면 대기열도 멈춤
+    if: needs.has-queued-build.outputs.has_queue == 'true' && contains(fromJSON('["", "store_submit", "appstore_submit"]'), vars.IOS_DEPLOY_MODE)
     name: Submit the queued build
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -76,6 +100,7 @@ jobs:
         id: queue
         env:
           STORE_REPLACE_IN_REVIEW: ${{ vars.STORE_REPLACE_IN_REVIEW }}
+          STORE_QUEUE_DEPLOY_MODE: ${{ vars.IOS_DEPLOY_MODE }}
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
@@ -129,6 +154,8 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STORE_REPLACE_IN_REVIEW: ${{ vars.STORE_REPLACE_IN_REVIEW }}
+          STORE_QUEUE_DEPLOY_MODE: ${{ vars.IOS_DEPLOY_MODE }}
           EXPECTED_REF: ${{ steps.queue.outputs.queue_ref }}
           EXPECTED_OBJECT: ${{ steps.queue.outputs.queue_object }}
         run: |

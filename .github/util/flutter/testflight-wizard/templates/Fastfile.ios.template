@@ -19,7 +19,7 @@
 # Version in review (STORE_REVIEW_POLICY, #1644) — what store_submit does when an older version is waiting for or in review.
 #   The rules live in .github/scripts/store_review.py (single source); this file only calls `store_review.py decide` and acts on the answer.
 #   auto (default): review not started > cancel it and submit the new version / review started or first release > leave it,
-#                   TestFlight only, the build is queued and a scheduled workflow submits the newest one when the review ends
+#                   TestFlight only, the build is queued and a scheduled workflow submits the newest one after that version is approved
 #   replace: cancel even an in-review version / queue: never cancel, queue / hold: never cancel, nothing queued
 #   Choice order: run input > store-review label on the release PR > version.yml store.review_policy > auto.
 #   Opening the release PR to the deploy branch IS the owner's deploy decision. Everything the release pipeline then does
@@ -165,6 +165,8 @@ def cancel_review_in_progress(app_id, decision, new_version, build_number, polic
     return false
   end
   submission.cancel_submission
+  # 대기열로 갈 때 "배포가 직접 취소함"의 근거
+  decision["canceled_at"] = Time.now.to_i
   UI.message("[store replace] canceled review of #{locked_version}, waiting for unlock")
   REVIEW_UNLOCK_POLL_COUNT.times do
     sleep(REVIEW_UNLOCK_POLL_SECONDS)
@@ -329,7 +331,7 @@ platform :ios do
           summary = decision["summary_cancel_failed"] || summary
         end
       end
-      result = { "action" => decision["action"], "rule" => decision["rule"], "policy" => policy, "locked_version" => decision["locked_version"],
+      result = { "action" => decision["action"], "rule" => decision["rule"], "policy" => policy, "locked_version" => decision["locked_version"], "canceled_at" => decision["canceled_at"],
                  "version" => app_ver, "build" => ENV["BUILD_NUMBER"], "summary" => summary }
       UI.message("[store review] #{decision['action']} (#{policy}): #{summary}")
       if ["submit", "prepare"].include?(decision["action"])
@@ -341,7 +343,7 @@ platform :ios do
         # Everything the later submission needs besides the build itself (the build is already on TestFlight)
         result["payload"] = { "release_notes" => release_notes, "locale_notes" => locale_notes, "release_mode" => release_mode,
                               "deliver_locales" => ENV["DELIVER_LOCALES"], "notes_source" => notes_source }
-        UI.important("Queued: version #{app_ver} is on TestFlight; the scheduled queue workflow submits it when the review ends.")
+        UI.important("Queued: version #{app_ver} is on TestFlight and queued. #{summary}")
       else
         UI.important("Skipped the App Store step: #{summary}")
       end
