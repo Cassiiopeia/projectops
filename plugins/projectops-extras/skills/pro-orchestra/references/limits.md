@@ -22,9 +22,10 @@ Read when something does not work as expected on Windows, Codex, omp, Orca or an
   at its next command. Two that arrive at the same instant: one wins (`lead_changed`).
 - A replaced lead is stopped by the CLI and by the hook. In a runtime without the hook (or a session the roster cannot
   recognise) its direct runtime calls to workers are not blocked.
-- Unlimited profiles were checked with a made-up usage-guard and a stand-in `orca` command, not with a real omp worker,
-  Windows or a real Orca. Their models are read from `models.yml` by indentation only: a file in another YAML style may
-  show no models in `setup` (write the entry by hand then). In `auto` mode an idle open tab is still used before one.
+- Model seats skip hand-opened sessions and omp sub-agents. One omp session takes up to 1 + `task.maxConcurrency` (32) slots:
+  `omp config set task.maxConcurrency 1` (or `task.maxRecursionDepth 0`), `max_sessions` x that <= the server's slots
+  (`--parallel`, `--max-num-seqs`).
+- Unlimited profiles: not run on macOS, with pi or in a real Orca; `setup` reads `models.yml` by indentation only.
 - Orca: open tabs are found from the `orca agent list` / `terminal list` JSON; if Orca changes that shape, none are found
   and dispatch starts new tabs instead. A new tab's account switch is host-wide; remote Orca servers (`worker-start --on`) are not used.
 - Another machine's usage limits cannot be read from here, and stopping a worker there is a request, not a kill.

@@ -166,7 +166,7 @@ def cmd_claim(args) -> dict:
 def _take_model_seat(context: RunContext, task_id: str, agent_id: str, profile_alias) -> Optional[Refusal]:
     """A worker on a capped model holds a seat before it may claim (dispatch reserved one, or it takes one now)"""
     profile = unlimited.find(context.effective, profile_alias) if profile_alias else None
-    seat = model_seats.seat_of(profile) if profile else None
+    seat = model_seats.seat_of(context.effective, profile) if profile else None
     if seat is None:
         return None
     outcome = model_seats.reserve(context, seat, task_id)

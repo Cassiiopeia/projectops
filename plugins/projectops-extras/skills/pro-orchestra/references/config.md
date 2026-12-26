@@ -118,29 +118,28 @@ List such models as unlimited profiles:
 "unlimited_profiles": [{"alias": "omp-redhorse", "agent": "omp", "model": "custom-provider/redhorse", "tiers": ["low"]}]
 ```
 
-- `alias`: the name `route`, `dispatch --profile`, the ledger and `workers.accounts_allowed` use (never the `<provider>:.<folder>`
-  form of a usage-guard alias). `agent`: the runtime's agent id (`omp`, `pi`). `model`: the agent's own model id, passed to
-  it unchanged (`--model`). `tiers`: the tiers it may serve, `["low"]` when left out.
-- `max_sessions` / `max_sessions_per_lead` (optional, 1 or more): workers that may use this model at once on this computer /
-  of one run, for a model served by your own hardware. Left out: no limit. Subscription profiles never have one.
+- `alias`: the name `route`, `dispatch --profile`, the ledger and `workers.accounts_allowed` use (never `<provider>:.<folder>`).
+  `agent`: `omp` or `pi`. `model`: the agent's own model id, passed unchanged. `tiers`: what it serves, `["low"]` when left out.
+- `max_sessions` / `max_sessions_per_lead` (optional, 1 or more): workers on this model at once, per computer / per run. The
+  lowest value any entry of that model id names wins: a per-project setting only lowers it, `version.yml` cannot set it.
+- `slots_url` (optional, loopback, llama-server `http://127.0.0.1:<port>/props`, by hand): `setup` warns when `max_sessions`
+  is higher than its `total_slots`.
 - `route` and `dispatch` take the first entry whose `tiers` hold the kind's tier (lowered to an `assign` ceiling) before any
-  quota profile, without asking usage-guard: a failing usage-guard or a stale login does not stop it. An `assign` entry
-  with a `use` list, a sub-agent and a `--profile` naming a quota account keep their own way.
-- Only Orca starts one (`worker-start --agent <agent> --model <model>`, no `account select`). Under Claude Code or Paseo the
-  entry is skipped with its reason; `dispatch --profile <alias>` there answers `runtime_mismatch`.
+  quota profile, without asking usage-guard. An `assign` `use` list, a sub-agent and a `--profile` naming a quota account keep
+  their own way; a short task goes to a sub-agent unless dispatched with `--long`, `--runtime` or `--profile`.
+- Paseo (Windows, macOS, Linux) and Orca start one. Claude Code alone cannot: the entry is skipped with its reason.
 - A broken entry refuses `route` and `dispatch` with `bad_unlimited_profiles` until it is fixed.
 - Seats: `dispatch` reserves one atomically before the call (`model:<model id>` in `lock list` and `status`, with the holders);
   the worker's `claim` takes it over, and report, fail, cancel, reap, run close or a worker the app ended free it. A seat not
-  claimed within 5 minutes is given up and `claim` takes a new one or is refused. Full: the automatic choice goes on to the
-  next profile (`skipped` says why), `--profile` answers `model_seats_full`; `lock wait model:<id>` queues for one, and the
-  next `dispatch` of that run uses it. Seats are keyed by the model id, so two aliases of one model share them.
+  claimed within 5 minutes is given up and `claim` takes a new one or is refused. Full: running workers stay; the automatic
+  choice goes to the next profile (`warnings` names the holders), `--profile` answers `model_seats_full`; `lock wait
+  model:<id>` queues, and the next `dispatch` of that run uses it. Two aliases of one model share its seats.
 - A task sent with `--machine` is counted on the computer that serves the model, by its own config and `lock list`. `dispatch`
   asks there first when the worker's agent is not a subscription tool or a capped profile here declares the model: it answers
   `machine_seat_lookup` with a helper call (never the capped model), then takes `--seat-file <its reply>`. No clear reply
   (offline, older projectops) is `machine_seat_unknown` and nothing starts. `report`, `fail` and `close-task` name a `seat_call`
   that gives the seat back; a forgotten one frees itself after 12 hours (`machine seat give --holder <run>:<task>` sooner).
-  Sessions started outside orchestra are not counted: also set the server's own limit (llama-server `--parallel`, vLLM
-  `--max-num-seqs`).
+  Not counted: sessions opened by hand and a worker's or omp lead's own sub-agents (`limits.md`).
 - `setup` lists omp (`~/.omp*/agent/`) and pi (`~/.pi/agent/`) folders and the custom models of their `models.yml` or
   `models.json` (provider names and model ids only), and asks which of them cost no quota.
 

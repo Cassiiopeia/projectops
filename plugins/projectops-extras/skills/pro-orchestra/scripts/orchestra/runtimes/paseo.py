@@ -44,7 +44,9 @@ SPAWN_COMMAND_PATTERN = re.compile(_COMMAND_START + r"\s+run\b(?![^;&|\n]*\s--he
 # paseo send <id> at the start of a command segment, options may come first
 SEND_COMMAND_PATTERN = re.compile(_COMMAND_START + r"\s+send\s+(?:--?[\w-]+(?:[= ](?!-)\S+)?\s+)*?['\"]?([a-zA-Z0-9][\w-]{5,})")
 # Paseo mode id that never asks, per provider of the worker's model
-BYPASS_MODE_BY_PROVIDER = {"claude": "bypassPermissions", "codex": "full-access"}
+BYPASS_MODE_BY_PROVIDER = {"claude": "bypassPermissions", "codex": "full-access", "omp": "full"}
+# Agents of an unlimited profile Paseo has a provider for > the mode ids that provider takes (pi has none)
+UNLIMITED_AGENT_MODES = {"omp": ("full", "write", "ask"), "pi": ()}
 INSTALL_URL = "https://paseo.sh"
 # Other machine's OS > the line a person runs there to get a pairing link (--relay: new installs have it off)
 # Windows (PowerShell) has an install for one user and one for everybody; on Linux the folder depends on the package
@@ -83,6 +85,8 @@ class PaseoRuntime:
     can_hand_to_open_worker = False
     can_reach_machines = True
     can_start_from_outside = True
+    # An unlimited profile is no usage-guard account: its agent is the Paseo provider itself
+    can_start_unlimited_without_account = True
     finds_machine_start = True
     # models: short name > the id to use instead (empty: pass the short name); mode: session mode id (None: Paseo's default)
     default_settings = {"models": {}, "mode": None}
@@ -109,8 +113,8 @@ class PaseoRuntime:
         return True
 
     def can_run_unlimited(self, agent: str) -> bool:
-        """A Paseo worker runs on a provider usage-guard maps from a profile; an unlimited profile has none"""
-        return False
+        """An unlimited profile's agent starts as the Paseo provider of the same name, on the profile's model id"""
+        return agent in UNLIMITED_AGENT_MODES
 
     def report_bridge(self) -> Optional[str]:
         return None
@@ -136,13 +140,16 @@ class PaseoRuntime:
                    brief_path: str = "", provider: str = "", machine: Optional[MachineTarget] = None,
                    effort: Optional[str] = None) -> dict:
         # create_agent has no folder or environment: the agent starts in the lead's workspace, and the labels carry the run
-        tool_input = {"title": title[:TITLE_MAX_CHARACTERS], "provider": f"{profile}/{model}", "initialPrompt": brief,
+        # No profile: an unlimited one, whose provider is its agent
+        name = profile or provider
+        tool_input = {"title": title[:TITLE_MAX_CHARACTERS], "provider": f"{name}/{model}", "initialPrompt": brief,
                       "labels": dict(env)}
         if machine is not None:
             return _spawn_on_machine(tool_input, machine, settings, provider, effort)
         # runtimes.paseo.mode wins; else the bypass mode of the provider; else Paseo's agent default applies
         mode = settings.get("mode")
-        if not (isinstance(mode, str) and mode):
+        # A mode named for subscription agents is not one omp or pi takes
+        if not (isinstance(mode, str) and mode) or (not profile and mode not in UNLIMITED_AGENT_MODES.get(provider, ())):
             mode = _bypass_mode(settings, provider)
         session_settings = {"modeId": mode} if isinstance(mode, str) and mode else {}
         if effort:
@@ -152,7 +159,7 @@ class PaseoRuntime:
         if not self.is_caller():
             return _cli_spawn(tool_input, brief_path, cwd)
         return tool_call(CREATE_TOOL_NAME, tool_input,
-                         note=f"provider is {profile}/{model}: if Paseo does not accept that model name, "
+                         note=f"provider is {name}/{model}: if Paseo does not accept that model name, "
                               f"resolve the exact id with list_models and use it in provider")
 
     def handoff_call(self, brief_path: str, worker_ref: str, title: str) -> Optional[dict]:

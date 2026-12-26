@@ -76,6 +76,7 @@ def cmd_setup(args) -> dict:
     if seat_rows:
         payload["model_seats"] = seat_rows
         payload["summary"] = "\n".join([payload["summary"], *model_seats.lines(texts, seat_rows)])
+    payload["warnings"] += model_seats.over_server_slots(texts, config.load(info))
     if not payload["warnings"]:
         del payload["warnings"]
     return payload

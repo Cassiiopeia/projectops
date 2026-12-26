@@ -1,4 +1,5 @@
 """Seats of a self-hosted model: workers at once, on this computer and per lead; a seat is a lock record per task
+Limits belong to the model: the lowest one any profile of it names holds, so a per-project setting can only lower them
 reserved (dispatch) > claimed (claim) > gone once the ledger no longer holds the task, or never claimed in time
 """
 from __future__ import annotations
@@ -8,7 +9,7 @@ import time
 from dataclasses import dataclass
 from typing import Optional
 
-from . import computer_locks, ledger, store, unlimited
+from . import computer_locks, config, ledger, server_slots, store, unlimited
 from .leases import has_passed, lease_end_text, now_text
 from .refusal import Refusal
 from .statuses import CLAIMABLE_STATUSES, HELD_STATUSES
@@ -36,21 +37,30 @@ class Seat:
     per_lead: Optional[int]
 
 
-def seat_of(profile: unlimited.UnlimitedProfile, machine: Optional[str] = None) -> Optional[Seat]:
-    """None for a profile without a limit; machine: the model is served there, counted on this computer"""
-    if profile.max_sessions is None and profile.max_sessions_per_lead is None:
+def declared(effective) -> list:
+    """The computer's own profiles (config.json without the per-project layers), then those in force for this project"""
+    own = unlimited.parsed(config.user_settings().get(unlimited.UNLIMITED_KEY))[0]
+    return [*own, *unlimited.configured(effective)[0]]
+
+
+def seat_of(effective, profile: unlimited.UnlimitedProfile, machine: Optional[str] = None) -> Optional[Seat]:
+    """None for a model without a limit; machine: the model is served there, counted on this computer"""
+    same_model = [profile, *(other for other in declared(effective) if other.model == profile.model)]
+    total, per_lead = (min((getattr(other, key) for other in same_model if getattr(other, key) is not None), default=None)
+                       for key in unlimited.LIMIT_KEYS)
+    if total is None and per_lead is None:
         return None
     # Keyed by the model id, so two aliases of one served model share the seats
     parts = [machine, profile.model] if machine else [profile.model]
     slug = ":".join(_UNSAFE_CHARACTERS.sub("-", part.lower()).strip("-") or "x" for part in parts)
-    return Seat((SEAT_PREFIX + slug)[:_NAME_LIMIT], profile.alias, profile.max_sessions, profile.max_sessions_per_lead)
+    return Seat((SEAT_PREFIX + slug)[:_NAME_LIMIT], profile.alias, total, per_lead)
 
 
 def seats_configured(effective) -> list:
     """One Seat per capped model in the config"""
     found: dict = {}
-    for profile in unlimited.configured(effective)[0]:
-        seat = seat_of(profile)
+    for profile in declared(effective):
+        seat = seat_of(effective, profile)
         if seat:
             found.setdefault(seat.name, seat)
     return list(found.values())
@@ -59,9 +69,9 @@ def seats_configured(effective) -> list:
 def of_machine_worker(effective, machine_name: str, agent: str, model: str) -> Optional[Seat]:
     """The seat of the model a worker on another computer uses, when a capped profile declares that model"""
     wanted = {model, f"{agent}/{model}", f"{agent}:{model}"}
-    for profile in unlimited.configured(effective)[0]:
+    for profile in declared(effective):
         if profile.model in wanted or profile.qualified_model in wanted:
-            return seat_of(profile, machine_name)
+            return seat_of(effective, profile, machine_name)
     return None
 
 
@@ -138,9 +148,25 @@ def lines(texts, seat_rows: list) -> list:
                        holders=", ".join(row["holders"]) or "-") for row in seat_rows]
 
 
+def over_server_slots(texts, effective) -> list:
+    """A warning for each model whose computer limit is higher than the slots its server reports"""
+    warnings = []
+    for profile in declared(effective):
+        seat = seat_of(effective, profile)
+        if not profile.slots_url or seat is None or seat.total is None:
+            continue
+        slots = server_slots.reported(profile.slots_url)
+        if slots is not None and seat.total > slots:
+            warning = texts.text("status.model_seats_over_slots", alias=profile.alias, total=seat.total, slots=slots)
+            if warning not in warnings:
+                warnings.append(warning)
+    return warnings
+
+
 def _holder_text(record: dict) -> str:
     run = record.get("run_name") or record["run_id"]
-    return f"{run} {record.get('task_id') or '-'} ({record['agent_id']})"
+    minutes = int((time.time() - record["held_from"]) / 60)
+    return f"{run} {record.get('task_id') or '-'} ({record['agent_id']}, {minutes}m)"
 
 
 def _find(locks: dict, run_id: str, task_id: str) -> Optional[dict]:
@@ -186,7 +212,8 @@ def _full_refusal(data: dict, seat: Seat, run_id: str, task_id: str) -> Optional
         return None
     holders = [_holder_text(record) for _, record in sorted(taken.items())]
     return Refusal("model_seats_full", {"task_id": task_id, "name": seat.name, "alias": seat.alias, "limit_key": limit_key,
-                                        "limit": limit, "scope": LIMIT_SCOPES[limit_key], "holders": holders})
+                                        "limit": limit, "scope": LIMIT_SCOPES[limit_key], "holders": holders,
+                                        "count": len(holders)})
 
 
 def _new_record(data: dict, seat: Seat, run_id: str, project: str, run_name: Optional[str]) -> dict:

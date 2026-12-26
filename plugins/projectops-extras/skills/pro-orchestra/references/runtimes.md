@@ -9,14 +9,14 @@ skill and resolve the exact model id (`list_models`) and session mode yourself; 
 resolved id. `runtimes.paseo.models` and `runtimes.paseo.mode` are optional overrides, empty by default. An Orca worker
 starts on its agent's own default model unless the model is a full id or `runtimes.orca.models` maps the short name to an id from `orca agent models`
 (an Antigravity free login may offer no choice at all). An unlimited profile (`config.md`) starts with its own model id as it
-is: `--agent omp --model custom-provider/redhorse`, plus `--effort` from `workers.effort`.
+is: Paseo provider `omp/custom-provider/redhorse`, Orca `--agent omp --model custom-provider/redhorse`.
 
 ## Runtimes and worker modes
 
 | Runtime | Worker | Account | Calls |
 |---|---|---|---|
 | `claude-code` | In-process sub-agent (`Agent`) | The lead's | `Agent`, `SendMessage`, `TaskStop` |
-| `paseo` | New agent session | Per agent: the Paseo provider (`claude-b/<model>`) | `mcp__paseo__*` |
+| `paseo` | New agent session | Per agent: the Paseo provider (`claude-b/<model>`); an unlimited profile: its `omp` or `pi` | `mcp__paseo__*` |
 | `orca` | New tab (`orca orchestration worker-start --agent claude\|codex\|antigravity\|omp\|pi`) or an idle open tab (`--terminal`) | New tab: host-wide `orca account select` the call runs first when usage-guard maps the profile (`agent-map orca`); unmapped with a second Claude account: a tab opened with that profile's `CLAUDE_CONFIG_DIR`, then `worker-start --terminal` (otherwise `orca_profile_unavailable`). Such a tab is external to Orca: `worker-stop` does not end it, close the tab; an unlimited profile: none; open tab: its own | Bash: `orca orchestration worker-start`, `send`, `worker-show`, `worker-stop` |
 
 Only work that needs its own session (`route` says `session`: long, or another account) leaves the lead's process, so a small
@@ -46,7 +46,7 @@ Workers start without permission prompts by default (`workers.permissions=bypass
 
 | Runtime | With `bypass` |
 |---|---|
-| `paseo` | The call carries `settings.modeId`: `bypassPermissions` (Claude), `full-access` (Codex); other providers get none |
+| `paseo` | The call carries `settings.modeId`: `bypassPermissions` (Claude), `full-access` (Codex), `full` (omp); others get none |
 | `claude-code` | The Agent tool takes no mode: a sub-agent runs with the lead session's permission mode |
 | `orca` | No flag exists: Orca adds the arguments of its own agent settings (keep `--dangerously-skip-permissions` for Claude, `--dangerously-bypass-approvals-and-sandbox` for Codex); an open tab keeps its own mode |
 
