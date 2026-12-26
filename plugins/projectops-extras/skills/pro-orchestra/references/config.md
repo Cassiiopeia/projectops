@@ -125,8 +125,8 @@ List such models as unlimited profiles:
 - `slots_url` (optional, loopback, llama-server `http://127.0.0.1:<port>/props`, by hand): `setup` warns when `max_sessions`
   is higher than its `total_slots`.
 - `route` and `dispatch` take the first entry whose `tiers` hold the kind's tier (lowered to an `assign` ceiling) before any
-  quota profile, without asking usage-guard. An `assign` `use` list, a sub-agent and a `--profile` naming a quota account keep
-  their own way; a short task goes to a sub-agent unless dispatched with `--long`, `--runtime` or `--profile`.
+  quota profile, without asking usage-guard. An `assign` `use` list and a `--profile` naming a quota account keep their way.
+  A free seat beats a sub-agent (Paseo/Orca lead, `auto` mode, no preferred runtime, agent and model present here).
 - Paseo (Windows, macOS, Linux) and Orca start one. Claude Code alone cannot: the entry is skipped with its reason.
 - A broken entry refuses `route` and `dispatch` with `bad_unlimited_profiles` until it is fixed.
 - Seats: `dispatch` reserves one atomically before the call (`model:<model id>` in `lock list` and `status`, with the holders);

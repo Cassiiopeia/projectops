@@ -19,8 +19,8 @@ is: Paseo provider `omp/custom-provider/redhorse`, Orca `--agent omp --model cus
 | `paseo` | New agent session | Per agent: the Paseo provider (`claude-b/<model>`); an unlimited profile: its `omp` or `pi` | `mcp__paseo__*` |
 | `orca` | New tab (`orca orchestration worker-start --agent claude\|codex\|antigravity\|omp\|pi`) or an idle open tab (`--terminal`) | New tab: host-wide `orca account select` the call runs first when usage-guard maps the profile (`agent-map orca`); unmapped with a second Claude account: a tab opened with that profile's `CLAUDE_CONFIG_DIR`, then `worker-start --terminal` (otherwise `orca_profile_unavailable`). Such a tab is external to Orca: `worker-stop` does not end it, close the tab; an unlimited profile: none; open tab: its own | Bash: `orca orchestration worker-start`, `send`, `worker-show`, `worker-stop` |
 
-Only work that needs its own session (`route` says `session`: long, or another account) leaves the lead's process, so a small
-or short task never opens a tab. `workers.mode` decides how such a worker starts; setup asks once, only when the machine offers
+Only work with its own session (`route` says `session`: long, another account, a free unlimited seat) leaves the lead's
+process; a small task opens no tab. `workers.mode` decides how such a worker starts; setup asks once, only when the machine offers
 two ways or more, and remembers the answer:
 
 - `auto` (default): an idle open tab of this repo first (no new tab), else a new session in the runtime the lead runs in,

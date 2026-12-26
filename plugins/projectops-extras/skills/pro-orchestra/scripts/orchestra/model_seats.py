@@ -93,6 +93,17 @@ def reserve(context, seat: Seat, task_id: str, agent_id: Optional[str] = None, i
     return record
 
 
+def has_room(context, seat: Seat) -> bool:
+    """A dispatch now would get a seat"""
+    computer_locks.held()  # drops seats that are over
+    with store.locked(computer_locks.locks_path()):
+        data = computer_locks.read_locks()
+    # A seat this run got with `lock wait` and has not used yet is room too
+    is_waited_for = any(computer_locks.is_slot_of(key, seat.name) and record["run_id"] == context.run_id
+                        and not record.get("task_id") for key, record in data["locks"].items())
+    return is_waited_for or _full_refusal(data, seat, context.run_id, "") is None
+
+
 def mark_claimed(context, task_id: str, agent_id: str) -> bool:
     """The task's seat passes to the claiming worker; False when the task has none"""
     with store.locked(computer_locks.locks_path()):
