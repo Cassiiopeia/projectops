@@ -128,7 +128,7 @@ The projectops Flutter CI/CD system combines **wizard tools** with **GitHub Acti
 |-----------|------|--------|
 | `PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml` | iOS TestFlight deployment | main push |
 | `PROJECT-FLUTTER-IOS-ASC-STATUS.yaml` | Looks up App Store Connect version status and the latest build number (read-only, Linux runner) | Manual run |
-| `PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml` | Submits the newest queued iOS build for App Store review once the earlier review ends (see "Version in review" below) | Every hour, manual |
+| `PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml` | Submits the newest queued iOS build for App Store review once the earlier review ends (see "Version in review" below) | Scheduled (usually every few hours), manual |
 | `PROJECT-FLUTTER-IOS-RERUN.yaml` | Reruns, once, the iOS jobs that were cancelled because no macOS runner was given (nothing when any job failed for another reason) | When an iOS workflow ends |
 | `PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml` | Android Play Store internal testing deployment | main push |
 | `PROJECT-FLUTTER-ANDROID-FIREBASE-CICD.yaml` | Firebase App Distribution deployment | main push |
@@ -204,7 +204,7 @@ React Native Expo works the same way. The rules live in one place, `.github/scri
 | Earlier version **not yet in review** (`WAITING_FOR_REVIEW`) | Cancel that submission and submit the new version (the #1631 behavior) |
 | Earlier version **in review** (`IN_REVIEW`) | Leave it alone. The new build goes to TestFlight only and is **queued** |
 | App **never on sale** (first release) | Queue it as above, even when the review has not started |
-| Queue processing | A scheduled workflow (`PROJECT-*-IOS-STORE-QUEUE`, hourly) reads App Store Connect and, when the lock clears, submits **only the newest queued build**. Older ones are skipped and cleared |
+| Queue processing | A scheduled workflow (`PROJECT-*-IOS-STORE-QUEUE`, usually every few hours) reads App Store Connect and, when the lock clears, submits **only the newest queued build**. Older ones are skipped and cleared |
 
 - **Higher versions only.** An equal or lower version never cancels a review, so a late run of an older build cannot knock out a newer review.
 - **`store_prepare` (a person submits)** neither cancels nor queues; a review in progress stays as it is.

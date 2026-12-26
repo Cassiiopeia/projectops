@@ -4,11 +4,11 @@
 #
 # When a release arrives while an App Store version is in review (or the app has never been on sale), the TestFlight
 # deploy leaves that review alone and queues the new build: a git tag store-queue/ios/<version>/<build> on the built commit.
-# This workflow runs every hour, reads App Store Connect and, once no version is waiting for or in review, submits the
+# This workflow is scheduled hourly, but GitHub usually starts it only every few hours. It reads App Store Connect and, once no version is waiting for or in review, submits the
 # NEWEST queued build (older ones are skipped and cleared). Rules and policy: .github/scripts/store_review.py
 #
 # - Nothing queued > the run ends in seconds after one GitHub API call
-# - Review still running > nothing happens, the next hourly run checks again
+# - Review still running > nothing happens, the next scheduled run checks again
 # - No proof the version ahead passed (or the deploy cancelled it itself) > tag kept, one issue per tag asks a person
 #   (assignee: version.yml store.queue_notify; without it the repository owner when that is a person)
 # - Needs no build: it runs `fastlane deliver` for the already uploaded build (Linux runner, no Xcode)
@@ -177,7 +177,7 @@ jobs:
           export STORE_REVIEW_RESULT_PATH="$RUNNER_TEMP/store-review-result.json"
           bundle exec fastlane submit_queued
 
-      # Submitted: the queued entry and every older one are done (a failure above leaves them for the next hourly run)
+      # Submitted: the queued entry and every older one are done (a failure above leaves them for the next scheduled run)
       - name: Clear the submitted queue entries
         if: steps.recheck.outputs.ready == 'true'
         env:
