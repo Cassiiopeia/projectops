@@ -120,7 +120,7 @@ def test_no_release_outlet_shows_the_block_marker(tmp_path, monkeypatch, capsys)
     body.write_text(raw, encoding="utf-8")
     assert manager.cmd_generate_md() == 0
     capsys.readouterr()
-    outputs = [(tmp_path / "CHANGELOG.md").read_text(encoding="utf-8"), manager.read_release_summary(str(body))]
+    outputs = [(tmp_path / "CHANGELOG.md").read_text(encoding="utf-8"), manager.read_release_summary(str(body), is_for_app_users=True)]
     for version in stored:
         for is_for_store in (False, True):
             assert manager.cmd_export_release_notes(version, None, is_for_store) == 0
@@ -158,17 +158,36 @@ def test_release_notes_block_holds_whatever_else_is_in_the_body():
         ("person", "## Why\nrefactor\n\n## Release notes\n- fix login\n\n## Internal\nsecret plan"),
     ):
         found = notes.read(body)
-        public = notes.public_notes(found[1])
+        public = notes.public_notes(found[1], should_drop_links=True)
         assert found[0] == source and "fix login" in public, (source, found)
         assert "http" not in public and "@a" not in public and "secret" not in public, public
     assert notes.read("Only an internal explanation") is None
-    public = notes.public_notes("* \U0001f389 CodeRabbit \uc5f0\ub3d9 fix <img src=x> [more](https://x) `a < b` `@types/node`\n* https://x/y\n* @someone")
+    public = notes.public_notes("* \U0001f389 CodeRabbit \uc5f0\ub3d9 fix <img src=x> [more](https://x) `a < b` `@types/node`\n* https://x/y\n* @someone",
+                                should_drop_links=True)
     assert public == "* \U0001f389 CodeRabbit \uc5f0\ub3d9 fix  more `a < b` `@types/node`"
     for bad, code in (("", "empty_notes"), (notes.BLOCK_OPEN + "\n" + notes.BLOCK_CLOSE, "empty_notes"),
                       (notes.BLOCK_OPEN + "\n* x", "broken_marker"), ("x" * 30001, "notes_too_long")):
         with pytest.raises(notes.NotesRefused) as refused:
             notes.block(bad, "Release notes")
         assert refused.value.code == code and refused.value.next_step
+
+
+def test_links_stay_in_the_repository_and_leave_on_the_way_to_app_users(tmp_path, monkeypatch):
+    manager = _changelog_manager()
+    typed = "* see [guide](https://x/guide) <https://x/auto> by @someone"
+    ours = manager.release_notes.block(typed, "Release notes")
+    generated = "## What's Changed\n* fix login by @a in https://github.com/o/r/pull/1"
+    assert manager._note_lines(ours) == [typed]
+    assert manager._note_lines(generated) == ["* fix login"]
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("INPUT_WHATS_NEW_OVERRIDE", raising=False)
+    (tmp_path / "CHANGELOG.json").write_text(json.dumps({"releases": [{"version": "1.0.0", "parsed_changes": {
+        "a": {"title": "Fix", "items": ["see [guide](https://x/guide) @someone"]}}}]}), encoding="utf-8")
+    for arguments, has_link in (({"is_for_repository": True}, True), ({}, False), ({"is_for_store": True}, False)):
+        out = tmp_path / "notes.txt"
+        assert manager.cmd_export_release_notes("1.0.0", str(out), **arguments) == 0
+        text = out.read_text(encoding="utf-8")
+        assert "guide" in text and ("https://x/guide" in text) == has_link and ("@someone" in text) == has_link
 
 
 def test_release_notes_survive_a_write_that_got_overwritten():

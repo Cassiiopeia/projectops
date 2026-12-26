@@ -149,7 +149,8 @@ _BOLD_TITLE_RE = re.compile(r'^\*\*((?:(?!\*\*).)+)\*\*\s*:?$')
 
 def _note_lines(md_content: str) -> list[str]:
     """Lines that are release notes: the marker block (whole text without one), no comments, tags or frame."""
-    return [line for line in _clean_summary_noise(strip_release_frame(md_content)).split('\n') if line.strip()]
+    notes = strip_release_frame(md_content, is_for_app_users=False)
+    return [line for line in _clean_summary_noise(notes).split('\n') if line.strip()]
 
 
 def _parse_summary_markdown(md_content: str) -> dict:
@@ -383,7 +384,7 @@ def cmd_generate_md() -> int:
                     # Parse failed: print raw_summary
                     raw_summary = release.get('raw_summary', '').strip()
                     if raw_summary:
-                        raw_summary = _clean_summary_noise(strip_release_frame(raw_summary))
+                        raw_summary = _clean_summary_noise(strip_release_frame(raw_summary, is_for_app_users=False))
                         if raw_summary:
                             f.write(raw_summary + "\n\n")
                         else:
@@ -436,14 +437,17 @@ def cmd_release_pr_body(output_path: str) -> int:
 MAX_FALLBACK_COMMITS = 10
 
 
-def read_release_summary(summary_file: str | None) -> str:
+def read_release_summary(summary_file: str | None, *, is_for_app_users: bool) -> str:
     """Release notes of a release PR body; empty when the body has no marker"""
     if not summary_file or not os.path.isfile(summary_file):
         return ""
     with open(summary_file, "r", encoding="utf-8", errors="replace") as f:
         body, _ = extract_store_notes(f.read())
     found = release_notes.read(body)
-    return release_notes.public_notes(found[1]) if found else ""
+    if not found:
+        return ""
+    is_link_noise = is_for_app_users or found[0] in release_notes.GENERATED_BY_OTHER_TOOLS
+    return release_notes.public_notes(found[1], should_drop_links=is_link_noise)
 
 
 def _commit_titles_since_last_tag() -> list[str]:
@@ -458,9 +462,9 @@ def _commit_titles_since_last_tag() -> list[str]:
         return []
 
 
-def _fallback_test_notes(version: str, summary_file: str | None) -> tuple[str, str]:
+def _fallback_test_notes(version: str, summary_file: str | None, *, is_for_app_users: bool) -> tuple[str, str]:
     """(notes, what they were made from) for a version with no CHANGELOG entry"""
-    summary = read_release_summary(summary_file)
+    summary = read_release_summary(summary_file, is_for_app_users=is_for_app_users)
     if summary:
         return summary, "the release PR notes"
     titles = _commit_titles_since_last_tag()
@@ -478,9 +482,13 @@ def _is_store_text_optional() -> bool:
 
 def cmd_export_release_notes(version: str, output_path: str | None, is_for_store: bool = False,
                              platform: str | None = None, summary_file: str | None = None,
-                             is_user_notes_required: bool = False) -> int:
-    """Build the release notes for a version from CHANGELOG."""
+                             is_user_notes_required: bool = False, is_for_repository: bool = False) -> int:
+    """Build the release notes for a version from CHANGELOG.
+
+    Without is_for_repository the text is taken to reach app users, so links and authors are removed
+    """
     notes_text = ""
+    is_for_app_users = is_for_store or not is_for_repository
 
     # 1) Try CHANGELOG.json
     try:
@@ -499,7 +507,7 @@ def cmd_export_release_notes(version: str, output_path: str | None, is_for_store
                 else:
                     body = ""
                 # Nothing structured: the stored summary, without the release PR frame
-                body = body or strip_release_frame(matched.get('raw_summary') or '')
+                body = body or strip_release_frame(matched.get('raw_summary') or '', is_for_app_users=is_for_app_users)
                 notes_text = (header + (body or "")).strip()
     except Exception as e:
         # Swallowing it hides the fallback reason; log only the reason to stderr and try the next path
@@ -518,19 +526,23 @@ def cmd_export_release_notes(version: str, output_path: str | None, is_for_store
                 section = md[start: start + next_m.start()] if next_m else md[start:]
                 body = section.strip()
                 # Section separators (---) are not needed in store release notes
-                body = strip_release_frame(re.sub(r'\n*-{3,}\s*$', '', body))
+                body = strip_release_frame(re.sub(r'\n*-{3,}\s*$', '', body), is_for_app_users=is_for_app_users)
                 notes_text = (f"버전 {version} 업데이트\n\n" + body).strip()
         except Exception as e:
             print(f"[warn] Could not build notes from CHANGELOG.md, falling back: {e}", file=sys.stderr)
 
     # 3) Store text: the release notes of the release PR
     if not notes_text and is_for_store:
-        notes_text = read_release_summary(summary_file)
+        notes_text = read_release_summary(summary_file, is_for_app_users=True)
 
     # 4) Test builds (never a store): release PR notes > commit titles since the last tag > fixed sentence
     if not notes_text and not is_for_store:
-        notes_text, source = _fallback_test_notes(version, summary_file)
+        notes_text, source = _fallback_test_notes(version, summary_file, is_for_app_users=is_for_app_users)
         print(f"::warning::v{version} has no CHANGELOG entry: the release notes are {source}", file=sys.stderr)
+
+    # Entries in CHANGELOG keep their links: they are removed here, on the way to app users
+    if is_for_app_users:
+        notes_text = release_notes.public_notes(notes_text, should_drop_links=True)
 
     if is_for_store:
         notes_text = _plain_for_store(notes_text, platform)
@@ -647,6 +659,8 @@ def main(argv: list[str] | None = None) -> int:
     p_export.add_argument('--platform', choices=['ios', 'play'],
                           help='With --store: leave out lines naming the other platform')
 
+    p_export.add_argument('--for-repository', action='store_true',
+                          help='For a GitHub release: keep links and names (default: removed, safe for app users)')
     p_export.add_argument('--summary-file', help='With --store: release PR body used when CHANGELOG has no entry for the version')
     p_export.add_argument('--require-user-notes', action='store_true',
                           help='With --store: fail when no user-facing line is left (store_only and override runs pass)')
@@ -667,7 +681,7 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_generate_md()
     if args.command == 'export':
         return cmd_export_release_notes(args.version, args.output, args.store, args.platform,
-                                        args.summary_file, args.require_user_notes)
+                                        args.summary_file, args.require_user_notes, args.for_repository)
     if args.command == 'release-pr-body':
         return cmd_release_pr_body(args.output)
     if args.command == 'classify-bump':

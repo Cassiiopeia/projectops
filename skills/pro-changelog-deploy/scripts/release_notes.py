@@ -18,6 +18,9 @@ import re
 import sys
 import urllib.request
 
+# Notes these tools generate by themselves: their links and authors are noise, nobody chose to write them
+GENERATED_BY_OTHER_TOOLS = frozenset({"release-please", "changesets", "github"})
+
 # ------------------------------- Our block ---------------------------------------
 
 # "Summary by CodeRabbit" stays inside the comment: older release workflows empty a body without that text
@@ -135,7 +138,7 @@ def read(body: str | None) -> tuple[str, str] | None:
     text = _STORE_NOTES_RE.sub("", text)
     for name, reader in SOURCES:
         notes = reader(text)
-        if notes is not None and public_notes(notes):
+        if notes is not None and public_notes(notes, should_drop_links=name in GENERATED_BY_OTHER_TOOLS):
             return name, notes
     return None
 
@@ -143,14 +146,18 @@ def read(body: str | None) -> tuple[str, str] | None:
 # --------------------------- What may leave the repository ------------------------
 
 _CODE_SPAN_RE = re.compile(r"```.*?```|(?<!`)(`{1,2})(?!`)[^\n]+?(?<!`)\1(?!`)", re.DOTALL)
-_HTML_TAG_RE = re.compile(r"<[^<>]+>")
+# <https://...> and <mailto:...> are markdown links, not tags
+_HTML_TAG_RE = re.compile(r"<(?!https?://|mailto:)[^<>]+>")
 # Block headings and rules that carry no note
 _FRAME_LINE_RE = re.compile(
-    "^\\s*(?:#+\\s*(?:summary by coderabbit(?:\\.ai)?|release notes|\ub9b4\ub9ac\uc2a4 \ub178\ud2b8|\ub9b4\ub9ac\uc988 \ub178\ud2b8)\\s*$"
+    "^\\s*(?:(?:#+\\s*)?summary by coderabbit(?:\\.ai)?\\s*$"
+    "|#+\\s*(?:release notes|\ub9b4\ub9ac\uc2a4 \ub178\ud2b8|\ub9b4\ub9ac\uc988 \ub178\ud2b8)\\s*$"
     "|(?:-{3,}|\\*{3,})\\s*$)", re.IGNORECASE)
-# Links, authors and commit references of generated notes
+# A folded block title is markup, not a note
+_SUMMARY_TAG_RE = re.compile(r"<summary>.*?</summary>", re.DOTALL | re.IGNORECASE)
+# Links, authors and commit references: removed for app users and from another tool's generated notes only
 _LINK_CLEANUPS = (
-    (re.compile(r"<summary>.*?</summary>", re.DOTALL | re.IGNORECASE), ""),
+    (re.compile(r"<(?:https?://|mailto:)[^>\s]*>"), ""),
     (re.compile(r"\s+by @[\w\-\[\]]+ in https?://\S+"), ""),
     (re.compile(r"\s*\(\[[0-9a-f]{7,40}\]\([^)]*\)\)"), ""),
     (re.compile(r"!\[[^\]]*\]\([^)]*\)"), ""),
@@ -182,12 +189,24 @@ def _remove_links(part: str) -> str:
     return part
 
 
-def public_notes(text: str | None) -> str:
-    """Notes as anyone may read them: no markers, comments, tags, links, authors or emptied lines"""
+def remove_links(text: str) -> str:
+    """Links, authors and commit references out of one piece of text (code spans stay)"""
+    return _outside_code(text, _remove_links).strip()
+
+
+def public_notes(text: str | None, *, should_drop_links: bool) -> str:
+    """Notes without markers, comments, tags and emptied lines.
+
+    should_drop_links also removes links, authors and commit references: True for anything app users read
+    (store, TestFlight, Firebase). False keeps them for the CHANGELOG and the GitHub release
+    """
     text = (text or "").replace("\r\n", "\n")
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     had_content = [bool(line.strip()) for line in text.split("\n")]
-    cleaned = strip_html_tags(_outside_code(text, _remove_links))
+    text_without_titles = _outside_code(text, lambda part: _SUMMARY_TAG_RE.sub("", part))
+    if should_drop_links:
+        text_without_titles = _outside_code(text_without_titles, _remove_links)
+    cleaned = strip_html_tags(text_without_titles)
     lines = []
     for index, line in enumerate(cleaned.split("\n")):
         is_emptied = index < len(had_content) and had_content[index] and _EMPTIED_LINE_RE.match(line)
@@ -220,7 +239,7 @@ def clean_input(notes: str | None) -> str:
         block = _RABBIT_BLOCK_RE.search(text)
         text = block.group(1) if block else text
     text = "\n".join(line for line in text.split("\n") if not _FRAME_LINE_RE.match(line)).strip()
-    if not public_notes(text):
+    if not public_notes(text, should_drop_links=False):
         raise NotesRefused("empty_notes", "there is no note to publish",
                            "write at least one line such as '* what changed' and run the same command again")
     if len(text) > MAXIMUM_NOTES_CHARACTERS:
@@ -306,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
         notes = handle.read()
     try:
         ours = _from_ours(notes.replace("\r\n", "\n"))
-        new_block = (f"{BLOCK_OPEN}\n{ours}\n{BLOCK_CLOSE}" if ours and public_notes(ours)
+        new_block = (f"{BLOCK_OPEN}\n{ours}\n{BLOCK_CLOSE}" if ours and public_notes(ours, should_drop_links=False)
                      else block(notes, args.heading))
     except NotesRefused as refused:
         print(json.dumps({"ok": False, "code": refused.code, "reason": refused.reason, "next": refused.next_step}))

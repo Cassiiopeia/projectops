@@ -48,10 +48,15 @@ from store_review import _version_key
 # ------------------------- What may leave the repository ---------------------------
 # Every outlet (CHANGELOG.md, testers, stores) reads notes through these two functions
 
-def strip_release_frame(text: str) -> str:
-    """Release notes as users may read them: inside the block that has them, without marker, headings, links"""
+def strip_release_frame(text: str, *, is_for_app_users: bool) -> str:
+    """Release notes inside the block that has them, without marker and headings.
+
+    Links and authors go for app users and from another tool's generated notes, else they stay
+    """
     found = release_notes.read(text)
-    return release_notes.public_notes(found[1] if found and found[0] != "person" else text)
+    source, notes = found if found and found[0] != "person" else (None, text)
+    return release_notes.public_notes(
+        notes, should_drop_links=is_for_app_users or source in release_notes.GENERATED_BY_OTHER_TOOLS)
 
 
 def note_groups(parsed_changes: dict | None) -> list[tuple[str, list[str]]]:
@@ -181,7 +186,7 @@ def plain_store_text(notes: str, platform: str | None = None) -> str:
     """
     items: list[str] = []
     is_internal_section = False
-    for line in (notes or "").splitlines():
+    for line in release_notes.public_notes(notes, should_drop_links=True).splitlines():
         section = _SECTION_LINE.match(line)
         if section:
             is_internal_section = bool(_INTERNAL_SECTION.search(section.group("bold") or section.group("heading")))
@@ -256,7 +261,8 @@ def locale_text(release: dict | None, locale: str, default_text: str,
     for key, value in notes.items():
         if canonical(key) == locale and str(value or "").strip():
             # A translation written without bullets is kept as written
-            text = drop_other_platform_lines(plain_store_text(str(value)) or str(value).strip(), platform)
+            text = drop_other_platform_lines(
+                plain_store_text(str(value)) or release_notes.public_notes(str(value), should_drop_links=True), platform)
             if text:
                 return text, "store_notes"
     return default_text, "default"
