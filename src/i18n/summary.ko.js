@@ -17,7 +17,6 @@ export default {
   "done.scriptCall.missing-name": "{script} 가 가져오는 {detail} 이(가) 없습니다",
   "done.keptHint1": "새 템플릿 사본은 저장소에 추적되지 않는 .github/.projectops/incoming/ 에 있습니다.",
   "done.keptHint2": "필요한 변경만 워크플로에 직접 옮겨 반영하세요.",
-  "done.replacedTitle": "수정 여부를 확인할 수 없어 {count}개 워크플로를 새 템플릿으로 교체하고 원본을 .bak 으로 백업했습니다",
   "done.semverTitle": "이 레포의 자동 버전 승격(semver_auto)이 켜졌습니다",
   "done.semverBody": "다음 릴리스부터 커밋 제목으로 올리는 폭을 정합니다: 'feat:'는 minor, 'type!:'는 major, 그 외는 patch.",
   "done.semverOff": "patch만 올리고 싶으면 version.yml 의 metadata.template.options.semver_auto: false 로 두세요.",
@@ -28,6 +27,7 @@ export default {
   "done.notInstalled.excluded": "excluded_workflows 에 적혀 있음",
   "done.notInstalled.deleted-by-user": "예전에 직접 지운 파일",
   "done.notInstalled.no-dev-branch": "{branch} 브랜치에서만 실행되는데 이 레포에는 그 브랜치가 없음",
+  "done.notInstalled.new-on-update": "설치 뒤에 생긴 파일: 갱신은 스스로 더하지 않음 (--add-workflows 로 추가)",
   "done.notInstalledHint": "그래도 쓰려면 위에 적힌 파일을 복사하세요. 안내를 그만 보려면 version.yml 의 options.excluded_workflows 에 추가하세요.",
   // 입력한 브랜치 값
   "done.branchSyncedTitle": "직접 수정한 워크플로 {count}개에 브랜치 설정을 반영했습니다: 브랜치 이름만 달랐습니다 (원본은 .bak 으로 백업)",
@@ -44,7 +44,6 @@ export default {
   "done.branchCreateHint": "기본 브랜치에서 만들기:",
   "done.legacyTitle": "은퇴한 구세대 워크플로우 {count}개가 남아 신형과 함께 실행됩니다",
   "done.legacyHint": "신형이 동작하는 걸 확인한 뒤 지우거나, --remove-legacy 로 다시 실행하면 .bak 으로 치웁니다.",
-  "done.replacedHint": "직접 수정한 내용이 있었다면 .bak 에서 옮겨 오세요. (업데이트 기준점은 이번 실행으로 새로 기록됩니다)",
   "done.reactNativeBare": "react-native(bare)는 아직 앱 워크플로가 없어 버전 동기화만 설치됩니다. Expo 프로젝트라면 --type react-native-expo",
   "done.verify.bad": ".github/workflows 에서 직접 채울 값 (안 채우면 배포 실패):",
   "done.secrets.title": "Secret {count}개 등록 (없으면 워크플로 실패):",

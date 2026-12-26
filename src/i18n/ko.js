@@ -114,6 +114,7 @@ export default {
   "flow.cancelLog": "실행 기록: {dir}",
   "flow.cancelBreaking": "통합을 안전하게 취소했습니다.",
   "flow.doneSkills": "AI 스킬 설치를 마쳤습니다.",
+  "flow.askAddNewWorkflows": "설치 뒤에 생긴 새 워크플로도 추가할까요? (아니오: 설치된 파일만 갱신)",
   "flow.doneIssues": "이슈·PR 템플릿을 설치했습니다.",
   "flow.title.update": "업데이트, 저장된 설정으로 진행",
   "flow.askVersion": "새 버전 (예: 1.0.0)",

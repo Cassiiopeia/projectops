@@ -129,6 +129,7 @@ npx projectops --intent library
 | `--projects-sync`, `--no-projects-sync` | `metadata.template.options.projects_sync` | default: excluded for new installs; kept if already installed | Include / exclude the GitHub Projects status sync workflow. Needs a PAT secret and PROJECT_URL variable. |
 | `--issue-assignment`, `--no-issue-assignment` | `metadata.template.options.issue_assignment` | default: excluded for new installs; kept if already installed | Include / exclude the workflow that assigns 'good first issue' and 'help wanted' issues to contributors who comment /assign (with a per-person limit), reminds on day 5 and releases claims with no linked PR after 7 days, can close claimed PRs idle on their author (off by default), and assigns a free issue to whoever opens a PR for it. |
 | `--ci-minutes-saver`, `--no-ci-minutes-saver` | `metadata.template.options.ci_minutes_saver` | default: off | Cut GitHub Actions minutes for private repos: CI runs on PRs only and skips docs-only changes, the iOS (macOS) CI build runs only on manual dispatch, secret backup runs only on manual dispatch. |
+| `--add-workflows` |  | default: off | On an update, also install workflows that are new since your install. Without it an update only refreshes installed files and lists the rest (a deploy, publish, type or feature named in the same run is still installed). |
 | `--remove-legacy` |  | default: off | Rename retired old-generation workflows to .bak. Without it they are only listed in the summary and in doctor. |
 | `-y`, `--yes`, `--force` |  | default: off | Skip every confirmation and use non-interactive defaults. Required for agents and CI. |
 | `--lang LANG` |  | values: `en` `ko`; default: system language; pinned to en in CI and with --force | Language of the CLI screen. Not the language written into the repo (that is --language). |
@@ -211,6 +212,7 @@ GITHUB_TOKEN=ghp_... npx projectops --mode doctor
 이미 통합한 프로젝트에서 다시 실행하면 업데이트로 동작합니다.
 
 - **내가 고친 워크플로우는 덮어쓰지 않습니다.** 건너뛰고, 새 템플릿을 `.github/.projectops/incoming/`에 저장한 뒤 비교 명령을 안내합니다.
+- **갱신은 새 워크플로우를 스스로 더하지 않습니다.** 설치 뒤에 생긴 파일은 목록만 보여 주고, `--add-workflows` 로 추가합니다.
 - **실행 기록이 남습니다.** `.github/.projectops/logs/`에 로그와 이벤트, 마이그레이션 가이드가 쌓이고 이 폴더는 git 추적에서 자동으로 제외됩니다. 문제가 생기면 AI 에이전트에게 "실행 로그 확인해줘"라고 요청하면 됩니다.
 - 이름이 바뀐 옛 워크플로우는 자동으로 정리됩니다. 자세한 정책은 [NPX 마법사 가이드](./NPX-WIZARD.md)의 마이그레이션 절을 보세요.
 

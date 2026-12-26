@@ -255,15 +255,6 @@ function printWorkflowNotices({ err, ctx, targetRoot, YELLOW, CYAN, NC }) {
     }
   }
 
-  // No baseline to tell whether the file was edited: it was replaced and the original kept as .bak.
-  const replaced = ctx?.replacedBak ?? [];
-  if (replaced.length > 0) {
-    err("");
-    err(`  ${YELLOW}⚠️  ${t("done.replacedTitle", { count: replaced.length })}${NC}`);
-    for (const f of replaced) err(`     💾 .github/workflows/${f}.bak`);
-    err(`     ${t("done.replacedHint")}`);
-  }
-
   // The update turned on automatic semver for a repo that did not have the key: tell them, because the next release can jump.
   if (ctx?.semverAutoNewlyOn) {
     err("");

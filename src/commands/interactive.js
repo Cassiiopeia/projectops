@@ -28,6 +28,7 @@ import { createContext, VALID_TYPES } from "../context.js";
 import { runFull } from "./full.js";
 import { runVersion } from "./version.js";
 import { runWorkflows } from "./workflows.js";
+import { hasInstalledAutomation, askedWorkflowFolders } from "../core/installed-automation.js";
 import { runIssues } from "./issues.js";
 import { runSkills } from "./skills.js";
 import * as prompts from "../ui/prompts.js";
@@ -299,6 +300,7 @@ async function runWizardFlow({ baseCtx, cwd, source, clock, io, skills, tempDir,
   const { now, today } = clock || utcNow();
   record.now = now;
   const ctx = installContext({ mode, settings, templateVersion, envValues, envUseDefaults, now, today });
+  await settleNewWorkflows({ ctx, settings, existing, cwd, io, mode });
 
   // 3-way choice for existing workflow conflicts — one decision per type, cached and applied to its files
   // Update mode decided in bulk above (updateDecisions), so the 3-way choice is skipped.
@@ -315,6 +317,7 @@ async function runWizardFlow({ baseCtx, cwd, source, clock, io, skills, tempDir,
       targetRoot: cwd,
       askYesNo: (msg, def) => io.askYesNo(msg, def),
     });
+    ctx.requiredWorkflows = migrationsResult.replacements ?? [];
     for (const a of migrationsResult.applied ?? []) trace.event("legacy", a.action === "error" ? "error" : "neutralized", a.from ?? a.id ?? "", { to: a.to ?? "", id: a.id ?? "" });
     for (const e of migrationsResult.confirmPending ?? []) trace.event("legacy", "leftover-old-gen", e.file, { replacement: e.replacedBy ?? "", reason: e.reason ?? "" });
   }
@@ -382,6 +385,25 @@ function runIssuesMode({ baseCtx, mode, existing, io, tempDir, cwd }) {
   io.summary?.({ mode, types: [], version: "", counters: {}, keptTemplates, isHistoryUnavailable }, cwd);
   io.outro?.(t("flow.doneIssues"));
   return 0;
+}
+
+// An update refreshes what is installed: what was newly chosen comes in, other new workflows only on a yes
+async function settleNewWorkflows({ ctx, settings, existing, cwd, io, mode }) {
+  ctx.isUpdate = (mode === "full" || mode === "workflows") && hasInstalledAutomation(cwd);
+  if (!ctx.isUpdate) return;
+  const before = existing?.options ?? {};
+  const turnedOn = (isOn, wasOn) => (isOn === true && wasOn !== true ? true : null);
+  ctx.askedWorkflowFolders = askedWorkflowFolders({
+    // Without a stored type list nothing counts as newly added
+    types: settings.types, newTypes: existing?.types?.length ? settings.types.filter((type) => !existing.types.includes(type)) : [],
+    // Without a stored value the shown default is not a choice the person made
+    deployTarget: before.deploy && settings.deployTarget !== before.deploy ? settings.deployTarget : null,
+    publishTargets: (settings.publishTargets ?? []).filter((target) => !(before.publish ?? []).includes(target)),
+    includeSecretBackup: turnedOn(settings.includeSecretBackup, before.secretBackup),
+    projectsSync: turnedOn(settings.init.projectsSync, before.projectsSync),
+    issueAssignment: turnedOn(settings.init.issueAssignment, before.issueAssignment),
+  });
+  ctx.addNewWorkflows = await io.askYesNo(t("flow.askAddNewWorkflows"), false) === true;
 }
 
 // Run context of the install from the settled settings
@@ -683,7 +705,6 @@ function printFinishSummary({ io, trace, cwd, mode, settings, result, files, mig
     keptTemplates: result?.keptTemplates ?? [],                     // Changed templates left as they were
     isHistoryUnavailable: result?.isHistoryUnavailable,
     scriptCalls: result?.scriptCalls,                               // Workflow calls the installed scripts cannot answer
-    replacedBak: result?.workflows?.replacedBak ?? [],             // Notice for files replaced without a reference point
     legacyLeftover: migrationsResult?.confirmPending ?? [],         // Notice for old and new generations running together
     notInstalled: result?.workflows?.notInstalled ?? [],            // Notice for workflows not installed
     branchSynced: result?.workflows?.branchSynced ?? [],            // Kept files applied (branch-only diff)

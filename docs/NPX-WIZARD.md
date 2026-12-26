@@ -237,6 +237,7 @@ git diff --no-index .github/workflows/<파일> .github/.projectops/incoming/<파
 
 | 이유 | 조건 |
 |---|---|
+| `new-on-update` | 설치 뒤에 생긴 파일. 갱신은 있는 파일만 다루고, `--add-workflows` 나 이번 실행에서 고른 배포·발행·타입·기능의 파일, 은퇴 파일의 대체본만 더한다 (대화형은 물음) |
 | `deleted-by-user` | 예전에 마법사가 깔았는데(baseline 기록 있음) 지금 없다 = 직접 지웠다 |
 | `excluded` | `version.yml`의 `metadata.template.options.excluded_workflows`에 파일명을 적었다 |
 | `no-dev-branch` | `develop`에서만 도는 워크플로우인데 원격에 개발 브랜치가 확실히 없다 (원격을 확인할 수 없으면 설치한다) |
@@ -246,5 +247,7 @@ options:
   excluded_workflows: ["PROJECT-COMMON-TEMPLATE-UTIL-VERSION-SYNC.yml", "PROJECT-SPRING-NONSTOP-NGINX-CICD.yaml"]
 ```
 
+- 설치 기록이 없는 파일은 배포한 판 그대로일 때만 갱신하고, 아니면 두고 새 판을 `incoming/` 에 둔다. 고친 적 있는 은퇴 워크플로우도 `--force` 에서는 치우지 않는다.
+- `semver_auto` 값이 없고 설치된 워크플로우가 커밋 종류를 보지 않던 저장소는 `false` 를 적어 patch 방식을 유지한다.
 - `--force`에서 `example.com` 같은 예시 기본값은 채우지 않고 `__SERVICE_DOMAIN__` 토큰을 남깁니다. 완료 화면의 "미치환" 안내에 나오면 직접 채우세요.
 - 템플릿만 바뀐 파일을 갱신할 때 사용자가 고른 env 값(예: `JAVA_VERSION: "17"`)은 유지합니다.

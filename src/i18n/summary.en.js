@@ -17,7 +17,6 @@ export default {
   "done.scriptCall.missing-name": "{script} imports {detail}, which is not there",
   "done.keptHint1": "Copies of the new templates are in .github/.projectops/incoming/ (not tracked by git).",
   "done.keptHint2": "Move only the changes you want into your workflows.",
-  "done.replacedTitle": "Could not tell whether {count} workflows were modified, so they were replaced with the new template and the originals saved as .bak",
   "done.semverTitle": "Automatic version bump (semver_auto) is now ON for this repo",
   "done.semverBody": "The next release picks the bump from commit titles: 'feat:' raises the minor version, 'type!:' the major one, anything else the patch.",
   "done.semverOff": "To keep patch-only bumps, set metadata.template.options.semver_auto: false in version.yml.",
@@ -28,6 +27,7 @@ export default {
   "done.notInstalled.excluded": "listed in excluded_workflows",
   "done.notInstalled.deleted-by-user": "you deleted it earlier",
   "done.notInstalled.no-dev-branch": "only runs on {branch}, which this repo does not have",
+  "done.notInstalled.new-on-update": "new since your install: an update adds nothing by itself (--add-workflows adds them)",
   "done.notInstalledHint": "To install one anyway, copy the file shown above. To stop being told, add it to options.excluded_workflows in version.yml.",
   // Typed branch values
   "done.branchSyncedTitle": "Applied the branch settings to {count} workflow(s) you had modified: only branch names differed (originals saved as .bak)",
@@ -44,7 +44,6 @@ export default {
   "done.branchCreateHint": "Create it from the default branch:",
   "done.legacyTitle": "{count} retired workflow(s) are still installed and run alongside their replacements",
   "done.legacyHint": "Delete them once the new workflow works, or rerun with --remove-legacy to rename them to .bak.",
-  "done.replacedHint": "If you had edits, copy them over from the .bak files. (The update baseline is recorded by this run.)",
   "done.reactNativeBare": "react-native (bare) has no app workflows yet; only version sync is installed. Expo projects: use --type react-native-expo",
   "done.verify.bad": "Fill these in .github/workflows, or deployment fails:",
   "done.secrets.title": "Register {count} secrets, or the workflows fail:",

@@ -45,11 +45,18 @@ export function applySafeMigrations(targetRoot, entries) {
   return results;
 }
 
+// New file names that take over the files moved aside in this run: installed even though an update adds nothing else
+function replacementsOf(applied, entries) {
+  const done = new Set(applied.filter((result) => result.action !== "error").map((result) => result.id));
+  return entries.filter((entry) => done.has(entry.id) && entry.replacedBy).map((entry) => entry.replacedBy);
+}
+
 // Wizard wiring entry point.
 //   askYesNo - async(msg, defaultYes)→bool. null means non-interactive (--force): safe applied automatically
 //   log      - one-line output function (default console.log)
 //   removeLegacy - when true, also neutralize the confirm tier (old-generation deploy workflows) as .bak (--remove-legacy)
-// Returns { applied: [results], confirmPending: [entry], askPending: [entry] }
+//   isUnchangedCopy - fileName→bool: a workflow is still as shipped (used only when nobody can be asked)
+// Returns { applied: [results], confirmPending: [entry], askPending: [entry], replacements: [fileName] }
 // Settings moved from obsolete workflows > lines for the screen and run log (lets the user confirm settings moved)
 export function describeCarriedSettings(results) {
   const lines = [];
@@ -60,10 +67,15 @@ export function describeCarriedSettings(results) {
   return lines;
 }
 
-export async function runMigrations({ targetRoot = ".", askYesNo = null, log = console.log, removeLegacy = false } = {}) {
-  const { safe, confirm, ask } = detectMigrations(targetRoot);
+export async function runMigrations({ targetRoot = ".", askYesNo = null, log = console.log, removeLegacy = false, isUnchangedCopy = null } = {}) {
+  const detected = detectMigrations(targetRoot);
+  const { ask } = detected;
+  // Without a person to ask, a retired workflow the repository edited is not moved aside: its lines would be lost
+  const isMovable = (entry) => askYesNo || !isUnchangedCopy || entry.category !== "workflow" || isUnchangedCopy(entry.file);
+  const safe = detected.safe.filter(isMovable);
+  const confirm = [...detected.confirm, ...detected.safe.filter((entry) => !isMovable(entry))];
   if (safe.length === 0 && confirm.length === 0 && ask.length === 0) {
-    return { applied: [], confirmPending: [], askPending: [] };
+    return { applied: [], confirmPending: [], askPending: [], replacements: [] };
   }
 
   let applied = [];
@@ -134,10 +146,10 @@ export async function runMigrations({ targetRoot = ".", askYesNo = null, log = c
       log(t("migrate.confirm.done", { n: results.length - failed.length }));
       for (const f of failed) log(`   ⚠️ ${f.from}: ${f.error}`);
       const failedIds = new Set(failed.map((f) => f.id));
-      return { applied, confirmPending: confirm.filter((e) => failedIds.has(e.id)), askPending };
+      return { applied, confirmPending: confirm.filter((e) => failedIds.has(e.id)), askPending, replacements: replacementsOf(applied, [...safe, ...confirm]) };
     }
     log(t(askYesNo ? "migrate.confirm.hint" : "migrate.confirm.hintForce"));
   }
 
-  return { applied, confirmPending: confirm, askPending };
+  return { applied, confirmPending: confirm, askPending, replacements: replacementsOf(applied, safe) };
 }

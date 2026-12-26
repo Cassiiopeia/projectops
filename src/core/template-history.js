@@ -132,6 +132,14 @@ export function createTemplateHistory(tempDir) {
   };
 
   return {
+    // Same as hasShipped, for a file whose placeholders were filled at install: render fills each shipped version alike
+    hasShippedRendered(path, content, render) {
+      const versions = versionsOf(path);
+      const contents = readBlobs(versions.map((version) => version.blob));
+      const text = String(content).replace(/\r\n/g, "\n");
+      return versions.some((version) => contents.has(version.blob) && render(contents.get(version.blob)).replace(/\r\n/g, "\n") === text);
+    },
+
     hasShipped(path, content) {
       const ids = new Set([blobId(content), blobId(String(content).replace(/\r\n/g, "\n"))]);
       return versionsOf(path).some((version) => ids.has(version.blob));

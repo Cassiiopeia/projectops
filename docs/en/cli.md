@@ -129,6 +129,7 @@ After changing that file, run `node scripts/build_options_reference.mjs` to refr
 | `--projects-sync`, `--no-projects-sync` | `metadata.template.options.projects_sync` | default: excluded for new installs; kept if already installed | Include / exclude the GitHub Projects status sync workflow. Needs a PAT secret and PROJECT_URL variable. |
 | `--issue-assignment`, `--no-issue-assignment` | `metadata.template.options.issue_assignment` | default: excluded for new installs; kept if already installed | Include / exclude the workflow that assigns 'good first issue' and 'help wanted' issues to contributors who comment /assign (with a per-person limit), reminds on day 5 and releases claims with no linked PR after 7 days, can close claimed PRs idle on their author (off by default), and assigns a free issue to whoever opens a PR for it. |
 | `--ci-minutes-saver`, `--no-ci-minutes-saver` | `metadata.template.options.ci_minutes_saver` | default: off | Cut GitHub Actions minutes for private repos: CI runs on PRs only and skips docs-only changes, the iOS (macOS) CI build runs only on manual dispatch, secret backup runs only on manual dispatch. |
+| `--add-workflows` |  | default: off | On an update, also install workflows that are new since your install. Without it an update only refreshes installed files and lists the rest (a deploy, publish, type or feature named in the same run is still installed). |
 | `--remove-legacy` |  | default: off | Rename retired old-generation workflows to .bak. Without it they are only listed in the summary and in doctor. |
 | `-y`, `--yes`, `--force` |  | default: off | Skip every confirmation and use non-interactive defaults. Required for agents and CI. |
 | `--lang LANG` |  | values: `en` `ko`; default: system language; pinned to en in CI and with --force | Language of the CLI screen. Not the language written into the repo (that is --language). |
@@ -209,6 +210,7 @@ GITHUB_TOKEN=ghp_... npx projectops --mode doctor
 
 Running it again in a project that is already integrated works as an update.
 
+- **An update adds no new workflow by itself.** Files that are new since your install are listed; `--add-workflows` installs them.
 - **Workflows you changed are not overwritten.** They are skipped, the new template is saved in `.github/.projectops/incoming/`, and the CLI shows a command to compare them.
 - **A run record is kept.** Logs, events and a migration guide accumulate in `.github/.projectops/logs/`, and this folder is excluded from git tracking automatically. If something goes wrong, ask your AI agent to "check the run log".
 - Old workflows that were renamed are cleaned up automatically. For the detailed policy, see the migration section of the [NPX wizard guide](./npx-wizard.md).

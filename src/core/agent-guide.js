@@ -32,7 +32,7 @@ Both are read-only and need no network.
 - Settings live in \`version.yml\` under \`metadata.template.options\`. The options table says which keys are safe to edit by hand.
 - \`version\` in \`version.yml\` is the single source of the project version. Workflows bump it on release; do not bump it by hand unless asked.
 - Commit titles decide the release bump when \`semver_auto\` is on: \`feat:\` = minor, \`feat!:\` = major, anything else = patch.
-- Running the installer again updates workflows, issue templates and the label list. Files you changed are kept (a copy of the new version is saved in \`.github/.projectops/incoming/\`). Files you deleted are not restored.
+- Running the installer again updates workflows, issue templates and the label list. Files you changed are kept (a copy of the new version is saved in \`.github/.projectops/incoming/\`). Files you deleted are not restored, and workflows new since the install are only listed (\`--add-workflows\` installs them).
 - To stop a template workflow from ever being installed, list its file name in \`options.excluded_workflows\`.
 - To make a check of this repo pass before every store release, name its reusable workflow in \`options.release_gate.workflow\` instead of editing the store workflows: an update keeps the key and writes the gate back in.
 - Run the installer from an agent or CI only with an explicit mode and \`--force\`, e.g. \`npx projectops --mode workflows --force\`. Without \`--force\` it asks questions and blocks.
