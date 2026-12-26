@@ -1,5 +1,6 @@
 """Shipped release workflow: trigger, fork guard (#1524) and release notes parsing."""
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -97,3 +98,31 @@ def test_release_notes_keep_every_line_of_the_pull_request_body():
         assert [(group["title"], group["items"]) for group in parsed.values()] == expected, body
         assert manager._missing_note_lines(body, parsed) == []
     assert manager._missing_note_lines("- kept\n- lost\n", {"a": {"title": "", "items": ["kept"]}}) == ["lost"]
+
+
+def test_no_release_outlet_shows_the_block_marker(tmp_path, monkeypatch, capsys):
+    manager = _changelog_manager()
+    raw = "## Summary by CodeRabbit\n\n## Release notes\n* fixed the Summary by CodeRabbit parser\n* two\n"
+    bullets = ["fixed the Summary by CodeRabbit parser", "two"]
+    # An older parser saved each bullet as a title without items; a failed one left only the raw text
+    stored = {
+        "1.0.0": {"a": {"title": bullets[0], "items": []}, "b": {"title": bullets[1], "items": []}},
+        "1.0.1": {},
+    }
+    releases = [{"version": version, "raw_summary": raw, "parsed_changes": parsed, "date": "2026-01-01"}
+                for version, parsed in stored.items()]
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "CHANGELOG.json").write_text(
+        json.dumps({"metadata": {"currentVersion": "1.0.1"}, "releases": releases}), encoding="utf-8")
+    body = tmp_path / "body.md"
+    body.write_text(raw, encoding="utf-8")
+    assert manager.cmd_generate_md() == 0
+    capsys.readouterr()
+    outputs = [(tmp_path / "CHANGELOG.md").read_text(encoding="utf-8"), manager.read_release_summary(str(body))]
+    for version in stored:
+        for is_for_store in (False, True):
+            assert manager.cmd_export_release_notes(version, None, is_for_store) == 0
+            outputs.append(capsys.readouterr().out)
+    for output in outputs:
+        assert "## Summary by CodeRabbit" not in output and "## Release notes" not in output, output
+        assert "**fixed" not in output and "fixed the Summary by CodeRabbit parser" in output, output

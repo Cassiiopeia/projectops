@@ -33,6 +33,8 @@ import sys
 import traceback
 import urllib.request
 
+from store_notes import note_groups, strip_release_frame
+
 # Keep emoji output from crashing a cp949 console
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
@@ -162,17 +164,10 @@ def _make_safe_key(title: str, idx: int) -> str:
 
 _BULLET_RE = re.compile(r'^(\s*)(?:[*+-]|\d+\.)\s+(.*)$')
 _BOLD_TITLE_RE = re.compile(r'^\*\*((?:(?!\*\*).)+)\*\*\s*:?$')
-# Frame of the release notes block, not notes
-_FRAME_LINE_RE = re.compile(r'^\s*(?:#+\s*(?:summary by coderabbit(?:\.ai)?|release notes)\s*$|(?:-{3,}|\*{3,})\s*$)', re.IGNORECASE)
-
 
 def _note_lines(md_content: str) -> list[str]:
     """Lines that are release notes: the marker block (whole text without one), no comments, tags or frame."""
-    start = md_content.find(CODERABBIT_MARKER)
-    if start >= 0:
-        md_content = md_content[start + len(CODERABBIT_MARKER):].split(_SUMMARY_END, 1)[0]
-    return [line.rstrip() for line in _clean_summary_noise(md_content).split('\n')
-            if line.strip() and not _FRAME_LINE_RE.match(line)]
+    return [line for line in _clean_summary_noise(strip_release_frame(md_content)).split('\n') if line.strip()]
 
 
 def _parse_summary_markdown(md_content: str) -> dict:
@@ -396,26 +391,17 @@ def cmd_generate_md() -> int:
 
                 if parsed:
                     # Structured data output
-                    for _, items in parsed.items():
-                        if not items:
-                            continue
-                        if isinstance(items, dict) and 'items' in items:
-                            actual_items = items.get('items') or []
-                            title = items.get('title') or ''
-                        else:
-                            actual_items = items
-                            title = _normalize_text(_)
-
+                    for title, items in note_groups(parsed):
                         if title:
-                            f.write(f"**{title}**\n")
-                        for item in actual_items:
+                            f.write(f"**{_normalize_text(title)}**\n")
+                        for item in items:
                             f.write(f"- {item}\n")
                         f.write("\n")
                 else:
                     # Parse failed: print raw_summary
                     raw_summary = release.get('raw_summary', '').strip()
                     if raw_summary:
-                        raw_summary = _clean_summary_noise(raw_summary)
+                        raw_summary = _clean_summary_noise(strip_release_frame(raw_summary))
                         if raw_summary:
                             f.write(raw_summary + "\n\n")
                         else:
@@ -439,8 +425,6 @@ def cmd_generate_md() -> int:
 
 # ----------------------- Release PR notes (second source of store notes) ---------
 
-# The release notes block of a release PR: from the contract marker to the closing comment
-_SUMMARY_END = "<!-- end of auto-generated comment"
 
 
 def cmd_release_pr_body(output_path: str) -> int:
@@ -479,8 +463,7 @@ def read_release_summary(summary_file: str | None) -> str:
     start = body.find(CODERABBIT_MARKER)
     if start < 0:
         return ""
-    section = body[start + len(CODERABBIT_MARKER):].split(_SUMMARY_END, 1)[0]
-    return section.strip()
+    return strip_release_frame(body[start:])
 
 
 def _commit_titles_since_last_tag() -> list[str]:
@@ -530,16 +513,13 @@ def cmd_export_release_notes(version: str, output_path: str | None, is_for_store
                 header = f"버전 {matched.get('version')} 업데이트\n\n"
                 parsed_changes = matched.get('parsed_changes') or {}
                 if parsed_changes:
-                    category_blocks: list[str] = []
-                    for _, value in parsed_changes.items():
-                        title = (value.get('title') or '').strip()
-                        items = [it for it in (value.get('items') or []) if it]
-                        heading = [f"**{title}**"] if title else []
-                        if heading or items:
-                            category_blocks.append("\n".join(heading + ["- " + it for it in items]))
-                    body = "\n\n".join(category_blocks) if category_blocks else (matched.get('raw_summary') or '').strip()
+                    body = "\n\n".join(
+                        "\n".join(([f"**{title}**"] if title else []) + ["- " + item for item in items])
+                        for title, items in note_groups(parsed_changes))
                 else:
-                    body = (matched.get('raw_summary') or '').strip()
+                    body = ""
+                # Nothing structured: the stored summary, without the release PR frame
+                body = body or strip_release_frame(matched.get('raw_summary') or '')
                 notes_text = (header + (body or "")).strip()
     except Exception as e:
         # Swallowing it hides the fallback reason; log only the reason to stderr and try the next path
@@ -558,7 +538,7 @@ def cmd_export_release_notes(version: str, output_path: str | None, is_for_store
                 section = md[start: start + next_m.start()] if next_m else md[start:]
                 body = section.strip()
                 # Section separators (---) are not needed in store release notes
-                body = re.sub(r'\n*-{3,}\s*$', '', body).strip()
+                body = strip_release_frame(re.sub(r'\n*-{3,}\s*$', '', body))
                 notes_text = (f"버전 {version} 업데이트\n\n" + body).strip()
         except Exception as e:
             print(f"[warn] Could not build notes from CHANGELOG.md, falling back: {e}", file=sys.stderr)
