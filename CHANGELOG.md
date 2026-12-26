@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.209.5  
-**Last updated:** 2026-12-26T02:34:49Z  
+**Current version:** 4.209.6  
+**Last updated:** 2026-12-26T03:10:17Z  
+
+---
+
+## [4.209.6] - 2026-12-26
+
+**PR:** #2375  
+
+**Bug Fixes**
+- The release changelog keeps every line of the release notes: group headings and long items are no longer dropped, and a warning appears on the release run if a line would be lost.
 
 ---
 

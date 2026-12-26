@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-26T02:34:49Z",
-    "currentVersion": "4.209.5",
+    "lastUpdated": "2026-12-26T03:10:17Z",
+    "currentVersion": "4.209.6",
     "projectType": "basic",
-    "totalReleases": 647,
+    "totalReleases": 648,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.209.6",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-26",
+      "pr_number": 2375,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Bug Fixes**\n- The release changelog keeps every line of the release notes: group headings and long items are no longer dropped, and a warning appears on the release run if a line would be lost.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "The release changelog keeps every line of the release notes: group headings and long items are no longer dropped, and a warning appears on the release run if a line would be lost."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.209.5",
       "project_type": "basic",
