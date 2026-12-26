@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.209.3  
-**Last updated:** 2026-12-26T02:05:07Z  
+**Current version:** 4.209.4  
+**Last updated:** 2026-12-26T02:14:29Z  
+
+---
+
+## [4.209.4] - 2026-12-26
+
+**PR:** #2369  
+
+**Improvements**
+- pro-code-consult: a short example of a settings and actions registry, so that adding one setting or command takes one row.
 
 ---
 

@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-26T02:05:07Z",
-    "currentVersion": "4.209.3",
+    "lastUpdated": "2026-12-26T02:14:29Z",
+    "currentVersion": "4.209.4",
     "projectType": "basic",
-    "totalReleases": 645,
+    "totalReleases": 646,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.209.4",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-26",
+      "pr_number": 2369,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Improvements**\n  * pro-code-consult: a short example of a settings and actions registry, so that adding one setting or command takes one row.",
+      "parsed_changes": {
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "pro-code-consult: a short example of a settings and actions registry, so that adding one setting or command takes one row."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.209.3",
       "project_type": "basic",
