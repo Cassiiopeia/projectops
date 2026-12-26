@@ -12,7 +12,7 @@ import { PATHS } from "./core/paths.js";
 import { remove, readEditedText } from "./core/fsutil.js";
 import { acquireTemplate, readTemplateVersion } from "./core/assets.js";
 import { SHARED_SCRIPTS_DIR_NAME } from "./core/ide/skills-copy.js";
-import { detectTypes, detectVersion, detectDefaultBranch, detectRepoName, makeResolvers } from "./core/detect-fs.js";
+import { detectTypes, detectVersion, detectDefaultBranch, releaseBaseBranch, detectRepoName, makeResolvers } from "./core/detect-fs.js";
 import { parseExisting } from "./core/version-yml.js";
 import { runBreakingCheck } from "./core/breaking-check.js";
 import { runMigrations } from "./core/migrations/index.js";
@@ -23,6 +23,7 @@ import { resolveProjectPaths, markerForType } from "./core/paths-resolve.js";
 import { resolveOptions } from "./core/resolve-options.js";
 import { hasInstalledAutomation, askedWorkflowFolders } from "./core/installed-automation.js";
 import { createTemplateHistory } from "./core/template-history.js";
+import { findTriggerBranchChanges } from "./core/trigger-branches.js";
 import { detectStoreLocalesHint } from "./core/store-locales-hint.js";
 import { runDevelopmentBranchStep, createReleaseBranch } from "./core/development-branch.js";
 import { layoutBranches, releaseLayoutLine, LAYOUT_A, LAYOUT_B } from "./core/release-layout.js";
@@ -181,7 +182,7 @@ async function runNonInteractive(opts, { cwd, source, clock }) {
     disarmSignals();
     return 1;
   }
-  const { existing, types, version, versionCode, branch, repoName, paths } = facts;
+  const { existing, types, version, versionCode, branch, repositoryDefaultBranch, repoName, paths } = facts;
 
   const { now, today } = clock || utcNow();
   const tempDir = join(cwd, PATHS.tempDir);
@@ -202,6 +203,7 @@ async function runNonInteractive(opts, { cwd, source, clock }) {
     resolvers: makeResolvers(cwd, repoName, paths, types),
     now, today,
   });
+  context.repositoryDefaultBranch = repositoryDefaultBranch;
   // An update refreshes what is installed; new workflows need --add-workflows or a choice named in this run
   context.isUpdate = hasInstalledAutomation(cwd);
   context.addNewWorkflows = opts.addNewWorkflows === true;
@@ -227,6 +229,9 @@ async function runNonInteractive(opts, { cwd, source, clock }) {
 
     // Short non-interactive banner (1 line, minimal log noise)
     printBannerCompact({ version: context.templateVersion, mode: opts.mode });
+
+    // Checked before anything is written, migrations included
+    if (context.isUpdate && recordArtifacts && !opts.allowBranchChange && reportTriggerBranchChanges({ context, tempDir, cwd, trace })) return 1;
 
     const gateResult = await runInstallGates({ opts, cwd, tempDir, context, types, deployTarget, recordArtifacts, trace });
     if (gateResult.isHalted) return 0;
@@ -328,7 +333,10 @@ async function detectInstallFacts({ opts, cwd, trace }) {
       : (opts.version ? "cli-flag(--project-version)" : "project file detection"),
   });
   const versionCode = existing?.versionCode ?? 1; // Keep the existing build number
-  const branch = detectDefaultBranch(cwd);
+  // An installed repository keeps the branch its workflows were written for: the GitHub default branch can be the
+  // development branch, and taking it would move the release pipeline there
+  const repositoryDefaultBranch = detectDefaultBranch(cwd);
+  const branch = releaseBaseBranch(existing, repositoryDefaultBranch);
   const repoName = detectRepoName(cwd);
   trace.event("detect", "repo", repoName || "(unknown)", { defaultBranch: branch, versionCode });
   let cliPaths;
@@ -355,7 +363,7 @@ async function detectInstallFacts({ opts, cwd, trace }) {
         : (existing?.paths?.has(ty) ? "version.yml(stored value)" : "marker file search"),
     });
   }
-  return { existing, types, version, versionCode, branch, repoName, paths };
+  return { existing, types, version, versionCode, branch, repositoryDefaultBranch, repoName, paths };
 }
 
 // Option values (intent, deploy, publish, ...) decided in resolve-options.js, with the basis of each recorded in the trace
@@ -439,6 +447,19 @@ function traceResolvedContext({ trace, opts, context, existing, types, version, 
   trace.event("resolve", "app-release", String(context.appRelease), {
     reason: existing?.options?.appRelease != null ? "stored value in version.yml kept" : "unset (key not written)",
   });
+}
+
+// An update that would move a workflow to another branch stops here and says which
+function reportTriggerBranchChanges({ context, tempDir, cwd, trace }) {
+  const changes = findTriggerBranchChanges({ context, tempDir, targetRoot: cwd });
+  if (!changes.length) return false;
+  console.error(t("run.branchChangeStopped", { count: changes.length }));
+  for (const change of changes) {
+    console.error(`   • ${change.file} (${change.event}): ${change.before} → ${change.after}`);
+    trace.event("run", "cancelled", change.file, { event: change.event, before: change.before, after: change.after });
+  }
+  console.error(t("run.branchChangeHint"));
+  return true;
 }
 
 // Pre-install gates: breaking-change warning > legacy migration > orphan workflow notice (isHalted stops the run)

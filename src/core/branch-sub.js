@@ -64,10 +64,18 @@ export const RELEASE_LANDING_WORKFLOWS = new Set([
   "PROJECT-COMMON-CLOSE-ISSUES-ON-RELEASE.yaml",
 ]);
 
+// ${{ github.event.repository.default_branch || 'main' }}: the form that means "the release branch" (REPO_DEFAULT has no fallback)
+const REPOSITORY_DEFAULT_AS_RELEASE_RE = /\$\{\{\s*github\.event\.repository\.default_branch \|\| 'main'\s*\}\}/g;
+
+export function isReleaseBranchNotDefault(branches) {
+  const repositoryDefault = branches?.repositoryDefaultBranch;
+  return Boolean(repositoryDefault) && repositoryDefault !== (branches.defaultBranch || "main");
+}
+
 // Release landing substitution: deploy trigger patterns + the checkout/push target that reads the repo default branch
 function subReleaseLanding(s, trigger) {
   s = subDeployTrigger(s, trigger);
-  s = s.replace(/\$\{\{\s*github\.event\.repository\.default_branch \|\| 'main'\s*\}\}/g, trigger);
+  s = s.replace(REPOSITORY_DEFAULT_AS_RELEASE_RE, trigger);
   return s;
 }
 
@@ -101,6 +109,8 @@ export function substituteBranches(content, branches = null, filename = "") {
   // main in deploy workflows goes to the deploy trigger branch, not the default branch (moved out to a placeholder first)
   if (trigger && DEPLOY_TRIGGER_WORKFLOWS.has(filename)) s = subDeployTrigger(s, T_TRIGGER);
   else if (isDefaultToDeployLayout(branches) && RELEASE_LANDING_WORKFLOWS.has(filename)) s = subReleaseLanding(s, T_TRIGGER);
+  // Templates read the repository default as the release branch: name the branch when the two differ
+  if (isReleaseBranchNotDefault(branches) && RELEASE_LANDING_WORKFLOWS.has(filename)) s = s.replace(REPOSITORY_DEFAULT_AS_RELEASE_RE, T_DB);
   if (dev !== "develop") s = subDeploy(s, T_DEV);
   if (db !== "main") s = subDefault(s, T_DB);
   return s.replaceAll(T_TRIGGER, trigger).replaceAll(T_DEV, dev).replaceAll(T_DB, db);

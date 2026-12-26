@@ -123,3 +123,26 @@ test("update: adds no workflow by itself, keeps an edited unrecorded file and th
     rmSync(cwd, { recursive: true, force: true });
   }
 });
+
+// The GitHub default branch can be the development branch: an update keeps the recorded release branch, and stops
+// before writing when a workflow would start on another branch
+test("update: keeps the recorded release branch and stops on a trigger branch change", async () => {
+  const cwd = newTargetRepo();
+  const workflow = join(cwd, ".github", "workflows", "PROJECT-COMMON-VERSION-CONTROL.yaml");
+  const install = () => run(["--mode", "workflows", "--force", "--type", "basic", "--no-create-branch"],
+    { cwd, source: { type: "local", path: TEMPLATE_ROOT }, clock: FIXED_CLOCK });
+  try {
+    writeFileSync(join(cwd, "version.yml"), 'version: "1.0.0"\nversion_code: 1\nproject_types: ["basic"]\nmetadata:\n  default_branch: "main"\n  development_branch: "develop"\n');
+    assert.equal(await install(), 0);
+    execFileSync("git", ["-C", cwd, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/develop"]);
+    assert.equal(await install(), 0);
+    const kept = readFileSync(workflow, "utf8");
+    assert.match(kept, /branches: \["main"\]/);
+    assert.doesNotMatch(kept, /repository\.default_branch \|\| 'main'/);
+    writeFileSync(join(cwd, "version.yml"), readFileSync(join(cwd, "version.yml"), "utf8").replace('default_branch: "main"', 'default_branch: "trunk"'));
+    assert.equal(await install(), 1);
+    assert.equal(readFileSync(workflow, "utf8"), kept);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
