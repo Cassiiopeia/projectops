@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.211.0  
-**Last updated:** 2026-12-26T05:40:35Z  
+**Current version:** 4.211.1  
+**Last updated:** 2026-12-26T06:31:41Z  
+
+---
+
+## [4.211.1] - 2026-12-26
+
+**PR:** #2389  
+
+**Bug Fixes**
+- Updating an older install no longer adds new workflows by itself (`--add-workflows` adds them), keeps files it cannot judge and keeps patch-only version bumps where they were in use
+- A translations block with a missing closing marker no longer puts translated lines into the CHANGELOG
 
 ---
 
