@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-26T03:10:17Z",
-    "currentVersion": "4.209.6",
+    "lastUpdated": "2026-12-26T03:42:25Z",
+    "currentVersion": "4.210.0",
     "projectType": "basic",
-    "totalReleases": 648,
+    "totalReleases": 649,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.210.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-26",
+      "pr_number": 2378,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Improvements**\n- The issue claim bot no longer warns or closes quiet pull requests unless the repository turns it on with `issue_assignment_close_idle_prs: true` in version.yml.",
+      "parsed_changes": {
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "The issue claim bot no longer warns or closes quiet pull requests unless the repository turns it on with `issue_assignment_close_idle_prs: true` in version.yml."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.209.6",
       "project_type": "basic",

@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.209.6  
-**Last updated:** 2026-12-26T03:10:17Z  
+**Current version:** 4.210.0  
+**Last updated:** 2026-12-26T03:42:25Z  
+
+---
+
+## [4.210.0] - 2026-12-26
+
+**PR:** #2378  
+
+**Improvements**
+- The issue claim bot no longer warns or closes quiet pull requests unless the repository turns it on with `issue_assignment_close_idle_prs: true` in version.yml.
 
 ---
 
