@@ -18,7 +18,7 @@ Six workflows are installed:
 | `PROJECT-REACT-NATIVE-EXPO-IOS-TESTFLIGHT` | Push to `main` (release), manual, or `@projectops app build` / `ios build` comment (test) | `expo prebuild` > signed IPA > TestFlight (release builds can go on to App Store review, see below) |
 | `PROJECT-REACT-NATIVE-EXPO-ANDROID-PLAYSTORE-CICD` | Push to `main`, manual | Signed AAB > Play Store internal testing > closed testing |
 | `PROJECT-REACT-NATIVE-EXPO-PROJECTOPS-APP-BUILD-TRIGGER` | Issue or PR comment | Starts the test APK and TestFlight builds for the comment's branch |
-| `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` | Every hour, manual | Submits the newest queued iOS build for App Store review once the earlier review ends (no build, ends in seconds when nothing is queued) |
+| `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` | Scheduled (usually every few hours), manual | Submits the newest queued iOS build for App Store review once the earlier review ends (no build, ends in seconds when nothing is queued) |
 | `PROJECT-REACT-NATIVE-EXPO-IOS-RERUN` | When the iOS workflow ends | Reruns, once, the jobs cancelled because no macOS runner was given |
 
 **`.github/config/store-deploy.json`**: the Android workflow reads `android.promote_closed_testing` (promotion to closed testing) and `wait_for_review`. This pipeline ends at closed testing, so production settings (`deploy_mode`, `production_rollout`, `release_after_approval`) are not applied and a warning names them.
@@ -43,7 +43,7 @@ When `version.yml` sets `deploy_trigger_branch`, the two store workflows run on 
   The manual run input is `default` unless a person picks a mode, so an automatic release follows the config file. A push or an automatic release is lowered to `store_only` unless the config file sets `ios.auto_submit_on_push` (#816). Test builds (comment, `mode: test`) always stop at TestFlight.
   `STORE_RELEASE_MODE` (`auto`/`manual`, who releases after approval) works as in the [Flutter guide](./flutter-cicd-overview.md#release-mode-store_release_mode).
   A version already in review follows the [`store.review_policy`](./flutter-cicd-overview.md#version-in-review-storereview_policy) rules (#1644): a review that has not started is cancelled and the new version submitted;
-  a review in progress, or a first release, is left alone and the build is queued until `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` (hourly) submits the newest one when the review ends.
+  a review in progress, or a first release, is left alone and the build is queued until `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` (usually every few hours) submits the newest one when the review ends.
   The manual run input `store_review` changes that for one run.
   The store "What's New" text is the version's changelog (the manual run input `whats_new_override` replaces it for that run).
 - **Package and bundle ID** come from the resolved app config (`npx expo config`, so `app.config.js` works too).

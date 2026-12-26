@@ -18,7 +18,7 @@ One decision, made by `.github/scripts/store_review.py decide` (the Fastfile onl
 | Earlier version `WAITING_FOR_REVIEW` (review not started) | Cancel that submission, submit the new version (rule 1) |
 | Earlier version `IN_REVIEW` | Do not touch it. TestFlight only, build is queued (rule 2) |
 | First release (never on sale) with a version waiting or in review | Queue, same as rule 2 (rule 3) |
-| Queue | Hourly `PROJECT-*-IOS-STORE-QUEUE` workflow: when the lock clears, submit the newest queued build, skip older ones (rule 4) |
+| Queue | Scheduled `PROJECT-*-IOS-STORE-QUEUE` workflow (cron hourly; GitHub usually starts it every few hours): when the lock clears, submit the newest queued build, skip older ones (rule 4) |
 
 - A version equal to or lower than the locked one never cancels anything.
 - `store_prepare` (a person submits) never cancels or queues.

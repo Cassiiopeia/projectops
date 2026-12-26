@@ -128,7 +128,7 @@ projectops의 Flutter CI/CD 시스템은 **마법사 도구**와 **GitHub Action
 |-----------|------|--------|
 | `PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml` | iOS TestFlight 배포 | main push |
 | `PROJECT-FLUTTER-IOS-ASC-STATUS.yaml` | App Store Connect 버전 상태와 최근 빌드 번호 조회 (조회 전용, 리눅스 러너) | 수동 실행 |
-| `PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml` | 앞선 심사가 끝나면 대기열의 가장 최신 iOS 빌드를 App Store 심사에 제출 (아래 "심사 중인 버전" 참고) | 1시간마다, 수동 |
+| `PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml` | 앞선 심사가 끝나면 대기열의 가장 최신 iOS 빌드를 App Store 심사에 제출 (아래 "심사 중인 버전" 참고) | 예약(보통 몇 시간 간격), 수동 |
 | `PROJECT-FLUTTER-IOS-RERUN.yaml` | macOS 러너를 받지 못해 취소된 iOS 작업을 한 번만 다시 실행 (다른 이유로 실패한 작업이 하나라도 있으면 안 함) | iOS 워크플로 종료 시 |
 | `PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml` | Android Play Store 내부 테스트 배포 | main push |
 | `PROJECT-FLUTTER-ANDROID-FIREBASE-CICD.yaml` | Firebase App Distribution 배포 | main push |
@@ -204,7 +204,7 @@ React Native Expo도 같다. 규칙은 `.github/scripts/store_review.py` 한 곳
 | 이전 버전이 **심사 시작 전** (`WAITING_FOR_REVIEW`) | 그 제출을 취소하고 새 버전을 제출한다 (#1631 동작) |
 | 이전 버전이 **심사 중** (`IN_REVIEW`) | 건드리지 않는다. 새 빌드는 TestFlight까지만 올리고 **대기열**에 기록한다 |
 | 앱이 **한 번도 출시된 적 없음** (첫 출시) | 심사 시작 전이어도 위와 같이 대기열에 둔다 |
-| 대기열 처리 | 예약 워크플로(`PROJECT-*-IOS-STORE-QUEUE`, 1시간마다)가 App Store Connect를 확인하고, 잠금이 풀리면 **가장 최신 빌드 하나**를 제출한다. 오래된 빌드는 건너뛰고 정리한다 |
+| 대기열 처리 | 예약 워크플로(`PROJECT-*-IOS-STORE-QUEUE`, 보통 몇 시간 간격)가 App Store Connect를 확인하고, 잠금이 풀리면 **가장 최신 빌드 하나**를 제출한다. 오래된 빌드는 건너뛰고 정리한다 |
 
 - **높은 버전만.** 같거나 낮은 버전은 심사를 취소하지 않는다. 늦게 끝난 옛 빌드가 새 심사를 날리지 못한다.
 - **`store_prepare`(사람이 제출)** 는 취소도 대기열도 쓰지 않는다. 진행 중인 심사를 그대로 둔다.
