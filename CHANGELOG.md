@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.210.0  
-**Last updated:** 2026-12-26T03:42:25Z  
+**Current version:** 4.210.1  
+**Last updated:** 2026-12-26T05:00:14Z  
+
+---
+
+## [4.210.1] - 2026-12-26
+
+**PR:** #2381  
+
+**Bug Fixes**
+- Testers and store users no longer see the internal heading of the release notes block, and notes written as a flat list stay a plain list.
 
 ---
 
@@ -1084,23 +1093,16 @@
 
 **PR:** #1867  
 
-**The setup guide follows the current `main` > `deploy` flow, in English or Korean**
-
-**The deploy question starts on the current value and no longer claims a default**
-
-**Choosing Docker + SSH for a type without a deploy workflow now says so**
-
-**Config files with tokens are never printed in full**
+- The setup guide follows the current `main` > `deploy` flow, in English or Korean
+- The deploy question starts on the current value and no longer claims a default
+- Choosing Docker + SSH for a type without a deploy workflow now says so
+- Config files with tokens are never printed in full
 
 ---
 
 ## [4.180.3] - 2026-12-22
 
 **PR:** #1864  
-
-## Summary by CodeRabbit
-
-## Release notes
 
 ### Documentation
 - The first-install demo shows the one-card start, and the README says when projectops is not the right tool
@@ -1110,10 +1112,6 @@
 ## [4.180.2] - 2026-12-22
 
 **PR:** #1861  
-
-## Summary by CodeRabbit
-
-## Release notes
 
 ### Bug fixes
 - Asking to show or change settings, including the commit language, now reaches the projectops settings
@@ -1134,11 +1132,9 @@
 
 **PR:** #1856  
 
-**`NO_COLOR` turns terminal colors off**
-
-**Cancelling or pressing Ctrl+C before starting leaves no file behind**
-
-**Removal steps now cover run logs and the skills installed into other AI tools**
+- `NO_COLOR` turns terminal colors off
+- Cancelling or pressing Ctrl+C before starting leaves no file behind
+- Removal steps now cover run logs and the skills installed into other AI tools
 
 ---
 
@@ -1177,10 +1173,6 @@
 
 **PR:** #1846  
 
-## Summary by CodeRabbit
-
-## Release notes
-
 ### Bug fixes
 * The installer's finish screen takes the legacy label names from the label table, so the release checks pass and the package of the previous release is published.
 
@@ -1190,7 +1182,7 @@
 
 **PR:** #1844  
 
-**The README says how to remove projectops from a repository and from your computer.**
+- The README says how to remove projectops from a repository and from your computer.
 
 ---
 
@@ -1518,7 +1510,7 @@
 
 **PR:** #1723  
 
-**--**
+- --
 
 ---
 
@@ -1551,7 +1543,7 @@
 
 **PR:** #1714  
 
-**Docs site: the generated options table escapes `<`, so the docs build passes again.**
+- Docs site: the generated options table escapes `<`, so the docs build passes again.
 
 ---
 
@@ -8256,7 +8248,6 @@
 
 **PR:** #98  
 
-Summary by CodeRabbit
 릴리스 노트
 
 신기능
@@ -8498,7 +8489,7 @@ Chores
 
 **PR:** #57  
 
-Summary by CodeRabbit
+*변경사항 정보 없음*
 
 ---
 
@@ -8524,7 +8515,7 @@ Summary by CodeRabbit
 
 **PR:** #55  
 
-Summary by CodeRabbit
+*변경사항 정보 없음*
 
 ---
 
@@ -8532,7 +8523,7 @@ Summary by CodeRabbit
 
 **PR:** #53  
 
-Summary by CodeRabbit
+*변경사항 정보 없음*
 
 ---
 
@@ -8552,9 +8543,8 @@ Summary by CodeRabbit
 
 **PR:** #47  
 
-**신기능**
-
-**버그 수정**
+- 신기능
+- 버그 수정
 
 **문서**
 - README의 최신 버전 표기를 v1.1.1에서 v1.1.2로 업데이트.

@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-26T03:42:25Z",
-    "currentVersion": "4.210.0",
+    "lastUpdated": "2026-12-26T05:00:14Z",
+    "currentVersion": "4.210.1",
     "projectType": "basic",
-    "totalReleases": 649,
+    "totalReleases": 650,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.210.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-26",
+      "pr_number": 2381,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n**Bug Fixes**\n- Testers and store users no longer see the internal heading of the release notes block, and notes written as a flat list stay a plain list.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug Fixes",
+          "items": [
+            "Testers and store users no longer see the internal heading of the release notes block, and notes written as a flat list stay a plain list."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.210.0",
       "project_type": "basic",
