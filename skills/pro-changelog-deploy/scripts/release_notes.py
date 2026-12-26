@@ -39,7 +39,13 @@ _RABBIT_BLOCK_RE = re.compile(
 # Only the real bot writes this inside its block
 _RABBIT_OWN_MARK = "coderabbit-ai-generated"
 _RABBIT_HEADING_RE = re.compile(r"^\s*(?:#+\s*)?summary by coderabbit(?:\.ai)?\s*$", re.IGNORECASE | re.MULTILINE)
-_STORE_NOTES_RE = re.compile(r"<!--\s*projectops:store-notes\s*-->.*?<!--\s*/projectops:store-notes\s*-->", re.DOTALL)
+# Per-language store notes. A forgotten closing marker ends the block at </details>, else before the next
+# projectops marker or at the end, so translations never turn into release notes
+_STORE_NOTES_INNER = r"(?:(?!<!--\s*/?projectops:(?:store|release)-notes).)*"
+STORE_NOTES_CLOSE_RE = re.compile(r"<!--\s*/projectops:store-notes\s*-->")
+STORE_NOTES_RE = re.compile(
+    r"<!--\s*projectops:store-notes\s*-->(?:" + _STORE_NOTES_INNER + "?" + STORE_NOTES_CLOSE_RE.pattern
+    + "|" + _STORE_NOTES_INNER + "?</details>|" + _STORE_NOTES_INNER + ")", re.DOTALL)
 _WHATS_CHANGED_RE = re.compile(r"^#{1,3}\s*what['’]s changed\s*$", re.IGNORECASE | re.MULTILINE)
 _NOTES_TITLE_RE = re.compile("^(#{1,6})\\s*(?:release notes|\ub9b4\ub9ac\uc2a4 \ub178\ud2b8|\ub9b4\ub9ac\uc988 \ub178\ud2b8)\\s*$",
                              re.IGNORECASE | re.MULTILINE)
@@ -125,17 +131,17 @@ def read_ours(body: str | None) -> str | None:
 
 def translations(body: str | None) -> str:
     """The per-language store notes blocks of a body, "" without any"""
-    return "\n".join(_STORE_NOTES_RE.findall(body or ""))
+    return "\n".join(STORE_NOTES_RE.findall(body or ""))
 
 
 def without_translations(body: str | None) -> str:
-    return _STORE_NOTES_RE.sub("", body or "").rstrip()
+    return STORE_NOTES_RE.sub("", body or "").rstrip()
 
 
 def read(body: str | None) -> tuple[str, str] | None:
     """(source, notes) of the strongest source that has notes; None when nothing is recognized"""
     text = (body or "").replace("\r\n", "\n")
-    text = _STORE_NOTES_RE.sub("", text)
+    text = STORE_NOTES_RE.sub("", text)
     for name, reader in SOURCES:
         notes = reader(text)
         if notes is not None and public_notes(notes, should_drop_links=name in GENERATED_BY_OTHER_TOOLS):
@@ -228,7 +234,7 @@ class NotesRefused(ValueError):
 def clean_input(notes: str | None) -> str:
     """The notes inside whatever was handed in (bare notes or an already wrapped body)"""
     text = (notes or "").replace("\r\n", "\n")
-    text = _STORE_NOTES_RE.sub("", text)
+    text = STORE_NOTES_RE.sub("", text)
     lines = text.split("\n")
     if _our_blocks(text):
         text = _from_ours(text)

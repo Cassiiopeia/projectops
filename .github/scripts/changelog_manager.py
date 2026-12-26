@@ -107,7 +107,6 @@ def _clean_summary_noise(text: str) -> str:
 #
 #   </details>
 #   <!-- /projectops:store-notes -->
-STORE_NOTES_BLOCK_RE = re.compile(r'<!--\s*projectops:store-notes\s*-->(.*?)<!--\s*/projectops:store-notes\s*-->', re.DOTALL)
 STORE_NOTES_LOCALE_RE = re.compile(r'^\*\*([a-z]{2,3}(?:-[A-Za-z0-9]+)*)\*\*\s*$')
 
 
@@ -116,8 +115,11 @@ def extract_store_notes(content: str) -> tuple[str, dict]:
     if not content or 'projectops:store-notes' not in content:
         return content, {}
     notes: dict[str, str] = {}
-    for m in STORE_NOTES_BLOCK_RE.finditer(content):
-        inner = re.sub(r'</?details>|<summary>.*?</summary>', '', m.group(1), flags=re.DOTALL | re.IGNORECASE)
+    for m in release_notes.STORE_NOTES_RE.finditer(content):
+        if not release_notes.STORE_NOTES_CLOSE_RE.search(m.group(0)):
+            print("::warning title=Store notes::the translations block has no closing marker "
+                  "<!-- /projectops:store-notes -->", file=sys.stderr)
+        inner = re.sub(r'<!--.*?-->|</?details>|<summary>.*?</summary>', '', m.group(0), flags=re.DOTALL | re.IGNORECASE)
         current, buf = None, []
 
         def flush():
@@ -133,7 +135,7 @@ def extract_store_notes(content: str) -> tuple[str, dict]:
             elif current is not None:
                 buf.append(line.rstrip())
         flush()
-    return STORE_NOTES_BLOCK_RE.sub('', content).strip() + "\n", notes
+    return release_notes.STORE_NOTES_RE.sub('', content).strip() + "\n", notes
 
 
 def _make_safe_key(title: str, idx: int) -> str:
