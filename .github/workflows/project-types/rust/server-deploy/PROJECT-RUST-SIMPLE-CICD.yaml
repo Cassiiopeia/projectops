@@ -1,0 +1,485 @@
+# ===================================================================
+# Rust server CI/CD deploy (SSH + Docker)
+# ===================================================================
+#
+# On a push to main, builds the Docker image and
+# deploys it automatically to an SSH-reachable server (Synology, AWS EC2, VPS, etc.).
+#
+# The project brings its own Dockerfile in APP_ROOT. A minimal one:
+#   FROM rust:1 AS build
+#   WORKDIR /app
+#   COPY . .
+#   RUN cargo build --release
+#   FROM debian:stable-slim
+#   COPY --from=build /app/target/release/<binary> /usr/local/bin/app
+#   CMD ["app"]
+#
+# ===================================================================
+# 🔑 Required GitHub Secrets
+# ===================================================================
+# ENV_FILE (optional): contents of a .env file put into the build folder
+# DOCKERHUB_USERNAME: DockerHub user name
+# DOCKERHUB_TOKEN: DockerHub access token
+# SERVER_HOST: deploy server address
+# SERVER_USER: SSH user name
+# SERVER_PASSWORD: SSH password (when SSH_AUTH_METHOD=password)
+# SSH_KEY: SSH private key .pem contents (when SSH_AUTH_METHOD=key, AWS EC2 etc.)
+# ===================================================================
+#
+# 🔧 Environment settings (set in the env section)
+# ===================================================================
+#
+# 🌐 Ports and container:
+# CONTAINER_INTERNAL_PORT: port the server listens on inside the container (default: 8080)
+# DEPLOY_PORT: deploy port
+# CONTAINER_NAME: container name (default: PROJECT_NAME)
+#
+# 📦 Volume mounts:
+# ENABLE_VOLUME_MOUNT: enable volume mount (true/false)
+# VOLUME_HOST_PATH: host volume path
+# VOLUME_CONTAINER_PATH: mount path inside the container
+#
+# 🔌 SSH connection:
+# SSH_PORT: SSH port (default: 2022)
+# SSH_COMMAND_TIMEOUT: SSH command timeout (default: 600s)
+# SSH_CONNECTION_TIMEOUT: SSH connection timeout (default: 60s)
+#
+# ⏱️ Health check:
+# HEALTHCHECK_WAIT_SECONDS: initialization wait (default: 10 seconds)
+# HEALTHCHECK_PATH: HTTP endpoint path that answers 200 (empty = no HTTP check)
+# HEALTHCHECK_MAX_RETRIES: HTTP retry count (default: 5)
+# HEALTHCHECK_RETRY_INTERVAL: retry interval (default: 3 seconds)
+# HEALTHCHECK_LOG_PATTERN: fallback log search pattern
+# With both empty the container only has to stay up without restarting.
+#
+# 💡 HEALTHCHECK_PATH examples:
+#   "/health", "/api/v1/health"
+# ===================================================================
+
+name: PROJECT-RUST-SIMPLE-CICD
+
+# ===================================================================
+# Trigger settings
+# ===================================================================
+on:
+  push:
+    branches:
+      - main  # production deploy
+    # @wizard paths-anchor (for monorepos the integrator injects the paths filter here)
+  workflow_dispatch:  # allow manual runs
+
+permissions:
+  # GITHUB_TOKEN only reads. Declaring it keeps this workflow from gaining more permissions than needed
+  # even if the repo default later changes to write (#595).
+  contents: read
+
+# ===================================================================
+# Environment variables
+# ===================================================================
+env:
+  # Project identifier
+  PROJECT_NAME: "__PROJECT_NAME__"  # @wizard ask:@repo
+
+  # 🌐 Port settings
+  DEPLOY_PORT: "__DEPLOY_PORT__"  # @wizard ask:8080
+
+  # 🦀 Folder with Cargo.toml and Dockerfile, relative to the repo root
+  APP_ROOT: "."  # @wizard auto:rust-root
+
+  # 🐳 Container name (empty = PROJECT_NAME)
+  CONTAINER_NAME: ""
+
+  # 🗂️ Volume mount settings (empty = no mount)
+  ENABLE_VOLUME_MOUNT: "false"
+  VOLUME_HOST_PATH: "/volume1/projects/__PROJECT_NAME__"  # @wizard ask:/volume1/projects/__PROJECT_NAME__
+  VOLUME_CONTAINER_PATH: "/mnt/__PROJECT_NAME__"  # @wizard ask:/mnt/__PROJECT_NAME__
+
+  # 🔐 SSH auth method: "password" (Synology, regular servers) | "key" (AWS EC2, .pem)
+  #   password → uses the SERVER_PASSWORD secret
+  #   key      → uses the SSH_KEY secret (the full .pem file contents as the secret value)
+  SSH_AUTH_METHOD: "password"  # @wizard ask:password
+
+  # 🔌 SSH connection settings
+  SSH_PORT: "2022"  # SSH port (Synology default: 2022)
+  SSH_COMMAND_TIMEOUT: "600s"  # SSH command timeout
+  SSH_CONNECTION_TIMEOUT: "60s"  # SSH connection timeout
+
+  # 🌐 Container port settings
+  CONTAINER_INTERNAL_PORT: "8080"  # port inside the container
+
+  # ⏱️ Health check settings
+  HEALTHCHECK_WAIT_SECONDS: "10"  # container initialization wait (seconds)
+  HEALTHCHECK_PATH: ""  # HTTP endpoint path (empty = log pattern only)
+  HEALTHCHECK_MAX_RETRIES: "5"  # HTTP retry count
+  HEALTHCHECK_RETRY_INTERVAL: "3"  # retry interval (seconds)
+  HEALTHCHECK_LOG_PATTERN: ""  # fallback log search pattern
+
+jobs:
+  # ===================================================================
+  # Build job
+  # ===================================================================
+  build:
+    name: Build the Rust server image
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Check out the source
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      # Preflight (#666)
+      # Right after a fresh install, a missing Secret, Dockerfile or gradlew is normal. Left alone, a later step
+      # fails with a single line whose cause is hard to see, so the first step says what is missing and what to do.
+      # Repos with every prerequisite pass this step unchanged and later behavior does not change.
+      - name: Preflight check
+        env:
+          SSH_AUTH_METHOD: ${{ env.SSH_AUTH_METHOD }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          fail=0
+          # Dockerfile check: without it, docker build only says "failed to read dockerfile"
+          if [ ! -f "$APP_ROOT/Dockerfile" ]; then
+            echo "::error title=Preflight check::Dockerfile ($APP_ROOT/Dockerfile) is missing. Add a Dockerfile to the Cargo project folder and commit it."
+            fail=1
+          fi
+          # Secret check: empty values cause unclear errors at login and SSH
+          for name in DOCKERHUB_USERNAME DOCKERHUB_TOKEN SERVER_HOST SERVER_USER; do
+            if [ -z "${!name}" ]; then
+              echo "::error title=Preflight check::Secret ${name} is missing. Add it under Settings > Secrets and variables > Actions > New repository secret"
+              fail=1
+            fi
+          done
+          # The required Secret depends on the SSH auth method (SSH_AUTH_METHOD: password | key)
+          if [ "${SSH_AUTH_METHOD:-password}" = "key" ]; then
+            [ -n "$SSH_KEY" ] || { echo "::error title=Preflight check::Secret SSH_KEY is missing (SSH_AUTH_METHOD=key). Add the full .pem content as its value under Settings > Secrets and variables > Actions > New repository secret"; fail=1; }
+          else
+            [ -n "$SERVER_PASSWORD" ] || { echo "::error title=Preflight check::Secret SERVER_PASSWORD is missing (SSH_AUTH_METHOD=password). Add it under Settings > Secrets and variables > Actions > New repository secret"; fail=1; }
+          fi
+          [ "$fail" = "0" ] || exit 1
+          echo "✅ Preflight check passed"
+
+      # 2. Free disk space
+      - name: Free up disk space
+        run: |
+          echo "📊 Disk usage before build:"
+          df -h
+
+          echo "🧹 Removing unneeded files..."
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /opt/ghc || true
+          sudo rm -rf /usr/local/share/boost || true
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY" || true
+
+          echo "🐳 Cleaning up Docker..."
+          docker system prune -af --volumes || true
+
+          echo "📊 Disk usage after cleanup:"
+          df -h
+
+      # 3. Create the .env file
+      - name: Create .env file
+        env:
+          ENV_CONTENT: ${{ secrets.ENV_FILE }}
+        run: |
+          if [ -n "$ENV_CONTENT" ]; then
+            printf '%s\n' "$ENV_CONTENT" > "$APP_ROOT/.env"
+            echo "✅ .env file created"
+          fi
+
+      # 4. Set up the Docker build environment
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      # 5. Log in to DockerHub
+      - name: Log in to DockerHub
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # 6. Build and push the Docker image
+      - name: Build and push Docker image
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
+        with:
+          context: ${{ env.APP_ROOT }}
+          file: ${{ env.APP_ROOT }}/Dockerfile
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.PROJECT_NAME }}:${{ github.ref_name }}
+          # Use the GitHub Actions cache (saves local disk space)
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # 7. Clean up after the build
+      - name: Clean up after build
+        if: always()
+        run: |
+          echo "🧹 Cleaning up after build..."
+          docker system prune -f || true
+          echo "📊 Final disk usage:"
+          df -h
+
+  # ===================================================================
+  # Deploy job
+  # ===================================================================
+  deploy:
+    name: Deploy to remote server
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      # Deploy to the remote server over SSH
+      - name: Deploy
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
+        env:
+          BRANCH_REF: ${{ github.ref_name }}
+          SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+          SSH_AUTH_METHOD: ${{ env.SSH_AUTH_METHOD }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ env.SSH_PORT }}
+          command_timeout: ${{ env.SSH_COMMAND_TIMEOUT }}
+          timeout: ${{ env.SSH_CONNECTION_TIMEOUT }}
+          envs: BRANCH_REF,SSH_AUTH_METHOD,SERVER_PASSWORD
+          script: |
+            set -e
+
+            # ============================================================
+            # Deploy environment variables
+            # ============================================================
+            echo "🔧 Setting environment variables.."
+            export PATH=$PATH:/usr/local/bin
+            export PW="${SERVER_PASSWORD}"
+
+            # 🔐 sudo abstraction per SSH auth method
+            #   password mode: echo $PW | sudo -S  (servers needing a sudo password, e.g. Synology)
+            #   key mode: plain sudo  (passwordless sudo servers, e.g. AWS EC2)
+            SSH_AUTH_METHOD="${SSH_AUTH_METHOD:-password}"
+            if [ "${SSH_AUTH_METHOD}" = "key" ]; then
+              SUDO() { sudo "$@"; }
+            else
+              SUDO() { echo "$PW" | sudo -S "$@"; }
+            fi
+            echo "🔐 SSH auth method: ${SSH_AUTH_METHOD}"
+
+            # Branch name passed from GitHub
+            BRANCH="${BRANCH_REF}"
+
+            # Project settings
+            PROJECT_NAME="${{ env.PROJECT_NAME }}"
+
+            # ============================================================
+            # Port and container name settings
+            # ============================================================
+            PORT=${{ env.DEPLOY_PORT }}
+
+            # Container name
+            if [ -z "${{ env.CONTAINER_NAME }}" ]; then
+              CONTAINER_NAME="${PROJECT_NAME}"
+              echo "ℹ️ CONTAINER_NAME is not set, using PROJECT_NAME: $CONTAINER_NAME"
+            else
+              CONTAINER_NAME="${{ env.CONTAINER_NAME }}"
+              echo "ℹ️ Using custom CONTAINER_NAME: $CONTAINER_NAME"
+            fi
+
+            echo "🚀 Deploying to the deploy environment (branch: $BRANCH)"
+
+            # Print settings
+            echo "📋 Deploy settings:"
+            echo "  - Branch: $BRANCH"
+            echo "  - Project: $PROJECT_NAME"
+            echo "  - Container name: $CONTAINER_NAME"
+            echo "  - Port: $PORT"
+            echo "  - Docker image: ${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}:${BRANCH}"
+
+            # ============================================================
+            # Pull the Docker image
+            # ============================================================
+            echo "⬇️ Pulling Docker image: ${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}:${BRANCH}"
+            SUDO docker pull ${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}:${BRANCH}
+
+            # Container start lives in a function so a failed deploy can restore the previous image with the same options (#730)
+            start_container() {
+              # Bring the service back automatically after a server reboot or Docker restart (#727)
+              SUDO docker run -d \
+                -p ${PORT}:${{ env.CONTAINER_INTERNAL_PORT }} \
+                --name $CONTAINER_NAME \
+                --restart unless-stopped \
+                -e TZ=Asia/Seoul \
+                $VOLUME_OPTS \
+                "$1"
+            }
+
+            # If the swap fails, remove the failed container and restore the previous image (#730)
+            PREV_IMAGE=""
+            REPLACING=false
+            DEPLOY_OK=false
+            rollback_on_failure() {
+              status=$?
+              if [ "$REPLACING" = "true" ] && [ "$DEPLOY_OK" != "true" ]; then
+                echo "⚠️ Deploy failed: removing the failed container"
+                SUDO docker rm -f $CONTAINER_NAME >/dev/null 2>&1 || true
+                if [ -n "$PREV_IMAGE" ]; then
+                  echo "↩️ Restoring the previous version: $PREV_IMAGE"
+                  if start_container "$PREV_IMAGE"; then
+                    echo "✅ Previous version restored (this deploy is still marked as failed)"
+                  else
+                    echo "❌ Failed to restore the previous version"
+                  fi
+                else
+                  echo "ℹ️ No container was running before, so there is no version to restore"
+                fi
+              fi
+              exit $status
+            }
+            trap rollback_on_failure EXIT
+
+            # ============================================================
+            # Clean up the existing container
+            # ============================================================
+            echo "🧹 Checking whether container $CONTAINER_NAME exists..."
+
+            # Check whether a container with the same name exists
+            # Remember the previous image ID (it can be restored by ID even after the tag moves to the new image)
+            PREV_IMAGE=$(SUDO docker inspect --format '{{.Image}}' $CONTAINER_NAME 2>/dev/null || true)
+            REPLACING=true
+            if SUDO docker ps -a --format '{{.Names}}' | grep -Eq "^${CONTAINER_NAME}\$"; then
+              echo "⚠️ Container $CONTAINER_NAME exists. Stopping and removing it..."
+              SUDO docker rm -f $CONTAINER_NAME
+              echo "✅ Container $CONTAINER_NAME removed."
+            else
+              echo "ℹ️ No existing container $CONTAINER_NAME."
+            fi
+
+            # ============================================================
+            # Run the new container
+            # ============================================================
+            echo "🚀 Starting new container $CONTAINER_NAME..."
+
+            # Run the Docker container
+            # - Port mapping: ${PORT}:${{ env.CONTAINER_INTERNAL_PORT }} (external:internal)
+            # - Time zone: Asia/Seoul
+            # - Volume mounts: local time sync and project data
+            # ⚠️ A .env file reaches the container only when the Dockerfile copies it
+
+            # Build volume mount options
+            VOLUME_OPTS="-v /etc/localtime:/etc/localtime:ro"
+            if [ "${{ env.ENABLE_VOLUME_MOUNT }}" == "true" ]; then
+              # Create the directory if missing
+              if [ ! -d "${{ env.VOLUME_HOST_PATH }}" ]; then
+                echo "📁 Creating volume mount directory: ${{ env.VOLUME_HOST_PATH }}"
+                SUDO mkdir -p "${{ env.VOLUME_HOST_PATH }}"
+              fi
+              VOLUME_OPTS="$VOLUME_OPTS -v ${{ env.VOLUME_HOST_PATH }}:${{ env.VOLUME_CONTAINER_PATH }}"
+              echo "📦 Volume mount enabled: $VOLUME_OPTS"
+            else
+              echo "ℹ️ Volume mount disabled"
+            fi
+
+            start_container ${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}:${BRANCH}
+
+            # ============================================================
+            # Container health check
+            # ============================================================
+            echo "⏳ Waiting for the container to start... (${{ env.HEALTHCHECK_WAIT_SECONDS }}s)"
+            sleep ${{ env.HEALTHCHECK_WAIT_SECONDS }}
+
+            # Step 1: check the container process
+            echo "🏥 Running container health check..."
+            if ! SUDO docker ps --format '{{.Names}}' | grep -Eq "^${CONTAINER_NAME}\$"; then
+              echo "❌ Container $CONTAINER_NAME process is not running"
+              SUDO docker logs --tail 50 $CONTAINER_NAME || true
+              exit 1
+            fi
+            echo "✅ Container process is running"
+
+            # Step 2: HTTP endpoint check (if configured)
+            HEALTHCHECK_SUCCESS=false
+            # Nothing to probe: the container must be running and must not have restarted
+            if [ -z "${{ env.HEALTHCHECK_PATH }}" ] && [ -z "${{ env.HEALTHCHECK_LOG_PATTERN }}" ]; then
+              STATE=$(SUDO docker inspect --format '{{.State.Restarting}} {{.RestartCount}}' $CONTAINER_NAME)
+              if [ "$STATE" != "false 0" ]; then
+                echo "❌ Container $CONTAINER_NAME keeps restarting"
+                SUDO docker logs --tail 50 $CONTAINER_NAME || true
+                exit 1
+              fi
+              HEALTHCHECK_SUCCESS=true
+            fi
+            if [ -n "${{ env.HEALTHCHECK_PATH }}" ]; then
+              echo "🌐 Starting HTTP health check: http://localhost:${PORT}${{ env.HEALTHCHECK_PATH }}"
+
+              for i in $(seq 1 ${{ env.HEALTHCHECK_MAX_RETRIES }}); do
+                echo "  Attempt $i/${{ env.HEALTHCHECK_MAX_RETRIES }}..."
+
+                HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:${PORT}${{ env.HEALTHCHECK_PATH }} || echo "000")
+
+                if [ "$HTTP_CODE" = "200" ]; then
+                  echo "✅ HTTP health check passed (status code: $HTTP_CODE)"
+                  HEALTHCHECK_SUCCESS=true
+                  break
+                else
+                  echo "⚠️ HTTP health check failed (status code: $HTTP_CODE)"
+                  if [ $i -lt ${{ env.HEALTHCHECK_MAX_RETRIES }} ]; then
+                    echo "  Retrying in ${{ env.HEALTHCHECK_RETRY_INTERVAL }}s..."
+                    sleep ${{ env.HEALTHCHECK_RETRY_INTERVAL }}
+                  fi
+                fi
+              done
+
+              # If the HTTP check fails, fall back to log pattern matching
+              if [ "$HEALTHCHECK_SUCCESS" = "false" ]; then
+                echo "⚠️ HTTP health check failed for good, falling back to log pattern matching..."
+              fi
+            else
+              echo "ℹ️ HEALTHCHECK_PATH is not set, no HTTP check"
+            fi
+
+            # Step 3: log pattern matching (when HTTP fails or the HTTP check is disabled)
+            if [ "$HEALTHCHECK_SUCCESS" = "false" ]; then
+              echo "📋 Starting log pattern matching: '${{ env.HEALTHCHECK_LOG_PATTERN }}'"
+
+              if [ -n "${{ env.HEALTHCHECK_LOG_PATTERN }}" ] && SUDO docker logs $CONTAINER_NAME 2>&1 | grep -q "${{ env.HEALTHCHECK_LOG_PATTERN }}"; then
+                echo "✅ Log pattern matched: the application started correctly"
+                HEALTHCHECK_SUCCESS=true
+              else
+                echo "❌ Log pattern not matched: could not find the application start log"
+                echo ""
+                echo "📋 Debug info:"
+                echo "  - Search pattern: ${{ env.HEALTHCHECK_LOG_PATTERN }}"
+                echo "  - Container: $CONTAINER_NAME"
+                echo "  - Image: ${{ secrets.DOCKERHUB_USERNAME }}/${PROJECT_NAME}:${BRANCH}"
+                echo "  - Port: ${PORT}:${{ env.CONTAINER_INTERNAL_PORT }}"
+                echo "  - Volume: $VOLUME_OPTS"
+                echo ""
+                echo "📋 Container log (last 50 lines):"
+                SUDO docker logs --tail 50 $CONTAINER_NAME || true
+                exit 1
+              fi
+            fi
+
+            # Final success message
+            if [ "$HEALTHCHECK_SUCCESS" = "true" ]; then
+              echo "✅ Health check complete: container $CONTAINER_NAME is running"
+            fi
+
+            # ============================================================
+            # Confirm the deploy
+            # ============================================================
+            DEPLOY_OK=true
+            echo "✅ Deploy completed successfully!"
+            echo ""
+            echo "📋 Deploy summary:"
+            echo "  🎯 Project: $PROJECT_NAME"
+            echo "  🌿 Branch: $BRANCH"
+            echo "  🐳 Container: $CONTAINER_NAME"
+            echo "  🌐 Port: $PORT"
+            echo "  ⏰ Deployed at: $(date '+%Y-%m-%d %H:%M:%S')"
+            echo ""
+            echo "🔗 URL: http://${{ secrets.SERVER_HOST }}:${PORT}"

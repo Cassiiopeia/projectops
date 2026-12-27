@@ -136,6 +136,11 @@ export function suggestPublishTargets(root, types = []) {
   return suggested;
 }
 
+/** The Rust project folder carries a Dockerfile: it is meant to run as a server */
+export function hasRustServerFiles(root) {
+  return existsSync(join(root, projectFolder(root, "rust"), "Dockerfile"));
+}
+
 // Version detection. jq availability is judged by the command existing.
 // A repository with several types starts at the highest version among its projects, so no sync lowers one of them.
 export function detectVersion(root, { hasJq, types = [], paths = new Map() } = {}) {

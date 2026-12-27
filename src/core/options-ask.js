@@ -14,7 +14,7 @@ import { parseTemplateOptions, inferIntent } from "./version-yml.js";
 import { branchStatus, createBranch, pushBranch } from "./git-branch.js";
 import { DEPLOY_TARGETS, PUBLISH_TARGETS, CHANGELOG_PROVIDERS, DEFAULT_CODE_REVIEW_CODERABBIT } from "./constants.js";
 import { PROJECT_TYPES } from "./project-types.js";
-import { suggestPublishTargets } from "./detect-fs.js";
+import { suggestPublishTargets, hasRustServerFiles } from "./detect-fs.js";
 import { DEFAULT_RELEASE_BRANCH, DEFAULT_DEVELOPMENT_BRANCH, layoutBranches, releaseLayoutLine } from "./release-layout.js";
 
 // Check the development (release) branch exists + offer to create it — interactive only.
@@ -87,6 +87,14 @@ export function applicableTargets(types = []) {
     publish: PUBLISH_TARGETS.filter((t) => types.some((ty) => (TYPE_PUBLISH_TARGETS[ty] ?? PUBLISH_TARGETS).includes(t))),
   };
 }
+// Deploy target when nothing is chosen: docker-ssh where the types have it. A Rust project alone is often an
+// executable or a library, so it needs a Dockerfile to count as a server
+export function defaultDeployTarget(types, root) {
+  if (!applicableTargets(types).deploy.includes("docker-ssh")) return "none";
+  const serverTypes = types.filter((type) => TYPE_DEPLOY_TARGETS[type]?.includes("docker-ssh"));
+  return serverTypes.every((type) => type === "rust") && !hasRustServerFiles(root) ? "none" : "docker-ssh";
+}
+
 // changelog generator provider.
 // Default is commit — no external dependency, so it works in any environment. To use AI,
 // register a per-service key (GEMINI_API_KEY, etc.) and the ladder picks it up (the wizard does not ask).
@@ -218,6 +226,8 @@ export async function askAllOptionalWorkflows({
   // (mobile store deploy is always included by the type workflows, so no notice is needed — re-asked when the type changes).
   // A generalization of the old isBasicOnly special case.
   const applicable = applicableTargets(types);
+  // An "app" can still have something to publish: nothing to deploy to, or a Rust executable
+  const doesAppPublish = applicable.deploy.length === 0 || types.includes("rust");
   const noAxes = types.length > 0 && applicable.deploy.length === 0 && applicable.publish.length === 0;
 
   // ① Unless --force-ask, read saved version.yml values first to skip re-asking.
@@ -277,7 +287,7 @@ export async function askAllOptionalWorkflows({
           // Non-interactive: if the CLI gave no intent, infer from deploy/publish; failing that, manual (old behavior)
           // If the axes are not set yet, infer from the same default axes as non-interactive (resolve-options.js).
           // Inferring from null would record "manual", splitting the results of the two paths for the same repo.
-          const defaultDeploy = applicable.deploy.includes("docker-ssh") ? "docker-ssh" : "none";
+          const defaultDeploy = defaultDeployTarget(types, targetRoot);
           intent = intent ?? inferIntent(deploy ?? defaultDeploy, publish ?? []) ?? "manual";
         } else {
           say("");
@@ -296,10 +306,10 @@ export async function askAllOptionalWorkflows({
           say(msg("options.intent.chosen", { value: intent }));
         }
         // After intent is settled: axes not asked get their values settled; asked axes go back to be re-asked.
-        const isPublishOnlyApp = intent === "app" && applicable.deploy.length === 0;
+        const isPublishingApp = intent === "app" && doesAppPublish;
         if (!INTENT_ASKS_DEPLOY[intent]) deploy = "none";
-        if (!INTENT_ASKS_PUBLISH[intent] && !isPublishOnlyApp) publish = [];
-        if (isPublishOnlyApp && ask("intent")) publish = null;
+        if (!INTENT_ASKS_PUBLISH[intent] && !isPublishingApp) publish = [];
+        if (isPublishingApp && ask("intent")) publish = null;
         if (INTENT_ASKS_DEPLOY[intent] && ask("intent")) deploy = null;
         if (INTENT_ASKS_PUBLISH[intent] && ask("intent")) publish = null;
       }
@@ -308,9 +318,8 @@ export async function askAllOptionalWorkflows({
     // With scopedAxisOnly (single axis from the edit menu), ignore the intent gate and edit that axis.
     const deployGate = scopedAxisOnly ? true : INTENT_ASKS_DEPLOY[intent];
     // No selected type has a publish workflow > nothing to ask
-    // "app" with nothing to deploy to (a Rust executable): its output still goes out through a publish target
-    const isPublishOnlyApp = intent === "app" && applicable.deploy.length === 0;
-    const publishGate = (scopedAxisOnly || INTENT_ASKS_PUBLISH[intent] || isPublishOnlyApp) && applicable.publish.length > 0;
+    const isPublishingApp = intent === "app" && doesAppPublish;
+    const publishGate = (scopedAxisOnly || INTENT_ASKS_PUBLISH[intent] || isPublishingApp) && applicable.publish.length > 0;
     const willAskDeploy = deployGate && (ask("deploy") || deploy === null);
     const willAskPublish = publishGate && (ask("publish") || publish === null);
     // Axes not asked by derivation get their defaults.
@@ -324,7 +333,7 @@ export async function askAllOptionalWorkflows({
       say(msg("options.axes.two"));
     }
     // Non-interactive/fallback default — docker-ssh only when applicable, else none.
-    const deployDefault = applicable.deploy.includes("docker-ssh") ? "docker-ssh" : "none";
+    const deployDefault = defaultDeployTarget(types, targetRoot);
     if (willAskDeploy) {
       if (force || !tty || typeof io.select !== "function") {
         deploy = deploy ?? deployDefault;
@@ -344,8 +353,8 @@ export async function askAllOptionalWorkflows({
         const ans = await io.select({
           message: msg("options.deploy.prompt"),
           options: choices,
-          // Start on the current value (a re-ask from the card or the edit menu)
-          initialIndex: Math.max(0, choices.findIndex((o) => o.value === deploy)),
+          // Start on the current value (a re-ask from the card or the edit menu), else on the default of a server type
+          initialIndex: Math.max(0, choices.findIndex((o) => o.value === (deploy ?? (applicable.deploy.includes("docker-ssh") ? deployDefault : null)))),
         });
         deploy = (!isCancel(ans) && (ans === "none" || applicable.deploy.includes(ans))) ? ans : (deploy ?? deployDefault);
         say(msg("options.deploy.chosen", { value: deploy }));

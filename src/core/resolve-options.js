@@ -8,7 +8,7 @@
 import { hasInstalledAutomation, classifiesVersionBumps } from "./installed-automation.js";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { applicableTargets, migrateProvider } from "./options-ask.js";
+import { applicableTargets, migrateProvider, defaultDeployTarget } from "./options-ask.js";
 import { DEFAULT_CODE_REVIEW_CODERABBIT } from "./constants.js";
 import { resolveLabelStyle } from "./label-style.js";
 import { resolveRepoLanguage } from "./repo-language.js";
@@ -43,8 +43,7 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
   // Project nature: CLI --intent → saved value. Basis for deriving deploy/publish.
   let intent = flags.intent ?? stored.intent ?? null;
   // Deploy/publish axes: flag → saved value → default (docker-ssh only when applicable).
-  let deploy = flags.deployTarget ?? stored.deploy
-    ?? (applicable.deploy.includes("docker-ssh") ? "docker-ssh" : "none");
+  let deploy = flags.deployTarget ?? stored.deploy ?? defaultDeployTarget(types, cwd);
   let publish = (flags.publishTargets ?? stored.publish ?? []).filter((t) => !flags.publishRemovals?.includes(t));
   // With --intent and no flag for that axis, intent derives the axis (non-interactive)
   if (flags.intent != null) {
