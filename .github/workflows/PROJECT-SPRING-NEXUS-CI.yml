@@ -1,0 +1,376 @@
+# ===================================================================
+# Spring Nexus CI workflow
+# ===================================================================
+#
+# 🔑 Required GitHub Secrets
+# ===================================================================
+# GRADLE_PROPERTIES: contents of gradle.properties (includes Nexus credentials)
+# ===================================================================
+
+name: PROJECT-SPRING-NEXUS-CI
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [ main, ci-check-2431-fail ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  checks: write
+
+jobs:
+  build-check:
+    name: Build Verification
+    runs-on: ubuntu-latest
+    
+    steps:
+    # Comment text follows the repo language (version.yml options.language) (#769).
+    # Fetch only the catalog as a module in $RUNNER_TEMP and delete the fetched folder (so it does not clash with the later checkout)
+    # Fetched from the default branch — the merge ref of a PR closed event may already be gone
+    - name: Check out the message catalog
+      continue-on-error: true
+      uses: actions/checkout@v7
+      with:
+        sparse-checkout: |
+          .github/scripts/i18n
+          version.yml
+        sparse-checkout-cone-mode: false
+        path: .projectops-messages
+        ref: ${{ github.event.repository.default_branch }}
+
+    # First install: the default branch has no catalog yet, so take it from the running ref
+    - name: Check out the message catalog from this ref
+      if: hashFiles('.projectops-messages/.github/scripts/i18n/messages.py') == ''
+      continue-on-error: true
+      uses: actions/checkout@v7
+      with:
+        sparse-checkout: |
+          .github/scripts/i18n
+          version.yml
+        sparse-checkout-cone-mode: false
+        path: .projectops-messages
+
+    - name: Load comment messages
+      working-directory: ${{ github.workspace }}
+      run: |
+        python3 .projectops-messages/.github/scripts/i18n/messages.py js nexus_ci. \
+          --version-yml .projectops-messages/version.yml > "$RUNNER_TEMP/projectops-messages.cjs" \
+          || { echo "::warning::Message catalog not found, comments show message keys"
+               echo 'module.exports = { t: (k) => k, elapsed: (m, s) => (m > 0 ? `${m}m ${s}s` : `${s}s`), lang: "en" };' > "$RUNNER_TEMP/projectops-messages.cjs"; }
+        rm -rf .projectops-messages
+
+    - name: Checkout Repository
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Setup JDK 17
+      uses: actions/setup-java@v5
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - name: Validate Gradle Wrapper
+      uses: gradle/wrapper-validation-action@b5418f5a58f5fd2eb486dd7efb368fe7be7eae45 # v2
+      continue-on-error: true
+
+    - name: Create gradle.properties from secret
+      env:
+        GRADLE_PROPERTIES: ${{ secrets.GRADLE_PROPERTIES }}
+      run: |
+        echo -e "$GRADLE_PROPERTIES" > gradle.properties
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+      with:
+        gradle-version: wrapper
+
+    - name: Clean Build Directory
+      run: ./gradlew clean
+
+    - name: Compile Sources
+      id: compile
+      run: |
+        set +e
+        ./gradlew compileJava compileTestJava 2>&1 | tee compile_output.txt
+        echo "compile_exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
+        set -e
+      continue-on-error: true
+
+    - name: Run Tests
+      id: test
+      run: |
+        set +e
+        ./gradlew test 2>&1 | tee test_output.txt
+        echo "test_exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
+        set -e
+      continue-on-error: true
+
+    - name: Build JAR
+      id: build
+      run: |
+        set +e
+        ./gradlew build -x test 2>&1 | tee build_output.txt
+        echo "build_exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
+        set -e
+      continue-on-error: true
+
+    - name: Generate Build Report
+      id: report
+      if: always()
+      run: |
+        # Status values are fixed outputs compared by later steps' if: conditions (shown per language only in the comment, #769)
+        # Check build status (exit code based)
+        COMPILE_STATUS="✅ passed"
+        TEST_STATUS="✅ passed"
+        BUILD_STATUS="✅ passed"
+        
+        # Check compile status
+        COMPILE_EXIT_CODE="${{ steps.compile.outputs.compile_exit_code }}"
+        if [ "$COMPILE_EXIT_CODE" != "0" ]; then
+          COMPILE_STATUS="❌ failed"
+        fi
+        
+        # Check test status
+        TEST_EXIT_CODE="${{ steps.test.outputs.test_exit_code }}"
+        if [ "$TEST_EXIT_CODE" != "0" ]; then
+          TEST_STATUS="❌ failed"
+        fi
+        
+        # Check build status
+        BUILD_EXIT_CODE="${{ steps.build.outputs.build_exit_code }}"
+        if [ "$BUILD_EXIT_CODE" != "0" ]; then
+          BUILD_STATUS="❌ failed"
+        fi
+        
+        # Overall build status
+        OVERALL_STATUS="✅ passed"
+        if [ "$COMPILE_EXIT_CODE" != "0" ] || [ "$TEST_EXIT_CODE" != "0" ] || [ "$BUILD_EXIT_CODE" != "0" ]; then
+          OVERALL_STATUS="❌ failed"
+        fi
+        
+        echo "compile_status=$COMPILE_STATUS" >> $GITHUB_OUTPUT
+        echo "test_status=$TEST_STATUS" >> $GITHUB_OUTPUT
+        echo "build_status=$BUILD_STATUS" >> $GITHUB_OUTPUT
+        echo "overall_status=$OVERALL_STATUS" >> $GITHUB_OUTPUT
+
+    - name: Extract Error Details
+      id: errors
+      if: always()
+      run: |
+        # Comment titles and guidance follow the repo language (#769). English without the catalog
+        msg() { python3 .github/scripts/i18n/messages.py get "$1" 2>/dev/null || printf '%s' "$2"; }
+
+        # Extract compile errors
+        if [ -f compile_output.txt ] && [ "${{ steps.compile.outputs.compile_exit_code }}" != "0" ]; then
+          echo "compile_errors<<EOF" >> $GITHUB_OUTPUT
+          echo "$(msg nexus_ci.errors.compile_heading '## 🚨 Compile errors')" >> $GITHUB_OUTPUT
+          echo "" >> $GITHUB_OUTPUT
+          echo '```' >> $GITHUB_OUTPUT
+          grep -A 15 -B 15 "error\|Error\|ERROR\|FAILED\|Failed\|failed" compile_output.txt | head -60 >> $GITHUB_OUTPUT || echo "$(msg nexus_ci.errors.compile_log_missing 'Could not find the error log.')" >> $GITHUB_OUTPUT
+          echo '```' >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+        fi
+        
+        # Extract test errors
+        if [ -f test_output.txt ] && [ "${{ steps.test.outputs.test_exit_code }}" != "0" ]; then
+          echo "test_errors<<EOF" >> $GITHUB_OUTPUT
+          echo "$(msg nexus_ci.errors.test_heading '## 🧪 Test failures')" >> $GITHUB_OUTPUT
+          echo "" >> $GITHUB_OUTPUT
+          echo '```' >> $GITHUB_OUTPUT
+          grep -A 15 -B 15 "FAILED\|Failed\|failed\|error\|Error\|ERROR" test_output.txt | head -60 >> $GITHUB_OUTPUT || echo "$(msg nexus_ci.errors.test_log_missing 'Could not find the test error log.')" >> $GITHUB_OUTPUT
+          echo '```' >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+        fi
+        
+        # Extract build errors
+        if [ -f build_output.txt ] && [ "${{ steps.build.outputs.build_exit_code }}" != "0" ]; then
+          echo "build_errors<<EOF" >> $GITHUB_OUTPUT
+          echo "$(msg nexus_ci.errors.build_heading '## 📦 Build errors')" >> $GITHUB_OUTPUT
+          echo "" >> $GITHUB_OUTPUT
+          echo '```' >> $GITHUB_OUTPUT
+          grep -A 15 -B 15 "FAILED\|Failed\|failed\|error\|Error\|ERROR" build_output.txt | head -60 >> $GITHUB_OUTPUT || echo "$(msg nexus_ci.errors.build_log_missing 'Could not find the build error log.')" >> $GITHUB_OUTPUT
+          echo '```' >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+        fi
+
+    - name: Comment on PR (Success)
+      if: github.event_name == 'pull_request' && steps.report.outputs.overall_status == '✅ passed'
+      uses: actions/github-script@v9
+      with:
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+        script: |
+          const { t } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
+          // Show the fixed status output in the comment language
+          const showStatus = (value) => ({ '✅ passed': t('nexus_ci.status.success'), '❌ failed': t('nexus_ci.status.failure') })[value] ?? value;
+          const { data: comments } = await github.rest.issues.listComments({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            issue_number: context.issue.number,
+          });
+          
+          // Find the existing bot comment
+          const botComment = comments.find(comment => 
+            comment.user.type === 'Bot' && 
+            comment.body.includes('🔧 CI Build Check')
+          );
+          
+          // The '🔧 CI Build Check' marker that finds the existing comment stays in the title in every language
+          const successMessage = [
+            t('nexus_ci.comment.heading', { marker: '🔧 CI Build Check' }),
+            '',
+            t('nexus_ci.comment.build_succeeded'),
+            '',
+            t('nexus_ci.comment.table_header'),
+            '|------|------|',
+            `| ${t('nexus_ci.label.compile')} | ${showStatus('${{ steps.report.outputs.compile_status }}')} |`,
+            `| ${t('nexus_ci.label.test')} | ${showStatus('${{ steps.report.outputs.test_status }}')} |`,
+            `| ${t('nexus_ci.label.build')} | ${showStatus('${{ steps.report.outputs.build_status }}')} |`,
+            '',
+            t('nexus_ci.comment.overall', { status: showStatus('${{ steps.report.outputs.overall_status }}') }),
+            '',
+            '---',
+            t('nexus_ci.comment.footer', { time: new Date().toLocaleString(t('nexus_ci.time.locale'), { timeZone: t('nexus_ci.time.zone') }) }),
+          ].join('\n');
+          
+          if (botComment) {
+            await github.rest.issues.updateComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: botComment.id,
+              body: successMessage
+            });
+          } else {
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: successMessage
+            });
+          }
+
+    - name: Comment on PR (Failure)
+      if: github.event_name == 'pull_request' && steps.report.outputs.overall_status == '❌ failed'
+      uses: actions/github-script@v9
+      env:
+        COMPILE_ERRORS: ${{ steps.errors.outputs.compile_errors }}
+        TEST_ERRORS: ${{ steps.errors.outputs.test_errors }}
+        BUILD_ERRORS: ${{ steps.errors.outputs.build_errors }}
+      with:
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+        script: |
+          const { t } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
+          // Show the fixed status output in the comment language
+          const showStatus = (value) => ({ '✅ passed': t('nexus_ci.status.success'), '❌ failed': t('nexus_ci.status.failure') })[value] ?? value;
+          const { data: comments } = await github.rest.issues.listComments({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            issue_number: context.issue.number,
+          });
+          
+          // Find the existing bot comment
+          const botComment = comments.find(comment => 
+            comment.user.type === 'Bot' && 
+            comment.body.includes('🔧 CI Build Check')
+          );
+          
+          let errorDetails = '';
+          
+          // Add compile errors
+          if (process.env.COMPILE_ERRORS) {
+            errorDetails += `${process.env.COMPILE_ERRORS}\n\n`;
+          }
+          
+          // Add test errors
+          if (process.env.TEST_ERRORS) {
+            errorDetails += `${process.env.TEST_ERRORS}\n\n`;
+          }
+          
+          // Add build errors
+          if (process.env.BUILD_ERRORS) {
+            errorDetails += `${process.env.BUILD_ERRORS}\n\n`;
+          }
+          
+          // The '🔧 CI Build Check' marker that finds the existing comment stays in the title in every language
+          const failureMessage = [
+            t('nexus_ci.comment.heading', { marker: '🔧 CI Build Check' }),
+            '',
+            t('nexus_ci.comment.build_failed'),
+            '',
+            t('nexus_ci.comment.table_header'),
+            '|------|------|',
+            `| ${t('nexus_ci.label.compile')} | ${showStatus('${{ steps.report.outputs.compile_status }}')} |`,
+            `| ${t('nexus_ci.label.test')} | ${showStatus('${{ steps.report.outputs.test_status }}')} |`,
+            `| ${t('nexus_ci.label.build')} | ${showStatus('${{ steps.report.outputs.build_status }}')} |`,
+            '',
+            t('nexus_ci.comment.overall', { status: showStatus('${{ steps.report.outputs.overall_status }}') }),
+            '',
+            t('nexus_ci.comment.error_details_heading'),
+            '',
+            errorDetails,
+            '',
+            t('nexus_ci.comment.fix_heading'),
+            t('nexus_ci.comment.fix_build'),
+            t('nexus_ci.comment.fix_errors'),
+            t('nexus_ci.comment.fix_tests'),
+            '',
+            '---',
+            t('nexus_ci.comment.footer', { time: new Date().toLocaleString(t('nexus_ci.time.locale'), { timeZone: t('nexus_ci.time.zone') }) }),
+          ].join('\n');
+          
+          if (botComment) {
+            await github.rest.issues.updateComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: botComment.id,
+              body: failureMessage
+            });
+          } else {
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: failureMessage
+            });
+          }
+
+    - name: Create Check Run
+      if: always()
+      uses: actions/github-script@v9
+      with:
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+        script: |
+          const { t } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
+          // Show the fixed status output in the check result language
+          const showStatus = (value) => ({ '✅ passed': t('nexus_ci.status.success'), '❌ failed': t('nexus_ci.status.failure') })[value] ?? value;
+          const conclusion = '${{ steps.report.outputs.overall_status }}' === '✅ passed' ? 'success' : 'failure';
+          const summary = t(conclusion === 'success' ? 'nexus_ci.check.summary_success' : 'nexus_ci.check.summary_failure');
+          
+          await github.rest.checks.create({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            name: 'Build Verification',
+            head_sha: context.sha,
+            status: 'completed',
+            conclusion: conclusion,
+            output: {
+              title: '🔧 CI Build Check',
+              summary: summary,
+              text: `
+              ${t('nexus_ci.label.compile')}: ${showStatus('${{ steps.report.outputs.compile_status }}')}
+              ${t('nexus_ci.label.test')}: ${showStatus('${{ steps.report.outputs.test_status }}')}  
+              ${t('nexus_ci.label.build')}: ${showStatus('${{ steps.report.outputs.build_status }}')}
+              `
+            }
+          });
+
+    - name: Fail Job on Build Failure
+      if: steps.report.outputs.overall_status == '❌ failed'
+      run: |
+        echo "❌ The build failed. Check the error messages above."
+        exit 1
