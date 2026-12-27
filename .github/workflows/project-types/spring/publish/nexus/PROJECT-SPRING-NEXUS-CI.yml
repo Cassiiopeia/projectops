@@ -98,7 +98,7 @@ jobs:
       run: |
         set +e
         ./gradlew compileJava compileTestJava 2>&1 | tee compile_output.txt
-        echo "compile_exit_code=$?" >> $GITHUB_OUTPUT
+        echo "compile_exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
         set -e
       continue-on-error: true
 
@@ -107,7 +107,7 @@ jobs:
       run: |
         set +e
         ./gradlew test 2>&1 | tee test_output.txt
-        echo "test_exit_code=$?" >> $GITHUB_OUTPUT
+        echo "test_exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
         set -e
       continue-on-error: true
 
@@ -116,7 +116,7 @@ jobs:
       run: |
         set +e
         ./gradlew build -x test 2>&1 | tee build_output.txt
-        echo "build_exit_code=$?" >> $GITHUB_OUTPUT
+        echo "build_exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
         set -e
       continue-on-error: true
 
@@ -132,19 +132,19 @@ jobs:
         
         # Check compile status
         COMPILE_EXIT_CODE="${{ steps.compile.outputs.compile_exit_code }}"
-        if [ "$COMPILE_EXIT_CODE" != "0" ] && [ "$COMPILE_EXIT_CODE" != "" ]; then
+        if [ "$COMPILE_EXIT_CODE" != "0" ]; then
           COMPILE_STATUS="❌ failed"
         fi
         
         # Check test status
         TEST_EXIT_CODE="${{ steps.test.outputs.test_exit_code }}"
-        if [ "$TEST_EXIT_CODE" != "0" ] && [ "$TEST_EXIT_CODE" != "" ]; then
+        if [ "$TEST_EXIT_CODE" != "0" ]; then
           TEST_STATUS="❌ failed"
         fi
         
         # Check build status
         BUILD_EXIT_CODE="${{ steps.build.outputs.build_exit_code }}"
-        if [ "$BUILD_EXIT_CODE" != "0" ] && [ "$BUILD_EXIT_CODE" != "" ]; then
+        if [ "$BUILD_EXIT_CODE" != "0" ]; then
           BUILD_STATUS="❌ failed"
         fi
         

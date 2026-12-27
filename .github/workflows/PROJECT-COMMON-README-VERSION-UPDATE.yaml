@@ -95,6 +95,10 @@ jobs:
           
           # Get the latest version via version_manager.sh
           LATEST_VERSION=$(.github/scripts/version_manager.sh get | tail -n 1)
+          if [ -z "$LATEST_VERSION" ]; then
+            echo "❌ Could not read the version from version.yml"
+            exit 1
+          fi
           
           # Use today's date as the release date
           RELEASE_DATE=$(date '+%Y-%m-%d')

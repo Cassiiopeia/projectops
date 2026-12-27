@@ -162,6 +162,10 @@ jobs:
         id: version
         run: |
           VERSION=$(python3 .github/scripts/version_manager.py get 2>/dev/null | tail -n 1)
+          if [ -z "$VERSION" ]; then
+            echo "❌ Could not read the version from version.yml"
+            exit 1
+          fi
           BUILD_NUMBER=$(python3 -c 'import json,subprocess,sys; print(json.loads(subprocess.run([sys.executable, ".github/scripts/build_number.py", "next"], capture_output=True, encoding="utf-8").stdout)["build_number"])')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"

@@ -31,6 +31,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && format('PLAYSTORE depl
 on:
   push:
     branches: ["main"]
+    # @wizard paths-anchor (for monorepos the integrator injects the paths filter here)
   workflow_dispatch:
     inputs:
       # default = no choice made here: store-deploy.json, then repo variable ANDROID_DEPLOY_MODE, then store_only (an automatic release wakes this workflow with no inputs, and GitHub fills each input's default)
@@ -308,6 +309,10 @@ jobs:
         run: |
           # Get VERSION (x.y.z format)
           VERSION=$(./.github/scripts/version_manager.sh get | tail -n 1)
+          if [ -z "$VERSION" ]; then
+            echo "❌ Could not read the version from version.yml"
+            exit 1
+          fi
 
           # Get VERSION_CODE (a simple increasing number managed in version.yml)
           VERSION_CODE=$(./.github/scripts/version_manager.sh get-code)

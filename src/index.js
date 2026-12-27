@@ -327,11 +327,7 @@ async function detectInstallFacts({ opts, cwd, trace }) {
     source: opts.types.length ? "cli-flag(--type)" : "auto-detect(marker file scan)",
   });
   // version: existing version.yml first (SSoT — prevents overwriting on re-run) → CLI value → file detection
-  const version = (existing?.version) || opts.version || detectVersion(cwd);
-  trace.event("detect", "version", version, {
-    source: existing?.version ? "version.yml(existing value kept)"
-      : (opts.version ? "cli-flag(--project-version)" : "project file detection"),
-  });
+  let version = (existing?.version) || opts.version || "";
   const versionCode = existing?.versionCode ?? 1; // Keep the existing build number
   // An installed repository keeps the branch its workflows were written for: the GitHub default branch can be the
   // development branch, and taking it would move the release pipeline there
@@ -350,6 +346,12 @@ async function detectInstallFacts({ opts, cwd, trace }) {
   const paths = await resolveProjectPaths({
     root: cwd, types, paths: cliPaths,
     existingPaths: existing?.paths ?? new Map(), force: true, tty: false, io: {},
+  });
+  // Read after the paths are settled: in a monorepo the version comes from the folders the install uses
+  version ||= detectVersion(cwd, { types, paths });
+  trace.event("detect", "version", version, {
+    source: existing?.version ? "version.yml(existing value kept)"
+      : (opts.version ? "cli-flag(--project-version)" : "project file detection"),
   });
 
   for (const [ty, pth] of paths) {

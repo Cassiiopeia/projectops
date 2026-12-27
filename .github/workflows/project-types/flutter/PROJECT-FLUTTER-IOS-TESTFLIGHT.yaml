@@ -74,6 +74,7 @@ name: PROJECT-iOS-TestFlight-Deploy
 on:
   push:
     branches: ["main"]
+    # @wizard paths-anchor (for monorepos the integrator injects the paths filter here)
   workflow_dispatch:
     inputs:
       # Another runner for this run only, e.g. when xcode-27 gives none ("not acquired by Runner")
@@ -358,6 +359,10 @@ jobs:
           APP_IDENTIFIER: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
         run: |
           VERSION=$(./.github/scripts/version_manager.sh get | tail -n 1)
+          if [ -z "$VERSION" ]; then
+            echo "❌ Could not read the version from version.yml"
+            exit 1
+          fi
 
           echo "project_type=${{ env.PROJECT_TYPE }}" >> $GITHUB_OUTPUT
 

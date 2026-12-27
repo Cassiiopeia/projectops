@@ -369,6 +369,10 @@ jobs:
           APP_IDENTIFIER: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
         run: |
           VERSION=$(./.github/scripts/version_manager.sh get | tail -n 1)
+          if [ -z "$VERSION" ]; then
+            echo "❌ Could not read the version from version.yml"
+            exit 1
+          fi
           # Scripts: default branch copy (previous step), else the branch's own. A script that does not know
           # --base-version is run again without it; if that fails too, keep the version.yml version.
           SCRIPTS_DIR="${CI_SCRIPTS_DIR:-.github/scripts}"
@@ -386,6 +390,10 @@ jobs:
           # Version decided by the previous step (test_version) — empty means the version_manager.sh value (same as the production workflow)
           VERSION="${{ steps.test_version.outputs.version }}"
           [ -z "$VERSION" ] && VERSION=$(./.github/scripts/version_manager.sh get | tail -n 1)
+          if [ -z "$VERSION" ]; then
+            echo "❌ Could not read the version from version.yml"
+            exit 1
+          fi
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
           # The repository_dispatch context commit is from the default branch, so read the HEAD actually built

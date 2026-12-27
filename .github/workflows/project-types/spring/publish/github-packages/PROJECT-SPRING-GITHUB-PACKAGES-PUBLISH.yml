@@ -69,6 +69,10 @@ jobs:
           else
             chmod +x .github/scripts/version_manager.sh
             VERSION=$(./.github/scripts/version_manager.sh get | tail -n 1)
+            if [ -z "$VERSION" ]; then
+              echo "❌ Could not read the version from version.yml"
+              exit 1
+            fi
             echo "📄 Version from version.yml: $VERSION"
           fi
           echo "version=$VERSION" >> $GITHUB_OUTPUT

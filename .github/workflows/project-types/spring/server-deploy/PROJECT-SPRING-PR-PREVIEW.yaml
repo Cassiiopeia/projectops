@@ -2206,6 +2206,8 @@ jobs:
           key: ${{ secrets.SSH_KEY }}
           port: ${{ env.SSH_PORT }}
           script: |
+            set -e
+
             export PATH=$PATH:/usr/local/bin
 
             PROJECT_NAME="${{ env.PROJECT_NAME }}"
