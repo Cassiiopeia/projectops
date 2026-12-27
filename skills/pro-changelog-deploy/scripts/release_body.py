@@ -33,8 +33,8 @@ def is_release_pull(detail: dict, version_text: str | None) -> bool:
     if version_text is None:
         return False
     head, base = parse_head_and_base(version_text)
-    return ((detail.get("head") or {}).get("ref") == (head or DEFAULT_HEAD_BRANCH)
-            and (detail.get("base") or {}).get("ref") == (base or DEFAULT_BASE_BRANCH))
+    # get_pull_detail gives head and base as branch names
+    return detail.get("head") == (head or DEFAULT_HEAD_BRANCH) and detail.get("base") == (base or DEFAULT_BASE_BRANCH)
 
 
 def is_items_only(text: str) -> bool:
