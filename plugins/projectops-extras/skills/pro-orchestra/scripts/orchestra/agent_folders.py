@@ -8,6 +8,7 @@ import os
 import re
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlsplit
 
 from .unlimited import DEFAULT_TIERS
 
@@ -22,6 +23,10 @@ PROVIDERS_KEY = "providers"
 MODELS_KEY = "models"
 # One model id line in YAML: "- id: x", "id: x" or "- {id: x, ...}"
 YAML_ID_PATTERN = re.compile(r"""^(?:-\s+)?\{?\s*id\s*:\s*(?P<id>"[^"]+"|'[^']+'|[^,}\s#]+)""")
+# Address line of a provider ("baseUrl: x" in YAML, "baseUrl" in JSON): only whether it is this computer is told
+YAML_ADDRESS_PATTERN = re.compile(r"""^base_?url\s*:\s*(?P<url>"[^"]+"|'[^']+'|\S+)""", re.IGNORECASE)
+JSON_ADDRESS_KEYS = ("baseUrl", "baseURL", "base_url")
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 ALIAS_UNSAFE_CHARACTERS = re.compile(r"[^A-Za-z0-9_.-]+")
 
 
@@ -42,6 +47,19 @@ def detect() -> list:
 
 def models_in(folder: Path) -> list:
     """provider/id of every custom model in the folder's models file (the first one found); [] when none can be read"""
+    text, is_json = _models_text(folder)
+    return _json_models(text) if is_json else _yaml_models(text)
+
+
+def local_models_in(folder: Path) -> list:
+    """The models_in whose provider address is this computer"""
+    text, is_json = _models_text(folder)
+    addresses = _json_addresses(text) if is_json else _yaml_addresses(text)
+    return [model for model in models_in(folder) if _is_this_computer(addresses.get(model.partition("/")[0]))]
+
+
+def _models_text(folder: Path) -> tuple:
+    """(text, is it JSON) of the models file; ("", False) when none can be read"""
     for name in MODELS_FILE_NAMES:
         path = folder / name
         try:
@@ -50,8 +68,16 @@ def models_in(folder: Path) -> list:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        return _json_models(text) if path.suffix == ".json" else _yaml_models(text)
-    return []
+        # JSON is valid YAML, so a .yml file may hold it
+        return text, path.suffix == ".json" or text.lstrip().startswith("{")
+    return "", False
+
+
+def _is_this_computer(address: Optional[str]) -> bool:
+    try:
+        return urlsplit(address or "").hostname in LOCAL_HOSTS
+    except ValueError:
+        return False
 
 
 def suggested_profiles(found: list) -> list:
@@ -90,6 +116,39 @@ def _json_models(text: str) -> list:
             if isinstance(model, dict) and isinstance(model.get("id"), str) and model["id"]:
                 found.append(f"{provider}/{model['id']}")
     return found
+
+
+def _json_addresses(text: str) -> dict:
+    """{provider: address}"""
+    try:
+        whole = json.loads(text)
+    except ValueError:
+        return {}
+    providers = whole.get(PROVIDERS_KEY) if isinstance(whole, dict) else None
+    return {provider: next((settings[key] for key in JSON_ADDRESS_KEYS if isinstance(settings.get(key), str)), None)
+            for provider, settings in (providers.items() if isinstance(providers, dict) else []) if isinstance(settings, dict)}
+
+
+def _yaml_addresses(text: str) -> dict:
+    """{provider: address}, read by indentation; an address below a model entry does not count"""
+    addresses: dict = {}
+    provider = provider_indent = setting_indent = None
+    is_inside = False
+    for raw in text.splitlines():
+        body = raw.strip()
+        if not body or body.startswith("#"):
+            continue
+        indent = len(raw) - len(raw.lstrip(" "))
+        if indent == 0:
+            is_inside, provider, provider_indent = body == f"{PROVIDERS_KEY}:", None, None
+        elif is_inside and (provider_indent is None or indent <= provider_indent):
+            provider, provider_indent, setting_indent = _unquoted(body[:-1]) if body.endswith(":") else None, indent, None
+        elif is_inside:
+            setting_indent = indent if setting_indent is None else setting_indent
+            matched = YAML_ADDRESS_PATTERN.match(body) if indent == setting_indent else None
+            if provider and matched:
+                addresses[provider] = _unquoted(matched.group("url"))
+    return addresses
 
 
 def _yaml_models(text: str) -> list:

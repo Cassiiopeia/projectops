@@ -485,5 +485,16 @@
   },
   "flow": {
     "step_started": "{task_id} ({step}) runs as job {job}."
+  },
+  "first_use": {
+    "intro": "I can split a big job into pieces and have other AI helpers do some of them, so this chat stays usable. Small jobs I do myself.\nI looked at this computer and suggest:",
+    "local": "- Routine chores (issues, reports, merges) go to the model on your own computer ({model}), one at a time. That uses no subscription.",
+    "local_unusable": "- There is a model on your own computer, but it cannot take chores from here yet. That needs Paseo or Orca. I will not install anything.",
+    "rest": "- Everything else goes to your AI accounts and uses their limits.\n- If an account runs out, I wait until it refills.\n- Helpers do not stop to ask before each command.\nThis only saves settings on this computer.",
+    "choices": "1 yes (recommended)  2 change something  3 no, don't ask again",
+    "change": "Ask what to change, find it in `questions` of this answer, then run the yes command with --answer <id>=<value> added. Helpers that ask before each command: --answer workers.permissions=runtime-default.",
+    "saved": "Saved. Say \"show my settings\" to see them.",
+    "declined": "Nothing saved, and I will not offer this again. Say \"set up orchestra\" any time.",
+    "unreadable": "config.json could not be read or written. Nothing was changed."
   }
 }
