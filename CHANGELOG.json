@@ -1,14 +1,36 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-27T04:33:18Z",
-    "currentVersion": "4.216.0",
+    "lastUpdated": "2026-12-27T07:00:23Z",
+    "currentVersion": "4.216.1",
     "projectType": "basic",
-    "totalReleases": 661,
+    "totalReleases": 662,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.216.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-27",
+      "pr_number": 2433,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **Bug fixes**\n  * Failing tests and deploys now show as failed, not passed\n  * A release no longer redeploys services it didn't change\n  * A version can no longer be lowered by mistake\n  * In a repo with several projects, each starts at the right version",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Failing tests and deploys now show as failed, not passed",
+            "A release no longer redeploys services it didn't change",
+            "A version can no longer be lowered by mistake",
+            "In a repo with several projects, each starts at the right version"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.216.0",
       "project_type": "basic",

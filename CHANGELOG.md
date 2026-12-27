@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.216.0  
-**Last updated:** 2026-12-27T04:33:18Z  
+**Current version:** 4.216.1  
+**Last updated:** 2026-12-27T07:00:23Z  
+
+---
+
+## [4.216.1] - 2026-12-27
+
+**PR:** #2433  
+
+**Bug fixes**
+- Failing tests and deploys now show as failed, not passed
+- A release no longer redeploys services it didn't change
+- A version can no longer be lowered by mistake
+- In a repo with several projects, each starts at the right version
 
 ---
 
