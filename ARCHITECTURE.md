@@ -37,7 +37,7 @@ src/bin/projectops.js
 |---|---|---|
 | `src/`, `test/` | The npx wizard and its tests (entry point `src/bin/projectops.js`; the repo keeps no top-level `bin/`, because the Claude app and Cowork refuse a plugin that has one) | No |
 | `.github/workflows/` | Workflows. `PROJECT-COMMON-*` are the shared set; `PROJECT-TEMPLATE-*` run only here | Common only |
-| `.github/workflows/project-types/<type>/` | Per-type workflows (`flutter`, `spring`, `react`, `node`, `python`, `common`) | By selection |
+| `.github/workflows/project-types/<type>/` | Per-type workflows (`flutter`, `spring`, `react`, `node`, `python`, `rust`, `common`) | By selection |
 | `.github/scripts/` | Python/shell helpers the workflows call (`version_manager`, `changelog_manager`, `issue_helper`, ...) | Yes |
 | `.github/util/` | Wizards for store deployment and Projects sync | By selection |
 | `skills/` | Agent skills (Claude Code plugin, Cursor install source) | No (installed separately) |

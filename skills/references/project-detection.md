@@ -13,7 +13,8 @@ Determine the type from which files exist at the project root.
 | **React / Next.js** (`react`) | `package.json` + `react` or `next` dependency, no `react-native` or `@react-native/*` | `src/` or `app/`, `tsconfig.json`, `next.config.js` |
 | **React Native CLI** (`react-native`) | `package.json` + `react-native` or `@react-native/*` dependency, no `expo` | `android/`, `ios/` directories |
 | **React Native (Expo)** (`react-native-expo`) | `package.json` + `expo` and `react-native` or `@react-native/*` dependency | `expo` key in `app.json`; `android/` and `ios/` may be absent |
-| **Node.js** (`node`) | `package.json` (only when no other type matches) | `express`, `fastify`, and so on |
+| **Node.js** (`node`) | `package.json` (only when no other type matches, or next to `rust`) | `express`, `fastify`, and so on |
+| **Rust** (`rust`) | `Cargo.toml` | `src/main.rs` or `src/lib.rs` |
 | **Basic** (`basic`) | Matches no other type | Only `version.yml` exists |
 <!-- /generated -->
 

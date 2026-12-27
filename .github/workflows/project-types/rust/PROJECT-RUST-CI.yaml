@@ -1,0 +1,72 @@
+# ===================================================================
+# Rust CI: cargo test and cargo build --release
+# ===================================================================
+#
+# Runs on pushes and PRs to develop. No secrets needed.
+# The toolchain is the one on the GitHub runner; a rust-toolchain(.toml) file in the project wins.
+# --locked is used only when the project commits Cargo.lock.
+#
+# Monorepo: APP_ROOT is the Cargo project folder (filled from version.yml project_paths at install).
+#
+# ===================================================================
+# 🔧 Per-project settings
+# ===================================================================
+# APP_ROOT : Cargo project folder relative to the repo root
+# ===================================================================
+
+name: PROJECT-RUST-CI
+
+on:
+  push:
+    branches:
+      - develop
+    # @wizard paths-anchor (for monorepos the integrator injects the paths filter here)
+  pull_request:
+    branches:
+      - develop
+    # @wizard paths-anchor (for monorepos the integrator injects the paths filter here)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APP_ROOT: "."  # @wizard auto:rust-root
+
+jobs:
+  build-check:
+    name: Rust test and release build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ env.APP_ROOT }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Preflight check
+        working-directory: ${{ github.workspace }}
+        run: |
+          if [ ! -f "$APP_ROOT/Cargo.toml" ]; then
+            echo "::error title=Preflight check::Cargo.toml is missing in '$APP_ROOT'. Commit it, or set APP_ROOT to the Cargo project folder."
+            exit 1
+          fi
+          echo "✅ Preflight check passed"
+
+      - name: Show toolchain and check the lock file
+        id: cargo
+        run: |
+          cargo --version
+          workspace_manifest="$(cargo locate-project --workspace --message-format plain)"
+          if [ -f "$(dirname "$workspace_manifest")/Cargo.lock" ]; then
+            echo "locked=--locked" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No Cargo.lock, building without --locked. Commit it for reproducible builds."
+          fi
+
+      - name: Test
+        run: cargo test ${{ steps.cargo.outputs.locked }}
+
+      - name: Build release
+        run: cargo build --release ${{ steps.cargo.outputs.locked }}

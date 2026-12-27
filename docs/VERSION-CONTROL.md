@@ -72,8 +72,11 @@ project_paths:
 | `react-native` | `Info.plist + build.gradle` | `CFBundleShortVersionString / versionName` |
 | `react-native-expo` | `app.json` | `"version": "1.0.0"` |
 | `node` | `package.json` | `"version": "1.0.0"` |
+| `rust` | `Cargo.toml` | `version = "1.0.0"` |
 | `basic` | `version.yml only` | - |
 <!-- /generated -->
+
+`rust`의 버전은 `[package] version`입니다. 패키지가 `version.workspace = true`를 쓰거나 가상 워크스페이스이면 `[workspace.package] version`을 씁니다. `cargo build --locked`가 깨지지 않도록 `Cargo.lock`의 프로젝트 자체 패키지 항목도 함께 고칩니다. 버전 키가 없으면 아무것도 쓰지 않습니다.
 
 ---
 

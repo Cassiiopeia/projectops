@@ -72,8 +72,11 @@ project_paths:
 | `react-native` | `Info.plist + build.gradle` | `CFBundleShortVersionString / versionName` |
 | `react-native-expo` | `app.json` | `"version": "1.0.0"` |
 | `node` | `package.json` | `"version": "1.0.0"` |
+| `rust` | `Cargo.toml` | `version = "1.0.0"` |
 | `basic` | `version.yml only` | - |
 <!-- /generated -->
+
+For `rust`, the version is `[package] version`, or `[workspace.package] version` when the package sets `version.workspace = true` or the manifest is a virtual workspace. The project's own entries in `Cargo.lock` are updated with it, so `cargo build --locked` keeps working. Without a version key nothing is written.
 
 ---
 

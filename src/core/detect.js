@@ -54,7 +54,7 @@ export function classifyPackageJson(pkgOrRaw) {
 
 /**
  * Marker scan of one folder > type ids in registry order (["basic"] when nothing matches)
- * has(relpath)=>bool, read(relpath)=>raw text|null. A fallback_only type counts only when nothing else matched.
+ * has(relpath)=>bool, read(relpath)=>raw text|null. fallback_only counts alone or beside keeps_fallback types.
  */
 export function detectTypesFromMarkers({ has, read }) {
   const types = [];
@@ -70,11 +70,25 @@ export function detectTypesFromMarkers({ has, read }) {
     types.push(type.id);
   }
   const fallbackIds = new Set(PROJECT_TYPES.filter((type) => type.detect.fallback_only).map((type) => type.id));
-  const result = types.length > 1 ? types.filter((id) => !fallbackIds.has(id)) : types;
+  const displacesFallback = types.some((id) => !fallbackIds.has(id) && !typeById(id).detect.keeps_fallback);
+  const result = displacesFallback ? types.filter((id) => !fallbackIds.has(id)) : types;
   return result.length ? [...new Set(result)] : ["basic"];
 }
 
 const VERSION_RE = /^\d+\.\d+\.\d+$/;
+
+// Cargo.toml: [package] version, else [workspace.package] version. Versions in other tables are not the project's
+function cargoVersion(content) {
+  const found = {};
+  let table = "";
+  for (const line of (content || "").split("\n")) {
+    const header = line.match(/^\s*\[(.*)\]\s*(?:#.*)?$/);
+    if (header) { table = header[1].replace(/\s/g, ""); continue; }
+    const m = line.match(/^\s*version\s*=\s*["'](\d+\.\d+\.\d+)["']/);
+    if (m) found[table] ??= m[1];
+  }
+  return found.package ?? found["workspace.package"] ?? null;
+}
 
 // Version detection (behavior spec §3.3) — first success in order. Injects read(relpath)=>string|null.
 export function detectVersionFromFiles({ read, readJson, hasJq, gitTag }) {
@@ -91,6 +105,7 @@ export function detectVersionFromFiles({ read, readJson, hasJq, gitTag }) {
   if ((v = grab(read("build.gradle"), /version\s*=\s*["']?(\d+\.\d+\.\d+)/))) return v;
   if ((v = grab(read("pubspec.yaml"), /^version:\s*(\d+\.\d+\.\d+)/))) return v;
   if ((v = grab(read("pyproject.toml"), /version\s*=\s*["']?(\d+\.\d+\.\d+)/))) return v;
+  if ((v = cargoVersion(read("Cargo.toml")))) return v;
   if (gitTag) { const t = String(gitTag).replace(/^v/, ""); if (VERSION_RE.test(t)) return t; }
   return "0.0.1";
 }

@@ -114,6 +114,7 @@ Each row's incidents really happened because someone edited without reading that
 | `react-native` | React Native CLI (no app workflows) | `Info.plist + build.gradle` |
 | `react-native-expo` | Expo | `app.json` |
 | `node` | Node.js | `package.json` |
+| `rust` | Cargo | `Cargo.toml` |
 | `basic` | General purpose | `version.yml only` |
 <!-- /generated -->
 
