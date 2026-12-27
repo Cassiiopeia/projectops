@@ -6,13 +6,23 @@ import { exists, readText, copyDirSync, remove } from "./fsutil.js";
 import { DOCS_TO_REMOVE, PLUGIN_ITEMS_TO_REMOVE } from "./exclusions.js";
 import { DEFAULT_VERSION } from "../context.js";
 import { TEMPLATE_REPO } from "./paths.js";
+import { chooseTemplateRef, installerVersion } from "./template-ref.js";
+import { t } from "../i18n/index.js";
+
+// Set by a fetch that saw a later release: the run says it once more when it ends
+let newerReleaseMessage = "";
+export function takeNewerReleaseMessage() {
+  const message = newerReleaseMessage;
+  newerReleaseMessage = "";
+  return message;
+}
 
 // Folders this process fetched; anything else left there is from a run that did not finish
 const acquired = new Set();
 
 // Fetch the template into tempDir.
 // source:
-//   {type:'git', repo?}   → git clone --depth 1 (default repo=TEMPLATE_REPO)
+//   {type:'git', repo?, isLatestWanted?} → git clone --depth 1 of the installer's release tag (default repo=TEMPLATE_REPO)
 //   {type:'local', path}  → copy a local tree (for offline equivalence checks)
 // Skip if this process already fetched it (prevents duplicate calls). Calls applyExclusions automatically after fetching.
 // keep: exclusion entries to keep (skill install path needs scripts/common > ["scripts"])
@@ -33,7 +43,13 @@ export function acquireTemplate({ tempDir, source = { type: "git" }, keep = [], 
     // clone discards stdio, so the cause of failure is lost — a read-only folder would be misreported as "could not download".
     // Create it first so permission errors (EACCES/EPERM/EROFS) surface as is. clone works into an empty folder.
     mkdirSync(tempDir, { recursive: true });
-    execFileSync("git", ["clone", "-c", "core.longpaths=true",
+    const { ref, notice, newerVersion } = chooseTemplateRef({ repo, isLatestWanted: source.isLatestWanted });
+    if (notice) onStatus(t(notice, { version: installerVersion() }));
+    if (newerVersion) {
+      newerReleaseMessage = t(source.isLatestWanted ? "template.newerInstaller" : "template.newer", { newer: newerVersion, version: installerVersion() });
+      onStatus(newerReleaseMessage);
+    }
+    execFileSync("git", ["clone", "-c", "core.longpaths=true", ...(ref ? ["--branch", ref] : []),
       // Install the files with the line endings the repository stores: a CRLF shell script fails on a Linux runner
       "-c", "core.autocrlf=false", "-c", "core.eol=lf", "--depth", "1", "--quiet", repo, tempDir], { stdio: ["ignore", "ignore", "pipe"] });
   }

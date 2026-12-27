@@ -182,7 +182,7 @@ It is not for you if your code is not on GitHub with GitHub Actions, or if you w
 - **GitHub only.** It relies on GitHub Actions, issues and PRs.
 - **A release branch.** New installs release with a PR from the default branch into `deploy`. If the default branch is the one that deploys, work collects on `develop` and a `develop` → `main` PR releases (this repository works that way). Branch names are set in `version.yml`.
 - **About 60 files** land in your repo (workflows, helper scripts, templates).
-- **Frequent releases.** `latest` follows `main`; `npx projectops@<version>` pins the installer only, not the workflow templates.
+- **Frequent releases.** `npx projectops@latest` takes the newest; `npx projectops@<version>` installs the templates of that version.
 - **Server deploys assume a Docker host reachable over SSH.** A personal access token is optional ([setup](https://cassiiopeia.github.io/projectops/getting-started)).
 
 Supported types: <!-- generated: project-types:types-list -->`flutter`, `spring`, `python`, `react`, `react-native`, `react-native-expo`, `node`, `rust`, `basic`<!-- /generated --> (`react` includes Next.js). Comment commands such as `@projectops server build` and `@projectops build app`: [PR Preview](https://cassiiopeia.github.io/projectops/pr-preview), [Flutter builds](https://cassiiopeia.github.io/projectops/flutter-test-build-trigger), [Issue automation](https://cassiiopeia.github.io/projectops/issue-automation).

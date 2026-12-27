@@ -10,7 +10,9 @@ import { reportFatal } from "./cli/errors.js";
 import { createContext } from "./context.js";
 import { PATHS } from "./core/paths.js";
 import { remove, readEditedText } from "./core/fsutil.js";
-import { acquireTemplate, readTemplateVersion } from "./core/assets.js";
+import { acquireTemplate, readTemplateVersion, takeNewerReleaseMessage } from "./core/assets.js";
+import { installerVersion } from "./core/template-ref.js";
+import { compareVersions } from "./core/breaking.js";
 import { SHARED_SCRIPTS_DIR_NAME } from "./core/ide/skills-copy.js";
 import { detectTypes, detectVersion, detectDefaultBranch, releaseBaseBranch, detectRepoName, makeResolvers } from "./core/detect-fs.js";
 import { parseExisting } from "./core/version-yml.js";
@@ -68,7 +70,21 @@ export async function run(argv, options = {}) {
     // The run trace was already closed in runCore's finally.
     reportFatal(err);
     return 1;
+  } finally {
+    const newerRelease = takeNewerReleaseMessage();
+    if (newerRelease) console.error(newerRelease);
   }
+}
+
+// The repository already holds a later template than this installer brings: true = stop, nothing is written
+function isDowngradeRefused(opts, cwd) {
+  if (opts.allowDowngrade || opts.mode === "skills") return false;
+  const versionFile = join(cwd, PATHS.versionFile);
+  const installed = existsSync(versionFile) ? parseExisting(readEditedText(versionFile))?.templateVersion : "";
+  const version = installerVersion();
+  if (!installed || !version || compareVersions(installed, version) <= 0) return false;
+  console.error(t("downgrade.stopped", { installed, version }));
+  return true;
 }
 
 function peekLangAndForce(argv) {
@@ -100,6 +116,8 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
   setLang(langInfo.lang, langInfo.source);
   const readOnlyExitCode = await runReadOnlyMode(opts, cwd);
   if (readOnlyExitCode !== null) return readOnlyExitCode;
+  if (isDowngradeRefused(opts, cwd)) return 1;
+  if (source.type === "git" && opts.isLatestTemplateWanted) source = { ...source, isLatestWanted: true };
 
   if (opts.mode === "skills") return await runSkillsMode({ cwd, source, opts });
   // Interactive mode — run with no args or --mode interactive

@@ -62,6 +62,8 @@ export function parseArgs(argv) {
     removeLegacy: false, // Also move old-generation deploy workflows (confirm tier) aside as .bak
     addNewWorkflows: false, // --add-workflows: an update also installs workflows that are new since the install
     allowBranchChange: false, // --allow-branch-change: apply an update that moves workflows to another branch
+    allowDowngrade: false, // --allow-downgrade: install over a later template version
+    isLatestTemplateWanted: false, // --template latest: templates of the default branch instead of the installer's version
     createDevelopmentBranch: false, // Create and push the development branch non-interactively (writes to the remote, so only when explicit)
     pathsCsv: "",            // Raw "flutter=app,react=client" (normalized in the resolve step)
     force: false,
@@ -237,6 +239,13 @@ export function parseArgs(argv) {
       case "--remove-legacy": result.removeLegacy = true; break;
       case "--add-workflows": result.addNewWorkflows = true; break;
       case "--allow-branch-change": result.allowBranchChange = true; break;
+      case "--allow-downgrade": result.allowDowngrade = true; break;
+      case "--template": {
+        const v = args.shift() ?? "";
+        if (v !== "latest") throw new CliError(t("args.template", { v }));
+        result.isLatestTemplateWanted = true;
+        break;
+      }
       case "--create-development-branch": result.createDevelopmentBranch = true; break;
       case "--json": result.json = true; break;
       case "--npm-publish":

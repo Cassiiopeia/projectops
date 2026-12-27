@@ -70,6 +70,8 @@ ${typeListLines("supported: ")}
       --issue-comment-language LANG  repo | auto | en | ko. Language of the issue helper comment (auto = the issue's own, default repo)
       --deploy TARGET      where the app is deployed, pick one: docker-ssh (SSH + Docker server workflows) | vercel | none
                            omitted: docker-ssh for spring, python, react; other types ignore it
+      --template latest    templates of the main branch instead of the installer's version
+      --allow-downgrade    install over a later template version
       --publish CSV        publish targets: nexus,npm,github-packages,crates,github-release. omitted: none
       --development-branch NAME   development branch, only when the default branch deploys. Default develop
       --create-development-branch   create the development branch from the default branch and push it to origin when it
