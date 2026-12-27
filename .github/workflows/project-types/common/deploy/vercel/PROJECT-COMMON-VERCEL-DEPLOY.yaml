@@ -74,7 +74,22 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         working-directory: ${{ env.PROJECT_PATH }}
         run: |
-          URL=$(vercel deploy --prod --yes --token="$VERCEL_TOKEN" 2>&1 | grep -oE "https://[^[:space:]]*\.vercel\.app" | tail -1)
+          STATUS=0
+          OUTPUT=$(vercel deploy --prod --yes --token="$VERCEL_TOKEN" 2>&1) || STATUS=$?
+          # The log is shown for diagnosis, with the token cut out of it
+          if [ -n "$VERCEL_TOKEN" ]; then
+            OUTPUT=${OUTPUT//"$VERCEL_TOKEN"/***}
+          fi
+          printf '%s\n' "$OUTPUT"
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::vercel deploy failed (exit $STATUS)"
+            exit "$STATUS"
+          fi
+          URL=$(printf '%s\n' "$OUTPUT" | grep -oE "https://[^[:space:]]*\.vercel\.app" | tail -n 1 || true)
+          if [ -z "$URL" ]; then
+            echo "::error::vercel deploy printed no deployment address"
+            exit 1
+          fi
           echo "deployment_url=${URL}" >> $GITHUB_OUTPUT
 
       - name: Deployment summary
