@@ -43,7 +43,7 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
   // Project nature: CLI --intent → saved value. Basis for deriving deploy/publish.
   let intent = flags.intent ?? stored.intent ?? null;
   // Deploy/publish axes: flag → saved value → default (docker-ssh only when applicable).
-  let deploy = flags.deployTarget ?? stored.deploy ?? defaultDeployTarget(types, cwd);
+  let deploy = flags.deployTarget ?? stored.deploy ?? defaultDeployTarget(types, cwd, { isExisting: !!existing });
   let publish = (flags.publishTargets ?? stored.publish ?? []).filter((t) => !flags.publishRemovals?.includes(t));
   // With --intent and no flag for that axis, intent derives the axis (non-interactive)
   if (flags.intent != null) {

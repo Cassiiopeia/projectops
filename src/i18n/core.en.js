@@ -56,6 +56,7 @@ export default {
   "release.branchFailed": "Branch {branch} could not be created ({reason}). Run it yourself:",
   "release.branchNotRequested": "Create the branch {branch} (after {base} has the workflows):",
   "run.orphanNotice": "⚠️ Workflow of an unselected type ({type}) is left behind: {file}. You can clean it up in the interactive wizard (npx projectops).",
+  "copy.rustServerSkipped": "Rust server deploy not installed: the Rust folder ({folder}) needs a Dockerfile of its own, not shared with another server",
   "copy.templateStructureError": "Template repository layout is broken: the project-types folder was not found.",
   "copy.incomingSaveFailed": "⚠️ Could not save the incoming copy ({file}): {error} — continuing without the merge notice.",
   "copy.releaseGateInvalid": "⚠️ Release gate: version.yml release_gate.workflow '{value}' is not a workflow file name in .github/workflows/ (for example PROJECT-RELEASE-GATE.yaml). The store workflows were installed without a gate.",

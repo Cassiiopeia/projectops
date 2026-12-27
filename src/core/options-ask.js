@@ -89,10 +89,12 @@ export function applicableTargets(types = []) {
 }
 // Deploy target when nothing is chosen: docker-ssh where the types have it. A Rust project alone is often an
 // executable or a library, so it needs a Dockerfile to count as a server
-export function defaultDeployTarget(types, root) {
+export function defaultDeployTarget(types, root, { isExisting = false } = {}) {
   if (!applicableTargets(types).deploy.includes("docker-ssh")) return "none";
   const serverTypes = types.filter((type) => TYPE_DEPLOY_TARGETS[type]?.includes("docker-ssh"));
-  return serverTypes.every((type) => type === "rust") && !hasRustServerFiles(root) ? "none" : "docker-ssh";
+  if (!serverTypes.every((type) => type === "rust")) return "docker-ssh";
+  // an install without a deploy value never had a Rust server workflow, so it is not recorded as deploying
+  return !isExisting && hasRustServerFiles(root) ? "docker-ssh" : "none";
 }
 
 // changelog generator provider.

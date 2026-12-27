@@ -81,7 +81,7 @@ env:
   PROJECT_NAME: "__PROJECT_NAME__"  # @wizard ask:@repo
 
   # 🌐 Port settings
-  DEPLOY_PORT: "__DEPLOY_PORT__"  # @wizard ask:8080
+  DEPLOY_PORT: "__DEPLOY_PORT__"  # @wizard ask:8090
 
   # 🦀 Folder with Cargo.toml and Dockerfile, relative to the repo root
   APP_ROOT: "."  # @wizard auto:rust-root

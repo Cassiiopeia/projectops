@@ -6,11 +6,25 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { exists } from "./fsutil.js";
+import { PROJECT_TYPES } from "./project-types.js";
 
 // Server deploy (<type>/server-deploy/) is installed only for docker-ssh
 export const SERVER_DEPLOY_DIR = "server-deploy";
 export function serverDeployEnabled(deployTarget) {
   return (deployTarget || "docker-ssh") === "docker-ssh";
+}
+
+const SERVER_TYPES = PROJECT_TYPES.filter((type) => type.axes.deploy.includes("docker-ssh")).map((type) => type.id);
+const RUST_SERVER_WORKFLOW = "PROJECT-RUST-SIMPLE-CICD.yaml";
+
+// A Rust project is often an executable or a library. Alone, the deploy choice is about it. Beside another server
+// type it counts as a server only with a Dockerfile in a folder of its own. An installed copy keeps updating
+export function isServerDeployWanted(type, { types = [], paths = new Map(), targetRoot = "." }) {
+  if (type !== "rust") return true;
+  const otherServers = types.filter((other) => other !== "rust" && SERVER_TYPES.includes(other));
+  if (!otherServers.length || exists(join(targetRoot, ".github", "workflows", RUST_SERVER_WORKFLOW))) return true;
+  const folder = paths.get(type) || ".";
+  return exists(join(targetRoot, folder, "Dockerfile")) && otherServers.every((other) => (paths.get(other) || ".") !== folder);
 }
 
 // Optional folders under common/. Order is copy order (do not change the order shown in logs and summaries).

@@ -15,7 +15,7 @@ import { collectBranchNames, compareBranchLines } from "../branch-diff.js";
 import { saveIncoming, lineDiffCounts } from "../incoming.js";
 import { branchStatus } from "../git-branch.js";
 import { PUBLISH_TARGETS } from "../constants.js";
-import { commonOptionalGroups, serverDeployEnabled, SERVER_DEPLOY_DIR } from "../workflow-groups.js";
+import { commonOptionalGroups, serverDeployEnabled, isServerDeployWanted, SERVER_DEPLOY_DIR } from "../workflow-groups.js";
 import { parseTemplateOptions } from "../version-yml.js";
 import { resolveReleaseGate, releaseGateProblems, hasReleaseGateMarker, workflowsMissingGate } from "../release-gate.js";
 import { t } from "../../i18n/index.js";
@@ -368,7 +368,7 @@ export function copyWorkflows(context, tempDir, targetRoot = ".", hooks = {}) {
   // (2~4) per type
   for (const type of types) {
     const asks = new Map();
-    copyWorkflowsForType(type, projectTypesDir, workflowsDir, { deployTarget, publishTargets, ...context, envOptsFor, collectAsks: asks, decisions, trace, baseline }, counters);
+    copyWorkflowsForType(type, projectTypesDir, workflowsDir, { deployTarget, publishTargets, ...context, targetRoot, envOptsFor, collectAsks: asks, decisions, trace, baseline }, counters);
     if (asks.size) deployValues.set(type, asks);
   }
 
@@ -622,7 +622,12 @@ function copyWorkflowsForType(type, projectTypesDir, workflowsDir, ctx, counters
 
   // server-deploy — included only with deploy=docker-ssh
   const serverDeployDir = join(typeDir, SERVER_DEPLOY_DIR);
-  if (exists(serverDeployDir) && serverDeployEnabled(deployTarget)) {
+  const isServerDeployAsked = exists(serverDeployDir) && serverDeployEnabled(deployTarget);
+  if (isServerDeployAsked && !isServerDeployWanted(type, ctx)) {
+    // only the traced pass speaks: the untraced one that works out what is left out runs the same code
+    if (trace) console.error(t("copy.rustServerSkipped", { folder: paths.get(type) || "." }));
+    trace?.event("copy", "skipped", SERVER_DEPLOY_DIR, { group: type, reason: "no-own-dockerfile" });
+  } else if (isServerDeployAsked) {
     const { newFiles, unchanged, changed, upstream } = classify(serverDeployDir, workflowsDir, envOpts, baseline);
     for (const f of unchanged) counters.keepUnchanged(f, `${type}/server-deploy`);
     for (const f of newFiles) { if (counters.skipNew(serverDeployDir, f, `${type}/server-deploy`)) continue; copyFileSync(join(serverDeployDir, f), join(workflowsDir, f)); counters.copied++; counters.copiedFiles.push(f); trace?.event("copy", "copied", f, { group: `${type}/server-deploy` }); }

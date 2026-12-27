@@ -62,12 +62,13 @@ export function typedKey(type, key) {
 
 // Types whose deploy workflows name the container, image and volume after PROJECT_NAME alone
 // (react adds its own suffix, so it cannot collide)
-const SERVICE_NAMED_TYPES = ["spring", "python"];
+const SERVICE_NAMED_TYPES = ["spring", "python", "rust"];
 
 // Default service name of one type: the first server type keeps the repository name,
 // every later one gets a "-<type>" suffix so a monorepo never deploys two types into one container
 export function serviceName(repoName, type, types = []) {
-  const named = types.filter((t) => SERVICE_NAMED_TYPES.includes(t));
+  // rust last: adding it must not rename the service of a server that was already there
+  const named = types.filter((t) => SERVICE_NAMED_TYPES.includes(t)).sort((a, b) => (a === "rust") - (b === "rust"));
   return named.indexOf(type) > 0 && repoName ? `${repoName}-${type}` : repoName;
 }
 

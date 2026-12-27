@@ -75,6 +75,22 @@ export const OPTIONAL_SECRETS = new Set(["MODEL_API_KEY", "_GITHUB_PAT_TOKEN", "
 
 const SECRET_RE = /secrets\.([A-Z_][A-Z0-9_]*)/g;
 
+// One secret of each group is enough (the server login is a password or a key, chosen by SSH_AUTH_METHOD)
+const ONE_OF_SECRET_GROUPS = [["SERVER_PASSWORD", "SSH_KEY"]];
+// A config file the server workflows of these types run without. App builds may need the same name, so
+// it is optional only when nothing else uses it
+const OPTIONAL_SERVER_FILES = ["ENV_FILE", "APPLICATION_PROD_YML"];
+const SERVER_WORKFLOW_RE = /^PROJECT-(PYTHON|RUST|SPRING)-/;
+
+/** Required secrets (name > files) split for the finish screen: required, one-of groups, optional */
+export function groupSecrets(secrets) {
+  const names = [...secrets.keys()];
+  const oneOf = ONE_OF_SECRET_GROUPS.filter((group) => group.every((name) => secrets.has(name)));
+  const optional = OPTIONAL_SERVER_FILES.filter((name) => secrets.get(name)?.every((file) => SERVER_WORKFLOW_RE.test(file)));
+  const grouped = new Set([...oneOf.flat(), ...optional]);
+  return { required: names.filter((name) => !grouped.has(name)), oneOf, optional };
+}
+
 // GitHub secrets required by the installed workflows.
 // Because the finish screen said nothing, values the deploy workflows actually need, like
 // SERVER_HOST and SSH_KEY, never surfaced. Right after install the deploy cannot run,
