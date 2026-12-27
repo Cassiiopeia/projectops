@@ -59,7 +59,7 @@
   "release.comment.merge_failed": "❌ Auto merge failed. Please merge manually.",
   "release.comment.merge_failed_no_pat": "❌ Auto merge failed: no PAT is configured. Add `_GITHUB_PAT_TOKEN` under Settings > Secrets, or add the GitHub Actions bot as an exception in Branch Protection Rules.",
   "dispatch.comment.title": "⚠️ **Could not run the follow-up workflows of this release automatically**",
-  "dispatch.comment.intro": "This repository has no PAT (`_GITHUB_PAT_TOKEN`), so after the release merge the follow-up\nworkflows are started directly. Every one of those calls failed.",
+  "dispatch.comment.intro": "This repository has no PAT (`_GITHUB_PAT_TOKEN`), so after the release merge the follow-up\nworkflows are started directly. The ones below did not start.",
   "dispatch.comment.col_workflow": "Workflow",
   "dispatch.comment.col_reason": "Reason",
   "dispatch.comment.check_heading": "**What to check**",
