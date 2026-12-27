@@ -104,7 +104,7 @@ def cmd_update_pr(args) -> int:
         body_path = _resolve_body_file(args.body_file)
         body = body_path.read_text(encoding="utf-8") if body_path else None
     # Release notes replace only our block: what people and other tools wrote in the body stays
-    if body is not None and release_notes.read(body):
+    if body is not None and (release_notes.has_marker(body) or release_notes.read(body)):
         root = _git_root_or_cwd()
         try:
             current = get_pull_detail(args.owner, args.repo, args.number, pat).get("body") or ""
