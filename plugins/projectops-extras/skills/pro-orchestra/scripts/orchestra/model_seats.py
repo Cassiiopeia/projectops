@@ -45,15 +45,20 @@ def declared(effective) -> list:
 
 def seat_of(effective, profile: unlimited.UnlimitedProfile, machine: Optional[str] = None) -> Optional[Seat]:
     """None for a model without a limit; machine: the model is served there, counted on this computer"""
-    same_model = [profile, *(other for other in declared(effective) if other.model == profile.model)]
+    # Compared the way the seat is named, so another spelling of the id cannot name the same seat with a higher limit
+    same_model = [profile, *(other for other in declared(effective) if _slug(other.model) == _slug(profile.model))]
     total, per_lead = (min((getattr(other, key) for other in same_model if getattr(other, key) is not None), default=None)
                        for key in unlimited.LIMIT_KEYS)
     if total is None and per_lead is None:
         return None
     # Keyed by the model id, so two aliases of one served model share the seats
     parts = [machine, profile.model] if machine else [profile.model]
-    slug = ":".join(_UNSAFE_CHARACTERS.sub("-", part.lower()).strip("-") or "x" for part in parts)
+    slug = ":".join(_slug(part) for part in parts)
     return Seat((SEAT_PREFIX + slug)[:_NAME_LIMIT], profile.alias, total, per_lead)
+
+
+def _slug(text: str) -> str:
+    return _UNSAFE_CHARACTERS.sub("-", text.lower()).strip("-") or "x"
 
 
 def seats_configured(effective) -> list:

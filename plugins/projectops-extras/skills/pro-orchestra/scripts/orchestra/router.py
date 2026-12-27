@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence, Union
 
 from . import lead_state, ledger, machine, unlimited
-from .config import Effective
+from .config import Effective, user_settings
 from .defaults import DEFAULTS, REVIEW_KINDS, TIER_ORDER
 from .refusal import Refusal
 from .usage import ProfileUsage
@@ -103,6 +103,9 @@ def kind_refusal(effective: Effective, kind: str) -> Optional[Refusal]:
 def unlimited_refusal(effective: Effective) -> Optional[Refusal]:
     """bad_unlimited_profiles while an unlimited_profiles entry cannot be used: quota would be spent where the owner meant none"""
     _profiles, problems = unlimited.configured(effective)
+    # The computer's own list too: a project list replaces it, and a broken entry there would drop that model's limit
+    own_problems = unlimited.parsed(user_settings().get(unlimited.UNLIMITED_KEY))[1]
+    problems = [*problems, *(problem for problem in own_problems if problem not in problems)]
     return Refusal("bad_unlimited_profiles", {"problems": problems}) if problems else None
 
 

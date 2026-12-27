@@ -148,9 +148,11 @@ class PaseoRuntime:
             return _spawn_on_machine(tool_input, machine, settings, provider, effort)
         # runtimes.paseo.mode wins; else the bypass mode of the provider; else Paseo's agent default applies
         mode = settings.get("mode")
-        # A mode named for subscription agents is not one omp or pi takes
-        if not (isinstance(mode, str) and mode) or (not profile and mode not in UNLIMITED_AGENT_MODES.get(provider, ())):
+        if not (isinstance(mode, str) and mode):
             mode = _bypass_mode(settings, provider)
+        elif not profile and mode not in UNLIMITED_AGENT_MODES.get(provider, ()):
+            # omp and pi do not take a subscription agent's mode; a restrictive one must not turn into their bypass mode
+            mode = _bypass_mode(settings, provider) if mode in BYPASS_MODE_BY_PROVIDER.values() else None
         session_settings = {"modeId": mode} if isinstance(mode, str) and mode else {}
         if effort:
             session_settings["thinkingOptionId"] = effort

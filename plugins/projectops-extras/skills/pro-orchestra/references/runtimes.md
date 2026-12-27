@@ -46,7 +46,7 @@ Workers start without permission prompts by default (`workers.permissions=bypass
 
 | Runtime | With `bypass` |
 |---|---|
-| `paseo` | The call carries `settings.modeId`: `bypassPermissions` (Claude), `full-access` (Codex), `full` (omp); others get none |
+| `paseo` | The call carries `settings.modeId`: `bypassPermissions` (Claude), `full-access` (Codex), `full` (omp; none when `runtimes.paseo.mode` names a restrictive mode omp lacks); others get none |
 | `claude-code` | The Agent tool takes no mode: a sub-agent runs with the lead session's permission mode |
 | `orca` | No flag exists: Orca adds the arguments of its own agent settings (keep `--dangerously-skip-permissions` for Claude, `--dangerously-bypass-approvals-and-sandbox` for Codex); an open tab keeps its own mode |
 
