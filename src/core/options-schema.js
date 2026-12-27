@@ -248,7 +248,7 @@ export const FLAG_DETAILS = {
   },
   "--publish": {
     when: "Set it when the repo is a library published to a package registry.",
-    effect: "nexus installs NEXUS-CI and NEXUS-PUBLISH (spring); npm installs NODE-NPM-PUBLISH (needs NPM_TOKEN); github-packages installs GITHUB-PACKAGES-PUBLISH (spring). Several values are allowed.",
+    effect: "nexus installs NEXUS-CI and NEXUS-PUBLISH (spring); npm installs NODE-NPM-PUBLISH (needs NPM_TOKEN); github-packages installs GITHUB-PACKAGES-PUBLISH (spring); crates installs RUST-CRATES-PUBLISH (rust, needs CARGO_REGISTRY_TOKEN); github-release installs RUST-BINARY-RELEASE (rust). Several values are allowed.",
     omitted: "No publish workflow.",
     example: "npx projectops --mode workflows --force --type node --publish npm",
   },

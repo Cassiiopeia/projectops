@@ -44,6 +44,7 @@ export default {
   "done.branchCreateHint": "Create it from the default branch:",
   "done.legacyTitle": "{count} retired workflow(s) are still installed and run alongside their replacements",
   "done.legacyHint": "Delete them once the new workflow works, or rerun with --remove-legacy to rename them to .bak.",
+  "done.cratesFirstPublish": "crates.io: nothing is published yet. The first publish happens on the next push to {branch} and cannot be undone. Add the CARGO_REGISTRY_TOKEN secret before that",
   "done.reactNativeBare": "react-native (bare) has no app workflows yet; only version sync is installed. Expo projects: use --type react-native-expo",
   "done.verify.bad": "Fill these in .github/workflows, or deployment fails:",
   "done.secrets.title": "Register {count} secrets, or the workflows fail:",

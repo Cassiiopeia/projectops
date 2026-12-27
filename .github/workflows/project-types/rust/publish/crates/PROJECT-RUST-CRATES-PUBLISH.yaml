@@ -1,0 +1,147 @@
+# ===================================================================
+# Rust crate publish to crates.io
+# ===================================================================
+#
+# A published version cannot be replaced or removed, so it stops when in doubt.
+#
+# When it publishes: on the next push to the release branch (a release merge).
+# A run by hand only shows what would be published (dry run) unless "publish" is ticked.
+#
+# What it publishes: always the code of the tag v<version in version.yml>, never the
+# branch the run started from. Every selected crate must have that version.
+# All crates of the workspace except publish = false, in dependency order
+# (several crates need Cargo 1.90 or newer). A version already on crates.io is skipped.
+# Build and package are checked first, without the token.
+#
+# Required Secret:
+# - CARGO_REGISTRY_TOKEN: crates.io API token with publish permission
+#   Create: https://crates.io/settings/tokens
+#
+# ===================================================================
+# 🔧 Per-project settings
+# ===================================================================
+# APP_ROOT      : Cargo project folder relative to the repo root
+# CARGO_PACKAGE : publish only this crate. Empty = every publishable crate
+# ===================================================================
+
+name: PROJECT-RUST-CRATES-PUBLISH
+
+concurrency:
+  group: rust-crates-publish
+  cancel-in-progress: false
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish for real (off = only show and check what would be published)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  APP_ROOT: "."  # @wizard auto:rust-root
+  CARGO_PACKAGE: ""
+  # a run started by hand is a dry run; github-actions[bot] is how a release without a PAT starts this workflow
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.actor != 'github-actions[bot]' && !inputs.publish }}
+
+jobs:
+  publish-crate:
+    name: Publish to crates.io
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Switch to the released tag
+        id: release
+        run: |
+          read_version() { sed -n 's/^version:[[:space:]]*["'"'"']\{0,1\}\([0-9][0-9A-Za-z.+-]*\).*/\1/p' version.yml | head -n 1; }
+          VERSION=$(read_version)
+          if [ -z "$VERSION" ]; then
+            echo "::error title=Version::Could not read the version from version.yml."
+            exit 1
+          fi
+          TAG="v$VERSION"
+          # the release workflow pushes the tag around the same time as this run
+          for attempt in $(seq 1 30); do
+            git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null && break
+            if [ "$attempt" = "30" ]; then
+              echo "::error title=Missing tag::Tag $TAG is not on the remote, so this code is not released. Nothing was published."
+              exit 1
+            fi
+            sleep 10
+          done
+          git fetch --quiet --depth 1 origin "+refs/tags/$TAG:refs/tags/$TAG"
+          git checkout --quiet --force "refs/tags/$TAG"
+          if [ "$(read_version)" != "$VERSION" ]; then
+            echo "::error title=Version::Tag $TAG holds version $(read_version) in version.yml. Nothing was published."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Choose the crates to publish
+        id: select
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          METADATA=$(cargo metadata --no-deps --format-version 1 --manifest-path "$APP_ROOT/Cargo.toml")
+          # publish = false gives [], a list names the registries it may go to
+          SELECTED=$(echo "$METADATA" | jq -r --arg name "$CARGO_PACKAGE" '.packages[]
+            | select(.publish == null or (.publish | index("crates-io")))
+            | select($name == "" or .name == $name) | "\(.name) \(.version)"' | tr -d '\r')
+          if [ -z "$SELECTED" ]; then
+            echo "::error title=No crate::No publishable crate in '$APP_ROOT' (CARGO_PACKAGE='$CARGO_PACKAGE')."
+            exit 1
+          fi
+          OTHER=$(echo "$SELECTED" | awk -v version="$VERSION" '$2 != version')
+          if [ -n "$OTHER" ]; then
+            echo "::error title=Version mismatch::The release is $VERSION but these crates say otherwise. Nothing was published."
+            echo "$OTHER"
+            echo "Give them the release version, mark them publish = false, or set CARGO_PACKAGE."
+            exit 1
+          fi
+          PENDING=""
+          while read -r NAME CRATE_VERSION; do
+            STATUS=$(curl -s -o /dev/null -w '%{http_code}' -A "$GITHUB_REPOSITORY (github actions)" "https://crates.io/api/v1/crates/$NAME/$CRATE_VERSION")
+            case "$STATUS" in
+              200) echo "ℹ️ $NAME $CRATE_VERSION is already on crates.io" ;;
+              404) PENDING="$PENDING -p $NAME"; echo "- to publish: $NAME $CRATE_VERSION" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+              *) echo "::error title=crates.io check::crates.io answered $STATUS for $NAME $CRATE_VERSION. Run the workflow again."; exit 1 ;;
+            esac
+          done <<< "$SELECTED"
+          if [ "$(echo "$PENDING" | wc -w)" -gt 2 ]; then
+            CARGO_MINOR=$(cargo --version | sed -n 's/^cargo 1\.\([0-9]*\)\..*/\1/p')
+            if [ "${CARGO_MINOR:-0}" -lt 90 ]; then
+              echo "::error title=Old Cargo::Publishing several crates together needs Cargo 1.90 or newer."
+              exit 1
+            fi
+          fi
+          [ -n "$PENDING" ] || echo "Nothing to publish: every crate is already on crates.io at $VERSION." | tee -a "$GITHUB_STEP_SUMMARY"
+          # --locked only when the project commits Cargo.lock
+          WORKSPACE=$(cargo locate-project --workspace --message-format plain --manifest-path "$APP_ROOT/Cargo.toml")
+          LOCKED=""
+          if git ls-files --error-unmatch "$(dirname "$WORKSPACE")/Cargo.lock" >/dev/null 2>&1; then LOCKED="--locked"; fi
+          echo "pending=$PENDING" >> "$GITHUB_OUTPUT"
+          echo "locked=$LOCKED" >> "$GITHUB_OUTPUT"
+
+      - name: Build and package without the token
+        if: steps.select.outputs.pending != ''
+        run: cargo publish --dry-run --manifest-path "$APP_ROOT/Cargo.toml" ${{ steps.select.outputs.locked }} ${{ steps.select.outputs.pending }}
+
+      - name: Publish
+        if: steps.select.outputs.pending != '' && env.DRY_RUN != 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
+            echo "::error title=Missing secret::Add CARGO_REGISTRY_TOKEN to the repository secrets."
+            exit 1
+          fi
+          # already verified above: --no-verify keeps build scripts from running with the token
+          cargo publish --no-verify --manifest-path "$APP_ROOT/Cargo.toml" ${{ steps.select.outputs.locked }} ${{ steps.select.outputs.pending }}

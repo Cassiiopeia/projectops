@@ -115,7 +115,7 @@ npx projectops --intent library
 | `--paths type=path,...` | `project_paths` | default: repo root | Per-type project folders for monorepos, e.g. flutter=app,react=client. |
 | `--intent KIND` | `metadata.template.options.intent` | values: `app` `library` `both` `none` `manual`; default: inferred from --deploy/--publish | Project kind. Decides whether deploy and publish questions are asked. |
 | `--deploy TARGET` | `metadata.template.options.deploy` | values: `docker-ssh` `vercel` `none`; default: docker-ssh | Where the app is deployed. Pick one. |
-| `--publish CSV` | `metadata.template.options.publish` | values: `nexus` `npm` `github-packages`; default: none | Registries a library is published to. Several allowed. |
+| `--publish CSV` | `metadata.template.options.publish` | values: `nexus` `npm` `github-packages` `crates` `github-release`; default: none | Registries a library is published to. Several allowed. |
 | `--release-branch NAME` | `metadata.release_branch` | default: deploy for new installs; the stored layout for existing installs | The branch that deploys. Another branch than the default branch: work goes to the default branch and a default > release-branch PR releases (no develop). The default branch itself: a development branch (develop) collects work and a develop > default PR releases. |
 | `--development-branch NAME` | `metadata.development_branch` | default: develop | Development branch, only when the default branch deploys (--release-branch equal to the default branch). Rejected when the deploy branch is another branch. |
 | `--create-development-branch` |  | default: off | Non-interactive runs: create the development branch from the default branch and push it to origin when it does not exist (layout with a development branch). |
@@ -155,7 +155,7 @@ npx projectops --intent library
 | `metadata.release_branch` | string | default: deploy for new installs | wizard (--release-branch) | The branch that deploys. Equal to default_branch = development branch flow. Old name options.deploy_trigger_branch is still read and written with the same value when it is a separate branch. |
 | `metadata.template.options.intent` | enum | values: `app` `library` `both` `none` `manual` | wizard (--intent) | Project kind; derives the deploy and publish questions. |
 | `metadata.template.options.deploy` | enum | values: `docker-ssh` `vercel` `none`; default: docker-ssh | wizard (--deploy) | Where the app is deployed. |
-| `metadata.template.options.publish` | enum[] | values: `nexus` `npm` `github-packages`; default: `[]` | wizard (--publish) | Library registries. |
+| `metadata.template.options.publish` | enum[] | values: `nexus` `npm` `github-packages` `crates` `github-release`; default: `[]` | wizard (--publish) | Library registries. |
 | `metadata.template.options.secret_backup` | boolean | default: `false` | wizard (--secret-backup) | Secret-to-server upload workflow installed. |
 | `metadata.template.options.semver_auto` | boolean | default: `true` | by hand | Decide the release bump from commit titles: 'type!:' = major, 'feat:' = minor, anything else = patch. Applies both to the release PR and to direct pushes to the default branch. |
 | `metadata.template.options.close_on_release` | boolean | default: true for new installs; missing for existing installs | by hand | A release merge closes issues that carry the done label and are referenced by a release commit. |

@@ -95,7 +95,11 @@ npx projectops --deploy docker-ssh --publish nexus,npm
 | `--publish nexus` | `PROJECT-SPRING-NEXUS-CI` / `-NEXUS-PUBLISH` | `project-types/spring/publish/nexus/` |
 | `--publish npm` | `PROJECT-NODE-NPM-PUBLISH` (NPM_TOKEN secret) | `project-types/node/publish/npm/` |
 | `--publish github-packages` | `PROJECT-SPRING-GITHUB-PACKAGES-PUBLISH` | `project-types/spring/publish/github-packages/` |
+| `--publish crates` | `PROJECT-RUST-CRATES-PUBLISH` (CARGO_REGISTRY_TOKEN secret) | `project-types/rust/publish/crates/` |
+| `--publish github-release` | `PROJECT-RUST-BINARY-RELEASE` | `project-types/rust/publish/github-release/` |
 | `--secret-backup` | `PROJECT-COMMON-SECRET-FILE-UPLOAD` (opt-in) | `project-types/common/secret-backup/` |
+
+The first crates.io publish does not happen at install time: it happens on the next push to the release branch, and a published version cannot be removed. A run by hand is a dry run unless `publish` is ticked. For a human check before publishing, put the workflow job behind a GitHub Environment with required reviewers.
 
 ### Which axes apply to which types (#498)
 
@@ -106,6 +110,7 @@ Depending on the type, **an axis may not apply at all.** Only the union over the
 | `spring` | `docker-ssh` · `vercel` | `nexus` · `github-packages` |
 | `react` · `python` | `docker-ssh` · `vercel` | None |
 | `node` | `vercel` | `npm` |
+| `rust` | None | `crates` · `github-release` |
 | `flutter` · `react-native` · `react-native-expo` | None | None |
 | `basic` | None | None |
 

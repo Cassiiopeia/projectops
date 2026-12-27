@@ -1,0 +1,117 @@
+# ===================================================================
+# Rust executables on the GitHub Release
+# ===================================================================
+#
+# Runs on a release (push to main) and by hand. Builds every binary for Linux,
+# macOS and Windows and attaches the archives, each with a .sha256 file, to the release of tag v<version>.
+# No secrets needed. macOS and Windows minutes cost more in private
+# repositories: remove a line from the matrix to skip that system.
+#
+# ===================================================================
+# 🔧 Per-project settings
+# ===================================================================
+# APP_ROOT : Cargo project folder relative to the repo root
+# ===================================================================
+
+name: PROJECT-RUST-BINARY-RELEASE
+
+concurrency:
+  group: rust-binary-release
+  cancel-in-progress: false
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  APP_ROOT: "."  # @wizard auto:rust-root
+
+jobs:
+  release:
+    name: Prepare the GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Wait for the version tag and create the release
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # version.yml as written (version_manager get would sync project files first)
+          VERSION=$(sed -n 's/^version:[[:space:]]*["'"'"']\{0,1\}\([0-9][0-9A-Za-z.+-]*\).*/\1/p' version.yml | head -n 1)
+          if [ -z "$VERSION" ]; then
+            echo "::error title=Version::Could not read the version from version.yml."
+            exit 1
+          fi
+          TAG="v$VERSION"
+          # the release workflow pushes the tag around the same time as this run
+          for attempt in $(seq 1 30); do
+            git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null && break
+            if [ "$attempt" = "30" ]; then
+              echo "::error title=Missing tag::Tag $TAG is not on the remote. Run this workflow again after the release."
+              exit 1
+            fi
+            sleep 10
+          done
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.os }}
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+          - windows-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the released tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+
+      - name: Build, pack and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+          SYSTEM: ${{ runner.os }}-${{ runner.arch }}
+        run: |
+          # --locked only when the project commits Cargo.lock
+          WORKSPACE=$(cargo locate-project --workspace --message-format plain --manifest-path "$APP_ROOT/Cargo.toml")
+          LOCKED=""
+          [ -f "$(dirname "$WORKSPACE")/Cargo.lock" ] && LOCKED="--locked"
+          cargo build --release --bins $LOCKED --manifest-path "$APP_ROOT/Cargo.toml" --target-dir target-release
+          SUFFIX=""
+          [ "$RUNNER_OS" = "Windows" ] && SUFFIX=".exe"
+          mkdir packed
+          cargo metadata --no-deps --format-version 1 --manifest-path "$APP_ROOT/Cargo.toml" \
+            | jq -r '.packages[].targets[] | select(.kind | index("bin")) | .name' | tr -d '\r' \
+            | while read -r BINARY; do
+                # a binary with required-features that are off is not built (if, so the loop never ends on a failure)
+                if [ -f "target-release/release/$BINARY$SUFFIX" ]; then cp "target-release/release/$BINARY$SUFFIX" packed/; fi
+              done
+          if [ -z "$(ls -A packed)" ]; then
+            echo "::error title=No executable::The project built no binary. Use the crates.io publish for a library."
+            exit 1
+          fi
+          ARCHIVE="${GITHUB_REPOSITORY##*/}-$TAG-$(echo "$SYSTEM" | tr '[:upper:]' '[:lower:]').tar.gz"
+          tar -czf "$ARCHIVE" -C packed .
+          # checksum next to the archive (macOS has shasum only)
+          if command -v sha256sum >/dev/null; then sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"; else shasum -a 256 "$ARCHIVE" > "$ARCHIVE.sha256"; fi
+          gh release upload "$TAG" "$ARCHIVE" "$ARCHIVE.sha256" --clobber

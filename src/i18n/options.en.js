@@ -45,6 +45,8 @@ export default {
   "options.publish.prompt": "Library publish targets (select nothing and press Enter = no publish)",
   "options.publish.chosen": "Library publish: {value}",
   "options.publish.dropped": "Publish target {value}: no workflow for it in the selected project types, so it is not recorded",
+  "options.publish.crates": "Public crates.io publish (CARGO_REGISTRY_TOKEN). A version cannot be removed",
+  "options.publish.githubRelease": "Executables on the GitHub Release (Linux, macOS, Windows)",
   "options.publish.chosenNone": "Library publish: none",
   "options.pr.intro": "Which comments do you want on pull requests?",
   "options.pr.hint1": "   The two do different jobs and have separate limits, so enabling both does not make them interfere.",

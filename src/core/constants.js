@@ -13,7 +13,7 @@
 export const DEPLOY_TARGETS = Object.freeze(["docker-ssh", "vercel", "none"]);
 
 /** Which registries a library is published to — 0..n */
-export const PUBLISH_TARGETS = Object.freeze(["nexus", "npm", "github-packages"]);
+export const PUBLISH_TARGETS = Object.freeze(["nexus", "npm", "github-packages", "crates", "github-release"]);
 
 /** Project nature — drives the deploy/publish questions */
 export const INTENT_VALUES = Object.freeze(["app", "library", "both", "none", "manual"]);
