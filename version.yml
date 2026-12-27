@@ -1,0 +1,91 @@
+# ===================================================================
+# Project version management file
+# ===================================================================
+#
+# This file keeps version information in one place for every project type.
+# GitHub Actions workflows read this file and manage the version automatically.
+#
+# Usage:
+# 1. version: "1.0.0" - the version shown to users
+# 2. version_code: 1 - Play Store/App Store build number (auto-incremented from 1)
+# 3. project_types: array of project types, the first entry is the primary one
+# 4. project_paths: project folder per type (relative to the repo root, for monorepos)
+#
+# Automatic version updates:
+# - version_code: incremented by 1 on every build (independent of the rules below)
+# - How far the version is bumped is decided by metadata.template.options.semver_auto
+#   semver_auto: true  -> decided by the commit titles in the release range (also when the key is missing)
+#                         "title : feat! : body" or "feat!:" -> major (x+1.0.0)
+#                         "title : feat : body"  or "feat:"  -> minor (x.y+1.0)
+#                         anything else (fix/docs/chore/refactor/test) -> patch (x.y.z+1)
+#   semver_auto: false -> always patch +1
+# - You may edit the version value by hand regardless of the rules above
+#
+# Files synced per project type:
+# - flutter: pubspec.yaml (version: x.y.z+i, includes buildNumber)
+# - spring: build.gradle (version = "x.y.z")
+# - python: pyproject.toml (version = "x.y.z")
+# - react: package.json ("version": "x.y.z")
+# - react-native: iOS Info.plist or Android build.gradle
+# - react-native-expo: app.json (expo.version)
+# - node: package.json ("version": "x.y.z")
+# - rust: Cargo.toml ([package] or [workspace.package] version)
+# - basic: version.yml only
+#
+# Related workflows:
+# - .github/workflows/PROJECT-VERSION-CONTROL.yaml
+# - .github/workflows/PROJECT-README-VERSION-UPDATE.yaml
+# - .github/workflows/PROJECT-RELEASE-CHANGELOG.yaml
+#
+# Notes:
+# - Do not change project_types after the initial setup
+# - The version is always synced automatically to the highest one
+# ===================================================================
+
+version: "0.0.1"
+version_code: 1 # app build number
+project_types: ["spring"]   # array of types, first entry is primary, safe to edit by hand
+project_paths:                # project folder per type (relative to the repo root)
+  spring: "."   # build.gradle
+metadata:
+  last_updated: "2026-12-27 06:36:03"
+  last_updated_by: "template_integrator"
+  default_branch: "main"
+  development_branch: "main"
+  deploy_branch: "main"   # old name of development_branch, kept equal for older skills
+  release_branch: "deploy"   # branch that deploys; equal to default_branch = development branch flow
+  integrated_from: "projectops"
+  integration_date: "2026-12-27"
+  template:
+    source: "projectops"
+    version: "4.216.0"
+    mode: "full"   # install scope (full/version/workflows), used when re-running update mode
+    integrated_date: "2026-12-27"
+    last_update_date: "2026-12-27"
+    options:
+      intent: "both"   # project kind (app/library/both/none/manual), drives the deploy questions
+      deploy: "docker-ssh"
+      publish: ["nexus"]
+      secret_backup: false
+      semver_auto: true   # decide the version bump from commit titles (false means always patch)
+      projects_sync: false   # include the GitHub Projects status sync workflow
+      issue_assignment: false   # include the /assign issue claiming workflow for contributors
+      close_on_release: true   # close issues labelled done when a release is merged (false or missing means do not close)
+      language: en   # issue/PR template language (en | ko)
+      label_style: en   # status label style (en: status: todo / ko: Korean names)
+      deploy_trigger_branch: "deploy"   # branch whose push runs the deploy workflows (missing = the default branch)
+      code_review:
+        coderabbit: false
+        ai_summary: true
+      changelog:
+        provider: "commit"
+        base_url: ""
+
+deploy:                          # deploy settings remembered by the wizard (non-sensitive, safe to edit by hand)
+  spring:
+    PROJECT_NAME: "."
+    JAVA_VERSION: "21"
+    VOLUME_HOST_PATH: "/volume1/projects/."
+    SSH_AUTH_METHOD: "password"
+    VOLUME_CONTAINER_PATH: "/mnt/."
+    DEPLOY_PORT: "8080"
