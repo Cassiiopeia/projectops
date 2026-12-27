@@ -399,7 +399,7 @@ def build_parser() -> JSONArgumentParser:
     p_up.add_argument("--title")
     p_up.add_argument("--state", choices=["open", "closed"])
     p_up.add_argument("--replace-body", dest="is_body_replaced", action="store_true",
-                      help="replace the whole body of a release PR with a text that has no release notes")
+                      help="send the text as the whole body: no merging into the release notes block, no refusal")
     p_up.add_argument("--store-review", choices=["replace", "hold", "hold-ios", "none"],
                       help="mark this release PR for this release only: replace = cancel an in-review App Store version, hold = TestFlight only, hold-ios = hold iOS only, none = remove the mark")
     p_up.set_defaults(func=cmd_update_pr)

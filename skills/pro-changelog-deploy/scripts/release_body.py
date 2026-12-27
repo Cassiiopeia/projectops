@@ -44,6 +44,14 @@ def is_items_only(text: str) -> bool:
             and all(_ITEM_LINE_RE.match(line) or _GROUP_OR_CONTINUED_LINE_RE.match(line) for line in lines))
 
 
+def is_edited_outside_notes(body: str, current: str) -> bool:
+    """A whole body (our block and text around it) whose outside text is not the current one"""
+    if release_notes.read_ours(body) is None:
+        return False
+    outside = release_notes._outside_ours(release_notes.without_translations(body))
+    return bool(outside) and outside != release_notes._outside_ours(release_notes.without_translations(current))
+
+
 def _notes_language(version_text: str | None) -> str:
     if version_text is None:
         return NO_VERSION_YML_LANGUAGE
@@ -59,18 +67,25 @@ def prepare_update_body(body: str, read_pull, read_version_text, *, is_body_repl
     """Body to send: notes go into our block of the current body; other text must not wipe a release PR
 
     read_pull() > PR detail, read_version_text() > target version.yml or None. Raises NotesRefused.
+    is_body_replaced: the owner asked for the whole body, so it goes out as written.
     does_merge_any_pull: merge notes even when the PR is not a release PR (the release skill's own update-pr).
     """
-    has_notes = release_notes.has_marker(body) or release_notes.read(body) is not None
-    if not has_notes and is_body_replaced:
+    if is_body_replaced:
         return body
+    has_notes = release_notes.has_marker(body) or release_notes.read(body) is not None
     detail, version_text = read_pull(), read_version_text()
     is_release = is_release_pull(detail, version_text)
     current = detail.get("body") or ""
     is_notes = has_notes or (is_release and is_items_only(body))
     if is_notes and (is_release or does_merge_any_pull or release_notes.has_marker(body)):
+        # Only the notes are taken from a draft, so an edit around them would be lost without a word
+        if is_edited_outside_notes(body, current):
+            raise release_notes.NotesRefused(
+                "release_body_overwrite",
+                "the text outside the release notes block differs from the current body and would be dropped",
+                "send the notes only; add --replace-body when the whole body should become this text")
         return merge_release_notes(current, body, _notes_language(version_text))
-    if is_release and current.strip() and not is_body_replaced:
+    if is_release and current.strip():
         raise release_notes.NotesRefused(
             "release_body_overwrite",
             "this is a release PR and the new text has no release notes, so it would replace the whole body",

@@ -324,7 +324,7 @@ def _configure_update_pr(parser) -> None:
     parser.add_argument("--title")
     parser.add_argument("--state", choices=["open", "closed"])
     parser.add_argument("--replace-body", dest="is_body_replaced", action="store_true",
-                        help="replace the whole body of a release PR with a text that has no release notes")
+                        help="send the text as the whole body: no merging into the release notes block, no refusal")
 
 
 def _configure_get_pr(parser) -> None:
