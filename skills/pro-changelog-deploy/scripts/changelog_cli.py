@@ -25,7 +25,7 @@ from common.emit import emit  # noqa: E402
 from common.listing import DEFAULT_LIST_LIMIT, limit_to_fetch, listing_payload  # noqa: E402
 from common.config import get_github_pat  # noqa: E402
 from common.gh_client import (  # noqa: E402
-    get_pull_detail,
+    get_pull_detail, get_repo_file_text,
     GitHubAPIError,
     list_pulls, update_pull_request,
     get_run, get_job_log, list_failed_runs, resolve_pr_runs, resolve_branch_runs,
@@ -34,6 +34,7 @@ from common.gh_client import (  # noqa: E402
 # Find sibling modules even when loaded by file path (tests, harness)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from deploy_status import cmd_deploy_status  # noqa: E402,F401
+import release_body  # noqa: E402
 import release_notes  # noqa: E402
 from release_tools import branches_check, cmd_release_check, cmd_sync_base, detect_release_shape, merge_release_notes, read_repo_language, wrap_release_notes  # noqa: E402,F401
 from release_context import collect_app_signals, load_config as _load_config  # noqa: E402
@@ -95,16 +96,6 @@ def cmd_list_prs(args) -> int:
         return emit({"ok": False, **e.answer_fields})
 
 
-def _is_release_pull_with_body(detail: dict, root: Path) -> bool:
-    """A PR whose body holds our notes block, or one into the release branch from the development branch"""
-    body = (detail.get("body") or "").strip()
-    if not body:
-        return False
-    branches = _read_release_branches(root)
-    return release_notes.has_marker(body) or (
-        (detail.get("base") or {}).get("ref") == branches["base"] and (detail.get("head") or {}).get("ref") == branches["head"])
-
-
 def cmd_update_pr(args) -> int:
     pat = get_github_pat(args.owner, args.repo)
     if not pat:
@@ -114,26 +105,17 @@ def cmd_update_pr(args) -> int:
         body_path = _resolve_body_file(args.body_file)
         body = body_path.read_text(encoding="utf-8") if body_path else None
     # Release notes replace only our block: what people and other tools wrote in the body stays
-    if body is not None and (release_notes.has_marker(body) or release_notes.read(body)):
-        root = _git_root_or_cwd()
+    if body is not None:
         try:
-            current = get_pull_detail(args.owner, args.repo, args.number, pat).get("body") or ""
-            body = merge_release_notes(current, body, read_repo_language(root))
+            body = release_body.prepare_update_body(
+                body, lambda: get_pull_detail(args.owner, args.repo, args.number, pat),
+                lambda: get_repo_file_text(args.owner, args.repo, "version.yml", pat),
+                is_body_replaced=args.is_body_replaced, does_merge_any_pull=True)
         except release_notes.NotesRefused as refused:
-            return emit({"ok": False, "code": refused.code, "error": refused.reason, "next": refused.next_step})
+            return emit({"ok": False, "code": refused.code, "summary": refused.reason, "error": refused.reason,
+                         "next": refused.next_step})
         except GitHubAPIError as e:
             return emit({"ok": False, **e.answer_fields})
-    elif body is not None and not args.is_body_replaced:
-        # Text without notes would replace the whole body: on a release PR that drops the notes and what people wrote
-        try:
-            detail = get_pull_detail(args.owner, args.repo, args.number, pat)
-        except GitHubAPIError as e:
-            return emit({"ok": False, **e.answer_fields})
-        if _is_release_pull_with_body(detail, _git_root_or_cwd()):
-            reason = "this is a release PR and the new text has no release notes, so it would replace the whole body"
-            return emit({"ok": False, "code": "release_body_overwrite", "summary": reason, "error": reason,
-                         "next": "put the notes under a '## Release notes' title and run again; "
-                                 "add --replace-body only when the owner wants the whole body replaced"})
     # Nothing to change: skip the PATCH and say so — never misreport "updated"
     if args.title is None and body is None and args.state is None and args.store_review is None:
         return emit({
@@ -205,9 +187,7 @@ def _parse_release_branches(project_root: Path) -> tuple[dict, dict]:
         return m.group(1) if m else None
 
     # Development branch key: development_branch (canonical) > deploy_branch (old name)
-    head = (_find(r"^\s*development_branch\s*:\s*[\"']?([A-Za-z0-9._/-]+)")
-            or _find(r"^\s*deploy_branch\s*:\s*[\"']?([A-Za-z0-9._/-]+)"))
-    base = _find(r"^\s*default_branch\s*:\s*[\"']?([A-Za-z0-9._/-]+)")
+    head, base = release_body.parse_head_and_base(text)
     provider = _find(r"^\s*provider\s*:\s*[\"']?([a-z-]+)")
     values = {
         "head": head or "develop",

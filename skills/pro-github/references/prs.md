@@ -89,7 +89,7 @@ Write the release notes in the configured `language` preference; if none is set,
 3. Analyze the commit messages and write the release notes
    - `feat:` → New features / `fix:` → Bug fixes / `refactor:`·`perf:`·`style:` → Improvements / `docs:` → Docs / the rest → Other
    - Do not copy commit messages as is; rewrite them as sentences users can easily understand
-4. Save the release notes body to a file, then send it as a PATCH with `update-pr`:
+4. Save the release notes body to a file, then send it as a PATCH with `update-pr` (on a release PR it goes into the notes block; `release_body_overwrite` > add a `## Release notes` title):
 
    ```bash
    PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py update-pr {owner} {repo} {pr_number} "{release notes file path}"
