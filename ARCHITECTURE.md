@@ -53,6 +53,39 @@ These are parsed by other code. Changing them silently breaks installed projects
 - **Workflow file names.** Renaming or deleting one requires an entry in `src/core/migrations/registry.js`, or existing installs keep running the old file.
 - **Common workflows exist twice**: the original in `project-types/common/` and the copy in `.github/workflows/` root. Keep them identical.
 
+## What a project type is
+
+A type is neither a language nor a framework. It is **a kind of folder for which three things are fixed**: which files
+mark it, where its version is written, and how it is built and tested. If any of the three differs, it is a separate
+type. If all three are the same, it is not. What the folder produces and where it goes (server, library, executable;
+Docker, npm, a store) is not a type: that is the `axes` (deploy, publish) and the questions asked at install. Name a type
+with the word the owner of such a repository would use. An ecosystem without a version file (Go) uses `version.yml`
+only, and `format` is null.
+
+Decide in this order:
+
+1. Does a file (or a dependency inside it) mark such a folder? No: it is `basic`, not a new type.
+2. Does an existing type already match that file? No: add a type.
+3. Is the version written somewhere else than in that type? Yes: add a type.
+4. Are the build and test commands different? Yes: add a type. No: it is the same type.
+
+| Case | Answer |
+|---|---|
+| Spring Boot | `spring` |
+| React Native without Expo and with Expo | Two types: the version lives in native files or in `app.json` |
+| Django, FastAPI | One type, `python`: same files, version and commands |
+| Rust executable, server, library | One type, `rust`: the difference is what comes out, which belongs to `axes` |
+
+How the current types fit:
+
+| Type | Fit |
+|---|---|
+| `flutter`, `react-native`, `react-native-expo`, `python`, `rust`, `basic` | Fits |
+| `spring` | It matches every Gradle JVM project (Java, Kotlin), so the name is narrower than the type; the id stays because installed `version.yml` files use it. Maven is detected (`pom.xml`) but **not yet supported**: the version in `pom.xml` is neither read nor written, and the workflows build with Gradle only |
+| `react`, `node` | The three things are almost the same, so under this rule they would be one type. They were split earlier and stay for installed projects. Do not copy this split |
+
+This rule does not cover everything. When in doubt, decide in the issue.
+
 ## How to add a new project type
 
 Type facts live in one file, **`src/core/project-types.json`** (#1244). The installer reads it directly; the Python
@@ -69,7 +102,9 @@ file and the build commands. Example: adding `go`.
      `exclude_parts`, `gradle_settings_root`
    - `version`: `format` (a handler in `.github/scripts/version_manager.py`, or null for version.yml only),
      `build_number` (handler or null), `display`, `comment` (language-neutral), `example`
-   - `axes`: deploy and publish targets (empty for app types), `is_app`, `launch_kinds` (`app`, `web`, `server`),
+   - `axes`: deploy and publish targets (empty for app types). List only targets the type has a workflow for:
+     `<id>/server-deploy/` for `docker-ssh`, `common/deploy/vercel/` for `vercel`, `<id>/publish/<target>/` for a
+     registry; `scripts/build_project_types.mjs` fails otherwise, and also when such a folder exists but is not listed. `is_app`, `launch_kinds` (`app`, `web`, `server`),
      `root_resolver` (`<name>-root` when workflows use `APP_ROOT: "."  # @wizard auto:<name>-root`, else null),
      `deploy_trigger_workflows` (workflow files that deploy on push)
    Unknown fields fail the check, so a typo cannot silently do nothing.

@@ -44,6 +44,7 @@ export default {
   "options.publish.githubPackages": "GitHub Packages library publish",
   "options.publish.prompt": "Library publish targets (select nothing and press Enter = no publish)",
   "options.publish.chosen": "Library publish: {value}",
+  "options.publish.dropped": "Publish target {value}: no workflow for it in the selected project types, so it is not recorded",
   "options.publish.chosenNone": "Library publish: none",
   "options.pr.intro": "Which comments do you want on pull requests?",
   "options.pr.hint1": "   The two do different jobs and have separate limits, so enabling both does not make them interfere.",

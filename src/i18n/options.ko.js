@@ -44,6 +44,7 @@ export default {
   "options.publish.githubPackages": "GitHub Packages 라이브러리 배포",
   "options.publish.prompt": "라이브러리 배포 타겟 (없으면 선택 없이 Enter = 배포 안 함)",
   "options.publish.chosen": "라이브러리 배포: {value}",
+  "options.publish.dropped": "게시 대상 {value}: 선택한 타입에 워크플로가 없어 기록하지 않습니다",
   "options.publish.chosenNone": "라이브러리 배포: 안 함",
   "options.pr.intro": "PR에 어떤 댓글을 받으시겠어요?",
   "options.pr.hint1": "   두 가지는 하는 일이 다르고 한도도 따로라, 같이 켜도 서로 방해하지 않습니다.",

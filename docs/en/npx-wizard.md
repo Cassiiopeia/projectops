@@ -103,13 +103,16 @@ Depending on the type, **an axis may not apply at all.** Only the union over the
 
 | Type | deploy | publish |
 |------|--------|---------|
-| `spring` · `react` · `python` | `docker-ssh` · `vercel` | `nexus` · `npm` · `github-packages` |
-| `node` | `vercel` | `nexus` · `npm` · `github-packages` |
+| `spring` | `docker-ssh` · `vercel` | `nexus` · `github-packages` |
+| `react` · `python` | `docker-ssh` · `vercel` | None |
+| `node` | `vercel` | `npm` |
 | `flutter` · `react-native` · `react-native-expo` | None | None |
 | `basic` | None | None |
 
+Only publish targets the type has a workflow for are offered. When no selected type has one, the publish question is skipped.
+
 - **If you selected only types where both axes are empty, the intent question is skipped entirely** and `deploy=none`, `publish=[]` are set quietly. Mobile app types always include their store deployment workflows (Play Store/TestFlight/Firebase) as part of the type, so the server deploy axis does not apply to them, and they have no registry publish concept.
-- A saved value or CLI value that does not apply to the type is **cleaned up quietly, without a warning** (a repository from an older version that is flutter only but has `deploy: docker-ssh` saved is cleaned up to `none` on update; the copy result is the same either way).
+- A saved value or CLI value that does not apply to the type is **cleaned up**. A removed publish target is reported in one line (exit code 0); a cleaned-up deploy value is not reported (a repository from an older version that is flutter only but has `deploy: docker-ssh` saved is cleaned up to `none` on update; the copy result is the same either way).
 - The edit menu also hides axis items that do not apply ("Project intent", "Deployment method", "publish targets"). They appear again the next time you open it after changing the type.
 
 ### Rules to know
