@@ -150,6 +150,9 @@ omp reads the same marketplace as Claude Code through its own plugin manager (`o
 ```bash
 omp plugin marketplace add Cassiiopeia/projectops
 omp plugin install projectops@projectops-marketplace
+# Design and planning skills (brainstorming, writing-plans)
+omp plugin marketplace add obra/superpowers
+omp plugin install superpowers@superpowers-dev
 ```
 
 Wizard install:

@@ -129,6 +129,9 @@ codex plugin add projectops@projectops
 # omp (oh-my-pi)
 omp plugin marketplace add Cassiiopeia/projectops
 omp plugin install projectops@projectops-marketplace
+# 설계와 계획 스킬 (brainstorming, writing-plans)
+omp plugin marketplace add obra/superpowers
+omp plugin install superpowers@superpowers-dev
 # Cursor, GitHub Copilot, 전체 메뉴
 npx projectops --mode skills
 ```
