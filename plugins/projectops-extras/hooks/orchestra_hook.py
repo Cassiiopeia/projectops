@@ -99,7 +99,7 @@ def build_response(payload: dict) -> dict | None:
             or tool_name == AGENT_TOOL):
         return None
 
-    # Current run of this project binding the session, else another project's current run that binds it
+    # Every open run that binds the session, the one it leads or works for now first
     project_info = project.detect(Path(str(payload.get("cwd") or os.getcwd())))
     bound_runs = find_bound_runs(project_info, session_id)
     if not bound_runs:

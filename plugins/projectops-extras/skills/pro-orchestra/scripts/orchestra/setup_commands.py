@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from . import config, config_backup, model_seats, plugin_coverage, project, setup_answers, setup_flow, store, strings, watcher
+from . import config, config_backup, first_run, model_seats, plugin_coverage, project, setup_answers, setup_flow, store, strings, watcher
 from .refusal import Refusal
 from .run_context import REFUSAL_NEXT_STEPS, text_params
 
@@ -53,7 +53,13 @@ def cmd_setup(args) -> dict:
     # Refused before anything is written, so a refused call leaves both layers as they were
     if is_writing_project and info.version_yml is None:
         return _refusal_answer(texts, info.key, Refusal("no_version_yml", {"root": info.root}))
+    if args.is_declined:
+        return _decline_answer(texts, info.key)
     detection = setup_flow.detect(effective)
+    if args.is_recommended:
+        recommended = setup_answers.parse(first_run.recommended_answers(texts, detection, effective, answers))
+        # An answer the user gave wins over the recommended one
+        answers = {**recommended, **answers}
     plan = _Plan(info, detection, setup_flow.open_questions(texts, detection, effective, answers), answers,
                  setup_answers.user_patch(answers), setup_flow.recommended_project_layer(effective, answers),
                  not setup_flow.has_project_layer(effective), is_writing_user, is_writing_project,
@@ -79,7 +85,19 @@ def cmd_setup(args) -> dict:
     payload["warnings"] += model_seats.over_server_slots(texts, config.load(info))
     if not payload["warnings"]:
         del payload["warnings"]
+    if args.is_recommended and plan.written["user"]:
+        first_run.accept()
+        payload["summary"] = "\n".join([texts.text("first_use.saved"), payload["summary"]])
+    elif not (answers or plan.is_writing or args.is_recommended or args.is_apply or args.should_write_project):
+        first_run.attach(payload, detection)
     return payload
+
+
+def _decline_answer(texts: strings.Strings, project_key: str) -> dict:
+    if first_run.decline():
+        return {"ok": True, "code": "declined", "project": project_key, "summary": texts.text("first_use.declined")}
+    return {"ok": False, "code": "config_unreadable", "project": project_key, "summary": texts.text("first_use.unreadable"),
+            "next": "fix config.json by hand; it is never overwritten while it cannot be read"}
 
 
 def _write_layers(plan: _Plan) -> None:
@@ -189,4 +207,7 @@ def register(commands_parser, common: argparse.ArgumentParser) -> None:
     setup.add_argument("--project", dest="should_write_project", action="store_true",
                        help="write the recommended lead policy to version.yml (needs --yes; only while it has no orchestra block)")
     setup.add_argument("--yes", dest="is_confirmed", action="store_true", help="confirm the writes; without it setup only plans")
+    setup.add_argument("--recommended", dest="is_recommended", action="store_true",
+                       help="take the recommended answer for every open question that has a safe one (--answer wins)")
+    setup.add_argument("--decline", dest="is_declined", action="store_true", help="save nothing and do not offer the setup again")
     setup.set_defaults(handler=cmd_setup)
