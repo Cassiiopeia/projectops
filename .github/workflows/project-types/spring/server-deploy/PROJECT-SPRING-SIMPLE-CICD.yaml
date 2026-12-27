@@ -200,9 +200,16 @@ jobs:
           mkdir -p ${{ env.APPLICATION_YML_DIR }}
 
           # Save the APPLICATION_PROD_YML contents from GitHub Secrets to a file
-          printf '%s\n' "$APPLICATION_PROD_YML" > ./${{ env.APPLICATION_YML_DIR }}/application-prod.yml
-
-          echo "✅ application-prod.yml file created (${{ env.APPLICATION_YML_DIR }})"
+          TARGET="./${{ env.APPLICATION_YML_DIR }}/application-prod.yml"
+          if [ -n "$APPLICATION_PROD_YML" ]; then
+            printf '%s\n' "$APPLICATION_PROD_YML" > "$TARGET"
+            echo "✅ $TARGET created from the APPLICATION_PROD_YML secret"
+          elif [ -f "$TARGET" ]; then
+            echo "ℹ️ The APPLICATION_PROD_YML secret is empty: using $TARGET from the repository"
+          else
+            echo "::warning title=APPLICATION_PROD_YML::The secret is empty and the repository has no $TARGET: building with an empty file"
+            printf '\n' > "$TARGET"
+          fi
 
       # 5. Run the Gradle build
       # Build with the production profile, skipping tests

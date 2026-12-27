@@ -301,7 +301,16 @@ jobs:
         env:
           ENV_CONTENT: ${{ secrets.ENV_FILE }}
         run: |
-          printf '%s\n' "$ENV_CONTENT" > .env
+          TARGET=".env"
+          if [ -n "$ENV_CONTENT" ]; then
+            printf '%s\n' "$ENV_CONTENT" > "$TARGET"
+            echo "✅ $TARGET created from the ENV_FILE secret"
+          elif [ -f "$TARGET" ]; then
+            echo "ℹ️ The ENV_FILE secret is empty: using $TARGET from the repository"
+          else
+            echo "::warning title=ENV_FILE::The secret is empty and the repository has no $TARGET: building with an empty file"
+            printf '\n' > "$TARGET"
+          fi
       # =================================================================
       # ⚠️ [End of section 2] Create the env file
       # =================================================================
@@ -974,7 +983,16 @@ jobs:
         env:
           ENV_CONTENT: ${{ secrets.ENV_FILE }}
         run: |
-          printf '%s\n' "$ENV_CONTENT" > .env
+          TARGET=".env"
+          if [ -n "$ENV_CONTENT" ]; then
+            printf '%s\n' "$ENV_CONTENT" > "$TARGET"
+            echo "✅ $TARGET created from the ENV_FILE secret"
+          elif [ -f "$TARGET" ]; then
+            echo "ℹ️ The ENV_FILE secret is empty: using $TARGET from the repository"
+          else
+            echo "::warning title=ENV_FILE::The secret is empty and the repository has no $TARGET: building with an empty file"
+            printf '\n' > "$TARGET"
+          fi
       # =================================================================
       # ⚠️ [End of section 2] Create the env file
       # =================================================================
@@ -1883,7 +1901,16 @@ jobs:
         env:
           ENV_CONTENT: ${{ secrets.ENV_FILE }}
         run: |
-          printf '%s\n' "$ENV_CONTENT" > .env
+          TARGET=".env"
+          if [ -n "$ENV_CONTENT" ]; then
+            printf '%s\n' "$ENV_CONTENT" > "$TARGET"
+            echo "✅ $TARGET created from the ENV_FILE secret"
+          elif [ -f "$TARGET" ]; then
+            echo "ℹ️ The ENV_FILE secret is empty: using $TARGET from the repository"
+          else
+            echo "::warning title=ENV_FILE::The secret is empty and the repository has no $TARGET: building with an empty file"
+            printf '\n' > "$TARGET"
+          fi
 
       - name: Docker login
         if: steps.branch_info.outputs.branch_exists == 'true'
