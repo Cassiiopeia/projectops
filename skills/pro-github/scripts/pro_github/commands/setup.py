@@ -22,6 +22,8 @@ def run(args, api) -> int:
         result = first_run.apply(language)
     except ValueError as error:
         return emit({"ok": False, "code": "refused", "error": str(error)})
+    except OSError:
+        return emit({"ok": False, "code": "config_unreadable", "error": "config.json could not be written"})
     has_token = bool(config.get_github_pat())
     summary = first_run.text(language, "saved")
     payload = {"ok": True, "code": "saved" if has_token else "token_needed", **result}

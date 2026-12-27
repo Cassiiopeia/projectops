@@ -65,7 +65,10 @@ def cmd_setup(args) -> dict:
     if config.rules(section):
         return {"code": "already_configured", "summary": strings.text("first_use.kept"), "rules": config.rules(section),
                 "next": "rules list shows them; rules add or rules remove changes one"}
-    config.save_section({**section, "rules": recommended})
+    try:
+        config.save_section({**section, "rules": recommended})
+    except OSError:
+        return _unreadable()
     first_use.record(path, SKILL_ID, first_use.ACCEPTED)
     return {"code": "saved", "summary": strings.text("first_use.saved", cap=f"{cap:g}"), "rules": recommended}
 

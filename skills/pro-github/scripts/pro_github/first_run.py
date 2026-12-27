@@ -26,7 +26,8 @@ def text(language: str, key: str, **params) -> str:
 
 def language_of(requested: str | None) -> str:
     """--lang > preferences.language > LC_ALL / LANG > en"""
-    preferences = (config.load() or {}).get("preferences")
+    data = config.load()
+    preferences = data.get("preferences") if isinstance(data, dict) else None
     saved = preferences.get("language") if isinstance(preferences, dict) else None
     chosen = requested or saved or os.environ.get("LC_ALL") or os.environ.get("LANG") or ""
     return "ko" if str(chosen).lower().startswith("ko") else "en"
@@ -66,6 +67,8 @@ def token_command() -> str:
 
 def apply(language: str) -> dict:
     """Write only what is not there yet. Returns the saved and kept setting names; ValueError without writing"""
+    # Asked first: nothing slow may sit between reading the file and writing it back
+    owner, repo = detect_repo()
     path = config.config_path()
     data = first_use.read(path)
     if data is None:
@@ -81,7 +84,6 @@ def apply(language: str) -> dict:
         github["global_pat_cred"] = CREDENTIAL_NAME
         saved.append("token name")
 
-    owner, repo = detect_repo()
     if owner:
         repos = github.setdefault("repos", [])
         if not isinstance(repos, list):

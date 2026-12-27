@@ -41,6 +41,8 @@ def write(path: Path, data: dict) -> None:
     """Replace the file in one step, keeping its mode (it can hold tokens); a new file is private"""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    # Created private: the content can hold tokens before the mode below is set
+    temporary.touch(mode=PRIVATE_FILE_MODE)
     temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     os.chmod(temporary, (path.stat().st_mode & 0o777) if path.exists() else PRIVATE_FILE_MODE)
     os.replace(temporary, path)
