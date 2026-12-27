@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from orchestra import (agent_ids, notes, package, app_state, standstill, time_breakdown, statuses, assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, model_seats, run_lookup, session_model,  # noqa: E402
+from orchestra import (agent_ids, first_run, notes, package, app_state, standstill, time_breakdown, statuses, assign_commands, handover_commands, batch_dispatch, close_commands, config, decision_commands, dispatch_commands, gc_commands, group_commands, groups, inbox, ledger as run_ledger, model_seats, run_lookup, session_model,  # noqa: E402
                        init_commands, lead_state, ledger_commands, next_commands, review_commands, review_diff_commands, machine_commands, message_commands, metrics_commands, project,
                        reap_commands, style_commands, roster_commands, router_commands, run_context, setup_commands, store, strings,
                        succession_commands, wait_commands, watch_commands, watcher, anomalies, find_commands, restore_commands, capability_check,
@@ -31,7 +31,7 @@ BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "warn
               "is_downgrade", "term", "package", "stop_call", "note_id", "inbox_id", "files", "stopped", "is_held", "messages", "phase", "counts", "compare_run_id", "is_applied", "written", "answers",
               "project_layer_missing", "recommended_project", "transcript", "closed_at", "is_forced", "worktrees",
               "previous_run_id", "step", "is_done", "calls", "connect", "missing", "machine", "problem",
-              "group", "commit", "state", "is_finished", "is_passed", "missing_platforms", "outcome", "table_markdown", "jobs", "name")
+              "first_use", "group", "commit", "state", "is_finished", "is_passed", "missing_platforms", "outcome", "table_markdown", "jobs", "name")
 # What names a row comes first: a row without its id or name cannot be used
 BRIEF_ROW_KEYS = ("id", "name", "run_id", "project", "open_runs", "alias", "profile_alias", "grant", "os", "is_online", "is_ready", "stands_still",
                   "run_name", "is_stale", "title", "kind", "status", "owner_role", "role", "agent_id", "session_id", "runtime", "profile",
@@ -404,7 +404,7 @@ def main(argv: list) -> int:
         _lock_command = "take"
     _use_utf8_output()
     # usage-guard and GitHub answers are read here as data: a first-use card in one would never reach a person
-    os.environ.setdefault("PROJECTOPS_FIRST_USE", "off")
+    first_run.keep_cards_from_children()
     try:
         args = build_parser().parse_args(argv)
         args.run_command = run_command

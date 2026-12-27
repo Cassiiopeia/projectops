@@ -99,12 +99,16 @@ def build_response(payload: dict) -> dict | None:
             or tool_name == AGENT_TOOL):
         return None
 
-    # Current run of this project binding the session, else another project's current run that binds it
+    # Every open run that binds the session, the one it leads or works for now first
     project_info = project.detect(Path(str(payload.get("cwd") or os.getcwd())))
-    bound = find_bound_run(project_info, session_id)
-    if bound is None:
+    bound_runs = find_bound_runs(project_info, session_id)
+    if not bound_runs:
         return None
-    project_info, run, caller = bound
+    # A start call names its run in the worker's labels or environment: that run decides, wherever the session was opened
+    if is_session_spawn:
+        call_text = json.dumps(tool_input, ensure_ascii=False)
+        bound_runs.sort(key=lambda bound: bound[1].name not in call_text)
+    project_info, run, caller = bound_runs[0]
     # A sub-agent's call carries its parent's session id: agent_id, when the input has it, marks the call as made inside a
     # sub-agent; without it a sub-agent is indistinguishable from its session's agent (agent_type is not used: a lead
     # started with --agent may carry it)
@@ -126,9 +130,11 @@ def build_response(payload: dict) -> dict | None:
     if not (is_session_spawn or send_target or is_background_job or tool_name == AGENT_TOOL):
         return None
     if is_session_spawn or send_target:
-        replaced = deny_former_lead(run, {session_id, caller.agent_id}, send_target)
-        if replaced:
-            return replaced
+        # A message names no run: the workers of every run this session gave up stay out of reach
+        for _, asked_run, asked_caller in bound_runs if send_target else bound_runs[:1]:
+            replaced = deny_former_lead(asked_run, {session_id, asked_caller.agent_id}, send_target)
+            if replaced:
+                return replaced
         if send_target and not is_background_job:
             return None if is_worker else direct_send_hint(run, send_target, session_id)
     if is_session_spawn:
@@ -286,22 +292,31 @@ def log_slow_call(run: Path, seconds: int) -> None:
 
 
 def find_bound_run(project_info, session_id: str):
-    """(project, run, caller) of the open run whose roster binds the session, or None
-    Runs of the working folder's project are asked first; a worker started outside the repo is found in another project's run
-    """
-    from orchestra import roster, run_lookup, store
+    """The first of find_bound_runs, or None"""
+    bound_runs = find_bound_runs(project_info, session_id)
+    return bound_runs[0] if bound_runs else None
 
+
+def find_bound_runs(project_info, session_id: str) -> list:
+    """(project, run, caller) of every open run whose roster binds the session
+    Runs whose lead seat the session gave up come last; before that, runs of the working folder's project come first; a
+    worker started outside the repo is found in another project's run
+    """
+    from orchestra import roster, run_lookup, seat, store
+
+    current, given_up = [], []
     records = sorted(run_lookup.open_runs(), key=lambda record: record.project != project_info.key)
     for record in records:
         # A busy or broken run is skipped, not waited for
         try:
             caller = roster.resolve_session(record.path, session_id, LOCK_TIMEOUT_SECONDS)
+            is_given_up = caller is not None and seat.is_former(seat.holder_entry(record.path), {session_id, caller.agent_id})
         except (store.LockTimeoutError, store.StoreError, OSError, ValueError):
             continue
         if caller is not None:
             info = project_info if record.project == project_info.key else project_info_of(record.project, record.path, project_info)
-            return info, record.path, caller
-    return None
+            (given_up if is_given_up else current).append((info, record.path, caller))
+    return current + given_up
 
 
 def project_info_of(project_key: str, run: Path, fallback):
