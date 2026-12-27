@@ -472,7 +472,8 @@ function detectSettings({ cwd, existing, isUpdateRun, mode }) {
   const repoName = detectRepoName(cwd);
   return {
     types,
-    version: (existing?.version) || detectVersion(cwd),
+    version: (existing?.version) || detectVersion(cwd, { types }),
+    savedVersion: existing?.version || "",
     branch,
     repositoryDefaultBranch,
     repoName,
@@ -584,13 +585,17 @@ async function editSetting({ what, io, trace, settings, tempDir, cwd }) {
       // When the type set really changes, reset it for path re-resolution (sorted set comparison)
       const oldSorted = [...settings.types].sort().join(",");
       settings.types = selectedTypes.filter((x) => VALID_TYPES.includes(x));
-      if ([...settings.types].sort().join(",") !== oldSorted) settings.paths = new Map();
+      if ([...settings.types].sort().join(",") !== oldSorted) {
+        settings.paths = new Map();
+        // A saved or typed version stays; a detected one follows the new project set
+        if (!settings.savedVersion && !settings.isVersionTyped) settings.version = detectVersion(cwd, { types: settings.types });
+      }
     }
   } else if (what === "version") {
     const typedVersion = await io.askText(t("flow.askVersion"), settings.version);
     if (!isCancel(typedVersion) && typedVersion !== settings.version) {
       // semver format check
-      if (/^\d+\.\d+\.\d+$/.test(typedVersion)) settings.version = typedVersion;
+      if (/^\d+\.\d+\.\d+$/.test(typedVersion)) Object.assign(settings, { version: typedVersion, isVersionTyped: true });
       else io.note?.(t("flow.badVersion"), t("flow.badVersionTitle"));
     }
   } else if (what === "language") {

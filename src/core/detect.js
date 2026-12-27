@@ -77,8 +77,8 @@ export function detectTypesFromMarkers({ has, read }) {
 
 const VERSION_RE = /^\d+\.\d+\.\d+$/;
 
-// Cargo.toml: [package] version, else [workspace.package] version. Versions in other tables are not the project's
-function cargoVersion(content) {
+// First x.y.z version of each TOML table
+function tableVersions(content) {
   const found = {};
   let table = "";
   for (const line of (content || "").split("\n")) {
@@ -87,7 +87,59 @@ function cargoVersion(content) {
     const m = line.match(/^\s*version\s*=\s*["'](\d+\.\d+\.\d+)["']/);
     if (m) found[table] ??= m[1];
   }
+  return found;
+}
+
+// Cargo.toml: [package] version, else [workspace.package] version. Versions in other tables are not the project's
+function cargoVersion(content) {
+  const found = tableVersions(content);
   return found.package ?? found["workspace.package"] ?? null;
+}
+
+const firstMatch = (content, re) => (content || "").match(re)?.[1] ?? null;
+const GRADLE_FILE_RE = /^(?:[^/]+\/)?build\.gradle(?:\.kts)?$/;
+const PLIST_FILE_RE = /^ios\/(?:[^/]+\/)?Info\.plist$/;
+
+// Versions a project folder holds, per version format of the registry (the files version_manager writes).
+// read(relpath)=>string|null and list()=>relpaths are both relative to the project folder.
+const FOLDER_VERSIONS = {
+  gradle: (read, list) => list().filter((file) => GRADLE_FILE_RE.test(file))
+    .map((file) => firstMatch(read(file), /^\s*version\s*=\s*['"](\d+\.\d+\.\d+)['"]/m)),
+  pubspec: (read) => [firstMatch(read("pubspec.yaml"), /^version:\s*["']?(\d+\.\d+\.\d+)(?![\w.-])/m)],
+  package_json: (read) => [jsonOf(read("package.json"))?.version],
+  expo_app_json: (read) => [jsonOf(read("app.json"))?.expo?.version],
+  pyproject: (read) => {
+    const found = tableVersions(read("pyproject.toml"));
+    return [found.project, found["tool.poetry"]];
+  },
+  cargo: (read) => [cargoVersion(read("Cargo.toml"))],
+  rn_native: (read, list) => [
+    ...list().filter((file) => PLIST_FILE_RE.test(file))
+      .map((file) => firstMatch(read(file), /CFBundleShortVersionString<\/key>\s*<string>([^<]*)<\/string>/)),
+    firstMatch(read("android/app/build.gradle"), /versionName\s*"([^"]+)"/),
+  ],
+};
+
+function jsonOf(content) {
+  try { return content ? JSON.parse(content.replace(/^\uFEFF/, "")) : null; } catch { return null; }
+}
+
+const isHigherVersion = (a, b) => {
+  const [x, y] = [a, b].map((v) => v.split(".").map(Number));
+  const at = x.findIndex((n, i) => n !== y[i]);
+  return at >= 0 && x[at] > y[at];
+};
+
+// Highest x.y.z among the project folders ({type, read, list}), or null when none holds one
+export function highestFolderVersion(folders) {
+  let highest = null;
+  for (const { type, read, list } of folders) {
+    const format = typeById(type)?.version?.format;
+    for (const version of FOLDER_VERSIONS[format]?.(read, list) ?? []) {
+      if (version && VERSION_RE.test(version) && (!highest || isHigherVersion(version, highest))) highest = version;
+    }
+  }
+  return highest;
 }
 
 // Version detection (behavior spec §3.3) — first success in order. Injects read(relpath)=>string|null.

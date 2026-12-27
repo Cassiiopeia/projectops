@@ -4,7 +4,8 @@ import { readEditedText } from "./fsutil.js";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, basename } from "node:path";
 import { execFileSync } from "node:child_process";
-import { detectTypesFromMarkers, detectVersionFromFiles, suggestTypesByExtScan } from "./detect.js";
+import { detectTypesFromMarkers, detectVersionFromFiles, highestFolderVersion, suggestTypesByExtScan } from "./detect.js";
+import { existingMarkerInDir, findTypePathCandidates } from "./paths-resolve.js";
 import { parseExisting, convertLegacySingularType } from "./version-yml.js";
 import { VALID_TYPES } from "../context.js";
 import { PROJECT_TYPES } from "./project-types.js";
@@ -99,8 +100,35 @@ export function detectTypes(root) {
   return byMarkers;
 }
 
+// Files of a project folder where version files can sit: itself, one folder down, and ios/<app>/
+function versionFileList(folder) {
+  const entries = (rel) => {
+    try { return readdirSync(join(folder, rel), { withFileTypes: true }); } catch { return []; }
+  };
+  const files = (rel) => entries(rel).filter((e) => !e.isDirectory()).map((e) => (rel ? `${rel}/${e.name}` : e.name));
+  const below = (rel) => entries(rel).filter((e) => e.isDirectory()).map((e) => (rel ? `${rel}/${e.name}` : e.name));
+  return [...files(""), ...below("").flatMap(files), ...below("ios").flatMap(files)];
+}
+
+// Folders that hold a type's project: the given path, else the root when it carries the marker, else every candidate
+function projectFolders(root, type, path) {
+  if (path) return [path];
+  const marker = existingMarkerInDir(type, root);
+  if (marker && existsSync(join(root, marker))) return ["."];
+  return findTypePathCandidates(root, type);
+}
+
 // Version detection. jq availability is judged by the command existing.
-export function detectVersion(root, { hasJq } = {}) {
+// A repository with several types starts at the highest version among its projects, so no sync lowers one of them.
+export function detectVersion(root, { hasJq, types = [], paths = new Map() } = {}) {
+  if (types.length > 1) {
+    const folders = types.flatMap((type) => projectFolders(root, type, paths.get(type)).map((path) => {
+      const folder = join(root, path);
+      return { type, read: readFile(folder), list: () => versionFileList(folder) };
+    }));
+    const highest = highestFolderVersion(folders);
+    if (highest) return highest;
+  }
   const read = readFile(root);
   const readJson = (rel) => { const c = read(rel); try { return c ? JSON.parse(c) : null; } catch { return null; } };
   const jq = hasJq ?? hasCommand("jq");
