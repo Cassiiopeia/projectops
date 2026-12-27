@@ -329,7 +329,16 @@ jobs:
           APPLICATION_PROD_YML: ${{ secrets.APPLICATION_PROD_YML }}
         run: |
           mkdir -p $(dirname ${{ env.APPLICATION_YML_PATH }})
-          printf '%s\n' "$APPLICATION_PROD_YML" > ${{ env.APPLICATION_YML_PATH }}
+          TARGET="${{ env.APPLICATION_YML_PATH }}"
+          if [ -n "$APPLICATION_PROD_YML" ]; then
+            printf '%s\n' "$APPLICATION_PROD_YML" > "$TARGET"
+            echo "✅ $TARGET created from the APPLICATION_PROD_YML secret"
+          elif [ -f "$TARGET" ]; then
+            echo "ℹ️ The APPLICATION_PROD_YML secret is empty: using $TARGET from the repository"
+          else
+            echo "::warning title=APPLICATION_PROD_YML::The secret is empty and the repository has no $TARGET: building with an empty file"
+            printf '\n' > "$TARGET"
+          fi
 
       # [Optional] Examples below; delete them if not needed.
       # - name: "[Optional] Create Vertex AI Service Account Key"
@@ -1089,7 +1098,16 @@ jobs:
           APPLICATION_PROD_YML: ${{ secrets.APPLICATION_PROD_YML }}
         run: |
           mkdir -p $(dirname ${{ env.APPLICATION_YML_PATH }})
-          printf '%s\n' "$APPLICATION_PROD_YML" > ${{ env.APPLICATION_YML_PATH }}
+          TARGET="${{ env.APPLICATION_YML_PATH }}"
+          if [ -n "$APPLICATION_PROD_YML" ]; then
+            printf '%s\n' "$APPLICATION_PROD_YML" > "$TARGET"
+            echo "✅ $TARGET created from the APPLICATION_PROD_YML secret"
+          elif [ -f "$TARGET" ]; then
+            echo "ℹ️ The APPLICATION_PROD_YML secret is empty: using $TARGET from the repository"
+          else
+            echo "::warning title=APPLICATION_PROD_YML::The secret is empty and the repository has no $TARGET: building with an empty file"
+            printf '\n' > "$TARGET"
+          fi
       # =================================================================
       # ⚠️ [End of Section 2] Create per-project secret files
       # =================================================================
