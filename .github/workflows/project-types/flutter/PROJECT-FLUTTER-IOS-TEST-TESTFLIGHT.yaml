@@ -505,6 +505,10 @@ jobs:
         run: |
           # Get the version with version_manager.sh (same as the production workflow)
           VERSION=$(./.github/scripts/version_manager.sh get | tail -n 1)
+          if [ -z "$VERSION" ]; then
+            echo "❌ Could not read the version from version.yml"
+            exit 1
+          fi
 
           # For repository_dispatch events, receive the PR number for progress comments
           if [ "${{ github.event_name }}" == "repository_dispatch" ]; then

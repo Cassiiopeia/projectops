@@ -376,6 +376,10 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: |
           VERSION=$(python3 .github/scripts/version_manager.py get 2>/dev/null | tail -n 1)
+          if [ -z "$VERSION" ]; then
+            echo "❌ Could not read the version from version.yml"
+            exit 1
+          fi
           if ! python3 .github/scripts/ios_release.py precheck-version --mode "$MODE" --version "$VERSION" --bundle-id "$APP_IDENTIFIER"; then
             if [ "$MODE" = "release" ]; then exit 1; fi
             echo "::warning::Version precheck failed, continuing with the version.yml version"

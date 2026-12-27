@@ -308,6 +308,10 @@ jobs:
         run: |
           # Get VERSION (x.y.z format)
           VERSION=$(./.github/scripts/version_manager.sh get | tail -n 1)
+          if [ -z "$VERSION" ]; then
+            echo "❌ Could not read the version from version.yml"
+            exit 1
+          fi
 
           # Get VERSION_CODE (a simple increasing number managed in version.yml)
           VERSION_CODE=$(./.github/scripts/version_manager.sh get-code)
