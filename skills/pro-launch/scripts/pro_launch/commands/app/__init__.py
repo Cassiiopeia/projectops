@@ -44,6 +44,8 @@ def configure(p) -> None:
     p.add_argument("--yes", action="store_true",
                    help="proceed even on a device held by another session (only after asking the user)")
     p.add_argument("--pkg", "--package", default=None, help="launch·terminate·relaunch·permission·push: package name / bundle ID (default: $PKG → device bind package)")
+    p.add_argument("--any-app", dest="any_app", action="store_true",
+                   help="tap·swipe·back·type·run·flow: send input even when the target app is not in front (system dialogs, other apps)")
     add_shot_args(p)
     for action in ACTIONS.values():
         if action.configure:

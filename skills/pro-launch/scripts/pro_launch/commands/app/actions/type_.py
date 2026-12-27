@@ -13,6 +13,7 @@ import credentials
 from pro_launch.commands.app import android_ime
 from pro_launch.commands.app.gestures import backend_on, elapsed_seconds, session_fields, with_session_advice
 from pro_launch.registry import Action
+from pro_launch.runtime import front_guard
 from pro_launch.runtime.creds import cred_field, with_login_policy
 from pro_launch.runtime.devices import no_device_response, pick_device
 from pro_launch.runtime.output import out
@@ -57,6 +58,8 @@ def _app_type(args) -> int:
     platform, dev_id, dev = pick_device(args.device)
     if not platform:
         return no_device_response(dev, args.device)
+    if platform in ("android", "ios") and (refused := front_guard.refuse(args, platform, dev_id)) is not None:
+        return refused
     if platform == "ios":
         return _type_with_backend(args, platform, dev_id, value)
     if platform != "android":
