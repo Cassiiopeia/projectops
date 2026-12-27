@@ -64,6 +64,14 @@ source "{env_file value}"
   Without a resident session, when one call takes over 15 seconds, `next` becomes `app session start --device <UDID>` and the original next action moves to `hint`.
   **For two or more steps, bundle them with `app run`** (below). Run longer scenarios as the project's Maestro flow.
 
+### Input is sent only to the target app (#2453)
+
+`tap` · `swipe` · `back` · `type` · `run` · `flow` check the front app right before sending. The target is `--pkg` → `$PKG` → the `device bind` package.
+
+- Android: refused unless the target is in front (`run` checks before every input step). Its own permission dialogs pass. For other system dialogs, pickers or another app on purpose, add `--any-app`.
+- iOS simulator: the front app cannot be read, so only a stopped target is refused; the response carries `front_app_check: unverified`.
+- No target app known, or a flow that runs `launchApp` itself: input is sent and the response carries `front_app_check: skipped`.
+
 ### Several steps at once — `app run` (#894)
 
 ```bash
@@ -235,6 +243,7 @@ Instead of starting Maestro (JVM) on every call, start `maestro mcp` once and re
 | `adb_missing` | Set PATH as below, or use `adb_path` from `doctor` |
 | `capture_failed` | Locked screen or `FLAG_SECURE` (see "Observe" below) |
 | `not_foreground` · `app_exited` | launch/relaunch was sent but the app is not in front / it died immediately. Read `blocking_activity` · `crash_report` · `exception_line`. If it is someone else's device, ask first |
+| `not_foreground` · `front_app_unreadable` (tap·swipe·back·type·run·flow) | Nothing was sent: the target app is not in front, or the front app could not be read. Look with `app shot`; if a person is using the device, stop and ask |
 | `typed_text_mismatch` | The input text differs from what was typed (composing keyboard, or the app reformats the value). Follow `next`: it offers `--ime ascii` only when `ime.ascii_input_method` names an installed as-is IME; otherwise tap the on-screen keyboard keys one by one with `app tap --at` (ratios from `app shot`) |
 | `ascii_input_method_missing` | `--ime ascii` could not switch. `reason` (also the start of `summary`): `no_ascii_input_method_installed` (no Maestro IME or ADBKeyboard; `app tap` and `app type` install nothing) or `default_input_method_unknown` (current IME unreadable, so nothing was switched). Follow `next` |
 | `non_ascii_unsupported` · `ios_text_unsupported` | `app type` cannot enter this text. Use an English substitute or leave it to the user |

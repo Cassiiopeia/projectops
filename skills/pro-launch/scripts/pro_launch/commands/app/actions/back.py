@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pro_launch.commands.app.gestures import backend_for, before_shot, gesture_result
 from pro_launch.registry import Action
+from pro_launch.runtime import front_guard
 from pro_launch.runtime.output import out
 
 # iOS alternative: swipe right from the left edge (pop the navigation stack) — same coordinates as run.py's back rejection hint
@@ -19,6 +20,8 @@ def _app_back(args) -> int:
                     "error": f"{be.name} has no back button",
                     "next": f"Press the on-screen back button with app tap --desc|--text, or {IOS_EDGE_SWIPE_COMMAND} (edge swipe)",
                     "hint": "Use app tree to find the back button's desc · text (usually the previous screen title or 'Back')"})
+    if (refused := front_guard.refuse(args, be.name, dev_id)) is not None:
+        return refused
     before = before_shot(args, be, dev_id)
     ok, detail = be.press_back(dev_id)
     return gesture_result(args, be, dev_id, before, ok, detail, "back_failed", "back")

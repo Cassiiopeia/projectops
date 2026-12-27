@@ -18,6 +18,7 @@ from pro_launch.commands.app.gestures import (after_shot, auto_record_backend, b
                                               elapsed_seconds, session_fields)
 from pro_launch.commands.app.burst import burst_spec, finish_burst
 from pro_launch.registry import Action
+from pro_launch.runtime import front_guard
 from pro_launch.runtime.creds import cred_field
 from pro_launch.runtime.output import out
 
@@ -47,6 +48,9 @@ def _app_run(args) -> int:
     if rejection:
         return out(rejection)
 
+    # iOS runs the steps as one flow, so it is checked once here; Android is checked again before every input step
+    if be.selects_itself and (refused := front_guard.refuse(args, be.name, dev_id)) is not None:
+        return refused
     before = before_shot(args, be, dev_id)
     if be.selects_itself and not secrets and be.has_session(dev_id):
         is_success, results, detail = _run_each_step_in_session(be, dev_id, steps)
@@ -54,7 +58,8 @@ def _app_run(args) -> int:
         is_success, results, detail = _run_in_one_flow(be, dev_id, steps, secrets)
     else:
         is_success, results, detail = _run_step_by_step(be, dev_id, steps, secrets,
-                                                        getattr(args, "ime", None) or "auto")
+                                                        getattr(args, "ime", None) or "auto",
+                                                        lambda: front_guard.refusal(args, be.name, dev_id))
     return _run_result(args, be, dev_id, before, steps, is_success, results, _mask(detail, secrets))
 
 
@@ -153,14 +158,14 @@ def _run_each_step_in_session(be, dev_id: str, steps: list[dict]) -> tuple[bool,
 # ── Android: in order ────────────────────────────────────────────────────
 
 def _run_step_by_step(be, dev_id: str, steps: list[dict], secrets: dict[int, str],
-                      ime_mode: str = "auto") -> tuple[bool, list[dict], str]:
+                      ime_mode: str = "auto", check_front=lambda: None) -> tuple[bool, list[dict], str]:
     """Run steps one by one. Stop at the first failure; the rest are not_run. IME switch happens once at the first type step and is restored at the end."""
     with ExitStack() as input_method_stack:
-        return _run_steps_in_order(be, dev_id, steps, secrets, ime_mode, input_method_stack)
+        return _run_steps_in_order(be, dev_id, steps, secrets, ime_mode, input_method_stack, check_front)
 
 
 def _run_steps_in_order(be, dev_id: str, steps: list[dict], secrets: dict[int, str], ime_mode: str,
-                        input_method_stack: ExitStack) -> tuple[bool, list[dict], str]:
+                        input_method_stack: ExitStack, check_front=lambda: None) -> tuple[bool, list[dict], str]:
     results: list[dict] = []
     ime_report: dict | None = None
     # What the previous wait step saw. A tap on the same selector right after uses it without a second screen dump,
@@ -172,7 +177,11 @@ def _run_steps_in_order(be, dev_id: str, steps: list[dict], secrets: dict[int, s
             ime_report = input_method_stack.enter_context(
                 android_ime.ascii_input_method(android_ime.android_shell(be, dev_id), ime_mode, dev_id))
         previous_wait, waited, verification = waited, None, {}
-        if previous_wait and _can_tap_waited(previous_wait, step):
+        refused = check_front() if step["kind"] != "wait" else None
+        if refused:
+            be.device_failure = {"code": refused["code"], "reason": refused["error"]}
+            is_success, detail = False, f"{refused['code']}: {refused['error']} — {refused['next']}"
+        elif previous_wait and _can_tap_waited(previous_wait, step):
             is_success, detail = be.tap_xy(dev_id, *previous_wait[1][step["index"]]["center"])
         elif step["kind"] == "wait":
             is_success, detail, found = _android_wait(be, dev_id, step)

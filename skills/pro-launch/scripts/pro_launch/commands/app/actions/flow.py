@@ -16,8 +16,9 @@ import maestro_runs
 from pro_launch.commands.app import steps as steps_module
 from pro_launch.commands.app.gestures import auto_record_backend, backend_for, elapsed_seconds
 from pro_launch.registry import Action
+from pro_launch.runtime import front_guard
 from pro_launch.runtime.context import project_root
-from pro_launch.runtime.output import out
+from pro_launch.runtime.output import add_response_fields, out
 from pro_launch.runtime.shots import finish_shot, shot_target
 
 # Default and maximum wait for one flow (seconds) — Maestro startup alone takes 30-40s (measured 33s on iOS simulator)
@@ -67,6 +68,11 @@ def _app_flow(args) -> int:
     if not maestro:
         return out({"ok": False, "code": "maestro_tool_missing", "error": "Maestro is not installed",
                     "next": app_input.IOSMaestroBackend.install_hint})
+    # A flow that launches its app brings it to the front itself, so there is nothing to check yet
+    if "launchApp" in flow_file.read_text(encoding="utf-8", errors="replace"):
+        add_response_fields({"front_app_check": "skipped", "front_app_warning": "the flow launches its app itself"})
+    elif (refused := front_guard.refuse(args, be.name, dev_id)) is not None:
+        return refused
 
     with tempfile.TemporaryDirectory() as output_folder:
         is_success, lines, retried = _run_with_driver_retry(maestro, be.name, dev_id, flow_file,

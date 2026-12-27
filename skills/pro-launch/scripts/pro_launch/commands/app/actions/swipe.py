@@ -6,6 +6,7 @@ import app_input
 
 from pro_launch.commands.app.gestures import backend_for, before_shot, gesture_result
 from pro_launch.registry import Action
+from pro_launch.runtime import front_guard
 from pro_launch.runtime.output import out
 
 # On Android a swipe that does not move is a long press (adb input swipe); iOS goes through Maestro, which has longPressOn
@@ -35,6 +36,8 @@ def _app_swipe(args) -> int:
     be, dev_id, err = backend_for(args)
     if err is not None:
         return err
+    if (refused := front_guard.refuse(args, be.name, dev_id)) is not None:
+        return refused
     before = before_shot(args, be, dev_id)
     ms = getattr(args, "ms", 300) or 300
     ok, detail = be.swipe_ratio(dev_id, start, end, ms)

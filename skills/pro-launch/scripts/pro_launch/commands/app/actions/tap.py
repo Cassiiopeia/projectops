@@ -8,6 +8,7 @@ import node_match
 from pro_launch.commands.app.gestures import (backend_for, before_shot, gesture_result, not_found_response,
                                               device_failure_response)
 from pro_launch.registry import Action
+from pro_launch.runtime import front_guard
 from pro_launch.runtime.output import out
 
 # Longest part of the matched element's label echoed back in a refusal
@@ -29,6 +30,8 @@ def _app_tap(args) -> int:
     be, dev_id, err = backend_for(args)
     if err is not None:
         return err
+    if (refused := front_guard.refuse(args, be.name, dev_id)) is not None:
+        return refused
     before = before_shot(args, be, dev_id)
     label = f"{sel[0]}={sel[1]!r}" if sel else f"at {args.at}"
 
