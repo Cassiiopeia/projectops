@@ -18,7 +18,7 @@ Six workflows are installed:
 | `PROJECT-REACT-NATIVE-EXPO-IOS-TESTFLIGHT` | Push to `main` (release), manual, or `@projectops app build` / `ios build` comment (test) | `expo prebuild` > signed IPA > TestFlight (release builds can go on to App Store review, see below) |
 | `PROJECT-REACT-NATIVE-EXPO-ANDROID-PLAYSTORE-CICD` | Push to `main`, manual | Signed AAB > Play Store internal testing > closed testing |
 | `PROJECT-REACT-NATIVE-EXPO-PROJECTOPS-APP-BUILD-TRIGGER` | Issue or PR comment | Starts the test APK and TestFlight builds for the comment's branch |
-| `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` | Scheduled (usually every few hours), manual | Submits the newest queued iOS build for App Store review once the earlier review ends (no build, ends in seconds when nothing is queued) |
+| `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` | Scheduled (usually every few hours; private repositories schedule every 3 hours), manual | Submits the newest queued iOS build for App Store review once the earlier review ends (no build, ends in seconds when nothing is queued) |
 | `PROJECT-REACT-NATIVE-EXPO-IOS-RERUN` | When the iOS workflow ends | Reruns, once, the jobs cancelled because no macOS runner was given |
 
 **`.github/config/store-deploy.json`**: the Android workflow reads `android.promote_closed_testing` (promotion to closed testing) and `wait_for_review`. This pipeline ends at closed testing, so production settings (`deploy_mode`, `production_rollout`, `release_after_approval`) are not applied and a warning names them.

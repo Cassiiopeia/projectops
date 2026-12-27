@@ -8,6 +8,8 @@
 # NEWEST queued build (older ones are skipped and cleared). Rules and policy: .github/scripts/store_review.py
 #
 # - Nothing queued > the run ends in seconds after one GitHub API call
+# - Public repository: the hourly entry runs. Private repository: only the 3-hour entry runs, the other is skipped
+#   without using minutes. GitHub may start either one later than the time written
 # - Review still running > nothing happens, the next scheduled run checks again
 # - No proof the version ahead passed (or the deploy cancelled it itself) > tag kept, one issue per tag asks a person
 #   (assignee: version.yml store.queue_notify; without it the repository owner when that is a person)
@@ -23,7 +25,8 @@ name: PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE
 
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 * * * *"      # public repository
+    - cron: "47 */3 * * *"    # private repository (Actions minutes are billed)
   workflow_dispatch:
 
 permissions:
@@ -44,6 +47,8 @@ jobs:
   # 대기 태그가 없으면 체크아웃 없이 끝냄
   has-queued-build:
     name: Look for a queued build
+    # 공개 레포는 매시 예약, 비공개 레포는 3시간 예약만 실행 (값이 없으면 공개로 봄)
+    if: github.event_name != 'schedule' || github.event.schedule == (github.event.repository.private && '47 */3 * * *' || '17 * * * *')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

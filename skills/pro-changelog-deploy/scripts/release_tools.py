@@ -35,6 +35,9 @@ def wrap_release_notes(body: str, language: str = "ko") -> tuple[str, bool]:
 
 def merge_release_notes(current_body: str, draft: str, language: str = "ko") -> str:
     """The draft's notes and translations put into the body as it is now; everything else there stays"""
+    if release_notes.differing_blocks(current_body):
+        raise release_notes.NotesRefused("duplicate_marker", "the PR body has two different release-notes blocks",
+                                         "remove the wrong block on GitHub, then run the same command again")
     merged = release_notes.upsert(release_notes.without_translations(current_body),
                                   release_notes.block(draft, _heading(language)))
     translations = release_notes.translations(draft) or release_notes.translations(current_body)

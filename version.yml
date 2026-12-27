@@ -35,11 +35,11 @@
 # - basic: version.yml만 사용
 # ===================================================================
 
-version: "4.214.0"
-version_code: 896 # app build number
+version: "4.215.0"
+version_code: 897 # app build number
 project_types: ["basic"] # 멀티타입 배열 — 첫 항목이 primary, 직접 편집 가능
 metadata:
-  last_updated: "2026-12-27 02:45:07"
+  last_updated: "2026-12-27 03:07:49"
   last_updated_by: "Cassiiopeia"
   template:
     options:
