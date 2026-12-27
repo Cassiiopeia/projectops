@@ -219,7 +219,7 @@ def test_release_notes_survive_a_write_that_got_overwritten():
     assert notes.write_and_verify(lambda: "person", lambda body: None, ours) is False
 
 
-# get_pull_detail flattens head and base to branch names: the body guard must read that shape (#2439)
+# get_pull_detail flattens head and base to branch names: the body guard must read that shape
 def test_body_guard_reads_the_pull_request_detail_as_the_client_returns_it(monkeypatch):
     from common.github_rest import pulls
 
