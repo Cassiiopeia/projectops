@@ -201,6 +201,37 @@ def _dispatch_one(repo: str, token: str, filename: str, ref: str) -> tuple[bool,
         return False, f"{type(e).__name__}: {e}"
 
 
+def _turned_off_workflows(repo: str, token: str) -> set[str]:
+    """File names of workflows turned off in the repository; empty when the list cannot be read (then all are tried)"""
+    try:
+        listed = github_api.request("GET", f"{github_api.API_ROOT}/repos/{repo}/actions/workflows?per_page=100",
+                                    token, None, user_agent=USER_AGENT)
+        return {Path(item["path"]).name for item in listed.get("workflows", []) if str(item.get("state", "")).startswith("disabled")}
+    except Exception as e:
+        sys.stderr.write(f"  ⚠️ Could not read which workflows are turned off: {type(e).__name__}\n")
+        return set()
+
+
+def _turned_off_reason(filename: str, version_file: Path = Path("version.yml")) -> str:
+    """Why a workflow is not called; a Play workflow also says when the Android review policy is hold"""
+    reason = "turned off in this repository"
+    if "PLAYSTORE" not in filename or not version_file.is_file():
+        return reason
+    try:
+        import store_review
+        policy = store_review.read_review_policy(version_file.read_text(encoding="utf-8"), "android")
+    except Exception:
+        return reason
+    return f"{reason}; the Android store review policy is hold" if policy == "hold" else reason
+
+
+def _append_step_summary(skipped: list[dict]) -> None:
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path and skipped:
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write("".join(f"- Not called: `{item['workflow']}` ({item['detail']})\n" for item in skipped))
+
+
 def _notify_pr(repo: str, pr: str, token: str, out: dict) -> None:
     """Notify the release PR when every dispatch fails (#555).
 
@@ -243,6 +274,8 @@ def _log(out: dict) -> None:
     w = sys.stderr.write
     for item in out.get("dispatched", []):
         w(f"  ✅ Triggered: {item['workflow']}\n")
+    for item in out.get("skipped", []):
+        w(f"  ⏭️ Not called: {item['workflow']} ({item['detail']})\n")
     for item in out.get("failed", []):
         w(f"  ⚠️ Trigger failed: {item['workflow']} ({item['detail']})\n")
     for name in out.get("unreachable", []):
@@ -273,7 +306,9 @@ def cmd_dispatch(args) -> int:
         print(json.dumps(out, ensure_ascii=False))
         return 0  # the release is already done — do not block the pipeline with a failure here
 
-    for filename in found["targets"]:
+    turned_off = _turned_off_workflows(args.repo, token)
+    skipped = [{"workflow": name, "detail": _turned_off_reason(name)} for name in found["targets"] if name in turned_off]
+    for filename in (name for name in found["targets"] if name not in turned_off):
         ok, detail = _dispatch_one(args.repo, token, filename, args.branch)
         (dispatched if ok else failed).append({"workflow": filename, "detail": detail})
 
@@ -281,12 +316,14 @@ def cmd_dispatch(args) -> int:
         "ok": not failed,
         "dispatched": dispatched,
         "failed": failed,
+        "skipped": skipped,
         "unreachable": found["unreachable"],
-        "summary": f"{len(dispatched)} triggered / {len(failed)} failed / {len(found['unreachable'])} cannot be triggered",
+        "summary": f"{len(dispatched)} triggered / {len(failed)} failed / {len(skipped)} turned off / {len(found['unreachable'])} cannot be triggered",
         "next": None,
     }
     # Human-readable logs go to stderr — keeps the contract that stdout is one JSON line.
     _log(out)
+    _append_step_summary(skipped)
     # If nothing could be woken, do not pass silently
     if failed and not dispatched:
         _notify_pr(args.repo, os.environ.get("PR_NUMBER", ""), token, out)
