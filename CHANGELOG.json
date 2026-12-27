@@ -1,14 +1,55 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-26T19:07:32Z",
-    "currentVersion": "4.212.1",
+    "lastUpdated": "2026-12-27T01:25:18Z",
+    "currentVersion": "4.213.0",
     "projectType": "basic",
-    "totalReleases": 657,
+    "totalReleases": 658,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.213.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-27",
+      "pr_number": 2414,
+      "raw_summary": "## Summary by CodeRabbit\n\n## Release notes\n\n* **New features**\n  * Paseo can start local model workers\n  * First use offers a setup you accept once\n\n* **Bug fixes**\n  * A project can no longer exceed the model limit\n  * Trial folders no longer receive real tokens\n\n* **Improvements**\n  * A full local model says who is using it\n  * Agents no longer open the settings file with tokens\n\n* **Documentation**\n  * omp setup now includes brainstorming skills\n  * iOS review queue timing is described correctly",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "Paseo can start local model workers",
+            "First use offers a setup you accept once"
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "A project can no longer exceed the model limit",
+            "Trial folders no longer receive real tokens"
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "A full local model says who is using it",
+            "Agents no longer open the settings file with tokens"
+          ]
+        },
+        "documentation": {
+          "title": "Documentation",
+          "items": [
+            "omp setup now includes brainstorming skills",
+            "iOS review queue timing is described correctly"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.212.1",
       "project_type": "basic",

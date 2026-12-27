@@ -1,7 +1,29 @@
 # Changelog
 
-**Current version:** 4.212.1  
-**Last updated:** 2026-12-26T19:07:32Z  
+**Current version:** 4.213.0  
+**Last updated:** 2026-12-27T01:25:18Z  
+
+---
+
+## [4.213.0] - 2026-12-27
+
+**PR:** #2414  
+
+**New features**
+- Paseo can start local model workers
+- First use offers a setup you accept once
+
+**Bug fixes**
+- A project can no longer exceed the model limit
+- Trial folders no longer receive real tokens
+
+**Improvements**
+- A full local model says who is using it
+- Agents no longer open the settings file with tokens
+
+**Documentation**
+- omp setup now includes brainstorming skills
+- iOS review queue timing is described correctly
 
 ---
 
