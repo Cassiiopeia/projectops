@@ -183,7 +183,7 @@ npx projectops --mode skills
 - **仅支持 GitHub。** 依赖 GitHub Actions 以及 Issue 和 PR。
 - **发布分支。** 新安装时，从默认分支到 `deploy` 的 PR 就是发布。如果让默认分支负责部署，工作汇总到 `develop`，`develop` → `main` 的 PR 就是发布（本仓库采用这种方式）。分支名在 `version.yml` 中设置。
 - **约 60 个文件**会加入你的仓库（工作流、辅助脚本、模板）。
-- **发布频繁。** `latest` 跟随 `main`；`npx projectops@<version>` 只固定安装器，不固定工作流模板。
+- **发布频繁。** `npx projectops@latest` 获取最新版本；`npx projectops@<version>` 安装该版本的模板。
 - **服务器部署假定有可通过 SSH 访问的 Docker 主机。** 个人访问令牌是可选的（[设置](https://cassiiopeia.github.io/projectops/getting-started)）。
 
 支持的类型：<!-- generated: project-types:types-list -->`flutter`、`spring`、`python`、`react`、`react-native`、`react-native-expo`、`node`、`rust`、`basic`<!-- /generated -->（`react` 含 Next.js）。`@projectops server build`、`@projectops build app` 等评论命令：[PR Preview](https://cassiiopeia.github.io/projectops/pr-preview)、[Flutter 构建](https://cassiiopeia.github.io/projectops/flutter-test-build-trigger)、[Issue 自动化](https://cassiiopeia.github.io/projectops/issue-automation)。

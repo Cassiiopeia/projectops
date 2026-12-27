@@ -26,7 +26,6 @@ projectops installs the whole cycle into a GitHub repository: issue, branch, rel
 
 - You do not use GitHub. It relies on GitHub Actions, issues and PRs.
 - You want the fewest possible files in your repository. A full install adds about 60 (measured on v4.84.0: 56 with `--type basic`, 60 with `--type spring`).
-- You need to pin workflow templates to a version. `npx projectops@<version>` pins the installer only; templates come from the current `main`.
 
 ## Common questions
 

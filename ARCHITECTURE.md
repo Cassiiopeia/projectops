@@ -123,7 +123,7 @@ file and the build commands. Example: adding `go`.
 6. **Verify:** `npm test` (registry check and generated blocks), then install into a sample repo from the working tree.
    The installer always clones the template from GitHub, so point that clone at a committed copy of your tree:
    `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.file://<copy>.insteadOf GIT_CONFIG_VALUE_0=<TEMPLATE_REPO in src/core/paths.js>`,
-   then `node <repo>/src/bin/projectops.js --mode full --force`,
+   then `node <repo>/src/bin/projectops.js --mode full --force` (add `--template latest`, or tag the copy `v<version of package.json>`),
    with and without `--type`, also as a monorepo subfolder. Do not commit new tests.
 
 ## How to add a CLI flag

@@ -183,7 +183,7 @@ npx projectops --mode skills
 - **GitHub 専用。** GitHub Actions と Issue・PR が前提です。
 - **リリース用ブランチ。** 新規インストールでは、デフォルトブランチから `deploy` への PR がリリースです。デフォルトブランチからデプロイする場合は、作業は `develop` に集まり、`develop` → `main` の PR がリリースになります（このリポジトリの方式）。ブランチ名は `version.yml` で変更します。
 - **約 60 ファイル**がリポジトリに追加されます（ワークフロー、補助スクリプト、テンプレート）。
-- **リリースが頻繁です。** `latest` は `main` に追従します。`npx projectops@<version>` が固定するのはインストーラーだけで、ワークフローテンプレートは固定されません。
+- **リリースが頻繁です。** `npx projectops@latest` は最新版を取得し、`npx projectops@<version>` はそのバージョンのテンプレートをインストールします。
 - **サーバーデプロイは SSH で接続できる Docker ホストを前提とします。** 個人アクセストークンは任意です（[設定](https://cassiiopeia.github.io/projectops/getting-started)）。
 
 対応タイプ：<!-- generated: project-types:types-list -->`flutter`、`spring`、`python`、`react`、`react-native`、`react-native-expo`、`node`、`rust`、`basic`<!-- /generated -->（`react` は Next.js を含む）。`@projectops server build`、`@projectops build app` などのコメントコマンド：[PR Preview](https://cassiiopeia.github.io/projectops/pr-preview)、[Flutter ビルド](https://cassiiopeia.github.io/projectops/flutter-test-build-trigger)、[Issue 自動化](https://cassiiopeia.github.io/projectops/issue-automation)。

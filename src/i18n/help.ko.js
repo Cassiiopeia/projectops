@@ -45,6 +45,8 @@ ${supportedTypeLines}
       --issue-comment-language LANG  repo | auto | en | ko. 이슈 도우미 댓글 언어 (auto = 이슈에 쓴 언어, 기본 repo)
       --deploy TARGET      앱을 어디에 배포하나, 택1: docker-ssh(SSH + Docker 서버 워크플로우) | vercel | none
                            생략: 서버 스택은 docker-ssh, 모바일 타입은 무시
+      --template latest    설치기 버전 대신 main 의 템플릿을 받음
+      --allow-downgrade    더 높은 판이 깔린 저장소에도 설치
       --publish CSV        게시 대상: nexus,npm,github-packages,crates,github-release. 생략: 없음
       --development-branch NAME   개발 브랜치. 기본 브랜치가 배포될 때만 쓴다. 기본 develop
       --create-development-branch   개발 브랜치가 없으면 기본 브랜치에서 만들고 origin 에 push 한다. 이미 있으면
