@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-27T09:40:21Z",
-    "currentVersion": "4.217.0",
+    "lastUpdated": "2026-12-27T09:52:31Z",
+    "currentVersion": "4.217.1",
     "projectType": "basic",
-    "totalReleases": 664,
+    "totalReleases": 665,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.217.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-27",
+      "pr_number": 2447,
+      "raw_summary": "## Release notes\n\n* **버그 수정**\n  * 비밀값이 비어 있으면 서버 배포가 레포의 설정 파일을 빈 파일로 덮던 문제를 고칩니다",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "비밀값이 비어 있으면 서버 배포가 레포의 설정 파일을 빈 파일로 덮던 문제를 고칩니다"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.217.0",
       "project_type": "basic",
