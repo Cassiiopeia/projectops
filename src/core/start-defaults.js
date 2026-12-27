@@ -19,7 +19,7 @@ export function typeEvidence(cwd, types) {
 
 // Where the detected version came from: file name, "tag", or "" (nothing found, the default applies)
 export function versionEvidence(cwd, version) {
-  const files = ["package.json", "pubspec.yaml", "build.gradle", "build.gradle.kts", "pyproject.toml", "pom.xml", "app.json"];
+  const files = ["package.json", "pubspec.yaml", "build.gradle", "build.gradle.kts", "pyproject.toml", "Cargo.toml", "pom.xml", "app.json"];
   const file = files.find((name) => {
     const path = join(cwd, name);
     return existsSync(path) && readFileSync(path, "utf8").includes(version);

@@ -712,6 +712,143 @@ def toml_set_version(path: Path, new_version: str) -> str:
     return CHANGED if write_text(path, "".join(pieces)) else SAME
 
 
+# Cargo.toml: the version is [package] version, or [workspace.package] version when the package inherits it
+# (version.workspace = true) or the manifest is a virtual workspace. Other tables are never written.
+_TOML_TABLE_RE = re.compile(r"^[ \t]*\[(.*)\][ \t]*(#.*)?$")
+_CARGO_INHERIT_RE = re.compile(r"^[ \t]*version[ \t]*(\.[ \t]*workspace[ \t]*=[ \t]*true|=[ \t]*\{[ \t]*workspace[ \t]*=[ \t]*true)")
+_CARGO_NAME_RE = re.compile(r"""^[ \t]*name[ \t]*=[ \t]*["']([^"']+)["']""")
+_CARGO_SKIPPED_DIRS = {"target", "node_modules", "vendor"}
+
+
+def _cargo_scan(manifest: Path) -> dict:
+    """Lines, package name and version line indexes of one manifest. Multi-line strings are skipped."""
+    info = {"pieces": split_lines(read_text(manifest)), "name": "", "package": None, "workspace.package": None,
+            "has_package": False, "is_workspace": False, "inherits": False}
+    table, quote = "", None
+    for i, piece in enumerate(info["pieces"]):
+        body = split_eol(piece)[0].lstrip("\ufeff")
+        if quote:
+            if body.count(quote) % 2:
+                quote = None
+            continue
+        if body.lstrip().startswith("#"):
+            continue
+        header = _TOML_TABLE_RE.match(body)
+        if header:
+            table = re.sub(r"\s+", "", header.group(1))
+            info["has_package"] |= table == "package"
+            info["is_workspace"] |= table == "workspace" or table.startswith("workspace.")
+            continue
+        quote = next((q for q in ('"""', "'''") if body.count(q) % 2), None)
+        if table in ("package", "workspace.package") and _TOML_VERSION_RE.match(body):
+            info[table] = i
+        if table == "package":
+            name = _CARGO_NAME_RE.match(body)
+            if name:
+                info["name"] = name.group(1)
+            info["inherits"] |= bool(_CARGO_INHERIT_RE.match(body))
+    return info
+
+
+def _cargo_version_target(manifest: Path):
+    """(manifest holding the version, "package" or "workspace.package"), or None when there is no version key"""
+    info = _cargo_scan(manifest)
+    if info["package"] is not None:
+        return manifest, "package"
+    if not info["inherits"]:
+        return (manifest, "workspace.package") if info["workspace.package"] is not None else None
+    # Inherited: the nearest workspace root, this file or a parent folder inside the repository
+    for folder in (manifest.parent, *manifest.parent.parents):
+        candidate = folder / "Cargo.toml"
+        if candidate.is_file():
+            root = _cargo_scan(candidate)
+            if root["is_workspace"]:
+                return (candidate, "workspace.package") if root["workspace.package"] is not None else None
+    return None
+
+
+def _cargo_inheriting_packages(root: Path) -> list:
+    """Names of the packages that take their version from the workspace at root"""
+    names = []
+    for folder, subfolders, files in os.walk(root.parent):
+        subfolders[:] = [d for d in subfolders if d not in _CARGO_SKIPPED_DIRS and not d.startswith(".")]
+        if "Cargo.toml" not in files:
+            continue
+        manifest = Path(folder) / "Cargo.toml"
+        info = _cargo_scan(manifest)
+        if manifest != root and info["is_workspace"]:  # a separate workspace with its own version
+            subfolders[:] = []
+        elif info["inherits"] and info["name"]:
+            names.append(info["name"])
+    return names
+
+
+def _cargo_lock_set(lock: Path, names: list, new_version: str) -> str:
+    """Set the version of the project's own packages (entries without a source line). Returns CHANGED/SAME/NO_MATCH."""
+    pieces = split_lines(read_text(lock))
+    entries, entry = [], None
+    for i, piece in enumerate(pieces):
+        body = split_eol(piece)[0]
+        if body.startswith("["):
+            entry = {} if body.strip() == "[[package]]" else None
+            if entry is not None:
+                entries.append(entry)
+            continue
+        if entry is None:
+            continue
+        field = re.match(r'^(name|version|source) = "([^"]*)"', body)
+        if field:
+            entry[field.group(1)] = field.group(2)
+            entry[field.group(1) + "_line"] = i
+    renamed, found = [], False
+    for name in names:
+        own = [e for e in entries if e.get("name") == name and "source" not in e and "version" in e]
+        if len(own) != 1:
+            log_warning(f"rust: {len(own)} local entries named '{name}' in {lock.as_posix()} — not synced")
+            continue
+        found = True
+        old, i = own[0]["version"], own[0]["version_line"]
+        if old != new_version:
+            pieces[i] = f'version = "{new_version}"' + split_eol(pieces[i])[1]
+            renamed.append((name, old))
+    if not found:
+        return NO_MATCH
+    content = "".join(pieces)
+    # Dependency lists name a version only when the name is ambiguous ("name 1.0.0")
+    for name, old in renamed:
+        content = content.replace(f'"{name} {old}"', f'"{name} {new_version}"')
+    return CHANGED if write_text(lock, content) else SAME
+
+
+def _sync_cargo(type_name: str, base_dir: Path, type_path: str, new_version: str):
+    manifest = base_dir / "Cargo.toml"
+    if not manifest.is_file():
+        log_warning(f"rust: no {type_path}/Cargo.toml — skipping")
+        return
+    target = _cargo_version_target(manifest)
+    if target is None:
+        log_warning(f"rust: no version in [package]/[workspace.package] for {manifest.as_posix()} — not synced, none is added")
+        return
+    holder, table = target
+    info = _cargo_scan(holder)
+    pieces, i = info["pieces"], info[table]
+    body, eol = split_eol(pieces[i])
+    m = _TOML_VERSION_RE.match(body)
+    quote = m.group(2)[0]
+    pieces[i] = f"{m.group(1)}{quote}{new_version}{quote}{m.group(3)}{eol}"
+    if write_text(holder, "".join(pieces)):
+        log_success(f"Updated: {holder.as_posix()} ([{table}] version)")
+
+    # cargo --locked fails while the lock file still has the old version of the project's own packages
+    lock = next((folder / "Cargo.lock" for folder in (holder.parent, *holder.parent.parents)
+                 if (folder / "Cargo.lock").is_file()), None)
+    if lock is None:
+        return
+    names = [info["name"]] if table == "package" else _cargo_inheriting_packages(holder)
+    if _cargo_lock_set(lock, [n for n in names if n], new_version) == CHANGED:
+        log_success(f"Updated: {lock.as_posix()}")
+
+
 def get_project_file_version(cfg: Config) -> str:
     vf = Path(cfg.version_file)
     if cfg.primary == "basic" or not vf.is_file():
@@ -875,6 +1012,17 @@ def _read_pyproject(vf: Path) -> str:
     return toml_get_version(read_text(vf))
 
 
+def _read_cargo(vf: Path) -> str:
+    target = _cargo_version_target(vf)
+    if target is None:
+        log_warning(f"No version key in {vf.as_posix()} — using the version.yml value")
+        return ""
+    holder, table = target
+    info = _cargo_scan(holder)
+    value = _TOML_VERSION_RE.match(split_eol(info["pieces"][info[table]])[0]).group(2)[1:-1]
+    return value if VERSION_RE.match(value) else ""
+
+
 class VersionFormat:
     """One version file format: resolve_file(type path) > file, read_version(file) > version, sync(...) writes it"""
 
@@ -891,6 +1039,7 @@ VERSION_FORMAT_HANDLERS = {
     "pubspec": VersionFormat(lambda p: f"{p}/pubspec.yaml", _read_pubspec, _sync_flutter),
     "package_json": VersionFormat(lambda p: f"{p}/package.json", _read_package_json, _sync_package_json, is_json=True),
     "pyproject": VersionFormat(lambda p: f"{p}/pyproject.toml", _read_pyproject, _sync_python),
+    "cargo": VersionFormat(lambda p: f"{p}/Cargo.toml", _read_cargo, _sync_cargo),
     "rn_native": VersionFormat(_resolve_rn_native, _read_rn_native, _sync_react_native),
     "expo_app_json": VersionFormat(lambda p: f"{p}/app.json", _read_expo_app_json, _sync_expo, is_json=True),
 }

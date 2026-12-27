@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 // Allowed keys per level. Unknown keys are errors so a typo cannot silently do nothing
 const ENTRY_KEYS = ["id", "label", "description", "detect", "path_search", "version", "axes", "is_app",
   "launch_kinds", "root_resolver", "deploy_trigger_workflows", "setup_wizards"];
-const DETECT_KEYS = ["markers", "package_json", "fallback_only", "extensions", "secondary"];
+const DETECT_KEYS = ["markers", "package_json", "fallback_only", "keeps_fallback", "extensions", "secondary"];
 const PACKAGE_JSON_KEYS = ["requires_any", "requires_any_prefix", "requires_all", "excludes_any", "excludes_any_prefix"];
 const EXTENSIONS_KEYS = ["patterns", "min_count"];
 const PATH_SEARCH_KEYS = ["files", "require_dir", "exclude_parts", "gradle_settings_root"];

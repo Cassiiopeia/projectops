@@ -35,6 +35,8 @@ function disableIosByDefault(s) {
 export const CI_MINUTES_SAVER_RULES = new Map([
   ["PROJECT-FLUTTER-CI.yaml", [dropPushTrigger, (s) => addDocsPathsIgnore(s, "pull_request"), disableIosByDefault]],
   ["PROJECT-PYTHON-CI.yaml", [dropPushTrigger, (s) => addDocsPathsIgnore(s, "pull_request")]],
+  // Monorepo installs add a paths filter, which GitHub does not allow next to paths-ignore
+  ["PROJECT-RUST-CI.yaml", [dropPushTrigger]],
   ["PROJECT-SPRING-NEXUS-CI.yml", [dropPushTrigger, (s) => addDocsPathsIgnore(s, "pull_request")]],
   // No PR trigger, so keep push and filter only doc changes
   ["PROJECT-REACT-CI.yaml", [(s) => addDocsPathsIgnore(s, "push")]],

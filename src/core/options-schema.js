@@ -215,8 +215,8 @@ export const FLAG_DETAILS = {
   },
   "--type": {
     when: "Pass it when auto-detection is wrong or the repo has several stacks (a monorepo).",
-    effect: "Selects which project-types/<type>/ workflows are installed and which build file version_manager keeps in sync (pubspec.yaml, package.json, build.gradle, pyproject.toml ...).",
-    omitted: "Detected from marker files in the repo root (pubspec.yaml → flutter, build.gradle → spring, package.json → node/react ...). Nothing detected → basic (version.yml only).",
+    effect: "Selects which project-types/<type>/ workflows are installed and which build file version_manager keeps in sync (pubspec.yaml, package.json, build.gradle, pyproject.toml, Cargo.toml ...).",
+    omitted: "Detected from marker files in the repo root (pubspec.yaml → flutter, build.gradle → spring, Cargo.toml → rust, package.json → node/react ...). Nothing detected → basic (version.yml only).",
     example: "npx projectops --mode full --force --type spring,react",
     caution: "The first type is the primary one. Do not change types after setup.",
   },
@@ -380,7 +380,7 @@ export const FLAG_DETAILS = {
 };
 
 export const KEY_DETAILS = {
-  "version": { when: "Read it to know the current version. Edit by hand only when asked to change the version.", effect: "version_manager syncs this value into pubspec.yaml / package.json / build.gradle / pyproject.toml ...", omitted: "Created from the build file at install." },
+  "version": { when: "Read it to know the current version. Edit by hand only when asked to change the version.", effect: "version_manager syncs this value into pubspec.yaml / package.json / build.gradle / pyproject.toml / Cargo.toml ...", omitted: "Created from the build file at install." },
   "version_code": { when: "Do not edit.", effect: "Build number. +1 on every release; used by Android release builds (iOS and test builds use build_number.py).", omitted: "1" },
   "project_types": { when: "Set by the wizard. Do not change after setup.", effect: "Decides which type workflows run and which build files are synced. The first entry is primary.", omitted: "Detected at install." },
   "project_paths": { when: "Monorepos only.", effect: "Maps a type to its subfolder so version sync and workflow path filters look there.", omitted: "Every type at the repo root." },

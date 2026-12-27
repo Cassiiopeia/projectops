@@ -228,6 +228,30 @@
     "deploy_trigger_workflows": ["PROJECT-NODE-NPM-PUBLISH.yaml"]
   },
   {
+    "id": "rust",
+    "label": "Rust",
+    "description": "Cargo",
+    "detect": {
+      "markers": ["Cargo.toml"],
+      "keeps_fallback": true,
+      "extensions": { "patterns": ["\\.rs$"], "min_count": 3 },
+      "secondary": "`src/main.rs` or `src/lib.rs`"
+    },
+    "path_search": { "files": ["Cargo.toml"] },
+    "version": {
+      "format": "cargo",
+      "build_number": null,
+      "display": "Cargo.toml",
+      "comment": "Cargo.toml ([package] or [workspace.package] version)",
+      "example": "version = \"1.0.0\""
+    },
+    "axes": { "deploy": [], "publish": [] },
+    "is_app": false,
+    "launch_kinds": [],
+    "root_resolver": "rust-root",
+    "deploy_trigger_workflows": []
+  },
+  {
     "id": "basic",
     "label": "Basic",
     "description": "General purpose",

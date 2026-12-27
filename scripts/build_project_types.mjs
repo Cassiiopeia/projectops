@@ -59,9 +59,11 @@ function describePackageRule(rule) {
 
 // Detection doc rows: Type | Required files | Secondary checks
 function renderDetectionRows() {
+  const besideFallback = PROJECT_TYPES.filter((type) => type.detect.keeps_fallback).map((type) => code(type.id));
+  const fallbackNote = ` (only when no other type matches${besideFallback.length ? `, or next to ${besideFallback.join(" or ")}` : ""})`;
   return PROJECT_TYPES.map((type) => {
     const markers = type.detect.markers.length ? type.detect.markers.map(code).join(" or ") : "Matches no other type";
-    const fallback = type.detect.fallback_only ? " (only when no other type matches)" : "";
+    const fallback = type.detect.fallback_only ? fallbackNote : "";
     return `| **${type.label}** (${code(type.id)}) | ${markers}${describePackageRule(type.detect.package_json)}${fallback} | ${type.detect.secondary} |`;
   });
 }
