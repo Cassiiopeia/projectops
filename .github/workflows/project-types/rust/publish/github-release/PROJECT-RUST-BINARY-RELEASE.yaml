@@ -46,8 +46,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          chmod +x .github/scripts/version_manager.sh
-          VERSION=$(./.github/scripts/version_manager.sh get | tail -n 1)
+          # version.yml as written (version_manager get would sync project files first)
+          VERSION=$(sed -n 's/^version:[[:space:]]*["'"'"']\{0,1\}\([0-9][0-9A-Za-z.+-]*\).*/\1/p' version.yml | head -n 1)
           if [ -z "$VERSION" ]; then
             echo "::error title=Version::Could not read the version from version.yml."
             exit 1
