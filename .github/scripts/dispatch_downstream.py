@@ -201,28 +201,38 @@ def _dispatch_one(repo: str, token: str, filename: str, ref: str) -> tuple[bool,
         return False, f"{type(e).__name__}: {e}"
 
 
-def _turned_off_workflows(repo: str, token: str) -> set[str]:
-    """File names of workflows turned off in the repository; empty when the list cannot be read (then all are tried)"""
+# workflow states from the API: a person turned it off (skip) / GitHub turned it off after no activity (failure)
+STATE_TURNED_OFF_BY_PERSON = "disabled_manually"
+STATE_TURNED_OFF_BY_INACTIVITY = "disabled_inactivity"
+INACTIVITY_DETAIL = "turned off by GitHub after inactivity: enable it again in the Actions tab"
+
+
+def _workflow_states(repo: str, token: str) -> dict[str, str]:
+    """File name -> state of the repository workflows; empty when the list cannot be read (then all are tried)"""
     try:
         listed = github_api.request("GET", f"{github_api.API_ROOT}/repos/{repo}/actions/workflows?per_page=100",
                                     token, None, user_agent=USER_AGENT)
-        return {Path(item["path"]).name for item in listed.get("workflows", []) if str(item.get("state", "")).startswith("disabled")}
+        return {Path(item["path"]).name: str(item.get("state", "")) for item in listed.get("workflows", [])}
     except Exception as e:
         sys.stderr.write(f"  ⚠️ Could not read which workflows are turned off: {type(e).__name__}\n")
-        return set()
+        return {}
 
 
-def _turned_off_reason(filename: str, version_file: Path = Path("version.yml")) -> str:
-    """Why a workflow is not called; a Play workflow also says when the Android review policy is hold"""
-    reason = "turned off in this repository"
+def _is_held_play_workflow(filename: str, version_file: Path = Path("version.yml")) -> bool:
+    """A Play workflow while the Android store review policy is hold: being off is what the owner asked for"""
     if "PLAYSTORE" not in filename or not version_file.is_file():
-        return reason
+        return False
     try:
         import store_review
-        policy = store_review.read_review_policy(version_file.read_text(encoding="utf-8"), "android")
+        return store_review.read_review_policy(version_file.read_text(encoding="utf-8"), "android") == "hold"
     except Exception:
-        return reason
-    return f"{reason}; the Android store review policy is hold" if policy == "hold" else reason
+        return False
+
+
+def _skipped_entry(filename: str) -> dict:
+    is_held = _is_held_play_workflow(filename)
+    reason = "turned off in this repository" + ("; the Android store review policy is hold" if is_held else "")
+    return {"workflow": filename, "detail": reason, "is_held": is_held}
 
 
 def _append_step_summary(skipped: list[dict]) -> None:
@@ -233,9 +243,9 @@ def _append_step_summary(skipped: list[dict]) -> None:
 
 
 def _notify_pr(repo: str, pr: str, token: str, out: dict) -> None:
-    """Notify the release PR when every dispatch fails (#555).
+    """Notify the release PR when follow-up workflows did not start (#555).
 
-    In repos without a PAT, dispatch is the only way to wake follow-up workflows. If all fail,
+    In repos without a PAT, dispatch is the only way to wake follow-up workflows. If none start,
     deploy and sync are skipped entirely, and a log alone goes unnoticed.
     """
     if not (repo and pr and token):
@@ -249,7 +259,7 @@ def _notify_pr(repo: str, pr: str, token: str, out: dict) -> None:
 
 
 def render_failure_comment(out: dict, lang: str | None = None) -> str:
-    """All-failed notification body: title > guidance > failure table > what to check. Language from version.yml options.language (#769)"""
+    """Not-started notification body: title > guidance > failure table > what to check. Language from version.yml options.language (#769)"""
     lines = [
         message("dispatch.comment.title", lang),
         "",
@@ -258,7 +268,7 @@ def render_failure_comment(out: dict, lang: str | None = None) -> str:
         f"| {message('dispatch.comment.col_workflow', lang)} | {message('dispatch.comment.col_reason', lang)} |",
         "|---|---|",
     ]
-    for item in out.get("failed", []):
+    for item in [*out.get("failed", []), *out.get("skipped", [])]:
         lines.append(f"| `{item['workflow']}` | {item['detail']} |")
     lines += [
         "",
@@ -306,11 +316,18 @@ def cmd_dispatch(args) -> int:
         print(json.dumps(out, ensure_ascii=False))
         return 0  # the release is already done — do not block the pipeline with a failure here
 
-    turned_off = _turned_off_workflows(args.repo, token)
-    skipped = [{"workflow": name, "detail": _turned_off_reason(name)} for name in found["targets"] if name in turned_off]
-    for filename in (name for name in found["targets"] if name not in turned_off):
-        ok, detail = _dispatch_one(args.repo, token, filename, args.branch)
-        (dispatched if ok else failed).append({"workflow": filename, "detail": detail})
+    states = _workflow_states(args.repo, token)
+    skipped, turned_off_by_inactivity = [], []
+    for filename in found["targets"]:
+        state = states.get(filename)
+        if state == STATE_TURNED_OFF_BY_PERSON:
+            skipped.append(_skipped_entry(filename))
+        elif state == STATE_TURNED_OFF_BY_INACTIVITY:
+            turned_off_by_inactivity.append({"workflow": filename, "detail": INACTIVITY_DETAIL})
+        else:
+            ok, detail = _dispatch_one(args.repo, token, filename, args.branch)
+            (dispatched if ok else failed).append({"workflow": filename, "detail": detail})
+    failed += turned_off_by_inactivity
 
     out = {
         "ok": not failed,
@@ -324,8 +341,9 @@ def cmd_dispatch(args) -> int:
     # Human-readable logs go to stderr — keeps the contract that stdout is one JSON line.
     _log(out)
     _append_step_summary(skipped)
-    # If nothing could be woken, do not pass silently
-    if failed and not dispatched:
+    # Nothing started (and not by the owner's hold), or GitHub turned one off: do not pass silently
+    is_nothing_started = not dispatched and (failed or any(not item["is_held"] for item in skipped))
+    if is_nothing_started or turned_off_by_inactivity:
         _notify_pr(args.repo, os.environ.get("PR_NUMBER", ""), token, out)
     print(json.dumps(out, ensure_ascii=False))
     return 0

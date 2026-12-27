@@ -59,7 +59,7 @@
   "release.comment.merge_failed": "❌ 자동 병합 실패. 수동으로 병합해주세요.",
   "release.comment.merge_failed_no_pat": "❌ 자동 병합 실패: PAT 토큰이 설정되어 있지 않습니다. Settings > Secrets에 `_GITHUB_PAT_TOKEN`을 등록하거나 Branch Protection Rules에서 GitHub Actions bot을 예외로 추가해주세요.",
   "dispatch.comment.title": "⚠️ **릴리스 후속 워크플로우를 자동 실행하지 못했습니다**",
-  "dispatch.comment.intro": "이 저장소에는 PAT(`_GITHUB_PAT_TOKEN`)가 등록되어 있지 않아, 릴리스 머지 후 후속\n워크플로우를 직접 깨우는 경로를 사용합니다. 그 호출이 전부 실패했습니다.",
+  "dispatch.comment.intro": "이 저장소에는 PAT(`_GITHUB_PAT_TOKEN`)가 등록되어 있지 않아, 릴리스 머지 후 후속\n워크플로우를 직접 깨우는 경로를 사용합니다. 아래 워크플로우는 실행되지 않았습니다.",
   "dispatch.comment.col_workflow": "워크플로우",
   "dispatch.comment.col_reason": "사유",
   "dispatch.comment.check_heading": "**확인할 것**",
