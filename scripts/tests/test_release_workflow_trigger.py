@@ -217,3 +217,21 @@ def test_release_notes_survive_a_write_that_got_overwritten():
     assert notes.write_and_verify(lambda: store["body"], write, ours) and store["writes"] == 2
     assert "bot" in store["body"] and notes.read_ours(store["body"])
     assert notes.write_and_verify(lambda: "person", lambda body: None, ours) is False
+
+
+# get_pull_detail flattens head and base to branch names: the body guard must read that shape (#2439)
+def test_body_guard_reads_the_pull_request_detail_as_the_client_returns_it(monkeypatch):
+    from common.github_rest import pulls
+
+    raw = {"number": 1, "state": "open", "html_url": "u", "body": "person",
+           "head": {"ref": "develop", "sha": "a"}, "base": {"ref": "main", "sha": "b"}}
+    monkeypatch.setattr(pulls.client, "_request", lambda *a, **k: raw)
+    notes = _changelog_manager().release_notes
+    monkeypatch.setitem(sys.modules, "release_notes", notes)
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "skills/pro-changelog-deploy/scripts"))
+    import release_body
+
+    merged = release_body.prepare_update_body(
+        "* one", lambda: pulls.get_pull_detail("o", "r", 1, "t"), lambda: 'default_branch: "main"',
+        is_body_replaced=False, does_merge_any_pull=False)
+    assert "person" in merged and "* one" in merged
