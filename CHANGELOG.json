@@ -1,14 +1,42 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-27T08:59:46Z",
-    "currentVersion": "4.216.2",
+    "lastUpdated": "2026-12-27T09:40:21Z",
+    "currentVersion": "4.217.0",
     "projectType": "basic",
-    "totalReleases": 663,
+    "totalReleases": 664,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.217.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-27",
+      "pr_number": 2445,
+      "raw_summary": "## Release notes\n\n* **새 기능**\n  * Rust: crates.io 게시와 GitHub Release 실행 파일 첨부를 고를 수 있습니다\n  * Rust: 서버를 SSH Docker 로 배포할 수 있습니다\n  * 실제 crates.io 게시, GitHub Actions 실행, 서버 배포는 아직 해 보지 않았습니다\n\n* **개선**\n  * 설치 끝 화면이 비밀값을 필수, 둘 중 하나, 선택으로 나눠 보여줍니다\n  * 첫 crates.io 게시가 언제 일어나는지 알려 줍니다",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "Rust: crates.io 게시와 GitHub Release 실행 파일 첨부를 고를 수 있습니다",
+            "Rust: 서버를 SSH Docker 로 배포할 수 있습니다",
+            "실제 crates.io 게시, GitHub Actions 실행, 서버 배포는 아직 해 보지 않았습니다"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "설치 끝 화면이 비밀값을 필수, 둘 중 하나, 선택으로 나눠 보여줍니다",
+            "첫 crates.io 게시가 언제 일어나는지 알려 줍니다"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.216.2",
       "project_type": "basic",

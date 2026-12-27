@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.216.2  
-**Last updated:** 2026-12-27T08:59:46Z  
+**Current version:** 4.217.0  
+**Last updated:** 2026-12-27T09:40:21Z  
+
+---
+
+## [4.217.0] - 2026-12-27
+
+**PR:** #2445  
+
+**새 기능**
+- Rust: crates.io 게시와 GitHub Release 실행 파일 첨부를 고를 수 있습니다
+- Rust: 서버를 SSH Docker 로 배포할 수 있습니다
+- 실제 crates.io 게시, GitHub Actions 실행, 서버 배포는 아직 해 보지 않았습니다
+
+**개선**
+- 설치 끝 화면이 비밀값을 필수, 둘 중 하나, 선택으로 나눠 보여줍니다
+- 첫 crates.io 게시가 언제 일어나는지 알려 줍니다
 
 ---
 
