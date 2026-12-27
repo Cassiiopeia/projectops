@@ -74,6 +74,7 @@ name: PROJECT-iOS-TestFlight-Deploy
 on:
   push:
     branches: ["main"]
+    # @wizard paths-anchor (for monorepos the integrator injects the paths filter here)
   workflow_dispatch:
     inputs:
       # Another runner for this run only, e.g. when xcode-27 gives none ("not acquired by Runner")

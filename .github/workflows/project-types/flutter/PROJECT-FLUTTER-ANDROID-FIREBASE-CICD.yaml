@@ -52,6 +52,7 @@ name: PROJECT-FLUTTER-ANDROID-FIREBASE-APPDIST-CICD
 on:
   push:
     branches: ["main"]
+    # @wizard paths-anchor (for monorepos the integrator injects the paths filter here)
   workflow_dispatch:
 
 permissions:

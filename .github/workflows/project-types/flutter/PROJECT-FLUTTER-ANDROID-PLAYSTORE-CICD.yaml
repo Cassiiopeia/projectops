@@ -31,6 +31,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && format('PLAYSTORE depl
 on:
   push:
     branches: ["main"]
+    # @wizard paths-anchor (for monorepos the integrator injects the paths filter here)
   workflow_dispatch:
     inputs:
       # default = no choice made here: store-deploy.json, then repo variable ANDROID_DEPLOY_MODE, then store_only (an automatic release wakes this workflow with no inputs, and GitHub fills each input's default)
