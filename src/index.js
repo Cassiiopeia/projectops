@@ -382,7 +382,8 @@ function resolveInstallOptions({ opts, existing, types, cwd, paths, branch, trac
     existing, types, cwd, defaultBranch: branch,
   });
   const { intent, deployTarget, publishTargets } = resolved;
-  const { before: beforeCleanup, applicable } = sources;
+  const { before: beforeCleanup, applicable, droppedPublish } = sources;
+  if (droppedPublish.length) console.error(t("options.publish.dropped", { value: droppedPublish.join(", ") }));
   // Multi-language store with store_locales unset: notice only — judged on the state before copying
   const storeLocalesHint = detectStoreLocalesHint({ root: cwd, existing, paths, trace });
 

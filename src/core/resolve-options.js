@@ -104,6 +104,8 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
     deploy: from(flags.deployTarget, stored.deploy, "--deploy"),
     publish: from(flags.publishTargets, stored.publish, "--publish"),
     before, applicable,
+    // Asked for (flag or saved) but no selected type has a workflow for it: the caller says so
+    droppedPublish: before.publish.filter((t) => !publish.includes(t)),
     // Release layout decision: source (flag, stored, existing, default), notes to print, error that stops the run
     release: { layout: release.layout, source: release.source, notes: release.notes, error: release.error, requested: release.requested },
     // Whether an existing repo had no semver_auto key — the finish screen reports it when the value is on

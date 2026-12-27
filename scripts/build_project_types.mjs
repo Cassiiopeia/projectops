@@ -6,10 +6,11 @@
 //
 // The registry is the only source. Never hand-edit the copies or the blocks between
 // <!-- generated: project-types:<name> --> and <!-- /generated -->.
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PROJECT_TYPES } from "../src/core/project-types.js";
+import { PUBLISH_TARGETS } from "../src/core/constants.js";
 
 const repositoryRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE_PATH = "src/core/project-types.json";
@@ -102,17 +103,27 @@ function replaceBlock(documentText, blockName, content, documentPath) {
   return documentText.slice(0, startIndex + startMarker.length) + nextBlockText + documentText.slice(endIndex);
 }
 
-// axes rule: a type lists only targets it has a workflow for (server-deploy/ · common/deploy/vercel/ · publish/<target>/)
+// axes rule, both ways: a listed target has a workflow file (server-deploy/ · common/deploy/vercel/ · publish/<target>/),
+// and a type folder with workflows is listed
 const typesDirectory = join(repositoryRoot, ".github/workflows/project-types");
-const axisFolders = (type) => [
-  ...type.axes.deploy.map((target) => [target, target === "vercel" ? "common/deploy/vercel" : `${type.id}/server-deploy`]),
-  ...type.axes.publish.map((target) => [target, `${type.id}/publish/${target}`]),
-];
-const missingWorkflows = PROJECT_TYPES.flatMap((type) => axisFolders(type)
-  .filter(([, folder]) => !existsSync(join(typesDirectory, folder)))
-  .map(([target, folder]) => `${type.id}: axes lists "${target}" but ${folder}/ does not exist`));
-if (missingWorkflows.length) {
-  console.error(`[project types] ${missingWorkflows.join("\n[project types] ")}`);
+const hasWorkflows = (folder) => existsSync(join(typesDirectory, folder))
+  && readdirSync(join(typesDirectory, folder)).some((name) => /\.ya?ml$/.test(name));
+const axesProblems = PROJECT_TYPES.flatMap((type) => {
+  const listed = [
+    ...type.axes.deploy.map((target) => [target, target === "vercel" ? "common/deploy/vercel" : `${type.id}/server-deploy`]),
+    ...type.axes.publish.map((target) => [target, `${type.id}/publish/${target}`]),
+  ];
+  const present = [["docker-ssh", `${type.id}/server-deploy`],
+    ...PUBLISH_TARGETS.map((target) => [target, `${type.id}/publish/${target}`])];
+  return [
+    ...listed.filter(([, folder]) => !hasWorkflows(folder))
+      .map(([target, folder]) => `${type.id}: axes lists "${target}" but ${folder}/ has no workflow`),
+    ...present.filter(([target, folder]) => hasWorkflows(folder) && !listed.some(([name]) => name === target))
+      .map(([target, folder]) => `${type.id}: ${folder}/ has a workflow but axes does not list "${target}"`),
+  ];
+});
+if (axesProblems.length) {
+  console.error(`[project types] ${axesProblems.join("\n[project types] ")}`);
   process.exit(1);
 }
 

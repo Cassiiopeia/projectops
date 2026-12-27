@@ -59,7 +59,8 @@ A type is neither a language nor a framework. It is **a kind of folder for which
 mark it, where its version is written, and how it is built and tested. If any of the three differs, it is a separate
 type. If all three are the same, it is not. What the folder produces and where it goes (server, library, executable;
 Docker, npm, a store) is not a type: that is the `axes` (deploy, publish) and the questions asked at install. Name a type
-with the word the owner of such a repository would use.
+with the word the owner of such a repository would use. An ecosystem without a version file (Go) uses `version.yml`
+only, and `format` is null.
 
 Decide in this order:
 
@@ -80,7 +81,7 @@ How the current types fit:
 | Type | Fit |
 |---|---|
 | `flutter`, `react-native`, `react-native-expo`, `python`, `rust`, `basic` | Fits |
-| `spring` | It really matches every Gradle or Maven JVM project (Java, Kotlin), so the name is narrower than the type. The id stays because installed `version.yml` files use it |
+| `spring` | It matches every Gradle JVM project (Java, Kotlin), so the name is narrower than the type; the id stays because installed `version.yml` files use it. Maven is detected (`pom.xml`) but **not yet supported**: the version in `pom.xml` is neither read nor written, and the workflows build with Gradle only |
 | `react`, `node` | The three things are almost the same, so under this rule they would be one type. They were split earlier and stay for installed projects. Do not copy this split |
 
 This rule does not cover everything. When in doubt, decide in the issue.
@@ -103,7 +104,7 @@ file and the build commands. Example: adding `go`.
      `build_number` (handler or null), `display`, `comment` (language-neutral), `example`
    - `axes`: deploy and publish targets (empty for app types). List only targets the type has a workflow for:
      `<id>/server-deploy/` for `docker-ssh`, `common/deploy/vercel/` for `vercel`, `<id>/publish/<target>/` for a
-     registry; `scripts/build_project_types.mjs` fails otherwise. `is_app`, `launch_kinds` (`app`, `web`, `server`),
+     registry; `scripts/build_project_types.mjs` fails otherwise, and also when such a folder exists but is not listed. `is_app`, `launch_kinds` (`app`, `web`, `server`),
      `root_resolver` (`<name>-root` when workflows use `APP_ROOT: "."  # @wizard auto:<name>-root`, else null),
      `deploy_trigger_workflows` (workflow files that deploy on push)
    Unknown fields fail the check, so a typo cannot silently do nothing.

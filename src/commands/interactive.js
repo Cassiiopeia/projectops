@@ -474,6 +474,8 @@ function detectSettings({ cwd, existing, isUpdateRun, mode }) {
   const branch = releaseBaseBranch(existing, repositoryDefaultBranch);
   const { values: init, sources: initSources } = resolveOptions({ existing, types, cwd, defaultBranch: branch });
   const repoName = detectRepoName(cwd);
+  const { droppedPublish } = initSources;
+  if (droppedPublish.length) console.error(t("options.publish.dropped", { value: droppedPublish.join(", ") }));
   return {
     types,
     version: (existing?.version) || detectVersion(cwd, { types }),
