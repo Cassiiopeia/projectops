@@ -111,12 +111,24 @@ def dispatch_one(args) -> dict:
                                   is_in_process_only=worker_mode == WORKER_MODE_SUBAGENT)
         if isinstance(runtime, Refusal):
             return {**refusal_answer(context, runtime), **decision_fields}
-        placement = _choose_placement(context, task, runtime, args.successor_profile, requested)
+        full_seats: list = []
+        placement = _choose_placement(context, task, runtime, args.successor_profile, requested, full_seats)
         if isinstance(placement, Refusal):
             return {**refusal_answer(context, placement), **decision_fields}
-        return _started_answer(context, task, decision, runtime, placement, args.role, args.allow_overlap)
+        answer = _started_answer(context, task, decision, runtime, placement, args.role, args.allow_overlap)
+        return _with_full_seats(context, answer, full_seats)
 
     return in_run(args, lambda context: _released_when_refused(context, task_id, execute(context)))
+
+
+def _with_full_seats(context: RunContext, answer: dict, full_seats: list) -> dict:
+    """The task went to another profile because a model was full: the answer says who holds it and how to wait instead"""
+    if not answer.get("ok"):
+        return answer
+    moved = [context.texts.text("dispatch.model_full_moved_on", profile=answer["profile"],
+                                reason=context.texts.text("refusal.model_seats_full", **text_params(full.details)))
+             for full in full_seats]
+    return {**answer, "warnings": [*moved, *answer.get("warnings", [])]} if moved else answer
 
 
 def _released_when_refused(context: RunContext, task_id: str, answer: dict) -> dict:
@@ -240,10 +252,12 @@ def _requested_account(args, task: dict) -> Union[assign_choice.Requested, Refus
 
 
 def _choose_placement(context: RunContext, task: dict, runtime: Runtime, successor_profile: Optional[str],
-                      requested: Optional[assign_choice.Requested] = None) -> Union[_ProfilePlacement, Refusal]:
+                      requested: Optional[assign_choice.Requested] = None,
+                      full_seats: Optional[list] = None) -> Union[_ProfilePlacement, Refusal]:
     """usage-guard rows and per-model go answers > profiles this runtime can use > profile and model > the runtime's name for it
     An in-process sub-agent runs on the lead's account: only its model is chosen (router.choose_subagent_model)
     requested: the account (and model) named at dispatch; used as it is, or refused, never swapped for another
+    full_seats: gets the refusal of every model passed over because it was full
     """
     kind = task["kind"]
     if context.effective.assignments.problems:
@@ -258,7 +272,7 @@ def _choose_placement(context: RunContext, task: dict, runtime: Runtime, success
     if named_unlimited:
         return _requested_unlimited(context, task, runtime, named_unlimited, requested, assignment)
     unlimited_skipped: list = []
-    full_seats: list = []
+    full_seats = [] if full_seats is None else full_seats
     if not requested and not assignment.use and not is_sub_agent:
         # No quota to read: usage-guard is not asked, so a failing usage-guard or a stale login cannot block it
         unlimited_choice, unlimited_skipped = router.choose_unlimited(
@@ -336,7 +350,7 @@ def _seat_problem(context: RunContext, task_id: str, profile: unlimited.Unlimite
     """Reserves the model's seat for the task; the reason when it is full (also kept in full_seats), None when taken or
     the model has no limit
     """
-    seat = model_seats.seat_of(profile)
+    seat = model_seats.seat_of(context.effective, profile)
     outcome = model_seats.reserve(context, seat, task_id) if seat else None
     if not isinstance(outcome, Refusal):
         return None
@@ -356,7 +370,7 @@ def _requested_unlimited(context: RunContext, task: dict, runtime: Runtime, prof
             f"{profile.alias}: unlimited profile serves {', '.join(profile.tiers)}, not {tier}"]})
     choice = router.Choice(profile.alias, profile.qualified_model, tier,
                            f"named with --profile {profile.alias}; unlimited profile, no subscription quota", is_unlimited=True)
-    seat = model_seats.seat_of(profile)
+    seat = model_seats.seat_of(context.effective, profile)
     reserved = model_seats.reserve(context, seat, task["id"]) if seat else None
     if isinstance(reserved, Refusal):
         return reserved

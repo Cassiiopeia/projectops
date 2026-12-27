@@ -111,7 +111,10 @@ def _ask_seat(context: RunContext, task: dict, machine, runtime, seat_model: str
     if reply is None:
         return refusal_answer(context, Refusal("machine_seat_unknown", {"name": machine.name, "model": seat_model})), False
     if reply["code"] == machine_seats.CODE_FULL:
-        return refusal_answer(context, Refusal(machine_seats.CODE_FULL, {**reply.get("details", {}), "task_id": task["id"]})), False
+        details = reply.get("details", {})
+        # An older version on that computer sends no count
+        details = {"count": len(details.get("holders", [])), **details, "task_id": task["id"]}
+        return refusal_answer(context, Refusal(machine_seats.CODE_FULL, details)), False
     return None, reply["code"] == machine_seats.CODE_TAKEN
 
 

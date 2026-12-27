@@ -13,7 +13,10 @@ from .runtimes.base import IDENTIFIER_PATTERN
 
 UNLIMITED_KEY = "unlimited_profiles"
 LIMIT_KEYS = ("max_sessions", "max_sessions_per_lead")
-ENTRY_KEYS = ("alias", "agent", "model", "tiers", *LIMIT_KEYS)
+SLOTS_URL_KEY = "slots_url"
+ENTRY_KEYS = ("alias", "agent", "model", "tiers", *LIMIT_KEYS, SLOTS_URL_KEY)
+# A server is only asked on this computer: no host name from a config can send a request elsewhere
+SLOTS_URL_PATTERN = re.compile(r"http://(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}(?:/[A-Za-z0-9._/-]*)?")
 # Tiers an entry serves when it names none: cheap work only, until the owner says the model can do more
 DEFAULT_TIERS = ("low",)
 # The usage-guard alias form <provider>:.<folder>: an unlimited alias must never be mistaken for one
@@ -27,6 +30,7 @@ class UnlimitedProfile:
     """alias: the name dispatch, the ledger and accounts_allowed use; agent: the runtime's agent id (omp, pi);
     model: the agent's own model id, passed to it as it is; tiers: the tiers it may serve
     max_sessions: workers at once on this computer; max_sessions_per_lead: of one run (None: no limit)
+    slots_url: the local server's page that reports its slot count (None: not asked)
     """
     alias: str
     agent: str
@@ -34,6 +38,7 @@ class UnlimitedProfile:
     tiers: tuple = DEFAULT_TIERS
     max_sessions: Optional[int] = None
     max_sessions_per_lead: Optional[int] = None
+    slots_url: Optional[str] = None
 
     @property
     def qualified_model(self) -> str:
@@ -43,7 +48,11 @@ class UnlimitedProfile:
 
 def configured(effective) -> tuple:
     """(usable profiles in config order, problems) from orchestra.unlimited_profiles; nothing configured gives ([], [])"""
-    entries = effective.get(UNLIMITED_KEY)
+    return parsed(effective.get(UNLIMITED_KEY))
+
+
+def parsed(entries) -> tuple:
+    """configured for a list of entries"""
     if entries is None:
         return [], []
     if not isinstance(entries, list):
@@ -59,7 +68,7 @@ def configured(effective) -> tuple:
         aliases.add(entry["alias"])
         profiles.append(UnlimitedProfile(entry["alias"], entry["agent"], entry["model"],
                                          tuple(entry.get("tiers") or DEFAULT_TIERS),
-                                         *(entry.get(key) for key in LIMIT_KEYS)))
+                                         *(entry.get(key) for key in LIMIT_KEYS), slots_url=entry.get(SLOTS_URL_KEY)))
     return profiles, problems
 
 
@@ -84,6 +93,9 @@ def entry_problem(entry) -> Optional[str]:
         value = entry.get(key, 1)
         if not isinstance(value, int) or isinstance(value, bool) or value < 1:
             return f"{key} is a whole number, 1 or more (leave it out for no limit)"
+    url = entry.get(SLOTS_URL_KEY)
+    if url is not None and not (isinstance(url, str) and SLOTS_URL_PATTERN.fullmatch(url)):
+        return f"{SLOTS_URL_KEY} is http://127.0.0.1:<port>/<path>, on this computer only"
     return None
 
 
