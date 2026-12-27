@@ -89,7 +89,7 @@ npx projectops --deploy docker-ssh --publish nexus,npm
 
 | 선택 | 포함되는 워크플로우 | 원본 위치 |
 |------|-------------------|----------|
-| `--deploy docker-ssh` | 각 타입의 서버 배포 세트 (Spring: SIMPLE/NONSTOP-TRAEFIK/NONSTOP-NGINX/PR-PREVIEW, Python: SIMPLE-CICD/PR-PREVIEW, React: CICD) | `project-types/<type>/server-deploy/` |
+| `--deploy docker-ssh` | 각 타입의 서버 배포 세트 (Spring: SIMPLE/NONSTOP-TRAEFIK/NONSTOP-NGINX/PR-PREVIEW, Python: SIMPLE-CICD/PR-PREVIEW, React: CICD, Rust: SIMPLE-CICD. Rust 는 `Dockerfile` 이 있을 때만 기본값. 다른 서버 타입과 함께면 Rust 폴더에 자기 `Dockerfile` 이 있어야 설치) | `project-types/<type>/server-deploy/` |
 | `--deploy vercel` | `PROJECT-COMMON-VERCEL-DEPLOY` (VERCEL_TOKEN·VERCEL_ORG_ID·VERCEL_PROJECT_ID secret 필요) | `project-types/common/deploy/vercel/` |
 | `--deploy none` | 서버 배포 워크플로우 제외 | - |
 | `--publish nexus` | `PROJECT-SPRING-NEXUS-CI` / `-NEXUS-PUBLISH` | `project-types/spring/publish/nexus/` |
@@ -110,7 +110,7 @@ crates.io 첫 게시는 설치할 때가 아니라 릴리스 브랜치에 다음
 | `spring` | `docker-ssh` · `vercel` | `nexus` · `github-packages` |
 | `react` · `python` | `docker-ssh` · `vercel` | 없음 |
 | `node` | `vercel` | `npm` |
-| `rust` | 없음 | `crates` · `github-release` |
+| `rust` | `docker-ssh` | `crates` · `github-release` |
 | `flutter` · `react-native` · `react-native-expo` | 없음 | 없음 |
 | `basic` | 없음 | 없음 |
 

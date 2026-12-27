@@ -56,6 +56,7 @@ export default {
   "release.branchFailed": "{branch} 브랜치를 만들지 못함 ({reason}). 직접 실행:",
   "release.branchNotRequested": "{branch} 브랜치 만들기 ({base} 에 워크플로가 올라간 뒤):",
   "run.orphanNotice": "⚠️ 선택되지 않은 타입({type})의 워크플로우가 남아있습니다: {file} — 대화형 마법사(npx projectops)에서 정리할 수 있습니다.",
+  "copy.rustServerSkipped": "Rust 서버 배포는 설치하지 않았습니다: Rust 폴더({folder})에 다른 서버와 겹치지 않는 Dockerfile 이 있어야 합니다",
   "copy.templateStructureError": "템플릿 저장소 구조 오류 — project-types 폴더를 찾지 못했습니다.",
   "copy.incomingSaveFailed": "⚠️ incoming 저장 실패({file}): {error} — 병합 안내 없이 계속합니다.",
   "copy.releaseGateInvalid": "⚠️ 출시 게이트: version.yml release_gate.workflow '{value}' 는 .github/workflows/ 의 워크플로 파일 이름이 아닙니다 (예: PROJECT-RELEASE-GATE.yaml). 스토어 워크플로는 게이트 없이 설치했습니다.",

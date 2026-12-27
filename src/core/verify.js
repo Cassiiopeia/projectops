@@ -75,6 +75,26 @@ export const OPTIONAL_SECRETS = new Set(["MODEL_API_KEY", "_GITHUB_PAT_TOKEN", "
 
 const SECRET_RE = /secrets\.([A-Z_][A-Z0-9_]*)/g;
 
+// One secret of each group is enough (the server login is a password or a key, chosen by SSH_AUTH_METHOD)
+const ONE_OF_SECRET_GROUPS = [["SERVER_PASSWORD", "SSH_KEY"]];
+// Optional only where the workflow writes the file when the secret has a value. Spring and Python write it
+// even when empty and would replace a file in the repository, so there it stays required
+const OPTIONAL_SERVER_FILES = ["ENV_FILE"];
+const SERVER_WORKFLOW_RE = /^PROJECT-RUST-/;
+
+/** Required secrets (name > files) split for the finish screen: required, one-of groups, optional */
+export function groupSecrets(secrets) {
+  const names = [...secrets.keys()];
+  // grouped only when exactly the same files use every name: a workflow that takes just one of them needs that one
+  const filesOf = (name) => (secrets.get(name) ?? []).join(",");
+  const oneOf = ONE_OF_SECRET_GROUPS.filter((group) => group.every((name) => secrets.has(name) && filesOf(name) === filesOf(group[0])));
+  const optional = OPTIONAL_SERVER_FILES.filter((name) => secrets.get(name)?.every((file) => SERVER_WORKFLOW_RE.test(file)));
+  // a password some workflow cannot do without leaves the key needed only by SSH_AUTH_METHOD=key
+  if (secrets.has("SERVER_PASSWORD") && secrets.has("SSH_KEY") && !oneOf.length) optional.push("SSH_KEY");
+  const grouped = new Set([...oneOf.flat(), ...optional]);
+  return { required: names.filter((name) => !grouped.has(name)), oneOf, optional };
+}
+
 // GitHub secrets required by the installed workflows.
 // Because the finish screen said nothing, values the deploy workflows actually need, like
 // SERVER_HOST and SSH_KEY, never surfaced. Right after install the deploy cannot run,

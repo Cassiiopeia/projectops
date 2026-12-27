@@ -6,6 +6,7 @@ import { stdin, stderr } from "node:process";
 import { PATHS } from "../core/paths.js";
 import { exists, listYamlFiles } from "../core/fsutil.js";
 import { typeById } from "../core/project-types.js";
+import { isServerDeployWanted } from "../core/workflow-groups.js";
 import { parseWizardLine, resolveToken, resolveGlobalTokens, typedKey, isPlaceholderDefault } from "../core/wizard-env.js";
 import { loadWizardPrompts, wfField, workflowDisplayName } from "../core/wizard-labels.js";
 import * as engine from "./readline-engine.js";
@@ -73,7 +74,9 @@ export function collectAsks(tempDir, types = [], opts = {}) {
     if (!exists(typeDir)) continue;
     // Same folder set as the copy engine: type direct children + (with docker-ssh) server-deploy + selected publish/<target>
     const dirs = [typeDir];
-    if ((deployTarget || "docker-ssh") === "docker-ssh") dirs.push(join(typeDir, "server-deploy"));
+    if ((deployTarget || "docker-ssh") === "docker-ssh" && isServerDeployWanted(type, { types, paths: opts.paths, targetRoot: opts.targetRoot })) {
+      dirs.push(join(typeDir, "server-deploy"));
+    }
     for (const pt of publishTargets) dirs.push(join(typeDir, "publish", pt));
 
     for (const dir of dirs) {
@@ -192,10 +195,10 @@ async function promptEach(io, prompts, asks, todoFields, values, log) {
 //   log        — injected output function for cards and notices (default stderr)
 export async function promptEnvPlan({
   tempDir, types = [], io = null, force = false, resolvers = {},
-  deployTarget = "docker-ssh", publishTargets = [], targetRoot = ".", repoName = "", log = defaultLog, excludedWorkflows = [],
+  deployTarget = "docker-ssh", publishTargets = [], targetRoot = ".", repoName = "", log = defaultLog, excludedWorkflows = [], paths,
 } = {}) {
   const prompts = loadWizardPrompts(targetRoot, tempDir);
-  const asks = collectAsks(tempDir, types, { resolvers, deployTarget, publishTargets, prompts, repoName, excludedWorkflows });
+  const asks = collectAsks(tempDir, types, { resolvers, deployTarget, publishTargets, prompts, repoName, excludedWorkflows, paths, targetRoot });
   const defaults = asks.defaults;
 
   // 0 collected keys → no questions at all

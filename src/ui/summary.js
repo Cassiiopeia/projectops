@@ -1,8 +1,8 @@
 // Completion summary, printed to stderr after an install.
 // ctx: { mode, types:[], version, counters:{ workflows, workflowFiles, utilModules }, ... }
 // All wording lives in src/i18n/summary.*.js so the screen follows the display language.
+import { AI_KEY_NAMES, groupSecrets } from "../core/verify.js";
 import { isColorOff } from "./ansi.js";
-import { AI_KEY_NAMES } from "../core/verify.js";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { TEMPLATE_REPO_WEB_URL } from "../core/paths.js";
@@ -13,6 +13,7 @@ import { LAYOUT_A } from "../core/release-layout.js";
 const SEPARATOR = "────────────────────────────────────────";
 
 const CRATES_PUBLISH_WORKFLOW = "PROJECT-RUST-CRATES-PUBLISH.yaml";
+const RUST_SERVER_WORKFLOW = "PROJECT-RUST-SIMPLE-CICD.yaml";
 
 // What the section functions share: the output writer, colors and the install facts of this run
 // (colors only on a TTY; none when a writer is injected)
@@ -73,6 +74,7 @@ function printInstalled({ err, ctx, mode, types, version, counters, hasReadme })
   err(`  ✅ ${parts.join(", ")}`);
   if (ctx?.codeReviewCoderabbit === true) err(`  ✅ ${t("done.part.coderabbit")}`);
   if (types.includes("react-native")) err(`  ⚠️  ${t("done.reactNativeBare")}`);
+  if (counters?.workflowFiles?.includes(RUST_SERVER_WORKFLOW)) err(`  ⚠️  ${t("done.rustHealthcheck")}`);
   // A published crate version cannot be removed: say when the first publish happens
   if (counters?.workflowFiles?.includes(CRATES_PUBLISH_WORKFLOW)) {
     err(`  ⚠️  ${t("done.cratesFirstPublish", { branch: ctx.releaseBranch || ctx.defaultBranch || "main" })}`);
@@ -169,12 +171,15 @@ function printWrappedList(err, items) {
 
 // Secrets the installed workflows cannot run without (optional AI keys are in the optional list)
 function printRequiredSecrets({ err, ctx, CYAN, NC }) {
-  const required = [...(ctx?.verification?.secrets?.keys() ?? [])].filter((name) => !AI_KEY_NAMES.includes(name));
-  if (required.length === 0) return;
+  const secrets = new Map([...(ctx?.verification?.secrets ?? [])].filter(([name]) => !AI_KEY_NAMES.includes(name)));
+  if (secrets.size === 0) return;
+  const { required, oneOf, optional } = groupSecrets(secrets);
   err("");
-  err(`${CYAN}🔑 ${t("done.secrets.title", { count: required.length })}${NC}`);
+  err(`${CYAN}🔑 ${t("done.secrets.title", { count: required.length + oneOf.length })}${NC}`);
   err("   Settings > Secrets and variables > Actions");
   printWrappedList(err, required);
+  for (const group of oneOf) err(`   ${t("done.secrets.oneOf", { names: group.join(" | ") })}`);
+  if (optional.length) err(`   ${t("done.secrets.optional", { names: optional.join(", ") })}`);
 }
 
 // Post-install check: silent when clean

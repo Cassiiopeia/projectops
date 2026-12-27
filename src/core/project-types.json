@@ -245,11 +245,12 @@
       "comment": "Cargo.toml ([package] or [workspace.package] version)",
       "example": "version = \"1.0.0\""
     },
-    "axes": { "deploy": [], "publish": ["crates", "github-release"] },
+    "axes": { "deploy": ["docker-ssh"], "publish": ["crates", "github-release"] },
     "is_app": false,
     "launch_kinds": [],
     "root_resolver": "rust-root",
     "deploy_trigger_workflows": [
+      "PROJECT-RUST-SIMPLE-CICD.yaml",
       "PROJECT-RUST-CRATES-PUBLISH.yaml",
       "PROJECT-RUST-BINARY-RELEASE.yaml"
     ]

@@ -655,7 +655,7 @@ async function askInstallQuestions({ io, trace, settings, mode, isUpdateRun, isU
     const plan = await promptEnvPlan({
       tempDir, types: settings.types, io: io.engineIo ?? null, force: false,
       resolvers: settings.resolvers, deployTarget: settings.deployTarget, publishTargets: settings.publishTargets, targetRoot: cwd, repoName: settings.repoName,
-      excludedWorkflows: settings.init.excludedWorkflows ?? [],
+      excludedWorkflows: settings.init.excludedWorkflows ?? [], paths: settings.paths,
     });
     envValues = plan.values;
     envUseDefaults = plan.useDefaults;
