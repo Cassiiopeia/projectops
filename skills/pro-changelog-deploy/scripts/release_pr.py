@@ -225,7 +225,7 @@ def _reinject_body_if_cleared(args, pat, pr_number, body, language) -> str | Non
     try:
         detail = get_pull_detail(args.owner, args.repo, pr_number, pat)
         current = detail.get("body") or ""
-        if release_notes.read_ours(current) is None:
+        if not release_notes.has_marker(current):
             update_pull_request(args.owner, args.repo, pr_number, pat, body=merge_release_notes(current, body, language))
             return "body re-injected (recovered from the workflow step 2 race)"
         return "body intact; no re-injection needed"
