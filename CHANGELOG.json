@@ -1,14 +1,42 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-27T07:00:23Z",
-    "currentVersion": "4.216.1",
+    "lastUpdated": "2026-12-27T08:59:46Z",
+    "currentVersion": "4.216.2",
     "projectType": "basic",
-    "totalReleases": 662,
+    "totalReleases": 663,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.216.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-27",
+      "pr_number": 2441,
+      "raw_summary": "## Release notes\n\n* **버그 수정**\n  * update-pr 이 노트가 없는 릴리스 PR 에서 오류로 멈추던 문제를 고칩니다\n  * 워크플로가 없는 게시 대상은 설치 질문에서 빼고, 값이 빠지면 한 줄로 알립니다\n  * 게시할 곳이 없는 프로젝트에는 게시 질문을 하지 않습니다\n\n* **문서**\n  * 프로젝트 타입을 나누는 기준을 정리했습니다\n  * Maven 프로젝트는 감지만 되고 아직 지원하지 않는다고 적었습니다",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "update-pr 이 노트가 없는 릴리스 PR 에서 오류로 멈추던 문제를 고칩니다",
+            "워크플로가 없는 게시 대상은 설치 질문에서 빼고, 값이 빠지면 한 줄로 알립니다",
+            "게시할 곳이 없는 프로젝트에는 게시 질문을 하지 않습니다"
+          ]
+        },
+        "문서": {
+          "title": "문서",
+          "items": [
+            "프로젝트 타입을 나누는 기준을 정리했습니다",
+            "Maven 프로젝트는 감지만 되고 아직 지원하지 않는다고 적었습니다"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.216.1",
       "project_type": "basic",
