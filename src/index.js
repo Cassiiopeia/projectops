@@ -343,15 +343,15 @@ async function detectInstallFacts({ opts, cwd, trace }) {
     if (e instanceof CliError) return { invalidPathsMessage: e.message };
     throw e;
   }
-  // Read after --paths is validated: in a monorepo the version comes from the project folders
-  version ||= detectVersion(cwd, { types, paths: cliPaths });
-  trace.event("detect", "version", version, {
-    source: existing?.version ? "version.yml(existing value kept)"
-      : (opts.version ? "cli-flag(--project-version)" : "project file detection"),
-  });
   const paths = await resolveProjectPaths({
     root: cwd, types, paths: cliPaths,
     existingPaths: existing?.paths ?? new Map(), force: true, tty: false, io: {},
+  });
+  // Read after the paths are settled: in a monorepo the version comes from the folders the install uses
+  version ||= detectVersion(cwd, { types, paths });
+  trace.event("detect", "version", version, {
+    source: existing?.version ? "version.yml(existing value kept)"
+      : (opts.version ? "cli-flag(--project-version)" : "project file detection"),
   });
 
   for (const [ty, pth] of paths) {

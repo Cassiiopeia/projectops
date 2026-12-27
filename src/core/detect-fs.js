@@ -110,22 +110,23 @@ function versionFileList(folder) {
   return [...files(""), ...below("").flatMap(files), ...below("ios").flatMap(files)];
 }
 
-// Folders that hold a type's project: the given path, else the root when it carries the marker, else every candidate
-function projectFolders(root, type, path) {
-  if (path) return [path];
+// The folder the install records for a type: the given path, else the choice resolveProjectPaths makes without asking
+function projectFolder(root, type, path) {
+  if (path) return path;
   const marker = existingMarkerInDir(type, root);
-  if (marker && existsSync(join(root, marker))) return ["."];
-  return findTypePathCandidates(root, type);
+  if (marker && existsSync(join(root, marker))) return ".";
+  const candidates = findTypePathCandidates(root, type);
+  return candidates.length === 1 ? candidates[0] : ".";
 }
 
 // Version detection. jq availability is judged by the command existing.
 // A repository with several types starts at the highest version among its projects, so no sync lowers one of them.
 export function detectVersion(root, { hasJq, types = [], paths = new Map() } = {}) {
   if (types.length > 1) {
-    const folders = types.flatMap((type) => projectFolders(root, type, paths.get(type)).map((path) => {
-      const folder = join(root, path);
+    const folders = types.map((type) => {
+      const folder = join(root, projectFolder(root, type, paths.get(type)));
       return { type, read: readFile(folder), list: () => versionFileList(folder) };
-    }));
+    });
     const highest = highestFolderVersion(folders);
     if (highest) return highest;
   }

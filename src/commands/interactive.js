@@ -294,6 +294,10 @@ async function runWizardFlow({ baseCtx, cwd, source, clock, io, skills, tempDir,
 
   // Settle paths, env plan questions and update-mode conflict decisions
   await settlePaths({ io, settings, mode, existing, cwd });
+  // A detected version follows the folders just settled; a saved or typed one stays
+  if (!settings.savedVersion && !settings.isVersionTyped) {
+    settings.version = detectVersion(cwd, { types: settings.types, paths: settings.paths });
+  }
   // Started with the detected values: placeholders take their defaults, nothing more is asked
   const isUsingDefaults = !!card && !card.isDeployChosen;
   const { envValues, envUseDefaults, updateDecisions } = await askInstallQuestions({ io, trace, settings, mode, isUpdateRun, isUsingDefaults, existing, tempDir, cwd });
