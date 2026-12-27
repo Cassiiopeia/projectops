@@ -57,6 +57,7 @@ export default {
   "release.branchNotRequested": "Create the branch {branch} (after {base} has the workflows):",
   "run.orphanNotice": "⚠️ Workflow of an unselected type ({type}) is left behind: {file}. You can clean it up in the interactive wizard (npx projectops).",
   "copy.rustServerSkipped": "Rust server deploy not installed: the Rust folder ({folder}) needs a Dockerfile of its own, not shared with another server",
+  "template.mismatch": "The release tag v{expected} holds version {found}. Nothing was installed. Run: npx projectops@latest",
   "template.tagMissing": "No release tag v{version} yet: using the templates of the main branch",
   "template.lookupFailed": "Could not list the releases: fetching the templates of v{version}",
   "template.newer": "projectops {newer} is out and this run installs {version}. For the new one run: npx projectops@latest",

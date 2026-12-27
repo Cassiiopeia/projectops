@@ -148,8 +148,8 @@
   "4.218.0": {
     "severity": "warning",
     "title": "The installer now takes the templates of its own version",
-    "message": "npx projectops@<version> used to run that installer with the templates of the main branch. It now installs the templates of the same version, and an installer older than the repository's template version stops without changing anything (--allow-downgrade to go on). Automation that relied on the old behavior adds --template latest. To always get the newest run npx projectops@latest.",
+    "message": "npx projectops@<version> used to run that installer with the templates of the main branch. It now installs the templates of the same version, and an installer older than the repository's template version stops without changing anything (--allow-downgrade to go on). Automation that relied on the old behavior adds --template latest. To always get the newest run npx projectops@latest. Versions up to 4.217.x keep the old behavior: pinning one of them still installs the newest templates.",
     "title_ko": "설치기가 자기 버전의 템플릿을 받음",
-    "message_ko": "예전에는 npx projectops@<버전> 이 그 설치기에 main 의 템플릿을 섞어 설치했습니다. 이제 같은 버전의 템플릿을 설치하고, 저장소의 템플릿 판보다 낮은 설치기는 아무것도 바꾸지 않고 멈춥니다(--allow-downgrade 로 진행). 예전 동작에 기대는 자동화는 --template latest 를 붙이세요. 항상 최신을 받으려면 npx projectops@latest."
+    "message_ko": "예전에는 npx projectops@<버전> 이 그 설치기에 main 의 템플릿을 섞어 설치했습니다. 이제 같은 버전의 템플릿을 설치하고, 저장소의 템플릿 판보다 낮은 설치기는 아무것도 바꾸지 않고 멈춥니다(--allow-downgrade 로 진행). 예전 동작에 기대는 자동화는 --template latest 를 붙이세요. 항상 최신을 받으려면 npx projectops@latest. 4.217.x 까지의 판은 예전 동작 그대로라, 그 판을 고정하면 여전히 최신 템플릿이 설치됩니다."
   }
 }

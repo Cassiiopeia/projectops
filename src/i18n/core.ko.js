@@ -57,6 +57,7 @@ export default {
   "release.branchNotRequested": "{branch} 브랜치 만들기 ({base} 에 워크플로가 올라간 뒤):",
   "run.orphanNotice": "⚠️ 선택되지 않은 타입({type})의 워크플로우가 남아있습니다: {file} — 대화형 마법사(npx projectops)에서 정리할 수 있습니다.",
   "copy.rustServerSkipped": "Rust 서버 배포는 설치하지 않았습니다: Rust 폴더({folder})에 다른 서버와 겹치지 않는 Dockerfile 이 있어야 합니다",
+  "template.mismatch": "릴리스 태그 v{expected} 안의 버전이 {found} 입니다. 아무것도 설치하지 않았습니다. 실행: npx projectops@latest",
   "template.tagMissing": "v{version} 릴리스 태그가 아직 없어 main 의 템플릿을 씁니다",
   "template.lookupFailed": "릴리스 목록을 읽지 못해 v{version} 템플릿을 바로 받습니다",
   "template.newer": "새 판 projectops {newer} 이(가) 있고, 이번 실행은 {version} 을(를) 설치합니다. 새 판: npx projectops@latest",

@@ -2,7 +2,8 @@
 // Detect → download → route by mode → run integration → clean up. Non-interactive (--force) first.
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { parseArgs, parsePathsCsv, validatePathsMap, CliError } from "./cli/args.js";
 import { helpText } from "./cli/help.js";
 import { resolveLang, setLang, t } from "./i18n/index.js";
@@ -76,15 +77,27 @@ export async function run(argv, options = {}) {
   }
 }
 
-// The repository already holds a later template than this installer brings: true = stop, nothing is written
-function isDowngradeRefused(opts, cwd) {
+// The repository already holds a later template than the one this run would fetch: true = stop, nothing is written
+function isDowngradeRefused(opts, cwd, source) {
   if (opts.allowDowngrade || opts.mode === "skills") return false;
   const versionFile = join(cwd, PATHS.versionFile);
   const installed = existsSync(versionFile) ? parseExisting(readEditedText(versionFile))?.templateVersion : "";
   const version = installerVersion();
+  // An installer at or above the installed version never brings an older template
   if (!installed || !version || compareVersions(installed, version) <= 0) return false;
-  console.error(t("downgrade.stopped", { installed, version }));
-  return true;
+  // An older installer: what decides is the template it would fetch (--template latest and a missing tag take main).
+  // Read outside the repository, so a refused run leaves no trace in it
+  const scratch = mkdtempSync(join(tmpdir(), "projectops-template-"));
+  try {
+    const tempDir = join(scratch, "template");
+    acquireTemplate({ tempDir, source });
+    const incoming = readTemplateVersion(tempDir);
+    if (compareVersions(installed, incoming) <= 0) return false;
+    console.error(t("downgrade.stopped", { installed, version: incoming }));
+    return true;
+  } finally {
+    remove(scratch);
+  }
 }
 
 function peekLangAndForce(argv) {
@@ -116,8 +129,8 @@ async function runCore(argv, { cwd = process.cwd(), source = { type: "git" }, cl
   setLang(langInfo.lang, langInfo.source);
   const readOnlyExitCode = await runReadOnlyMode(opts, cwd);
   if (readOnlyExitCode !== null) return readOnlyExitCode;
-  if (isDowngradeRefused(opts, cwd)) return 1;
   if (source.type === "git" && opts.isLatestTemplateWanted) source = { ...source, isLatestWanted: true };
+  if (isDowngradeRefused(opts, cwd, source)) return 1;
 
   if (opts.mode === "skills") return await runSkillsMode({ cwd, source, opts });
   // Interactive mode — run with no args or --mode interactive
