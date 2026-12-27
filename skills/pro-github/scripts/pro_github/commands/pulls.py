@@ -1,6 +1,7 @@
 """PR subcommands: create, list, edit, detailed verdict, comment, close, reopen, merge."""
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from common.emit import emit
@@ -123,6 +124,16 @@ def cmd_list_prs(args, api) -> int:
         return api_error(e)
 
 
+def _load_release_body():
+    """The release skill's body guard, loaded only when a body is being replaced (#2427)"""
+    scripts = str(Path(__file__).resolve().parents[4] / "pro-changelog-deploy" / "scripts")
+    if scripts not in sys.path:
+        sys.path.append(scripts)
+    import release_body
+    import release_notes
+    return release_body, release_notes
+
+
 def cmd_update_pr(args, api) -> int:
     pat = api.get_github_pat(args.owner, args.repo)
     if not pat:
@@ -146,6 +157,17 @@ def cmd_update_pr(args, api) -> int:
             "code": "nothing_to_update",
             "error": "nothing to change (need one of --title/--body-file/--state)",
         })
+    if body is not None:
+        release_body, release_notes = _load_release_body()
+        try:
+            body = release_body.prepare_update_body(
+                body, lambda: api.get_pull_detail(args.owner, args.repo, args.number, pat),
+                lambda: api.get_repo_file_text(args.owner, args.repo, "version.yml", pat),
+                is_body_replaced=args.is_body_replaced, does_merge_any_pull=False)
+        except release_notes.NotesRefused as refused:
+            return emit({"ok": False, "code": refused.code, "error": refused.reason, "next": refused.next_step})
+        except GitHubAPIError as e:
+            return api_error(e)
     try:
         result = api.update_pull_request(
             args.owner, args.repo, args.number, pat,
@@ -301,6 +323,8 @@ def _configure_update_pr(parser) -> None:
     add_body_file_arguments(parser)
     parser.add_argument("--title")
     parser.add_argument("--state", choices=["open", "closed"])
+    parser.add_argument("--replace-body", dest="is_body_replaced", action="store_true",
+                        help="send the text as the whole body: no merging into the release notes block, no refusal")
 
 
 def _configure_get_pr(parser) -> None:
