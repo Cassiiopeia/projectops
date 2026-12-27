@@ -868,15 +868,25 @@ def get_project_file_version(cfg: Config) -> str:
 
 
 # ── Per-type sync (.sh sync_for_type equivalent) ─────────────────────────────
+def _gradle_files(base_dir: Path) -> list:
+    # equivalent of find -maxdepth 2 -name build.gradle
+    return sorted(
+        set(base_dir.glob("build.gradle")) | set(base_dir.glob("*/build.gradle"))
+        | set(base_dir.glob("build.gradle.kts")) | set(base_dir.glob("*/build.gradle.kts"))
+    )
+
+
+def _rn_native_files(base_dir: Path) -> list:
+    ios_dir = base_dir / "ios"
+    plists = find_info_plists(ios_dir) if ios_dir.is_dir() else []
+    return plists + [base_dir / "android" / "app" / "build.gradle"]
+
+
 def _sync_spring(type_name: str, base_dir: Path, type_path: str, new_version: str):
     if not base_dir.is_dir():
         log_warning(f"spring: no {type_path} directory — skipping")
         return
-    # equivalent of find -maxdepth 2 -name build.gradle
-    candidates = sorted(
-        set(base_dir.glob("build.gradle")) | set(base_dir.glob("*/build.gradle"))
-        | set(base_dir.glob("build.gradle.kts")) | set(base_dir.glob("*/build.gradle.kts"))
-    )
+    candidates = _gradle_files(base_dir)
     if not candidates:
         log_warning(f"spring: no build.gradle(.kts) in {type_path} — skipping")
     for gradle in candidates:
@@ -1024,9 +1034,13 @@ def _read_cargo(vf: Path) -> str:
 
 
 class VersionFormat:
-    """One version file format: resolve_file(type path) > file, read_version(file) > version, sync(...) writes it"""
+    """One version file format: resolve_file(type path) > file, read_version(file) > version, sync(...) writes it.
 
-    def __init__(self, resolve_file, read_version, sync, is_json=False):
+    list_files(type path) > every file sync writes; only needed when that is more than resolve_file
+    """
+
+    def __init__(self, resolve_file, read_version, sync, is_json=False, list_files=None):
+        self.list_files = list_files or (lambda p: [Path(resolve_file(p))])
         self.resolve_file = resolve_file
         self.read_version = read_version
         self.sync = sync
@@ -1035,12 +1049,13 @@ class VersionFormat:
 
 
 VERSION_FORMAT_HANDLERS = {
-    "gradle": VersionFormat(_resolve_gradle, _read_gradle, _sync_spring),
+    "gradle": VersionFormat(_resolve_gradle, _read_gradle, _sync_spring, list_files=lambda p: _gradle_files(Path(p))),
     "pubspec": VersionFormat(lambda p: f"{p}/pubspec.yaml", _read_pubspec, _sync_flutter),
     "package_json": VersionFormat(lambda p: f"{p}/package.json", _read_package_json, _sync_package_json, is_json=True),
     "pyproject": VersionFormat(lambda p: f"{p}/pyproject.toml", _read_pyproject, _sync_python),
     "cargo": VersionFormat(lambda p: f"{p}/Cargo.toml", _read_cargo, _sync_cargo),
-    "rn_native": VersionFormat(_resolve_rn_native, _read_rn_native, _sync_react_native),
+    "rn_native": VersionFormat(_resolve_rn_native, _read_rn_native, _sync_react_native,
+                               list_files=lambda p: _rn_native_files(Path(p))),
     "expo_app_json": VersionFormat(lambda p: f"{p}/app.json", _read_expo_app_json, _sync_expo, is_json=True),
 }
 
@@ -1076,6 +1091,26 @@ def sync_all_project_files(cfg: Config, new_version: str):
     else:
         # No array -> treated as basic (Config already has primary=basic) — no target files
         sync_for_type(cfg.primary, new_version)
+
+
+def highest_written_version(cfg: Config, floor: str):
+    """(version, file) of the highest x.y.z above floor among all files a sync writes; (floor, None) without one"""
+    highest, source = floor, None
+    for t in (cfg.types or [cfg.primary]):
+        handler = version_format_handler(t)
+        if not handler:
+            continue
+        for vf in handler.list_files(get_type_path(t)):
+            if not vf.is_file():
+                continue
+            try:
+                found = handler.read_version(vf)
+            except (OSError, ValueError, VersionError) as e:
+                log_warning(f"Failed to read project file ({vf}): {e}")
+                continue
+            if VERSION_RE.match(found or "") and higher_version(highest, found) != highest:
+                highest, source = found, vf
+    return highest, source
 
 
 # ── version.yml update (.sh update_version_yml equivalent) ───────────────────
@@ -1116,9 +1151,16 @@ def sync_versions(cfg: Config) -> str:
     log_info(f"  version.yml: {yml_version}")
     log_info(f"  Project file: {project_version}")
 
-    if yml_version != project_version:
-        if VERSION_RE.match(yml_version) and VERSION_RE.match(project_version):
-            higher = higher_version(yml_version, project_version)
+    # A sync writes one version into every project file, so none of them may be higher than it
+    highest, source = yml_version, None
+    if VERSION_RE.match(yml_version):
+        highest, source = highest_written_version(cfg, yml_version)
+
+    if yml_version != project_version or source:
+        if VERSION_RE.match(yml_version) and (VERSION_RE.match(project_version) or source):
+            higher = higher_version(highest, project_version) if VERSION_RE.match(project_version) else highest
+            if source and higher == highest:
+                log_info(f"Highest version is in {source.as_posix()}")
             log_info(f"Version mismatch detected, syncing to the higher version: {higher}")
             if higher != yml_version:
                 update_version_yml(cfg, higher)
