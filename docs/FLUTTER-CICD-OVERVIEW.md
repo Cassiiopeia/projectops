@@ -128,7 +128,7 @@ projectops의 Flutter CI/CD 시스템은 **마법사 도구**와 **GitHub Action
 |-----------|------|--------|
 | `PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml` | iOS TestFlight 배포 | main push |
 | `PROJECT-FLUTTER-IOS-ASC-STATUS.yaml` | App Store Connect 버전 상태와 최근 빌드 번호 조회 (조회 전용, 리눅스 러너) | 수동 실행 |
-| `PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml` | 앞선 심사가 끝나면 대기열의 가장 최신 iOS 빌드를 App Store 심사에 제출 (아래 "심사 중인 버전" 참고) | 예약(보통 몇 시간 간격), 수동 |
+| `PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml` | 앞선 심사가 끝나면 대기열의 가장 최신 iOS 빌드를 App Store 심사에 제출 (아래 "심사 중인 버전" 참고) | 예약(보통 몇 시간 간격, 비공개 레포는 3시간 예약), 수동 |
 | `PROJECT-FLUTTER-IOS-RERUN.yaml` | macOS 러너를 받지 못해 취소된 iOS 작업을 한 번만 다시 실행 (다른 이유로 실패한 작업이 하나라도 있으면 안 함) | iOS 워크플로 종료 시 |
 | `PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml` | Android Play Store 내부 테스트 배포 | main push |
 | `PROJECT-FLUTTER-ANDROID-FIREBASE-CICD.yaml` | Firebase App Distribution 배포 | main push |
