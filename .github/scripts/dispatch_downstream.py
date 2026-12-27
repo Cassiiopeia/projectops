@@ -94,6 +94,11 @@ def changed_files(base: str, head: str, release_commit: str = "") -> tuple[list[
             files = set(_diff_names(f"{base}...{release_commit}^")) | set(_diff_names(f"{release_commit}..{head}"))
         else:
             files = set(_diff_names(f"{base}...{head}"))
+        # Only the release's own records: the released code was merged earlier (a repeated release), or there is none
+        if files and not files - RELEASE_RECORD_FILES:
+            return None, "the range holds only version and changelog files"
+        if not files and release_commit:
+            return None, "the range holds only the version bump"
         if release_commit:
             files |= RELEASE_RECORD_FILES & set(_diff_names(f"{release_commit}^..{release_commit}"))
     except (OSError, subprocess.CalledProcessError) as e:
@@ -121,8 +126,12 @@ def _pattern_regex(pattern: str) -> re.Pattern:
         if ch == "*":
             out.append("[^/]*")
         elif ch in "?+" and out:
+            if pattern[i - 1] in "*?+":
+                raise re.error(f"{ch} after {pattern[i - 1]} in {pattern!r}")
             out.append(ch)
-        elif ch == "[" and "]" in pattern[i + 1:]:
+        elif ch == "[":
+            if "]" not in pattern[i + 1:]:
+                raise re.error(f"unclosed [ in {pattern!r}")
             end = pattern.index("]", i + 1)
             out.append(pattern[i:end + 1])
             i = end
@@ -152,60 +161,114 @@ def is_path_filter_matched(paths: list[str], paths_ignore: list[str], files: lis
     return True
 
 
-_LIST_VALUE_RE = re.compile(r"""\s*(?:'((?:[^']|'')*)'|"([^"]*)"|([^,'"#\s][^,#]*?))\s*(?:,|$)""")
+# One YAML list item. Anything else (anchor, alias, tag, mapping, multi-line value, escapes) is not read
+_QUOTED_ITEM = "'(?:[^']|'')*'|\"[^\"\\\\]*\""
+_PLAIN_ITEM_RE = re.compile(r"""[^-?:,\[\]{}#&*!|>'"%@`\s]|[-?:](?=\S)""")
+_FLOW_ITEM_RE = re.compile(rf"""\s*({_QUOTED_ITEM}|[^,\[\]{{}}#'"]+)\s*(,|(?=\]))""")
+_COMMENT_RE = re.compile(r"(?:^|\s+)#.*$")
 
 
-def _inline_values(value: str) -> list[str]:
-    """Items of a one-line list ["a", 'b'] or of a single value; [] when it cannot be read"""
-    value = re.sub(r"\s+#[^'\"\]]*$", "", value).strip()
-    if value.startswith("["):
-        if not value.endswith("]"):
-            return []
-        value = value[1:-1]
-    values, at = [], 0
-    while at < len(value):
-        m = _LIST_VALUE_RE.match(value, at)
-        if not m or m.end() == at:
-            return []
-        values.append(next(group for group in m.groups() if group is not None).replace("''", "'"))
-        at = m.end()
+def _scalar(text: str) -> str | None:
+    """The pattern a plain or quoted scalar stands for; None when it cannot be read for certain"""
+    text = text.strip()
+    if text[:1] in ("'", '"'):
+        quoted = re.match(rf"({_QUOTED_ITEM})(?:\s+#.*)?$", text)
+        if not quoted:
+            return None
+        inner = quoted.group(1)[1:-1]
+        return (inner.replace("''", "'") if text[0] == "'" else inner) or None
+    value = re.split(r"\s+#", text, maxsplit=1)[0].rstrip()
+    if not _PLAIN_ITEM_RE.match(value) or ": " in value or value.endswith(":"):
+        return None
+    return value
+
+
+def _flow_values(value: str) -> list[str] | None:
+    """Items of a one-line [a, 'b'] list, a comment may follow; None when it cannot be read"""
+    values, at = [], 1
+    while not value[at:].lstrip().startswith("]"):
+        item = _FLOW_ITEM_RE.match(value, at)
+        if not item:
+            return None
+        values.append(_scalar(item.group(1)))
+        at = item.end()
+    rest = value[at:].lstrip()[1:]
+    if not values or None in values or (rest and not re.match(r"\s+#", rest)):
+        return None
     return values
 
 
-def _push_path_filters(lines: list[str]) -> dict[str, list[str]]:
-    """on.push.paths and paths-ignore; an unreadable filter is left empty, which starts the workflow"""
+def _push_path_filters(lines: list[str]) -> dict:
+    """on.push paths and paths-ignore. filter_problem names what could not be read; the lists are then empty"""
     filters: dict[str, list[str]] = {"paths": [], "paths-ignore": []}
+    problems: list[str] = []
     in_on = in_push = False
-    current = ""
+    key_name, key_indent, item_indent = "", 0, None
+
+    def close_block() -> None:
+        nonlocal key_name
+        if key_name and not filters[key_name]:
+            problems.append(f"{key_name}: has no readable item")
+        key_name = ""
+
     for line in lines:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if key_name:
+            item = re.match(r"^\s*-(?:\s+(.*))?$", line)
+            if item and indent >= key_indent and item_indent in (None, indent):
+                item_indent = indent
+                value = _scalar(item.group(1) or "")
+                if value is None:
+                    problems.append(f"{key_name} item {line.strip()!r}")
+                else:
+                    filters[key_name].append(value)
+                continue
+            if indent > key_indent:
+                problems.append(f"{key_name} line {line.strip()!r}")
+                continue
+            close_block()
         if re.match(r"^on:", line):
             in_on = True
             continue
-        if in_on and re.match(r"^[a-zA-Z_]", line):
+        if in_on and re.match(r"^[a-zA-Z_\"']", line):
             in_on = in_push = False
-        if not in_on or not line.strip():
+        if not in_on:
             continue
-        if re.match(r"^\s{2}push:", line):
+        push = re.match(r"^\s{2}push:(.*)$", line)
+        if push:
             in_push = True
+            if _COMMENT_RE.sub("", push.group(1)).strip():
+                problems.append(f"push: {push.group(1).strip()!r}")
             continue
-        if re.match(r"^\s{2}[a-zA-Z_]+:", line):
+        if indent <= 2:
             in_push = False
         if not in_push:
-            current = ""
             continue
-        item = re.match(r"^\s+-\s+(.*)$", line)
-        if item and current:
-            filters[current] += _inline_values(item.group(1))[:1]
+        if line.lstrip().startswith("<<"):
+            problems.append(f"merge key {line.strip()!r}")
             continue
-        key = re.match(r"^\s+(paths|paths-ignore):\s*(.*?)\s*$", line)
+        key = re.match(r"""^\s+(["']?)(paths|paths-ignore)\1\s*:(.*)$""", line)
         if not key:
-            current = ""
             continue
-        value = "" if key.group(2).startswith("#") else key.group(2)
-        current = "" if value else key.group(1)
-        if value:
-            filters[key.group(1)] = _inline_values(value)
-    return filters
+        name, value = key.group(2), key.group(3).strip()
+        if not value or value.startswith("#"):
+            key_name, key_indent, item_indent = name, indent, None
+            continue
+        values = _flow_values(value) if value.startswith("[") else None
+        if values is None:
+            problems.append(f"{name}: {value!r}")
+        else:
+            filters[name] += values
+    close_block()
+    if filters["paths"] and filters["paths-ignore"]:
+        problems.append("both paths and paths-ignore")
+    if filters["paths"] and all(pattern.startswith("!") for pattern in filters["paths"]):
+        problems.append("paths holds only ! patterns")
+    if problems:
+        filters = {"paths": [], "paths-ignore": []}
+    return {**filters, "filter_problem": "; ".join(problems)}
 
 
 def _strip_comments(text: str) -> str:
@@ -341,7 +404,10 @@ def scan(branch: str, workflows_dir: Path = WORKFLOWS_DIR, skip_woken_by: str = 
                 continue
             if skip_woken_by and skip_woken_by in info["workflow_run_of"]:
                 continue
-            if files is not None:
+            if files is not None and info["filter_problem"]:
+                sys.stderr.write(f"  ⚠️ Could not read the path filter of {path.name}, triggering it: "
+                                 f"{info['filter_problem']}\n")
+            elif files is not None:
                 try:
                     is_matched = is_path_filter_matched(info["paths"], info["paths-ignore"], files)
                 except re.error as e:
@@ -355,7 +421,11 @@ def scan(branch: str, workflows_dir: Path = WORKFLOWS_DIR, skip_woken_by: str = 
 
 
 def _scan_release(args) -> dict:
-    files, why_unknown = changed_files(args.changed_base, args.changed_head, args.release_commit)
+    # A repeated job no longer knows what the earlier attempt deployed: its range can miss the released changes
+    if os.environ.get("GITHUB_RUN_ATTEMPT", "1") != "1":
+        files, why_unknown = None, "this is a re-run of the job"
+    else:
+        files, why_unknown = changed_files(args.changed_base, args.changed_head, args.release_commit)
     if files is None:
         sys.stderr.write(f"  ℹ️ Path filters not applied, every workflow is triggered: {why_unknown}\n")
     else:
