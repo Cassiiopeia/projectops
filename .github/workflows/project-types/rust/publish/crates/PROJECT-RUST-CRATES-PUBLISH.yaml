@@ -1,0 +1,85 @@
+# ===================================================================
+# Rust crate publish to crates.io
+# ===================================================================
+#
+# Runs on a release (push to main) and by hand. A version that is already on
+# crates.io ends successfully. A published version cannot be replaced or removed.
+#
+# Required Secret:
+# - CARGO_REGISTRY_TOKEN: crates.io API token with publish permission
+#   Create: https://crates.io/settings/tokens
+#
+# ===================================================================
+# 🔧 Per-project settings
+# ===================================================================
+# APP_ROOT      : Cargo project folder relative to the repo root
+# CARGO_PACKAGE : crate to publish. Needed only in a workspace with several crates
+# ===================================================================
+
+name: PROJECT-RUST-CRATES-PUBLISH
+
+concurrency:
+  group: rust-crates-publish
+  cancel-in-progress: false
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APP_ROOT: "."  # @wizard auto:rust-root
+  CARGO_PACKAGE: ""
+
+jobs:
+  publish-crate:
+    name: Publish to crates.io
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Read the crate name and version
+        id: crate
+        run: |
+          METADATA=$(cargo metadata --no-deps --format-version 1 --manifest-path "$APP_ROOT/Cargo.toml")
+          if [ -z "$CARGO_PACKAGE" ] && [ "$(echo "$METADATA" | jq '.packages | length')" != "1" ]; then
+            echo "::error title=Which crate::The workspace has several crates. Set CARGO_PACKAGE in this workflow."
+            exit 1
+          fi
+          SELECTED=$(echo "$METADATA" | jq -c --arg name "$CARGO_PACKAGE" '.packages[] | select($name == "" or .name == $name)')
+          if [ -z "$SELECTED" ]; then
+            echo "::error title=Which crate::No crate named '$CARGO_PACKAGE' in '$APP_ROOT'."
+            exit 1
+          fi
+          echo "name=$(echo "$SELECTED" | jq -r .name)" >> "$GITHUB_OUTPUT"
+          echo "version=$(echo "$SELECTED" | jq -r .version)" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether this version is already published
+        id: published
+        env:
+          NAME: ${{ steps.crate.outputs.name }}
+          VERSION: ${{ steps.crate.outputs.version }}
+        run: |
+          STATUS=$(curl -s -o /dev/null -w '%{http_code}' -A "$GITHUB_REPOSITORY (github actions)" "https://crates.io/api/v1/crates/$NAME/$VERSION")
+          case "$STATUS" in
+            200) echo "skip=true" >> "$GITHUB_OUTPUT"; echo "ℹ️ $NAME $VERSION is already published. Skipping." ;;
+            404) echo "skip=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error title=crates.io check::crates.io answered $STATUS for $NAME $VERSION. Run the workflow again."; exit 1 ;;
+          esac
+
+      - name: Publish
+        if: steps.published.outputs.skip != 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          NAME: ${{ steps.crate.outputs.name }}
+        run: |
+          if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
+            echo "::error title=Missing secret::Add CARGO_REGISTRY_TOKEN to the repository secrets."
+            exit 1
+          fi
+          cargo publish --manifest-path "$APP_ROOT/Cargo.toml" --package "$NAME"

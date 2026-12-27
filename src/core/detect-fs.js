@@ -119,6 +119,23 @@ function projectFolder(root, type, path) {
   return candidates.length === 1 ? candidates[0] : ".";
 }
 
+/**
+ * Publish targets the project files point to, to preselect in the question (never applied without an answer)
+ * Rust: library (src/lib.rs, [lib]) > crates, unless publish = false · executable (src/main.rs, [[bin]]) > github-release
+ */
+export function suggestPublishTargets(root, types = []) {
+  if (!types.includes("rust")) return [];
+  const folder = join(root, projectFolder(root, "rust"));
+  const manifestPath = join(folder, "Cargo.toml");
+  if (!existsSync(manifestPath)) return [];
+  const manifest = readFileSync(manifestPath, "utf8");
+  const suggested = [];
+  const isLibrary = existsSync(join(folder, "src", "lib.rs")) || /^\[lib\]/m.test(manifest);
+  if (isLibrary && !/^publish\s*=\s*false/m.test(manifest)) suggested.push("crates");
+  if (existsSync(join(folder, "src", "main.rs")) || /^\[\[bin\]\]/m.test(manifest)) suggested.push("github-release");
+  return suggested;
+}
+
 // Version detection. jq availability is judged by the command existing.
 // A repository with several types starts at the highest version among its projects, so no sync lowers one of them.
 export function detectVersion(root, { hasJq, types = [], paths = new Map() } = {}) {

@@ -70,7 +70,7 @@ ${typeListLines("supported: ")}
       --issue-comment-language LANG  repo | auto | en | ko. Language of the issue helper comment (auto = the issue's own, default repo)
       --deploy TARGET      where the app is deployed, pick one: docker-ssh (SSH + Docker server workflows) | vercel | none
                            omitted: docker-ssh for spring, python, react; other types ignore it
-      --publish CSV        library registries: nexus,npm,github-packages. omitted: none
+      --publish CSV        publish targets: nexus,npm,github-packages,crates,github-release. omitted: none
       --development-branch NAME   development branch, only when the default branch deploys. Default develop
       --create-development-branch   create the development branch from the default branch and push it to origin when it
                            is missing. Does nothing if it exists. A failed push does not fail the run; the summary prints

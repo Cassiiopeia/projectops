@@ -14,6 +14,7 @@ import { parseTemplateOptions, inferIntent } from "./version-yml.js";
 import { branchStatus, createBranch, pushBranch } from "./git-branch.js";
 import { DEPLOY_TARGETS, PUBLISH_TARGETS, CHANGELOG_PROVIDERS, DEFAULT_CODE_REVIEW_CODERABBIT } from "./constants.js";
 import { PROJECT_TYPES } from "./project-types.js";
+import { suggestPublishTargets } from "./detect-fs.js";
 import { DEFAULT_RELEASE_BRANCH, DEFAULT_DEVELOPMENT_BRANCH, layoutBranches, releaseLayoutLine } from "./release-layout.js";
 
 // Check the development (release) branch exists + offer to create it — interactive only.
@@ -295,8 +296,10 @@ export async function askAllOptionalWorkflows({
           say(msg("options.intent.chosen", { value: intent }));
         }
         // After intent is settled: axes not asked get their values settled; asked axes go back to be re-asked.
+        const isPublishOnlyApp = intent === "app" && applicable.deploy.length === 0;
         if (!INTENT_ASKS_DEPLOY[intent]) deploy = "none";
-        if (!INTENT_ASKS_PUBLISH[intent]) publish = [];
+        if (!INTENT_ASKS_PUBLISH[intent] && !isPublishOnlyApp) publish = [];
+        if (isPublishOnlyApp && ask("intent")) publish = null;
         if (INTENT_ASKS_DEPLOY[intent] && ask("intent")) deploy = null;
         if (INTENT_ASKS_PUBLISH[intent] && ask("intent")) publish = null;
       }
@@ -305,7 +308,9 @@ export async function askAllOptionalWorkflows({
     // With scopedAxisOnly (single axis from the edit menu), ignore the intent gate and edit that axis.
     const deployGate = scopedAxisOnly ? true : INTENT_ASKS_DEPLOY[intent];
     // No selected type has a publish workflow > nothing to ask
-    const publishGate = (scopedAxisOnly ? true : INTENT_ASKS_PUBLISH[intent]) && applicable.publish.length > 0;
+    // "app" with nothing to deploy to (a Rust executable): its output still goes out through a publish target
+    const isPublishOnlyApp = intent === "app" && applicable.deploy.length === 0;
+    const publishGate = (scopedAxisOnly || INTENT_ASKS_PUBLISH[intent] || isPublishOnlyApp) && applicable.publish.length > 0;
     const willAskDeploy = deployGate && (ask("deploy") || deploy === null);
     const willAskPublish = publishGate && (ask("publish") || publish === null);
     // Axes not asked by derivation get their defaults.
@@ -360,11 +365,14 @@ export async function askAllOptionalWorkflows({
           { value: "nexus", label: msg("options.publish.nexus") },
           { value: "npm", label: msg("options.publish.npm") },
           { value: "github-packages", label: msg("options.publish.githubPackages") },
+          { value: "crates", label: msg("options.publish.crates") },
+          { value: "github-release", label: msg("options.publish.githubRelease") },
         ];
         const ans = await io.multiselect({
           message: msg("options.publish.prompt"),
           options: publishLabels.filter((o) => applicable.publish.includes(o.value)),
-          initialValues: publish ?? [],
+          // Nothing chosen yet: preselect what the project files point to (the user confirms)
+          initialValues: publish ?? suggestPublishTargets(targetRoot, types),
           required: false,
         });
         publish = (!isCancel(ans) && Array.isArray(ans))

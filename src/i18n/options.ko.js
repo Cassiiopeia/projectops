@@ -45,6 +45,8 @@ export default {
   "options.publish.prompt": "라이브러리 배포 타겟 (없으면 선택 없이 Enter = 배포 안 함)",
   "options.publish.chosen": "라이브러리 배포: {value}",
   "options.publish.dropped": "게시 대상 {value}: 선택한 타입에 워크플로가 없어 기록하지 않습니다",
+  "options.publish.crates": "crates.io 공개 게시 (CARGO_REGISTRY_TOKEN). 올린 버전은 지울 수 없음",
+  "options.publish.githubRelease": "GitHub Release 에 실행 파일 첨부 (Linux, macOS, Windows)",
   "options.publish.chosenNone": "라이브러리 배포: 안 함",
   "options.pr.intro": "PR에 어떤 댓글을 받으시겠어요?",
   "options.pr.hint1": "   두 가지는 하는 일이 다르고 한도도 따로라, 같이 켜도 서로 방해하지 않습니다.",
