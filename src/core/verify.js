@@ -77,10 +77,10 @@ const SECRET_RE = /secrets\.([A-Z_][A-Z0-9_]*)/g;
 
 // One secret of each group is enough (the server login is a password or a key, chosen by SSH_AUTH_METHOD)
 const ONE_OF_SECRET_GROUPS = [["SERVER_PASSWORD", "SSH_KEY"]];
-// A config file the server workflows of these types run without. App builds may need the same name, so
-// it is optional only when nothing else uses it
-const OPTIONAL_SERVER_FILES = ["ENV_FILE", "APPLICATION_PROD_YML"];
-const SERVER_WORKFLOW_RE = /^PROJECT-(PYTHON|RUST|SPRING)-/;
+// Optional only where the workflow writes the file when the secret has a value. Spring and Python write it
+// even when empty and would replace a file in the repository, so there it stays required
+const OPTIONAL_SERVER_FILES = ["ENV_FILE"];
+const SERVER_WORKFLOW_RE = /^PROJECT-RUST-/;
 
 /** Required secrets (name > files) split for the finish screen: required, one-of groups, optional */
 export function groupSecrets(secrets) {
