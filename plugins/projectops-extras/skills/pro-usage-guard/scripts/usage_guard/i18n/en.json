@@ -118,5 +118,13 @@
     "stop": "No allowed profile is available right now.",
     "next_go": "dispatch work to {profile}",
     "next_stop": "wait or check again after free_at"
+  },
+  "first_use": {
+    "card": "I can watch how much of each AI account's usage limit is used, and stop new work from being handed to an account that is nearly full.\nI looked at this computer: {count} account(s) with readable usage ({providers}).\nI suggest: hand no new work to an account once it has used {cap}% of its 5-hour or weekly limit.\nThis only saves that setting on this computer. Nothing is installed or charged, and a chat you are in is not blocked.\n1 yes (recommended)  2 change something  3 no, don't ask again",
+    "change": "Ask which percent they want, then run the yes command with --cap <percent>.",
+    "plan": "Recommended: no new work for an account past {cap}% of its 5-hour or weekly limit. Nothing is saved yet.",
+    "saved": "Saved: no new work goes to an account past {cap}% of its 5-hour or weekly limit. Say \"remove the usage limit rules\" to undo it, or \"show the usage rules\".",
+    "declined": "Nothing saved, and I will not offer this again. Say \"set up usage limits\" any time.",
+    "kept": "You already have usage rules. Nothing was changed."
   }
 }

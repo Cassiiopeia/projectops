@@ -56,7 +56,7 @@ PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-dep
 
 Keep from the output: `branches` (head, base, provider), `branches_source`, `conflict`, `signals` and `hint` (app review), `release_shape`, `release_language`. **If `release_shape` is not `standard` or `deploy_push_workflows` is not empty, read `references/release-shapes.md` first.** For another repo add `--owner {OWNER} --repo {REPO}`.
 
-Settings (table and provider rule: `references/config.md` §Resolving the values): never read or remember the PAT (the CLI loads it; on `missing_pat` tell the user to register it with `/pro-github` and stop); read other settings only from `~/.projectops/config/config.json`. `AUTO_APPROVE`: per repo > global > `false`. `APP_RELEASE`: per repo only > `unset`. `HEAD_BRANCH`, `BASE_BRANCH`, `PROVIDER` come from `branches` as is; never ask about the provider.
+Settings (table and provider rule: `references/config.md` §Resolving the values): never read or remember the PAT (the CLI loads it; on `missing_pat` tell the user to register it with `/pro-github` and stop); read other settings via `prefs config --section github`. `AUTO_APPROVE`: per repo > global > `false`. `APP_RELEASE`: per repo only > `unset`. `HEAD_BRANCH`, `BASE_BRANCH`, `PROVIDER` come from `branches` as is; never ask about the provider.
 
 ## Choosing the mode
 

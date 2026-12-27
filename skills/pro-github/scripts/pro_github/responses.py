@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 from common.emit import emit
+from pro_github import first_run
 
 
 def missing_pat() -> int:
-    return emit({"ok": False, "code": "missing_pat", "error": "no PAT configured"})
+    payload = {"ok": False, "code": "missing_pat", "error": "no PAT configured"}
+    first_run.attach(payload)
+    return emit(payload)
 
 
 def api_error(error) -> int:

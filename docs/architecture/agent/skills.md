@@ -39,7 +39,7 @@ skills/
 
 ### Core principles
 
-1. **The agent handles config directly with the Read/Write tools** — do not call a `config-get` CLI
+1. **The agent reads and writes config only through the CLI** (`prefs config`, `prefs put`, or the skill's own command) — the file holds tokens, so it is never opened with a file tool
 2. **Config path and schema: see `references/config-rules.md`** — do not describe them inside a skill
 3. **Call the GitHub API through each skill's `<scope>_cli.py` subcommands** (via `scripts/common/gh_client`) — no `gh` CLI
 4. **OS compatibility**: run Python with the `PYTHON=$(command -v python3 2>/dev/null || command -v python 2>/dev/null)` pattern

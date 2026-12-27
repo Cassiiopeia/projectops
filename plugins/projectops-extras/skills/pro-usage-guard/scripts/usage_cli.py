@@ -11,13 +11,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from usage_guard import commands, config, manage, omp_hook, pick, waiting  # noqa: E402
+from usage_guard import commands, config, first_run, manage, omp_hook, pick, waiting  # noqa: E402
 from usage_guard.json_arguments import (BadArgumentsExit, JsonArgumentParser, bad_args_response, write_line, render_fields,  # noqa: E402
                                         split_output_options)
 
 # --brief keeps these keys, and these identifying keys inside list rows
 BRIEF_KEYS = ("ok", "code", "summary", "next", "error", "hint", "warning", "verdict", "action", "free_at_local",
-              "profile", "selected", "selected_agents", "table_markdown")
+              "profile", "selected", "selected_agents", "table_markdown", "first_use")
 BRIEF_ROW_KEYS = ("alias", "profile", "profile_alias", "provider", "status", "verdict", "index", "name", "text")
 
 
@@ -185,6 +185,13 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--profile", help="pin this omp profile to a usage-guard profile alias")
         sub.set_defaults(handler=handler)
 
+    setup = commands_parser.add_parser("setup", parents=[common], help="first use: recommend usage limit rules")
+    answer = setup.add_mutually_exclusive_group()
+    answer.add_argument("--yes", action="store_true", help="save the recommended rules")
+    answer.add_argument("--decline", action="store_true", help="save nothing and do not offer again")
+    setup.add_argument("--cap", type=float, help="percent instead of the recommended one")
+    setup.set_defaults(handler=first_run.cmd_setup)
+
     return parser
 
 
@@ -197,6 +204,9 @@ def main(argv: list[str]) -> int:
         return emit(bad_args_response(error))
     try:
         payload = args.handler(args)
+        # A field lookup prints only that field: a card there would be counted as shown and never seen
+        if args.handler is commands.cmd_status and _output_fields is None:
+            first_run.attach(payload, args)
         code = emit(payload, getattr(args, "brief", False))
         if code == 0 and getattr(args, "exit_code", False) and payload.get("action") != "go":
             return EXIT_NOT_GO

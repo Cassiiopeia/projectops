@@ -296,14 +296,14 @@ Layers (later wins): code defaults < this section (user) < `version.yml` `metada
 
 | Field | Required | Description |
 |------|------|------|
-| `runtimes.preferred` | | Runtime dispatch picks first when it fits: `claude-code` or `paseo` |
+| `runtimes.preferred` | | Runtime dispatch picks first when it fits: `claude-code`, `paseo` or `orca` |
 | `runtimes.paseo.models` · `runtimes.paseo.mode` | | Optional overrides: short model name > Paseo model id, and a Paseo session mode id. Empty by default |
 | `tiers.top` · `tiers.mid` · `tiers.low` | | `provider:model` of each tier. Defaults `claude:opus`, `claude:sonnet`, `claude:sonnet` |
 | `kinds.<kind>` | | Task kind > tier (`low`, `mid`, `top`) |
 | `lead.succession` · `lead.allow` · `lead.when_exhausted` | | Who may become lead (`same-model`, `same-provider`, `allow-list`), the `provider:model` list, and `wait` or `downgrade` when no successor has room |
 | `workers.mode` · `workers.effort` | | How workers with their own session start (`auto` by default) and the thinking effort id of new workers (unset by default) |
 | `machines.<name>` | | Other computers that may take work, written by `machine add`: `os`, `runtime`, `ref`, `worker.agent` · `.model` · `.effort` · `.mode`, `start`, `repos.<project>`, `can[]`. Read from this section only, never from `version.yml`. The pairing link is never stored |
-| `handoff_at` · `refresh_after.turns` · `refresh_after.bytes` | | Percent of the five-hour window at which the lead passes the role on (default `90`), and the lead's steps or transcript bytes after which it refreshes |
+| `handoff_at` · `refresh_after.turns` · `refresh_after.bytes` | | Percent of the five-hour window at which the lead passes the role on (unset: by plan, 95 on large plans and 90 on small ones), and the lead's steps or transcript bytes after which it refreshes |
 | `max_workers` · `review_backlog` · `lease_minutes` · `reap.orphans` · `allow_worker_sessions` · `forbid[]` | | Worker cap (none by default), unreviewed tasks that pause dispatch (`3`), lease length (`15`), orphan handling (`adopt` or `stop`), separate sessions for workers (`false`), commands no worker may run |
 | `projects.<project>` | | Personal layer for one project (`owner-repo`): any key above |
 
@@ -421,7 +421,11 @@ Read by the extras watch hook (`plugins/projectops-extras/hooks/skill_bug_watch.
 
 | Field | Required | Description |
 |------|------|------|
-| `auto_report` | | `false` stops the hook from asking the agent to file suspected projectops bugs. Default `true` |
+| `auto_report` | | Whether suspected projectops bugs go to the public repository. Unset: the agent asks once before the first report. `true`: sends without asking. `false`: the hook stays quiet |
+
+### `first_use` section
+
+Which skills have already offered their recommended setup on this computer: `{ "first_use": { "pro-github": "offered" } }`, with `offered`, `accepted` or `declined`. The skill's command writes it (`setup --yes`, `setup --decline`); a skill named here never offers again, and asking for it by name (`setup`) still works.
 
 ### `ssh` section (retired — read only for compatibility)
 
