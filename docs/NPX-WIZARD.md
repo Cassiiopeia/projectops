@@ -99,6 +99,8 @@ npx projectops --deploy docker-ssh --publish nexus,npm
 | `--publish github-release` | `PROJECT-RUST-BINARY-RELEASE` | `project-types/rust/publish/github-release/` |
 | `--secret-backup` | `PROJECT-COMMON-SECRET-FILE-UPLOAD` (opt-in) | `project-types/common/secret-backup/` |
 
+crates.io 첫 게시는 설치할 때가 아니라 릴리스 브랜치에 다음 push 가 들어올 때 일어나고, 올린 버전은 지울 수 없습니다. 손으로 실행하면 `publish` 를 켜지 않는 한 dry-run 입니다. 게시 전에 사람 확인을 더 두려면 워크플로 job 에 GitHub Environment 승인을 거세요.
+
 ### 타입별 축 적용성 (#498)
 
 두 축은 **타입에 따라 적용 자체가 안 될 수 있습니다.** 선택한 타입 집합의 합집합만 선택지로 노출됩니다.

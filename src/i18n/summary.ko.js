@@ -44,6 +44,7 @@ export default {
   "done.branchCreateHint": "기본 브랜치에서 만들기:",
   "done.legacyTitle": "은퇴한 구세대 워크플로우 {count}개가 남아 신형과 함께 실행됩니다",
   "done.legacyHint": "신형이 동작하는 걸 확인한 뒤 지우거나, --remove-legacy 로 다시 실행하면 .bak 으로 치웁니다.",
+  "done.cratesFirstPublish": "crates.io: 아직 게시된 것은 없습니다. 처음 게시는 {branch} 에 다음 push 가 들어올 때 일어나고 되돌릴 수 없습니다. 그 전에 CARGO_REGISTRY_TOKEN secret 을 등록하세요",
   "done.reactNativeBare": "react-native(bare)는 아직 앱 워크플로가 없어 버전 동기화만 설치됩니다. Expo 프로젝트라면 --type react-native-expo",
   "done.verify.bad": ".github/workflows 에서 직접 채울 값 (안 채우면 배포 실패):",
   "done.secrets.title": "Secret {count}개 등록 (없으면 워크플로 실패):",

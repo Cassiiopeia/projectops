@@ -12,6 +12,8 @@ import { LAYOUT_A } from "../core/release-layout.js";
 
 const SEPARATOR = "────────────────────────────────────────";
 
+const CRATES_PUBLISH_WORKFLOW = "PROJECT-RUST-CRATES-PUBLISH.yaml";
+
 // What the section functions share: the output writer, colors and the install facts of this run
 // (colors only on a TTY; none when a writer is injected)
 function createView(ctx, targetRoot, write) {
@@ -71,6 +73,10 @@ function printInstalled({ err, ctx, mode, types, version, counters, hasReadme })
   err(`  ✅ ${parts.join(", ")}`);
   if (ctx?.codeReviewCoderabbit === true) err(`  ✅ ${t("done.part.coderabbit")}`);
   if (types.includes("react-native")) err(`  ⚠️  ${t("done.reactNativeBare")}`);
+  // A published crate version cannot be removed: say when the first publish happens
+  if (counters?.workflowFiles?.includes(CRATES_PUBLISH_WORKFLOW)) {
+    err(`  ⚠️  ${t("done.cratesFirstPublish", { branch: ctx.releaseBranch || ctx.defaultBranch || "main" })}`);
+  }
 }
 
 function printTemplateRepoOnly({ err }) {

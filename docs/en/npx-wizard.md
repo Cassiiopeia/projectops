@@ -99,6 +99,8 @@ npx projectops --deploy docker-ssh --publish nexus,npm
 | `--publish github-release` | `PROJECT-RUST-BINARY-RELEASE` | `project-types/rust/publish/github-release/` |
 | `--secret-backup` | `PROJECT-COMMON-SECRET-FILE-UPLOAD` (opt-in) | `project-types/common/secret-backup/` |
 
+The first crates.io publish does not happen at install time: it happens on the next push to the release branch, and a published version cannot be removed. A run by hand is a dry run unless `publish` is ticked. For a human check before publishing, put the workflow job behind a GitHub Environment with required reviewers.
+
 ### Which axes apply to which types (#498)
 
 Depending on the type, **an axis may not apply at all.** Only the union over the selected types is offered as choices.
