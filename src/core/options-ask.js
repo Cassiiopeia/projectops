@@ -72,7 +72,7 @@ export { DEPLOY_TARGETS, PUBLISH_TARGETS, CHANGELOG_PROVIDERS };
 // Empty array = the axis does not apply to that type. Mobile apps (flutter/react-native/expo) always include store deploy
 // (Play Store/TestFlight/Firebase, etc.) workflows in the type itself, so the server deploy axis does not
 // apply and there is no registry publish either. If only types with both axes empty are selected, the questions are skipped.
-// Server types keep all current choices (behavior unchanged — per-type refinement is follow-up work).
+// Server types list only the targets they have a workflow for (checked by scripts/build_project_types.mjs).
 // Values come from the registry axes (src/core/project-types.json).
 export const TYPE_DEPLOY_TARGETS = Object.fromEntries(PROJECT_TYPES.map((type) => [type.id, [...type.axes.deploy]]));
 export const TYPE_PUBLISH_TARGETS = Object.fromEntries(PROJECT_TYPES.map((type) => [type.id, [...type.axes.publish]]));
@@ -304,7 +304,8 @@ export async function askAllOptionalWorkflows({
     // Once intent is set, decide per axis whether to ask, by the derivation rules.
     // With scopedAxisOnly (single axis from the edit menu), ignore the intent gate and edit that axis.
     const deployGate = scopedAxisOnly ? true : INTENT_ASKS_DEPLOY[intent];
-    const publishGate = scopedAxisOnly ? true : INTENT_ASKS_PUBLISH[intent];
+    // No selected type has a publish workflow > nothing to ask
+    const publishGate = (scopedAxisOnly ? true : INTENT_ASKS_PUBLISH[intent]) && applicable.publish.length > 0;
     const willAskDeploy = deployGate && (ask("deploy") || deploy === null);
     const willAskPublish = publishGate && (ask("publish") || publish === null);
     // Axes not asked by derivation get their defaults.

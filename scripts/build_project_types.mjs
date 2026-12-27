@@ -102,6 +102,20 @@ function replaceBlock(documentText, blockName, content, documentPath) {
   return documentText.slice(0, startIndex + startMarker.length) + nextBlockText + documentText.slice(endIndex);
 }
 
+// axes rule: a type lists only targets it has a workflow for (server-deploy/ · common/deploy/vercel/ · publish/<target>/)
+const typesDirectory = join(repositoryRoot, ".github/workflows/project-types");
+const axisFolders = (type) => [
+  ...type.axes.deploy.map((target) => [target, target === "vercel" ? "common/deploy/vercel" : `${type.id}/server-deploy`]),
+  ...type.axes.publish.map((target) => [target, `${type.id}/publish/${target}`]),
+];
+const missingWorkflows = PROJECT_TYPES.flatMap((type) => axisFolders(type)
+  .filter(([, folder]) => !existsSync(join(typesDirectory, folder)))
+  .map(([target, folder]) => `${type.id}: axes lists "${target}" but ${folder}/ does not exist`));
+if (missingWorkflows.length) {
+  console.error(`[project types] ${missingWorkflows.join("\n[project types] ")}`);
+  process.exit(1);
+}
+
 const isCheckMode = process.argv.includes("--check");
 const stalePaths = [];
 // Write only when changed; in check mode record and leave the file alone.

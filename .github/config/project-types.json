@@ -85,7 +85,7 @@
       "comment": "build.gradle (version = \"x.y.z\")",
       "example": "version = '1.0.0'"
     },
-    "axes": { "deploy": ["docker-ssh", "vercel"], "publish": ["nexus", "npm", "github-packages"] },
+    "axes": { "deploy": ["docker-ssh", "vercel"], "publish": ["nexus", "github-packages"] },
     "is_app": false,
     "launch_kinds": ["server"],
     "root_resolver": null,
@@ -112,7 +112,7 @@
       "comment": "pyproject.toml (version = \"x.y.z\")",
       "example": "version = \"1.0.0\""
     },
-    "axes": { "deploy": ["docker-ssh", "vercel"], "publish": ["nexus", "npm", "github-packages"] },
+    "axes": { "deploy": ["docker-ssh", "vercel"], "publish": [] },
     "is_app": false,
     "launch_kinds": ["server"],
     "root_resolver": null,
@@ -140,7 +140,7 @@
       "comment": "package.json (\"version\": \"x.y.z\")",
       "example": "\"version\": \"1.0.0\""
     },
-    "axes": { "deploy": ["docker-ssh", "vercel"], "publish": ["nexus", "npm", "github-packages"] },
+    "axes": { "deploy": ["docker-ssh", "vercel"], "publish": [] },
     "is_app": false,
     "launch_kinds": ["web"],
     "root_resolver": null,
@@ -221,7 +221,7 @@
       "comment": "package.json (\"version\": \"x.y.z\")",
       "example": "\"version\": \"1.0.0\""
     },
-    "axes": { "deploy": ["vercel"], "publish": ["nexus", "npm", "github-packages"] },
+    "axes": { "deploy": ["vercel"], "publish": ["npm"] },
     "is_app": false,
     "launch_kinds": ["web", "server"],
     "root_resolver": null,

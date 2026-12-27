@@ -103,10 +103,13 @@ npx projectops --deploy docker-ssh --publish nexus,npm
 
 | 타입 | deploy | publish |
 |------|--------|---------|
-| `spring` · `react` · `python` | `docker-ssh` · `vercel` | `nexus` · `npm` · `github-packages` |
-| `node` | `vercel` | `nexus` · `npm` · `github-packages` |
+| `spring` | `docker-ssh` · `vercel` | `nexus` · `github-packages` |
+| `react` · `python` | `docker-ssh` · `vercel` | 없음 |
+| `node` | `vercel` | `npm` |
 | `flutter` · `react-native` · `react-native-expo` | 없음 | 없음 |
 | `basic` | 없음 | 없음 |
+
+publish 는 그 타입에 워크플로우가 있는 대상만 보입니다. 선택한 타입 어디에도 없으면 publish 질문을 건너뜁니다.
 
 - **두 축이 모두 빈 타입만 골랐다면 intent 질문까지 통째로 스킵**하고 `deploy=none`·`publish=[]`로 조용히 확정합니다. 모바일 앱 타입은 스토어 배포(Play Store/TestFlight/Firebase) 워크플로우가 타입 자체에 항상 포함되므로 서버 deploy 축과 무관하고, 레지스트리 publish 개념도 없습니다.
 - 저장값이나 CLI 값이 적용 불가한 타입이면 **경고 없이 조용히 정리**됩니다 (구버전에서 flutter 단독인데 `deploy: docker-ssh`가 저장된 레포도 업데이트 시 `none`으로 정리됨 — 복사 결과는 어차피 동일).
