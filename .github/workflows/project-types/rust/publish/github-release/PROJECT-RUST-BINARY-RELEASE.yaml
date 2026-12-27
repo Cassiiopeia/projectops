@@ -3,7 +3,7 @@
 # ===================================================================
 #
 # Runs on a release (push to main) and by hand. Builds every binary for Linux,
-# macOS and Windows and attaches the archives to the release of tag v<version>.
+# macOS and Windows and attaches the archives, each with a .sha256 file, to the release of tag v<version>.
 # No secrets needed. macOS and Windows minutes cost more in private
 # repositories: remove a line from the matrix to skip that system.
 #
@@ -103,7 +103,8 @@ jobs:
           cargo metadata --no-deps --format-version 1 --manifest-path "$APP_ROOT/Cargo.toml" \
             | jq -r '.packages[].targets[] | select(.kind | index("bin")) | .name' | tr -d '\r' \
             | while read -r BINARY; do
-                [ -f "target-release/release/$BINARY$SUFFIX" ] && cp "target-release/release/$BINARY$SUFFIX" packed/
+                # a binary with required-features that are off is not built (if, so the loop never ends on a failure)
+                if [ -f "target-release/release/$BINARY$SUFFIX" ]; then cp "target-release/release/$BINARY$SUFFIX" packed/; fi
               done
           if [ -z "$(ls -A packed)" ]; then
             echo "::error title=No executable::The project built no binary. Use the crates.io publish for a library."
@@ -111,4 +112,6 @@ jobs:
           fi
           ARCHIVE="${GITHUB_REPOSITORY##*/}-$TAG-$(echo "$SYSTEM" | tr '[:upper:]' '[:lower:]').tar.gz"
           tar -czf "$ARCHIVE" -C packed .
-          gh release upload "$TAG" "$ARCHIVE" --clobber
+          # checksum next to the archive (macOS has shasum only)
+          if command -v sha256sum >/dev/null; then sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"; else shasum -a 256 "$ARCHIVE" > "$ARCHIVE.sha256"; fi
+          gh release upload "$TAG" "$ARCHIVE" "$ARCHIVE.sha256" --clobber
