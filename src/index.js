@@ -11,7 +11,7 @@ import { reportFatal } from "./cli/errors.js";
 import { createContext } from "./context.js";
 import { PATHS } from "./core/paths.js";
 import { remove, readEditedText } from "./core/fsutil.js";
-import { acquireTemplate, readTemplateVersion, takeNewerReleaseMessage } from "./core/assets.js";
+import { acquireTemplate, readTemplateVersion, takeNewerReleaseMessage, isInstallerPublishedLatest } from "./core/assets.js";
 import { installerVersion } from "./core/template-ref.js";
 import { compareVersions } from "./core/breaking.js";
 import { SHARED_SCRIPTS_DIR_NAME } from "./core/ide/skills-copy.js";
@@ -93,7 +93,7 @@ function isDowngradeRefused(opts, cwd, source) {
     acquireTemplate({ tempDir, source });
     const incoming = readTemplateVersion(tempDir);
     if (compareVersions(installed, incoming) <= 0) return false;
-    console.error(t("downgrade.stopped", { installed, version: incoming }));
+    console.error(t(isInstallerPublishedLatest() ? "downgrade.stoppedAtLatest" : "downgrade.stopped", { installed, version: incoming }));
     return true;
   } finally {
     remove(scratch);

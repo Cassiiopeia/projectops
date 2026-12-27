@@ -1,12 +1,11 @@
 // Fetch template assets + apply exclusions.
-import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { exists, readText, copyDirSync, remove } from "./fsutil.js";
 import { DOCS_TO_REMOVE, PLUGIN_ITEMS_TO_REMOVE } from "./exclusions.js";
 import { DEFAULT_VERSION } from "../context.js";
 import { TEMPLATE_REPO } from "./paths.js";
-import { chooseTemplateRef, installerVersion } from "./template-ref.js";
+import { chooseTemplateRef, installerVersion, runTemplateGit } from "./template-ref.js";
 import { t } from "../i18n/index.js";
 
 // Set by a fetch that saw a later release: the run says it once more when it ends
@@ -17,6 +16,12 @@ export function takeNewerReleaseMessage() {
   return message;
 }
 
+// Set by the same fetch: npm's latest is this installer, so "run npx projectops@latest" would change nothing
+let isFetchingInstallerLatest = false;
+export function isInstallerPublishedLatest() {
+  return isFetchingInstallerLatest;
+}
+
 // Folders this process fetched; anything else left there is from a run that did not finish
 const acquired = new Set();
 
@@ -25,12 +30,12 @@ const CHECKOUT_SETTINGS = ["core.longpaths=true", "core.autocrlf=false", "core.e
 const DOWNLOAD_OPTIONS = { stdio: ["ignore", "ignore", "pipe"] };
 
 function cloneDefaultBranch({ tempDir, repo }) {
-  execFileSync("git", ["clone", ...CHECKOUT_SETTINGS.flatMap((setting) => ["-c", setting]), "--depth", "1", "--quiet", repo, tempDir], DOWNLOAD_OPTIONS);
+  runTemplateGit(["clone", ...CHECKOUT_SETTINGS.flatMap((setting) => ["-c", setting]), "--depth", "1", "--quiet", repo, tempDir], DOWNLOAD_OPTIONS);
 }
 
 // The full tag ref, so a branch of the same name is never taken. The remote stays: template history reads from it
 function fetchReleaseTag({ tempDir, repo, ref }) {
-  const git = (...args) => execFileSync("git", ["-C", tempDir, ...args], DOWNLOAD_OPTIONS);
+  const git = (...args) => runTemplateGit(["-C", tempDir, ...args], DOWNLOAD_OPTIONS);
   git("init", "--quiet");
   for (const setting of CHECKOUT_SETTINGS) git("config", ...setting.split("="));
   git("remote", "add", "origin", repo);
@@ -68,7 +73,8 @@ export function acquireTemplate({ tempDir, source = { type: "git" }, keep = [], 
     // clone discards stdio, so the cause of failure is lost — a read-only folder would be misreported as "could not download".
     // Create it first so permission errors (EACCES/EPERM/EROFS) surface as is. clone works into an empty folder.
     mkdirSync(tempDir, { recursive: true });
-    const { ref, notice, newerVersion } = chooseTemplateRef({ repo, isLatestWanted: source.isLatestWanted });
+    const { ref, notice, newerVersion, isInstallerLatest } = chooseTemplateRef({ repo, isLatestWanted: source.isLatestWanted });
+    isFetchingInstallerLatest = isInstallerLatest;
     if (notice) onStatus(t(notice, { version: installerVersion() }));
     if (newerVersion) {
       newerReleaseMessage = t(source.isLatestWanted ? "template.newerInstaller" : "template.newer", { newer: newerVersion, version: installerVersion() });

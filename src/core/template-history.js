@@ -1,12 +1,12 @@
 // Git history of the downloaded template. Answers two questions about a file in the user's repo:
 // was it ever shipped as is (otherwise the user edited it), and which fixes came after the version it is closest to.
 // The history is fetched only when a question is asked, so an up-to-date install stays a depth-1 download.
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { lineDiffCounts } from "./incoming.js";
 import { t } from "../i18n/index.js";
+import { runTemplateGit } from "./template-ref.js";
 
 const HISTORY_PATHS = [".github/scripts", ".github/util", ".github/config", ".github/workflows",
   ".github/ISSUE_TEMPLATE", ".github/DISCUSSION_TEMPLATE", ".github/PULL_REQUEST_TEMPLATE.md", ".github/i18n/ko"];
@@ -43,7 +43,7 @@ export const isHistoryUnavailable = (tempDir) => unavailableDownloads.has(tempDi
 export function createTemplateHistory(tempDir) {
   let versionsByPath = null; // template path > [{ commit, subject, blob, order }] newest first
   const releases = new Map();
-  const git = (...args) => execFileSync("git", ["-C", tempDir, ...args],
+  const git = (...args) => runTemplateGit(["-C", tempDir, ...args],
     { encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
 
   const load = () => {
@@ -60,7 +60,7 @@ export function createTemplateHistory(tempDir) {
       if (git("rev-parse", "--is-shallow-repository").trim() === "true") {
         console.error("Reading template history to check your files…");
         // No prompt and no pipe: a password question or a stuck helper must not hold the install
-        execFileSync("git", ["-C", tempDir, "fetch", "--quiet", "--unshallow", "--tags", "origin"], {
+        runTemplateGit(["-C", tempDir, "fetch", "--quiet", "--unshallow", "--tags", "origin"], {
           stdio: "ignore", timeout: HISTORY_FETCH_TIMEOUT_MILLISECONDS,
           env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" },
         });
@@ -106,7 +106,7 @@ export function createTemplateHistory(tempDir) {
     const missing = [...new Set(ids)].filter((id) => !blobs.has(id));
     if (missing.length) {
       try {
-        const output = execFileSync("git", ["-C", tempDir, "cat-file", "--batch"],
+        const output = runTemplateGit(["-C", tempDir, "cat-file", "--batch"],
           { input: `${missing.join("\n")}\n`, maxBuffer: 1 << 28, stdio: ["pipe", "pipe", "ignore"] });
         // Each answer: "<id> blob <bytes>\n<content>\n", or "<id> missing\n"
         for (let offset = 0; offset < output.length;) {

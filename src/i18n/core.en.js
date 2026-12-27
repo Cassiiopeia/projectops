@@ -62,6 +62,7 @@ export default {
   "template.lookupFailed": "Could not list the releases: fetching the templates of v{version}",
   "template.newer": "projectops {newer} is out and this run installs {version}. For the new one run: npx projectops@latest",
   "template.newerInstaller": "projectops {newer} is out and this installer is {version}. For the new one run: npx projectops@latest",
+  "downgrade.stoppedAtLatest": "This repository has templates {installed}, later than the {version} this run would install. Nothing was changed. This installer is already the latest on npm: run again a little later, or add --template latest   (to go back anyway, add --allow-downgrade)",
   "downgrade.stopped": "This repository has templates {installed}, later than this installer ({version}). Nothing was changed. Run: npx projectops@latest   (to go back anyway, add --allow-downgrade)",
   "args.template": "--template takes only latest: '{v}'",
   "copy.templateStructureError": "Template repository layout is broken: the project-types folder was not found.",

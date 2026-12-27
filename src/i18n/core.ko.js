@@ -62,6 +62,7 @@ export default {
   "template.lookupFailed": "릴리스 목록을 읽지 못해 v{version} 템플릿을 바로 받습니다",
   "template.newer": "새 판 projectops {newer} 이(가) 있고, 이번 실행은 {version} 을(를) 설치합니다. 새 판: npx projectops@latest",
   "template.newerInstaller": "새 판 projectops {newer} 이(가) 있고, 이 설치기는 {version} 입니다. 새 판: npx projectops@latest",
+  "downgrade.stoppedAtLatest": "이 저장소의 템플릿({installed})이 이번에 설치할 템플릿({version})보다 높습니다. 아무것도 바꾸지 않았습니다. 지금 설치기가 npm 의 최신 판입니다: 조금 뒤 다시 실행하거나 --template latest 를 붙이세요   (그래도 낮추려면 --allow-downgrade)",
   "downgrade.stopped": "이 저장소의 템플릿({installed})이 이 설치기({version})보다 높습니다. 아무것도 바꾸지 않았습니다. 실행: npx projectops@latest   (그래도 낮추려면 --allow-downgrade)",
   "args.template": "--template 은 latest 만 받습니다: '{v}'",
   "copy.templateStructureError": "템플릿 저장소 구조 오류 — project-types 폴더를 찾지 못했습니다.",
