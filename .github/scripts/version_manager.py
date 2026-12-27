@@ -329,17 +329,6 @@ def higher_version(v1: str, v2: str) -> str:
     return v1 if a >= b else v2
 
 
-def is_kept_higher(path: Path, current: str, new_version: str) -> bool:
-    """True (and a warning) when the file holds a higher x.y.z than new_version, whatever suffix or v it carries"""
-    found = re.match(r"""\s*["']?[vV]?(\d+)\.(\d+)\.(\d+)""", current or "")
-    if not found or not VERSION_RE.match(new_version):
-        return False
-    if tuple(map(int, found.groups())) <= tuple(map(int, new_version.split("."))):
-        return False
-    log_warning(f"{path.as_posix()} holds {current.strip()}, higher than {new_version}: left as it is, not synced")
-    return True
-
-
 # ── version_code ─────────────────────────────────────────────────────
 def get_version_code() -> int:
     if not VERSION_YML.is_file():
@@ -502,11 +491,6 @@ def json_rebuild(text: str, obj) -> str:
 def set_json_version(path: Path, keys: list, new_version: str) -> bool:
     """Set the keys path (e.g. ["version"], ["expo", "version"]) of a JSON file to new_version. Returns whether it changed."""
     obj = read_json(path)  # broken JSON ends here with an error (later scans assume valid JSON)
-    current = obj
-    for key in keys:
-        current = current.get(key) if isinstance(current, dict) else None
-    if isinstance(current, str) and is_kept_higher(path, current, new_version):
-        return False
     text = read_text(path)
     new_text = json_set_string(text, keys, new_version)
     if new_text is None:
@@ -565,12 +549,8 @@ def plist_set_version(path: Path, new_version: str) -> str:
     text = read_text(path)
     if not _PLIST_VERSION_RE.search(text):
         return NO_MATCH
-    def set_value(m):
-        if m.group(2).startswith("$(") or is_kept_higher(path, m.group(2), new_version):
-            return m.group(0)
-        return f"{m.group(1)}{new_version}{m.group(3)}"
-
-    new_text = _PLIST_VERSION_RE.sub(set_value, text)
+    new_text = _PLIST_VERSION_RE.sub(
+        lambda m: m.group(0) if m.group(2).startswith("$(") else f"{m.group(1)}{new_version}{m.group(3)}", text)
     if new_text == text:
         return VARIABLE if _PLIST_VERSION_RE.search(text).group(2).startswith("$(") else SAME
     return CHANGED if write_text(path, new_text) else SAME
@@ -727,8 +707,6 @@ def toml_set_version(path: Path, new_version: str) -> str:
     for i in targets:
         body, eol = split_eol(pieces[i])
         m = _TOML_VERSION_RE.match(body)
-        if is_kept_higher(path, m.group(2), new_version):
-            continue
         quote = m.group(2)[0]
         pieces[i] = f"{m.group(1)}{quote}{new_version}{quote}{m.group(3)}{eol}"
     return CHANGED if write_text(path, "".join(pieces)) else SAME
@@ -856,8 +834,6 @@ def _sync_cargo(type_name: str, base_dir: Path, type_path: str, new_version: str
     pieces, i = info["pieces"], info[table]
     body, eol = split_eol(pieces[i])
     m = _TOML_VERSION_RE.match(body)
-    if is_kept_higher(holder, m.group(2), new_version):
-        return  # Cargo.lock follows the manifest
     quote = m.group(2)[0]
     pieces[i] = f"{m.group(1)}{quote}{new_version}{quote}{m.group(3)}{eol}"
     if write_text(holder, "".join(pieces)):
@@ -916,14 +892,9 @@ def _sync_spring(type_name: str, base_dir: Path, type_path: str, new_version: st
     for gradle in candidates:
         # Only fix `version = '...'` at line start (project version assignment). Without the anchor it would
         # overwrite other assignments such as ext.kotlin_version = '1.9.0' or comments and break the build.
-        def set_line(m, path=gradle):
-            if is_kept_higher(path, m.group(3), new_version):
-                return m.group(0)
-            return f"{m.group(1)}{m.group(2)}{new_version}{m.group(2)}"
-
         results = {
-            sub_file(gradle, r"^([ \t]*version[ \t]*=[ \t]*)(')([^']*)'", set_line),
-            sub_file(gradle, r'^([ \t]*version[ \t]*=[ \t]*)(")([^"]*)"', set_line),
+            sub_file(gradle, r"^([ \t]*version[ \t]*=[ \t]*)'[^']*'", lambda m: f"{m.group(1)}'{new_version}'"),
+            sub_file(gradle, r'^([ \t]*version[ \t]*=[ \t]*)"[^"]*"', lambda m: f'{m.group(1)}"{new_version}"'),
         }
         if CHANGED in results:
             log_success(f"Updated: {gradle.as_posix()}")
@@ -938,12 +909,9 @@ def _sync_flutter(type_name: str, base_dir: Path, type_path: str, new_version: s
         return
     code = get_version_code()
     # Replace only the value and keep the end-of-line comment (version: 1.2.3+7 # rel)
-    def set_line(m):
-        if is_kept_higher(pubspec, m.group(2), new_version):
-            return m.group(0)
-        return f"{m.group(1)}{new_version}+{code}{m.group(3) or ''}"
-
-    status = sub_file(pubspec, r"^(version:[ \t]*)([^\s#]*)([ \t]*#[^\r\n]*)?", set_line, count=1)
+    status = sub_file(
+        pubspec, r"^(version:[ \t]*)[^\s#]*([ \t]*#[^\r\n]*)?",
+        lambda m: f"{m.group(1)}{new_version}+{code}{m.group(2) or ''}", count=1)
     if status == CHANGED:
         log_success(f"Updated: {pubspec.as_posix()}")
 
@@ -986,10 +954,7 @@ def _sync_react_native(type_name: str, base_dir: Path, type_path: str, new_versi
         log_warning(f"react-native: no {type_path}/ios directory — skipping")
     gradle = base_dir / "android" / "app" / "build.gradle"
     if gradle.is_file():
-        def set_name(m):
-            return m.group(0) if is_kept_higher(gradle, m.group(1), new_version) else f'versionName "{new_version}"'
-
-        if sub_file(gradle, r'versionName "([^"]*)"', set_name) == CHANGED:
+        if sub_file(gradle, r'versionName "[^"]*"', f'versionName "{new_version}"') == CHANGED:
             log_success(f"Updated: {gradle.as_posix()}")
     else:
         log_warning(f"react-native: no {type_path}/android/app/build.gradle — skipping")
@@ -1148,6 +1113,55 @@ def highest_written_version(cfg: Config, floor: str):
     return highest, source
 
 
+def _values_to_replace(handler: VersionFormat, f: Path) -> list:
+    """Every version value in the file that a sync would overwrite"""
+    if handler.is_json:
+        obj = read_json(f)
+        if handler.sync is _sync_expo:
+            obj = obj.get("expo") or {}
+        return [str(obj.get("version") or "")]
+    text = read_text(f)
+    if handler.sync is _sync_spring:
+        return re.findall(r"""^[ \t]*version[ \t]*=[ \t]*["']([^"'\r\n]*)["']""", text, re.MULTILINE)
+    if handler.sync is _sync_flutter:
+        return re.findall(r"""^version:[ \t]*["']?([^\s#"']+)""", text, re.MULTILINE)[:1]
+    if handler.sync is _sync_python:
+        pieces = split_lines(text)
+        return [_TOML_VERSION_RE.match(split_eol(pieces[i])[0]).group(2)[1:-1] for i in _toml_version_lines(pieces)]
+    if handler.sync is _sync_cargo:
+        target = _cargo_version_target(f)
+        if target is None:
+            return []
+        info = _cargo_scan(target[0])
+        return [_TOML_VERSION_RE.match(split_eol(info["pieces"][info[target[1]]])[0]).group(2)[1:-1]]
+    if f.name.endswith("Info.plist"):
+        return [m.group(2) for m in _PLIST_VERSION_RE.finditer(text)]
+    return re.findall(r'versionName "([^"]*)"', text)
+
+
+def refuse_lowering(cfg: Config, new_version: str):
+    """Stop before any write when a file holds a higher x.y.z than new_version, whatever suffix or v it carries.
+
+    Keeping such a file instead would build and publish its version under the release's number.
+    """
+    wanted = tuple(map(int, new_version.split(".")))
+    higher = []
+    for t in (cfg.types or [cfg.primary]):
+        handler = version_format_handler(t)
+        if not handler:
+            continue
+        for f in handler.list_files(get_type_path(t)):
+            if not f.is_file():
+                continue
+            for value in _values_to_replace(handler, f):
+                found = re.match(r"\s*[vV]?(\d+)\.(\d+)\.(\d+)", value)
+                if found and tuple(map(int, found.groups())) > wanted:
+                    higher.append(f"{f.as_posix()} holds {value}, higher than {new_version}")
+    if higher:
+        raise VersionError(f"{'; '.join(higher)}. Nothing was changed: lower the version in the file, "
+                           "or raise version.yml to it, and run again.")
+
+
 # ── version.yml update (.sh update_version_yml equivalent) ───────────────────
 def update_version_yml(cfg: Config, new_version: str):
     from datetime import datetime, timezone
@@ -1178,7 +1192,7 @@ def update_version_yml(cfg: Config, new_version: str):
 
 
 # ── sync (.sh sync_versions equivalent) ────────────────────────────────────
-def sync_versions(cfg: Config) -> str:
+def sync_versions(cfg: Config, bump: str | None = None) -> str:
     preflight_version_files(cfg)
     yml_version = cfg.current_version
     project_version = get_project_file_version(cfg)
@@ -1191,6 +1205,9 @@ def sync_versions(cfg: Config) -> str:
     highest, source = yml_version, None
     if VERSION_RE.match(yml_version):
         highest, source = highest_written_version(cfg, yml_version)
+        # Judged against the number that ends up in the files: the next release when a bump follows
+        target = higher_version(highest, project_version) if VERSION_RE.match(project_version) else highest
+        refuse_lowering(cfg, increment_version(target, bump) if bump else target)
 
     if yml_version != project_version or source:
         if VERSION_RE.match(yml_version) and (VERSION_RE.match(project_version) or source):
@@ -1228,6 +1245,7 @@ def preflight_version_files(cfg: Config):
 def update_all_versions(cfg: Config, new_version: str):
     log_info(f"Updating all version files: {new_version}")
     preflight_version_files(cfg)
+    refuse_lowering(cfg, new_version)
     update_version_yml(cfg, new_version)
     sync_all_project_files(cfg, new_version)
     log_success(f"All version files updated: {new_version}")
@@ -1358,7 +1376,7 @@ def _main(argv):
             log_error("--bump must be one of major|minor|patch")
             return 1
         log_info("Checking version sync")
-        current = sync_versions(cfg)
+        current = sync_versions(cfg, bump)
         if not validate_version(current):
             return 1
         new_version = increment_version(current, bump)
