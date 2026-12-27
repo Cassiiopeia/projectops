@@ -10,11 +10,17 @@ Why: GitHub does not re-trigger workflows from pushes made by GITHUB_TOKEN
 workflow_dispatch events, however, can be triggered with GITHUB_TOKEN — this uses that.
 
 Targets are found among workflows actually installed in the repo, not a fixed list, because
-deploy workflows differ per project type. Both conditions must hold to wake one:
+deploy workflows differ per project type. All conditions must hold to wake one:
   1) triggered by a push to the base branch  — should it have run?
-  2) supports workflow_dispatch              — is there a way to wake it?
+  2) its push paths / paths-ignore filter matches a file of the release
+  3) supports workflow_dispatch              — is there a way to wake it?
 
-Without 2) there is no way to wake it. Instead of skipping silently, print the name so the user decides.
+The files of the release are what the released commits changed: --changed-base...--changed-head, without
+--release-commit (the version bump the release itself made: it writes every project's version file, so it would
+match every folder filter). Of that commit only version.yml and the CHANGELOG files count. When the files
+cannot be determined, 2) is not applied and everything is woken.
+
+Without 3) there is no way to wake it. Instead of skipping silently, print the name so the user decides.
 
   - Commands: scan | dispatch
   - Output: always JSON (ok / data / next)
@@ -24,6 +30,7 @@ Usage:
   GITHUB_TOKEN=... python3 dispatch_downstream.py dispatch --repo owner/name --branch main
   GITHUB_TOKEN=... python3 dispatch_downstream.py dispatch --repo owner/name --branch deploy \
       --skip-woken-by PROJECT-VERSION-CONTROL   (after a safety-net bump)
+  ... --changed-base <base before the release> --changed-head <released head> [--release-commit <bump commit>]
 """
 
 from __future__ import annotations
@@ -32,6 +39,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.error
 from pathlib import Path
@@ -54,6 +62,150 @@ SELF = "PROJECT-COMMON-RELEASE-CHANGELOG"
 #   and the version goes up once more. Exclude it outright instead of relying on order.
 EXCLUDE = {"PROJECT-COMMON-VERSION-CONTROL"}
 USER_AGENT = "projectops-dispatch-downstream"
+# Files of the release's own bump commit that still count: written on every release, never inside a project folder
+RELEASE_RECORD_FILES = {"version.yml", "CHANGELOG.json", "CHANGELOG.md"}
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(["git", *args], check=True, capture_output=True, encoding="utf-8", errors="replace").stdout
+
+
+def _diff_names(spec: str) -> list[str]:
+    # --no-renames lists the old path of a moved file too
+    return [name for name in _git("diff", "--name-only", "--no-renames", "-z", spec).split("\0") if name]
+
+
+def _is_ancestor(commit: str, head: str) -> bool:
+    result = subprocess.run(["git", "merge-base", "--is-ancestor", commit, head], capture_output=True)
+    if result.returncode > 1:
+        raise subprocess.CalledProcessError(result.returncode, result.args, stderr=result.stderr.decode("utf-8", "replace"))
+    return result.returncode == 0
+
+
+def changed_files(base: str, head: str, release_commit: str = "") -> tuple[list[str] | None, str]:
+    """(files the release changed, "") or (None, why they cannot be determined)"""
+    if not (base and head):
+        return None, "no release range was given"
+    try:
+        if _git("rev-parse", "--is-shallow-repository").strip() == "true":
+            return None, "the checkout is shallow"
+        if release_commit and _is_ancestor(release_commit, head):
+            # The bump sits inside the range (release PR): compare around it
+            files = set(_diff_names(f"{base}...{release_commit}^")) | set(_diff_names(f"{release_commit}..{head}"))
+        else:
+            files = set(_diff_names(f"{base}...{head}"))
+        if release_commit:
+            files |= RELEASE_RECORD_FILES & set(_diff_names(f"{release_commit}^..{release_commit}"))
+    except (OSError, subprocess.CalledProcessError) as e:
+        detail = (getattr(e, "stderr", "") or str(e)).strip().split("\n")[0]
+        return None, f"git could not compare {base} with {head}: {detail}"
+    if not files:
+        return None, "the range has no changed files"
+    return sorted(files), ""
+
+
+def _pattern_regex(pattern: str) -> re.Pattern:
+    """GitHub filter pattern > regex over the whole path: * stops at /, ** does not, ? + [] act on what precedes"""
+    out, i = [], 0
+    while i < len(pattern):
+        ch = pattern[i]
+        if pattern.startswith("**", i):
+            at_segment_start = i == 0 or pattern[i - 1] == "/"
+            if at_segment_start and pattern.startswith("**/", i):
+                out.append("(?:.*/)?")
+                i += 3
+            else:
+                out.append(".*")
+                i += 2
+            continue
+        if ch == "*":
+            out.append("[^/]*")
+        elif ch in "?+" and out:
+            out.append(ch)
+        elif ch == "[" and "]" in pattern[i + 1:]:
+            end = pattern.index("]", i + 1)
+            out.append(pattern[i:end + 1])
+            i = end
+        elif ch == "\\" and i + 1 < len(pattern):
+            i += 1
+            out.append(re.escape(pattern[i]))
+        else:
+            out.append(re.escape(ch))
+        i += 1
+    return re.compile("".join(out) + r"\Z")
+
+
+def is_path_filter_matched(paths: list[str], paths_ignore: list[str], files: list[str]) -> bool:
+    """Would GitHub start a push workflow for these files? Later patterns win; ! takes a match back"""
+    def is_listed(patterns: list[str], name: str) -> bool:
+        listed = False
+        for pattern in patterns:
+            is_negated = pattern.startswith("!")
+            if _pattern_regex(pattern[1:] if is_negated else pattern).match(name):
+                listed = not is_negated
+        return listed
+
+    if paths:
+        return any(is_listed(paths, name) for name in files)
+    if paths_ignore:
+        return any(not is_listed(paths_ignore, name) for name in files)
+    return True
+
+
+_LIST_VALUE_RE = re.compile(r"""\s*(?:'((?:[^']|'')*)'|"([^"]*)"|([^,'"#\s][^,#]*?))\s*(?:,|$)""")
+
+
+def _inline_values(value: str) -> list[str]:
+    """Items of a one-line list ["a", 'b'] or of a single value; [] when it cannot be read"""
+    value = re.sub(r"\s+#[^'\"\]]*$", "", value).strip()
+    if value.startswith("["):
+        if not value.endswith("]"):
+            return []
+        value = value[1:-1]
+    values, at = [], 0
+    while at < len(value):
+        m = _LIST_VALUE_RE.match(value, at)
+        if not m or m.end() == at:
+            return []
+        values.append(next(group for group in m.groups() if group is not None).replace("''", "'"))
+        at = m.end()
+    return values
+
+
+def _push_path_filters(lines: list[str]) -> dict[str, list[str]]:
+    """on.push.paths and paths-ignore; an unreadable filter is left empty, which starts the workflow"""
+    filters: dict[str, list[str]] = {"paths": [], "paths-ignore": []}
+    in_on = in_push = False
+    current = ""
+    for line in lines:
+        if re.match(r"^on:", line):
+            in_on = True
+            continue
+        if in_on and re.match(r"^[a-zA-Z_]", line):
+            in_on = in_push = False
+        if not in_on or not line.strip():
+            continue
+        if re.match(r"^\s{2}push:", line):
+            in_push = True
+            continue
+        if re.match(r"^\s{2}[a-zA-Z_]+:", line):
+            in_push = False
+        if not in_push:
+            current = ""
+            continue
+        item = re.match(r"^\s+-\s+(.*)$", line)
+        if item and current:
+            filters[current] += _inline_values(item.group(1))[:1]
+            continue
+        key = re.match(r"^\s+(paths|paths-ignore):\s*(.*?)\s*$", line)
+        if not key:
+            current = ""
+            continue
+        value = "" if key.group(2).startswith("#") else key.group(2)
+        current = "" if value else key.group(1)
+        if value:
+            filters[key.group(1)] = _inline_values(value)
+    return filters
 
 
 def _strip_comments(text: str) -> str:
@@ -124,6 +276,7 @@ def parse_triggers(text: str, branch: str) -> dict:
         "on_push_branch": branch in push_branches,
         # branches: present but value unreadable — report as unreachable so it does not drop silently
         "branches_unreadable": has_branches_key and not push_branches,
+        **_push_path_filters(lines),
     }
 
 
@@ -158,13 +311,15 @@ def _workflow_run_sources(lines: list[str]) -> list[str]:
     return names
 
 
-def scan(branch: str, workflows_dir: Path = WORKFLOWS_DIR, skip_woken_by: str = "") -> dict:
+def scan(branch: str, workflows_dir: Path = WORKFLOWS_DIR, skip_woken_by: str = "",
+         files: list[str] | None = None) -> dict:
     """Scan installed workflows and split them into wake targets and unwakeable ones.
 
     skip_woken_by: a workflow name; workflows that already follow it through workflow_run wake themselves
     when it finishes, so dispatching them as well would run them twice.
+    files: what the release changed; None when unknown, then path filters are not applied.
     """
-    targets, unreachable = [], []
+    targets, unreachable, unmatched = [], [], []
     if workflows_dir.is_dir():
         for path in sorted(workflows_dir.iterdir()):
             if not path.is_file() or path.suffix not in (".yaml", ".yml"):
@@ -186,8 +341,26 @@ def scan(branch: str, workflows_dir: Path = WORKFLOWS_DIR, skip_woken_by: str = 
                 continue
             if skip_woken_by and skip_woken_by in info["workflow_run_of"]:
                 continue
+            if files is not None:
+                try:
+                    is_matched = is_path_filter_matched(info["paths"], info["paths-ignore"], files)
+                except re.error as e:
+                    sys.stderr.write(f"  ⚠️ Could not read the path filter of {path.name}, triggering it: {e}\n")
+                    is_matched = True
+                if not is_matched:
+                    unmatched.append(path.name)
+                    continue
             (targets if info["workflow_dispatch"] else unreachable).append(path.name)
-    return {"targets": targets, "unreachable": unreachable}
+    return {"targets": targets, "unreachable": unreachable, "unmatched": unmatched}
+
+
+def _scan_release(args) -> dict:
+    files, why_unknown = changed_files(args.changed_base, args.changed_head, args.release_commit)
+    if files is None:
+        sys.stderr.write(f"  ℹ️ Path filters not applied, every workflow is triggered: {why_unknown}\n")
+    else:
+        sys.stderr.write(f"  ℹ️ Path filters checked against {len(files)} files of this release\n")
+    return scan(args.branch, skip_woken_by=args.skip_woken_by, files=files)
 
 
 def _dispatch_one(repo: str, token: str, filename: str, ref: str) -> tuple[bool, str]:
@@ -235,11 +408,13 @@ def _skipped_entry(filename: str) -> dict:
     return {"workflow": filename, "detail": reason, "is_held": is_held}
 
 
-def _append_step_summary(skipped: list[dict]) -> None:
+def _append_step_summary(skipped: list[dict], unmatched: list[str]) -> None:
     path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if path and skipped:
+    if path and (skipped or unmatched):
         with open(path, "a", encoding="utf-8") as handle:
             handle.write("".join(f"- Not called: `{item['workflow']}` ({item['detail']})\n" for item in skipped))
+            handle.write("".join(f"- Not called: `{name}` (no changed file matches its paths filter)\n"
+                                 for name in unmatched))
 
 
 def _notify_pr(repo: str, pr: str, token: str, out: dict) -> None:
@@ -286,6 +461,8 @@ def _log(out: dict) -> None:
         w(f"  ✅ Triggered: {item['workflow']}\n")
     for item in out.get("skipped", []):
         w(f"  ⏭️ Not called: {item['workflow']} ({item['detail']})\n")
+    for name in out.get("unmatched", []):
+        w(f"  ⏭️ Not called: {name} (no changed file matches its paths filter)\n")
     for item in out.get("failed", []):
         w(f"  ⚠️ Trigger failed: {item['workflow']} ({item['detail']})\n")
     for name in out.get("unreachable", []):
@@ -295,7 +472,7 @@ def _log(out: dict) -> None:
 
 
 def cmd_scan(args) -> int:
-    result = scan(args.branch, skip_woken_by=args.skip_woken_by)
+    result = _scan_release(args)
     result["ok"] = True
     result["summary"] = f"{len(result['targets'])} to trigger / {len(result['unreachable'])} cannot be triggered"
     result["next"] = "dispatch" if result["targets"] else None
@@ -305,7 +482,7 @@ def cmd_scan(args) -> int:
 
 def cmd_dispatch(args) -> int:
     token = os.environ.get("GITHUB_TOKEN", "")
-    found = scan(args.branch, skip_woken_by=args.skip_woken_by)
+    found = _scan_release(args)
     dispatched, failed = [], []
 
     if not token:
@@ -335,12 +512,13 @@ def cmd_dispatch(args) -> int:
         "failed": failed,
         "skipped": skipped,
         "unreachable": found["unreachable"],
+        "unmatched": found["unmatched"],
         "summary": f"{len(dispatched)} triggered / {len(failed)} failed / {len(skipped)} turned off / {len(found['unreachable'])} cannot be triggered",
         "next": None,
     }
     # Human-readable logs go to stderr — keeps the contract that stdout is one JSON line.
     _log(out)
-    _append_step_summary(skipped)
+    _append_step_summary(skipped, found["unmatched"])
     # Nothing started (and not by the owner's hold), or GitHub turned one off: do not pass silently
     is_nothing_started = not dispatched and (failed or any(not item["is_held"] for item in skipped))
     if is_nothing_started or turned_off_by_inactivity:
@@ -361,6 +539,11 @@ def main(argv=None) -> int:
     p_dispatch.add_argument("--repo", required=True, help="owner/name")
     p_dispatch.add_argument("--branch", required=True, help="base branch (e.g. main)")
     p_dispatch.add_argument("--skip-woken-by", default="", help="leave out workflows that follow this workflow through workflow_run")
+
+    for command_parser in (p_scan, p_dispatch):
+        command_parser.add_argument("--changed-base", default="", help="base branch commit before the release")
+        command_parser.add_argument("--changed-head", default="", help="last released commit")
+        command_parser.add_argument("--release-commit", default="", help="version bump commit made by the release")
 
     args = parser.parse_args(argv)
     if args.command == "scan":

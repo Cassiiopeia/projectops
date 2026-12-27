@@ -100,6 +100,11 @@ jobs:
             fi
           fi
           echo "range=$RANGE" >> $GITHUB_OUTPUT
+          # The pushed commits, for the path filters of the follow-up workflows. Unknown without the previous commit
+          if [ "$RANGE" != "HEAD^..HEAD" ]; then
+            echo "pushed_base=$BEFORE" >> $GITHUB_OUTPUT
+            echo "pushed_head=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
+          fi
           if [ "$RELEASE_MERGE" = "true" ]; then
             echo "is_release_merge=true" >> $GITHUB_OUTPUT
             echo "✅ Release merge (version value changed) or new branch, skipping the bump"
@@ -302,7 +307,10 @@ jobs:
           python3 .github/scripts/dispatch_downstream.py dispatch \
             --repo "${{ github.repository }}" \
             --branch "$RELEASE_BRANCH" \
-            --skip-woken-by "PROJECT-VERSION-CONTROL"
+            --skip-woken-by "PROJECT-VERSION-CONTROL" \
+            --changed-base "${{ steps.release_guard.outputs.pushed_base }}" \
+            --changed-head "${{ steps.release_guard.outputs.pushed_head }}" \
+            --release-commit "$(git rev-parse HEAD)"
 
       - name: Bring the bump back to the default branch
         # Only when this branch is a separate deploy branch. A cherry-pick that does not apply, or a push the

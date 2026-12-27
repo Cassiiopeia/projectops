@@ -523,6 +523,7 @@ jobs:
           git config --local user.name "GitHub Action"
 
       - name: Merge PR branch into base
+        id: merge_base
         env:
           GH_TOKEN: ${{ secrets._GITHUB_PAT_TOKEN || secrets.GITHUB_TOKEN }}
           FINALIZE_SHA: ${{ steps.finalize.outputs.sha }}
@@ -550,6 +551,10 @@ jobs:
           # Fetch the latest HEAD branch (develop) changes again (prevents race conditions)
           echo "🔄 Fetching the latest $PR_HEAD..."
           git fetch origin $PR_HEAD
+
+          # What this release changes, for the path filters of the follow-up workflows
+          echo "base_before=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "released_head=$(git rev-parse origin/$PR_HEAD)" >> "$GITHUB_OUTPUT"
 
           # Merge HEAD branch (develop) changes into BASE (main)
           echo "🔀 Merging $PR_HEAD into $PR_BASE..."
@@ -781,7 +786,10 @@ jobs:
         run: |
           python3 .github/scripts/dispatch_downstream.py dispatch \
             --repo "${{ github.repository }}" \
-            --branch "${{ github.event.pull_request.base.ref }}"
+            --branch "${{ github.event.pull_request.base.ref }}" \
+            --changed-base "${{ steps.merge_base.outputs.base_before }}" \
+            --changed-head "${{ steps.merge_base.outputs.released_head }}" \
+            --release-commit "${{ steps.finalize.outputs.sha }}"
 
       - name: Create release tag
         run: |
