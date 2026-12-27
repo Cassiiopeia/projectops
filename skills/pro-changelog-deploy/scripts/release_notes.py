@@ -70,8 +70,9 @@ def _our_blocks(body: str) -> list[tuple[int, int]]:
 
 
 def _from_ours(body: str) -> str | None:
+    """The notes of our block; None without one, or with two (which of them is right cannot be told)"""
     blocks = _our_blocks(body)
-    if not blocks:
+    if len(blocks) != 1:
         return None
     start, end = blocks[0]
     return "\n".join(body.split("\n")[start + 1:end])
@@ -148,6 +149,11 @@ def read(body: str | None) -> tuple[str, str] | None:
     """(source, notes) of the strongest source that has notes; None when nothing is recognized"""
     text = (body or "").replace("\r\n", "\n")
     text = STORE_NOTES_RE.sub("", text)
+    # Two of our blocks: nothing in the body is used, the generation ladder writes new notes and publish keeps one block
+    if len(_our_blocks(text)) > 1:
+        print("::warning title=Release notes::two release-notes blocks in the body, so none is used and new notes are written",
+              file=sys.stderr)
+        return None
     for name, reader in SOURCES:
         notes = reader(text)
         if notes is not None and public_notes(notes, should_drop_links=name in GENERATED_BY_OTHER_TOOLS):
@@ -242,6 +248,9 @@ def clean_input(notes: str | None) -> str:
     text = (notes or "").replace("\r\n", "\n")
     text = STORE_NOTES_RE.sub("", text)
     lines = text.split("\n")
+    if len(_our_blocks(text)) > 1:
+        raise NotesRefused("duplicate_marker", "the notes have two release-notes blocks",
+                           "write the notes only, without any marker, and run the same command again")
     if _our_blocks(text):
         text = _from_ours(text)
     elif any(_OPEN_LINE_RE.match(line) or _CLOSE_LINE_RE.match(line) for line in lines):
