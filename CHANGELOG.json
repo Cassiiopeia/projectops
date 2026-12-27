@@ -1,14 +1,48 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-27T09:52:31Z",
-    "currentVersion": "4.217.1",
+    "lastUpdated": "2026-12-27T10:37:29Z",
+    "currentVersion": "4.218.0",
     "projectType": "basic",
-    "totalReleases": 665,
+    "totalReleases": 666,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.218.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-27",
+      "pr_number": 2451,
+      "raw_summary": "## Release notes\n\n* **바뀐 동작**\n  * `npx projectops@<버전>` 은 이제 같은 버전의 템플릿을 설치합니다. 예전처럼 main 의 템플릿이 필요하면 `--template latest` 를 붙이세요\n  * 저장소의 템플릿 판보다 낮은 템플릿을 받게 되면 아무것도 바꾸지 않고 멈춥니다. 그래도 낮추려면 `--allow-downgrade`\n  * 4.217.x 까지의 판은 예전 동작 그대로라, 그 판을 고정하면 여전히 최신 템플릿이 깔립니다\n* **새 기능**\n  * npm 에 더 새 판이 있으면 시작과 끝에 실행할 명령을 알려 줍니다\n* **이럴 때는 이렇게**\n  * 릴리스 직후 `npx projectops@latest` 가 \"templates ... later than this installer\" 로 멈추면: 직전 설치기가 받아진 것이라 파일은 바뀌지 않았습니다. 잠시 뒤 다시 실행하세요 (설치기가 npm 최신인 상태라면 \"이미 최신입니다: 조금 뒤 다시 실행\" 문구가 나옵니다)\n  * `--template latest` 로 설치한 저장소를 플래그 없이 돌렸더니 멈추면: main 이 설치기보다 앞선 상태입니다. `--template latest` 를 계속 붙이세요",
+      "parsed_changes": {
+        "바뀐_동작": {
+          "title": "바뀐 동작",
+          "items": [
+            "`npx projectops@<버전>` 은 이제 같은 버전의 템플릿을 설치합니다. 예전처럼 main 의 템플릿이 필요하면 `--template latest` 를 붙이세요",
+            "저장소의 템플릿 판보다 낮은 템플릿을 받게 되면 아무것도 바꾸지 않고 멈춥니다. 그래도 낮추려면 `--allow-downgrade`",
+            "4.217.x 까지의 판은 예전 동작 그대로라, 그 판을 고정하면 여전히 최신 템플릿이 깔립니다"
+          ]
+        },
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "npm 에 더 새 판이 있으면 시작과 끝에 실행할 명령을 알려 줍니다"
+          ]
+        },
+        "이럴_때는_이렇게": {
+          "title": "이럴 때는 이렇게",
+          "items": [
+            "릴리스 직후 `npx projectops@latest` 가 \"templates ... later than this installer\" 로 멈추면: 직전 설치기가 받아진 것이라 파일은 바뀌지 않았습니다. 잠시 뒤 다시 실행하세요 (설치기가 npm 최신인 상태라면 \"이미 최신입니다: 조금 뒤 다시 실행\" 문구가 나옵니다)",
+            "`--template latest` 로 설치한 저장소를 플래그 없이 돌렸더니 멈추면: main 이 설치기보다 앞선 상태입니다. `--template latest` 를 계속 붙이세요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.217.1",
       "project_type": "basic",
