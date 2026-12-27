@@ -95,6 +95,16 @@ def cmd_list_prs(args) -> int:
         return emit({"ok": False, **e.answer_fields})
 
 
+def _is_release_pull_with_body(detail: dict, root: Path) -> bool:
+    """A PR whose body holds our notes block, or one into the release branch from the development branch"""
+    body = (detail.get("body") or "").strip()
+    if not body:
+        return False
+    branches = _read_release_branches(root)
+    return release_notes.has_marker(body) or (
+        (detail.get("base") or {}).get("ref") == branches["base"] and (detail.get("head") or {}).get("ref") == branches["head"])
+
+
 def cmd_update_pr(args) -> int:
     pat = get_github_pat(args.owner, args.repo)
     if not pat:
@@ -113,6 +123,17 @@ def cmd_update_pr(args) -> int:
             return emit({"ok": False, "code": refused.code, "error": refused.reason, "next": refused.next_step})
         except GitHubAPIError as e:
             return emit({"ok": False, **e.answer_fields})
+    elif body is not None and not args.is_body_replaced:
+        # Text without notes would replace the whole body: on a release PR that drops the notes and what people wrote
+        try:
+            detail = get_pull_detail(args.owner, args.repo, args.number, pat)
+        except GitHubAPIError as e:
+            return emit({"ok": False, **e.answer_fields})
+        if _is_release_pull_with_body(detail, _git_root_or_cwd()):
+            reason = "this is a release PR and the new text has no release notes, so it would replace the whole body"
+            return emit({"ok": False, "code": "release_body_overwrite", "summary": reason, "error": reason,
+                         "next": "put the notes under a '## Release notes' title and run again; "
+                                 "add --replace-body only when the owner wants the whole body replaced"})
     # Nothing to change: skip the PATCH and say so — never misreport "updated"
     if args.title is None and body is None and args.state is None and args.store_review is None:
         return emit({
@@ -397,6 +418,8 @@ def build_parser() -> JSONArgumentParser:
     p_up.add_argument("body_file", nargs="?")
     p_up.add_argument("--title")
     p_up.add_argument("--state", choices=["open", "closed"])
+    p_up.add_argument("--replace-body", dest="is_body_replaced", action="store_true",
+                      help="replace the whole body of a release PR with a text that has no release notes")
     p_up.add_argument("--store-review", choices=["replace", "hold", "hold-ios", "none"],
                       help="mark this release PR for this release only: replace = cancel an in-review App Store version, hold = TestFlight only, hold-ios = hold iOS only, none = remove the mark")
     p_up.set_defaults(func=cmd_update_pr)
