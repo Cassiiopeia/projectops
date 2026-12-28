@@ -19,7 +19,7 @@
 | `PROJECT-REACT-NATIVE-EXPO-ANDROID-PLAYSTORE-CICD` | `main` push, 수동 | 서명된 AAB > Play 스토어 내부 테스트 > 비공개 테스트 |
 | `PROJECT-REACT-NATIVE-EXPO-PROJECTOPS-APP-BUILD-TRIGGER` | 이슈·PR 댓글 | 댓글의 브랜치로 테스트 APK·TestFlight 빌드 시작 |
 | `PROJECT-REACT-NATIVE-EXPO-IOS-STORE-QUEUE` | 예약(보통 몇 시간 간격, 비공개 레포는 3시간 예약), 수동 | 앞선 심사가 끝나면 대기열의 가장 최신 iOS 빌드를 App Store 심사에 제출 (빌드 없음, 대기열이 비면 몇 초 만에 끝남) |
-| `PROJECT-REACT-NATIVE-EXPO-IOS-RERUN` | iOS 워크플로 종료 시 | macOS 러너를 받지 못해 취소된 작업을 한 번만 다시 실행 |
+| `PROJECT-REACT-NATIVE-EXPO-IOS-RERUN` | iOS 워크플로 종료 시 | macOS 러너를 받지 못해 취소된 작업을 다시 실행하고 사유를 남김 (`IOS_RUNNER_MAX_ATTEMPTS`, `IOS_FALLBACK_RUNNER`·`IOS_FALLBACK_XCODE`) |
 
 **`.github/config/store-deploy.json`**: Android 워크플로는 `android.promote_closed_testing`(비공개 테스트 승급)과 `wait_for_review` 를 읽습니다. 이 파이프라인은 비공개 테스트까지라 프로덕션 설정(`deploy_mode`, `production_rollout`, `release_after_approval`)은 적용하지 않고 경고로 알립니다.
 

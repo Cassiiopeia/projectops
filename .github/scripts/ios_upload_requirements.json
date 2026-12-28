@@ -1,0 +1,7 @@
+{
+  "note": "Lowest Xcode major App Store Connect accepts for iOS uploads, from the date it applies. Apple names the month only for 27, so the first day is used.",
+  "xcode_minimum": [
+    { "from": "2026-04-28", "major": 26, "source": "https://developer.apple.com/news/upcoming-requirements/" },
+    { "from": "2027-04-01", "major": 27, "source": "https://developer.apple.com/app-store/submitting/" }
+  ]
+}
