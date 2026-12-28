@@ -13,10 +13,12 @@
 //   7) CI minutes saver: with ciMinutesSaver, ci-minutes-sub.js (before branch substitution, on the raw template)
 //   8) release landing: development = default branch + deploy trigger branch (main > deploy layout), release workflow
 //      files only (RELEASE_LANDING_WORKFLOWS below), main and the default-branch checkout expression > deployTriggerBranch
+//  10) deploy style: with deployStyle, deploy-style.js turns the push trigger of server deploys on or off (first, on the raw trigger)
 //   9) release gate: with releaseGate (the `uses:` path), release-gate.js turns the `# @release-gate` marker into the gate jobs
 
 import { substituteCiMinutesSaver } from "./ci-minutes-sub.js";
 import { substituteReleaseGate } from "./release-gate.js";
+import { substituteDeployStyle } from "./deploy-style.js";
 import { deployTriggerWorkflows } from "./project-types.js";
 
 // main (default branch) substitutions
@@ -100,6 +102,7 @@ export function substituteBranches(content, branches = null, filename = "") {
   const dev = branches.deployBranch || "develop";
   const trigger = branches.deployTriggerBranch || "";
   let s = String(content);
+  if (branches.deployStyle) s = substituteDeployStyle(s, branches.deployStyle, filename);
   if (branches.ciMinutesSaver) s = substituteCiMinutesSaver(s, filename);
   if (branches.releaseGate) s = substituteReleaseGate(s, branches.releaseGate);
   const T_DB = "__PJOPS_DEFAULT__";

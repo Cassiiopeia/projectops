@@ -28,7 +28,7 @@ export function printDetectionLog({ types = [], version = "", branch = "" }, out
 
 // Summary card shown before the "continue?" menu: what is about to be installed.
 export function printAnalysisCard({ mode = "", modeLabel = "", types = [], version = "", branch = "",
-  deployTarget = null, publishTargets = null, includeSecretBackup = null, paths = new Map(), showOptional = false,
+  deployTarget = null, deployStyle = "", publishTargets = null, includeSecretBackup = null, paths = new Map(), showOptional = false,
   codeReviewCoderabbit = null, aiPrSummary = null, language = null },
   out = (s) => process.stdout.write(s)) {
   out(`${HEAD}  ${paint(t("card.title"), A.bold)}\n`);
@@ -39,7 +39,7 @@ export function printAnalysisCard({ mode = "", modeLabel = "", types = [], versi
   row(t("card.branch"), branch);
   if (modeLabel || mode) row(t("card.mode"), modeLabel || mode);
   if (showOptional) {
-    row(t("card.deploy"), paint(deployTarget || "docker-ssh", A.bold));
+    row(t("card.deploy"), paint(`${deployTarget || "docker-ssh"}${deployStyle ? ` (${deployStyle})` : ""}`, A.bold));
     const pub = (publishTargets ?? []).join(",");
     row(t("card.publish"), pub ? paint(pub, A.green) : paint(t("card.none"), A.dim));
     row(t("card.secret"), includeSecretBackup === true ? paint(t("card.included"), A.green) : paint(t("card.excluded"), A.dim));

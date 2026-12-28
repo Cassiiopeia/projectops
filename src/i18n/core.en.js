@@ -4,6 +4,8 @@ export default {
   "args.projectVersion": "--project-version must look like x.y.z (e.g. 1.0.0): '{v}'",
   "args.unsupportedType": "Unsupported type: '{type}'\nSupported types: {valid}",
   "args.typeEmpty": "--type is empty",
+  "args.deployStyle": "--deploy-style must be one of {values}: '{v}'",
+  "copy.deployStyleStillOn": "{file} was edited by you and kept, and it still deploys on push next to the {style} deploy. Comment out its push trigger, or every push deploys twice",
   "args.deploy": "--deploy must be one of {values}: '{v}'",
   "args.publish": "--publish must be a csv of {values}: '{v}'",
   "args.deployBranch": "--deploy-branch must be a branch name made of letters, digits, . _ - /: '{v}'",

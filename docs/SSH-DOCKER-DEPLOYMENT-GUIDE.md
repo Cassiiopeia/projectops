@@ -23,7 +23,7 @@ projectops은 "SSH 접속 → Docker 이미지 pull → 컨테이너 교체" 패
 
 > **서버 배포 워크플로우는 `--deploy docker-ssh`(기본값)일 때 포함**됩니다. 각 타입의 `project-types/<type>/server-deploy/` 폴더에 있으며, `--deploy vercel` 또는 `--deploy none`을 고르면 폴더째 제외됩니다.
 > 라이브러리 publish는 `--publish nexus,npm,github-packages`, Secret 백업은 `--secret-backup`으로 선택합니다. (구 `--nexus`/`--npm-publish` 플래그는 deprecated이며 경고와 함께 신 축으로 해석됩니다.)
-> **무중단 배포 옵션**은 기본 배포(`SIMPLE-CICD`, React는 `REACT-CICD`)와 함께 배포되며, 사용자가 명시적으로 전환할 때만 활성화됩니다 (트리거 주석 처리 상태).
+> **배포 방식은 설치할 때 고릅니다** (`--deploy-style simple | nginx | traefik`, 기본 `simple`). 고른 방식의 워크플로우만 설치되고 push 때 실행됩니다. 고른 방식이 없는 타입(예: React의 nginx)은 단일 컨테이너 배포를 씁니다. 나중에 바꿀 때도 같은 옵션으로 다시 실행하면 자동 실행이 옮겨 갑니다. 이 옵션이 생기기 전에 설치한 저장소는 고르기 전까지 그대로입니다.
 >
 > Python 배포 워크플로우는 Spring의 `SIMPLE-CICD` / `PR-PREVIEW`와 **동일한 SSH+Docker 엔진**을 쓰며 Secret과 env 구조도 같습니다. 아래 Spring 절의 설명을 그대로 적용하되, 빌드 단계(Gradle → pip/uv)와 헬스체크 기본값(`/actuator/health` → `/docs`, 로그 패턴 `Uvicorn running on`)만 다릅니다.
 
@@ -198,9 +198,9 @@ env:
 | `STOP_TIMEOUT` | 70초 | 30초 | 70초 (가장 긴 요청보다 길게) |
 | 컨테이너 | `{PROJECT_NAME}-blue` | `{PROJECT_NAME}-front-blue` | `{PROJECT_NAME}-blue` |
 
-**트리거** (기본 비활성):
+**트리거**:
 - `workflow_dispatch` (수동 실행)
-- push 트리거는 주석 처리됨 (`# push: / #   branches: / #     - main`) — 전환 시 주석 해제하면 `main` 브랜치 push 시 배포되며, 동시에 `SIMPLE-CICD` 의 push 트리거를 주석 처리해 중복 실행을 막아야 함
+- 이 배포 방식을 골랐을 때만 배포 브랜치 push
 
 ### 사전 요구사항
 
@@ -279,10 +279,10 @@ env:
 
 ### 단일 배포에서 옮기기
 
-1. 워크플로우를 수동으로 실행해 새 컨테이너를 기존 것 옆에 켭니다. 이름과 포트가 겹치지 않습니다.
+1. 워크플로우 파일만 먼저 넣고 수동으로 실행해 새 컨테이너를 기존 것 옆에 켭니다. 이름과 포트가 겹치지 않습니다.
 2. 서버에서 `curl -H "Host: {SERVICE_DOMAIN}" http://127.0.0.1:8079/`로 확인합니다.
 3. 역방향 프록시의 대상을 `localhost:8079`로 바꿉니다. 문제가 있으면 포트만 되돌립니다.
-4. 이 워크플로우의 push를 켜고 기존 배포의 push를 끈 뒤, 기존 컨테이너를 지웁니다.
+4. `npx projectops --deploy-style traefik`으로 자동 실행을 이 워크플로우로 옮긴 뒤, 기존 컨테이너를 지웁니다.
 
 ### 리소스 네이밍
 
@@ -302,9 +302,9 @@ env:
 
 **파일**: `PROJECT-SPRING-NONSTOP-NGINX-CICD.yaml`
 
-**트리거** (기본 비활성):
+**트리거**:
 - `workflow_dispatch` (수동 실행)
-- push 트리거는 주석 처리됨 (`# push: / #   branches: / #     - main`) — 전환 시 주석 해제하면 `main` 브랜치 push 시 배포되며, 동시에 `SIMPLE-CICD` 의 push 트리거를 주석 처리해 중복 실행을 막아야 함
+- 이 배포 방식을 골랐을 때만 배포 브랜치 push
 
 ### 사전 요구사항
 

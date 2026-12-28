@@ -140,7 +140,8 @@ export function substituteEnv(content, opts = {}) {
     const eol = out.includes("\r\n") ? "\r\n" : "\n";
     out = out.split(/\r?\n/).map((line) => {
       if (PATHS_ANCHOR_RE.test(line)) {
-        const indent = (line.match(/^(\s*)/) || ["", ""])[1];
+        // A commented trigger stays commented
+        const indent = (line.match(/^(\s*(?:#\s+(?=#))?)/) || ["", ""])[1];
         return `${indent}paths: ['${projectPath}/**']`;
       }
       return line;

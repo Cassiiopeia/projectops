@@ -7,7 +7,7 @@
 #
 # This workflow is the zero-downtime deploy option.
 # The default deploy is PROJECT-REACT-CICD.yaml.
-# To switch, uncomment push.branches below + comment out the push trigger in PROJECT-REACT-CICD.
+# The setup wizard turns the push trigger on for the chosen deploy only (npx projectops --deploy-style simple|nginx|traefik).
 #
 # ===================================================================
 # 🔑 Required GitHub Secrets
@@ -64,13 +64,12 @@ name: PROJECT-REACT-NONSTOP-TRAEFIK-CICD
 # ===================================================================
 # Trigger settings
 # ===================================================================
-# The automatic trigger on deploy branch push is commented out.
-# To switch to this workflow, uncomment push.branches below.
+# push is on only when this deploy style was chosen. Two deploys with push on would deploy twice.
 on:
   # push:
   #   branches:
   #     - main
-  #   paths: ['web/**']  # monorepo: deploy only when this folder changes
+  #   # @wizard paths-anchor (for monorepos the integrator injects the paths filter here)
   workflow_dispatch:
 
 permissions:
@@ -584,7 +583,6 @@ jobs:
 #      (e.g. Synology DSM reverse proxy, Nginx, Caddy)
 #
 # 4) Switch to this workflow:
-#    - uncomment push.branches in this file
-#    - comment out the push trigger in PROJECT-REACT-CICD.yaml
+#    - npx projectops --deploy-style traefik
 #
 # ===================================================================

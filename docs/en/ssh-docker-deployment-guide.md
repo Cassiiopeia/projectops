@@ -23,7 +23,7 @@ projectops provides deployment workflows built on the pattern "connect over SSH 
 
 > **The server deployment workflows are included when `--deploy docker-ssh` (the default) is used.** They live in each type's `project-types/<type>/server-deploy/` folder, and choosing `--deploy vercel` or `--deploy none` excludes the whole folder.
 > Library publishing is selected with `--publish nexus,npm,github-packages`, and Secret backup with `--secret-backup`. (The old `--nexus`/`--npm-publish` flags are deprecated and are interpreted as the new axes, with a warning.)
-> The **zero-downtime options** ship alongside the default deploy (`SIMPLE-CICD`, `REACT-CICD` for React) and are enabled only when you switch to them explicitly (their triggers are commented out).
+> **You choose the deploy style at install** (`--deploy-style simple | nginx | traefik`, default `simple`). Only the workflow of that style is installed and runs on push. A type without the style (nginx for React, for example) uses its single container deploy. To change it later, run the installer again with the option: the push trigger moves over. Repositories installed before this option stay as they are until you choose.
 >
 > The Python deployment workflows use the **same SSH+Docker engine** as Spring's `SIMPLE-CICD` / `PR-PREVIEW`, with the same Secrets and env structure. Apply the Spring sections below as they are. Only the build step (Gradle → pip/uv) and the health check defaults (`/actuator/health` → `/docs`, log pattern `Uvicorn running on`) differ.
 
@@ -198,9 +198,9 @@ The three types swap in the same way and differ only in these defaults. If a web
 | `STOP_TIMEOUT` | 70 seconds | 30 seconds | 70 seconds (longer than your slowest request) |
 | Container | `{PROJECT_NAME}-blue` | `{PROJECT_NAME}-front-blue` | `{PROJECT_NAME}-blue` |
 
-**Triggers** (disabled by default):
+**Triggers**:
 - `workflow_dispatch` (manual run)
-- The push trigger is commented out (`# push: / #   branches: / #     - main`). To switch over, uncomment it so a push to `main` deploys, and at the same time comment out the push trigger of `SIMPLE-CICD` to prevent duplicate runs
+- A push to the deploy branch, only when this deploy style was chosen
 
 ### Prerequisites
 
@@ -279,10 +279,10 @@ If 5 to 7 fail, the old container goes back into routing and only the new one is
 
 ### Moving from the single container deploy
 
-1. Run the workflow manually. The new container starts beside the current one: names and ports do not collide.
+1. Add only the workflow file first and run it manually. The new container starts beside the current one: names and ports do not collide.
 2. On the server, check it with `curl -H "Host: {SERVICE_DOMAIN}" http://127.0.0.1:8079/`.
 3. Point the reverse proxy to `localhost:8079`. If something is wrong, only the port has to go back.
-4. Enable the push trigger here, disable the one of the previous deploy, then remove the previous container.
+4. Move the push trigger here with `npx projectops --deploy-style traefik`, then remove the previous container.
 
 ### Resource naming
 
@@ -302,9 +302,9 @@ If 5 to 7 fail, the old container goes back into routing and only the new one is
 
 **File**: `PROJECT-SPRING-NONSTOP-NGINX-CICD.yaml`
 
-**Triggers** (disabled by default):
+**Triggers**:
 - `workflow_dispatch` (manual run)
-- The push trigger is commented out (`# push: / #   branches: / #     - main`). To switch over, uncomment it so a push to `main` deploys, and at the same time comment out the push trigger of `SIMPLE-CICD` to prevent duplicate runs
+- A push to the deploy branch, only when this deploy style was chosen
 
 ### Prerequisites
 

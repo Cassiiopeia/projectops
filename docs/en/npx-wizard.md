@@ -90,6 +90,7 @@ npx projectops --deploy docker-ssh --publish nexus,npm
 | Choice | Workflows included | Source location |
 |------|-------------------|----------|
 | `--deploy docker-ssh` | The server deployment set of each type (Spring: SIMPLE/NONSTOP-TRAEFIK/NONSTOP-NGINX/PR-PREVIEW, Python: SIMPLE-CICD/NONSTOP-TRAEFIK/PR-PREVIEW, React: CICD/NONSTOP-TRAEFIK, Rust: SIMPLE-CICD; for Rust it is the default only with a `Dockerfile`; beside another server type it is installed only when the Rust folder has its own) | `project-types/<type>/server-deploy/` |
+| `--deploy-style simple` (default) · `nginx` · `traefik` | The **one deploy of that set that is installed and runs on push**. nginx: Spring only; traefik: Spring, React, Python. A type without it uses its single container deploy | same |
 | `--deploy vercel` | `PROJECT-COMMON-VERCEL-DEPLOY` (needs the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID secrets) | `project-types/common/deploy/vercel/` |
 | `--deploy none` | Server deployment workflows are left out | - |
 | `--publish nexus` | `PROJECT-SPRING-NEXUS-CI` / `-NEXUS-PUBLISH` | `project-types/spring/publish/nexus/` |

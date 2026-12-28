@@ -21,6 +21,7 @@ import { createRunTrace, MIGRATION_DIR, writeLogsIgnore, yieldToSignals } from "
 import { appendGuideEntry } from "../core/migration-guide.js";
 import { promptEnvPlan } from "../ui/env-plan.js";
 import { serverDeployEnabled } from "../core/workflow-groups.js";
+import { hasDeployStyleChoice, DEFAULT_DEPLOY_STYLE } from "../core/deploy-style.js";
 import { pickDeployWorkflows } from "../ui/deploy-workflow-pick.js";
 import { listWorkflowConflicts } from "../core/copy/workflows.js";
 import { extractEnvValues, typedKey } from "../core/wizard-env.js";
@@ -62,7 +63,7 @@ async function askOptionalWorkflows({ tempDir, types, cwd, branch, io, realTty, 
     },
   });
   return {
-    deployTarget: r.deploy, publishTargets: r.publish, includeSecretBackup: r.secretBackup,
+    deployTarget: r.deploy, deployStyle: r.deployStyle, publishTargets: r.publish, includeSecretBackup: r.secretBackup,
     codeReviewCoderabbit: r.codeReviewCoderabbit,
     aiPrSummary: r.aiPrSummary, // Without this, the PR summary choice is dropped
     changelogProvider: r.changelogProvider, changelogBaseUrl: r.changelogBaseUrl,
@@ -277,7 +278,7 @@ async function runWizardFlow({ baseCtx, cwd, source, clock, io, skills, tempDir,
       applyOptionAnswers(settings, await askOptionalWorkflows({
         tempDir, types: settings.types, cwd, branch: settings.branch, io, realTty: settings.isRealTty, isExisting: !!existing,
         current: {
-          deploy: existing?.options?.deploy ?? null, publish: existing?.options?.publish ?? null, secretBackup: existing?.options?.secretBackup ?? null,
+          deploy: existing?.options?.deploy ?? null, deployStyle: existing?.options?.deployStyle ?? null, publish: existing?.options?.publish ?? null, secretBackup: existing?.options?.secretBackup ?? null,
           codeReviewCoderabbit: existing?.options?.codeReviewCoderabbit ?? null,
           changelogProvider: existing?.options?.changelogProvider ?? null,
           changelogBaseUrl: existing?.options?.changelogBaseUrl ?? null,
@@ -293,6 +294,9 @@ async function runWizardFlow({ baseCtx, cwd, source, clock, io, skills, tempDir,
   }
 
   // Settle paths, env plan questions and update-mode conflict decisions
+  // The types or target may have changed after the style was settled
+  if (!hasDeployStyleChoice(settings.types, settings.deployTarget)) settings.deployStyle = "";
+  else if (!settings.deployStyle && !existing) settings.deployStyle = DEFAULT_DEPLOY_STYLE;
   await settlePaths({ io, settings, mode, existing, cwd });
   // A detected version follows the folders just settled; a saved or typed one stays
   if (!settings.savedVersion && !settings.isVersionTyped) {
@@ -431,7 +435,7 @@ async function isBranchChangeAccepted({ ctx, tempDir, cwd, io, trace }) {
 function installContext({ mode, settings, templateVersion, envValues, envUseDefaults, now, today }) {
   const ctx = createContext({
     mode, force: true, types: settings.types, version: settings.version, versionCode: settings.versionCode, branch: settings.branch, paths: settings.paths,
-    deployTarget: settings.deployTarget, publishTargets: settings.publishTargets, includeSecretBackup: settings.includeSecretBackup,
+    deployTarget: settings.deployTarget, deployStyle: settings.deployStyle, publishTargets: settings.publishTargets, includeSecretBackup: settings.includeSecretBackup,
     aiPrSummary: settings.aiPrSummary, codeReviewCoderabbit: settings.codeReviewCoderabbit, changelogProvider: settings.changelogProvider,
     changelogBaseUrl: settings.changelogBaseUrl, deployBranch: settings.deployBranch, intent: settings.intent,
     semverAuto: settings.init.semverAuto, appRelease: settings.init.appRelease, labelStyle: settings.labelStyle, closeOnRelease: settings.init.closeOnRelease,
@@ -487,6 +491,7 @@ function detectSettings({ cwd, existing, isUpdateRun, mode }) {
     init,                                    // Values not asked — the saved-value rule lives in resolve-options.js
     semverAutoNewlyOn: initSources.semverAutoNewlyOn,
     deployTarget: init.deployTarget,
+    deployStyle: init.deployStyle,
     publishTargets: init.publishTargets,
     includeSecretBackup: init.includeSecretBackup,
     aiPrSummary: init.aiPrSummary,
@@ -527,6 +532,7 @@ async function proposeLabelAndLanguageSwitches({ io, existing, settings }) {
 // Answers of the deploy/publish/... questions > settings (also records the development branch outcome)
 function applyOptionAnswers(settings, answers) {
   settings.deployTarget = answers.deployTarget;
+  settings.deployStyle = answers.deployStyle;
   settings.publishTargets = answers.publishTargets;
   settings.includeSecretBackup = answers.includeSecretBackup;
   settings.codeReviewCoderabbit = answers.codeReviewCoderabbit;
@@ -548,7 +554,7 @@ function applyOptionAnswers(settings, answers) {
 function showCurrentSettingsCard({ io, settings, mode, cardModeLabel, noteTitle }) {
   showSettingsCard(io, {
     mode, cardModeLabel, noteTitle, types: settings.types, version: settings.version, branch: settings.branch,
-    deployTarget: settings.deployTarget, publishTargets: settings.publishTargets, includeSecretBackup: settings.includeSecretBackup,
+    deployTarget: settings.deployTarget, deployStyle: settings.deployStyle, publishTargets: settings.publishTargets, includeSecretBackup: settings.includeSecretBackup,
     showOptional: settings.isShowingOptional, changelogProvider: settings.changelogProvider,
     codeReviewCoderabbit: settings.codeReviewCoderabbit, aiPrSummary: settings.aiPrSummary, language: settings.language, paths: settings.paths,
   });
@@ -616,7 +622,7 @@ async function editSetting({ what, io, trace, settings, tempDir, cwd }) {
       tempDir, types: settings.types, cwd, branch: settings.branch, io, realTty: settings.isRealTty, forceAsk: true, scope: [what],
       isExisting: settings.isExisting === true,
       current: {
-        deploy: settings.deployTarget, publish: settings.publishTargets, secretBackup: settings.includeSecretBackup,
+        deploy: settings.deployTarget, deployStyle: settings.deployStyle || null, publish: settings.publishTargets, secretBackup: settings.includeSecretBackup,
         codeReviewCoderabbit: settings.codeReviewCoderabbit, aiPrSummary: settings.aiPrSummary, changelogProvider: settings.changelogProvider,
         changelogBaseUrl: settings.changelogBaseUrl, deployBranch: settings.deployBranch, deployTriggerBranch: settings.deployTriggerBranch,
         releaseBranch: settings.releaseBranch || null, intent: settings.intent,
@@ -649,12 +655,12 @@ async function askInstallQuestions({ io, trace, settings, mode, isUpdateRun, isU
   if (settings.isShowingOptional && !isUpdateRun && !isUsingDefaults) {
     // First install only: a saved exclusion list is the user's earlier answer
     if (!settings.init.excludedWorkflows?.length && serverDeployEnabled(settings.deployTarget)) {
-      const excluded = await pickDeployWorkflows({ tempDir, types: settings.types, targetRoot: cwd, io: io.engineIo ?? null, realTty: settings.isRealTty });
+      const excluded = await pickDeployWorkflows({ tempDir, types: settings.types, deployStyle: settings.deployStyle, targetRoot: cwd, io: io.engineIo ?? null, realTty: settings.isRealTty });
       if (excluded.length) settings.init.excludedWorkflows = excluded;
     }
     const plan = await promptEnvPlan({
       tempDir, types: settings.types, io: io.engineIo ?? null, force: false,
-      resolvers: settings.resolvers, deployTarget: settings.deployTarget, publishTargets: settings.publishTargets, targetRoot: cwd, repoName: settings.repoName,
+      resolvers: settings.resolvers, deployTarget: settings.deployTarget, deployStyle: settings.deployStyle, publishTargets: settings.publishTargets, targetRoot: cwd, repoName: settings.repoName,
       excludedWorkflows: settings.init.excludedWorkflows ?? [], paths: settings.paths,
     });
     envValues = plan.values;
@@ -668,7 +674,7 @@ async function askInstallQuestions({ io, trace, settings, mode, isUpdateRun, isU
   if (settings.isShowingOptional && isUpdateRun) {
     const bulk = await decideUpdateConflictsInBulk({
       liteCtx: {
-        types: settings.types, paths: settings.paths, deployTarget: settings.deployTarget, publishTargets: settings.publishTargets,
+        types: settings.types, paths: settings.paths, deployTarget: settings.deployTarget, deployStyle: settings.deployStyle, publishTargets: settings.publishTargets,
         repoName: settings.repoName, resolvers: settings.resolvers, branch: settings.branch, deployBranch: settings.deployBranch,
         deployTriggerBranch: settings.deployTriggerBranch, ciMinutesSaver: settings.init.ciMinutesSaver,
         // Optional groups on/off, so edited optional workflows are asked about like the core ones
@@ -756,7 +762,7 @@ function printFinishSummary({ io, trace, cwd, mode, settings, result, files, mig
   }
 }
 
-function summarize({ mode, types, version, branch, deployTarget, publishTargets, includeSecretBackup, showOptional, changelogProvider, codeReviewCoderabbit, aiPrSummary, language }) {
+function summarize({ mode, types, version, branch, deployTarget, deployStyle, publishTargets, includeSecretBackup, showOptional, changelogProvider, codeReviewCoderabbit, aiPrSummary, language }) {
   const lines = [
     `${t("sum.mode")}: ${modeLabel(mode)}`,
     `${t("sum.types")}: ${types.join(", ")}${types.length > 1 ? t("sum.multi") : ""}`,
@@ -764,7 +770,7 @@ function summarize({ mode, types, version, branch, deployTarget, publishTargets,
     `${t("edit.branch")}: ${branch}`,
   ];
   if (showOptional) {
-    lines.push(`${t("sum.deploy")}: ${deployTarget || "docker-ssh"}`);
+    lines.push(`${t("sum.deploy")}: ${deployTarget || "docker-ssh"}${deployStyle ? ` (${deployStyle})` : ""}`);
     lines.push(`${t("sum.publish")}: ${(publishTargets ?? []).join(",") || t("card.none")}`);
     lines.push(`${t("sum.secret")}: ${includeSecretBackup ? t("card.included") : t("card.excluded")}`);
     lines.push(`${t("sum.changelog")}: ${changelogProvider || "commit"}`);

@@ -404,7 +404,7 @@ function resolveInstallOptions({ opts, existing, types, cwd, paths, branch, trac
   // Option values are decided in one place, resolve-options.js — same rules as interactive.
   const { values: resolved, sources } = resolveOptions({
     flags: {
-      intent: opts.intent, deployTarget: opts.deployTarget, publishTargets: opts.publishTargets,
+      intent: opts.intent, deployTarget: opts.deployTarget, deployStyle: opts.deployStyle, publishTargets: opts.publishTargets,
       publishRemovals: opts.publishRemovals, includeSecretBackup: opts.includeSecretBackup, aiPrSummary: opts.aiPrSummary, projectsSync: opts.projectsSync, issueAssignment: opts.issueAssignment,
       deployBranch: opts.deployBranch, deployTriggerBranch: opts.deployTriggerBranch, ciMinutesSaver: opts.ciMinutesSaver, codeReviewCoderabbit: opts.codeReviewCoderabbit,
       releaseBranch: opts.releaseBranch, developmentBranch: opts.developmentBranch,

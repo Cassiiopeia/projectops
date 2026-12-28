@@ -11,6 +11,7 @@
 //
 // Descriptions are English — this is a machine-read table and must not change with the screen language (i18n).
 
+import { DEPLOY_STYLES } from "./deploy-style.js";
 import { DEPLOY_TARGETS, PUBLISH_TARGETS, INTENT_VALUES, LABEL_STYLES, CHANGELOG_PROVIDERS, ISSUE_COMMENT_LANGUAGES } from "./constants.js";
 import { REPO_LANGUAGES } from "./repo-language.js";
 import { VALID_TYPES } from "../context.js";
@@ -44,6 +45,8 @@ export const FLAGS = [
     description: "Project kind. Decides whether deploy and publish questions are asked.", versionYml: "metadata.template.options.intent" },
   { flag: "--deploy", value: "TARGET", values: [...DEPLOY_TARGETS], default: "docker-ssh",
     description: "Where the app is deployed. Pick one.", versionYml: "metadata.template.options.deploy" },
+  { flag: "--deploy-style", value: "STYLE", values: [...DEPLOY_STYLES], default: "simple for new installs; existing installs keep their workflows as they are",
+    description: "How the docker-ssh deploy swaps containers. Only the chosen deploy runs on push.", versionYml: "metadata.template.options.deploy_style" },
   { flag: "--publish", value: "CSV", values: [...PUBLISH_TARGETS], default: "none",
     description: "Registries a library is published to. Several allowed.", versionYml: "metadata.template.options.publish" },
   { flag: "--release-branch", value: "NAME", default: "deploy for new installs; the stored layout for existing installs",
@@ -119,6 +122,8 @@ export const VERSION_YML = [
     description: "Project kind; derives the deploy and publish questions.", edit: "wizard (--intent)" },
   { path: "metadata.template.options.deploy", parserKey: "deploy", type: "enum", values: [...DEPLOY_TARGETS], default: "docker-ssh",
     description: "Where the app is deployed.", edit: "wizard (--deploy)" },
+  { path: "metadata.template.options.deploy_style", parserKey: "deployStyle", type: "enum", values: [...DEPLOY_STYLES],
+    description: "Server deploy style; only its workflow runs on push.", edit: "wizard (--deploy-style)" },
   { path: "metadata.template.options.publish", parserKey: "publish", type: "enum[]", values: [...PUBLISH_TARGETS], default: [],
     description: "Library registries.", edit: "wizard (--publish)" },
   { path: "metadata.template.options.secret_backup", parserKey: "secretBackup", type: "boolean", default: false,
@@ -245,10 +250,17 @@ export const FLAG_DETAILS = {
   },
   "--deploy": {
     when: "Set it when the app is deployed by this repo. Library repos use --publish instead.",
-    effect: "docker-ssh installs the SSH + Docker server deploy workflows (SIMPLE-CICD, NONSTOP-*, PR-PREVIEW for spring/python; CICD and NONSTOP-TRAEFIK for react; SIMPLE-CICD for rust, the default only with a Dockerfile). vercel installs the Vercel deploy workflow. none installs no deploy workflow. Mobile types (flutter, react-native-expo) ignore it — their store deploy workflows are part of the type. react-native (bare) has no workflows yet.",
+    effect: "docker-ssh installs the SSH + Docker server deploy workflows (the one deploy of --deploy-style, plus PR-PREVIEW for spring/python; for rust the default only with a Dockerfile). vercel installs the Vercel deploy workflow. none installs no deploy workflow. Mobile types (flutter, react-native-expo) ignore it — their store deploy workflows are part of the type. react-native (bare) has no workflows yet.",
     omitted: "docker-ssh for server stacks, none for mobile apps and library repos.",
     example: "npx projectops --mode full --force --type spring --deploy vercel",
     caution: "docker-ssh workflows need server secrets (SERVER_HOST, SERVER_USER, SERVER_PASSWORD or SSH_KEY, DOCKERHUB_*). Until they are registered the workflows fail — the completion summary lists the missing secrets.",
+  },
+  "--deploy-style": {
+    when: "Set it when the server must stay up during a deploy (nginx or traefik), or to go back to the single container (simple).",
+    effect: "simple replaces one container and the service stops meanwhile. nginx (spring only) and traefik (spring, react, python) start the new version beside the old one and then switch. Installs that deploy with its push trigger on and turns the others off. A type without the style uses its single container deploy. Stored as options.deploy_style.",
+    omitted: "simple for new installs; an existing install without the key keeps every deploy workflow as it is.",
+    example: "npx projectops --mode full --force --type spring,react --deploy-style traefik",
+    caution: "traefik needs a running Traefik container on the server and a reverse proxy pointing at it. A deploy workflow you edited is kept as it is; the run warns when it would deploy as well.",
   },
   "--publish": {
     when: "Set it when the repo is a library published to a package registry.",
@@ -394,6 +406,7 @@ export const KEY_DETAILS = {
   "metadata.development_branch": { when: "Only if the development branch is not develop (layout with a development branch).", effect: "Head of the release PR; workflows rewrite their develop references to this name.", omitted: "develop", caution: "Old name deploy_branch is read when this key is missing. The wizard writes both with the same value; keep them equal if you edit by hand." },
   "metadata.template.options.intent": { when: "Leave as is.", effect: "Remembers the project kind so a re-run does not ask the deploy questions again.", omitted: "Inferred from deploy and publish." },
   "metadata.template.options.deploy": { when: "Edit via --deploy, not by hand.", effect: "Which deploy workflow family is installed on the next update (docker-ssh, vercel, none).", omitted: "docker-ssh for server stacks." },
+  "metadata.template.options.deploy_style": { when: "Edit via --deploy-style, not by hand.", effect: "Which server deploy runs on push (simple, nginx, traefik).", omitted: "Every deploy workflow stays as it is." },
   "metadata.template.options.publish": { when: "Edit via --publish.", effect: "Which registry publish workflows are installed on the next update.", omitted: "[]" },
   "metadata.template.options.secret_backup": { when: "Edit via --secret-backup.", effect: "Whether the secret backup workflow is installed.", omitted: "false" },
   "metadata.template.options.semver_auto": { when: "Set false only if you want every release to be a patch bump.", effect: "true: the release PR and direct pushes to the default branch pick the bump from commit titles ('type!:' major, 'feat:' minor, otherwise patch). false: always patch.", omitted: "true (also for existing installs when the key is missing).", caution: "A repo that switches from patch-only to true can jump a minor version on its next release; the update summary warns about it." },

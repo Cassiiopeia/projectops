@@ -70,6 +70,8 @@ ${typeListLines("supported: ")}
       --issue-comment-language LANG  repo | auto | en | ko. Language of the issue helper comment (auto = the issue's own, default repo)
       --deploy TARGET      where the app is deployed, pick one: docker-ssh (SSH + Docker server workflows) | vercel | none
                            omitted: docker-ssh for spring, python, react; other types ignore it
+      --deploy-style STYLE how that server deploy swaps containers: simple (one container) | nginx | traefik (zero downtime)
+                           omitted: simple for new installs, existing installs keep their workflows as they are
       --template latest    templates of the main branch instead of the installer's version
       --allow-downgrade    install over a later template version
       --publish CSV        publish targets: nexus,npm,github-packages,crates,github-release. omitted: none

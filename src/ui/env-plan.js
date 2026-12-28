@@ -7,6 +7,7 @@ import { PATHS } from "../core/paths.js";
 import { exists, listYamlFiles } from "../core/fsutil.js";
 import { typeById } from "../core/project-types.js";
 import { isServerDeployWanted } from "../core/workflow-groups.js";
+import { isChosenDeploy } from "../core/deploy-style.js";
 import { parseWizardLine, resolveToken, resolveGlobalTokens, typedKey, isPlaceholderDefault } from "../core/wizard-env.js";
 import { loadWizardPrompts, wfField, workflowDisplayName } from "../core/wizard-labels.js";
 import * as engine from "./readline-engine.js";
@@ -61,7 +62,7 @@ export function scopeString(usages = []) {
 //        usages:Map<key,[{type,workflowName}]>, fields:[{type,key}] }
 // fields: one entry per (type, KEY) in type order — the unit the wizard asks (every type answers its own deploy questions).
 export function collectAsks(tempDir, types = [], opts = {}) {
-  const { resolvers = {}, deployTarget = "docker-ssh", publishTargets = [], prompts = null, repoName = "", excludedWorkflows = [] } = opts;
+  const { resolvers = {}, deployTarget = "docker-ssh", publishTargets = [], prompts = null, repoName = "", excludedWorkflows = [], deployStyle = "" } = opts;
   const baseDir = join(tempDir, PATHS.workflowsDir, PATHS.projectTypesDir);
   const keys = [];
   const defaults = new Map();
@@ -82,7 +83,7 @@ export function collectAsks(tempDir, types = [], opts = {}) {
     for (const dir of dirs) {
       if (!exists(dir)) continue;
       for (const filename of listYamlFiles(dir)) {
-        if (excludedWorkflows.includes(filename)) continue; // Not installed, so nothing to ask
+        if (excludedWorkflows.includes(filename) || isChosenDeploy(filename, deployStyle) === false) continue; // Not installed, so nothing to ask
         const content = readFileSync(join(dir, filename), "utf8");
         if (!content.includes("@wizard")) continue;
         const workflowName = workflowDisplayName(prompts, filename);
@@ -195,10 +196,10 @@ async function promptEach(io, prompts, asks, todoFields, values, log) {
 //   log        — injected output function for cards and notices (default stderr)
 export async function promptEnvPlan({
   tempDir, types = [], io = null, force = false, resolvers = {},
-  deployTarget = "docker-ssh", publishTargets = [], targetRoot = ".", repoName = "", log = defaultLog, excludedWorkflows = [], paths,
+  deployTarget = "docker-ssh", deployStyle = "", publishTargets = [], targetRoot = ".", repoName = "", log = defaultLog, excludedWorkflows = [], paths,
 } = {}) {
   const prompts = loadWizardPrompts(targetRoot, tempDir);
-  const asks = collectAsks(tempDir, types, { resolvers, deployTarget, publishTargets, prompts, repoName, excludedWorkflows, paths, targetRoot });
+  const asks = collectAsks(tempDir, types, { resolvers, deployTarget, deployStyle, publishTargets, prompts, repoName, excludedWorkflows, paths, targetRoot });
   const defaults = asks.defaults;
 
   // 0 collected keys → no questions at all
