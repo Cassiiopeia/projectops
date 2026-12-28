@@ -73,7 +73,7 @@ export function serviceName(repoName, type, types = []) {
 }
 
 // resolver — value computation is delegated to injected resolvers (keeps it pure).
-// resolvers: { repo, "spring-app-yml-dir"(type), "spring-app-yml-path"(type), "flutter-root", "expo-root" }
+// resolvers: { repo, "project-path"(type), "spring-app-yml-dir"(type), "spring-app-yml-path"(type), "flutter-root", "expo-root" }
 export function resolveToken(name, type, resolvers = {}) {
   const fn = resolvers[name];
   return typeof fn === "function" ? (fn(type) ?? "") : "";
@@ -140,7 +140,8 @@ export function substituteEnv(content, opts = {}) {
     const eol = out.includes("\r\n") ? "\r\n" : "\n";
     out = out.split(/\r?\n/).map((line) => {
       if (PATHS_ANCHOR_RE.test(line)) {
-        const indent = (line.match(/^(\s*)/) || ["", ""])[1];
+        // A commented trigger stays commented
+        const indent = (line.match(/^(\s*(?:#\s+(?=#))?)/) || ["", ""])[1];
         return `${indent}paths: ['${projectPath}/**']`;
       }
       return line;

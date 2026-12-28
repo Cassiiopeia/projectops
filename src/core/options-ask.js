@@ -13,6 +13,7 @@ import { t as msg } from "../i18n/index.js";
 import { parseTemplateOptions, inferIntent } from "./version-yml.js";
 import { branchStatus, createBranch, pushBranch } from "./git-branch.js";
 import { DEPLOY_TARGETS, PUBLISH_TARGETS, CHANGELOG_PROVIDERS, DEFAULT_CODE_REVIEW_CODERABBIT } from "./constants.js";
+import { deployStylesFor, hasDeployStyleChoice, DEFAULT_DEPLOY_STYLE } from "./deploy-style.js";
 import { PROJECT_TYPES } from "./project-types.js";
 import { suggestPublishTargets, hasRustServerFiles } from "./detect-fs.js";
 import { DEFAULT_RELEASE_BRANCH, DEFAULT_DEVELOPMENT_BRANCH, layoutBranches, releaseLayoutLine } from "./release-layout.js";
@@ -210,6 +211,7 @@ export async function askAllOptionalWorkflows({
   const scopeSet = scope == null ? null : new Set(scope);
   const ask = (axis) => forceAsk && (scopeSet === null || scopeSet.has(axis));
   let deploy = current.deploy ?? null;
+  let deployStyle = current.deployStyle ?? null;
   let publish = current.publish ?? null;
   let secretBackup = current.secretBackup ?? null;
   let codeReviewCoderabbit = current.codeReviewCoderabbit ?? null;
@@ -242,6 +244,7 @@ export async function askAllOptionalWorkflows({
         deploy = saved.deploy;
         say(msg("options.saved.deploy", { value: deploy }));
       }
+      if (deployStyle === null) deployStyle = saved.deployStyle;
       if (publish === null && saved.publish !== null) {
         publish = saved.publish;
         say(msg("options.saved.publish", { value: publish.join(",") || msg("options.saved.none") }));
@@ -363,6 +366,24 @@ export async function askAllOptionalWorkflows({
       }
     }
 
+    // Server deploy style. An existing install without one keeps its workflows until the deploy setting is opened
+    if (hasDeployStyleChoice(types, deploy) && (ask("deploy") || (!deployStyle && !isExisting))) {
+      const styles = deployStylesFor(types);
+      let picked = null;
+      if (!force && tty && typeof io.select === "function") {
+        say("");
+        say(msg("options.deployStyle.intro"));
+        picked = await io.select({
+          message: msg("options.deployStyle.prompt"),
+          options: styles.map((value) => ({ value, label: msg(`options.deployStyle.${value}`) })),
+          initialIndex: Math.max(0, styles.indexOf(deployStyle)),
+        });
+      }
+      if (styles.includes(picked)) deployStyle = picked;
+      else if (!isExisting) deployStyle = deployStyle || DEFAULT_DEPLOY_STYLE;
+      if (deployStyle) say(msg("options.deployStyle.chosen", { value: deployStyle }));
+    }
+
     // ── ③ publish targets (multi-select) ──
     if (willAskPublish) {
       if (force || !tty || typeof io.multiselect !== "function") {
@@ -482,7 +503,7 @@ export async function askAllOptionalWorkflows({
   const finalDeploy = deploy ?? (applicable.deploy.includes("docker-ssh") ? "docker-ssh" : "none");
   const finalPublish = publish ?? [];
   return {
-    deploy: finalDeploy, publish: finalPublish, secretBackup: secretBackup === true,
+    deploy: finalDeploy, deployStyle: hasDeployStyleChoice(types, finalDeploy) ? deployStyle ?? "" : "", publish: finalPublish, secretBackup: secretBackup === true,
     codeReviewCoderabbit: codeReviewCoderabbit === true,
     // Whether the AI change summary workflow is included. Default true (works with no extra setup).
     aiPrSummary: aiPrSummary !== false,

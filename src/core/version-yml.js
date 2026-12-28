@@ -3,6 +3,7 @@
 import { readEditedText } from "./fsutil.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { DEPLOY_STYLES } from "./deploy-style.js";
 import { DEPLOY_TARGETS, LABEL_STYLES } from "./constants.js";
 import { REPO_LANGUAGES } from "./repo-language.js";
 import { ISSUE_COMMENT_LANGUAGES } from "./constants.js";
@@ -104,6 +105,7 @@ const COMMENTS = {
     projectPaths: "project folder per type (relative to the repo root)",
     mode: "install scope (full/version/workflows), used when re-running update mode",
     intent: "project kind (app/library/both/none/manual), drives the deploy questions",
+    deployStyle: "how the server deploy swaps containers (simple | nginx | traefik), only this one runs on push",
     semverAuto: "decide the version bump from commit titles (false means always patch)",
     projectsSync: "include the GitHub Projects status sync workflow",
     issueAssignment: "include the /assign issue claiming workflow for contributors",
@@ -127,6 +129,7 @@ const COMMENTS = {
     projectPaths: "타입별 프로젝트 폴더 (레포 루트 기준 상대경로)",
     mode: "통합 범위(full/version/workflows) — 업데이트 모드 재실행 기준",
     intent: "프로젝트 성격(app/library/both/none/manual) — 배포 질문 유도 기준",
+    deployStyle: "how the server deploy swaps containers (simple | nginx | traefik), only this one runs on push",
     semverAuto: "커밋 제목으로 버전 승격 폭 결정 (false면 항상 patch)",
     projectsSync: "GitHub Projects 상태 동기화 워크플로우 포함 여부",
     issueAssignment: "기여자 /assign 이슈 담당 워크플로우 포함 여부",
@@ -185,7 +188,7 @@ export function keepStampsIfUnchanged(existingContent, freshContent, { filesChan
 //                   without carrying it over, a non-interactive update silently loses the secret backup workflow)
 // (options-ask.js imports this function — defined here (version-yml) to avoid a circular import.)
 export function parseTemplateOptions(content) {
-  const out = { deploy: null, publish: null, secretBackup: null,
+  const out = { deploy: null, deployStyle: null, publish: null, secretBackup: null,
                 changelogProvider: null, changelogBaseUrl: null, codeReviewCoderabbit: null, aiPrSummary: null, projectsSync: null, issueAssignment: null,
                 deployBranch: null, deployTriggerBranch: null, releaseBranch: null, ciMinutesSaver: null, intent: null, semverAuto: null, appRelease: null, labelStyle: null, closeOnRelease: null, language: null, issueCommentLanguage: null, excludedWorkflows: null, storeLocales: null, storeLocalesIos: null, storeLocalesPlay: null, releaseGateWorkflow: null };
   // The development branch sits directly under metadata — outside template.options, so scanned separately.
@@ -257,6 +260,11 @@ export function parseTemplateOptions(content) {
       if (m) {
         const v = strip(m[1]);
         if (DEPLOY_TARGETS.includes(v)) out.deploy = v;
+        continue;
+      }
+      m = line.match(/^\s+deploy_style:\s*["']?(\w+)/); // A comment follows the value
+      if (m) {
+        if (DEPLOY_STYLES.includes(m[1])) out.deployStyle = m[1];
         continue;
       }
       m = line.match(/^\s+publish:\s*\[([^\]]*)\]/);
@@ -639,7 +647,7 @@ const OWNED_TOP = new Set(["version", "version_code", "project_types", "project_
 // Keys under metadata.template.options that the generator writes itself. Only keys not listed here are kept.
 // Must match the 6-space keys buildVersionYml writes — a missing one gets written twice on every re-run.
 // nexus · npm_publish · synology are old keys — the parser rewrites them in the new form (publish · secret_backup), so keeping them would double-record.
-export const OWNED_OPTION_KEYS = new Set(["intent", "deploy", "publish", "secret_backup", "semver_auto", "projects_sync", "issue_assignment", "close_on_release",
+export const OWNED_OPTION_KEYS = new Set(["intent", "deploy", "deploy_style", "publish", "secret_backup", "semver_auto", "projects_sync", "issue_assignment", "close_on_release",
   "language", "label_style", "issue_comment_language", "deploy_trigger_branch", "ci_minutes_saver", "app_release", "excluded_workflows", "store_locales", "store_locales_ios", "store_locales_play",
   "code_review", "changelog",
   "nexus", "npm_publish", "synology"]);
@@ -808,7 +816,7 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
 
   // template options block. When templateOptions is given.
   if (templateOptions) {
-    const { templateVersion = "unknown", workflowsVersion = "", deployTarget = "docker-ssh", publishTargets = [], includeSecretBackup = false, optionsDate = today,
+    const { templateVersion = "unknown", workflowsVersion = "", deployTarget = "docker-ssh", deployStyle = "", publishTargets = [], includeSecretBackup = false, optionsDate = today,
             changelogProvider = "commit", changelogBaseUrl = "", codeReviewCoderabbit = true, aiPrSummary = true, intent = null, mode = null,
             semverAuto = true, appRelease = null, labelStyle = null, deployTriggerBranch = "", ciMinutesSaver = false, closeOnRelease = null, projectsSync = null, issueAssignment = null, language = null, issueCommentLanguage = null, excludedWorkflows = null, storeLocales = null, storeLocalesIos = null, storeLocalesPlay = null } = templateOptions;
     const publishJson = `[${publishTargets.map((t) => `"${t}"`).join(",")}]`;
@@ -826,6 +834,7 @@ export function buildVersionYml({ version, types = [], paths = new Map(), pathMa
     out += `    options:\n`;
     out += `      intent: "${intentVal}"   # ${C.intent}\n`;
     out += `      deploy: "${deployTarget}"\n`;
+    if (deployStyle) out += `      deploy_style: "${deployStyle}"   # ${C.deployStyle}\n`;
     out += `      publish: ${publishJson}\n`;
     out += `      secret_backup: ${includeSecretBackup}\n`;
     // Automatic semver bump — on release, decides major/minor/patch from commit titles. false means always patch.

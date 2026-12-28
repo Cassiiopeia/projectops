@@ -5,6 +5,7 @@
 // and version mode, which skips questions, left deploy: docker-ssh in mobile-only repos.
 // The rule is the same for every option: CLI flag > saved version.yml value > default.
 // Interactive uses this result as initial values and overwrites only what the user answered.
+import { hasDeployStyleChoice, DEFAULT_DEPLOY_STYLE } from "./deploy-style.js";
 import { hasInstalledAutomation, classifiesVersionBumps } from "./installed-automation.js";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -91,6 +92,8 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
     // Unset = the repository language, so nothing is written
     issueCommentLanguage: flags.issueCommentLanguage ?? stored.issueCommentLanguage ?? null,
     // New en / existing ko. An update alone never changes existing repo text or labels
+    // Existing installs without the key keep every deploy workflow as it is
+    deployStyle: hasDeployStyleChoice(types, deploy) ? flags.deployStyle ?? stored.deployStyle ?? (existing ? "" : DEFAULT_DEPLOY_STYLE) : "",
     language: resolveRepoLanguage({ flag: flags.language ?? null, stored: stored.language, existing: !!existing }),
     labelStyle: resolveLabelStyle({ flag: flags.labelStyle ?? null, stored: stored.labelStyle, existing: !!existing }),
   };
@@ -116,7 +119,7 @@ export function resolveOptions({ flags = {}, existing = null, types = [], cwd = 
 // Values recorded as version.yml options (same names as the resolveOptions result)
 // If each entry point (full, version) picked its own, missing options revert to generator defaults (version mode ai_summary false > true)
 const TEMPLATE_OPTION_FIELDS = [
-  "intent", "deployTarget", "publishTargets", "includeSecretBackup", "aiPrSummary", "projectsSync", "issueAssignment",
+  "intent", "deployTarget", "deployStyle", "publishTargets", "includeSecretBackup", "aiPrSummary", "projectsSync", "issueAssignment",
   "changelogProvider", "changelogBaseUrl", "codeReviewCoderabbit", "semverAuto", "appRelease",
   "excludedWorkflows", "storeLocales", "storeLocalesIos", "storeLocalesPlay", "closeOnRelease", "language", "labelStyle", "issueCommentLanguage",
   "deployTriggerBranch", "ciMinutesSaver", "releaseBranch",

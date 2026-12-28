@@ -233,6 +233,7 @@ export function makeResolvers(root, repoName, paths, types = []) {
   const springBase = (t) => paths.get(t || "spring") || paths.get("spring") || ".";
   return {
     repo: (t) => serviceName(repoName, t, types),
+    "project-path": (t) => paths.get(t) || ".",
     "spring-app-yml-dir": (t) => {
       const f = findSpringAppYml(root, springBase(t));
       return f ? f.split("/").slice(0, -1).join("/") : "";

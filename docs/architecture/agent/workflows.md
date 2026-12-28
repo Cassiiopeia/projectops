@@ -280,6 +280,8 @@ The deploy/publish axes **may not apply at all, depending on the type.** The `ax
 >
 > Server deploy workflows (SIMPLE/NONSTOP-*/PR-PREVIEW) are grouped in `server-deploy/` and **included only when `deploy=docker-ssh`** (the whole folder is excluded for `vercel`/`none`). Publish workflows live in `<type>/publish/<target>/`, and copying is decided by **the set of selected publish targets** (the type is only the file location, not a gate).
 >
+> **Deploy style (`options.deploy_style`, `--deploy-style`)**: `src/core/deploy-style.js` picks the one server deploy per type that is installed and has its push trigger on; `substituteBranches` applies it, so install, update checks and incoming copies agree. Templates ship `SIMPLE-CICD`/`REACT-CICD` with push on and `NONSTOP-*` with the push block commented out: keep that block a plain comment of `  push:`. Styles come from the file name and `deploy_trigger_workflows`. No stored value = an older install, left as it is.
+>
 > **Extension rule (agent must read)**: put a new "server deploy" workflow file only into **that type's `<type>/server-deploy/`** (excluded automatically when deploy≠docker-ssh). Currently three types have `server-deploy/`: `spring`, `python` and `react`. **Never put it directly under the type folder, because then it is copied even with `--deploy none`** (python really fell into this trap and was corrected in #521). Put a new publish target in `<type>/publish/<target>/` and add the value to the wizard's question list. Type-independent deploy targets (Vercel, etc.) go in `common/deploy/<target>/`.
 >
 > **⚠️ When renaming/deleting a workflow (agent must read, #470)**: you must add the old name to `src/core/migrations/registry.js` — it is the only path by which a wizard update automatically neutralizes (.bak) the old file in existing integrated repos (all legacy migrations are managed in this single registry). Choose the tier by real harm: `safe` (pure rename — real harm from duplicate runs when both exist) / `confirm` (may be a deploy pipeline — notice only, no automatic action). Putting a name from the current deploy set into the registry neutralizes a live workflow, so before adding, check that the current templates have no file with the same name. If the old file may hold user custom settings, give the registry entry a `settingsExtractor` so they are migrated to version.yml automatically right before neutralizing (`rules/settings-extractors.js`; the #478 issue helper is the model example).
@@ -308,15 +310,20 @@ The deploy/publish axes **may not apply at all, depending on the type.** The `ax
 |--------|------|------|
 | `PROJECT-PYTHON-CI` | Build/check | Base |
 | `PROJECT-PYTHON-SIMPLE-CICD` | SSH+Docker deploy (single container) | python/server-deploy/ |
+| `PROJECT-PYTHON-NONSTOP-TRAEFIK-CICD` | Zero-downtime deploy (Traefik Blue-Green) | python/server-deploy/ |
 | `PROJECT-PYTHON-PR-PREVIEW` | PR preview deploy | python/server-deploy/ |
 
-> Uses the same SSH+Docker engine as Spring. The two deploy workflows live in `server-deploy/`, so they are included only when `deploy=docker-ssh` (moved from the type root to `server-deploy/` in #521; before that, a bug copied them even with `--deploy none`).
+> Uses the same SSH+Docker engine as Spring. The deploy workflows live in `server-deploy/`, so they are included only when `deploy=docker-ssh` (moved from the type root to `server-deploy/` in #521; before that, a bug copied them even with `--deploy none`).
 
 #### React (including Next.js)
 | File | Purpose | Location |
 |--------|------|------|
 | `PROJECT-REACT-CI` | Build check (includes .next/cache caching) | Base |
 | `PROJECT-REACT-CICD` | Docker build and deploy (includes the Next.js SSR option) | react/server-deploy/ |
+| `PROJECT-REACT-NONSTOP-TRAEFIK-CICD` | Zero-downtime deploy (Traefik Blue-Green) | react/server-deploy/ |
+
+> **The SSH script of the three `NONSTOP-TRAEFIK` workflows (spring, react, python) is the same.** Change all three together; only the image and container names, the config file mount and the `docker run` environment differ.
+> Router name, labels and `/tmp/.pops-drain` are a contract with containers that already run: change them and the first deploy after an update has downtime.
 
 > `PROJECT-REACT-CICD` is included only when `deploy=docker-ssh`. The wizard asks its `DEPLOY_PORT` per type like the server types; the optional `PROJECT_DEPLOY_PORT` secret wins over the wizard value, so installs that already use the secret keep their port. An install made before the move with `deploy=vercel` or `none` keeps the file but no longer receives updates.
 

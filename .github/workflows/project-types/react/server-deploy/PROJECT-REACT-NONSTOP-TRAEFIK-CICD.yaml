@@ -1,0 +1,588 @@
+# ===================================================================
+# React / Next.js zero-downtime deploy (Traefik Blue-Green, SSH + Docker)
+# ===================================================================
+#
+# On a push to the deploy branch, builds the Docker image and
+# deploys with zero downtime to a server (an SSH-reachable host) via a Traefik label-based Blue-Green toggle.
+#
+# This workflow is the zero-downtime deploy option.
+# The default deploy is PROJECT-REACT-CICD.yaml.
+# The setup wizard turns the push trigger on for the chosen deploy only (npx projectops --deploy-style simple|nginx|traefik).
+#
+# ===================================================================
+# 🔑 Required GitHub Secrets
+# ===================================================================
+# ENV_FILE: contents of the .env file
+# DOCKERHUB_USERNAME: DockerHub user name
+# DOCKERHUB_TOKEN: DockerHub access token
+# SERVER_HOST: deploy server address
+# SERVER_USER: SSH user name
+# SERVER_PASSWORD: SSH password (when SSH_AUTH_METHOD=password)
+# SSH_KEY: SSH private key .pem contents (when SSH_AUTH_METHOD=key, AWS EC2 etc.)
+# ===================================================================
+#
+# 🔧 Environment settings (set in the env section)
+# ===================================================================
+#
+# 🌐 Ports and container:
+# PROJECT_NAME: project name (container/image/Traefik router name)
+# SERVICE_DOMAIN: external entry domain
+# CONTAINER_INTERNAL_PORT: port the app listens on inside the container (default: 3000)
+#
+# 🚦 Traefik:
+# TRAEFIK_NETWORK: Traefik docker network (default: traefik-network)
+# TRAEFIK_ENTRYPOINT: Traefik entrypoint name (default: web)
+# TRAEFIK_INTERNAL_PORT: Traefik entry port on the NAS host (default: 8079)
+# EXTRA_NETWORKS: extra docker networks (space-separated, e.g. selenium-chrome-network)
+#
+# 📦 Volume/storage:
+# ENABLE_VOLUME_MOUNT: whether to mount a volume (true/false)
+# VOLUME_HOST_PATH: host volume path
+# VOLUME_CONTAINER_PATH: mount path inside the container
+#
+# 🔌 SSH connection:
+# SSH_PORT: SSH port (default: 2022)
+# SSH_COMMAND_TIMEOUT: command timeout (default: 600s)
+# SSH_CONNECTION_TIMEOUT: connection timeout (default: 60s)
+#
+# ⏱️ Health check:
+# HEALTHCHECK_PATH: path checked inside the container and through Traefik (default: /)
+# HEALTHCHECK_ACCEPT_CODES: HTTP codes accepted as passing (| separated, default: 200|301|302|308)
+# HEALTHCHECK_MAX_RETRIES: max attempts (default: 36)
+# HEALTHCHECK_RETRY_INTERVAL: retry interval in seconds (default: 5)
+# STOP_TIMEOUT: seconds the old container gets to finish running requests (default: 30)
+#
+# 💡 Prerequisites:
+#   - a Traefik container must be running on traefik-network on the deploy server
+#   - reverse proxy: ${SERVICE_DOMAIN}:443 → localhost:${TRAEFIK_INTERNAL_PORT}
+#     (e.g. Synology DSM reverse proxy, Nginx, Caddy)
+# Both versions answer for a few seconds during the swap, so the new one must work beside the old one.
+# ===================================================================
+
+name: PROJECT-REACT-NONSTOP-TRAEFIK-CICD
+
+# ===================================================================
+# Trigger settings
+# ===================================================================
+# push is on only when this deploy style was chosen. Two deploys with push on would deploy twice.
+on:
+  # push:
+  #   branches:
+  #     - main
+  #   # @wizard paths-anchor (for monorepos the integrator injects the paths filter here)
+  workflow_dispatch:
+
+permissions:
+  # GITHUB_TOKEN only reads. Declaring it keeps this workflow from gaining more permissions than needed
+  # even if the repo default later changes to write (#595).
+  contents: read
+
+# Two deploys must never touch the same color. A running deploy always finishes
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+# ===================================================================
+# Environment variables
+# ===================================================================
+env:
+  # 🔧 Project settings - change to your real project name
+  PROJECT_NAME: "__PROJECT_NAME__"  # @wizard ask:@repo
+  SERVICE_DOMAIN: "__SERVICE_DOMAIN__"  # @wizard ask:example.com
+  PROJECT_PATH: "."  # @wizard auto:project-path
+
+  # ⚛️ Node.js settings
+  NODE_VERSION: "20.15.0"
+  ENV_FILE_NAME: ".env"
+  DOCKER_IMAGE_PREFIX: "front-container"
+
+  # 🌐 Port and container settings
+  CONTAINER_INTERNAL_PORT: "3000"
+
+  # 🚦 Traefik settings (do not change after the server's Traefik environment is set up)
+  TRAEFIK_NETWORK: "traefik-network"
+  TRAEFIK_ENTRYPOINT: "web"
+  TRAEFIK_INTERNAL_PORT: "8079"
+  EXTRA_NETWORKS: ""
+
+  # 📦 Volume mount settings
+  ENABLE_VOLUME_MOUNT: "false"
+  VOLUME_HOST_PATH: "/volume1/projects/__PROJECT_NAME__"  # @wizard ask:/volume1/projects/__PROJECT_NAME__
+  VOLUME_CONTAINER_PATH: "/mnt/__PROJECT_NAME__"  # @wizard ask:/mnt/__PROJECT_NAME__
+
+  # 🔐 SSH auth method: "password" (Synology, regular servers) | "key" (AWS EC2, .pem)
+  #   password → uses the SERVER_PASSWORD secret
+  #   key      → uses the SSH_KEY secret (the full .pem file contents as the secret value)
+  SSH_AUTH_METHOD: "password"  # @wizard ask:password
+
+  # 🔌 SSH connection settings
+  SSH_PORT: "2022"
+  SSH_COMMAND_TIMEOUT: "600s"
+  SSH_CONNECTION_TIMEOUT: "60s"
+
+  # ⏱️ Health check settings
+  HEALTHCHECK_PATH: "/"  # @wizard ask:/
+  HEALTHCHECK_ACCEPT_CODES: "200|301|302|308"
+  HEALTHCHECK_MAX_RETRIES: "36"
+  HEALTHCHECK_RETRY_INTERVAL: "5"
+  STOP_TIMEOUT: "30"  # page requests are short
+
+jobs:
+  build:
+    name: Build React/Next.js application
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.PROJECT_PATH }}
+
+    steps:
+      # 1. Check out the source
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      # Preflight (#666)
+      # Right after a fresh install, a missing Secret or Dockerfile is normal. Left alone, after the build it fails at
+      # login, docker build or SSH with a single line whose cause is hard to see, so the first step reports it.
+      # The deploy job depends on build, so SERVER_* is checked here too. Repos with every prerequisite pass unchanged.
+      - name: Preflight check
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          fail=0
+          # Dockerfile check: without it, docker build only says "failed to read dockerfile"
+          if [ ! -f "./Dockerfile" ]; then
+            echo "::error title=Preflight check::Dockerfile (./Dockerfile) is missing. Add a Dockerfile to the project root and commit it."
+            fail=1
+          fi
+          # Secret check: empty values cause unclear errors at login and SSH
+          for name in DOCKERHUB_USERNAME DOCKERHUB_TOKEN SERVER_HOST SERVER_USER; do
+            if [ -z "${!name}" ]; then
+              echo "::error title=Preflight check::Secret ${name} is missing. Add it under Settings > Secrets and variables > Actions > New repository secret"
+              fail=1
+            fi
+          done
+          # The required Secret depends on the SSH auth method (SSH_AUTH_METHOD: password | key)
+          LOGIN_SECRET=SERVER_PASSWORD; [ "${SSH_AUTH_METHOD:-password}" != "key" ] || LOGIN_SECRET=SSH_KEY
+          if [ -z "${!LOGIN_SECRET}" ]; then
+            echo "::error title=Preflight check::Secret ${LOGIN_SECRET} is missing (SSH_AUTH_METHOD=${SSH_AUTH_METHOD}). Add it under Settings > Secrets and variables > Actions > New repository secret"
+            fail=1
+          fi
+          [ "$fail" = "0" ] || exit 1
+          echo "✅ Preflight check passed"
+
+      # Detect the package manager (#669)
+      # setup-node's cache fails from the first step with "Dependencies lock file is not found" when there is no lock file or with pnpm.
+      # The npm (package-lock.json) path that already worked comes first,
+      # then pnpm, then yarn; with no lock file at all it falls back to npm install without cache.
+      - name: Detect package manager
+        id: pm
+        run: |
+          if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
+            manager=npm; cache=npm
+          elif [ -f pnpm-lock.yaml ]; then
+            manager=pnpm; cache=pnpm
+          elif [ -f yarn.lock ]; then
+            manager=yarn; cache=yarn
+          else
+            manager=none; cache=""
+            echo "::notice::No lock file (package-lock.json, pnpm-lock.yaml, yarn.lock), installing with npm install. Commit a lock file for reproducible builds."
+          fi
+          echo "manager=$manager" >> "$GITHUB_OUTPUT"
+          echo "cache=$cache" >> "$GITHUB_OUTPUT"
+          echo "📦 Package manager: $manager"
+
+      # pnpm and yarn must be available before setup-node's cache setting (uses Node's bundled corepack)
+      - name: Enable Corepack
+        if: steps.pm.outputs.manager == 'pnpm' || steps.pm.outputs.manager == 'yarn'
+        run: corepack enable
+
+      # 2. Set up the Node.js environment
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: ${{ steps.pm.outputs.cache }}
+          cache-dependency-path: |
+            ${{ env.PROJECT_PATH }}/package-lock.json
+            ${{ env.PROJECT_PATH }}/npm-shrinkwrap.json
+            ${{ env.PROJECT_PATH }}/pnpm-lock.yaml
+            ${{ env.PROJECT_PATH }}/yarn.lock
+
+      # 3. Create the env file
+      - name: Create environment file (${{ env.ENV_FILE_NAME }})
+        env:
+          ENV_CONTENT: ${{ secrets.ENV_FILE || secrets.ENV }}
+        run: |
+          printf '%s\n' "$ENV_CONTENT" > ./${{ env.ENV_FILE_NAME }}
+          echo "✅ ${{ env.ENV_FILE_NAME }} file created"
+
+      # 4. Cache npm dependencies
+      - name: Cache npm dependencies
+        if: steps.pm.outputs.manager == 'npm' || steps.pm.outputs.manager == 'none'
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
+
+      # 5. Cache node_modules
+      - name: Cache node_modules
+        id: node-modules-cache
+        uses: actions/cache@v6
+        with:
+          path: "**/node_modules"
+          # Without a lock file the hash is empty, the key is fixed, and old caches are used even if package.json changes — use the package.json hash only then
+          key: ${{ runner.os }}-node-modules-${{ steps.pm.outputs.manager == 'none' && hashFiles('**/package.json') || hashFiles('**/package-lock.json', '**/yarn.lock', '**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-node-modules-
+
+      # 6. Install dependencies
+      - name: Install dependencies
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        env:
+          PM: ${{ steps.pm.outputs.manager }}
+        run: |
+          echo "📦 Installing dependencies... ($PM)"
+          case "$PM" in
+            npm)  npm ci ;;
+            pnpm) pnpm install --frozen-lockfile ;;
+            yarn)
+              # Yarn Berry (.yarnrc.yml) uses --immutable, Classic uses --frozen-lockfile
+              if [ -f .yarnrc.yml ]; then yarn install --immutable; else yarn install --frozen-lockfile; fi ;;
+            *)    npm install ;;
+          esac
+          echo "✅ Dependencies installed"
+
+      # 7. Cache the Next.js build
+      - name: Cache Next.js build
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.PROJECT_PATH }}/.next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json', '**/yarn.lock', '**/pnpm-lock.yaml') }}-${{ hashFiles('**.[jt]s', '**.[jt]sx') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json', '**/yarn.lock', '**/pnpm-lock.yaml') }}-
+            ${{ runner.os }}-nextjs-
+
+      # 8. Build the project
+      - name: Build with npm
+        run: npm run build
+
+      # 9. Set up the Docker build environment
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      # 10. Log in to DockerHub
+      - name: Log in to DockerHub
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # 11. Cache Docker layers
+      - name: Cache Docker layers
+        uses: actions/cache@v6
+        with:
+          path: /tmp/.buildx-cache
+          key: ${{ runner.os }}-buildx-${{ hashFiles(format('{0}/Dockerfile', env.PROJECT_PATH)) }}-${{ hashFiles(format('{0}/package-lock.json', env.PROJECT_PATH)) }}
+          restore-keys: |
+            ${{ runner.os }}-buildx-
+
+      # 12. Build and push the Docker image
+      - name: Build and push Docker image
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
+        with:
+          context: ${{ env.PROJECT_PATH }}
+          file: ${{ env.PROJECT_PATH }}/Dockerfile
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.PROJECT_NAME }}-${{ env.DOCKER_IMAGE_PREFIX }}:${{ github.ref_name }}
+          cache-from: type=local,src=/tmp/.buildx-cache
+          cache-to: type=local,dest=/tmp/.buildx-cache-new,mode=max
+
+      # 13. Clean up the Docker cache
+      - name: Move Docker cache
+        run: |
+          rm -rf /tmp/.buildx-cache
+          mv /tmp/.buildx-cache-new /tmp/.buildx-cache
+
+  # ===================================================================
+  # Deploy job (Blue-Green, zero downtime)
+  # ===================================================================
+  deploy:
+    name: Blue-Green zero-downtime deploy
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
+        env:
+          PROJECT_NAME: ${{ env.PROJECT_NAME }}
+          SERVICE_DOMAIN: ${{ env.SERVICE_DOMAIN }}
+          CONTAINER_INTERNAL_PORT: ${{ env.CONTAINER_INTERNAL_PORT }}
+          ENABLE_VOLUME_MOUNT: ${{ env.ENABLE_VOLUME_MOUNT }}
+          VOLUME_HOST_PATH: ${{ env.VOLUME_HOST_PATH }}
+          VOLUME_CONTAINER_PATH: ${{ env.VOLUME_CONTAINER_PATH }}
+          EXTRA_NETWORKS: ${{ env.EXTRA_NETWORKS }}
+          TRAEFIK_NETWORK: ${{ env.TRAEFIK_NETWORK }}
+          TRAEFIK_ENTRYPOINT: ${{ env.TRAEFIK_ENTRYPOINT }}
+          TRAEFIK_INTERNAL_PORT: ${{ env.TRAEFIK_INTERNAL_PORT }}
+          HEALTHCHECK_PATH: ${{ env.HEALTHCHECK_PATH }}
+          HEALTHCHECK_ACCEPT_CODES: ${{ env.HEALTHCHECK_ACCEPT_CODES }}
+          HEALTHCHECK_MAX_RETRIES: ${{ env.HEALTHCHECK_MAX_RETRIES }}
+          HEALTHCHECK_RETRY_INTERVAL: ${{ env.HEALTHCHECK_RETRY_INTERVAL }}
+          STOP_TIMEOUT: ${{ env.STOP_TIMEOUT }}
+          BRANCH_REF: ${{ github.ref_name }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+          SSH_AUTH_METHOD: ${{ env.SSH_AUTH_METHOD }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ env.SSH_PORT }}
+          command_timeout: ${{ env.SSH_COMMAND_TIMEOUT }}
+          timeout: ${{ env.SSH_CONNECTION_TIMEOUT }}
+          envs: PROJECT_NAME,SERVICE_DOMAIN,CONTAINER_INTERNAL_PORT,ENABLE_VOLUME_MOUNT,VOLUME_HOST_PATH,VOLUME_CONTAINER_PATH,EXTRA_NETWORKS,TRAEFIK_NETWORK,TRAEFIK_ENTRYPOINT,TRAEFIK_INTERNAL_PORT,HEALTHCHECK_PATH,HEALTHCHECK_ACCEPT_CODES,HEALTHCHECK_MAX_RETRIES,HEALTHCHECK_RETRY_INTERVAL,STOP_TIMEOUT,BRANCH_REF,DOCKERHUB_USERNAME,SERVER_PASSWORD,SSH_AUTH_METHOD
+          script: |
+            set -e
+            export PATH=$PATH:/usr/local/bin
+            export PW="${SERVER_PASSWORD}"
+
+            # 🔐 sudo abstraction per SSH auth method
+            SSH_AUTH_METHOD="${SSH_AUTH_METHOD:-password}"
+            if [ "${SSH_AUTH_METHOD}" = "key" ]; then
+              SUDO() { sudo "$@"; }
+            else
+              SUDO() { echo "$PW" | sudo -S "$@"; }
+            fi
+            echo "🔐 SSH auth method: ${SSH_AUTH_METHOD}"
+
+            IMAGE="${DOCKERHUB_USERNAME}/${PROJECT_NAME}-${{ env.DOCKER_IMAGE_PREFIX }}:${BRANCH_REF}"
+            CONTAINER_NAME="${PROJECT_NAME}-front"
+            ROUTER_NAME="${CONTAINER_NAME}"
+            # Seconds Traefik needs to notice a health change
+            ROUTING_WAIT=4
+
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            echo "🚀 Starting Blue-Green zero-downtime deploy"
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            echo "📦 Project: ${PROJECT_NAME}"
+            echo "🌐 Domain: ${SERVICE_DOMAIN}"
+            echo "🖼️ Image: ${IMAGE}"
+            echo "🔧 Traefik entry: localhost:${TRAEFIK_INTERNAL_PORT} (entrypoint=${TRAEFIK_ENTRYPOINT})"
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+            # ============================================================
+            # 1. Pull the latest image
+            # ============================================================
+            echo "📥 Pulling image: ${IMAGE}"
+            SUDO docker pull "${IMAGE}"
+
+            # ============================================================
+            # 2. Find the color that serves now
+            # ============================================================
+            # healthy = in Traefik routing. "running" comes from a container without a health check (deployed by an older template)
+            state_of() { SUDO docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$1" 2>/dev/null || true; }
+            is_serving() { case "$(state_of "$1")" in healthy|running) return 0 ;; *) return 1 ;; esac; }
+            has_container() { SUDO docker ps -a --format '{{.Names}}' | grep -qx "$1"; }
+
+            if is_serving "${CONTAINER_NAME}-blue"; then
+              OLD_NAME="${CONTAINER_NAME}-blue"; NEW_NAME="${CONTAINER_NAME}-green"
+            else
+              OLD_NAME="${CONTAINER_NAME}-green"; NEW_NAME="${CONTAINER_NAME}-blue"
+            fi
+            echo "🎨 old=${OLD_NAME} → new=${NEW_NAME}"
+
+            # With this file the health check fails on purpose: Traefik stops sending requests while the container keeps running
+            DRAIN_FILE="/tmp/.pops-drain"
+            drain() {
+              SUDO docker exec "$1" touch "${DRAIN_FILE}" >/dev/null 2>&1 || true
+              for i in $(seq 1 30); do
+                # No health check (older template): nothing to wait for
+                case "$(state_of "$1")" in healthy) sleep 1 ;; *) break ;; esac
+              done
+              [ "$(state_of "$1")" != "healthy" ] || { echo "❌ $1 is still in routing"; return 1; }
+              sleep "${ROUTING_WAIT}"
+              echo "🚰 Out of routing: $1"
+            }
+
+            # docker stop lets running requests finish. Only this container's image is removed: a server-wide prune would hit other projects
+            stop_and_remove() {
+              SUDO timeout $((STOP_TIMEOUT + 20)) docker stop -t "${STOP_TIMEOUT}" "$1" >/dev/null || { echo "⚠️ $1 does not stop"; return 1; }
+              removed_image=$(SUDO docker inspect --format '{{.Image}}' "$1")
+              SUDO docker rm "$1" >/dev/null
+              SUDO docker rmi "${removed_image}" >/dev/null 2>&1 || echo "ℹ️ Keeping the image, another container uses it"
+            }
+
+            # ============================================================
+            # 3. Clean up a leftover container in the same slot (idle side)
+            # ============================================================
+            if has_container "${NEW_NAME}"; then
+              echo "🗑️ Cleaning up idle slot: ${NEW_NAME}"
+              if is_serving "${NEW_NAME}"; then drain "${NEW_NAME}"; fi
+              stop_and_remove "${NEW_NAME}"
+            fi
+
+            # ============================================================
+            # 4. Build volume mount options
+            # ============================================================
+            VOLUME_MOUNT_OPTION="-v /etc/localtime:/etc/localtime:ro"
+            if [ "${ENABLE_VOLUME_MOUNT}" = "true" ]; then
+              if [ ! -d "${VOLUME_HOST_PATH}" ]; then
+                echo "📁 Creating volume mount directory: ${VOLUME_HOST_PATH}"
+                SUDO mkdir -p "${VOLUME_HOST_PATH}"
+              fi
+              VOLUME_MOUNT_OPTION="${VOLUME_MOUNT_OPTION} -v ${VOLUME_HOST_PATH}:${VOLUME_CONTAINER_PATH}"
+              echo "📦 Volume mount enabled: ${VOLUME_HOST_PATH} → ${VOLUME_CONTAINER_PATH}"
+            else
+              echo "ℹ️ Volume mount disabled"
+            fi
+
+            # ============================================================
+            # 5. Start the new container (with Traefik labels)
+            # ============================================================
+            # Until this fails or passes, the old container keeps serving and is never stopped
+            DEPLOY_OK=false
+            rollback_on_failure() {
+              status=$?
+              if [ "${DEPLOY_OK}" != "true" ]; then
+                echo "⚠️ Deploy failed: going back to ${OLD_NAME}. Last 200 log lines of ${NEW_NAME}:"
+                SUDO docker logs --tail 200 "${NEW_NAME}" || true
+                if has_container "${OLD_NAME}"; then
+                  SUDO docker exec "${OLD_NAME}" rm -f "${DRAIN_FILE}" >/dev/null 2>&1 || true
+                  for i in $(seq 1 30); do is_serving "${OLD_NAME}" && break; sleep 1; done
+                  # Remove the new container only when the old one is back in routing
+                  is_serving "${OLD_NAME}" || { echo "❌ ${OLD_NAME} is not back: keeping both containers"; exit $status; }
+                  sleep "${ROUTING_WAIT}"
+                fi
+                SUDO docker rm -f "${NEW_NAME}" >/dev/null 2>&1 || true
+              fi
+              exit $status
+            }
+            trap rollback_on_failure EXIT
+
+            # Traefik keeps a container out of routing until its Docker health check passes. It is container config, not a label:
+            # labels must stay the same on both colors, or Traefik drops the whole service.
+            # Uses curl → wget → bash TCP, whichever the image has. Without any of them the check always passes.
+            HEALTH_URL="http://127.0.0.1:${CONTAINER_INTERNAL_PORT}${HEALTHCHECK_PATH}"
+            HEALTH_CMD="[ -f ${DRAIN_FILE} ] && exit 1; if command -v curl >/dev/null 2>&1; then curl -s -o /dev/null -w '%{http_code}' ${HEALTH_URL} | grep -Eq '^(${HEALTHCHECK_ACCEPT_CODES})\$'; elif command -v wget >/dev/null 2>&1; then wget -S -O /dev/null ${HEALTH_URL} 2>&1 | grep -Eq 'HTTP/[0-9.]+ (${HEALTHCHECK_ACCEPT_CODES})'; elif command -v bash >/dev/null 2>&1; then bash -c 'exec 3<>/dev/tcp/127.0.0.1/${CONTAINER_INTERNAL_PORT}'; else exit 0; fi"
+
+            echo "🐳 Starting new container: ${NEW_NAME}"
+            # Bring the service back automatically after a server reboot or Docker restart (#727)
+            SUDO docker run -d \
+              --name "${NEW_NAME}" \
+              --restart unless-stopped \
+              --health-cmd "${HEALTH_CMD}" \
+              --health-interval 2s \
+              --health-timeout 5s \
+              --health-retries 3 \
+              --network "${TRAEFIK_NETWORK}" \
+              --label "traefik.enable=true" \
+              --label "traefik.http.routers.${ROUTER_NAME}.rule=Host(\`${SERVICE_DOMAIN}\`)" \
+              --label "traefik.http.routers.${ROUTER_NAME}.entrypoints=${TRAEFIK_ENTRYPOINT}" \
+              --label "traefik.http.services.${ROUTER_NAME}.loadbalancer.server.port=${CONTAINER_INTERNAL_PORT}" \
+              -e TZ=Asia/Seoul \
+              -e NODE_ENV=production \
+              ${VOLUME_MOUNT_OPTION} \
+              "${IMAGE}"
+
+            # ============================================================
+            # 6. Connect extra networks (EXTRA_NETWORKS, space-separated)
+            # ============================================================
+            if [ -n "${EXTRA_NETWORKS}" ]; then
+              for net in ${EXTRA_NETWORKS}; do
+                echo "🔗 Connecting extra network: ${net}"
+                SUDO docker network connect "${net}" "${NEW_NAME}" 2>/dev/null || true
+              done
+            fi
+
+            # ============================================================
+            # 7. Debug-print Traefik labels (to verify escaping)
+            # ============================================================
+            echo "🔍 Traefik labels:"
+            SUDO docker inspect "${NEW_NAME}" --format '{{range $k, $v := .Config.Labels}}  {{$k}} = {{$v}}{{"\n"}}{{end}}' | grep traefik || true
+
+            # ============================================================
+            # 8. Wait for the new container itself
+            # ============================================================
+            # Asking through the domain is not enough: the old container answers there and the check passes too early
+            MAX_WAIT=$((HEALTHCHECK_MAX_RETRIES * HEALTHCHECK_RETRY_INTERVAL))
+            echo "⏳ Waiting for ${NEW_NAME} to become healthy (up to ${MAX_WAIT}s)"
+            for i in $(seq 1 ${HEALTHCHECK_MAX_RETRIES}); do
+              sleep ${HEALTHCHECK_RETRY_INTERVAL}
+              STATE=$(state_of "${NEW_NAME}")
+              [ "${STATE}" != "healthy" ] || break
+              RESTARTS=$(SUDO docker inspect --format '{{.RestartCount}}' "${NEW_NAME}" 2>/dev/null || true)
+              if [ "${RESTARTS:-0}" -ge 3 ]; then
+                echo "❌ ${NEW_NAME} keeps restarting"
+                exit 1
+              fi
+              echo "⏳ Waiting (${i}/${HEALTHCHECK_MAX_RETRIES}) state=${STATE:-not_found}"
+            done
+            if [ "$(state_of "${NEW_NAME}")" != "healthy" ]; then
+              echo "❌ Health check timed out (${MAX_WAIT}s)"
+              exit 1
+            fi
+            echo "✅ ${NEW_NAME} is healthy"
+            sleep "${ROUTING_WAIT}"
+
+            # ============================================================
+            # 9. Take the old container out of routing, check the new one, then stop the old one
+            # ============================================================
+            if is_serving "${OLD_NAME}"; then drain "${OLD_NAME}"; fi
+
+            ROUTE_OK=false
+            for i in $(seq 1 5); do
+              HTTP_CODE=$(curl -sm 10 -o /dev/null -w "%{http_code}" -H "Host: ${SERVICE_DOMAIN}" "http://127.0.0.1:${TRAEFIK_INTERNAL_PORT}${HEALTHCHECK_PATH}" || true)
+              if echo "${HTTP_CODE}" | grep -Eq "^(${HEALTHCHECK_ACCEPT_CODES})$"; then ROUTE_OK=true; break; fi
+              sleep 2
+            done
+            if [ "${ROUTE_OK}" != "true" ]; then
+              echo "❌ No answer through Traefik (HTTP=${HTTP_CODE})"
+              exit 1
+            fi
+            echo "✅ Traefik answers from ${NEW_NAME} (HTTP=${HTTP_CODE})"
+            DEPLOY_OK=true
+
+            # The new version already serves, so a container that refuses to stop does not fail the deploy
+            if has_container "${OLD_NAME}"; then
+              echo "🗑️ Removing old=${OLD_NAME} (running requests get up to ${STOP_TIMEOUT}s)"
+              stop_and_remove "${OLD_NAME}" || true
+            fi
+
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            echo "✅ Zero-downtime deploy complete. active=${NEW_NAME}"
+            echo "🌐 Domain: https://${SERVICE_DOMAIN}"
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+# ===================================================================
+# 📝 How to use
+# ===================================================================
+#
+# 1) Register GitHub Secrets:
+#    ENV_FILE, DOCKERHUB_USERNAME, DOCKERHUB_TOKEN,
+#    SERVER_HOST, SERVER_USER, SERVER_PASSWORD
+#
+# 2) Edit per-project settings in this workflow's env block:
+#    - PROJECT_NAME, SERVICE_DOMAIN
+#    - PROJECT_PATH, CONTAINER_INTERNAL_PORT
+#    - ENABLE_VOLUME_MOUNT, VOLUME_HOST_PATH, VOLUME_CONTAINER_PATH
+#    - EXTRA_NETWORKS (e.g. selenium-chrome-network)
+#    - HEALTHCHECK_PATH, HEALTHCHECK_ACCEPT_CODES
+#
+# 3) Prepare the server:
+#    - a Traefik container must be running on traefik-network
+#    - reverse proxy: ${SERVICE_DOMAIN}:443 → localhost:${TRAEFIK_INTERNAL_PORT}
+#      (e.g. Synology DSM reverse proxy, Nginx, Caddy)
+#
+# 4) Switch to this workflow:
+#    - npx projectops --deploy-style traefik
+#
+# ===================================================================

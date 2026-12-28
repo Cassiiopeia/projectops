@@ -15,6 +15,7 @@ export function createContext(overrides = {}) {
     paths: new Map(),        // type -> path
     // Deploy/publish axes (type-independent. null = unset)
     deployTarget: null,      // 'docker-ssh' (default) | 'vercel' | 'none'
+    deployStyle: "",         // Server deploy style: simple | nginx | traefik, "" = not chosen
     publishTargets: null,    // subset of ['nexus','npm','github-packages']
     includeSecretBackup: null,
     projectsSync: null,  // Whether to include Projects board sync. null = unset (new false / already-installed repos keep it)

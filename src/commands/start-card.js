@@ -31,7 +31,7 @@ function releaseValue(settings) {
 
 function deployValue(settings, found) {
   const parts = [];
-  if (settings.deployTarget !== "none") parts.push(t(`start.deploy.${settings.deployTarget}`));
+  if (settings.deployTarget !== "none") parts.push(`${t(`start.deploy.${settings.deployTarget}`)}${settings.deployStyle && settings.deployTarget === "docker-ssh" ? ` (${settings.deployStyle})` : ""}`);
   if (settings.publishTargets.length) parts.push(settings.publishTargets.join(", "));
   if (settings.includeSecretBackup) parts.push(t("start.deploy.secret"));
   if (parts.length) return parts.join(" + ");

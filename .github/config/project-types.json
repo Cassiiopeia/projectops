@@ -91,6 +91,8 @@
     "root_resolver": null,
     "deploy_trigger_workflows": [
       "PROJECT-SPRING-SIMPLE-CICD.yaml",
+      "PROJECT-SPRING-NONSTOP-NGINX-CICD.yaml",
+      "PROJECT-SPRING-NONSTOP-TRAEFIK-CICD.yaml",
       "PROJECT-SPRING-NEXUS-PUBLISH.yml",
       "PROJECT-SPRING-GITHUB-PACKAGES-PUBLISH.yml"
     ]
@@ -116,7 +118,7 @@
     "is_app": false,
     "launch_kinds": ["server"],
     "root_resolver": null,
-    "deploy_trigger_workflows": ["PROJECT-PYTHON-SIMPLE-CICD.yaml"]
+    "deploy_trigger_workflows": ["PROJECT-PYTHON-SIMPLE-CICD.yaml", "PROJECT-PYTHON-NONSTOP-TRAEFIK-CICD.yaml"]
   },
   {
     "id": "react",
@@ -144,7 +146,7 @@
     "is_app": false,
     "launch_kinds": ["web"],
     "root_resolver": null,
-    "deploy_trigger_workflows": ["PROJECT-REACT-CICD.yaml"]
+    "deploy_trigger_workflows": ["PROJECT-REACT-CICD.yaml", "PROJECT-REACT-NONSTOP-TRAEFIK-CICD.yaml"]
   },
   {
     "id": "react-native",

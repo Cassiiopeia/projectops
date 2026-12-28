@@ -4,6 +4,8 @@ export default {
   "args.projectVersion": "--project-version 값은 x.y.z (예: 1.0.0) 형식이어야 합니다: '{v}'",
   "args.unsupportedType": "지원하지 않는 타입: '{type}'\n지원 타입: {valid}",
   "args.typeEmpty": "--type 인자가 비어 있습니다",
+  "args.deployStyle": "--deploy-style 값은 {values} 중 하나여야 합니다: '{v}'",
+  "copy.deployStyleStillOn": "{file} 은 직접 고친 파일이라 그대로 두었는데, {style} 배포와 함께 push 때 실행됩니다. 이 파일의 push 를 주석 처리하지 않으면 push 마다 두 번 배포됩니다",
   "args.deploy": "--deploy 값은 {values} 중 하나여야 합니다: '{v}'",
   "args.publish": "--publish 값은 {values} csv여야 합니다: '{v}'",
   "args.deployBranch": "--deploy-branch 값은 글자·숫자·. _ - / 로 이루어진 브랜치명이어야 합니다: '{v}'",

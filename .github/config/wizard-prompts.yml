@@ -27,6 +27,13 @@ SERVICE_DOMAIN:
   label_ko: "서비스 도메인"
   help_ko: "배포 후 외부에서 접속할 운영 도메인입니다. 실제 보유한 도메인으로 바꿔야 합니다."
 
+HEALTHCHECK_PATH:
+  label: "Health check path (zero-downtime deploy)"
+  help: "Path that answers 200 once the app is ready. The zero-downtime deploy moves traffic to the new version only after it does."
+  example: "/health"
+  label_ko: "상태 확인 경로 (무중단배포)"
+  help_ko: "앱이 준비되면 200을 돌려주는 경로입니다. 무중단배포는 이 응답을 확인한 뒤에만 새 버전으로 요청을 보냅니다."
+
 JAVA_VERSION:
   label: "Build JDK version"
   help: "JDK version on the GitHub Actions build runner. Usually 21 for Spring and 17 for Flutter Android."

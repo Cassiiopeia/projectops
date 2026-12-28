@@ -7,7 +7,7 @@
 #
 # This workflow is the zero-downtime deploy option.
 # The default deploy is PROJECT-SPRING-SIMPLE-CICD.yaml.
-# To switch, uncomment push.branches below + comment out the push trigger in SIMPLE-CICD.
+# The setup wizard turns the push trigger on for the chosen deploy only (npx projectops --deploy-style simple|nginx|traefik).
 #
 # ===================================================================
 # 🔑 Required GitHub Secrets
@@ -46,16 +46,17 @@
 # SSH_CONNECTION_TIMEOUT: connection timeout (default: 60s)
 #
 # ⏱️ Health check:
-# HEALTHCHECK_PATH: GET path called through Traefik (default: /)
+# HEALTHCHECK_PATH: path checked inside the container and through Traefik (default: /actuator/health)
 # HEALTHCHECK_ACCEPT_CODES: HTTP codes accepted as passing (| separated, default: 200|301|302|308)
 # HEALTHCHECK_MAX_RETRIES: max attempts (default: 36)
 # HEALTHCHECK_RETRY_INTERVAL: retry interval in seconds (default: 5)
-# IN_FLIGHT_WAIT: seconds to wait before removing the old container (default: 10)
+# STOP_TIMEOUT: seconds the old container gets to finish running requests (default: 70)
 #
 # 💡 Prerequisites:
 #   - a Traefik container must be running on traefik-network on the deploy server
 #   - reverse proxy: ${SERVICE_DOMAIN}:443 → localhost:${TRAEFIK_INTERNAL_PORT}
 #     (e.g. Synology DSM reverse proxy, Nginx, Caddy)
+# Both versions answer for a few seconds during the swap, so the new one must work beside the old one.
 # ===================================================================
 
 name: PROJECT-SPRING-NONSTOP-TRAEFIK-CICD
@@ -63,18 +64,23 @@ name: PROJECT-SPRING-NONSTOP-TRAEFIK-CICD
 # ===================================================================
 # Trigger settings
 # ===================================================================
-# The automatic trigger on deploy branch push is commented out.
-# To switch to this workflow, uncomment push.branches below.
+# push is on only when this deploy style was chosen. Two deploys with push on would deploy twice.
 on:
   # push:
   #   branches:
   #     - main
+  #   # @wizard paths-anchor (for monorepos the integrator injects the paths filter here)
   workflow_dispatch:
 
 permissions:
   # GITHUB_TOKEN only reads. Declaring it keeps this workflow from gaining more permissions than needed
   # even if the repo default later changes to write (#595).
   contents: read
+
+# Two deploys must never touch the same color. A running deploy always finishes
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 # ===================================================================
 # Environment variables
@@ -83,6 +89,7 @@ env:
   # 🔧 Project settings - change to your real project name
   PROJECT_NAME: "__PROJECT_NAME__"  # @wizard ask:@repo
   SERVICE_DOMAIN: "__SERVICE_DOMAIN__"  # @wizard ask:example.com
+  PROJECT_PATH: "."  # @wizard auto:project-path
 
   # ☁️ Spring Boot settings
   SPRING_PROFILE: "prod"
@@ -91,7 +98,7 @@ env:
 
   # 📁 Path settings
   APPLICATION_YML_DIR: "__APPLICATION_YML_DIR__"  # @wizard auto:spring-app-yml-dir
-  DOCKERFILE_PATH: "./Dockerfile"
+  DOCKERFILE_PATH: "Dockerfile"  # relative to PROJECT_PATH
 
   # 🌐 Port and container settings
   CONTAINER_INTERNAL_PORT: "8080"
@@ -101,6 +108,11 @@ env:
   TRAEFIK_ENTRYPOINT: "web"
   TRAEFIK_INTERNAL_PORT: "8079"
   EXTRA_NETWORKS: ""
+
+  # 🔒 Config file: "false" builds it into the image, "true" keeps it on the server and mounts it read-only.
+  # Use "true" when the Docker Hub repository is public: anyone can read files inside a public image.
+  # The file is readable by root only, so the app must run as root in the container
+  MOUNT_CONFIG: "false"
 
   # 📦 Volume mount settings
   ENABLE_VOLUME_MOUNT: "false"
@@ -118,11 +130,11 @@ env:
   SSH_CONNECTION_TIMEOUT: "60s"
 
   # ⏱️ Health check settings
-  HEALTHCHECK_PATH: "/"
+  HEALTHCHECK_PATH: "/actuator/health"  # @wizard ask:/actuator/health
   HEALTHCHECK_ACCEPT_CODES: "200|301|302|308"
   HEALTHCHECK_MAX_RETRIES: "36"
   HEALTHCHECK_RETRY_INTERVAL: "5"
-  IN_FLIGHT_WAIT: "10"
+  STOP_TIMEOUT: "70"  # longer than the 60s Spring waits for running requests
 
 jobs:
   # ===================================================================
@@ -131,6 +143,9 @@ jobs:
   build:
     name: Build Spring Boot application
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.PROJECT_PATH }}
 
     steps:
       - name: Check out code
@@ -147,6 +162,8 @@ jobs:
         run: chmod +x gradlew
 
       - name: Create application-prod.yml
+        if: env.MOUNT_CONFIG != 'true'
+        working-directory: ${{ github.workspace }}  # APPLICATION_YML_DIR starts at the repository root
         env:
           APPLICATION_PROD_YML: ${{ secrets.APPLICATION_PROD_YML }}
         run: |
@@ -178,15 +195,15 @@ jobs:
         uses: actions/cache@v6
         with:
           path: /tmp/.buildx-cache
-          key: ${{ runner.os }}-buildx-${{ hashFiles('Dockerfile') }}
+          key: ${{ runner.os }}-buildx-${{ hashFiles(format('{0}/{1}', env.PROJECT_PATH, env.DOCKERFILE_PATH)) }}
           restore-keys: |
             ${{ runner.os }}-buildx-
 
       - name: Build and push Docker image
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
-          context: .
-          file: ${{ env.DOCKERFILE_PATH }}
+          context: ${{ env.PROJECT_PATH }}
+          file: ${{ env.PROJECT_PATH }}/${{ env.DOCKERFILE_PATH }}
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.PROJECT_NAME }}:${{ github.ref_name }}
           cache-from: type=local,src=/tmp/.buildx-cache
@@ -224,7 +241,9 @@ jobs:
           HEALTHCHECK_ACCEPT_CODES: ${{ env.HEALTHCHECK_ACCEPT_CODES }}
           HEALTHCHECK_MAX_RETRIES: ${{ env.HEALTHCHECK_MAX_RETRIES }}
           HEALTHCHECK_RETRY_INTERVAL: ${{ env.HEALTHCHECK_RETRY_INTERVAL }}
-          IN_FLIGHT_WAIT: ${{ env.IN_FLIGHT_WAIT }}
+          STOP_TIMEOUT: ${{ env.STOP_TIMEOUT }}
+          MOUNT_CONFIG: ${{ env.MOUNT_CONFIG }}
+          CONFIG_CONTENT: ${{ env.MOUNT_CONFIG == 'true' && secrets.APPLICATION_PROD_YML || '' }}
           BRANCH_REF: ${{ github.ref_name }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
@@ -237,7 +256,7 @@ jobs:
           port: ${{ env.SSH_PORT }}
           command_timeout: ${{ env.SSH_COMMAND_TIMEOUT }}
           timeout: ${{ env.SSH_CONNECTION_TIMEOUT }}
-          envs: PROJECT_NAME,SERVICE_DOMAIN,CONTAINER_INTERNAL_PORT,SPRING_PROFILE,ENABLE_VOLUME_MOUNT,VOLUME_HOST_PATH,VOLUME_CONTAINER_PATH,EXTRA_NETWORKS,TRAEFIK_NETWORK,TRAEFIK_ENTRYPOINT,TRAEFIK_INTERNAL_PORT,HEALTHCHECK_PATH,HEALTHCHECK_ACCEPT_CODES,HEALTHCHECK_MAX_RETRIES,HEALTHCHECK_RETRY_INTERVAL,IN_FLIGHT_WAIT,BRANCH_REF,DOCKERHUB_USERNAME,SERVER_PASSWORD,SSH_AUTH_METHOD
+          envs: PROJECT_NAME,SERVICE_DOMAIN,CONTAINER_INTERNAL_PORT,SPRING_PROFILE,ENABLE_VOLUME_MOUNT,VOLUME_HOST_PATH,VOLUME_CONTAINER_PATH,EXTRA_NETWORKS,TRAEFIK_NETWORK,TRAEFIK_ENTRYPOINT,TRAEFIK_INTERNAL_PORT,HEALTHCHECK_PATH,HEALTHCHECK_ACCEPT_CODES,HEALTHCHECK_MAX_RETRIES,HEALTHCHECK_RETRY_INTERVAL,STOP_TIMEOUT,MOUNT_CONFIG,CONFIG_CONTENT,BRANCH_REF,DOCKERHUB_USERNAME,SERVER_PASSWORD,SSH_AUTH_METHOD
           script: |
             set -e
             export PATH=$PATH:/usr/local/bin
@@ -253,7 +272,10 @@ jobs:
             echo "🔐 SSH auth method: ${SSH_AUTH_METHOD}"
 
             IMAGE="${DOCKERHUB_USERNAME}/${PROJECT_NAME}:${BRANCH_REF}"
-            ROUTER_NAME="${PROJECT_NAME}"
+            CONTAINER_NAME="${PROJECT_NAME}"
+            ROUTER_NAME="${CONTAINER_NAME}"
+            # Seconds Traefik needs to notice a health change
+            ROUTING_WAIT=4
 
             echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
             echo "🚀 Starting Blue-Green zero-downtime deploy"
@@ -271,35 +293,49 @@ jobs:
             SUDO docker pull "${IMAGE}"
 
             # ============================================================
-            # 2. Find the current active container color (by whether it has Traefik labels)
+            # 2. Find the color that serves now
             # ============================================================
-            ACTIVE=$(SUDO docker ps \
-              --filter "label=traefik.http.routers.${ROUTER_NAME}.rule" \
-              --filter "name=${PROJECT_NAME}-" \
-              --format "{{.Names}}" | head -1 || echo "")
+            # healthy = in Traefik routing. "running" comes from a container without a health check (deployed by an older template)
+            state_of() { SUDO docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$1" 2>/dev/null || true; }
+            is_serving() { case "$(state_of "$1")" in healthy|running) return 0 ;; *) return 1 ;; esac; }
+            has_container() { SUDO docker ps -a --format '{{.Names}}' | grep -qx "$1"; }
 
-            if [ "$ACTIVE" = "${PROJECT_NAME}-blue" ]; then
-              NEW_COLOR="green"
-              OLD_COLOR="blue"
-            elif [ "$ACTIVE" = "${PROJECT_NAME}-green" ]; then
-              NEW_COLOR="blue"
-              OLD_COLOR="green"
+            if is_serving "${CONTAINER_NAME}-blue"; then
+              OLD_NAME="${CONTAINER_NAME}-blue"; NEW_NAME="${CONTAINER_NAME}-green"
             else
-              # First deploy or no active one → start from blue
-              NEW_COLOR="blue"
-              OLD_COLOR="green"
+              OLD_NAME="${CONTAINER_NAME}-green"; NEW_NAME="${CONTAINER_NAME}-blue"
             fi
+            echo "🎨 old=${OLD_NAME} → new=${NEW_NAME}"
 
-            NEW_NAME="${PROJECT_NAME}-${NEW_COLOR}"
-            OLD_NAME="${PROJECT_NAME}-${OLD_COLOR}"
+            # With this file the health check fails on purpose: Traefik stops sending requests while the container keeps running
+            DRAIN_FILE="/tmp/.pops-drain"
+            drain() {
+              SUDO docker exec "$1" touch "${DRAIN_FILE}" >/dev/null 2>&1 || true
+              for i in $(seq 1 30); do
+                # No health check (older template): nothing to wait for
+                case "$(state_of "$1")" in healthy) sleep 1 ;; *) break ;; esac
+              done
+              [ "$(state_of "$1")" != "healthy" ] || { echo "❌ $1 is still in routing"; return 1; }
+              sleep "${ROUTING_WAIT}"
+              echo "🚰 Out of routing: $1"
+            }
 
-            echo "🎨 active=${ACTIVE:-none} → new=${NEW_NAME}, old=${OLD_NAME}"
+            # docker stop lets running requests finish. Only this container's image is removed: a server-wide prune would hit other projects
+            stop_and_remove() {
+              SUDO timeout $((STOP_TIMEOUT + 20)) docker stop -t "${STOP_TIMEOUT}" "$1" >/dev/null || { echo "⚠️ $1 does not stop"; return 1; }
+              removed_image=$(SUDO docker inspect --format '{{.Image}}' "$1")
+              SUDO docker rm "$1" >/dev/null
+              SUDO docker rmi "${removed_image}" >/dev/null 2>&1 || echo "ℹ️ Keeping the image, another container uses it"
+            }
 
             # ============================================================
             # 3. Clean up a leftover container in the same slot (idle side)
             # ============================================================
-            echo "🗑️ Cleaning up idle slot: ${NEW_NAME}"
-            SUDO docker rm -f "${NEW_NAME}" 2>/dev/null || true
+            if has_container "${NEW_NAME}"; then
+              echo "🗑️ Cleaning up idle slot: ${NEW_NAME}"
+              if is_serving "${NEW_NAME}"; then drain "${NEW_NAME}"; fi
+              stop_and_remove "${NEW_NAME}"
+            fi
 
             # ============================================================
             # 4. Build volume mount options
@@ -316,25 +352,57 @@ jobs:
               echo "ℹ️ Volume mount disabled"
             fi
 
+            # Config file kept out of the image: written on the server, mounted read-only
+            if [ "${MOUNT_CONFIG}" = "true" ]; then
+              [ -n "${CONFIG_CONTENT}" ] || { echo "❌ MOUNT_CONFIG is true but the APPLICATION_PROD_YML secret is empty"; exit 1; }
+              CONFIG_FILE="${VOLUME_HOST_PATH}/config/application-prod.yml"
+              CONFIG_TEMP=$(umask 077 && mktemp)
+              printf '%s\n' "${CONFIG_CONTENT}" > "${CONFIG_TEMP}"
+              SUDO mkdir -p "${VOLUME_HOST_PATH}/config"
+              SUDO cp "${CONFIG_TEMP}" "${CONFIG_FILE}"
+              SUDO chmod 600 "${CONFIG_FILE}"
+              rm -f "${CONFIG_TEMP}"
+              VOLUME_MOUNT_OPTION="${VOLUME_MOUNT_OPTION} -v ${CONFIG_FILE}:/app/config/application-prod.yml:ro -e SPRING_CONFIG_ADDITIONAL_LOCATION=optional:file:/app/config/"
+              echo "🔒 Config file mounted: /app/config/application-prod.yml"
+            fi
+
             # ============================================================
             # 5. Start the new container (with Traefik labels)
             # ============================================================
-            # Traefik takes containers out of routing until Docker HEALTHCHECK reports healthy.
-            # Without it, traffic arrives right after docker run (the seconds while the app starts) and gives Bad Gateway (#733 measured).
-            # It is container config, not a label, so the old container and Traefik config never disagree (the first deploy after an upgrade is safe too).
-            # Uses curl → wget → bash TCP in that order, and passes if no tool exists (no check, old behavior).
+            # Until this fails or passes, the old container keeps serving and is never stopped
+            DEPLOY_OK=false
+            rollback_on_failure() {
+              status=$?
+              if [ "${DEPLOY_OK}" != "true" ]; then
+                echo "⚠️ Deploy failed: going back to ${OLD_NAME}. Last 200 log lines of ${NEW_NAME}:"
+                SUDO docker logs --tail 200 "${NEW_NAME}" || true
+                if has_container "${OLD_NAME}"; then
+                  SUDO docker exec "${OLD_NAME}" rm -f "${DRAIN_FILE}" >/dev/null 2>&1 || true
+                  for i in $(seq 1 30); do is_serving "${OLD_NAME}" && break; sleep 1; done
+                  # Remove the new container only when the old one is back in routing
+                  is_serving "${OLD_NAME}" || { echo "❌ ${OLD_NAME} is not back: keeping both containers"; exit $status; }
+                  sleep "${ROUTING_WAIT}"
+                fi
+                SUDO docker rm -f "${NEW_NAME}" >/dev/null 2>&1 || true
+              fi
+              exit $status
+            }
+            trap rollback_on_failure EXIT
+
+            # Traefik keeps a container out of routing until its Docker health check passes. It is container config, not a label:
+            # labels must stay the same on both colors, or Traefik drops the whole service.
+            # Uses curl → wget → bash TCP, whichever the image has. Without any of them the check always passes.
             HEALTH_URL="http://127.0.0.1:${CONTAINER_INTERNAL_PORT}${HEALTHCHECK_PATH}"
-            # With /tmp/.pops-drain present it is deliberately unhealthy — so Traefik drops the old container from routing first during a swap
-            HEALTH_CMD="[ -f /tmp/.pops-drain ] && exit 1; if command -v curl >/dev/null 2>&1; then curl -fsS -o /dev/null ${HEALTH_URL}; elif command -v wget >/dev/null 2>&1; then wget -q -O /dev/null ${HEALTH_URL}; elif command -v bash >/dev/null 2>&1; then bash -c 'exec 3<>/dev/tcp/127.0.0.1/${CONTAINER_INTERNAL_PORT}'; else exit 0; fi"
+            HEALTH_CMD="[ -f ${DRAIN_FILE} ] && exit 1; if command -v curl >/dev/null 2>&1; then curl -s -o /dev/null -w '%{http_code}' ${HEALTH_URL} | grep -Eq '^(${HEALTHCHECK_ACCEPT_CODES})\$'; elif command -v wget >/dev/null 2>&1; then wget -S -O /dev/null ${HEALTH_URL} 2>&1 | grep -Eq 'HTTP/[0-9.]+ (${HEALTHCHECK_ACCEPT_CODES})'; elif command -v bash >/dev/null 2>&1; then bash -c 'exec 3<>/dev/tcp/127.0.0.1/${CONTAINER_INTERNAL_PORT}'; else exit 0; fi"
 
             echo "🐳 Starting new container: ${NEW_NAME}"
-              # Bring the service back automatically after a server reboot or Docker restart (#727)
+            # Bring the service back automatically after a server reboot or Docker restart (#727)
             SUDO docker run -d \
               --name "${NEW_NAME}" \
               --restart unless-stopped \
               --health-cmd "${HEALTH_CMD}" \
               --health-interval 2s \
-              --health-timeout 3s \
+              --health-timeout 5s \
               --health-retries 3 \
               --network "${TRAEFIK_NETWORK}" \
               --label "traefik.enable=true" \
@@ -343,6 +411,8 @@ jobs:
               --label "traefik.http.services.${ROUTER_NAME}.loadbalancer.server.port=${CONTAINER_INTERNAL_PORT}" \
               -e TZ=Asia/Seoul \
               -e "SPRING_PROFILES_ACTIVE=${SPRING_PROFILE}" \
+              -e SERVER_SHUTDOWN=graceful \
+              -e SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE=60s \
               ${VOLUME_MOUNT_OPTION} \
               "${IMAGE}"
 
@@ -363,83 +433,52 @@ jobs:
             SUDO docker inspect "${NEW_NAME}" --format '{{range $k, $v := .Config.Labels}}  {{$k}} = {{$v}}{{"\n"}}{{end}}' | grep traefik || true
 
             # ============================================================
-            # 8. Health check — confirm routing through Traefik
+            # 8. Wait for the new container itself
             # ============================================================
+            # Asking through the domain is not enough: the old container answers there and the check passes too early
             MAX_WAIT=$((HEALTHCHECK_MAX_RETRIES * HEALTHCHECK_RETRY_INTERVAL))
-            echo "⏳ Starting health check (up to ${MAX_WAIT}s, ${HEALTHCHECK_MAX_RETRIES} tries × ${HEALTHCHECK_RETRY_INTERVAL}s)"
-
-            RETRY_COUNT=0
-            HEALTHCHECK_SUCCESS=false
-
-            while [ $RETRY_COUNT -lt $HEALTHCHECK_MAX_RETRIES ]; do
+            echo "⏳ Waiting for ${NEW_NAME} to become healthy (up to ${MAX_WAIT}s)"
+            for i in $(seq 1 ${HEALTHCHECK_MAX_RETRIES}); do
               sleep ${HEALTHCHECK_RETRY_INTERVAL}
-              RETRY_COUNT=$((RETRY_COUNT + 1))
-
-              STATUS=$(SUDO docker inspect --format='{{.State.Status}}' "${NEW_NAME}" 2>/dev/null || echo "not_found")
-
-              if [ "$STATUS" = "exited" ]; then
-                echo "❌ Container exited unexpectedly. Last 200 log lines:"
-                echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-                SUDO docker logs --tail 200 "${NEW_NAME}"
-                echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-                echo "ℹ️ Keeping container ${NEW_NAME} (not removed automatically) — for manual checks and debugging"
-                echo "ℹ️ old=${OLD_NAME} stays as it is if present → effectively an automatic rollback"
+              STATE=$(state_of "${NEW_NAME}")
+              [ "${STATE}" != "healthy" ] || break
+              RESTARTS=$(SUDO docker inspect --format '{{.RestartCount}}' "${NEW_NAME}" 2>/dev/null || true)
+              if [ "${RESTARTS:-0}" -ge 3 ]; then
+                echo "❌ ${NEW_NAME} keeps restarting"
                 exit 1
               fi
-
-              if [ "$STATUS" = "running" ]; then
-                HTTP_CODE=$(curl -sm 5 -o /dev/null -w "%{http_code}" \
-                  -H "Host: ${SERVICE_DOMAIN}" \
-                  "http://localhost:${TRAEFIK_INTERNAL_PORT}${HEALTHCHECK_PATH}" 2>/dev/null || echo "000")
-
-                if echo "$HTTP_CODE" | grep -Eq "^(${HEALTHCHECK_ACCEPT_CODES})$"; then
-                  echo "✅ Health check passed (${RETRY_COUNT}/${HEALTHCHECK_MAX_RETRIES}) HTTP=${HTTP_CODE}"
-                  HEALTHCHECK_SUCCESS=true
-                  break
-                fi
-              fi
-
-              echo "⏳ Waiting (${RETRY_COUNT}/${HEALTHCHECK_MAX_RETRIES}) status=${STATUS} http=${HTTP_CODE:-?}"
+              echo "⏳ Waiting (${i}/${HEALTHCHECK_MAX_RETRIES}) state=${STATE:-not_found}"
             done
-
-            if [ "$HEALTHCHECK_SUCCESS" = "false" ]; then
+            if [ "$(state_of "${NEW_NAME}")" != "healthy" ]; then
               echo "❌ Health check timed out (${MAX_WAIT}s)"
-              echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-              echo "🔍 Last 200 log lines of ${NEW_NAME}:"
-              echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-              SUDO docker logs --tail 200 "${NEW_NAME}"
-              echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-              echo "ℹ️ Keeping container ${NEW_NAME} (not removed automatically) — for manual checks and debugging"
-              echo "ℹ️ old=${OLD_NAME} stays as it is if present → effectively an automatic rollback"
               exit 1
             fi
+            echo "✅ ${NEW_NAME} is healthy"
+            sleep "${ROUTING_WAIT}"
 
             # ============================================================
-            # 9. Handle in-flight requests + remove the old container automatically
+            # 9. Take the old container out of routing, check the new one, then stop the old one
             # ============================================================
-            if SUDO docker ps -a --format '{{.Names}}' | grep -Eq "^${OLD_NAME}$"; then
-              # This deploy's previous image ID — only this is removed below (a server-wide prune removes other projects' images, #734)
-              OLD_IMAGE_ID=$(SUDO docker inspect --format '{{.Image}}' "${OLD_NAME}" 2>/dev/null || true)
-              # Make the old container unhealthy so Traefik drops it from routing first (applies to containers deployed by this template;
-              # older containers have no health check, so nothing happens and the old behavior applies). Reduces 502s at removal (#733).
-              SUDO docker exec "${OLD_NAME}" touch /tmp/.pops-drain >/dev/null 2>&1 || true
-              echo "⏱️ Waiting for in-flight requests (${IN_FLIGHT_WAIT}s)"
-              sleep ${IN_FLIGHT_WAIT}
-              echo "🗑️ Removing old=${OLD_NAME}"
-              SUDO docker rm -f "${OLD_NAME}"
-              if [ -n "${OLD_IMAGE_ID}" ]; then
-                if SUDO docker rmi "${OLD_IMAGE_ID}" >/dev/null 2>&1; then
-                  echo "🧹 Removing the previous image: ${OLD_IMAGE_ID}"
-                else
-                  echo "ℹ️ Keeping the previous image, another container uses it"
-                fi
-              fi
-            else
-              echo "ℹ️ No old=${OLD_NAME} — skipping cleanup"
+            if is_serving "${OLD_NAME}"; then drain "${OLD_NAME}"; fi
+
+            ROUTE_OK=false
+            for i in $(seq 1 5); do
+              HTTP_CODE=$(curl -sm 10 -o /dev/null -w "%{http_code}" -H "Host: ${SERVICE_DOMAIN}" "http://127.0.0.1:${TRAEFIK_INTERNAL_PORT}${HEALTHCHECK_PATH}" || true)
+              if echo "${HTTP_CODE}" | grep -Eq "^(${HEALTHCHECK_ACCEPT_CODES})$"; then ROUTE_OK=true; break; fi
+              sleep 2
+            done
+            if [ "${ROUTE_OK}" != "true" ]; then
+              echo "❌ No answer through Traefik (HTTP=${HTTP_CODE})"
+              exit 1
             fi
+            echo "✅ Traefik answers from ${NEW_NAME} (HTTP=${HTTP_CODE})"
+            DEPLOY_OK=true
 
-            # Image cleanup above removed only this deploy's previous image.
-            # No server-wide prune (docker image prune -af): it would remove other projects' images on the same server (#734).
+            # The new version already serves, so a container that refuses to stop does not fail the deploy
+            if has_container "${OLD_NAME}"; then
+              echo "🗑️ Removing old=${OLD_NAME} (running requests get up to ${STOP_TIMEOUT}s)"
+              stop_and_remove "${OLD_NAME}" || true
+            fi
 
             echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
             echo "✅ Zero-downtime deploy complete. active=${NEW_NAME}"
@@ -467,7 +506,6 @@ jobs:
 #      (e.g. Synology DSM reverse proxy, Nginx, Caddy)
 #
 # 4) Switch to this workflow:
-#    - uncomment push.branches in this file
-#    - comment out the push trigger in PROJECT-SPRING-SIMPLE-CICD.yaml
+#    - npx projectops --deploy-style traefik
 #
 # ===================================================================

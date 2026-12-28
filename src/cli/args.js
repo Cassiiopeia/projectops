@@ -5,6 +5,7 @@ import { VALID_TYPES } from "../context.js";
 import { SUPPORTED_LANGS, t } from "../i18n/index.js";
 import { REPO_LANGUAGES } from "../core/repo-language.js";
 
+import { DEPLOY_STYLES } from "../core/deploy-style.js";
 import { DEPLOY_TARGETS, PUBLISH_TARGETS, INTENT_VALUES, LABEL_STYLES, ISSUE_COMMENT_LANGUAGES } from "../core/constants.js";
 
 // core/constants.js owns the value lists. Re-exported here so existing import paths keep working.
@@ -41,6 +42,7 @@ export function parseArgs(argv) {
     types: [],
     primaryType: "",
     deployTarget: null,      // Deploy axis: docker-ssh|vercel|none, null = unset
+    deployStyle: null,       // Server deploy style: simple|nginx|traefik, null = unset
     publishTargets: null,    // Publish axis: target array, null = unset
     publishRemovals: [],     // --no-nexus, --no-npm-publish without --publish: taken out of the stored list
     releaseBranch: "",       // Deploy branch: --release-branch, empty = not given (stored value, else layout A with deploy)
@@ -132,6 +134,14 @@ export function parseArgs(argv) {
           throw new CliError(t("args.deploy", { values: DEPLOY_TARGETS.join(" | "), v }));
         }
         result.deployTarget = v;
+        break;
+      }
+      case "--deploy-style": {
+        const v = args.shift() ?? "";
+        if (!DEPLOY_STYLES.includes(v)) {
+          throw new CliError(t("args.deployStyle", { values: DEPLOY_STYLES.join(" | "), v }));
+        }
+        result.deployStyle = v;
         break;
       }
       case "--publish": {
