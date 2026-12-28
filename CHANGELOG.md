@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.218.0  
-**Last updated:** 2026-12-27T10:37:29Z  
+**Current version:** 4.218.1  
+**Last updated:** 2026-12-28T01:26:59Z  
+
+---
+
+## [4.218.1] - 2026-12-28
+
+**PR:** #2458  
+
+**Bug fixes**
+- iOS test builds no longer upload a version Apple has already closed: versions in review count as closed, the version is decided again right before archiving, and a build rejected while processing fails the run with the error codes ([#2456](https://github.com/Cassiiopeia/projectops/issues/2456))
+- App gestures (tap, swipe, back, type) refuse to run when the target app is not in the foreground ([#2453](https://github.com/Cassiiopeia/projectops/issues/2453))
 
 ---
 
