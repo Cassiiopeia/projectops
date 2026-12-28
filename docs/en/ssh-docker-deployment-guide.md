@@ -497,10 +497,10 @@ Error: tree connect failed: NT_STATUS_BAD_NETWORK_NAME
 
 #### Health check failed
 ```
-Error: Health check timeout after 60 seconds
+❌ Log pattern not matched: could not find the application start log
 ```
 **Fix**:
-1. Check how long the application takes to start (increase MAX_RETRIES if it needs more than 60 seconds)
+1. Check how long the application takes to start (the default waits up to 120 seconds; increase `HEALTHCHECK_MAX_RETRIES` if it needs more)
 2. Check the health check endpoint (`/actuator/health` or `/`)
 3. Check the container logs: `docker logs {container_name}`
 

@@ -38,8 +38,8 @@
 # ⏱️ Health check:
 # HEALTHCHECK_WAIT_SECONDS: initialization wait (default: 10 seconds)
 # HEALTHCHECK_PATH: HTTP endpoint path (empty = logs only)
-# HEALTHCHECK_MAX_RETRIES: HTTP retry count (default: 5)
-# HEALTHCHECK_RETRY_INTERVAL: retry interval (default: 3 seconds)
+# HEALTHCHECK_MAX_RETRIES: retry count (default: 23, up to 120 seconds in total)
+# HEALTHCHECK_RETRY_INTERVAL: retry interval (default: 5 seconds)
 # HEALTHCHECK_LOG_PATTERN: fallback log search pattern
 #
 # 💡 HEALTHCHECK_PATH examples:
@@ -119,8 +119,8 @@ env:
   # ⏱️ Health check settings
   HEALTHCHECK_WAIT_SECONDS: "10"  # container initialization wait (seconds)
   HEALTHCHECK_PATH: "/actuator/health"  # HTTP endpoint path (empty = log pattern only)
-  HEALTHCHECK_MAX_RETRIES: "5"  # HTTP retry count
-  HEALTHCHECK_RETRY_INTERVAL: "3"  # retry interval (seconds)
+  HEALTHCHECK_MAX_RETRIES: "23"  # retry count (10s + 22 x 5s = up to 120s)
+  HEALTHCHECK_RETRY_INTERVAL: "5"  # retry interval (seconds)
   HEALTHCHECK_LOG_PATTERN: "Tomcat started on port"  # fallback log search pattern
 
 jobs:
@@ -431,38 +431,51 @@ jobs:
             fi
             echo "✅ Container process is running"
 
-            # Step 2: HTTP endpoint check (if configured)
+            # Step 2: wait for the application (HTTP endpoint if configured, log pattern otherwise)
             HEALTHCHECK_SUCCESS=false
-            if [ -n "${{ env.HEALTHCHECK_PATH }}" ]; then
-              echo "🌐 Starting HTTP health check: http://localhost:${PORT}${{ env.HEALTHCHECK_PATH }}"
+            echo "🌐 Starting health check: ${{ env.HEALTHCHECK_PATH }} (http://localhost:${PORT})"
+            for i in $(seq 1 ${{ env.HEALTHCHECK_MAX_RETRIES }}); do
+              echo "  Attempt $i/${{ env.HEALTHCHECK_MAX_RETRIES }}..."
 
-              for i in $(seq 1 ${{ env.HEALTHCHECK_MAX_RETRIES }}); do
-                echo "  Attempt $i/${{ env.HEALTHCHECK_MAX_RETRIES }}..."
+              # A container that stopped or keeps crashing fails now, so the previous version comes back sooner. One or two
+              # restarts are allowed: an app may exit once while its database is still starting
+              STATUS=$(SUDO docker inspect --format '{{.State.Status}}' $CONTAINER_NAME 2>/dev/null || true)
+              RESTARTS=$(SUDO docker inspect --format '{{.RestartCount}}' $CONTAINER_NAME 2>/dev/null || true)
+              if { [ "$STATUS" != "running" ] && [ "$STATUS" != "restarting" ]; } || [ "${RESTARTS:-0}" -ge 3 ]; then
+                echo "❌ Container $CONTAINER_NAME stopped or keeps restarting (status: $STATUS, restarts: $RESTARTS)"
+                SUDO docker logs --tail 50 $CONTAINER_NAME || true
+                exit 1
+              fi
 
-                HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:${PORT}${{ env.HEALTHCHECK_PATH }} || echo "000")
-
+              HTTP_CODE=""
+              if [ -n "${{ env.HEALTHCHECK_PATH }}" ]; then
+                HTTP_CODE=$(curl -s -o /dev/null --max-time 5 -w "%{http_code}" http://localhost:${PORT}${{ env.HEALTHCHECK_PATH }} || true)
                 if [ "$HTTP_CODE" = "200" ]; then
                   echo "✅ HTTP health check passed (status code: $HTTP_CODE)"
                   HEALTHCHECK_SUCCESS=true
                   break
-                else
-                  echo "⚠️ HTTP health check failed (status code: $HTTP_CODE)"
-                  if [ $i -lt ${{ env.HEALTHCHECK_MAX_RETRIES }} ]; then
-                    echo "  Retrying in ${{ env.HEALTHCHECK_RETRY_INTERVAL }}s..."
-                    sleep ${{ env.HEALTHCHECK_RETRY_INTERVAL }}
-                  fi
                 fi
-              done
-
-              # If the HTTP check fails, fall back to log pattern matching
-              if [ "$HEALTHCHECK_SUCCESS" = "false" ]; then
-                echo "⚠️ HTTP health check failed for good, falling back to log pattern matching..."
+                echo "⚠️ HTTP health check failed (status code: $HTTP_CODE)"
               fi
-            else
-              echo "ℹ️ HEALTHCHECK_PATH is not set, using log pattern matching only"
-            fi
 
-            # Step 3: log pattern matching (when HTTP fails or the HTTP check is disabled)
+              # No path, or a path that answers with a redirect, login or 404: waiting longer cannot turn it into 200, so read the log
+              case "$HTTP_CODE" in
+                ""|3*|4*)
+                  if [ -n "${{ env.HEALTHCHECK_LOG_PATTERN }}" ] && SUDO docker logs $CONTAINER_NAME 2>&1 | grep -q "${{ env.HEALTHCHECK_LOG_PATTERN }}"; then
+                    echo "✅ Log pattern matched: the application started correctly"
+                    HEALTHCHECK_SUCCESS=true
+                    break
+                  fi
+                  ;;
+              esac
+
+              if [ $i -lt ${{ env.HEALTHCHECK_MAX_RETRIES }} ]; then
+                echo "  Retrying in ${{ env.HEALTHCHECK_RETRY_INTERVAL }}s..."
+                sleep ${{ env.HEALTHCHECK_RETRY_INTERVAL }}
+              fi
+            done
+
+            # Step 3: last try with the log pattern after the wait is over
             if [ "$HEALTHCHECK_SUCCESS" = "false" ]; then
               echo "📋 Starting log pattern matching: '${{ env.HEALTHCHECK_LOG_PATTERN }}'"
 
