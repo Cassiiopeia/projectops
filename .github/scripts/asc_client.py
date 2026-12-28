@@ -226,6 +226,13 @@ def recent_max_build(app_id: str, token: str) -> int | None:
     return max(nums) if ok and nums else None
 
 
+def build_upload_state(app_id: str, build_number: int, token: str) -> dict | None:
+    """Processing state of an uploaded build: {state, errors, ...}. None while it is not listed yet."""
+    params = {"filter[cfBundleVersion]": str(build_number), "limit": _PAGE_LIMIT}
+    rows = request(_url(f"/v1/apps/{app_id}/buildUploads", params), token).get("data") or []
+    return (rows[0].get("attributes") or {}).get("state") if rows else None
+
+
 def build_exists(app_id: str, build_number: int, token: str) -> bool:
     """Whether a build with this number is already uploaded. True if either finds it.
     If not found but either lookup failed, "absent" cannot be asserted, so AscError is raised

@@ -12,7 +12,8 @@
 #
 # Key points:
 # - manual run via workflow_dispatch or triggered via repository_dispatch
-# - The version comes from version.yml, but if it is released and closed on the App Store, builds use the next patch version
+# - The version comes from version.yml, but if it is released, closed or in review on the App Store, builds use the next patch version
+#   (checked again right before archiving; a build that App Store Connect rejects while processing fails the run)
 #   (Apple rejects a closed version after a 12-18 minute build, so it is avoided before building)
 # - The build number follows .github/scripts/build_number.py (time-based, always increasing), decided just before archiving
 # - If the number or version is rejected, ios_release.py classifies the cause and retries up to 5 times automatically (#643)
@@ -1087,8 +1088,8 @@ jobs:
         uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ github.event.client_payload.branch_name }}
-          VERSION_CHANGED: ${{ needs.prepare-test-build.outputs.version_changed }}
-          VERSION_REASON: ${{ needs.prepare-test-build.outputs.version_reason }}
+          VERSION_CHANGED: ${{ steps.build_phase.outputs.version_changed || needs.prepare-test-build.outputs.version_changed }}
+          VERSION_REASON: ${{ steps.build_phase.outputs.version_reason || needs.prepare-test-build.outputs.version_reason }}
           VERSION_STALE: ${{ needs.prepare-test-build.outputs.version_stale }}
           VERSION_STALE_REASON: ${{ needs.prepare-test-build.outputs.version_stale_reason }}
         with:
@@ -1156,8 +1157,8 @@ jobs:
         uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ github.event.client_payload.branch_name }}
-          VERSION_CHANGED: ${{ needs.prepare-test-build.outputs.version_changed }}
-          VERSION_REASON: ${{ needs.prepare-test-build.outputs.version_reason }}
+          VERSION_CHANGED: ${{ steps.build_phase.outputs.version_changed || needs.prepare-test-build.outputs.version_changed }}
+          VERSION_REASON: ${{ steps.build_phase.outputs.version_reason || needs.prepare-test-build.outputs.version_reason }}
           VERSION_STALE: ${{ needs.prepare-test-build.outputs.version_stale }}
           VERSION_STALE_REASON: ${{ needs.prepare-test-build.outputs.version_stale_reason }}
           REASON_LINE: ${{ steps.build_phase.outputs.reason_line }}
@@ -1306,8 +1307,8 @@ jobs:
         uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ github.event.client_payload.branch_name }}
-          VERSION_CHANGED: ${{ needs.prepare-test-build.outputs.version_changed }}
-          VERSION_REASON: ${{ needs.prepare-test-build.outputs.version_reason }}
+          VERSION_CHANGED: ${{ steps.build_phase.outputs.version_changed || needs.prepare-test-build.outputs.version_changed }}
+          VERSION_REASON: ${{ steps.build_phase.outputs.version_reason || needs.prepare-test-build.outputs.version_reason }}
           VERSION_STALE: ${{ needs.prepare-test-build.outputs.version_stale }}
           VERSION_STALE_REASON: ${{ needs.prepare-test-build.outputs.version_stale_reason }}
         with:
@@ -1382,8 +1383,8 @@ jobs:
         uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ github.event.client_payload.branch_name }}
-          VERSION_CHANGED: ${{ needs.prepare-test-build.outputs.version_changed }}
-          VERSION_REASON: ${{ needs.prepare-test-build.outputs.version_reason }}
+          VERSION_CHANGED: ${{ steps.build_phase.outputs.version_changed || needs.prepare-test-build.outputs.version_changed }}
+          VERSION_REASON: ${{ steps.build_phase.outputs.version_reason || needs.prepare-test-build.outputs.version_reason }}
           VERSION_STALE: ${{ needs.prepare-test-build.outputs.version_stale }}
           VERSION_STALE_REASON: ${{ needs.prepare-test-build.outputs.version_stale_reason }}
           REASON_LINE: ${{ steps.upload_phase.outputs.reason_line || steps.build_phase.outputs.reason_line }}

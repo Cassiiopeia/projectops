@@ -7,7 +7,9 @@ The rules it applies (version closing, Apple upload error classification) live i
 
 Version closing rule: an app version (train) closes the moment it is approved and does not reopen even after developer rejection.
 Uploading to a closed version is rejected after a 12-18 minute build, so test builds switch to
-the next patch version before building and releases fail immediately.
+the next patch version before building (versions in review count as closed, checked again right
+before archiving) and releases fail immediately. A test build also fails when App Store Connect
+rejects it while processing.
 
   - Commands: precheck-version | classify-error | archive-upload
   - Output: always JSON (ok / data / summary / next); logs and ::error:: go to stderr
@@ -44,6 +46,7 @@ from ios_release_rules import (  # noqa: E402  pure rules (version, upload error
     CLOSED_STORE_STATES,
     CLOSED_VERSION_STATES,
     app_target_names,
+    decide_test_version,
     decide_version,
     next_patch,
     parse_version,
@@ -87,11 +90,12 @@ def cmd_precheck(args: argparse.Namespace) -> int:
         app_id = asc_client.find_app_id(args.bundle_id, token)
         if not app_id:
             return _precheck_fallback(args, message("ios_release.asc.app_not_found", bundle_id=args.bundle_id))
-        closed = closed_max(asc_client.list_app_store_versions(app_id, token))
+        versions = asc_client.list_app_store_versions(app_id, token)
     except asc_client.AscError as e:
         return _precheck_fallback(args, str(e))
 
-    d = decide_version(args.version, closed, args.mode)
+    d = (decide_test_version(args.version, versions) if args.mode == "test"
+         else decide_version(args.version, closed_max(versions), args.mode))
     stale = _stale_outputs(args)
     _write_github_output({"version": d["version"], "changed": str(d["changed"]).lower(), "reason": d["reason"], **stale})
     _emit({**d, **stale, "fallback": False, "summary": d["reason"],
@@ -117,6 +121,9 @@ def cmd_classify(args: argparse.Namespace) -> int:
 STATE_NAME = "ios_release_state.json"
 _REEXIST_CHECKS = 3
 _REEXIST_INTERVAL = 20
+# Processing result of a test build: 20 checks, 30 seconds apart (about 10 minutes)
+_PROCESSING_CHECKS = 20
+_PROCESSING_INTERVAL = 30
 
 
 class _Fail(Exception):
@@ -328,13 +335,50 @@ def _next_closed_version(cfg: _Cfg, closed_version: str | None, reason: str) -> 
         raise _Fail(_reason(message("ios_release.fail.with_reason", error=e, reason=reason)))
 
 
+def _recheck_test_version(cfg: _Cfg) -> dict | None:
+    """The store state may have changed while waiting for the runner. None keeps the prepared version."""
+    try:
+        token, app_id = _asc_context(cfg)
+        d = decide_test_version(cfg.version, asc_client.list_app_store_versions(app_id, token))
+    except asc_client.AscError as e:
+        print(f"warning: could not check the version again before building, keeping {cfg.version}: {e}", file=sys.stderr)
+        return None
+    return d if d["changed"] else None
+
+
+def _confirm_processing(cfg: _Cfg, number: int) -> None:
+    """Fail when App Store Connect rejects the uploaded build. An unknown result only warns."""
+    try:
+        token, app_id = _asc_context(cfg)
+        for i in range(_PROCESSING_CHECKS):
+            state = asc_client.build_upload_state(app_id, number, token) or {}
+            if state.get("state") == "COMPLETE":
+                return
+            if state.get("state") == "FAILED":
+                errors = "; ".join(f"{e.get('code')} {e.get('description')}" for e in (state.get("errors") or [])[:3])
+                raise _Fail(_reason(message("ios_release.fail.processing", number=number, errors=errors)))
+            if i < _PROCESSING_CHECKS - 1:
+                sleep(_PROCESSING_INTERVAL)
+    except asc_client.AscError as e:
+        print(f"warning: could not check the processing result of build {number}: {e}", file=sys.stderr)
+        return
+    print(f"::warning::App Store Connect has not finished processing build {number}, its result was not checked",
+          file=sys.stderr)
+
+
 def _phase_build(cfg: _Cfg, info: dict) -> None:
     floors = [cfg.floor, _asc_floor(cfg)]
     nb = build_number.next_build_number(floors=floors)
     number = nb["build_number"]
-    info.update(build_number=number, version=cfg.version, attempts=0, built_at_utc=nb["built_at_utc"])
-    ipa = _archive_and_export(cfg, cfg.version, number)
-    _save_state(cfg, cfg.version, number, 1, ipa)
+    version = cfg.version
+    recheck = _recheck_test_version(cfg) if cfg.mode == "test" else None
+    if recheck:
+        version = recheck["version"]
+        info.update(version_changed="true", version_reason=recheck["reason"])
+        print(f"::notice::{recheck['reason']}", file=sys.stderr)
+    info.update(build_number=number, version=version, attempts=0, built_at_utc=nb["built_at_utc"])
+    ipa = _archive_and_export(cfg, version, number)
+    _save_state(cfg, version, number, 1, ipa)
     info.update(attempts=1, ipa_path=str(ipa))
 
 
@@ -355,12 +399,16 @@ def _phase_upload(cfg: _Cfg, info: dict) -> None:
         except OSError as e:
             print(f"warning: could not save the upload log: {e}", file=sys.stderr)
         if rc == 0:
+            if cfg.mode == "test":
+                _confirm_processing(cfg, number)
             return
 
         r = classify_upload_error(out)
         reason = _reason(r["reason_line"])
         kind = r["kind"]
         if r["is_upload_reported_ok"] and _accept_misread_upload(cfg, env, number, reason):
+            if cfg.mode == "test":
+                _confirm_processing(cfg, number)
             return
         if kind == "other":
             raise _Fail(reason)
