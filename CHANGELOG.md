@@ -1,7 +1,24 @@
 # Changelog
 
-**Current version:** 4.218.1  
-**Last updated:** 2026-12-28T01:26:59Z  
+**Current version:** 4.219.0  
+**Last updated:** 2026-12-28T21:07:17Z  
+
+---
+
+## [4.219.0] - 2026-12-28
+
+**PR:** #2463  
+
+**New features**
+- React, Next.js and Python projects can deploy with Traefik zero-downtime workflows ([#2459](https://github.com/Cassiiopeia/projectops/issues/2459), contributed by @Chuseok22)
+- The setup wizard and `npx projectops --deploy-style simple|nginx|traefik` choose the server deploy style, and only that deploy has its push trigger on
+
+**Bug fixes**
+- The Spring Traefik deploy no longer removes the old container too early: it waits for running requests (`STOP_TIMEOUT`) and checks health at `/actuator/health`
+- The same deploy workflow no longer runs twice at once on one server
+
+**Improvements**
+- The Spring Traefik deploy supports monorepos (`PROJECT_PATH`) and keeping the config file on the server instead of inside the image (`MOUNT_CONFIG`)
 
 ---
 
