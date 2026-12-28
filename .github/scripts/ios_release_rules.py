@@ -25,6 +25,8 @@ CLOSED_STORE_STATES = CLOSED_VERSION_STATES | {
     "READY_FOR_SALE", "PROCESSING_FOR_APP_STORE", "PREORDER_READY_FOR_SALE",
     "DEVELOPER_REMOVED_FROM_SALE", "REMOVED_FROM_SALE",
 }
+# Submitted for review: approval can close the version at any moment, also while a test build waits for a runner
+SUBMITTED_STATES = {"WAITING_FOR_REVIEW", "IN_REVIEW", "WAITING_FOR_EXPORT_COMPLIANCE", "PENDING_CONTRACT"}
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 def parse_version(s: str | None) -> tuple[int, int, int] | None:
     """Accept only 1-3 integers joined by dots. Missing parts become 0; anything else is None."""
@@ -43,12 +45,13 @@ def next_patch(s: str) -> str:
     if t is None:
         raise ValueError(message("ios_release.version_unparsable", value=repr(s)))
     return format_version((t[0], t[1], t[2] + 1))
-def closed_max(versions: list[dict]) -> str | None:
-    """Highest closed version. Checks both new and old state fields and skips unparsable versions."""
+def closed_max(versions: list[dict], include_submitted: bool = False) -> str | None:
+    """Highest closed version (include_submitted: also versions in review). Checks both state fields, skips unparsable ones."""
+    submitted = SUBMITTED_STATES if include_submitted else set()
     best: tuple[int, int, int] | None = None
     for v in versions:
-        closed = (v.get("appVersionState") in CLOSED_VERSION_STATES
-                  or v.get("appStoreState") in CLOSED_STORE_STATES)
+        closed = (v.get("appVersionState") in CLOSED_VERSION_STATES | submitted
+                  or v.get("appStoreState") in CLOSED_STORE_STATES | submitted)
         t = parse_version(v.get("version")) if closed else None
         if t is not None and (best is None or t > best):
             best = t
@@ -73,6 +76,14 @@ def decide_version(current: str, closed: str | None, mode: str) -> dict:
            else message("ios_release.reason.closed_lower", current=current, closed=closed))
     return {"ok": True, "version": nxt, "changed": True, "closed_max": closed,
             "reason": message("ios_release.reason.changed", why=why, next=nxt)}
+def decide_test_version(current: str, versions: list[dict]) -> dict:
+    """Version for a test build: versions in review count as closed too."""
+    reachable = closed_max(versions, include_submitted=True)
+    d = decide_version(current, reachable, "test")
+    if d["changed"] and not decide_version(current, closed_max(versions), "test")["changed"]:
+        why = message("ios_release.reason.submitted", submitted=reachable)
+        d["reason"] = message("ios_release.reason.changed", why=why, next=d["version"])
+    return d
 def stale_branch_reason(current: str, base: str | None) -> str | None:
     """Merge-recommendation reason if the branch version is lower than the default branch's, else None (None quietly if not comparable)."""
     cur_t, base_t = parse_version(current), parse_version(base)
