@@ -16,11 +16,14 @@ projectops provides deployment workflows built on the pattern "connect over SSH 
 | `PROJECT-SPRING-NONSTOP-NGINX-CICD` | Spring Boot | Zero-downtime deployment (Nginx Blue-Green, opt-in) |
 | `PROJECT-SPRING-PR-PREVIEW` | Spring Boot | Create a preview environment for each PR automatically |
 | `PROJECT-PYTHON-SIMPLE-CICD` | Python (FastAPI/Django) | Build and deploy a Docker image (single container) |
+| `PROJECT-PYTHON-NONSTOP-TRAEFIK-CICD` | Python (FastAPI/Django) | Zero-downtime deployment (Traefik Blue-Green, opt-in) |
+| `PROJECT-REACT-CICD` | React / Next.js | Build and deploy a Docker image (single container) |
+| `PROJECT-REACT-NONSTOP-TRAEFIK-CICD` | React / Next.js | Zero-downtime deployment (Traefik Blue-Green, opt-in) |
 | `PROJECT-PYTHON-PR-PREVIEW` | Python (FastAPI/Django) | Create a preview environment for each PR automatically |
 
 > **The server deployment workflows are included when `--deploy docker-ssh` (the default) is used.** They live in each type's `project-types/<type>/server-deploy/` folder, and choosing `--deploy vercel` or `--deploy none` excludes the whole folder.
 > Library publishing is selected with `--publish nexus,npm,github-packages`, and Secret backup with `--secret-backup`. (The old `--nexus`/`--npm-publish` flags are deprecated and are interpreted as the new axes, with a warning.)
-> The **zero-downtime options** ship alongside the default `SIMPLE-CICD` and are enabled only when you switch to them explicitly (their triggers are commented out).
+> The **zero-downtime options** ship alongside the default deploy (`SIMPLE-CICD`, `REACT-CICD` for React) and are enabled only when you switch to them explicitly (their triggers are commented out).
 >
 > The Python deployment workflows use the **same SSH+Docker engine** as Spring's `SIMPLE-CICD` / `PR-PREVIEW`, with the same Secrets and env structure. Apply the Spring sections below as they are. Only the build step (Gradle → pip/uv) and the health check defaults (`/actuator/health` → `/docs`, log pattern `Uvicorn running on`) differ.
 
@@ -178,13 +181,22 @@ env:
 
 ---
 
-## Spring Boot zero-downtime deployment (Traefik Blue-Green)
+## Zero-downtime deployment (Traefik Blue-Green): Spring Boot, React / Next.js, Python
 
 > It uses the same Secrets as the default `SIMPLE-CICD`, and provides deployment without downtime by toggling Blue-Green through Traefik labels.
 
 ### Workflow
 
-**File**: `PROJECT-SPRING-NONSTOP-TRAEFIK-CICD.yaml`
+**Files**: `PROJECT-SPRING-NONSTOP-TRAEFIK-CICD.yaml`, `PROJECT-REACT-NONSTOP-TRAEFIK-CICD.yaml`, `PROJECT-PYTHON-NONSTOP-TRAEFIK-CICD.yaml`
+
+The three types swap in the same way and differ only in these defaults. If a web app, a server and a worker run together and only one of them deploys without downtime, deploying the others still interrupts the service.
+
+| | Spring | React / Next.js | Python |
+|---|---|---|---|
+| `CONTAINER_INTERNAL_PORT` | 8080 | 3000 (80 for an nginx image) | 8000 |
+| `HEALTHCHECK_PATH` | `/actuator/health` | `/` | `/docs` |
+| `STOP_TIMEOUT` | 70 seconds | 30 seconds | 70 seconds (longer than your slowest request) |
+| Container | `{PROJECT_NAME}-blue` | `{PROJECT_NAME}-front-blue` | `{PROJECT_NAME}-blue` |
 
 **Triggers** (disabled by default):
 - `workflow_dispatch` (manual run)
@@ -199,13 +211,21 @@ docker network create traefik-network
 
 docker run -d \
   --name traefik \
+  --restart unless-stopped \
   --network traefik-network \
-  -p 80:80 -p 8079:8079 \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  traefik:v2.10 \
+  -p 127.0.0.1:8079:8079 \
+  -v /var/run/docker.sock:/var/run/docker.sock:ro \
+  traefik:v3.8.3 \
   --providers.docker=true \
-  --entrypoints.web.address=:8079
+  --providers.docker.exposedbydefault=false \
+  --providers.docker.network=traefik-network \
+  --entrypoints.web.address=:8079 \
+  --entrypoints.web.forwardedheaders.trustedips=172.16.0.0/12
 ```
+
+- From Docker 29 on, Traefik older than v3.6.1 cannot connect to Docker.
+- The port is open on `127.0.0.1` only, so nobody reaches Traefik directly from outside. The reverse proxy in front handles HTTPS.
+- If Traefik stops, every service behind it stops.
 
 #### 2. DSM reverse proxy mapping
 
@@ -233,11 +253,13 @@ env:
   TRAEFIK_ENTRYPOINT: "web"
   TRAEFIK_INTERNAL_PORT: "8079"
   EXTRA_NETWORKS: ""                 # Example: "selenium-chrome-network"
-  HEALTHCHECK_PATH: "/"
+  PROJECT_PATH: "."                  # folder of this project in a monorepo
+  HEALTHCHECK_PATH: "/actuator/health"
   HEALTHCHECK_ACCEPT_CODES: "200|301|302|308"
   HEALTHCHECK_MAX_RETRIES: "36"
   HEALTHCHECK_RETRY_INTERVAL: "5"
-  IN_FLIGHT_WAIT: "10"
+  STOP_TIMEOUT: "70"
+  MOUNT_CONFIG: "false"              # true = mount the config file from the server, not in the image
 ```
 
 ### Deployment process
@@ -247,10 +269,20 @@ env:
 2. Connect to Synology over SSH → find the container with Traefik labels → determine the active color
 3. Start the new container in the opposite color (blue/green) (Traefik labels are registered automatically)
 4. If EXTRA_NETWORKS is set, run an additional docker network connect
-5. Health check with a GET call through Traefik (passes when it matches HEALTHCHECK_ACCEPT_CODES)
-   On failure the new container is kept and the old one stays as it is → effectively an automatic rollback
-6. After IN_FLIGHT_WAIT seconds, remove the old container and clean up dangling images
+5. Wait until Docker reports the new container as healthy (through the domain, the old one could answer instead)
+6. Make the old container's health check fail on purpose, so Traefik takes it out of routing while it keeps running
+7. GET call through Traefik to check the answer of the new container (HEALTHCHECK_ACCEPT_CODES)
+8. Give running requests up to STOP_TIMEOUT seconds, then remove the old container and its image
+
+If 5 to 7 fail, the old container goes back into routing and only the new one is removed
 ```
+
+### Moving from the single container deploy
+
+1. Run the workflow manually. The new container starts beside the current one: names and ports do not collide.
+2. On the server, check it with `curl -H "Host: {SERVICE_DOMAIN}" http://127.0.0.1:8079/`.
+3. Point the reverse proxy to `localhost:8079`. If something is wrong, only the port has to go back.
+4. Enable the push trigger here, disable the one of the previous deploy, then remove the previous container.
 
 ### Resource naming
 

@@ -308,15 +308,20 @@ The deploy/publish axes **may not apply at all, depending on the type.** The `ax
 |--------|------|------|
 | `PROJECT-PYTHON-CI` | Build/check | Base |
 | `PROJECT-PYTHON-SIMPLE-CICD` | SSH+Docker deploy (single container) | python/server-deploy/ |
+| `PROJECT-PYTHON-NONSTOP-TRAEFIK-CICD` | Zero-downtime deploy (Traefik Blue-Green) | python/server-deploy/ |
 | `PROJECT-PYTHON-PR-PREVIEW` | PR preview deploy | python/server-deploy/ |
 
-> Uses the same SSH+Docker engine as Spring. The two deploy workflows live in `server-deploy/`, so they are included only when `deploy=docker-ssh` (moved from the type root to `server-deploy/` in #521; before that, a bug copied them even with `--deploy none`).
+> Uses the same SSH+Docker engine as Spring. The deploy workflows live in `server-deploy/`, so they are included only when `deploy=docker-ssh` (moved from the type root to `server-deploy/` in #521; before that, a bug copied them even with `--deploy none`).
 
 #### React (including Next.js)
 | File | Purpose | Location |
 |--------|------|------|
 | `PROJECT-REACT-CI` | Build check (includes .next/cache caching) | Base |
 | `PROJECT-REACT-CICD` | Docker build and deploy (includes the Next.js SSR option) | react/server-deploy/ |
+| `PROJECT-REACT-NONSTOP-TRAEFIK-CICD` | Zero-downtime deploy (Traefik Blue-Green) | react/server-deploy/ |
+
+> **The SSH script of the three `NONSTOP-TRAEFIK` workflows (spring, react, python) is the same.** Change all three together; only the image and container names, the config file mount and the `docker run` environment differ.
+> Router name, labels and `/tmp/.pops-drain` are a contract with containers that already run: change them and the first deploy after an update has downtime.
 
 > `PROJECT-REACT-CICD` is included only when `deploy=docker-ssh`. The wizard asks its `DEPLOY_PORT` per type like the server types; the optional `PROJECT_DEPLOY_PORT` secret wins over the wizard value, so installs that already use the secret keep their port. An install made before the move with `deploy=vercel` or `none` keeps the file but no longer receives updates.
 
