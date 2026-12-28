@@ -7,7 +7,7 @@ import argparse
 from pathlib import Path
 from typing import Optional
 
-from . import roster, router, usage
+from . import local_first, model_seats, roster, router, unlimited, usage
 from .defaults import LEAD_ROLE_NAME
 from .refusal import Refusal
 from .run_context import RunContext, in_run, refusal_answer, run_option_parser
@@ -39,6 +39,13 @@ def cmd_route(args) -> dict:
         if decision.mode == router.MODE_INLINE:
             return _inline_answer(context, decision_fields)
         gate_reasons = router.gates(context.run, context.effective, args.kind)
+        local = None
+        if decision.mode == router.MODE_SUBAGENT:
+            local = local_first.find(context, args.kind, lambda profile: _no_room(context, profile))
+        if local:
+            _runtime, choice, decision = local
+            decision_fields.update(mode=decision.mode, route_reason=decision.reason)
+            return _worker_answer(context, decision_fields, choice, gate_reasons)
         try:
             choice = _choose(context, args.kind, decision.mode, args.successor_profile)
         except usage.UsageGuardError as error:
@@ -67,6 +74,12 @@ def _choose(context: RunContext, kind: str, mode: str, successor_profile: Option
     if unlimited_skipped and isinstance(choice, Refusal) and choice.code == "no_usable_profile":
         return Refusal(choice.code, {**choice.details, "skipped": [*unlimited_skipped, *choice.details["skipped"]]})
     return choice
+
+
+def _no_room(context: RunContext, profile: unlimited.UnlimitedProfile) -> Optional[str]:
+    """Looks at the seat without taking it: route starts nothing"""
+    seat = model_seats.seat_of(context.effective, profile)
+    return "full" if seat and not model_seats.has_room(context, seat) else None
 
 
 def _lead_profile(run: Path) -> Optional[str]:

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Optional, Union
 
 from . import run_rules
-from . import accounts, assign, assign_choice, brief, caller_identity, flows, group_commands, ledger, model_seats, reply_dispatch, roster, router, runtimes, seat, session_dispatch, unlimited, usage
+from . import accounts, assign, assign_choice, brief, caller_identity, flows, group_commands, ledger, local_first, model_seats, reply_dispatch, roster, router, runtimes, seat, session_dispatch, unlimited, usage
 from .checkpoints import CHECKPOINTS_FOLDER_NAME
 from .defaults import LEAD_ROLE_NAME, WORKER_MODE_AUTO, WORKER_MODE_OPEN_TABS, WORKER_MODE_SPAWN, WORKER_MODE_SUBAGENT
 from .projectops_paths import temp_dir
@@ -107,11 +107,21 @@ def dispatch_one(args) -> dict:
             if worker_mode == WORKER_MODE_OPEN_TABS:
                 return {**refusal_answer(context, Refusal("no_open_worker", {
                     "reason": "no detected runtime shows an idle tab of this repo"})), **decision_fields}
-        runtime = _choose_runtime(args.runtime, decision.mode, context.effective.get("runtimes.preferred"),
-                                  is_in_process_only=worker_mode == WORKER_MODE_SUBAGENT)
+        full_seats: list = []
+        local = None
+        if decision.mode == router.MODE_SUBAGENT and not args.runtime and requested is None:
+            local = local_first.find(context, task["kind"],
+                                     lambda profile: _seat_problem(context, task["id"], profile, full_seats))
+        if local:
+            runtime, _choice, decision = local
+            decision_fields.update(mode=decision.mode, route_reason=decision.reason)
+            # The placement below looks at every profile again and notes the full ones itself
+            full_seats = []
+        else:
+            runtime = _choose_runtime(args.runtime, decision.mode, context.effective.get("runtimes.preferred"),
+                                      is_in_process_only=worker_mode == WORKER_MODE_SUBAGENT)
         if isinstance(runtime, Refusal):
             return {**refusal_answer(context, runtime), **decision_fields}
-        full_seats: list = []
         placement = _choose_placement(context, task, runtime, args.successor_profile, requested, full_seats)
         if isinstance(placement, Refusal):
             return {**refusal_answer(context, placement), **decision_fields}
@@ -125,7 +135,7 @@ def _with_full_seats(context: RunContext, answer: dict, full_seats: list) -> dic
     """The task went to another profile because a model was full: the answer says who holds it and how to wait instead"""
     if not answer.get("ok"):
         return answer
-    moved = [context.texts.text("dispatch.model_full_moved_on", profile=answer["profile"],
+    moved = [context.texts.text("dispatch.model_full_moved_on", profile=answer["profile"] or answer["model"],
                                 reason=context.texts.text("refusal.model_seats_full", **text_params(full.details)))
              for full in full_seats]
     return {**answer, "warnings": [*moved, *answer.get("warnings", [])]} if moved else answer
