@@ -155,8 +155,16 @@ def cmd_store_review(args) -> int:
     return cmd_store_review_status(args, args.values, _read_release_branches, _detect_owner_repo)
 
 
+def _release_branch(project_root: Path) -> str:
+    """The branch a release deploys from: the deploy branch of a layout that has one, else the release base"""
+    branches = _read_release_branches(project_root)
+    shape = detect_release_shape(project_root, branches, branches_check(project_root, branches["head"], branches["base"]))
+    pair = shape.get("release_branches") or shape.get("promote_branches") or branches
+    return pair["base"]
+
+
 def cmd_store_state_entry(args) -> int:
-    return cmd_store_state(args, _detect_owner_repo)
+    return cmd_store_state(args, _detect_owner_repo, _release_branch)
 
 
 def _normalize_provider(provider: str, project_root: Path) -> str:
