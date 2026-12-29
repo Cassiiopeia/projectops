@@ -13,6 +13,7 @@ from pro_launch.runtime.browser import find_stale_browsers, read_state, write_st
 from pro_launch.runtime.cdp_close import request_browser_close
 from pro_launch.runtime.output import out
 from pro_launch.runtime.procs import kill_browser, manual_kill_command, pid_alive
+from pro_launch.runtime.session_cookies import session_cookie_hosts
 from pro_launch.runtime.session_identity import session_identity
 
 EXIT_WAIT_SECONDS = 2.0
@@ -60,7 +61,18 @@ def _web_close(state: dict, state_f: Path) -> int:
                     "error": f"The browser (pid {pid}) is still alive",
                     "next": f"{manual_kill_command(pid)}  # end it yourself, then reopen"})
     state_f.unlink(missing_ok=True)
-    return out({"action": "close", "summary": "Closed the browser"})
+    return out(_closed_response(state.get("profile")))
+
+
+def _closed_response(profile_directory: str | None) -> dict:
+    """Close reply; names the sites whose sign-in may not survive the next open."""
+    response = {"action": "close", "summary": "Closed the browser"}
+    if hosts := session_cookie_hosts(profile_directory):
+        response["session_cookie_hosts"] = hosts
+        response["warning"] = ("These sites keep session cookies, which the browser drops on close; "
+                               "a sign-in kept in one is asked again at the next open")
+        response["summary"] += f" · session cookies of {len(hosts)} site(s) will not be kept"
+    return response
 
 
 def _close_by_connection(state: dict, state_f: Path) -> int:
@@ -77,7 +89,7 @@ def _close_by_connection(state: dict, state_f: Path) -> int:
     try:
         browser.close()
         state_f.unlink(missing_ok=True)
-        return out({"action": "close", "summary": "Closed the browser"})
+        return out(_closed_response(state.get("profile")))
     except Exception as e:
         return out({"ok": False, "code": "web_action_failed", "action": "close",
                     "error": str(e)[:400], "next": "web shot  # first see what is on screen now"})
