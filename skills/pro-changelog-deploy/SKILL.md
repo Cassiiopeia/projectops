@@ -35,6 +35,7 @@ Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py <co
 | Overall verdict on the deploy PR | `deploy-status {OWNER} {REPO} [--pr N] --base B [--head H] [--wait 540]` | verdict table below |
 | Create the release PR with the notes in the body | `create-pr {OWNER} {REPO} "{title}" "{notes file}" {HEAD} {BASE} --project-root {PROJECT_ROOT} [--user-approved]` | `references/deploy-steps.md` |
 | Update or close an existing PR body | `update-pr {OWNER} {REPO} {N} "{notes file}"` · `update-pr ... "-" --state closed` | `references/deploy-steps.md` · `references/fix-steps.md` |
+| What both stores show now, per store | `store-state --project-root {PROJECT_ROOT}` | `references/store-state.md` |
 | List PRs | `list-prs {OWNER} {REPO} --state open` | — |
 | Release PR that replaces or holds an in-review version (this release only) | `create-pr ... --store-review replace\|hold` · `update-pr {OWNER} {REPO} {N} "-" --store-review replace\|hold\|none` | `references/store-review.md` |
 | What the next release will do about a version in review (read-only) | `store-review status [{OWNER} {REPO}] --project-root {PROJECT_ROOT}` | `references/store-review.md` |
@@ -67,6 +68,7 @@ Settings (table and provider rule: `references/config.md` §Resolving the values
 
 If the preferences have a `template`, use it as the release-note lead-in. **Read `references/deploy-decisions.md` before step 1.**
 
+0. **Store repos only**: run `store-state`, tell what changed, show both stores in one table and decide per store (`references/store-state.md`). After a submission, offer to watch the review.
 1. **Steps 1 to 1.5, commit state, base sync, release context** (`git pull --rebase origin {HEAD}`, then `sync-base --head {HEAD} --base {BASE} --project-root {PROJECT_ROOT}`). Stop on your own uncommitted changes and on a branch other than `HEAD_BRANCH` (never switch); on `merge_conflict` stop and agree with the user (never `merge --abort`, `reset` or drop one side).
 2. **Step 2, confirm before push**: show the commits to push and get approval.
 3. **Step 3, push** `git push origin {HEAD}`, with no second pull --rebase (it undoes the 1-1 merge). Non-fast-forward: `references/deploy-steps.md`.
