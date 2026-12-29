@@ -6,7 +6,7 @@ For repos with a store release workflow. `store-state` answers `no store release
 PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py changelog-deploy store-state --project-root {PROJECT_ROOT}
 ```
 
-Read-only. Public listings need no key. Review states need the store keys in the environment (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH`; `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64`); without them say "unknown", never guess. Never print a key.
+Read-only. Settings and release workflows are read from the fetched release branch (`settings_source` says which commit); if it cannot be read they come from the local folder and the summary says how far behind it is. Public listings need no key. Review states need the store keys in the environment (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH`; `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64`); without them say "unknown", never guess. Never print a key.
 
 ## At every deploy (before the release notes)
 

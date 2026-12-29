@@ -9,7 +9,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -22,6 +24,7 @@ sys.path.insert(0, str(_PLUGIN_ROOT / "scripts"))
 
 import play_review_gate as play  # noqa: E402
 import store_deploy_config as config  # noqa: E402
+import store_deploy_switchboard as switchboard  # noqa: E402
 import store_review as rules  # noqa: E402
 from common import gh_client as client  # noqa: E402
 from common.config import get_github_pat  # noqa: E402
@@ -40,6 +43,8 @@ IOS_PUBLIC_STATES = ("READY_FOR_SALE", "READY_FOR_DISTRIBUTION")
 IOS_APPROVED_STATES = ("PENDING_DEVELOPER_RELEASE", "PENDING_APPLE_RELEASE")
 IOS_LOOKUP_COUNTRIES = ("us", "kr")
 HTTP_TIMEOUT_SECONDS = 20
+GIT_TIMEOUT_SECONDS = 60
+WORKFLOW_FOLDER = ".github/workflows"
 # Seconds between two looks of --wait (reviews take hours)
 WATCH_INTERVAL_SECONDS = 300
 
@@ -90,7 +95,7 @@ def review_states(platform: str, app_id: str | None, section: dict, root: Path,
     if versions is None:
         warnings.append("App Store review state unknown: no App Store Connect key or bundle id, or the lookup failed")
     return None if versions is None else [
-        (str(each.get("versionString", "?")), str(each.get("appVersionState") or each.get("appStoreState") or ""))
+        (str(each.get("version") or "?"), str(each.get("appVersionState") or each.get("appStoreState") or ""))
         for each in versions]
 
 
@@ -183,14 +188,51 @@ def _github_facts(owner: str, repo: str, warnings: list[str]) -> tuple[dict, set
             {each["path"] for each in workflows if str(each.get("state", "")).startswith("disabled")})
 
 
-def look(root: Path, owner: str, repo: str, bundle_id: str | None, warnings: list[str]) -> dict[str, dict]:
-    """One row per store this repo releases to"""
-    folder = root / ".github" / "workflows"
-    found = {platform: [path for path in folder.glob("*.y*ml") if re.search(pattern, path.name.upper(), re.IGNORECASE)]
+def _git(root: Path, *args: str) -> str | None:
+    """stdout of a git command, None when it failed"""
+    try:
+        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=GIT_TIMEOUT_SECONDS)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def release_files(root: Path, branch: str, warnings: list[str]) -> tuple[dict | None, dict[str, str], str]:
+    """(store-deploy.json, {release or other workflow file name: text}, where they were read)
+    From the fetched release branch: that is what deploys. The local folder only when the branch cannot be read."""
+    ref = f"origin/{branch}"
+    commit = None
+    if _git(root, "fetch", "--quiet", "origin", branch) is not None:
+        commit = (_git(root, "rev-parse", "--short", ref) or "").strip() or None
+    listed = _git(root, "ls-tree", "--name-only", ref, f"{WORKFLOW_FOLDER}/") if commit else None
+    if listed is None:
+        behind = (_git(root, "rev-list", "--count", f"HEAD..{ref}") or "").strip()
+        source = f"local folder, {behind or 'unknown'} commits behind {ref}"
+        warnings.append(f"{ref} could not be read: settings come from the local folder and may be old")
+        workflows = {path.name: path.read_text(encoding="utf-8", errors="replace")
+                     for path in (root / WORKFLOW_FOLDER).glob("*.y*ml")}
+        return config.load(str(root / config.DEFAULT_PATH)), workflows, source
+    workflows = {Path(path).name: _git(root, "show", f"{ref}:{path}") or ""
+                 for path in listed.splitlines() if re.search(r"\.ya?ml$", path)}
+    text = _git(root, "show", f"{ref}:{config.DEFAULT_PATH}")
+    data = None
+    if text is not None:
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "store-deploy.json"
+            copy.write_text(text, encoding="utf-8")
+            data = config.load(str(copy))
+    return data, workflows, f"{ref}@{commit}"
+
+
+def look(root: Path, owner: str, repo: str, bundle_id: str | None, branch: str,
+         warnings: list[str]) -> tuple[dict[str, dict], str]:
+    """(one row per store this repo releases to, where the settings were read)"""
+    data, workflows, source = release_files(root, branch, warnings)
+    found = {platform: [name for name in workflows if re.search(pattern, name, re.IGNORECASE)]
              for platform, pattern in RELEASE_WORKFLOWS.items()}
     if not any(found.values()):
-        return {}
-    data = config.load(str(root / config.DEFAULT_PATH))
+        return {}, source
     variables, disabled = _github_facts(owner, repo, warnings)
     rows = {}
     for platform in PLATFORMS:
@@ -201,17 +243,20 @@ def look(root: Path, owner: str, repo: str, bundle_id: str | None, warnings: lis
         states = review_states(platform, app_id, section, root, warnings)
         row = summarize(*public_listing(platform, app_id), states)
         row["submits"], row["is_answered"] = submit_setting(platform, data, variables)
-        off = [path.name for path in found[platform] if f".github/workflows/{path.name}" in disabled]
+        off = [name for name in found[platform] if f"{WORKFLOW_FOLDER}/{name}" in disabled]
         row["held"] = f"workflow {off[0]} is switched off" if off else None
         rows[platform] = row
-    return rows
+    # A workflow input default can beat store-deploy.json: the same check as store_deploy_config.py check
+    released = {name: workflows[name] for names in found.values() for name in names}
+    warnings.extend(switchboard.check(data, released, variables)["problems"])
+    return rows, source
 
 
 def _memory_path(owner: str, repo: str) -> Path:
     return work_dir("store-state") / f"{owner}__{repo}.json"
 
 
-def cmd_store_state(args, detect_owner_repo) -> int:
+def cmd_store_state(args, detect_owner_repo, read_release_branch) -> int:
     root = Path(args.project_root or os.getcwd()).resolve()
     owner, repo = detect_owner_repo(root)
     path = _memory_path(owner or "local", repo or root.name)
@@ -219,10 +264,11 @@ def cmd_store_state(args, detect_owner_repo) -> int:
         previous = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         previous = {}
+    branch = read_release_branch(root)
     deadline = time.monotonic() + args.wait
     while True:
         warnings: list[str] = []
-        rows = look(root, owner, repo, args.bundle_id, warnings)
+        rows, source = look(root, owner, repo, args.bundle_id, branch, warnings)
         news, todo = decide(rows, previous)
         if news or not rows or time.monotonic() + WATCH_INTERVAL_SECONDS > deadline:
             break
@@ -240,7 +286,10 @@ def cmd_store_state(args, detect_owner_repo) -> int:
     summary = "no store release workflow in this repo" if not rows else "; ".join(
         f"{STORE_NAMES[name]}: {row['phase']}" + (f" {row['public_version']}" if row["public_version"] else "")
         + (f", {row['in_review']} in review" if row["in_review"] else "")
+        + ("" if row["is_review_readable"] else ", review state unknown")
         + (", submits to review" if row["submits"] else ", stops before review") for name, row in rows.items())
-    return emit({"ok": True, "code": "ok", "summary": summary, "stores": rows, "news": news, "todo": todo,
+    if rows:
+        summary += f" (settings from {source})"
+    return emit({"ok": True, "code": "ok", "summary": summary, "stores": rows, "settings_source": source, "news": news, "todo": todo,
                  "warnings": warnings, "next": "show one table row per store, tell the news first, then ask the todo questions; "
                  "change no setting without the owner's answer" if rows else "go on as usual, say nothing about stores"})
