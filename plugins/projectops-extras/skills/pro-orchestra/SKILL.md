@@ -26,7 +26,7 @@ Heavy or long work that would bloat one agent's context: split it across a lead 
 
 ## Calling the CLI
 
-`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py orchestra <command> [args]` (Windows: `python`); below `{PYTHON} {SCRIPTS}/orchestra_cli.py`. If that file is missing or answers `scripts_not_found` or `bad_args`, use the block in `../references/script-invocation.md` §Fallback lookup block (extras) (`SKILL=pro-orchestra`). Run it from the repo folder: a run belongs to the folder's project. Output is JSON (`ok`, `code`, `summary`, `next`); `--brief` keeps the summary keys; `<command> --help` lists every flag.
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py orchestra <command> [args]` (Windows: `python`); below `"{PYTHON}" "{SCRIPTS}/orchestra_cli.py"`. If that file is missing or answers `scripts_not_found` or `bad_args`, use the block in `../references/script-invocation.md` §Fallback lookup block (extras) (`SKILL=pro-orchestra`). Run it from the repo folder: a run belongs to the folder's project. Output is JSON (`ok`, `code`, `summary`, `next`); `--brief` keeps the summary keys; `<command> --help` lists every flag.
 
 ## Lead procedure
 

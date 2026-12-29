@@ -25,6 +25,7 @@ import { detectMigrations } from "../core/migrations/index.js";
 import { scanPlaceholderTriggers } from "../core/placeholder-triggers.js";
 import { t } from "../i18n/index.js";
 import { checkScriptCalls } from "../core/script-calls.js";
+import { PYTHON_DOWNLOAD_URL, PYTHON_MINIMUM_VERSION, probePython, pythonInstallCommand } from "../core/python-check.js";
 
 // Kept as a function so it is evaluated at language switch time (withLang, etc.)
 const permPurpose = () => t("doctor.perm.purpose");
@@ -186,12 +187,30 @@ function releaseLayoutRow(cwd, existing, workflowFiles) {
 }
 
 // ── Local checks ─────────────────────────────────────────────────────────
+// Skills need Python on this computer: one row, with the install command only when something is wrong
+function pythonRow() {
+  const python = probePython();
+  const isUsable = python.state === "ok";
+  const command = isUsable ? null : pythonInstallCommand();
+  return {
+    name: t("doctor.py.name"), purpose: t("doctor.py.purpose"), status: isUsable ? "OK" : "WARN",
+    value: t(`doctor.py.${python.state}`, { version: python.version, minimum: PYTHON_MINIMUM_VERSION }),
+    detail: isUsable ? null : [
+      t("doctor.py.impact"),
+      ...(command ? [t("doctor.py.install", { command })] : []),
+      t("doctor.py.download", { url: PYTHON_DOWNLOAD_URL }),
+    ],
+  };
+}
+
 export function localChecks(cwd = ".") {
   const rows = [];
   const add = (r) => rows.push(r);
 
   const vyPath = join(cwd, PATHS.versionFile);
   const existing = existsSync(vyPath) ? parseExisting(readEditedText(vyPath)) : null;
+
+  add(pythonRow());
 
   if (!existing) {
     add({ name: t("doctor.integ.name"), purpose: t("doctor.integ.purpose"), status: "INFO",

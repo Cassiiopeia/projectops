@@ -102,10 +102,10 @@ Values are `ask` (default) · `always` · `never`. A per-account value overrides
 ### Profiles — avoid logging in again (#956)
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py web open --profile work --url "$URL"      # machine-wide shared profile (remembered per repo; repo means the repo profile)
-{PYTHON} {SCRIPTS}/launch_cli.py web open --need login:google --url "$URL" # a profile with that login recorded (repo profile > shared profile)
-{PYTHON} {SCRIPTS}/launch_cli.py web profile mark --kind login --name google --note "work account"   # right after you finish logging in
-{PYTHON} {SCRIPTS}/launch_cli.py web profile list                          # profiles · records · running browsers
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web open --profile work --url "$URL"      # machine-wide shared profile (remembered per repo; repo means the repo profile)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web open --need login:google --url "$URL" # a profile with that login recorded (repo profile > shared profile)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web profile mark --kind login --name google --note "work account"   # right after you finish logging in
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web profile list                          # profiles · records · running browsers
 ```
 
 - The default is still the repo profile. If you use the same account in several repos, log in once in a shared profile and `mark` it.
@@ -224,7 +224,7 @@ To open web pages I need to download a browser (about 100MB). Install it?
 ```
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/launch_cli.py web setup
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/launch_cli.py" web setup
 ```
 
 This installs Playwright · Pillow · Chromium into a dedicated virtual environment (`~/.projectops/work/launch/.venv`).
@@ -252,7 +252,7 @@ It does not guess "is this an internal network"; it decides by whether a usable 
 
 ```bash
 # to point at an installed browser directly
-LAUNCH_CHROMIUM_PATH="C:/Program Files/Google/Chrome/Application/chrome.exe"   {PYTHON} {SCRIPTS}/launch_cli.py web open --url {URL}
+LAUNCH_CHROMIUM_PATH="C:/Program Files/Google/Chrome/Application/chrome.exe"   "{PYTHON}" "{SCRIPTS}/launch_cli.py" web open --url {URL}
 ```
 
 ### Private or self-signed certificates (internal servers)
@@ -384,13 +384,13 @@ If it really must run in the browser, split it into batches of a few dozen acros
 ### Save checks · secret values · key input · tiled capture · leftover browsers (#921 #930)
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py web click --ref 3 --capture-requests      # requests: [{method,status,url}] excluding GET; token/key-like query params in URLs become ***
-{PYTHON} {SCRIPTS}/launch_cli.py web value --selector "#client-secret" --save-env NAVER_SECRET   # value is not printed (length and first 12 chars of sha256 only)
-{PYTHON} {SCRIPTS}/launch_cli.py web clipboard --save-env KEY_HASH         # the value behind a copy button (headless: read from the browser)
-{PYTHON} {SCRIPTS}/launch_cli.py web type --keys "npm run build" --delay-ms 60   # places that accept only key input, like xterm · Monaco
-{PYTHON} {SCRIPTS}/launch_cli.py web shot --container "#editor-scroll" --tiles 8 # screens with an inner scrolling box (Google Forms, etc.) as tiles
-{PYTHON} {SCRIPTS}/launch_cli.py web wait --text "Merged" --reload-every 15 --timeout 300   # screens that don't refresh on their own
-{PYTHON} {SCRIPTS}/launch_cli.py web close --stale [--dry-run] [--idle-hours 12]   # only orphan browsers whose profile is gone or that no state file points to
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web click --ref 3 --capture-requests      # requests: [{method,status,url}] excluding GET; token/key-like query params in URLs become ***
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web value --selector "#client-secret" --save-env NAVER_SECRET   # value is not printed (length and first 12 chars of sha256 only)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web clipboard --save-env KEY_HASH         # the value behind a copy button (headless: read from the browser)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web type --keys "npm run build" --delay-ms 60   # places that accept only key input, like xterm · Monaco
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web shot --container "#editor-scroll" --tiles 8 # screens with an inner scrolling box (Google Forms, etc.) as tiles
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web wait --text "Merged" --reload-every 15 --timeout 300   # screens that don't refresh on their own
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web close --stale [--dry-run] [--idle-hours 12]   # only orphan browsers whose profile is gone or that no state file points to
 ```
 
 `web open` runs the same cleanup at its 12-hour default first, skips the browser it is about to attach to, and lists what it stopped in `stale_closed`.

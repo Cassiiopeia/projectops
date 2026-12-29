@@ -36,8 +36,9 @@ the local repo first, then the harness plugin caches.
 
 ```bash
 SKILL_ID=<skill-id>
-PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(0)" 2>/dev/null && echo "$_path" && break; done)
-[ -z "$PYTHON" ] && { echo "Python not found"; exit 1; }
+PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(sys.version_info < (3, 9))" 2>/dev/null && echo "$_path" && break; done)
+[ -z "$PYTHON" ] && PYTHON=$(py -3 -c "import sys; sys.version_info >= (3, 9) and print(sys.executable.replace(chr(92), chr(47)))" 2>/dev/null | tr -d '\r')   # Windows with only the py launcher
+[ -z "$PYTHON" ] && { echo "Python 3.9 or newer not found. Tell the user in their language and install only after they agree (macOS: brew install python | Windows: winget install -e --id Python.Python.3.13 | Linux: sudo apt-get install -y python3 | https://www.python.org/downloads/), then run this again."; exit 1; }
 PREFS="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/prefs_cli.py"
 [ -f "$PREFS" ] || for B in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR/plugins/cache"} ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
   H=$(find "$B" -maxdepth 8 -type f -path "*/projectops/*scripts/prefs_cli.py" 2>/dev/null | grep -v "\.tmp~" | sort -V | tail -1)

@@ -1,13 +1,26 @@
 {
-  "description": "projectops: pro-launch devices: release borrowed devices and close browsers when a session ends (#953, #956), and block raw device create/delete commands (#954)",
+  "description": "projectops: say what to install when Python is missing at session start; pro-launch devices: release borrowed devices and close browsers when a session ends (#953, #956), and block raw device create/delete commands (#954)",
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/python_check.sh\"",
+            "commandWindows": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"& (Join-Path (Get-Content Env:PLUGIN_ROOT,Env:CLAUDE_PLUGIN_ROOT -ErrorAction Ignore | Select-Object -First 1) 'hooks/python_check.ps1'); exit 0\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "SessionEnd": [
       {
         "hooks": [
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run_python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/pro_launch_session_end.py\"",
-            "commandWindows": "powershell.exe -NoProfile -NonInteractive -Command \"& (Join-Path (Get-Content Env:PLUGIN_ROOT,Env:CLAUDE_PLUGIN_ROOT -ErrorAction Ignore | Select-Object -First 1) 'hooks/run_python.ps1') pro_launch_session_end.py; exit (Get-Variable LASTEXITCODE -ValueOnly -ErrorAction Stop)\"",
+            "commandWindows": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"& (Join-Path (Get-Content Env:PLUGIN_ROOT,Env:CLAUDE_PLUGIN_ROOT -ErrorAction Ignore | Select-Object -First 1) 'hooks/run_python.ps1') pro_launch_session_end.py; exit (Get-Variable LASTEXITCODE -ValueOnly -ErrorAction Stop)\"",
             "timeout": 3
           }
         ]
@@ -20,7 +33,7 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run_python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/pro_launch_raw_device_guard.py\"",
-            "commandWindows": "powershell.exe -NoProfile -NonInteractive -Command \"& (Join-Path (Get-Content Env:PLUGIN_ROOT,Env:CLAUDE_PLUGIN_ROOT -ErrorAction Ignore | Select-Object -First 1) 'hooks/run_python.ps1') pro_launch_raw_device_guard.py; exit (Get-Variable LASTEXITCODE -ValueOnly -ErrorAction Stop)\"",
+            "commandWindows": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"& (Join-Path (Get-Content Env:PLUGIN_ROOT,Env:CLAUDE_PLUGIN_ROOT -ErrorAction Ignore | Select-Object -First 1) 'hooks/run_python.ps1') pro_launch_raw_device_guard.py; exit (Get-Variable LASTEXITCODE -ValueOnly -ErrorAction Stop)\"",
             "timeout": 10
           }
         ]

@@ -1,7 +1,7 @@
 # Work on other machines
 
 One lead gives work to other computers (macOS, Windows, Linux), compares the answers and drives the fix. The user talks to the
-lead only. Commands here are `{PYTHON} {SCRIPTS}/orchestra_cli.py <command>`.
+lead only. Commands here are `"{PYTHON}" "{SCRIPTS}/orchestra_cli.py" <command>`.
 
 ## Contents
 
@@ -70,7 +70,7 @@ branches may be pushed (`decide add`), and never push without that yes.
 ## The same check on every platform
 
 ```bash
-{PYTHON} {SCRIPTS}/orchestra_cli.py add --title "Check the app" --kind verify --on mac,here --check "tests=npm test" --check "lint=npm run lint"
+"{PYTHON}" "{SCRIPTS}/orchestra_cli.py" add --title "Check the app" --kind verify --on mac,here --check "tests=npm test" --check "lint=npm run lint"
 ```
 
 `--on` makes a group (`g1`): one task per machine, the same order, one commit. `here` is this computer, `all` is every saved machine and

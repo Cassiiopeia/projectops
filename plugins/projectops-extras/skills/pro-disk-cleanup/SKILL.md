@@ -23,12 +23,12 @@ unless you pass `--yes`. Reply in the user's language.
 
 ## Calling the CLI
 
-`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py disk-cleanup <command> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/disk_cli.py` for this entry point.
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py disk-cleanup <command> [args]` (Windows: `python`). Later blocks write `"{PYTHON}" "{SCRIPTS}/disk_cli.py"` for this entry point.
 If that file is missing or answers `scripts_not_found` or `bad_args`, find the scripts with the block in `../references/script-invocation.md` §Fallback lookup block (extras) (`SKILL=pro-disk-cleanup`) and call `disk_cli.py` directly.
 
 ## What you want → command
 
-Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/disk_cli.py <command> ...`. Output is always JSON (`ok`, `code`, `summary`, `next`).
+Every command is `PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/disk_cli.py" <command> ...`. Output is always JSON (`ok`, `code`, `summary`, `next`).
 
 | You want | Command |
 |---|---|

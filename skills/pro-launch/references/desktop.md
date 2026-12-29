@@ -26,17 +26,17 @@ desktop app settings. Pages inside a browser stay with `web` (it reads the DOM, 
 ## Commands
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py desktop doctor                      # packages · permissions · permission prompts · agent environment · input session
-{PYTHON} {SCRIPTS}/launch_cli.py desktop session start --purpose "#985 installer"   # tell the user: keyboard and mouse in use
-{PYTHON} {SCRIPTS}/launch_cli.py desktop windows                     # titles for --window, window_id for --window-id
-{PYTHON} {SCRIPTS}/launch_cli.py desktop find --window "Setup" --text "Next"   # candidates with ref · mutating
-{PYTHON} {SCRIPTS}/launch_cli.py desktop click --ref 3 --shot after_next      # transport: invoke (no mouse) or mouse
-{PYTHON} {SCRIPTS}/launch_cli.py desktop type --ref 2 --cred <name>           # password fields only via --cred / --text-env
-{PYTHON} {SCRIPTS}/launch_cli.py desktop wait --text "Completed" --timeout 120
-{PYTHON} {SCRIPTS}/launch_cli.py desktop wait --window overlay --text "Apple" --timeout 60   # macOS notification / system dialog → matches with ref
-{PYTHON} {SCRIPTS}/launch_cli.py desktop click --ref 1 --action "<name>"      # a banner's hidden button, name from named_actions (UI language)
-PW=... {PYTHON} {SCRIPTS}/launch_cli.py desktop type --ref 1 --text-env PW --allow-keychain-prompt   # macOS keychain prompt, only after the user said yes (#1226)
-{PYTHON} {SCRIPTS}/launch_cli.py desktop session stop                # always, when done
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" desktop doctor                      # packages · permissions · permission prompts · agent environment · input session
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" desktop session start --purpose "#985 installer"   # tell the user: keyboard and mouse in use
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" desktop windows                     # titles for --window, window_id for --window-id
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" desktop find --window "Setup" --text "Next"   # candidates with ref · mutating
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" desktop click --ref 3 --shot after_next      # transport: invoke (no mouse) or mouse
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" desktop type --ref 2 --cred <name>           # password fields only via --cred / --text-env
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" desktop wait --text "Completed" --timeout 120
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" desktop wait --window overlay --text "Apple" --timeout 60   # macOS notification / system dialog → matches with ref
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" desktop click --ref 1 --action "<name>"      # a banner's hidden button, name from named_actions (UI language)
+PW=... "{PYTHON}" "{SCRIPTS}/launch_cli.py" desktop type --ref 1 --text-env PW --allow-keychain-prompt   # macOS keychain prompt, only after the user said yes (#1226)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" desktop session stop                # always, when done
 ```
 
 Other actions: `setup` · `tree` · `press` · `focus` · `shot`. Options per action: `desktop <action> --help`.

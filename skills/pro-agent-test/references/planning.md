@@ -48,7 +48,7 @@ cannot do it. **Judging from the code is your job.**
 Once you decide, **record it.** From the next run on, you will not be asked.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py note target --root {ROOT} --targets server,web --why "{reason for the decision}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" note target --root {ROOT} --targets server,web --why "{reason for the decision}"
 ```
 
 `--why` is required — next time you must be able to check whether this record is still right. If the declaration is already
@@ -61,7 +61,7 @@ right, you do not need to do anything.
 ### Pin the device — `app` target
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py device list --root {PROJECT_ROOT}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" device list --root {PROJECT_ROOT}
 ```
 
 If there is only one, `$DEV` is set to it and there is nothing more to do. **If there are several, bind roles** — `devices.md`.
@@ -128,8 +128,8 @@ screens and endpoints every time.
 **Record what you learn.** The next run starts from here.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py note screen --root {ROOT} --name "{screen}" --anchor "{clue that identifies it}"
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py access set --root {ROOT} --key {db|logs|base_url} --json '{...}'
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" note screen --root {ROOT} --name "{screen}" --anchor "{clue that identifies it}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" access set --root {ROOT} --key {db|logs|base_url} --json '{...}'
 ```
 
 What to record in what order, and how credentials are filtered out, is in `learning.md`.
@@ -156,9 +156,9 @@ If you will likely walk the same path again, save it to a file. The `server` tar
 because `api` requires a scenario.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py scenario init --root {ROOT} --name {name} --target {app|web|server}   # create the skeleton
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" scenario init --root {ROOT} --name {name} --target {app|web|server}   # create the skeleton
 #   fill the {brace} slots in the skeleton — the file location is the output's file field
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py scenario show --root {ROOT} --name {name}                              # validate before walking
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" scenario show --root {ROOT} --name {name}                              # validate before walking
 ```
 
 **Do not skip `show`.** It blocks steps with no expected result, unfilled braces and unknown targets

@@ -45,13 +45,13 @@ After you find defects: what to **fix through the API**, what to **add as files*
   | Create · rename · recolor labels | `label create\|rename\|recolor` | Refuses create or rename to a name that already exists, **no delete**, refuses Korean status labels with `protected_label` |
 
   ```bash
-  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py repo-update OWNER/REPO --description "one-line description" --homepage "https://..." --topics a,b,c --dry-run
-  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py repo-update OWNER/REPO --topics a,b,c                 # merge into existing topics (after approval)
-  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py repo-update OWNER/REPO --topics a,b --topics-mode replace   # only after showing the existing topics
-  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py repo-update OWNER/REPO --discussions on
-  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py label OWNER/REPO create --name "type: bug" --color d73a4a --description "Bug" --dry-run
-  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py label OWNER/REPO rename --name "OLD" --new-name "NEW"
-  PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py label OWNER/REPO recolor --name "NAME" --color 0e8a16
+  PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/oss_cli.py" repo-update OWNER/REPO --description "one-line description" --homepage "https://..." --topics a,b,c --dry-run
+  PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/oss_cli.py" repo-update OWNER/REPO --topics a,b,c                 # merge into existing topics (after approval)
+  PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/oss_cli.py" repo-update OWNER/REPO --topics a,b --topics-mode replace   # only after showing the existing topics
+  PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/oss_cli.py" repo-update OWNER/REPO --discussions on
+  PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/oss_cli.py" label OWNER/REPO create --name "type: bug" --color d73a4a --description "Bug" --dry-run
+  PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/oss_cli.py" label OWNER/REPO rename --name "OLD" --new-name "NEW"
+  PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/oss_cli.py" label OWNER/REPO recolor --name "NAME" --color 0e8a16
   ```
 
   Before applying, build the plan with `--dry-run` and **keep that output's `before` in the plan and the report** (the values to revert to). If it fails, `applied` tells you only part was applied,

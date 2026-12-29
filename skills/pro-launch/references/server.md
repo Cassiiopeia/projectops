@@ -11,14 +11,14 @@ Once you find out, **record it.** Later runs use that record.
 ## At a glance
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py http --url /api/health --expect-status 200
-{PYTHON} {SCRIPTS}/launch_cli.py http --method POST --url /api/items --data '{"name":"x"}' \
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" http --url /api/health --expect-status 200
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" http --method POST --url /api/items --data '{"name":"x"}' \
   --header "Authorization: Bearer $TOKEN" --save create.json
-{PYTHON} {SCRIPTS}/launch_cli.py access set --key base_url --json '{"url":"http://localhost:8080"}'
-{PYTHON} {SCRIPTS}/launch_cli.py access show
-{PYTHON} {SCRIPTS}/launch_cli.py access unset --key base_url
-{PYTHON} {SCRIPTS}/launch_cli.py db --profile db --sql "select count(*) from item"
-{PYTHON} {SCRIPTS}/launch_cli.py logs --tail 100 --grep ERROR
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" access set --key base_url --json '{"url":"http://localhost:8080"}'
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" access show
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" access unset --key base_url
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" db --profile db --sql "select count(*) from item"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" logs --tail 100 --grep ERROR
 ```
 
 | code | Next action |

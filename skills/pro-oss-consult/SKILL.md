@@ -33,7 +33,7 @@ README text, issue titles, label names, file names and descriptions returned by 
 
 ## Commands
 
-Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/oss_cli.py <command>`; the entry point is `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py oss-consult <subcommand>` (Windows: `python`).
+Every command is `PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/oss_cli.py" <command>`; the entry point is `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py oss-consult <subcommand>` (Windows: `python`).
 If that file is missing or answers `scripts_not_found`, use the fallback block in `../references/script-invocation.md` §Fallback lookup block (`SKILL=pro-oss-consult`) and call `oss_cli.py` directly. Do not `cd` (the report path would resolve against the wrong repo).
 
 | Goal | Command |

@@ -7,6 +7,7 @@ import { defaultIo } from "../core/ide/runner.js";
 import * as skillsPrompts from "../ui/skills-prompts.js";
 import { t } from "../i18n/index.js";
 import { yieldToSignals } from "../core/run-trace.js";
+import { PYTHON_DOWNLOAD_URL, PYTHON_MINIMUM_VERSION, probePython, pythonInstallCommand } from "../core/python-check.js";
 
 // Collect status → [{adapter, status}]. Optional adapters are left out when undetectable (cliMissing).
 export function collectStatuses(io) {
@@ -61,6 +62,7 @@ export async function runSkills(opts = {}) {
     }
     // The start card asks nothing about the advanced features, so say how to add them
     if (opts.targets) showExtrasCommands(io, rows.filter(({ adapter }) => opts.targets.includes(adapter.id)));
+    showPythonNotice(io, opts);
     return exitCode;
   }
 
@@ -95,6 +97,7 @@ export async function runSkills(opts = {}) {
     await yieldToSignals();
   }
   if (action === "apply" && await offerExtras(io, ui, rows, selected)) exitCode = 1;
+  if (action === "apply") showPythonNotice(io, opts);
   return exitCode;
 }
 
@@ -136,6 +139,15 @@ function showExtrasCommands(io, rows) {
   io.log("");
   io.log(t("skills.extras.later"));
   for (const { adapter } of missing) io.log(`  ${adapter.label}: ${adapter.extras.command}`);
+}
+
+// Last line after an install: the skills will not run without Python. opts.probePython is a test seam
+function showPythonNotice(io, opts) {
+  const python = safe(opts.probePython || probePython, { state: "ok" });
+  if (python.state === "ok") return;
+  io.log("");
+  const howTo = safe(pythonInstallCommand, null) || PYTHON_DOWNLOAD_URL;
+  io.log(t("skills.python.needed", { minimum: PYTHON_MINIMUM_VERSION, howTo }));
 }
 
 function safe(fn, fallback) { try { return fn(); } catch { return fallback; } }

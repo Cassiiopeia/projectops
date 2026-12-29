@@ -2,7 +2,7 @@
 
 > When to read: when diagnosing a build or workflow failure ("check the failed build", "show the Actions log", "why did this PR's build fail?", a run/job/PR URL, "did the main build pass?"; Korean: "빌드 실패 확인해줘", "Actions 로그 봐줘"). The input → subcommand routing table is below.
 
-Commands have the form `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions <sub> ...` (SKILL.md "Calling the CLI").
+Commands have the form `PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" actions <sub> ...` (SKILL.md "Calling the CLI").
 
 ## Input routing
 
@@ -39,20 +39,20 @@ Commands have the form `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py 
 
 ```bash
 # Run metadata + job list + failed steps
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions show-run {owner} {repo} {run_id}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" actions show-run {owner} {repo} {run_id}
 # Failed job log (error line filter, Azure redirect handled automatically)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions joblog {owner} {repo} {job_id}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" actions joblog {owner} {repo} {job_id}
 #   --grep "\.dart" : search with a regex (case-insensitive). Without it: ##[error] lines + preceding output (script source excluded)
 #   --tail 30       : last N matching lines (default 30)
 #   --out log.txt   : full log to a file
 # Recent failed runs
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions list-failed {owner} {repo} --limit 10
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" actions list-failed {owner} {repo} --limit 10
 # Only the failed jobs of one run (when given a run id)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions list-failed {owner} {repo} {run_id}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" actions list-failed {owner} {repo} {run_id}
 # PR → linked runs
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions resolve-pr {owner} {repo} {pr_number}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" actions resolve-pr {owner} {repo} {pr_number}
 # Branch → recent runs
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions resolve-branch {owner} {repo} "{branch}" --limit 10
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" actions resolve-branch {owner} {repo} "{branch}" --limit 10
 ```
 
 > **Windows note**: do not use temporary-file parsing, curl piped into Python or heredoc interpolation (they break in Windows Git Bash). Pass every argument on the command line or as an environment variable.
@@ -74,16 +74,16 @@ the user or an urgent message can still reach you. Do not use curl to run a work
 
 ```bash
 # Run (workflow_dispatch). It does not return a run id, so find the new run with runs
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions dispatch {owner} {repo} build.yaml --ref develop --input env=test
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions runs {owner} {repo} build.yaml --on-branch develop --limit 3   # --branch works too
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" actions dispatch {owner} {repo} build.yaml --ref develop --input env=test
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" actions runs {owner} {repo} build.yaml --on-branch develop --limit 3   # --branch works too
 # Wait inside the tool until it finishes, at most --timeout seconds (not done: exit code 3, code still_running, finished: false and the same command as next).
 # Over about 9 minutes, run it through `orchestra_cli.py wait --for` or in the background: the harness stops a longer foreground command. Do not use sleep or polling loops
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions wait {owner} {repo} {run_id} --timeout 300
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" actions wait {owner} {repo} {run_id} --timeout 300
 # Wait until several runs all finish (runs[] · pending_run_ids · failed_job_ids)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions wait {owner} {repo} {run_id} {run_id2} {run_id3}
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions rerun {owner} {repo} {run_id} --failed-only
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" actions wait {owner} {repo} {run_id} {run_id2} {run_id3}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" actions rerun {owner} {repo} {run_id} --failed-only
 # Cancel (only when the user asks). --force is a force cancel that also stops always() steps
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py actions cancel {owner} {repo} {run_id} [--force]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" actions cancel {owner} {repo} {run_id} [--force]
 ```
 
 - `joblog --grep` is a regex (`'error|failed'`, case-insensitive). An invalid regex is searched as literal text. Check `regex` in the response to see how it was interpreted.

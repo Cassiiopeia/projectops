@@ -4,7 +4,7 @@
 > belong to one goal and someone needs to see their state in one place. The rules of a single issue stay in
 > `../../references/issue-driven-work.md`; one issue written by hand stays in `../../references/issue-creation.md`.
 
-Commands are `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py <subcommand> ...` as in `SKILL.md`.
+Commands are `PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" <subcommand> ...` as in `SKILL.md`.
 
 ## When
 
@@ -16,8 +16,8 @@ Commands are `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py <subcomman
 ## Capture
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py capture {owner} {repo} "{requests file}"
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py capture {owner} {repo} "{requests file}" --apply [--umbrella {parent}] [--assignees "{ASSIGNEE}"]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" capture {owner} {repo} "{requests file}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" capture {owner} {repo} "{requests file}" --apply [--umbrella {parent}] [--assignees "{ASSIGNEE}"]
 ```
 
 1. Write the requests file (format below), one entry per ask, in the owner's words. Split loose talk into asks yourself.
@@ -79,8 +79,8 @@ emoji or `[tag]` is kept as written.
 ## Umbrella
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py umbrella {owner} {repo} {parent} --add {child} {child} {child}
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py umbrella {owner} {repo} {parent} --refresh [--dry-run]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" umbrella {owner} {repo} {parent} --add {child} {child} {child}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" umbrella {owner} {repo} {parent} --refresh [--dry-run]
 ```
 
 - The parent is an existing issue (write its goal yourself, or capture it first). `--add` attaches children; `capture --umbrella {parent}`

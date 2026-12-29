@@ -22,15 +22,15 @@ Two principles:
 
 ```bash
 # ① Take the baseline **before** creating temporary files
-{PYTHON} {SCRIPTS}/launch_cli.py render snapshot --root {target repo}
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" render snapshot --root {target repo}
 
 # ② Create the temporary render code (per-stack recipes below) — keep it in one dedicated folder
 #    Flutter: let the command create it (see "Flutter — scaffold" below)
-{PYTHON} {SCRIPTS}/launch_cli.py render scaffold --root {target repo}
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" render scaffold --root {target repo}
 
 # ③ Run · collect · clean up · check for leftovers
 source "{env_file value}"      # collected images go to $SHOT_DIR
-{PYTHON} {SCRIPTS}/launch_cli.py render run --root {target repo} --cwd client \
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" render run --root {target repo} --cwd client \
   --cmd "flutter test test/_launch_render --update-goldens" \
   --collect "client/test/_launch_render/shots/*.png" \
   --cleanup client/test/_launch_render
@@ -147,20 +147,20 @@ If it exists, use it as is. If not, create a `flutter_test_config.dart` inside t
 already exist, you do not need to write render code.
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py web open --url http://localhost:6006/iframe.html?id=list--empty
-{PYTHON} {SCRIPTS}/launch_cli.py web shot --selector "#storybook-root" --out list_empty
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web open --url http://localhost:6006/iframe.html?id=list--empty
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web shot --selector "#storybook-root" --out list_empty
 ```
 
 **Staging edge states**: Swap API responses with `web route` without touching the server. Set width with `web viewport`.
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py web route --match "**/api/items*" --status 200 --body "[]"
-{PYTHON} {SCRIPTS}/launch_cli.py web route --match "**/api/items*" --status 500 --body '{"message":"x"}'
-{PYTHON} {SCRIPTS}/launch_cli.py web route --match "**/api/items*" --delay 5000     # loading
-{PYTHON} {SCRIPTS}/launch_cli.py web viewport --preset mobile
-{PYTHON} {SCRIPTS}/launch_cli.py web goto --url http://localhost:3000/items
-{PYTHON} {SCRIPTS}/launch_cli.py web shot --out items_empty_mobile
-{PYTHON} {SCRIPTS}/launch_cli.py web route --clear
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web route --match "**/api/items*" --status 200 --body "[]"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web route --match "**/api/items*" --status 500 --body '{"message":"x"}'
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web route --match "**/api/items*" --delay 5000     # loading
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web viewport --preset mobile
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web goto --url http://localhost:3000/items
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web shot --out items_empty_mobile
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web route --clear
 ```
 
 This path creates no files in the repo, so `render run` is not needed.
@@ -192,8 +192,8 @@ Do **not permanently add** staging branches to app code — if you added one, re
 
 ```bash
 # Assuming the test writes HTML to build/_launch_render/*.html
-{PYTHON} {SCRIPTS}/launch_cli.py render snapshot --root {repo}
-{PYTHON} {SCRIPTS}/launch_cli.py render run --root {repo} \
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" render snapshot --root {repo}
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" render run --root {repo} \
   --cmd "./gradlew test --tests '*LaunchRender*'" --collect "build/_launch_render/*.png" \
   --cleanup src/test/java/{package}/LaunchRenderTest.java
 ```
@@ -209,7 +209,7 @@ There is no screen to capture. Instead, collect **the words the user will see**.
 Check each error response for real with `http`.
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py http --url /api/items/999 --expect-status 404
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" http --url /api/items/999 --expect-status 404
 ```
 
 ## When you cannot render — ASCII wireframe

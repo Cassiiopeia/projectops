@@ -79,7 +79,7 @@ git merge --no-edit "origin/{BASE_BRANCH}"
 Collect signals (no PAT needed, scans local files only):
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py detect-release-context --project-root "{PROJECT_ROOT}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py" detect-release-context --project-root "{PROJECT_ROOT}"
 ```
 
 Get `signals` (facts) and `hint` (a weak hint) from the returned JSON. **`hint` is only a reference; the agent makes the final call.** The branch table is in SKILL.md step 1.5.
@@ -176,7 +176,7 @@ show "❌ PR create/update failed" with the response JSON and stop.
 Right after creating the PR, **do not write ad-hoc Python into `/tmp`**; check with this one reusable command. It looks up the PR merge state, the release notes in the body, the workflow run and the deploy HEAD at once and returns JSON with a `verdict`. Action per verdict: the SKILL.md table.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py \
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py" \
   deploy-status "{OWNER}" "{REPO}" --pr "{PR_NUMBER}" --base "{BASE_BRANCH}"
 ```
 

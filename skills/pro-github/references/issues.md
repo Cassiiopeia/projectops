@@ -2,7 +2,7 @@
 
 > When to read: when reading or editing issues, handling comments, labels or assignees, or when you need the output format of the issue helpers (title normalization, branch name, commit template, doc path).
 
-Every command has the form `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py <subcommand> ...`. Replace `{PYTHON}` and `{SCRIPTS}` with the real paths from "Find the scripts" in SKILL.md.
+Every command has the form `PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" <subcommand> ...`. Replace `{PYTHON}` and `{SCRIPTS}` with the real paths from "Find the scripts" in SKILL.md.
 Creating a new issue (write + file) does not use this document; follow the `../../references/issue-creation.md` workflow.
 
 ## Contents
@@ -21,8 +21,8 @@ Creating a new issue (write + file) does not use this document; follow the `../.
 When the user names a number, as in `#number` or "check issue 427", read that issue. Add `--with-comments` when you need both the body and the comments.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py get-issue {owner} {repo} {issue_number}
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py get-issue {owner} {repo} {issue_number} --with-comments
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" get-issue {owner} {repo} {issue_number}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" get-issue {owner} {repo} {issue_number} --with-comments
 ```
 
 Output JSON: `{"ok":true,"issue":{created_at,updated_at,comments_count},"comments":...,"number","title","url","state","labels","assignees","body","summary","next":null}`. Read labels directly from the top-level `labels` (`--field labels`).
@@ -30,7 +30,7 @@ Output JSON: `{"ok":true,"issue":{created_at,updated_at,comments_count},"comment
 Read several issues at once:
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py get-issues {owner} {repo} 712 707 715
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" get-issues {owner} {repo} 712 707 715
 ```
 
 If some issues return 404, only those entries come back as `{number,error,code}`; the rest of the lookup continues.
@@ -38,7 +38,7 @@ If some issues return 404, only those entries come back as `{number,error,code}`
 List issues:
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py list-issues {owner} {repo} --state open
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" list-issues {owner} {repo} --state open
 # --state open|closed|all (default open)
 ```
 
@@ -47,7 +47,7 @@ Output JSON: `{"count":N,"is_cut":bool,"issues":[{number,title,url,state,labels}
 Keyword search (also used for duplicate checks):
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py search-issues {owner} {repo} "{key keywords}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" search-issues {owner} {repo} "{key keywords}"
 ```
 
 Output JSON `{"count":N,"items":[{number,title,url,state,labels}]}`. Pass the keyword as the last argument as is (spaces allowed); it is URL-encoded internally.
@@ -57,7 +57,7 @@ Output JSON `{"count":N,"items":[{number,title,url,state,labels}]}`. Pass the ke
 Used in the filing step of the creation workflow:
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py create-issue {owner} {repo} "{title}" "{absolute path of body .md}" "{labels csv}" --assignees "{assignee}" --rename-body-file
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" create-issue {owner} {repo} "{title}" "{absolute path of body .md}" "{labels csv}" --assignees "{assignee}" --rename-body-file
 # Labels can also be given as --labels "{labels csv}" instead of the positional argument
 ```
 
@@ -69,9 +69,9 @@ Output JSON: `{"number","url","title","assignees":[...],"branch","commit_templat
 ## Change issue state (close / reopen)
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py close-issue {owner} {repo} {number}                         # done (default --reason completed)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py close-issue {owner} {repo} {number} --reason not_planned    # cancelled
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py reopen-issue {owner} {repo} {number}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" close-issue {owner} {repo} {number}                         # done (default --reason completed)
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" close-issue {owner} {repo} {number} --reason not_planned    # cancelled
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" reopen-issue {owner} {repo} {number}
 ```
 
 Output JSON: `{"number":...,"url":...,"title":...,"state_reason":"completed"}`.
@@ -82,7 +82,7 @@ Done and cancelled handling in the work pipeline (SKILL.md §Finish an issue) ne
 You can change the title, state (open/closed), labels, assignees and body. Pass only the options to change; the rest keep their current values.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py update-issue {owner} {repo} {issue_number} \
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" update-issue {owner} {repo} {issue_number} \
   --title "New title" --labels "status: in progress" --assignees "Cassiiopeia"
 # Replace the body with --body-file "{body file path}", --state open|closed
 ```
@@ -96,7 +96,7 @@ The body file can also be given as a positional argument after the number instea
 The body may contain non-ASCII text, emoji and line breaks, so **save the comment body to a file** and pass the path.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py add-comment {owner} {repo} {issue_number} "{comment body file path}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" add-comment {owner} {repo} {issue_number} "{comment body file path}"
 # --body-file "{comment body file path}" also works (same shape as update-issue)
 ```
 
@@ -104,11 +104,11 @@ Edit and delete target the **comment ID (comment_id)**, not the issue number (sh
 
 ```bash
 # List comments (to find the id)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py list-comments {owner} {repo} {issue_number}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" list-comments {owner} {repo} {issue_number}
 # Edit a comment body (pass the body as a file to keep non-ASCII text and line breaks)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py edit-comment {owner} {repo} {comment_id} "{new body file path}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" edit-comment {owner} {repo} {comment_id} "{new body file path}"
 # Delete a comment
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py delete-comment {owner} {repo} {comment_id}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" delete-comment {owner} {repo} {comment_id}
 ```
 
 `list-comments` returns `{count,comments:[{id,url,author,body,created_at}]}`; pass the `id` as is to `edit-comment` and `delete-comment`. `edit-comment` returns `{id,url}`, `delete-comment` returns `{comment_id,status:"deleted"}`.
@@ -119,13 +119,13 @@ To keep existing labels, use `add-labels`/`remove-label`. To replace them wholes
 
 ```bash
 # Labels defined in the repo
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py list-labels {owner} {repo}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" list-labels {owner} {repo}
 # Add while keeping existing labels (csv)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py add-labels {owner} {repo} {issue_number} "priority: urgent"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" add-labels {owner} {repo} {issue_number} "priority: urgent"
 # Remove one label (others stay; idempotent if absent)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py remove-label {owner} {repo} {issue_number} "status: todo"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" remove-label {owner} {repo} {issue_number} "status: todo"
 # Replace all labels (empty string removes all). Every label not in the list is removed, including type: and area:
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py set-labels {owner} {repo} {issue_number} "type: bug,status: in progress"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" set-labels {owner} {repo} {issue_number} "type: bug,status: in progress"
 ```
 
 > To change only the status label, use `finish-issue --outcome done|cancelled|in-progress`, not `set-labels` (non-status labels stay). In a `set-labels` response, `removed` lists removed labels and `warning` means non-status labels were removed. If that was unintended, restore them with `add-labels` from `next`.
@@ -140,9 +140,9 @@ Assignees are also handled while keeping existing ones. To replace them all, use
 
 ```bash
 # Add while keeping existing assignees (csv, up to 10)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py add-assignees {owner} {repo} {issue_number} "Cassiiopeia"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" add-assignees {owner} {repo} {issue_number} "Cassiiopeia"
 # Remove only the named assignees (others stay)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py remove-assignees {owner} {repo} {issue_number} "Cassiiopeia"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" remove-assignees {owner} {repo} {issue_number} "Cassiiopeia"
 ```
 
 Output JSON: `{"number":...,"url":...,"assignees":[...]}`. GitHub silently drops users without permission or who are not collaborators, so `add-assignees` reports them as `assignee_warning`.
@@ -152,17 +152,17 @@ Output JSON: `{"number":...,"url":...,"assignees":[...]}`. GitHub silently drops
 Pure computation helpers used by the issue creation workflow and commit message assembly (no API calls):
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py normalize-title "❗[Bug] Login button does not respond!"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" normalize-title "❗[Bug] Login button does not respond!"
 # → {"normalized":"Bug_Login_button_does_not_respond", ...}   Hyphens become _ (pro-launch → pro_launch). Korean titles work too ("❗[버그] 한글 제목!" → "버그_한글_제목")
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py create-branch-name "Login button does not respond" 235 --date 20260710
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" create-branch-name "Login button does not respond" 235 --date 20260710
 # → {"branch":"20260710_#235_Login_button_does_not_respond","issue_number":235, ...}   Like other commands, {owner} {repo} "issue title" 235 also works
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py get-commit-template "❗[Bug][Skills] Login button does not respond" "https://github.com/o/r/issues/235" --repo-root "{PROJECT_ROOT}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" get-commit-template "❗[Bug][Skills] Login button does not respond" "https://github.com/o/r/issues/235" --repo-root "{PROJECT_ROOT}"
 # From the branch name instead (reads #N, fetches the issue title and URL):
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py get-commit-template {owner} {repo} --branch "20260710_#235_Login_button_does_not_respond" --repo-root "{PROJECT_ROOT}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" get-commit-template {owner} {repo} --branch "20260710_#235_Login_button_does_not_respond" --repo-root "{PROJECT_ROOT}"
 # → {"template":"...{description}...","source":"...","warnings":[]}   The format follows team and personal settings (with the team format: "Login button does not respond : fix : {description} https://..."). The type is inferred from the title tag (bug → fix, feature → feat)
 #   Always name the repo whose format to use with --repo-root (without it, the git root of the cwd). --scope S fills the {scope} placeholder. Tell the user about any warnings
 #   Pass --type fix|docs|chore etc. only when the tag and the actual work differ
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py get-output-path issue --title "❗[Bug][Skills] Login button does not respond"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" get-output-path issue --title "❗[Bug][Skills] Login button does not respond"
 # → {"path":".../issue/20260710_001_Login_button_does_not_respond.md", ...}   Save path for the issue doc (serial number before filing)
 ```
 

@@ -44,10 +44,10 @@ git config --global core.longpaths true
 ### Step 3: Create the worktree
 
 Do not write a temporary Python script. Pass the branch name (with `#` and non-ASCII text as is) to `--branch`.
-`{PYTHON} {SCRIPTS}/worktree_cli.py` stands for the fixed entry point `python3 ~/.projectops/bin/projectops_cli.py init-worktree`; if it is missing or answers `scripts_not_found`, use the fallback block in `../references/script-invocation.md` §Fallback lookup block (`SKILL=pro-init-worktree`).
+`"{PYTHON}" "{SCRIPTS}/worktree_cli.py"` stands for the fixed entry point `python3 ~/.projectops/bin/projectops_cli.py init-worktree`; if it is missing or answers `scripts_not_found`, use the fallback block in `../references/script-invocation.md` §Fallback lookup block (`SKILL=pro-init-worktree`).
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/worktree_cli.py create --root {source_root} --branch "{branch name}" --base origin/develop
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/worktree_cli.py" create --root {source_root} --branch "{branch name}" --base origin/develop
 ```
 
 - **A new branch is cut from `--base`.** Without it, the branch is cut from the currently checked-out HEAD, so calling it on top of another work branch drags in unrelated commits. Name the development branch (`origin/develop` and so on). An existing local or remote branch is used as is, regardless of `--base`.
@@ -57,10 +57,10 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/worktree_cli.py create --root {source_
 
 **Read `references/local-files.md` and follow it as written.** The essentials:
 
-- **Recall first**: `{PYTHON} {SCRIPTS}/worktree_cli.py recall --root {source_root}`.
+- **Recall first**: `"{PYTHON}" "{SCRIPTS}/worktree_cli.py" recall --root {source_root}`.
   If there is a set from last time, copy `copy_now` as is and **judge only `new_candidates`**. On the first run (`first_time`), judge everything.
-- **Do not `cp` the remembered set by hand**: `{PYTHON} {SCRIPTS}/worktree_cli.py copy --root {source_root} --to {worktree_path}` (files that already exist in the target are not touched without `--overwrite`; for newly judged files use `--files a,b`).
-- **Record right after copying**: `{PYTHON} {SCRIPTS}/worktree_cli.py record --root {source_root} --copied a,b --skipped c`.
+- **Do not `cp` the remembered set by hand**: `"{PYTHON}" "{SCRIPTS}/worktree_cli.py" copy --root {source_root} --to {worktree_path}` (files that already exist in the target are not touched without `--overwrite`; for newly judged files use `--files a,b`).
+- **Record right after copying**: `"{PYTHON}" "{SCRIPTS}/worktree_cli.py" record --root {source_root} --copied a,b --skipped c`.
   Pass relative paths only (never file contents or values). If you skip this call, the next worktree makes the same judgment again.
 - First build an **inventory of candidates that really exist in the source** from `.gitignore`. Do not copy only file names you happen to recognize.
 - Classify each candidate as `copy recommended` / `needs judgment` / `copy not recommended`. If unclear, check whether project files **reference** it and promote it.
@@ -119,7 +119,7 @@ Preferences change presentation only; approval gates, secret protection and `--d
 Do not type `git worktree remove --force` yourself. First check that the issue is really closed, then:
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/worktree_cli.py remove --root {source_root} --branch "{branch name}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/worktree_cli.py" remove --root {source_root} --branch "{branch name}"
 ```
 
 If there are uncommitted changes, it returns `dirty` with the change list and stops. Use `--force` only after the user decides they can be discarded. The branch and commits remain.

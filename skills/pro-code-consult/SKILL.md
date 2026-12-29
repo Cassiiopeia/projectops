@@ -41,7 +41,7 @@ If it is unclear, confirm in one line: "Should I start with a full audit, or loo
 
 ## What you want → command
 
-Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/arch_cli.py <command> <target path> ...`. Output is always JSON (`ok`, `code`, `summary`, `next`).
+Every command is `PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/arch_cli.py" <command> <target path> ...`. Output is always JSON (`ok`, `code`, `summary`, `next`).
 How to interpret it: `references/facts.md`.
 
 | You want | Command |
@@ -72,7 +72,7 @@ Judgment criteria — read the one that matches the moment:
 
 ## Calling the CLI
 
-`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py code-consult <subcommand> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/arch_cli.py` for this entry point.
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py code-consult <subcommand> [args]` (Windows: `python`). Later blocks write `"{PYTHON}" "{SCRIPTS}/arch_cli.py"` for this entry point.
 If that file is missing or answers `scripts_not_found`, find the scripts with the fallback block in `../references/script-invocation.md` §Fallback lookup block (`SKILL=pro-code-consult`) and call `arch_cli.py` directly.
 
 ## The consultant's attitude

@@ -29,16 +29,16 @@ export PATH="$PATH:$HOME/Library/Android/sdk/platform-tools:$HOME/Library/Androi
 
 ```bash
 source "{env_file value}"
-{PYTHON} {SCRIPTS}/launch_cli.py app launch --device "$DEV" --pkg "$PKG"
-{PYTHON} {SCRIPTS}/launch_cli.py app shot   --device "$DEV" --out 01_login --clean-status
-{PYTHON} {SCRIPTS}/launch_cli.py app tree   --device "$DEV"                       # tappable labels·ids + screen language
-{PYTHON} {SCRIPTS}/launch_cli.py app tap    --device "$DEV" --text "Log in" --shot after_login
-{PYTHON} {SCRIPTS}/launch_cli.py app tap    --device "$DEV" --id login_button      # resource-id · accessibilityIdentifier
-{PYTHON} {SCRIPTS}/launch_cli.py app tap    --device "$DEV" --desc "Close" --index 1 # accessibility description · which one if several (from 0)
-{PYTHON} {SCRIPTS}/launch_cli.py app tap    --device "$DEV" --at 0.5,0.8           # only when no element matches — ratio coordinates
-{PYTHON} {SCRIPTS}/launch_cli.py app swipe  --device "$DEV" --dir up --shot list_scrolled
-{PYTHON} {SCRIPTS}/launch_cli.py app swipe  --device "$DEV" --from 0.5,0.8 --to 0.5,0.2 --ms 500
-{PYTHON} {SCRIPTS}/launch_cli.py app back   --device "$DEV"                       # back (Android back key · dismiss keyboard)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app launch --device "$DEV" --pkg "$PKG"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app shot   --device "$DEV" --out 01_login --clean-status
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app tree   --device "$DEV"                       # tappable labels·ids + screen language
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app tap    --device "$DEV" --text "Log in" --shot after_login
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app tap    --device "$DEV" --id login_button      # resource-id · accessibilityIdentifier
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app tap    --device "$DEV" --desc "Close" --index 1 # accessibility description · which one if several (from 0)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app tap    --device "$DEV" --at 0.5,0.8           # only when no element matches — ratio coordinates
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app swipe  --device "$DEV" --dir up --shot list_scrolled
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app swipe  --device "$DEV" --from 0.5,0.8 --to 0.5,0.2 --ms 500
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app back   --device "$DEV"                       # back (Android back key · dismiss keyboard)
 ```
 
 - `--device` is an Android serial or an iOS UDID. Without it: `$DEV` → the only attached device, if there is exactly one.
@@ -80,7 +80,7 @@ cat > steps.json <<'JSON'
  {"tap": {"id": "password_field"}}, {"type": {"cred": "staging", "submit": true}},
  {"wait": {"text": "Home", "timeout": 10}}]
 JSON
-{PYTHON} {SCRIPTS}/launch_cli.py app run --device "$DEV" --steps steps.json --shot after_login
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app run --device "$DEV" --steps steps.json --shot after_login
 ```
 
 | Step | Keys |
@@ -107,13 +107,13 @@ If the result has a `cause` (for example `android_system_not_ready`), the **devi
 ### Waiting · recording · burst capture · status bar time (#928)
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py app wait --device "$DEV" --text "Loading" --gone --timeout 30   # until it disappears (without --gone, until it appears)
-{PYTHON} {SCRIPTS}/launch_cli.py app wait --device "$DEV" --settle --timeout 20                  # until the screen structure is the same twice in a row (transition·loading done)
-{PYTHON} {SCRIPTS}/launch_cli.py app record start --device "$DEV" --out login_flow                # iOS simctl recordVideo · Android screenrecord (180-second limit)
-{PYTHON} {SCRIPTS}/launch_cli.py app record stop  --device "$DEV" --gif                           # also poster · gif when ffmpeg is present
-{PYTHON} {SCRIPTS}/launch_cli.py app record status --device "$DEV"                               # is a recording running? reads saved state only (no device call)
-{PYTHON} {SCRIPTS}/launch_cli.py app tap --device "$DEV" --text "Continue" --burst 6:0.4          # 6 seconds around the action, every 0.4 seconds — returns only changed frames
-{PYTHON} {SCRIPTS}/launch_cli.py app shot --device "$DEV" --out store_01 --time 7:42              # set the status bar time to match a notification time (includes --clean-status)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app wait --device "$DEV" --text "Loading" --gone --timeout 30   # until it disappears (without --gone, until it appears)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app wait --device "$DEV" --settle --timeout 20                  # until the screen structure is the same twice in a row (transition·loading done)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app record start --device "$DEV" --out login_flow                # iOS simctl recordVideo · Android screenrecord (180-second limit)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app record stop  --device "$DEV" --gif                           # also poster · gif when ffmpeg is present
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app record status --device "$DEV"                               # is a recording running? reads saved state only (no device call)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app tap --device "$DEV" --text "Continue" --burst 6:0.4          # 6 seconds around the action, every 0.4 seconds — returns only changed frames
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app shot --device "$DEV" --out store_01 --time 7:42              # set the status bar time to match a notification time (includes --clean-status)
 ```
 
 - **If you do not know which element to wait for, use `--settle`.** Waiting for any text, like `--text "."`, is not waiting (30–60 seconds per timeout).
@@ -133,7 +133,7 @@ If the result has a `cause` (for example `android_system_not_ready`), the **devi
 We do not add dedicated options. **Use `tap`·`swipe`·`run` for what they can do; run anything else as a Maestro flow with `app flow`.**
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py app flow --device "$DEV" --file .maestro/swipe_undo.yaml --shot undo [--timeout 300]
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app flow --device "$DEV" --file .maestro/swipe_undo.yaml --shot undo [--timeout 300]
 ```
 
 - Result: `commands[]` (per Maestro command `completed`·`failed`·`skipped`) · `failed_command` · `screenshots[]` (the flow's
@@ -182,10 +182,10 @@ appId: com.example.app
 Instead of starting Maestro (JVM) on every call, start `maestro mcp` once and reuse it. Turn it on when you look → decide → tap many times.
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py app session start  --device "$DEV"      # by UDID ("booted" gives session_needs_udid)
-{PYTHON} {SCRIPTS}/launch_cli.py app tree           --device "$DEV"      # transport: session
-{PYTHON} {SCRIPTS}/launch_cli.py app session status --device "$DEV"
-{PYTHON} {SCRIPTS}/launch_cli.py app session stop   --device "$DEV"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app session start  --device "$DEV"      # by UDID ("booted" gives session_needs_udid)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app tree           --device "$DEV"      # transport: session
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app session status --device "$DEV"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app session stop   --device "$DEV"
 ```
 
 - **If `tap_failed` keeps repeating at 90 seconds and `session start` also fails**, check `stale_maestro_drivers` (leftover Maestro drivers) and `host_load` (load) in the response.
@@ -256,15 +256,15 @@ Instead of starting Maestro (JVM) on every call, start `maestro mcp` once and re
 Use these instead of raw `xcrun simctl` · `adb shell am|pm`. The package comes from `--pkg` → `$PKG` → the package from `device bind`.
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py app terminate  --device "$DEV" --pkg "$PKG"      # was_running=false if it was not running (null on Android)
-{PYTHON} {SCRIPTS}/launch_cli.py app relaunch   --device "$DEV" --pkg "$PKG"      # does not launch if terminate failed
-{PYTHON} {SCRIPTS}/launch_cli.py app location   --device "$DEV" --lat 37.5665 --lon 126.978
-{PYTHON} {SCRIPTS}/launch_cli.py app permission --device "$DEV" --pkg "$PKG" --service photos --grant   # or --revoke
-{PYTHON} {SCRIPTS}/launch_cli.py app push       --device "$DEV" --pkg "$PKG" --payload push.json       # iOS simulator only
-{PYTHON} {SCRIPTS}/launch_cli.py app openurl    --device "$DEV" --url "myapp://home?id=1"              # on Android, --pkg pins it to that app
-{PYTHON} {SCRIPTS}/launch_cli.py app wake       --device "$DEV"                                        # Android: screen_off > wake it (a password lock stays)
-{PYTHON} {SCRIPTS}/launch_cli.py app send       --device "$DEV" --file clip.mp4                        # copy a test file into the gallery (--path to choose)
-{PYTHON} {SCRIPTS}/launch_cli.py app pull       --device "$DEV" --source /sdcard/Movies/out.mp4 --out ./pulled   # shared storage; debug builds: --source files/x --pkg "$PKG"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app terminate  --device "$DEV" --pkg "$PKG"      # was_running=false if it was not running (null on Android)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app relaunch   --device "$DEV" --pkg "$PKG"      # does not launch if terminate failed
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app location   --device "$DEV" --lat 37.5665 --lon 126.978
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app permission --device "$DEV" --pkg "$PKG" --service photos --grant   # or --revoke
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app push       --device "$DEV" --pkg "$PKG" --payload push.json       # iOS simulator only
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app openurl    --device "$DEV" --url "myapp://home?id=1"              # on Android, --pkg pins it to that app
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app wake       --device "$DEV"                                        # Android: screen_off > wake it (a password lock stays)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app send       --device "$DEV" --file clip.mp4                        # copy a test file into the gallery (--path to choose)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app pull       --device "$DEV" --source /sdcard/Movies/out.mp4 --out ./pulled   # shared storage; debug builds: --source files/x --pkg "$PKG"
 ```
 
 | Action | iOS simulator | Android |
@@ -296,9 +296,9 @@ adb devices                       # check connection
 emulator -list-avds               # available AVDs
 
 # boot — start without a window and wait until usable (instead of raw emulator / nohup loops)
-{PYTHON} {SCRIPTS}/launch_cli.py device boot --device {AVD name}                  # headless by default (-no-window)
-{PYTHON} {SCRIPTS}/launch_cli.py device boot --device {AVD name} --window small   # when you need a window (-scale 0.4)
-{PYTHON} {SCRIPTS}/launch_cli.py device boot --device {AVD name} --cold           # -no-snapshot-load
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device boot --device {AVD name}                  # headless by default (-no-window)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device boot --device {AVD name} --window small   # when you need a window (-scale 0.4)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device boot --device {AVD name} --cold           # -no-snapshot-load
 ```
 
 Ready = shell responds + `sys.boot_completed` + package service + focused window is not "Not Responding" (3 times in a row). `init.svc.bootanim` is not checked.
@@ -312,7 +312,7 @@ If you booted the device later, run `device list` once more — it fills `$DEV` 
 ### Install
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py app install --device "$DEV" --path {apk}   # readiness check > push > pm install -r -t (time limit per stage)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app install --device "$DEV" --path {apk}   # readiness check > push > pm install -r -t (time limit per stage)
 adb -s "$DEV" uninstall {package} && adb -s "$DEV" install {apk}   # in this order when signatures differ — only for a build you installed yourself, never an app from a store (`app install` refuses it: store_app_present · store_check_failed)
 adb -s "$DEV" shell pm clear {package}        # reset data only (app stays installed)
 ```
@@ -327,13 +327,13 @@ Free space (uninstall old builds) or borrow another device; `device acquire` alr
 ### Drive
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py app launch --device "$DEV" --pkg "$PKG"
-{PYTHON} {SCRIPTS}/launch_cli.py app terminate --device "$DEV" --pkg "$PKG"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app launch --device "$DEV" --pkg "$PKG"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app terminate --device "$DEV" --pkg "$PKG"
 
-{PYTHON} {SCRIPTS}/launch_cli.py app tap   --device "$DEV" --text "{on-screen label}" --shot {name}
-{PYTHON} {SCRIPTS}/launch_cli.py app swipe --device "$DEV" --dir up
-{PYTHON} {SCRIPTS}/launch_cli.py app back  --device "$DEV" --shot after_back   # dismiss keyboard / back
-{PYTHON} {SCRIPTS}/launch_cli.py app type  --device "$DEV" --text-env QUERY --submit   # text + done key ("Typing text" below)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app tap   --device "$DEV" --text "{on-screen label}" --shot {name}
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app swipe --device "$DEV" --dir up
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app back  --device "$DEV" --shot after_back   # dismiss keyboard / back
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app type  --device "$DEV" --text-env QUERY --submit   # text + done key ("Typing text" below)
 ```
 
 Do not use raw `adb shell input keyevent` · `input text` — they skip the device ownership check and logging, and the value stays on the command line.
@@ -342,9 +342,9 @@ If Korean (non-ASCII) text cannot be typed, substitute English and record that y
 ### Typing text — use stored login info (Android · iOS)
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py app type --device "$DEV" --cred naver-test --cred-field account
-{PYTHON} {SCRIPTS}/launch_cli.py app type --device "$DEV" --cred naver-test --submit      # password + Enter
-QUERY='coffee' {PYTHON} {SCRIPTS}/launch_cli.py app type --device "$DEV" --text-env QUERY  # non-secret values also go through an environment variable
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app type --device "$DEV" --cred naver-test --cred-field account
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app type --device "$DEV" --cred naver-test --submit      # password + Enter
+QUERY='coffee' "{PYTHON}" "{SCRIPTS}/launch_cli.py" app type --device "$DEV" --text-env QUERY  # non-secret values also go through an environment variable
 ```
 
 - The value reaches the device **only through stdin, not the command line** (it does not show up in host `ps`). There is no way to pass the value directly with `--text`.
@@ -364,7 +364,7 @@ QUERY='coffee' {PYTHON} {SCRIPTS}/launch_cli.py app type --device "$DEV" --text-
 ### Observe
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py app shot --device "$DEV" --out {name}
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app shot --device "$DEV" --out {name}
 adb -s "$DEV" shell dumpsys window displays | grep mCurrentFocus    # current screen
 adb -s "$DEV" logcat -c                                     # clear the buffer
 adb -s "$DEV" logcat -d | grep -i flutter                   # app logs
@@ -394,16 +394,16 @@ moves in misleading ways (this mistake once made a screen transition look like j
 
 ```bash
 xcrun simctl list devices                      # list
-{PYTHON} {SCRIPTS}/launch_cli.py device boot --device "{device name or UDID}"         # boot without a window (headless by default)
-{PYTHON} {SCRIPTS}/launch_cli.py device boot --device "{device name}" --window small  # open with window scale 0.4
-{PYTHON} {SCRIPTS}/launch_cli.py device boot --device "{device name}" --scale 0.5     # set the scale directly (0.3–1.0, opens a window)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device boot --device "{device name or UDID}"         # boot without a window (headless by default)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device boot --device "{device name}" --window small  # open with window scale 0.4
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device boot --device "{device name}" --scale 0.5     # set the scale directly (0.3–1.0, opens a window)
 
-{PYTHON} {SCRIPTS}/launch_cli.py app install --device {UDID} --path {Runner.app}   # .app folder (.ipa is for physical devices)
-{PYTHON} {SCRIPTS}/launch_cli.py app launch --device {UDID} --pkg {bundle ID}
-{PYTHON} {SCRIPTS}/launch_cli.py app terminate --device {UDID} --pkg {bundle ID}
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app install --device {UDID} --path {Runner.app}   # .app folder (.ipa is for physical devices)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app launch --device {UDID} --pkg {bundle ID}
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app terminate --device {UDID} --pkg {bundle ID}
 xcrun simctl uninstall {UDID} {bundle ID}
 
-{PYTHON} {SCRIPTS}/launch_cli.py app shot --device {UDID} --out {name} --clean-status
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app shot --device {UDID} --out {name} --clean-status
 xcrun simctl io {UDID} recordVideo {path}.mp4   # stop with Ctrl+C
 ```
 
@@ -458,12 +458,12 @@ When a press without a person is unavoidable, `pymobiledevice3 developer core-de
 Borrow the phone first, and capture afterwards to confirm.
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py app install  --device "$DEV" --path build/ios/ipa/App.ipa     # or a device .app
-{PYTHON} {SCRIPTS}/launch_cli.py app launch   --device "$DEV" --pkg "$PKG" [--console-seconds 60]   # console output to a file
-{PYTHON} {SCRIPTS}/launch_cli.py app shot     --device "$DEV"
-{PYTHON} {SCRIPTS}/launch_cli.py app pull     --device "$DEV" --pkg "$PKG" --source Documents/app.log
-{PYTHON} {SCRIPTS}/launch_cli.py app pull     --device "$DEV" --pkg "$PKG" --domain crashlogs  # this app's reports only
-{PYTHON} {SCRIPTS}/launch_cli.py app terminate|relaunch --device "$DEV" --pkg "$PKG"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app install  --device "$DEV" --path build/ios/ipa/App.ipa     # or a device .app
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app launch   --device "$DEV" --pkg "$PKG" [--console-seconds 60]   # console output to a file
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app shot     --device "$DEV"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app pull     --device "$DEV" --pkg "$PKG" --source Documents/app.log
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app pull     --device "$DEV" --pkg "$PKG" --domain crashlogs  # this app's reports only
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" app terminate|relaunch --device "$DEV" --pkg "$PKG"
 ```
 
 - **A real phone shows private content** (notifications, names). Captures, logs and pulled files stay on this computer.

@@ -40,7 +40,7 @@ Talk to the user in their language (or the configured `language` preference). Th
 
 ## Calling the CLIs
 
-`{PYTHON} {SCRIPTS}/figma_cli.py` is `python3 ~/.projectops/bin/projectops_cli.py figma` and `{PYTHON} {LAUNCH}/launch_cli.py` is `python3 ~/.projectops/bin/projectops_cli.py launch` (Windows: `python`; keep `PYTHONIOENCODING=utf-8`). If the entry point is missing or answers `scripts_not_found`, run the fallback block in `../references/script-invocation.md` §Fallback lookup block with `SKILL=pro-figma` and with `SKILL=pro-launch`, and use the printed paths as `{SCRIPTS}` and `{LAUNCH}`. `{PROJECT_ROOT}` is the git root. pro-launch does the capturing (`../pro-launch/SKILL.md`).
+`"{PYTHON}" "{SCRIPTS}/figma_cli.py"` is `python3 ~/.projectops/bin/projectops_cli.py figma` and `"{PYTHON}" "{LAUNCH}/launch_cli.py"` is `python3 ~/.projectops/bin/projectops_cli.py launch` (Windows: `python`; keep `PYTHONIOENCODING=utf-8`). If the entry point is missing or answers `scripts_not_found`, run the fallback block in `../references/script-invocation.md` §Fallback lookup block with `SKILL=pro-figma` and with `SKILL=pro-launch`, and use the printed paths as `{SCRIPTS}` and `{LAUNCH}`. `{PROJECT_ROOT}` is the git root. pro-launch does the capturing (`../pro-launch/SKILL.md`).
 
 ## Common rules
 

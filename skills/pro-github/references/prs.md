@@ -2,7 +2,7 @@
 
 > When to read: when creating, reading, commenting on, closing or merging a PR, or when filling release notes into a release PR body yourself.
 
-Commands have the form `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py ...` (SKILL.md "Find the scripts").
+Commands have the form `PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" ...` (SKILL.md "Find the scripts").
 
 ## Create a PR
 
@@ -18,7 +18,7 @@ git ls-remote --heads origin "$HEAD_BRANCH" | grep -q "$HEAD_BRANCH" || echo "Br
 Always give `head` as `owner:branch` (prevents 422 errors with branch names that contain non-ASCII text):
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py create-pr {owner} {repo} "{title}" "{PR body file path}" --head "{owner}:{head_branch}" --base {base_branch}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" create-pr {owner} {repo} "{title}" "{PR body file path}" --head "{owner}:{head_branch}" --base {base_branch}
 # Positional arguments (… "{title}" "{body}" "{owner}:{head}" {base}) also work, but the order is often wrong, so prefer the flags
 # All-flag form also works: --title "{title}" --body-file "{PR body file path}" --head ... --base ...
 ```
@@ -46,7 +46,7 @@ The PR body must include the related issue link. Extract the issue number from t
 ## List PRs
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py list-prs {owner} {repo} --state open
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" list-prs {owner} {repo} --state open
 # Include closed PRs: --state closed or --state all
 ```
 
@@ -58,16 +58,16 @@ Output JSON: `{"count":N,"is_cut":bool,"prs":[{number,title,url,state,head,base,
 
 ```bash
 # PR details (mergeable_state etc.); decide mergeability from verdict
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py get-pr {owner} {repo} {pr_number}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" get-pr {owner} {repo} {pr_number}
 # Add a PR comment (body file)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py add-pr-comment {owner} {repo} {pr_number} "{comment body file}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" add-pr-comment {owner} {repo} {pr_number} "{comment body file}"
 # Edit PR body, title, state (body file optional)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py update-pr {owner} {repo} {pr_number} "{body file}" --title "New title"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" update-pr {owner} {repo} {pr_number} "{body file}" --title "New title"
 # Close / reopen a PR
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py close-pr {owner} {repo} {pr_number}
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py reopen-pr {owner} {repo} {pr_number}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" close-pr {owner} {repo} {pr_number}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" reopen-pr {owner} {repo} {pr_number}
 # Merge a PR (merge|squash|rebase, default merge). --message sets the merge commit body
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py merge-pr {owner} {repo} {pr_number} --method squash --title "Merge title"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" merge-pr {owner} {repo} {pr_number} --method squash --title "Merge title"
 ```
 
 If the `get-pr` `verdict` is `computing` (mergeable_state not computed yet), query again shortly. If `merge-pr` fails, tell the cause from `verdict` (failure code table in SKILL.md). When `version.yml` has `merge_gate: { code_consult: true }`, `merge-pr` answers `code_consult_missing` for a code PR with no code-consult record in its text or a comment (English or Korean): add one, or pass `--reason` only when the user says so (it is posted on the PR). **Merging and closing PRs are destructive, so run them only when the user explicitly asks.**
@@ -92,5 +92,5 @@ Write the release notes in the configured `language` preference; if none is set,
 4. Save the release notes body to a file, then send it as a PATCH with `update-pr` (on a release PR it goes into the notes block; `release_body_overwrite` > add a `## Release notes` title):
 
    ```bash
-   PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py update-pr {owner} {repo} {pr_number} "{release notes file path}"
+   PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" update-pr {owner} {repo} {pr_number} "{release notes file path}"
    ```

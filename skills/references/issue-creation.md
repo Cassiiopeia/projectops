@@ -6,7 +6,7 @@ When the user asks to **create a new GitHub issue** (for example "make an issue"
 >
 > Several asks at once (a list from chat or a file) go through `capture` instead, with the same duplicate check and approval gate: `../pro-github/references/capture-umbrella.md`.
 
-All commands take the form `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py <subcommand> ...`. `{PYTHON} {SCRIPTS}/github_cli.py` stands for the fixed entry point `python3 ~/.projectops/bin/projectops_cli.py github` (or the paths printed by the fallback block in `script-invocation.md`); `{PROJECT_ROOT}` is the git root. The CLI loads the PAT automatically.
+All commands take the form `PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" <subcommand> ...`. `"{PYTHON}" "{SCRIPTS}/github_cli.py"` stands for the fixed entry point `python3 ~/.projectops/bin/projectops_cli.py github` (or the paths printed by the fallback block in `script-invocation.md`); `{PROJECT_ROOT}` is the git root. The CLI loads the PAT automatically.
 
 Talk to the user in the user's language (or the configured `language` preference). The message templates below are reference wording in English.
 
@@ -107,7 +107,7 @@ Example: `⚙️[Feature][Skills] Add issue edit subcommands to the github skill
 Pull the key keywords from the title (remove emoji, `[...]` tags, special characters, and URLs → 2–3 key nouns). Pass the keywords as the last argument as is (spaces allowed; URL-encoded internally). No inline Python.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py search-issues {owner} {repo} "{2-3 key keywords}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" search-issues {owner} {repo} "{2-3 key keywords}"
 ```
 
 Output JSON `{"count":N,"items":[{number,title,url,state,labels}]}`. Exclude `closed` items from duplicates. If `[ERROR]` appears on stderr, skip the duplicate search, warn, and continue.
@@ -133,7 +133,7 @@ Output JSON `{"count":N,"items":[{number,title,url,state,labels}]}`. Exclude `cl
 4. **Attach images without being asked (mandatory)** — every image, mockup or screenshot in the conversation that relates to this issue goes in, after the sensitive-content check in `evidence-attach.md`. The user should not have to say "include the image".
    Upload with `upload-image` and put the output's `markdown` into the matching section of the body as is (commands and cautions: `../pro-github/references/images.md`).
    ```bash
-   PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py upload-image {owner} {repo} {image files...} --prefix issue
+   PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" upload-image {owner} {repo} {image files...} --prefix issue
    ```
    - A pasted image's path appears in its message (`[Image: source: <path>]`). It may be a temporary file, so upload it first. Only if the path appears nowhere or the file is gone, ask once. Do not silently continue without the image
    - If `private_warning` comes back, tell the user the image will not render because the repo is private
@@ -143,7 +143,7 @@ Output JSON `{"count":N,"items":[{number,title,url,state,labels}]}`. Exclude `cl
 Follow the rules in `doc-output-path.md`. **Do not build the path yourself**; use the `path` returned by `get-output-path issue` as is (the artifact root can change through settings). It is computed for the current repo, so call it from the project root.
 
 ```bash
-cd "{PROJECT_ROOT}" && PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py get-output-path issue --title "{issue title}"
+cd "{PROJECT_ROOT}" && PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" get-output-path issue --title "{issue title}"
 ```
 
 - Example `path`: `<artifact root>/issue/YYYYMMDD_001_title.md`
@@ -230,7 +230,7 @@ Tell me the GitHub username. (Say "none" to proceed without an assignee)
 Call the same `search-issues` as in 2-1 again.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py search-issues {owner} {repo} "{key keywords}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" search-issues {owner} {repo} "{key keywords}"
 ```
 
 **An effectively identical open issue** → stop immediately. **None/unrelated** → step 5. `closed` issues are not duplicates.
@@ -240,7 +240,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py search-issues {owner} {r
 **Do not put a title heading (`# ...`) or a labels/assignee meta block in the issue body.** Use only the template sections (📝 current problem, 🛠️ proposed solution, and so on). Pass the local `.md` file as `body_file`, and pass `ASSIGNEE` from [Before starting §4] to `--assignees` (omit it if unset).
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py create-issue {owner} {repo} "{title}" "{absolute path to issue body .md}" "{labels csv}" --assignees "{ASSIGNEE}" --rename-body-file
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" create-issue {owner} {repo} "{title}" "{absolute path to issue body .md}" "{labels csv}" --assignees "{ASSIGNEE}" --rename-body-file
 ```
 
 Output JSON: `number`, `url`, `title`, `assignees`, plus `body_file_renamed_to`, `branch`, `commit_template`, and `next`. Labels that do not exist are filtered out automatically, so no 422 occurs. If the assignee is not applied, `assignee_warning` comes back; the issue was created normally, so do not stop — just pass the warning on in natural language.

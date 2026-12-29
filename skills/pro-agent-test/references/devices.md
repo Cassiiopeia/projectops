@@ -23,8 +23,8 @@ Borrow a device per role with `device acquire` and `device release` both when do
 **You name the roles.** Use the same value as the key you will use in the scenario.
 
 ```bash
-{PYTHON} {LAUNCH}/launch_cli.py device list --root {PROJECT_ROOT}
-{PYTHON} {LAUNCH}/launch_cli.py device bind --root {PROJECT_ROOT} \
+"{PYTHON}" "{LAUNCH}/launch_cli.py" device list --root {PROJECT_ROOT}
+"{PYTHON}" "{LAUNCH}/launch_cli.py" device bind --root {PROJECT_ROOT} \
   --role A --serial {serial} --note "{what this role is}"
 ```
 
@@ -47,8 +47,8 @@ export DEV="$DEV1"
 ```bash
 source "{env_file value}"
 
-{PYTHON} {LAUNCH}/launch_cli.py app tap --device "$DEV1" --text "{button}"   # A acts
-{PYTHON} {LAUNCH}/launch_cli.py app shot --device "$DEV2" --out {name}   # look at B's screen
+"{PYTHON}" "{LAUNCH}/launch_cli.py" app tap --device "$DEV1" --text "{button}"   # A acts
+"{PYTHON}" "{LAUNCH}/launch_cli.py" app shot --device "$DEV2" --out {name}   # look at B's screen
 ```
 
 **If you leave out `-s` with several devices, adb refuses or goes to the wrong device.** That is why every
@@ -102,13 +102,13 @@ If you leave `roles` empty, it walks with one device as before. Existing scenari
 ## 5. Remember tap targets separately per device
 
 ```bash
-{PYTHON} {SCRIPTS}/e2e_cli.py note screen --root {PROJECT_ROOT} \
+"{PYTHON}" "{SCRIPTS}/e2e_cli.py" note screen --root {PROJECT_ROOT} \
   --name "{screen}" --anchor "{clue that identifies it}" \
   --target "{label}=text:{text}" "{label2}=at:{0~1 horizontal},{0~1 vertical}" \
   --screen-size {width}x{height} --role A --build {apk value}
 
 # result of tapping that target (ok if app tap --shot gives screen_changed true; fail if not_found or false)
-{PYTHON} {SCRIPTS}/e2e_cli.py note screen --root {PROJECT_ROOT} \
+"{PYTHON}" "{SCRIPTS}/e2e_cli.py" note screen --root {PROJECT_ROOT} \
   --name "{screen}" --target "{label}" --result ok --role A --screen-size {width}x{height}
 ```
 

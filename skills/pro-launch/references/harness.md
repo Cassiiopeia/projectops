@@ -71,14 +71,14 @@ Which commands carry it: `web open` · `web goto` (the `--url`), every other `we
 ## Commands
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py harness list                                   # all harnesses (repo first) + the folders searched
-{PYTHON} {SCRIPTS}/launch_cli.py harness show sparrow                           # README text + files
-{PYTHON} {SCRIPTS}/launch_cli.py harness match --url https://10.206.10.195:10880/projects   # or --host 10.206.10.195 [--area web]
-{PYTHON} {SCRIPTS}/launch_cli.py harness new sparrow --description "Monthly Sparrow vulnerability loop" \
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" harness list                                   # all harnesses (repo first) + the folders searched
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" harness show sparrow                           # README text + files
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" harness match --url https://10.206.10.195:10880/projects   # or --host 10.206.10.195 [--area web]
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" harness new sparrow --description "Monthly Sparrow vulnerability loop" \
     --url "https://10.206.10.195:10880/*" --host 10.206.10.195 --area web    # --scope repo · --lang ko|en (repeat --url · --host · --area)
-{PYTHON} {SCRIPTS}/launch_cli.py harness new example-app --description "Sign-in setup for the example app" \
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" harness new example-app --description "Sign-in setup for the example app" \
     --app com.example.app --app com.example.ios --area app                     # desktop: --window "Example Setup*" --area desktop
-{PYTHON} {SCRIPTS}/launch_cli.py harness match --app com.example.app            # or --window "Example Setup"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" harness match --app com.example.app            # or --window "Example Setup"
 ```
 
 - `harness new` fails with `exists` if the name is taken (in either scope); edit that folder instead.

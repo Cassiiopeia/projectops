@@ -31,14 +31,14 @@ QA judgment is this skill (`{SCRIPTS}/e2e_cli.py`); running and capturing is pro
 - `launch_cli.py device acquire --platform ios|android --purpose "#issue"` · `device release --device "$DEV"` (start and end of every app run) · `device list|bind` (roles for two or more participants: `references/devices.md`)
 - `launch_cli.py app launch|tree|tap|swipe|shot` (`references/stepping.md` · `references/target-app.md`); `web …` · `web route` (stage empty list/500/delay; `references/target-web.md`); `access` · `db` · `logs` (server cross-check; `references/target-server.md`); `shrink` · `github_cli.py upload-image` (`references/reporting.md`)
 
-`{PYTHON} {SCRIPTS}/e2e_cli.py` is the fixed entry point `python3 ~/.projectops/bin/projectops_cli.py agent-test`, and `{PYTHON} {LAUNCH}/launch_cli.py` is `python3 ~/.projectops/bin/projectops_cli.py launch` (Windows: `python`; keep `PYTHONIOENCODING=utf-8`).
+`"{PYTHON}" "{SCRIPTS}/e2e_cli.py"` is the fixed entry point `python3 ~/.projectops/bin/projectops_cli.py agent-test`, and `"{PYTHON}" "{LAUNCH}/launch_cli.py"` is `python3 ~/.projectops/bin/projectops_cli.py launch` (Windows: `python`; keep `PYTHONIOENCODING=utf-8`).
 If the entry point is missing or answers `scripts_not_found`, run the fallback block in `../references/script-invocation.md` §Fallback lookup block once with `SKILL=pro-agent-test` and once with `SKILL=pro-launch`, and use the printed paths as `{SCRIPTS}` and `{LAUNCH}`. `{PROJECT_ROOT}` is the git root.
 Old names (`web` · `device` · `access` …) called through `e2e_cli.py` are forwarded to pro-launch for one minor version (`moved_to` · `next`); write new commands with `{LAUNCH}`.
 
 ## Where outputs go — get it first. Do not make up paths
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py get-output-path --skill agent-test --title "{what you are walking}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" get-output-path --skill agent-test --title "{what you are walking}"
 ```
 
 Source the returned `env_file` on the first line of every later block (`$SHOT_DIR` · `$RUN_DIR` · `$DEV` · `$PKG`). Do not pile things up in paths like `/tmp` or `docs/testing`: 8MB once piled up outside `.gitignore` in the target repo (#611). This location carries its own `.gitignore`.
@@ -70,11 +70,11 @@ For an app, borrow a device with `device acquire` (never create new simulators o
 
 ```bash
 source "{env_file value}"
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py app tree  --device "$DEV"
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py app tap   --device "$DEV" --text "{on-screen text}" --shot step_01
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py db --profile db --root {ROOT} --sql "select ..."
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py api --name {scenario} --root {ROOT}       # server
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py other run --command "{command}" --watch {expected path}   # other
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" app tree  --device "$DEV"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" app tap   --device "$DEV" --text "{on-screen text}" --shot step_01
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" db --profile db --root {ROOT} --sql "select ..."
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" api --name {scenario} --root {ROOT}       # server
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" other run --command "{command}" --watch {expected path}   # other
 ```
 
 **Phase 4 — Stop where a person must act** (2-step verification, biometrics, payment, external apps, captchas): tell the user in one line what to tap and where. Get through the login screen itself yourself (stop only at 2-step verification), and when login is needed open with `web open --headed` from the start (headless is detected as automation: `flowName=WebLiteSignIn` in the address, rejected at the email step). The native Android Google account picker is outside the app: pick a device test account with `app tap --text <account>`, else hand over. Details: `references/social-login.md`.

@@ -2,7 +2,7 @@
 
 Read when you need a command or flag not named in SKILL.md.
 
-Every command is `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/orchestra_cli.py <command> ... --lang ko`.
+Every command is `PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/orchestra_cli.py" <command> ... --lang ko`.
 The table lists the main commands and flags; run `<command> --help` for all flags (`--run`, `--lease-minutes`, ...).
 
 | You want | Command |

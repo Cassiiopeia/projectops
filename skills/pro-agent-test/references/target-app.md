@@ -9,10 +9,10 @@ Only **what you need when walking as QA** stays here.
 
 ```bash
 source "{env_file value}"
-{PYTHON} {LAUNCH}/launch_cli.py app launch --device "$DEV" --pkg "$PKG"
-{PYTHON} {LAUNCH}/launch_cli.py app shot --device "$DEV" --out step_N
-{PYTHON} {LAUNCH}/launch_cli.py app tap --device "$DEV" --text "{on-screen text}" --shot step_N_after   # tap by element (not coordinates)
-{PYTHON} {LAUNCH}/launch_cli.py app swipe --device "$DEV" --dir up
+"{PYTHON}" "{LAUNCH}/launch_cli.py" app launch --device "$DEV" --pkg "$PKG"
+"{PYTHON}" "{LAUNCH}/launch_cli.py" app shot --device "$DEV" --out step_N
+"{PYTHON}" "{LAUNCH}/launch_cli.py" app tap --device "$DEV" --text "{on-screen text}" --shot step_N_after   # tap by element (not coordinates)
+"{PYTHON}" "{LAUNCH}/launch_cli.py" app swipe --device "$DEV" --dir up
 ```
 
 > **Google Play images do not allow `adb root`.** You cannot open the app's internal files (`/data/data/...`)
@@ -41,8 +41,8 @@ section of `../../pro-launch/references/app.md`. There is one thing to add when 
 and query through that record (`../../pro-launch/references/server.md`).
 
 ```bash
-{PYTHON} {LAUNCH}/launch_cli.py access set --root {ROOT} --key db --json '{"how":"direct","engine":"postgres","host":"...","db":"...","user":"...","password_env":"DB_PASSWORD"}'
-DB_PASSWORD=... {PYTHON} {LAUNCH}/launch_cli.py db --profile db --root {ROOT} --sql "select ..."
+"{PYTHON}" "{LAUNCH}/launch_cli.py" access set --root {ROOT} --key db --json '{"how":"direct","engine":"postgres","host":"...","db":"...","user":"...","password_env":"DB_PASSWORD"}'
+DB_PASSWORD=... "{PYTHON}" "{LAUNCH}/launch_cli.py" db --profile db --root {ROOT} --sql "select ..."
 ```
 
 > Config files are usually gitignored. **Do not print or commit their values.**

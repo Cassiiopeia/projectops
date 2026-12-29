@@ -21,7 +21,7 @@ defensively; a changed answer shows as `parse_error`. Say so if the user relies 
 
 ## Calling the CLI
 
-`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py usage-guard <command> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/usage_cli.py` for this entry point.
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py usage-guard <command> [args]` (Windows: `python`). Later blocks write `"{PYTHON}" "{SCRIPTS}/usage_cli.py"` for this entry point.
 If that file is missing or answers `scripts_not_found` or `bad_args`, find the scripts with the block in `../references/script-invocation.md` §Fallback lookup block (extras) (`SKILL=pro-usage-guard`) and call `usage_cli.py` directly.
 
 Output is always JSON (`ok`, `code`, `summary`, `next`); `--brief` keeps only the summary keys.

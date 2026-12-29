@@ -11,26 +11,26 @@ Only **what you need when walking as QA** stays here.
 ## Setup
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py detect --path {PROJECT_ROOT}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" detect --path {PROJECT_ROOT}
 ```
 
 If `web.playwright.ready` is `false`, install it **after asking the user**.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py web setup
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" web setup
 ```
 
 ## Walking — one action at a time
 
 ```bash
-{PYTHON} {LAUNCH}/launch_cli.py web open  --root {ROOT} --url {address}
-{PYTHON} {LAUNCH}/launch_cli.py web text  --root {ROOT}                  # read the current screen before every action
-{PYTHON} {LAUNCH}/launch_cli.py web find  --root {ROOT} --text "{text of what to click}"
-{PYTHON} {LAUNCH}/launch_cli.py web click --root {ROOT} --ref {number} --expect-url /home   # returns as a failure if the result does not arrive
-{PYTHON} {LAUNCH}/launch_cli.py web shot  --root {ROOT} --out step_N     # at steps that need evidence or a look at the layout
-{PYTHON} {LAUNCH}/launch_cli.py web assert --root {ROOT} --url /home --text "Welcome"
-{PYTHON} {LAUNCH}/launch_cli.py web console --root {ROOT}                # includes errors during load
-{PYTHON} {LAUNCH}/launch_cli.py web close --root {ROOT}
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web open  --root {ROOT} --url {address}
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web text  --root {ROOT}                  # read the current screen before every action
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web find  --root {ROOT} --text "{text of what to click}"
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web click --root {ROOT} --ref {number} --expect-url /home   # returns as a failure if the result does not arrive
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web shot  --root {ROOT} --out step_N     # at steps that need evidence or a look at the layout
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web assert --root {ROOT} --url /home --text "Welcome"
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web console --root {ROOT}                # includes errors during load
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web close --root {ROOT}
 ```
 
 **Read the current screen with `web text` before every action** — do not click from memory of the previous screen. Choose what to click by
@@ -44,12 +44,12 @@ Empty lists, failures and slow responses are walked by **replacing the response,
 (`planning.md` axis 2). This does not break a shared server, and reverting is one line.
 
 ```bash
-{PYTHON} {LAUNCH}/launch_cli.py web route --root {ROOT} --match "**/api/items*" --status 200 --body "[]"
-{PYTHON} {LAUNCH}/launch_cli.py web goto  --root {ROOT} --url {that screen}   # rules apply on navigation
-{PYTHON} {LAUNCH}/launch_cli.py web route --root {ROOT} --match "**/api/items*" --status 500 --body '{"error":"x"}'
-{PYTHON} {LAUNCH}/launch_cli.py web route --root {ROOT} --match "**/api/items*" --delay 5000
-{PYTHON} {LAUNCH}/launch_cli.py web viewport --root {ROOT} --preset mobile  # narrow screen (axis 3)
-{PYTHON} {LAUNCH}/launch_cli.py web route --root {ROOT} --clear            # always, when done
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web route --root {ROOT} --match "**/api/items*" --status 200 --body "[]"
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web goto  --root {ROOT} --url {that screen}   # rules apply on navigation
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web route --root {ROOT} --match "**/api/items*" --status 500 --body '{"error":"x"}'
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web route --root {ROOT} --match "**/api/items*" --delay 5000
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web viewport --root {ROOT} --preset mobile  # narrow screen (axis 3)
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web route --root {ROOT} --clear            # always, when done
 ```
 
 | What you walk | What to check |

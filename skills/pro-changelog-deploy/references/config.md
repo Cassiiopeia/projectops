@@ -69,7 +69,7 @@ Answer to the step 1.5 confirmation: **1 (yes, app review)** → `app_release: t
 The CLI does the resolution. The agent does not read the branch keys from the config separately and recompute the priority. The CLI **only reads** the config, the same way it auto-loads the PAT (`../../references/config-rules.md §3`).
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py detect-release-context --project-root "{PROJECT_ROOT}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py" detect-release-context --project-root "{PROJECT_ROOT}"
 # owner/repo come from the origin URL and the config from its fixed path. Override with --owner · --repo · --config if needed.
 ```
 

@@ -30,7 +30,7 @@ relay apps add `fresh_link()`; tunnel apps may add `tunnel_link(host, should_pai
 
 ## Calling the CLI
 
-`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py remote-link <command> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/remote_link_cli.py` for this entry point.
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py remote-link <command> [args]` (Windows: `python`). Later blocks write `"{PYTHON}" "{SCRIPTS}/remote_link_cli.py"` for this entry point.
 If that file is missing or answers `scripts_not_found` or `bad_args`, find the scripts with the block in `../references/script-invocation.md` §Fallback lookup block (extras) (`SKILL=pro-remote-link`) and call `remote_link_cli.py` directly.
 Output is JSON (`ok`, `code`, `summary`, `next`).
 

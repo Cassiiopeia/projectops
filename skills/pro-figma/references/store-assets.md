@@ -23,7 +23,7 @@ and `store-pages` builds per-locale landing pages. Nothing here resizes, uploads
 ## The spec source
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py store-specs [--store ios|play]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/figma_cli.py" store-specs [--store ios|play]
 ```
 
 Prints `figma_tools/store_specs.json` as is: slot ids, accepted sizes (`exact` list or `range` with side limits and aspect ratio),
@@ -75,7 +75,7 @@ A missing slot in the base locale is an issue. In other locales it is an issue t
 5. On `ready`, make the upload checklist with `store-upload-plan` (§Console upload below).
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py store-check --dir {dir} --root {PROJECT_ROOT} [--locales en-US,ko]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/figma_cli.py" store-check --dir {dir} --root {PROJECT_ROOT} [--locales en-US,ko]
 ```
 
 ## Issue codes
@@ -136,9 +136,9 @@ The upload happens in the store console through pro-launch. These commands only 
 so a stopped session knows exactly where it was. **Never submit for review, roll out or publish**: those are the user's call.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py store-upload-plan --dir {images_dir} --root {PROJECT_ROOT} [--locales en-US,ko]
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py store-upload-mark --checklist {checklist} --key ios/en-US/iphone-dynamic-island-large --status uploaded
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py store-upload-status --checklist {checklist}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/figma_cli.py" store-upload-plan --dir {images_dir} --root {PROJECT_ROOT} [--locales en-US,ko]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/figma_cli.py" store-upload-mark --checklist {checklist} --key ios/en-US/iphone-dynamic-island-large --status uploaded
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/figma_cli.py" store-upload-status --checklist {checklist}
 ```
 
 1. `store-upload-plan` runs `store-check` first and refuses (`not_ready`) unless the verdict is `ready`.
@@ -187,7 +187,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py store-upload-status --che
 ```
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py store-pages --run-dir {run_dir} --root {PROJECT_ROOT} [--pages file]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/figma_cli.py" store-pages --run-dir {run_dir} --root {PROJECT_ROOT} [--pages file]
 ```
 
 - Writes `site/{locale}/index.html` (`<html lang>`, title, description, Open Graph, canonical, every `hreflang` alternate plus `x-default`),

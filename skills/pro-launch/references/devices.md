@@ -16,27 +16,27 @@
 Issues: #923 · #924 · #925 · #929 · #953.
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py device boot    --device "{UDID|name|AVD}" [--window headless|small|normal] [--scale 0.4] [--cold]
-{PYTHON} {SCRIPTS}/launch_cli.py device reboot  --device "$DEV" [--cold] [--yes]   # soft · cold (emu kill > force stop > -no-snapshot-load)
-{PYTHON} {SCRIPTS}/launch_cli.py device acquire --platform ios --purpose "#953 login" [--form tablet] [--os ">=17"] [--wait 90]
-{PYTHON} {SCRIPTS}/launch_cli.py device release --device "$DEV" [--keep-booted]    # restore changed language·appearance > shut down if this borrow booted it
-{PYTHON} {SCRIPTS}/launch_cli.py device release --all                              # every lease of this session (the session-end hook calls this too)
-{PYTHON} {SCRIPTS}/launch_cli.py device shutdown --device "$DEV" [--yes]            # shut down (refuses a device borrowed by someone else without --yes)
-{PYTHON} {SCRIPTS}/launch_cli.py device claim   --device "$DEV"                    # this session takes a specific device
-{PYTHON} {SCRIPTS}/launch_cli.py device acquire --platform ios --need login:kakao   # a device with that state recorded (#954)
-{PYTHON} {SCRIPTS}/launch_cli.py device acquire --platform ios --fresh | --count 2  # an unused new phone · two different devices (created if none)
-{PYTHON} {SCRIPTS}/launch_cli.py device mark    --device "$DEV" --kind login --name kakao --note "guardian account"   # --verify refreshes the checked time
-{PYTHON} {SCRIPTS}/launch_cli.py device unmark  --device "$DEV" --kind login --name kakao
-{PYTHON} {SCRIPTS}/launch_cli.py device adopt   --device "{UDID|AVD name|device name}"   # add a device that was not in the ledger
-{PYTHON} {SCRIPTS}/launch_cli.py device records [--platform ios]                    # origin · marks · temp expiry · borrowing session · limits
-{PYTHON} {SCRIPTS}/launch_cli.py device create  --platform ios --reason "#954 two at once" [--form tablet] [--os ">=17"] [--ttl-days 3] [--name ...]
-{PYTHON} {SCRIPTS}/launch_cli.py device erase|delete --device "{key}" [--yes]          # refuses without --yes for marks · others' borrows · devices a person booted
-{PYTHON} {SCRIPTS}/launch_cli.py device clone   --device "{shut-down iOS device}" --reason "#955 two logged-in devices"   # state records are copied as unverified
-{PYTHON} {SCRIPTS}/launch_cli.py device gc [--sizes]                                 # report only · --apply to run
-{PYTHON} {SCRIPTS}/launch_cli.py device benchmark [--platform ios] [--full] [--yes]  # measure this machine's device capacity and store it in config
-{PYTHON} {SCRIPTS}/launch_cli.py device locale  --device "$DEV" --lang en --region US [--app "$PKG"]   # --restore to revert
-{PYTHON} {SCRIPTS}/launch_cli.py device appearance dark --device "$DEV"            # light|dark, --restore to revert
-{PYTHON} {SCRIPTS}/launch_cli.py device text-size largest --device "$DEV"           # default|large|largest (or 1.3), --restore to revert (large-text QA)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device boot    --device "{UDID|name|AVD}" [--window headless|small|normal] [--scale 0.4] [--cold]
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device reboot  --device "$DEV" [--cold] [--yes]   # soft · cold (emu kill > force stop > -no-snapshot-load)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device acquire --platform ios --purpose "#953 login" [--form tablet] [--os ">=17"] [--wait 90]
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device release --device "$DEV" [--keep-booted]    # restore changed language·appearance > shut down if this borrow booted it
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device release --all                              # every lease of this session (the session-end hook calls this too)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device shutdown --device "$DEV" [--yes]            # shut down (refuses a device borrowed by someone else without --yes)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device claim   --device "$DEV"                    # this session takes a specific device
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device acquire --platform ios --need login:kakao   # a device with that state recorded (#954)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device acquire --platform ios --fresh | --count 2  # an unused new phone · two different devices (created if none)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device mark    --device "$DEV" --kind login --name kakao --note "guardian account"   # --verify refreshes the checked time
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device unmark  --device "$DEV" --kind login --name kakao
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device adopt   --device "{UDID|AVD name|device name}"   # add a device that was not in the ledger
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device records [--platform ios]                    # origin · marks · temp expiry · borrowing session · limits
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device create  --platform ios --reason "#954 two at once" [--form tablet] [--os ">=17"] [--ttl-days 3] [--name ...]
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device erase|delete --device "{key}" [--yes]          # refuses without --yes for marks · others' borrows · devices a person booted
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device clone   --device "{shut-down iOS device}" --reason "#955 two logged-in devices"   # state records are copied as unverified
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device gc [--sizes]                                 # report only · --apply to run
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device benchmark [--platform ios] [--full] [--yes]  # measure this machine's device capacity and store it in config
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device locale  --device "$DEV" --lang en --region US [--app "$PKG"]   # --restore to revert
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device appearance dark --device "$DEV"            # light|dark, --restore to revert
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device text-size largest --device "$DEV"           # default|large|largest (or 1.3), --restore to revert (large-text QA)
 ```
 
 - **Window size and capture size are unrelated.** Captures read the device screen directly and shrink it with `--max-side`. A window is only needed when a person debugs, so **headless is the default** when an agent boots a device.
@@ -90,9 +90,9 @@ Issues: #923 · #924 · #925 · #929 · #953.
 macOS only, through `xcrun devicectl`. The phone must be paired, unlocked, with Developer Mode on.
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py devices                                          # phones are under ios_physical
-{PYTHON} {SCRIPTS}/launch_cli.py device acquire --platform ios --device "{UDID}" --purpose "#123 login"
-{PYTHON} {SCRIPTS}/launch_cli.py device release --device "{UDID}"                 # removes the builds this borrow installed
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" devices                                          # phones are under ios_physical
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device acquire --platform ios --device "{UDID}" --purpose "#123 login"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device release --device "{UDID}"                 # removes the builds this borrow installed
 ```
 
 - **Only when named.** A phone is never picked by conditions or as the default device; always pass `--device` (or `$DEV`).
@@ -115,8 +115,8 @@ macOS only, through `xcrun devicectl`. The phone must be paired, unlocked, with 
 ## With several devices
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py device list
-{PYTHON} {SCRIPTS}/launch_cli.py device bind --role A --serial {serial} --note "{what this role is}"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device list
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" device bind --role A --serial {serial} --note "{what this role is}"
 ```
 
 They go into `env.sh` **by number**, like `ROLE1='A'; DEV1='{serial}'`.

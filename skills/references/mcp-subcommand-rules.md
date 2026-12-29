@@ -124,7 +124,7 @@ For non-fatal partial failures (for example a failed workflow run lookup), **set
 
 ## 7. Rules for writing SKILL.md
 
-- SKILL.md describes **only how to call** (subcommands, arguments, environment variables + routing rules of the form "this input → this subcommand"). Calls take the form `{PYTHON} {SCRIPTS}/<scope>_cli.py`, found with `script-invocation.md` (fixed entry point, then the fallback block).
+- SKILL.md describes **only how to call** (subcommands, arguments, environment variables + routing rules of the form "this input → this subcommand"). Calls take the form `"{PYTHON}" "{SCRIPTS}/<scope>_cli.py"`, found with `script-invocation.md` (fixed entry point, then the fallback block).
 - Do not inline long Python heredocs in SKILL.md. A `$PYTHON - <<'EOF'` block in SKILL.md violates the standard — move it into a subcommand.
 - Spell out the agent's action per `verdict` in a table (see the verdict table for `deploy-status`).
 - **Every subcommand defined in the CLI must have a call example in that skill's SKILL.md (or a document it explicitly references).** Without an example, the agent guesses the signature and fails (#329). If you cannot give an example, remove it from the CLI surface or move it into an internal function.

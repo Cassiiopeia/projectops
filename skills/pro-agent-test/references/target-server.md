@@ -22,7 +22,7 @@ while walking an app or web — that is done with `expect_server` on any target.
 ## Walking
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py api --name {scenario} --root {ROOT}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" api --name {scenario} --root {ROOT}
 #   --base-url http://localhost:8080   # when neither the scenario nor access has it
 #   --timeout 30
 ```
@@ -115,7 +115,7 @@ Do not trust the response alone.
 
 ```bash
 ... api --name {scenario} --root {ROOT}      # walk
-{PYTHON} {LAUNCH}/launch_cli.py db --profile db --sql "select ..."   # check it really went in
+"{PYTHON}" "{LAUNCH}/launch_cli.py" db --profile db --sql "select ..."   # check it really went in
 ```
 
 | Where it diverges | How it shows |
@@ -144,7 +144,7 @@ and it is why the cause cannot be found in the next outage.
 ```bash
 ... api --name {scenario} --root {ROOT}   # once
 ... api --name {scenario} --root {ROOT}   # once more
-{PYTHON} {LAUNCH}/launch_cli.py db --profile db --sql "select count(*) from ... where ..."
+"{PYTHON}" "{LAUNCH}/launch_cli.py" db --profile db --sql "select count(*) from ... where ..."
 ```
 
 Whether the second one is 409 (duplicate) or 200 (same result) **depends on the design.** The defect is **ending up with two.**
@@ -229,9 +229,9 @@ decide, and record it in pro-launch `access`. How to record it, the connection r
 `../../pro-launch/references/server.md`.
 
 ```bash
-{PYTHON} {LAUNCH}/launch_cli.py access set --root {ROOT} --key db --json '{"how":"direct","engine":"postgres","host":"...","port":5432,"db":"...","user":"...","password_env":"DB_PASSWORD"}'
-DB_PASSWORD=... {PYTHON} {LAUNCH}/launch_cli.py db --profile db --root {ROOT} --sql "select count(*) from ..."
-{PYTHON} {LAUNCH}/launch_cli.py logs --root {ROOT} --tail 100 --grep ERROR
+"{PYTHON}" "{LAUNCH}/launch_cli.py" access set --root {ROOT} --key db --json '{"how":"direct","engine":"postgres","host":"...","port":5432,"db":"...","user":"...","password_env":"DB_PASSWORD"}'
+DB_PASSWORD=... "{PYTHON}" "{LAUNCH}/launch_cli.py" db --profile db --root {ROOT} --sql "select count(*) from ..."
+"{PYTHON}" "{LAUNCH}/launch_cli.py" logs --root {ROOT} --tail 100 --grep ERROR
 ```
 
 > **Do not write the password value.** Use `password_env` to record only **where to read it from**. Writing the value is rejected.

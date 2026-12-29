@@ -24,7 +24,7 @@ Every skill calls its CLI through one fixed entry point (#942):
 PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py <skill> <subcommand> [args]
 ```
 
-On Windows use `python` instead of `python3`. `<skill>` is the skill name without `pro-`
+On Windows use `python` instead of `python3`, or `py -3` when only the launcher is on PATH. `<skill>` is the skill name without `pro-`
 (github · commit · report · review · testcase · changelog-deploy · init-worktree · figma · agent-test · ui-design ·
 presentation · oss-consult · launch · image · code-consult; from the optional `projectops-extras` plugin: usage-guard ·
 disk-cleanup · remote-link · brain · gbrain · skill-bug · orchestra). The entry point finds the newest installed script and passes the arguments through.
@@ -41,12 +41,13 @@ An extras skill that is not installed answers `scripts_not_found` with `"plugin"
 Use this when `~/.projectops/bin/projectops_cli.py` does not exist yet (first run), answers `scripts_not_found`,
 or answers `bad_args` with a skill list that lacks your skill (an older copy; a direct call updates it).
 Set `SKILL=` to the skill folder (for example `pro-github`). **The Bash tool resets its state on every call**, so run it once
-per skill run and write the printed paths into later calls as values: `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/<scope>_cli.py <subcommand> [args]`.
+per skill run and write the printed paths into later calls as values: `PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/<scope>_cli.py" <subcommand> [args]`.
 
 ```bash
 PROJECT_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(0)" 2>/dev/null && echo "$_path" && break; done)
-[ -z "$PYTHON" ] && { echo "Python not found"; exit 1; }
+PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(sys.version_info < (3, 9))" 2>/dev/null && echo "$_path" && break; done)
+[ -z "$PYTHON" ] && PYTHON=$(py -3 -c "import sys; sys.version_info >= (3, 9) and print(sys.executable.replace(chr(92), chr(47)))" 2>/dev/null | tr -d '\r')   # Windows with only the py launcher
+[ -z "$PYTHON" ] && { echo "Python 3.9 or newer not found. Tell the user in their language and install only after they agree (macOS: brew install python | Windows: winget install -e --id Python.Python.3.13 | Linux: sudo apt-get install -y python3 | https://www.python.org/downloads/), then run this again."; exit 1; }
 SKILL=<skill>; ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 [ -d "$ROOT/skills/$SKILL/scripts" ] || for B in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR/plugins/cache"} ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
   H=$(find "$B" -maxdepth 8 -type d -path "*/projectops/*skills/$SKILL/scripts" 2>/dev/null | grep -v "\.tmp~" | sort -V | tail -1)
@@ -67,8 +68,9 @@ An entry point asked for a skill it does not know replaces itself with a newer i
 for that (installed before plugin 4.132.2) still answers `bad_args`, which is a reason to use this block once.
 
 ```bash
-PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(0)" 2>/dev/null && echo "$_path" && break; done)
-[ -z "$PYTHON" ] && { echo "Python not found"; exit 1; }
+PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(sys.version_info < (3, 9))" 2>/dev/null && echo "$_path" && break; done)
+[ -z "$PYTHON" ] && PYTHON=$(py -3 -c "import sys; sys.version_info >= (3, 9) and print(sys.executable.replace(chr(92), chr(47)))" 2>/dev/null | tr -d '\r')   # Windows with only the py launcher
+[ -z "$PYTHON" ] && { echo "Python 3.9 or newer not found. Tell the user in their language and install only after they agree (macOS: brew install python | Windows: winget install -e --id Python.Python.3.13 | Linux: sudo apt-get install -y python3 | https://www.python.org/downloads/), then run this again."; exit 1; }
 SKILL=<skill>; ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 SCRIPTS="$ROOT/plugins/projectops-extras/skills/$SKILL/scripts"
 [ -d "$SCRIPTS" ] || for B in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR/plugins/cache"} ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do

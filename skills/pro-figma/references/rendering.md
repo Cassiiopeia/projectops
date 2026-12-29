@@ -12,7 +12,7 @@ to compare against the design**.
 
 ```bash
 # pro-launch CLI: python3 ~/.projectops/bin/projectops_cli.py launch (fallback: ../../references/script-invocation.md, SKILL=pro-launch) → {LAUNCH}
-{PYTHON} {LAUNCH}/launch_cli.py get-output-path --skill figma --title "{screen name}"
+"{PYTHON}" "{LAUNCH}/launch_cli.py" get-output-path --skill figma --title "{screen name}"
 ```
 
 ## Contents
@@ -92,9 +92,9 @@ Without it, the next person does not know which design to compare with and has t
 **How to capture**: widget test render → `render run` (recipe in the Flutter section of pro-launch `render.md`).
 
 ```bash
-{PYTHON} {LAUNCH}/launch_cli.py render snapshot --root {repo}
+"{PYTHON}" "{LAUNCH}/launch_cli.py" render snapshot --root {repo}
 #   Create a temporary widget test in client/test/_launch_render/, with the adjustments below
-{PYTHON} {LAUNCH}/launch_cli.py render run --root {repo} --cwd client \
+"{PYTHON}" "{LAUNCH}/launch_cli.py" render run --root {repo} --cwd client \
   --cmd "flutter test test/_launch_render --update-goldens" \
   --collect "client/test/_launch_render/shots/*.png" --cleanup client/test/_launch_render
 ```
@@ -152,10 +152,10 @@ a regression check, not a design comparison.
 **How to capture**: if the logical size matches the design, the pro-launch browser is enough.
 
 ```bash
-{PYTHON} {LAUNCH}/launch_cli.py web viewport --preset 393x852          # logical size of the design frame
-{PYTHON} {LAUNCH}/launch_cli.py web goto --url {screen}
-{PYTHON} {LAUNCH}/launch_cli.py web shot --keep-format --out {screen}      # original PNG
-{PYTHON} {LAUNCH}/launch_cli.py web shot --keep-format --selector '[data-testid="cta"]' --out {component}
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web viewport --preset 393x852          # logical size of the design frame
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web goto --url {screen}
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web shot --keep-format --out {screen}      # original PNG
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web shot --keep-format --selector '[data-testid="cta"]' --out {component}
 ```
 
 **3x is not possible with the pro-launch browser**: `deviceScaleFactor` is set only when the context is created,
@@ -192,7 +192,7 @@ If you use Storybook, opening one story and capturing its root is the cleanest.
 (iPhone 15 = 393×852 logical). If you capture on a device of a different size, there is no way to match.
 
 ```bash
-{PYTHON} {LAUNCH}/launch_cli.py app shot --device {UDID or serial} --keep-format --out render
+"{PYTHON}" "{LAUNCH}/launch_cli.py" app shot --device {UDID or serial} --keep-format --out render
 ```
 
 The image you get is at **physical resolution** (1179×2556 on a 3x device). Either export the design at the same scale

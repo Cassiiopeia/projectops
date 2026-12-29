@@ -18,11 +18,11 @@ The one-call recipe and its rules are in `../SKILL.md` §Finish an issue.
 
 ```bash
 # 1) Read current labels → build the full list with only the status label changed
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py get-issue {owner} {repo} {issue_number} --field labels
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" get-issue {owner} {repo} {issue_number} --field labels
 # 2) Replace with the full list (example: keep the existing type: bug)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py set-labels {owner} {repo} {issue_number} "type: bug,status: done"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" set-labels {owner} {repo} {issue_number} "type: bug,status: done"
 # 3) Close as completed
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py close-issue {owner} {repo} {issue_number} --reason completed
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" close-issue {owner} {repo} {issue_number} --reason completed
 ```
 
 - Even if the repo has only Korean labels, pass the English standard name; the CLI maps it to the form the repo has (#776).

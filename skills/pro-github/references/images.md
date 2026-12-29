@@ -2,12 +2,12 @@
 
 > When to read: when putting screenshots, recordings or evidence images into an issue, comment or PR.
 
-Commands have the form `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py ...` (SKILL.md "Find the scripts").
+Commands have the form `PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" ...` (SKILL.md "Find the scripts").
 
 Attach screens and recordings to test results that used to be text only. GitHub's official attachment upload **needs a browser session, so it cannot be used with a PAT.** Instead, upload the images as assets to an evidence-only release (`qa-evidence`) and put those URLs in the markdown. Measured in practice: they render as `<img>` in both issue bodies and comments.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py upload-image {owner} {repo} {files...} --prefix issue585
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" upload-image {owner} {repo} {files...} --prefix issue585
 # --tag {tag} : evidence release tag (default qa-evidence)
 ```
 
@@ -33,13 +33,13 @@ If you upload only one image, its address is also in the top-level `url` (`--fie
 | Undo | `delete-image {owner} {repo} {asset_id}`, for cleaning up uploads made for verification |
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py delete-image {owner} {repo} {asset_id}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" delete-image {owner} {repo} {asset_id}
 ```
 
 ## Video (mp4, mov, webm, m4v)
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py upload-image {owner} {repo} demo.mp4 --prefix issue585 [--max-seconds 60] [--max-height 720]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" upload-image {owner} {repo} demo.mp4 --prefix issue585 [--max-seconds 60] [--max-height 720]
 ```
 
 GitHub plays a video only from its own browser upload, which a PAT cannot use, so a release-asset mp4 stays a link. The command therefore uploads two assets and builds the markdown:

@@ -5,7 +5,7 @@ Read when the user asks why notes do not arrive, to check a connection, or which
 ## Doctor
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py doctor [--to all|repo|local|team|remote:NAME] [--quick] [--no-write-probe]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" doctor [--to all|repo|local|team|remote:NAME] [--quick] [--no-write-probe]
 ```
 
 Checks every destination with the same resolver `write` uses: gbrain CLI (PATH, `~/.bun/bin`), engine (PGLite file and
@@ -20,7 +20,7 @@ masked, tokens as `<token>`. The last run is saved to `~/.projectops/pro-brain/d
 ## Gap check
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py gaps [--since YYYY-MM-DD|REF] [--ref origin/main] [--format text]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" gaps [--since YYYY-MM-DD|REF] [--ref origin/main] [--format text]
 ```
 
 Lists work merged into the default branch since the last note commit (brain only: since `--since`, notes read from the

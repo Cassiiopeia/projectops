@@ -317,4 +317,4 @@ def render_scaffold(root: Path, app_arg: str | None, take_baseline) -> dict:
             "manifest": str(manifest), "baseline": baseline,
             "summary": f"Created {folder_rel} (font loader incl. MaterialIcons, renderTheme, golden skeleton, shots/)",
             "next": "Edit " + _rel(root, test_file) + " to render the real screen (keep the app theme inside renderTheme(...)), then: "
-                    "{PYTHON} {SCRIPTS}/launch_cli.py " + " ".join(shlex.quote(a) for a in run_cmd)}
+                    '"{PYTHON}" "{SCRIPTS}/launch_cli.py" ' + " ".join(shlex.quote(a) for a in run_cmd)}

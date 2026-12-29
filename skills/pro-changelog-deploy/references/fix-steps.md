@@ -9,7 +9,7 @@
 Instead of ad-hoc curl parsing, query everything with `deploy-status`. Without `--pr` it finds the open deploy PR on its own.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py \
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py" \
   deploy-status "{OWNER}" "{REPO}" --base "{BASE_BRANCH}"
 ```
 
@@ -33,7 +33,7 @@ Close it and open a new one to re-trigger the workflow?
 After confirmation, run:
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/changelog_cli.py \
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/changelog_cli.py" \
   update-pr "{OWNER}" "{REPO}" "{EXISTING_PR}" "-" --state closed
 ```
 

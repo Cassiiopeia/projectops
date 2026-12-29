@@ -3,7 +3,7 @@
 Read before asking the onboarding questions, applying `setup`, storing a token, running `connect`, `connect --team` or `install`.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py setup
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" setup
 ```
 
 It reads the repo and returns `questions` (each with `recommended`), `target_options`, `block`, `block_diff` and
@@ -41,7 +41,7 @@ loads `.claude/rules/*.md` at launch like `.claude/CLAUDE.md`), else the local `
 Then apply what the user chose:
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py setup --apply --yes [--enable] --capture MODE \
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" setup --apply --yes [--enable] --capture MODE \
   --claude-md add|decline [--target PATH] [--agents-md] [--to repo,local,team,remote:NAME] \
   [--remote-name NAME --remote-url https://<host>/mcp --remote-token-cred CRED] [--team-write sync|direct] \
   [--sync-branch BRANCH] [--team-model direct|sync] [--team-server https://<host> --team-key KEY] \
@@ -76,8 +76,8 @@ page's download), and you run `... cred set --name <CRED> --secret-field token -
 ## Repo folder as a source of your local GBrain (optional, with `repo`)
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py connect [--source-id ID] [--source-root PATH] [--remote]
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py connect --apply --yes [--source-id ID] [--source-root PATH] [--no-sync]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" connect [--source-id ID] [--source-root PATH] [--remote]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" connect --apply --yes [--source-id ID] [--source-root PATH] [--no-sync]
 ```
 
 | `code` | Do |
@@ -96,8 +96,8 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py connect --apply --yes [--
 # 1. once, by the user in a terminal (Claude Code: ! prefix); hidden input, never through the chat
 python3 ~/.projectops/bin/projectops_cli.py launch cred set --name gbrain-<project> --secret-field token --prompt
 # 2. plan, then apply after a yes
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py connect --team [--token-cred NAME] [--project-mcp-json] [--no-probe]
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py connect --team --apply --yes [--rotate] [--project-mcp-json]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" connect --team [--token-cred NAME] [--project-mcp-json] [--no-probe]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" connect --team --apply --yes [--rotate] [--project-mcp-json]
 ```
 
 It reads `team_brain` from `version.yml` and the token from the credential entry (`--token-cred` > the registry's
@@ -121,8 +121,8 @@ overrides a user entry of the same name, so offer it only when the team wants en
 ## Guided install (`install-guide`)
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py install                  # detects gbrain, returns one question
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py install --choice CHOICE  # local | postgres | supabase | thin-client | team-server | existing-team-server
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" install                  # detects gbrain, returns one question
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" install --choice CHOICE  # local | postgres | supabase | thin-client | team-server | existing-team-server
 ```
 
 Ask the one question (recommended first), then show `requires`, `commands` and `verify`. It never runs them: commands that
