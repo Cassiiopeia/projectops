@@ -1,7 +1,16 @@
 # Changelog
 
-**Current version:** 4.219.1  
-**Last updated:** 2026-12-29T00:04:27Z  
+**Current version:** 4.220.0  
+**Last updated:** 2026-12-29T00:17:36Z  
+
+---
+
+## [4.220.0] - 2026-12-29
+
+**PR:** #2468  
+
+**New features**
+- `pro-changelog-deploy` now looks at both app stores: per store the public version, what is in review, whether a release submits to review and what is held, with advice per store. It tells you what changed since the last look (public, approved, rejected) and can keep watching a review. Nothing is changed without your answer.
 
 ---
 
