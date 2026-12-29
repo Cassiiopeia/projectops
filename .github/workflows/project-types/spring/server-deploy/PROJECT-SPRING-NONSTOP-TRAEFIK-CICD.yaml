@@ -334,6 +334,12 @@ jobs:
               echo "🚰 Out of routing: $1"
             }
 
+            # The state can change during the deploy, so look again. No answer from Docker counts as in routing
+            drain_if_serving() {
+              STATE=$(state_of "$1")
+              if [ -z "${STATE}" ] || is_serving_state "${STATE}"; then drain "$1"; fi
+            }
+
             # docker stop lets running requests finish. Only this container's image is removed: a server-wide prune would hit other projects
             stop_and_remove() {
               SUDO timeout $((STOP_TIMEOUT + 20)) docker stop -t "${STOP_TIMEOUT}" "$1" >/dev/null || { echo "⚠️ $1 does not stop"; return 1; }
@@ -347,7 +353,7 @@ jobs:
             # ============================================================
             if [ "${NEW_STATE}" != "absent" ]; then
               echo "🗑️ Cleaning up idle slot: ${NEW_NAME}"
-              if is_serving_state "${NEW_STATE}"; then drain "${NEW_NAME}"; fi
+              drain_if_serving "${NEW_NAME}"
               stop_and_remove "${NEW_NAME}"
             fi
 
@@ -473,7 +479,7 @@ jobs:
             # ============================================================
             # 9. Take the old container out of routing, check the new one, then stop the old one
             # ============================================================
-            if is_serving_state "${OLD_STATE}"; then drain "${OLD_NAME}"; fi
+            if [ "${OLD_STATE}" != "absent" ]; then drain_if_serving "${OLD_NAME}"; fi
 
             ROUTE_OK=false
             for i in $(seq 1 5); do
