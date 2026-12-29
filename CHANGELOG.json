@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-28T21:07:17Z",
-    "currentVersion": "4.219.0",
+    "lastUpdated": "2026-12-29T00:04:27Z",
+    "currentVersion": "4.219.1",
     "projectType": "basic",
-    "totalReleases": 668,
+    "totalReleases": 669,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.219.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-29",
+      "pr_number": 2466,
+      "raw_summary": "## Release notes\n\n* Bug fixes\n  * An iOS build that fails because no Mac build server was free is now noticed, explained on the pull request or issue, and retried automatically (2 attempts by default, up to 8 with `IOS_RUNNER_MAX_ATTEMPTS`).\n  * A fallback runner and Xcode version can be set with `IOS_FALLBACK_RUNNER` and `IOS_FALLBACK_XCODE` for every other attempt; a version below Apple's upload minimum is not used, and a retry stops when a newer build has started.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "An iOS build that fails because no Mac build server was free is now noticed, explained on the pull request or issue, and retried automatically (2 attempts by default, up to 8 with `IOS_RUNNER_MAX_ATTEMPTS`).",
+            "A fallback runner and Xcode version can be set with `IOS_FALLBACK_RUNNER` and `IOS_FALLBACK_XCODE` for every other attempt; a version below Apple's upload minimum is not used, and a retry stops when a newer build has started."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.219.0",
       "project_type": "basic",

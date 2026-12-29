@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.219.0  
-**Last updated:** 2026-12-28T21:07:17Z  
+**Current version:** 4.219.1  
+**Last updated:** 2026-12-29T00:04:27Z  
+
+---
+
+## [4.219.1] - 2026-12-29
+
+**PR:** #2466  
+
+**Bug fixes**
+- An iOS build that fails because no Mac build server was free is now noticed, explained on the pull request or issue, and retried automatically (2 attempts by default, up to 8 with `IOS_RUNNER_MAX_ATTEMPTS`).
+- A fallback runner and Xcode version can be set with `IOS_FALLBACK_RUNNER` and `IOS_FALLBACK_XCODE` for every other attempt; a version below Apple's upload minimum is not used, and a retry stops when a newer build has started.
 
 ---
 
