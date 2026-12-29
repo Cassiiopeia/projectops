@@ -115,4 +115,5 @@ export default {
   "paths.summary": "Confirmed version file path per type:",
   "paths.duplicate": "  Warning: several types ({types}) point at the same file ({file}).",
   "paths.duplicateNote": "     The same version is written to all of them on sync. It works, but check that this is intended.",
+  "paths.mavenUnsupported": "     ⚠️ Maven is not supported yet: the version in pom.xml is not updated and the Spring workflows run ./gradlew. Choose the type basic instead.",
 };
