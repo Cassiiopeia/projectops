@@ -52,6 +52,7 @@ Conflict between automatic closed-testing promotion and production review (#816)
   Manual runs too (#1005) — manual runs promoted by default and review was cancelled 9 times in a row (measured on passQL).
   Forcing it only via the manual run input force_promote_during_review (env FORCE_PROMOTE_DURING_REVIEW=true).
 """
+from __future__ import annotations
 import argparse
 import json
 import os

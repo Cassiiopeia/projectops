@@ -31,7 +31,7 @@ npx projectops
 | Use the skills in the Claude app (claude.ai, desktop) | Add the marketplace `Cassiiopeia/projectops`, no terminal needed ([how](#use-it-in-the-claude-app-claudeai-desktop)) |
 | Check the install state (read-only) | `npx projectops --mode doctor` |
 
-Needs Node.js 20.12+ and Git (Agent Skills also need Python 3). npm `latest` is exactly what is on `main`. Every flag: [CLI reference](https://cassiiopeia.github.io/projectops/cli).
+Needs Node.js 20.12+ and Git (Agent Skills also need Python 3.9 or newer; a session without it says what to install). npm `latest` is exactly what is on `main`. Every flag: [CLI reference](https://cassiiopeia.github.io/projectops/cli).
 
 ![npx projectops interactive wizard](https://raw.githubusercontent.com/Cassiiopeia/projectops/main/docs/images/cli-wizard.gif)
 

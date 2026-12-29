@@ -184,3 +184,13 @@ def test_generated_copies_match_their_originals():
         capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
     assert checked.returncode == 0, checked.stdout + checked.stderr
+
+
+def test_python_minimum_has_one_value():
+    # The number lives in src/core/python-minimum.txt; documents that must spell it out have to agree
+    minimum = (ROOT / "src" / "core" / "python-minimum.txt").read_text(encoding="utf-8").strip()
+    probe = "sys.version_info < (%s)" % ", ".join(minimum.split("."))
+    for relative in ("skills/references/script-invocation.md", "skills/references/preferences.md"):
+        text = (ROOT / relative).read_text(encoding="utf-8")
+        assert probe in text and f"Python {minimum} or newer" in text, relative
+    assert f"Python {minimum} or newer" in (ROOT / "README.md").read_text(encoding="utf-8")

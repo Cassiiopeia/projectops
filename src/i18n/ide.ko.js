@@ -125,6 +125,7 @@ export default {
   "skills.extras.header": "[ {label} 고급 기능 ]",
   "skills.extras.installed": "  고급 기능 설치 완료",
   "skills.extras.failed": "  고급 기능을 설치하지 못했습니다. 직접 실행하세요: {command}",
+  "skills.python.needed": "스킬을 실행하려면 Python {minimum} 이상이 필요합니다: {howTo}",
   "skills.extras.later": "고급 기능은 나중에 설치할 수 있습니다:",
   "envPlan.example": "       예) {ex}",
   "envPlan.default": "       기본값: {value}",

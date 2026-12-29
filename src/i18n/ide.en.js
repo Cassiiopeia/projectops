@@ -125,6 +125,7 @@ export default {
   "skills.extras.header": "[ {label} advanced features ]",
   "skills.extras.installed": "  Advanced features installed",
   "skills.extras.failed": "  Advanced features were not installed. Run it yourself: {command}",
+  "skills.python.needed": "Python {minimum} or newer is needed to run the skills: {howTo}",
   "skills.extras.later": "Advanced features can be installed later:",
   "envPlan.example": "       e.g. {ex}",
   "envPlan.default": "       Default: {value}",

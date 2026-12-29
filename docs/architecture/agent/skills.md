@@ -81,7 +81,7 @@ This standard has been verified in practice not to break on either Windows Git B
   - heredoc `{variable}` interpolation → escaping of Korean and special characters breaks.
 
 ```bash
-PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(0)" 2>/dev/null && echo "$_path" && break; done)
+PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(sys.version_info < (3, 9))" 2>/dev/null && echo "$_path" && break; done)
 GH_PAT="..." GH_OWNER="..." GH_REPO="..." \
   PYTHONIOENCODING=utf-8 "$PYTHON" "$PROJECT_ROOT/skills/{skill}/scripts/{name}.py" show-run 12345
 ```
