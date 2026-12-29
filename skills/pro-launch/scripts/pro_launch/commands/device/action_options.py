@@ -20,7 +20,7 @@ OPTIONS_BY_ACTION: dict[str, frozenset[str]] = {
     "claim": frozenset({*_DEVICE_TARGET, "yes"}),
     "acquire": frozenset({*_DEVICE_TARGET, "platform", "form", "os", "purpose", "reason", "wait", "need", "fresh",
                           "count", "name", "window", "scale", "user_approved"}),
-    "release": frozenset({*_DEVICE_TARGET, "lease", "all", "keep_booted", "yes"}),
+    "release": frozenset({*_DEVICE_TARGET, "lease", "all", "keep_booted", "remove_app", "yes"}),
     "shutdown": frozenset({*_DEVICE_TARGET, "yes"}),
     "create": frozenset({"platform", "reason", "purpose", "name", "form", "os", "ttl_days", "yes"}),
     "clone": frozenset({*_DEVICE_TARGET, "platform", "reason", "purpose", "name", "ttl_days", "yes"}),

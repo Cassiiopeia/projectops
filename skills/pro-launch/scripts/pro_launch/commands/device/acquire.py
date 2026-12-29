@@ -165,8 +165,8 @@ def _acquire_attempts(request: AcquireRequest, args, wait_seconds: float) -> dic
             dev_id = taken["instance"] or facts.key
             storage_fields = _android_storage_fields(facts.platform, dev_id)
             if facts.backend == guards.BACKEND_NAME:
-                # Builds a crashed or interrupted borrow left behind
-                storage_fields["leftover_apps"] = guards.remove_apps(dev_id, is_mine=False)
+                # Builds earlier borrows left behind: reported only, their data may be wanted
+                storage_fields["leftover_apps"] = {"kept_on_phone": guards.apps_kept(dev_id)}
                 watched.screen_reader()   # built now, so the first dialog check is not slowed
             return {**base, **storage_fields, "action": "acquire", "platform": facts.platform, "device": dev_id, "key": facts.key,
                     "name": facts.name, "lease_id": taken["lease"]["lease_id"], "booted": taken["booted"],
