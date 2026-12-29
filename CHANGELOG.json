@@ -1,14 +1,37 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-29T00:17:36Z",
-    "currentVersion": "4.220.0",
+    "lastUpdated": "2026-12-29T01:56:13Z",
+    "currentVersion": "4.220.1",
     "projectType": "basic",
-    "totalReleases": 670,
+    "totalReleases": 671,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.220.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-29",
+      "pr_number": 2471,
+      "raw_summary": "## Release notes\n\n* Bug fixes\n  * Single-server deploys (Spring, Python, Rust, React) now wait up to 120 seconds for a new container instead of about 22, and fail at once when it has stopped or keeps restarting. Contributed by @Chuseok22.\n  * React deploys now fail, and the previous version comes back, when nothing answers on the port. Before, a running container was enough.\n  * If you edited one of these workflows, the update asks to replace it and keeps yours as `.bak`: put your values back afterwards. If you decline, your file keeps the old 22-second wait.\n  * A Maven-only repository is now told at install and at version bumps that Maven is not supported.\n  * A stuck device service on the Mac is reported as `device_service_hung` with the recovery step, not as an unknown iPhone lock state.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Single-server deploys (Spring, Python, Rust, React) now wait up to 120 seconds for a new container instead of about 22, and fail at once when it has stopped or keeps restarting. Contributed by @Chuseok22.",
+            "React deploys now fail, and the previous version comes back, when nothing answers on the port. Before, a running container was enough.",
+            "If you edited one of these workflows, the update asks to replace it and keeps yours as `.bak`: put your values back afterwards. If you decline, your file keeps the old 22-second wait.",
+            "A Maven-only repository is now told at install and at version bumps that Maven is not supported.",
+            "A stuck device service on the Mac is reported as `device_service_hung` with the recovery step, not as an unknown iPhone lock state."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.220.0",
       "project_type": "basic",

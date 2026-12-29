@@ -1,7 +1,20 @@
 # Changelog
 
-**Current version:** 4.220.0  
-**Last updated:** 2026-12-29T00:17:36Z  
+**Current version:** 4.220.1  
+**Last updated:** 2026-12-29T01:56:13Z  
+
+---
+
+## [4.220.1] - 2026-12-29
+
+**PR:** #2471  
+
+**Bug fixes**
+- Single-server deploys (Spring, Python, Rust, React) now wait up to 120 seconds for a new container instead of about 22, and fail at once when it has stopped or keeps restarting. Contributed by @Chuseok22.
+- React deploys now fail, and the previous version comes back, when nothing answers on the port. Before, a running container was enough.
+- If you edited one of these workflows, the update asks to replace it and keeps yours as `.bak`: put your values back afterwards. If you decline, your file keeps the old 22-second wait.
+- A Maven-only repository is now told at install and at version bumps that Maven is not supported.
+- A stuck device service on the Mac is reported as `device_service_hung` with the recovery step, not as an unknown iPhone lock state.
 
 ---
 
