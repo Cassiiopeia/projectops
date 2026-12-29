@@ -2,7 +2,7 @@
 """changelog_cli — CLI for the changelog-deploy skill.
 
 deploy PR automation + combined Actions/CodeRabbit status.
-Subcommands: actions, deploy-status, list-prs, update-pr, create-pr, sync-base, release-check, detect-release-context, store-review
+Subcommands: actions, deploy-status, list-prs, update-pr, create-pr, sync-base, release-check, detect-release-context, store-review, store-state
 
 Usage:
     cd skills/pro-changelog-deploy/scripts
@@ -36,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from deploy_status import cmd_deploy_status  # noqa: E402,F401
 import release_body  # noqa: E402
 import release_notes  # noqa: E402
+from store_state import cmd_store_state  # noqa: E402
 from release_tools import branches_check, cmd_release_check, cmd_sync_base, detect_release_shape, merge_release_notes, read_repo_language, wrap_release_notes  # noqa: E402,F401
 from release_context import collect_app_signals, load_config as _load_config  # noqa: E402
 from release_language import collect_release_language  # noqa: E402
@@ -152,6 +153,10 @@ def cmd_store_review(args) -> int:
     if args.action == "set":
         return cmd_store_review_set(args, args.values)
     return cmd_store_review_status(args, args.values, _read_release_branches, _detect_owner_repo)
+
+
+def cmd_store_state_entry(args) -> int:
+    return cmd_store_state(args, _detect_owner_repo)
 
 
 def _normalize_provider(provider: str, project_root: Path) -> str:
@@ -428,6 +433,13 @@ def build_parser() -> JSONArgumentParser:
     p_sr.add_argument("--platform", choices=["ios", "android"], help="set: write store.<platform>.review_policy instead of the shared value")
     p_sr.add_argument("--bundle-id", help="iOS bundle ID for the optional local App Store Connect lookup (needs ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH in env)")
     p_sr.set_defaults(func=cmd_store_review)
+
+    p_st = sub.add_parser("store-state", help="read-only: both stores now, per-store advice and what changed since the last look")
+    p_st.add_argument("--project-root", help="repo root (default: cwd)")
+    p_st.add_argument("--bundle-id", help="iOS bundle ID (default: IOS_BUNDLE_ID, repo variable, Xcode project)")
+    p_st.add_argument("--wait", type=int, default=0, help="seconds to keep looking until something changes (looks every 5 minutes)")
+    p_st.add_argument("--keep-held", choices=["ios", "android"], help="the owner keeps this store held: do not ask again")
+    p_st.set_defaults(func=cmd_store_state_entry)
 
     p_np = sub.add_parser("notes-path", help="where to write the release notes draft (OS temp folder, absolute path)")
     p_np.add_argument("owner")
