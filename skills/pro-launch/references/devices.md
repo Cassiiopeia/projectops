@@ -139,6 +139,7 @@ When a mismatch is reported, stop there and align both sides.
 | `insufficient_storage` (`app install`) | The Android device's `/data` is full (`data_storage`). Uninstall old builds (`adb -s <id> uninstall <package>`) or borrow another device (`device acquire --platform android --fresh`). Do not touch other apps' data without asking |
 | `device_not_borrowed` | Borrow the iPhone first: `device acquire --platform ios --device <UDID>` |
 | `phone_locked` · `phone_lock_state_unknown` | Ask the user to unlock it and keep the screen on; check cable, pairing and Developer Mode |
+| `device_service_hung` | The Mac's CoreDeviceService is stuck: with no `xcodebuild`, `devicectl` or `flutter run` in progress, `killall -9 CoreDeviceService`, then try again |
 | `phone_needs_person` · `phone_step_stuck` | A dialog is (or may be) waiting. Look at `screenshot`, tell the user which button to press, then run the step again |
 | `app_already_on_phone` · `app_not_yours` | Build the QA app with its own bundle id and install it in this borrow. Never remove the app that is there |
 | `ios_physical_unsupported` | Not possible on a real iPhone: use a simulator, or ask a person to do that step |

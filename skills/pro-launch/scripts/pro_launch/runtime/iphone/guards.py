@@ -77,9 +77,13 @@ def require_borrow(udid: str) -> dict | None:
 
 
 def require_unlocked(udid: str) -> dict | None:
-    locked = devicectl.is_locked(udid)
+    locked, error = devicectl.lock_state(udid)
     if locked is False:
         return None
+    if locked is None and devicectl.is_service_hung(error):
+        return refusal("device_service_hung", f"the Mac's device service does not answer: {error}",
+                       "Make sure no xcodebuild, devicectl or flutter run is in progress, run `killall -9 CoreDeviceService` "
+                       "(macOS starts it again), then try again. Check the cable and pairing only if it still fails")
     if locked is None:
         return refusal("phone_lock_state_unknown", "could not read the lock state of the phone",
                        "Check the cable, pairing and Developer Mode, then try again")

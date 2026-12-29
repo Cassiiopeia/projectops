@@ -30,6 +30,9 @@ ALLOWED_VERBS = (
 PHONE_UDID_PATTERN = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}|[0-9a-f]{40}")
 # Longest wait for one short devicectl call (seconds)
 SHORT_CALL_SECONDS = 30
+TIMEOUT_MARK = "devicectl did not respond"
+# Words devicectl prints when the Mac's device service is stuck, not the phone
+HUNG_SERVICE_MARKS = (TIMEOUT_MARK, "failed to allocate rsd device", "coredeviceservice")
 # Takes the screenshot when devicectl cannot (older iOS)
 FALLBACK_CAPTURE_TOOL = "pymobiledevice3"
 
@@ -57,7 +60,7 @@ def call(verb: tuple[str, ...], *args: str, udid: str | None = None,
             done = subprocess.run(command(verb, *args, udid=udid, json_path=json_path), capture_output=True,
                                   text=True, errors="replace", timeout=timeout)
         except subprocess.TimeoutExpired:
-            return False, {}, f"devicectl did not respond ({timeout}s)"
+            return False, {}, f"{TIMEOUT_MARK} ({timeout}s)"
         except OSError as error:
             return False, {}, str(error)
         try:
@@ -124,11 +127,21 @@ def is_iphone(dev_id: str | None) -> bool:
     return any(phone["udid"] == dev_id for phone in physical_iphones())
 
 
+def lock_state(udid: str) -> tuple[bool | None, str]:
+    """(True locked, False unlocked, None unknown; error text when unknown)"""
+    ok, result, error = call(("device", "info", "lockState"), udid=udid)
+    required = result.get("passcodeRequired")
+    return (required, "") if ok and isinstance(required, bool) else (None, error)
+
+
 def is_locked(udid: str) -> bool | None:
     """True locked, False unlocked, None unknown"""
-    ok, result, _ = call(("device", "info", "lockState"), udid=udid)
-    required = result.get("passcodeRequired")
-    return required if ok and isinstance(required, bool) else None
+    return lock_state(udid)[0]
+
+
+def is_service_hung(error: str) -> bool:
+    """Does this devicectl error come from a stuck CoreDeviceService"""
+    return any(mark in error.lower() for mark in HUNG_SERVICE_MARKS)
 
 
 def installed_apps(udid: str) -> dict[str, dict] | None:
