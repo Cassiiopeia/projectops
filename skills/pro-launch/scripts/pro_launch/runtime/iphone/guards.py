@@ -105,7 +105,7 @@ def bundle_id_of(build: Path) -> str | None:
 
 
 def installed_records(udid: str) -> dict:
-    """{bundle id: {session, at}}: builds that borrows of this phone put there"""
+    """{bundle id: {session, at, url}}: builds that borrows of this phone put there. url: bundle folder of that copy"""
     return (device_ledger.read_ledger()["devices"].get(udid) or {}).get("installed") or {}
 
 
@@ -118,6 +118,23 @@ def set_record(udid: str, bundle_id: str, is_installed: bool) -> None:
         else:
             records.pop(bundle_id, None)
     device_ledger.update_ledger(mutate)
+
+
+def note_installed_copy(udid: str, bundle_id: str) -> None:
+    """Keep the bundle folder of the copy just installed: a later install of the same id gets another one"""
+    url = ((devicectl.installed_apps(udid) or {}).get(bundle_id) or {}).get("url")
+
+    def mutate(ledger: dict) -> None:
+        record = ((ledger["devices"].get(udid) or {}).get("installed") or {}).get(bundle_id)
+        if record is not None and url:
+            record["url"] = url
+    device_ledger.update_ledger(mutate)
+
+
+def is_recorded_copy(udid: str, bundle_id: str, present: dict) -> bool:
+    """Is the app row the developer build we recorded (not a store app or a replacement under the same id)"""
+    url = (installed_records(udid).get(bundle_id) or {}).get("url")
+    return present.get("builtByDeveloper") is True and url in (None, present.get("url"))
 
 
 def is_own_app(udid: str, bundle_id: str) -> bool:
@@ -138,17 +155,19 @@ def require_installable(udid: str, bundle_id: str) -> dict | None:
         return refusal("phone_apps_unknown", "could not list the apps on the phone, so nothing was installed",
                        "Unlock the phone, then run app install again")
     present = apps.get(bundle_id)
-    if present is None or (is_own_app(udid, bundle_id) and present.get("builtByDeveloper") is True):
+    if present is None or (is_own_app(udid, bundle_id) and is_recorded_copy(udid, bundle_id, present)):
         return None
+    next_step = "Build the QA app with its own bundle id (for example a .qa suffix) and install that"
+    if bundle_id in installed_records(udid) and is_recorded_copy(udid, bundle_id, present):
+        next_step += (f". An earlier borrow left this build: only if the user agrees to lose its data, "
+                      f"device release --device {udid} --remove-app {bundle_id}")
     return refusal("app_already_on_phone",
                    f"{bundle_id} is already on the phone and this session did not install it; "
-                   "installing would overwrite that app and its data",
-                   "Build the QA app with its own bundle id (for example a .qa suffix) and install that",
-                   bundle_id=bundle_id)
+                   "installing would overwrite that app and its data", next_step, bundle_id=bundle_id)
 
 
 def remove_app(udid: str, bundle_id: str) -> bool:
-    """Uninstall a build of ours. Only a developer-built app that has a record is ever removed"""
+    """Uninstall one build of ours, with its data. Only the recorded developer copy is ever removed"""
     if bundle_id not in installed_records(udid):
         return False
     apps = devicectl.installed_apps(udid)
@@ -156,8 +175,8 @@ def remove_app(udid: str, bundle_id: str) -> bool:
         return False
     present = apps.get(bundle_id)
     if present is not None:
-        if present.get("builtByDeveloper") is not True:
-            set_record(udid, bundle_id, False)   # a store app took that id since: forget it, leave it alone
+        if not is_recorded_copy(udid, bundle_id, present):
+            set_record(udid, bundle_id, False)   # another copy took that id since: forget it, leave it alone
             return False
         ok, _, _ = devicectl.call(("device", "uninstall", "app"), bundle_id, udid=udid, timeout=60)
         if not ok:
@@ -166,15 +185,17 @@ def remove_app(udid: str, bundle_id: str) -> bool:
     return True
 
 
-def remove_apps(udid: str, is_mine: bool) -> dict:
-    """is_mine: this session's builds (end of a borrow), else builds left by earlier borrows (crash).
-    > {removed: [...], left_on_phone: [...]}"""
-    removed, left = [], []
-    for bundle_id, record in list(installed_records(udid).items()):
-        if (record.get("session") == session_identity()) is not is_mine:
-            continue
-        if remove_app(udid, bundle_id):
-            removed.append(bundle_id)
-        elif bundle_id in installed_records(udid):
-            left.append(bundle_id)
-    return {"removed": removed, "left_on_phone": left}
+def remove_apps(udid: str, bundle_ids: list[str]) -> dict:
+    """Uninstall only the named builds > {removed: [...], left_on_phone: [...]}. left: not removed, for any reason"""
+    removed = [bundle_id for bundle_id in bundle_ids if remove_app(udid, bundle_id)]
+    return {"removed": removed, "left_on_phone": [bundle_id for bundle_id in bundle_ids if bundle_id not in removed]}
+
+
+def apps_kept(udid: str) -> list[str]:
+    """Builds that borrows installed and that are still on the phone. Every record when the list cannot be read"""
+    records = installed_records(udid)
+    apps = devicectl.installed_apps(udid) if records else None
+    if apps is None:
+        return sorted(records)
+    return sorted(bundle_id for bundle_id in records
+                  if bundle_id in apps and is_recorded_copy(udid, bundle_id, apps[bundle_id]))

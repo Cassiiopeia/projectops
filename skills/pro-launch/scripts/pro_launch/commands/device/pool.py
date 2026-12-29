@@ -11,13 +11,15 @@ from pro_launch.runtime.output import out
 from pro_launch.runtime.session_identity import session_identity
 
 
-def _release_one(dev_id: str, lease_id: str | None, is_keep_booted: bool) -> dict:
+def _release_one(dev_id: str, lease_id: str | None, is_keep_booted: bool, apps_to_remove: tuple[str, ...] = ()) -> dict:
     """Release one lease > result row {device, released, restored, shutdown, shutdown_reason}."""
-    # End of an iPhone borrow: our builds come off the phone first; the lock is returned either way
+    # End of an iPhone borrow: only the named builds come off the phone; the lock is returned either way
     phone_apps = {}
     owner = device_claims.device_owner(dev_id)
     if owner and owner["backend"] == guards.BACKEND_NAME and owner["session"] == session_identity():
-        phone_apps = {"apps": guards.remove_apps(dev_id, is_mine=True)}
+        apps = guards.remove_apps(dev_id, apps_to_remove)
+        apps["kept_on_phone"] = guards.apps_kept(dev_id)
+        phone_apps = {"apps": apps}
     released = device_claims.release_device(dev_id, lease_id)
     if released is None:
         return {"device": dev_id, "released": False, "restored": [], "shutdown": False, "shutdown_reason": "no_lease"}
@@ -47,7 +49,22 @@ def _resolve_for_release(args):
     return platform, dev_id, err
 
 
+def _release_next(dev_id: str, row: dict, has_failed_restore: bool) -> str | None:
+    if has_failed_restore:
+        return "For settings that could not be restored, run failed_command yourself"
+    if not (row.get("apps") or {}).get("kept_on_phone"):
+        return None
+    return ("Apps in apps.kept_on_phone and their data stay on the phone. Show them to the user; to delete one they choose: "
+            f"device acquire --platform ios --device {dev_id} --purpose <why>, "
+            f"then device release --device {dev_id} --remove-app <bundle id>")
+
+
 def run_release(args) -> int:
+    apps_to_remove = getattr(args, "remove_app", None) or []
+    if getattr(args, "all", False) and apps_to_remove:
+        return out({"ok": False, "code": "bad_args", "action": "release",
+                    "error": "--remove-app names apps on one phone, so it does not go with --all",
+                    "next": "device release --device <udid> --remove-app <bundle id>"})
     if getattr(args, "all", False):
         rows = [_release_one(lease.get("instance") or key, lease.get("lease_id"), args.keep_booted)
                 for key, lease in device_claims.leases_of_session(session_identity())]
@@ -66,14 +83,14 @@ def run_release(args) -> int:
     is_forced = args.yes and existing["backend"] != guards.BACKEND_NAME
     if existing["is_live"] and existing["session"] != session_identity() and not is_forced:
         return refuse_other_session_owner(dev_id, "release")
-    row = _release_one(dev_id, getattr(args, "lease", None), args.keep_booted)
+    row = _release_one(dev_id, getattr(args, "lease", None), args.keep_booted, apps_to_remove)
     failed = [r for r in row["restored"] if not r["is_ok"]]
     return out({"ok": not failed, "code": "restore_failed" if failed else "ok", "action": "release",
                 "platform": platform, **row,
                 "summary": f"Returned {dev_id} · restored settings {len(row['restored']) - len(failed)}/{len(row['restored'])}"
                            + (" · shut down" if row["shutdown"] else ""),
                 "error": failed[0]["detail"] if failed else None,
-                "next": "For settings that could not be restored, run failed_command yourself" if failed else None})
+                "next": _release_next(dev_id, row, bool(failed))})
 
 
 def run_shutdown(args) -> int:

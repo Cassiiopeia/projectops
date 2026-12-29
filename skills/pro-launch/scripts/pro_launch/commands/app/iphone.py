@@ -61,6 +61,7 @@ def _install(args, udid: str) -> int:
         if apps is not None and bundle_id not in apps:
             guards.set_record(udid, bundle_id, False)
         return _failed("install", udid, result)
+    guards.note_installed_copy(udid, bundle_id)
     return _done("install", udid, f"{build.name} installed", f"app launch --device {udid} --pkg {bundle_id}",
                  package=bundle_id)
 

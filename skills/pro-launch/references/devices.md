@@ -106,7 +106,10 @@ macOS only, through `xcrun devicectl`. The phone must be paired, unlocked, with 
   writes as `` `name` = model UDID ``.
 - **Own builds only.** `app install` refuses a bundle id that is already on the phone and was not installed by this session,
   so a QA build needs its own bundle id (for example `.qa`), never the store one. Launch, stop, logs and files work only
-  for those builds. Release uninstalls them; what a crashed session left is removed at the next borrow.
+  for those builds.
+- **Nothing is uninstalled by itself.** Release and the next borrow list the builds still on the phone
+  (`apps.kept_on_phone`, `leftover_apps`). Uninstalling deletes the app's data: show the list to the user, then
+  `device release --remove-app <bundle id>` only for what they chose. A copy replaced since the install is never removed.
 - App actions are in [`app.md`](app.md#physical-iphone).
 
 ## With several devices

@@ -97,6 +97,9 @@ def configure_device(p) -> None:
     p.add_argument("--lease", default=None, help="release: lease_id to return (in the acquire response)")
     p.add_argument("--all", action="store_true", help="release: return every lease of this session (used by the session-end hook)")
     p.add_argument("--keep-booted", action="store_true", help="release: return the device without shutting it down")
+    p.add_argument("--remove-app", action="append", default=None,
+                   help="release (physical iPhone): also uninstall this bundle id and its data (repeatable); "
+                        "only builds app install put there, and only after the user chose it")
     p.add_argument("--need", action="append", default=None,
                    help="acquire: required prepared state kind:name (repeatable, e.g. --need login:kakao)")
     p.add_argument("--fresh", action="store_true", help="acquire: a fresh phone nobody has used (creates a temporary device if none)")
