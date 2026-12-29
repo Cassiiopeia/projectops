@@ -1,7 +1,22 @@
 # Changelog
 
-**Current version:** 4.220.2  
-**Last updated:** 2026-12-29T03:14:59Z  
+**Current version:** 4.221.0  
+**Last updated:** 2026-12-29T03:52:42Z  
+
+---
+
+## [4.221.0] - 2026-12-29
+
+**PR:** #2482  
+
+**New features**
+- When Python is missing or older than 3.9, a session now says so once, with the install command for your computer. The agent asks before installing anything. `npx projectops` and `doctor` say it too. Turn it off with the file `~/.projectops/config/python-check.off`.
+
+**Bug fixes**
+- On Windows computers whose PowerShell execution policy is `Restricted`, the plugin hooks had not been running at all, including the guard against raw device delete commands. They run now.
+- A Windows computer with only the `py` launcher can run the skills, and documented commands are quoted so paths with spaces work.
+- `store-state` now reads the store settings from the release branch (and says which commit), shows "review state unknown" when it cannot read a review, and warns when a workflow input default overrides `store-deploy.json`.
+- The iOS version in review no longer shows as `?`.
 
 ---
 
