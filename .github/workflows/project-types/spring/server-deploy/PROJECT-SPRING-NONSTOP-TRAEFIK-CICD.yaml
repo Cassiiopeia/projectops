@@ -297,15 +297,29 @@ jobs:
             # ============================================================
             # healthy = in Traefik routing. "running" comes from a container without a health check (deployed by an older template)
             state_of() { SUDO docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$1" 2>/dev/null || true; }
-            is_serving() { case "$(state_of "$1")" in healthy|running) return 0 ;; *) return 1 ;; esac; }
+            is_serving_state() { case "$1" in healthy|running) return 0 ;; *) return 1 ;; esac; }
+            is_serving() { is_serving_state "$(state_of "$1")"; }
             has_container() { SUDO docker ps -a --format '{{.Names}}' | grep -qx "$1"; }
 
-            if is_serving "${CONTAINER_NAME}-blue"; then
-              OLD_NAME="${CONTAINER_NAME}-blue"; NEW_NAME="${CONTAINER_NAME}-green"
+            # Reading "no answer from Docker" as "not serving" would delete the live container, so stop before removing anything (#2484)
+            read_state() {
+              names=$(SUDO docker ps -a --format '{{.Names}}') || return 1
+              printf '%s\n' "$names" | grep -qx "$1" || { echo absent; return 0; }
+              state=$(state_of "$1")
+              [ -n "${state}" ] || return 1
+              echo "${state}"
+            }
+            BLUE_STATE=$(read_state "${CONTAINER_NAME}-blue") && GREEN_STATE=$(read_state "${CONTAINER_NAME}-green") || {
+              echo "❌ Cannot read the container state from Docker: nothing was removed, the running container keeps serving"
+              exit 1
+            }
+
+            if is_serving_state "${BLUE_STATE}"; then
+              OLD_NAME="${CONTAINER_NAME}-blue"; OLD_STATE="${BLUE_STATE}"; NEW_NAME="${CONTAINER_NAME}-green"; NEW_STATE="${GREEN_STATE}"
             else
-              OLD_NAME="${CONTAINER_NAME}-green"; NEW_NAME="${CONTAINER_NAME}-blue"
+              OLD_NAME="${CONTAINER_NAME}-green"; OLD_STATE="${GREEN_STATE}"; NEW_NAME="${CONTAINER_NAME}-blue"; NEW_STATE="${BLUE_STATE}"
             fi
-            echo "🎨 old=${OLD_NAME} → new=${NEW_NAME}"
+            echo "🎨 old=${OLD_NAME} (${OLD_STATE}) → new=${NEW_NAME} (${NEW_STATE})"
 
             # With this file the health check fails on purpose: Traefik stops sending requests while the container keeps running
             DRAIN_FILE="/tmp/.pops-drain"
@@ -313,11 +327,17 @@ jobs:
               SUDO docker exec "$1" touch "${DRAIN_FILE}" >/dev/null 2>&1 || true
               for i in $(seq 1 30); do
                 # No health check (older template): nothing to wait for
-                case "$(state_of "$1")" in healthy) sleep 1 ;; *) break ;; esac
+                case "$(state_of "$1")" in healthy|"") sleep 1 ;; *) break ;; esac
               done
               [ "$(state_of "$1")" != "healthy" ] || { echo "❌ $1 is still in routing"; return 1; }
               sleep "${ROUTING_WAIT}"
               echo "🚰 Out of routing: $1"
+            }
+
+            # The state can change during the deploy, so look again. No answer from Docker counts as in routing
+            drain_if_serving() {
+              STATE=$(state_of "$1")
+              if [ -z "${STATE}" ] || is_serving_state "${STATE}"; then drain "$1"; fi
             }
 
             # docker stop lets running requests finish. Only this container's image is removed: a server-wide prune would hit other projects
@@ -331,9 +351,9 @@ jobs:
             # ============================================================
             # 3. Clean up a leftover container in the same slot (idle side)
             # ============================================================
-            if has_container "${NEW_NAME}"; then
+            if [ "${NEW_STATE}" != "absent" ]; then
               echo "🗑️ Cleaning up idle slot: ${NEW_NAME}"
-              if is_serving "${NEW_NAME}"; then drain "${NEW_NAME}"; fi
+              drain_if_serving "${NEW_NAME}"
               stop_and_remove "${NEW_NAME}"
             fi
 
@@ -376,7 +396,7 @@ jobs:
               if [ "${DEPLOY_OK}" != "true" ]; then
                 echo "⚠️ Deploy failed: going back to ${OLD_NAME}. Last 200 log lines of ${NEW_NAME}:"
                 SUDO docker logs --tail 200 "${NEW_NAME}" || true
-                if has_container "${OLD_NAME}"; then
+                if [ "${OLD_STATE}" != "absent" ]; then
                   SUDO docker exec "${OLD_NAME}" rm -f "${DRAIN_FILE}" >/dev/null 2>&1 || true
                   for i in $(seq 1 30); do is_serving "${OLD_NAME}" && break; sleep 1; done
                   # Remove the new container only when the old one is back in routing
@@ -459,7 +479,7 @@ jobs:
             # ============================================================
             # 9. Take the old container out of routing, check the new one, then stop the old one
             # ============================================================
-            if is_serving "${OLD_NAME}"; then drain "${OLD_NAME}"; fi
+            if [ "${OLD_STATE}" != "absent" ]; then drain_if_serving "${OLD_NAME}"; fi
 
             ROUTE_OK=false
             for i in $(seq 1 5); do
