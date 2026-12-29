@@ -888,7 +888,8 @@ def _sync_spring(type_name: str, base_dir: Path, type_path: str, new_version: st
         return
     candidates = _gradle_files(base_dir)
     if not candidates:
-        log_warning(f"spring: no build.gradle(.kts) in {type_path} — skipping")
+        reason = "Maven is not supported, pom.xml is left as it is" if (base_dir / "pom.xml").is_file() else "skipping"
+        log_warning(f"spring: no build.gradle(.kts) in {type_path} — {reason}")
     for gradle in candidates:
         # Only fix `version = '...'` at line start (project version assignment). Without the anchor it would
         # overwrite other assignments such as ext.kotlin_version = '1.9.0' or comments and break the build.

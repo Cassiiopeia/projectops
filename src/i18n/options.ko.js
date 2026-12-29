@@ -115,4 +115,5 @@ export default {
   "paths.summary": "타입별 버전 파일 경로 확정:",
   "paths.duplicate": "  ⚠️ 같은 파일({file})을 여러 타입({types})이 바라봅니다.",
   "paths.duplicateNote": "     → sync 때 모두 같은 버전이 기록됩니다. 동작에는 문제없지만 의도한 구성인지 확인하세요.",
+  "paths.mavenUnsupported": "     ⚠️ Maven 은 아직 지원하지 않습니다: pom.xml 의 버전을 올리지 않고, Spring 워크플로는 ./gradlew 를 실행합니다. basic 타입을 선택해 주세요.",
 };

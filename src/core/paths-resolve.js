@@ -254,6 +254,8 @@ export async function resolveProjectPaths({
     const m = existingMarkerInDir(pt, pp === "." ? root : join(root, pp));
     const file = pp === "." ? m : `${pp}/${m}`;
     say(`   ${pt} → ${file}`);
+    // Marker order puts Gradle first: pom.xml here means a Maven-only project
+    if (pt === "spring" && m === "pom.xml") say(msg("paths.mavenUnsupported"));
     if (!fileToTypes.has(file)) fileToTypes.set(file, []);
     fileToTypes.get(file).push(pt);
   }
