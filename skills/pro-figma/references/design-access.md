@@ -7,13 +7,13 @@ People link at different levels, so read `link_kind` and follow `next`:
 `file` · `page` · `section` → show the groups and screen names and let the user pick · `screen` → fetch it now, do not ask · `element` (a part inside a screen) → fetch that part; ask for the screen link only if the user meant the whole screen.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py screens --file-key {fileKey} --node {node id}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/figma_cli.py" screens --file-key {fileKey} --node {node id}
 ```
 
 **Then fetch the chosen screen with `fetch`.** It calls the Figma REST API directly, so the Figma MCP is not needed:
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py fetch --file-key {fileKey} --node {node id} --dump-dir {dump path} --design-dir {design path} --scale {device scale}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/figma_cli.py" fetch --file-key {fileKey} --node {node id} --dump-dir {dump path} --design-dir {design path} --scale {device scale}
 ```
 
 It saves the dump and its meta like `ingest`, and with `--design-dir` also the design export PNG for `diff`. Use the returned `path` for `coverage`.
@@ -22,7 +22,7 @@ It saves the dump and its meta like `ingest`, and with `--design-dir` also the d
 **Without a token, save the MCP result with `ingest`, not by retyping it.** When the harness saved the `get_figma_data` result to a file, pass that file:
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py ingest --source {saved result file} --file-key {fileKey} --node {node id} --dump-dir {dump path from get-output-path}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/figma_cli.py" ingest --source {saved result file} --file-key {fileKey} --node {node id} --dump-dir {dump path from get-output-path}
 ```
 
 It writes the dump and `<dump>.meta.json` (file key, node id, `lastModified`, `version`). Use the returned `path` for `coverage` and `next` as is.
@@ -31,7 +31,7 @@ It knows JSON, text-block wrappers and YAML. Anything else comes back as `unknow
 **Check that the design has not changed** before you start building and again before comparing (Phase 4):
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/figma_cli.py check-fresh --dump {dump file}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/figma_cli.py" check-fresh --dump {dump file}
 ```
 
 `verdict: design_changed` → `fetch` (or fetch and `ingest`) again, then recount. A dump saved by `fetch` is checked per screen:

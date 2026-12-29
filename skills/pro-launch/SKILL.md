@@ -16,14 +16,14 @@ Reply to the user in their language (or the configured `language` preference).
 `PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py launch <subcommand> [args]` (Windows: `python`). If that file is missing or answers `scripts_not_found`, use the fallback block in `../references/script-invocation.md` §Fallback lookup block (`SKILL=pro-launch`) and call `launch_cli.py` directly.
 Fixed entry point `~/.projectops/bin/launch_cli.py` (#897; appears after the first run) finds the newest install (checkout > highest plugin-cache version > Cursor) on every call; `PROJECTOPS_LAUNCH_SCRIPTS` forces a folder. Do not paste a cache path with a version in it.
 
-- `{PYTHON} {SCRIPTS}/launch_cli.py <command>` in these docs stands for either call. The Bash tool resets its state on every call, so write the actual path literally. In zsh do not store the command in a variable (`L="python3 …"; $L web …` fails with `no such file`); call it directly or wrap it: `launch() { python3 "$HOME/.projectops/bin/launch_cli.py" "$@"; }`.
+- `"{PYTHON}" "{SCRIPTS}/launch_cli.py" <command>` in these docs stands for either call. The Bash tool resets its state on every call, so write the actual path literally. In zsh do not store the command in a variable (`L="python3 …"; $L web …` fails with `no such file`); call it directly or wrap it: `launch() { python3 "$HOME/.projectops/bin/launch_cli.py" "$@"; }`.
 - `newer_installed` in a response: switch to the `use` command it suggests. If `docs_dir` from `doctor` differs from this SKILL.md's folder, your docs are an old version.
 - From outside the repo add `--root <project>`; without it the root is `$PROJECT_ROOT` > working directory (git) > most recently used root, and a failed lookup returns `root_candidates` and `retry` (#885), unless a browser is attached to that root.
 
 ## Output location — get it first. Never invent a path
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/launch_cli.py get-output-path --title "{what you are capturing}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/launch_cli.py" get-output-path --title "{what you are capturing}"
 #   --skill ui-design   # when the calling task skill wants the output in its own folder (evidence skills only — otherwise not_evidence_skill)
 #   --package {package}    # written to env.sh as PKG
 ```

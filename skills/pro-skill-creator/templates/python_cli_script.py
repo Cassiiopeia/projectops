@@ -18,7 +18,7 @@ Usage:
 Call example (SKILL.md):
     PROJECT_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
     PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(sys.version_info < (3, 9))" 2>/dev/null && echo "$_path" && break; done)
-    [ -z "$PYTHON" ] && PYTHON=$(py -3 -c "import sys; sys.version_info >= (3, 9) and print(sys.executable)" 2>/dev/null | tr -d '\\r')   # Windows with only the py launcher
+    [ -z "$PYTHON" ] && PYTHON=$(py -3 -c "import sys; sys.version_info >= (3, 9) and print(sys.executable.replace(chr(92), chr(47)))" 2>/dev/null | tr -d '\\r')   # Windows with only the py launcher
     [ -z "$PYTHON" ] && { echo "Python 3.9 or newer not found. Tell the user in their language and install only after they agree (macOS: brew install python | Windows: winget install -e --id Python.Python.3.13 | Linux: sudo apt-get install -y python3 | https://www.python.org/downloads/), then run this again."; exit 1; }
     cd "$PROJECT_ROOT/skills/<skill>/scripts" || exit 1
     PYTHONIOENCODING=utf-8 "$PYTHON" <scope>_cli.py <subcommand> [args]

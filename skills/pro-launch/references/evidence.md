@@ -13,9 +13,9 @@
 ## Commands (#1082)
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py mask "$SHOT_DIR/01_login.webp" --rect x,y,width,height [--rect ...] [--out path]   # solid cover in image pixels > <name>.masked<ext>
-{PYTHON} {SCRIPTS}/launch_cli.py redact app.log [--out path]                                                       # known secret and personal formats > <name>.redacted<ext>
-{PYTHON} {SCRIPTS}/launch_cli.py shrink "$SHOT_DIR"/*.png           # long side 1200 + WebP (--max-side · --quality · --keep-format)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" mask "$SHOT_DIR/01_login.webp" --rect x,y,width,height [--rect ...] [--out path]   # solid cover in image pixels > <name>.masked<ext>
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" redact app.log [--out path]                                                       # known secret and personal formats > <name>.redacted<ext>
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" shrink "$SHOT_DIR"/*.png           # long side 1200 + WebP (--max-side · --quality · --keep-format)
 ```
 
 - Order: `mask` · `redact` first, then `shrink` the masked copies. Originals are never changed; upload only the new files.

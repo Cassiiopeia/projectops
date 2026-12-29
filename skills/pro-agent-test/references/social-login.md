@@ -87,8 +87,8 @@ The rejection text is `Couldn't sign you in / This browser or app may not be sec
 ### How to get through — open it visibly
 
 ```bash
-{PYTHON} {LAUNCH}/launch_cli.py web open --headed --root {PROJECT_ROOT}
-{PYTHON} {LAUNCH}/launch_cli.py web goto --url "https://accounts.google.com/ServiceLogin" --root {PROJECT_ROOT}
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web open --headed --root {PROJECT_ROOT}
+"{PYTHON}" "{LAUNCH}/launch_cli.py" web goto --url "https://accounts.google.com/ServiceLogin" --root {PROJECT_ROOT}
 ```
 
 > **Measured (projectops, 2026-09-18)** — same Chromium, same address, only `--headed` differs:
@@ -147,7 +147,7 @@ the user is lost even with the phone in hand. Pass on exactly what is on screen 
 If you pass it through an environment variable, only the variable name stays in the history.
 
 ```bash
-APP_PW="..." {PYTHON} {LAUNCH}/launch_cli.py web type \
+APP_PW="..." "{PYTHON}" "{LAUNCH}/launch_cli.py" web type \
   --selector 'input[type=password]' --text-env APP_PW --root {PROJECT_ROOT}
 ```
 
@@ -172,7 +172,7 @@ APP_PW="..." {PYTHON} {LAUNCH}/launch_cli.py web type \
 3. If rejected, keep that signal with `note` and hand over to the user
 
 ```bash
-{PYTHON} {SCRIPTS}/e2e_cli.py note pitfall \
+"{PYTHON}" "{SCRIPTS}/e2e_cli.py" note pitfall \
   --text "Kakao login: rejected even headed, with {observed signal}" \
   --scope platform --root {PROJECT_ROOT}
 ```

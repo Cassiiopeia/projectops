@@ -8,26 +8,26 @@ Values are saved **under a name** in `launch.credentials` (the file is mode 600)
 This is the credential store for every skill (`../../references/config-rules.md` §9): other skills reference an entry by name and read it through `scripts/common/credentials.py`.
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py cred list                     # once at the start of a task — what can you use
-{PYTHON} {SCRIPTS}/launch_cli.py cred show --name synology     # values are masked (use --reveal only when truly needed)
-{PYTHON} {SCRIPTS}/launch_cli.py cred show synology            # the name can also be a positional argument (show · set · unset)
-{PYTHON} {SCRIPTS}/launch_cli.py cred set --name synology --json '{"kind":"ssh","host":"h","port":22,"user":"u",
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred list                     # once at the start of a task — what can you use
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred show --name synology     # values are masked (use --reveal only when truly needed)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred show synology            # the name can also be a positional argument (show · set · unset)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred set --name synology --json '{"kind":"ssh","host":"h","port":22,"user":"u",
   "use_when":"server deploy QA","scope":"test-only","notes":"production containers run here, so use only the pops-qa- prefix"}'
-{PYTHON} {SCRIPTS}/launch_cli.py cred unset --name synology
-{PYTHON} {SCRIPTS}/launch_cli.py cred set --name gbrain-myproj --secret-field token --prompt --json '{"kind":"token","provider":"gbrain"}'  # user, in a terminal: hidden input
-{PYTHON} {SCRIPTS}/launch_cli.py cred set --name gbrain-myproj --secret-field token --from-env MY_TOKEN   # or from an env var, never argv
-{PYTHON} {SCRIPTS}/launch_cli.py cred set --name gbrain-myproj --secret-field token --from-file token.txt --delete-after  # no TTY: a file the user saved (deleted after storing)
-{PYTHON} {SCRIPTS}/launch_cli.py cred set --name gbrain-myproj --secret-field token --from-clipboard  # no TTY: the value the user copied (never printed)
-{PYTHON} {SCRIPTS}/launch_cli.py cred set --name gbrain-myproj --json-file fields.json  # JSON from a UTF-8 file (PowerShell splits non-ASCII --json)
-{PYTHON} {SCRIPTS}/launch_cli.py cred check                    # read only: references to missing entries, unreferenced entries (names only)
-{PYTHON} {SCRIPTS}/launch_cli.py cred migrate-github-pat        # plan; --yes (after the user agrees) moves github.global_pat into the store
-{PYTHON} {SCRIPTS}/launch_cli.py cred policy get --name google-dev                 # interstitial login screen policy (account > global > ask)
-{PYTHON} {SCRIPTS}/launch_cli.py cred policy set --name google-dev --key trust_device --value always
-{PYTHON} {SCRIPTS}/launch_cli.py cred policy set --key skip_nags --value always    # without --name, the default for all sites
-{PYTHON} {SCRIPTS}/launch_cli.py ssh --cred synology --sudo --command 'SUDO docker ps'   # password sudo works too
-{PYTHON} {SCRIPTS}/launch_cli.py logs --cred synology --command 'sshpass -e ssh -p $CRED_PORT $CRED_USER@$CRED_HOST "docker logs --tail 100 app"'
-{PYTHON} {SCRIPTS}/launch_cli.py db --cred pg --sql "select 1"   # fills in host · user · password
-{PYTHON} {SCRIPTS}/launch_cli.py http --cred api --url /me        # a token becomes Authorization: Bearer
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred unset --name synology
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred set --name gbrain-myproj --secret-field token --prompt --json '{"kind":"token","provider":"gbrain"}'  # user, in a terminal: hidden input
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred set --name gbrain-myproj --secret-field token --from-env MY_TOKEN   # or from an env var, never argv
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred set --name gbrain-myproj --secret-field token --from-file token.txt --delete-after  # no TTY: a file the user saved (deleted after storing)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred set --name gbrain-myproj --secret-field token --from-clipboard  # no TTY: the value the user copied (never printed)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred set --name gbrain-myproj --json-file fields.json  # JSON from a UTF-8 file (PowerShell splits non-ASCII --json)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred check                    # read only: references to missing entries, unreferenced entries (names only)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred migrate-github-pat        # plan; --yes (after the user agrees) moves github.global_pat into the store
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred policy get --name google-dev                 # interstitial login screen policy (account > global > ask)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred policy set --name google-dev --key trust_device --value always
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred policy set --key skip_nags --value always    # without --name, the default for all sites
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" ssh --cred synology --sudo --command 'SUDO docker ps'   # password sudo works too
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" logs --cred synology --command 'sshpass -e ssh -p $CRED_PORT $CRED_USER@$CRED_HOST "docker logs --tail 100 app"'
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" db --cred pg --sql "select 1"   # fills in host · user · password
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" http --cred api --url /me        # a token becomes Authorization: Bearer
 ```
 
 `cred set` merges into the existing entry. To replace it entirely, use `--replace`. Even `--replace` keeps the saved `login_policy`. Putting `login_policy` in `--json` is rejected with `use_cred_policy`; change the policy only with `cred policy set|unset`.
@@ -80,12 +80,12 @@ This is the credential store for every skill (`../../references/config-rules.md`
 When a task on the local Mac needs admin rights (for example `sudo installer -pkg … -target /`), **do not stop with "I can't enter the password"**. Look for a saved credential first.
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py cred list                      # is there one with kind local
-{PYTHON} {SCRIPTS}/launch_cli.py local sudo --cred mac -- installer -pkg /path/x.pkg -target /
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" cred list                      # is there one with kind local
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" local sudo --cred mac -- installer -pkg /path/x.pkg -target /
 ```
 
 - **The user does the first registration directly in the terminal.** The input is not shown on screen, and the password never enters the chat or session records.
-  `! {PYTHON} {SCRIPTS}/launch_cli.py cred set --name mac --prompt` (the `!` prefix in Claude Code). If `!` cannot get a TTY,
+  `! "{PYTHON}" "{SCRIPTS}/launch_cli.py" cred set --name mac --prompt` (the `!` prefix in Claude Code). If `!` cannot get a TTY,
   type the same command in a separate terminal window. Pipes and chat are not accepted (rejected with `no_tty`).
 - **No terminal (the agent stores it, or `!` has no TTY)**: for a `--secret-field` value use `--from-file PATH --delete-after` or `--from-clipboard`.
   Every argument is checked before the source is read, and the file is deleted only after the value is stored.

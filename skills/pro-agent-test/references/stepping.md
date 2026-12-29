@@ -18,7 +18,7 @@ Before walking, first check **whether you can see the state**.
 
 ```bash
 adb -s "$DEV" logcat -c
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py app launch --device "$DEV" --pkg "$PKG"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" app launch --device "$DEV" --pkg "$PKG"
 sleep 5 && adb -s "$DEV" logcat -d | grep -i "flutter"
 ```
 
@@ -49,8 +49,8 @@ For each step, repeat the following **in order**.
 
 ```bash
 source "{env_file value}"   # SHOT_DIR · DEV · PKG — from 'Where outputs go' in SKILL.md
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py app tree --device "$DEV"            # tappable text and ids + screen language (locale)
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py app shot --device "$DEV" --out step_N # only when you must look
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" app tree --device "$DEV"            # tappable text and ids + screen language (locale)
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" app shot --device "$DEV" --out step_N # only when you must look
 ```
 
 - **If text confirms it, do not read the image.** If `elements` from `app tree` tells you what is there, that is enough.
@@ -73,11 +73,11 @@ PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py app shot --device "$DEV" 
 ### ② Act by element
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py app tap   --device "$DEV" --text "Next" --shot step_N_after
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py app tap   --device "$DEV" --id submit_button
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py app tap   --device "$DEV" --desc "Close" --index 1
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py app tap   --device "$DEV" --at 0.5,0.8      # only when there is no element — 0~1 ratio
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py app swipe --device "$DEV" --dir up --shot list_scrolled
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" app tap   --device "$DEV" --text "Next" --shot step_N_after
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" app tap   --device "$DEV" --id submit_button
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" app tap   --device "$DEV" --desc "Close" --index 1
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" app tap   --device "$DEV" --at 0.5,0.8      # only when there is no element — 0~1 ratio
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" app swipe --device "$DEV" --dir up --shot list_scrolled
 adb -s "$DEV" shell input text "{string}"        # space is %s, ASCII only
 adb -s "$DEV" shell input keyevent KEYCODE_BACK  # dismiss keyboard · device back
 ```
@@ -99,7 +99,7 @@ If you tapped a target recorded with `note screen`, **record the result** — th
 
 ```bash
 # screen_changed: true → ok / not_found · screen_changed: false → fail
-{PYTHON} {SCRIPTS}/e2e_cli.py note screen --root {PROJECT_ROOT} --name "{screen}" --target "{label}" --result ok
+"{PYTHON}" "{SCRIPTS}/e2e_cli.py" note screen --root {PROJECT_ROOT} --name "{screen}" --target "{label}" --result ok
 ```
 
 ```bash
@@ -128,8 +128,8 @@ If the screen moved on but the server is empty, **it is not a pass.** The revers
 **Do not pass on the screen alone.** The screen can be fine while a strange value went into the server.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py db   --profile db --root {ROOT} --sql "select ... where ..."   # did it really go in
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py logs --root {ROOT} --tail 100 --grep "{keyword}"                 # what was sent · was there an error
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" db   --profile db --root {ROOT} --sql "select ... where ..."   # did it really go in
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" logs --root {ROOT} --tail 100 --grep "{keyword}"                 # what was sent · was there an error
 ```
 
 **How to connect and read logs differs per project.** Read the code to find out, record it in `access`,

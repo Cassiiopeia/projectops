@@ -41,12 +41,12 @@ An extras skill that is not installed answers `scripts_not_found` with `"plugin"
 Use this when `~/.projectops/bin/projectops_cli.py` does not exist yet (first run), answers `scripts_not_found`,
 or answers `bad_args` with a skill list that lacks your skill (an older copy; a direct call updates it).
 Set `SKILL=` to the skill folder (for example `pro-github`). **The Bash tool resets its state on every call**, so run it once
-per skill run and write the printed paths into later calls as values: `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/<scope>_cli.py <subcommand> [args]`.
+per skill run and write the printed paths into later calls as values: `PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/<scope>_cli.py" <subcommand> [args]`.
 
 ```bash
 PROJECT_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(sys.version_info < (3, 9))" 2>/dev/null && echo "$_path" && break; done)
-[ -z "$PYTHON" ] && PYTHON=$(py -3 -c "import sys; sys.version_info >= (3, 9) and print(sys.executable)" 2>/dev/null | tr -d '\r')   # Windows with only the py launcher
+[ -z "$PYTHON" ] && PYTHON=$(py -3 -c "import sys; sys.version_info >= (3, 9) and print(sys.executable.replace(chr(92), chr(47)))" 2>/dev/null | tr -d '\r')   # Windows with only the py launcher
 [ -z "$PYTHON" ] && { echo "Python 3.9 or newer not found. Tell the user in their language and install only after they agree (macOS: brew install python | Windows: winget install -e --id Python.Python.3.13 | Linux: sudo apt-get install -y python3 | https://www.python.org/downloads/), then run this again."; exit 1; }
 SKILL=<skill>; ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 [ -d "$ROOT/skills/$SKILL/scripts" ] || for B in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR/plugins/cache"} ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
@@ -69,7 +69,7 @@ for that (installed before plugin 4.132.2) still answers `bad_args`, which is a 
 
 ```bash
 PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(sys.version_info < (3, 9))" 2>/dev/null && echo "$_path" && break; done)
-[ -z "$PYTHON" ] && PYTHON=$(py -3 -c "import sys; sys.version_info >= (3, 9) and print(sys.executable)" 2>/dev/null | tr -d '\r')   # Windows with only the py launcher
+[ -z "$PYTHON" ] && PYTHON=$(py -3 -c "import sys; sys.version_info >= (3, 9) and print(sys.executable.replace(chr(92), chr(47)))" 2>/dev/null | tr -d '\r')   # Windows with only the py launcher
 [ -z "$PYTHON" ] && { echo "Python 3.9 or newer not found. Tell the user in their language and install only after they agree (macOS: brew install python | Windows: winget install -e --id Python.Python.3.13 | Linux: sudo apt-get install -y python3 | https://www.python.org/downloads/), then run this again."; exit 1; }
 SKILL=<skill>; ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 SCRIPTS="$ROOT/plugins/projectops-extras/skills/$SKILL/scripts"

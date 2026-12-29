@@ -68,7 +68,7 @@ that is exactly why it is valuable.
 4. Record the rule
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py note constraint --root {ROOT} --text "{what must hold}" --check "{what you see that means a violation}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" note constraint --root {ROOT} --text "{what must hold}" --check "{what you see that means a violation}"
 ```
 
 **The more rules accumulate, the faster this step gets.** Read them with `note show` at the start and compare against the accumulated rules
@@ -106,13 +106,13 @@ was caught by the existing axes.
 
 ```bash
 # hide installed tools and run
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py other run --command "{command}" --env PATH=/usr/bin:/bin
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" other run --command "{command}" --env PATH=/usr/bin:/bin
 
 # run from an empty state
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py other run --command "{command}" --env HOME={empty directory}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" other run --command "{command}" --env HOME={empty directory}
 
 # actually look at what was produced
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py other run --command "{command}" --watch {expected path} --twice
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" other run --command "{command}" --watch {expected path} --twice
 ```
 
 ## Phase 4.7 — Count the ripple effects

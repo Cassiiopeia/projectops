@@ -46,18 +46,18 @@ negative claims like "X does not work", unresolved trial and error, one-off stor
 stay in the default (repo) scope. If the same knowledge exists in another repo, `learn` promotes it to the machine scope on its own.
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py recall --area ios                 # --area ios|android|web|server · --scope both|repo|machine · --limit
-{PYTHON} {SCRIPTS}/launch_cli.py learn --area ios --key ios.tap \
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" recall --area ios                 # --area ios|android|web|server · --scope both|repo|machine · --limit
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" learn --area ios --key ios.tap \
     --how "tap widget text with client/tool/e2e_shot.sh (Maestro)" --result ok
 # If it applies to the whole computer, use --scope machine (the default is this repo)
-{PYTHON} {SCRIPTS}/launch_cli.py forget --key ios.tap --area ios
-{PYTHON} {SCRIPTS}/launch_cli.py tidy                              # clean up scattered memories
-{PYTHON} {SCRIPTS}/launch_cli.py tidy --buckets [--apply --days 7]   # report state-folder disk usage (deletes only with --apply)
-{PYTHON} {SCRIPTS}/launch_cli.py recall --match swipe               # only entries whose key, method, or note contains the word
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" forget --key ios.tap --area ios
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" tidy                              # clean up scattered memories
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" tidy --buckets [--apply --days 7]   # report state-folder disk usage (deletes only with --apply)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" recall --match swipe               # only entries whose key, method, or note contains the word
 # If the story is long, keep how to a one-line conclusion and put the long text in --detail (or --detail-file) → notes/<key>.md; recall returns it as detail_path
-{PYTHON} {SCRIPTS}/launch_cli.py learn --area android --key android.swipe --result ok \
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" learn --area android --key android.swipe --result ok \
     --how "swipe with app swipe. Pick the row y with app shot first" --detail "An ad banner moved y from 87% to 80%, so the wrong card was swiped ..."
-{PYTHON} {SCRIPTS}/launch_cli.py session-check                      # when you finish: areas that got unstuck but were not learned · Maestro runs outside pro-launch
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" session-check                      # when you finish: areas that got unstuck but were not learned · Maestro runs outside pro-launch
 ```
 
 - **Safety rules outrank memory.** Methods that tap coordinates with the host mouse (`cliclick`, etc.) are blocked from both saving and recall.
@@ -90,10 +90,10 @@ For specific keys add `--fields file,url` (`path` is an alias of `file`). Both a
 
 ```bash
 # the search text is the literal error message the CLI emits (browser_start_failed)
-{PYTHON} {SCRIPTS}/launch_cli.py kb search "Browser did not start" --code browser_start_failed
-{PYTHON} {SCRIPTS}/launch_cli.py kb show browser-start-stale-process-or-lock
-{PYTHON} {SCRIPTS}/launch_cli.py kb list --area ios
-{PYTHON} {SCRIPTS}/launch_cli.py kb propose --key web.google-login     # → {"drafts":[{"path":..., "draft":{...}, "todo":[...]}]}
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" kb search "Browser did not start" --code browser_start_failed
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" kb show browser-start-stale-process-or-lock
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" kb list --area ios
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" kb propose --key web.google-login     # → {"drafts":[{"path":..., "draft":{...}, "todo":[...]}]}
 ```
 
 ## Write down what you did (work journal)
@@ -112,9 +112,9 @@ It survives `--brief` and `--fields`, and a failed response (`ok: false`) shows 
 If what is written is outdated or the screen has changed, do not follow it blindly; append what changed with `--add`.
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py journal --add-file "$NOTE" --title "sparrow false-positive exclusion request" --area web --site 10.206.10.195
-{PYTHON} {SCRIPTS}/launch_cli.py journal --site sparrow       # search (newest first)
-{PYTHON} {SCRIPTS}/launch_cli.py journal --forget "sparrow false-positive exclusion request"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" journal --add-file "$NOTE" --title "sparrow false-positive exclusion request" --area web --site 10.206.10.195
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" journal --site sparrow       # search (newest first)
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" journal --forget "sparrow false-positive exclusion request"
 ```
 
 - Pass long text or line breaks with `--add-file` (a UTF-8 file). Up to 1,500 characters per entry and 40 entries per repo.

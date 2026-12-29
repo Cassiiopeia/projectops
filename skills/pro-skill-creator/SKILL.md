@@ -84,7 +84,7 @@ One message = one slot (`references/phase2_question_format.md`). If the user ans
 - Output: SKILL.md (required) + config.json.example (optional) + scripts/ (optional). Exit condition: the files exist and the required sections are present.
 - Frontmatter: `name` and `description` required, `version` recommended. Body skeleton: `references/meta_principles.md` §4.
 - Write the new skill's prose in English by default (frontmatter `description`, headings and body). If its users speak another language, add their trigger phrases next to the English ones in `description` and "When to use", and tell the skill to reply in the user's language. Use another language for the prose only when the user asks for it.
-- For scripts or a config, copy `templates/config.json.example` (the standard for separating accounts and URLs into settings) and `templates/python_cli_script.py` (stdlib CLI skeleton: UTF-8 console, SSL opt-out, structured errors). Python calls follow the 3-layer standard and the router form "find the scripts once, reuse `{PYTHON} {SCRIPTS}/x_cli.py`" → `references/meta_principles.md` §2.
+- For scripts or a config, copy `templates/config.json.example` (the standard for separating accounts and URLs into settings) and `templates/python_cli_script.py` (stdlib CLI skeleton: UTF-8 console, SSL opt-out, structured errors). Python calls follow the 3-layer standard and the router form "find the scripts once, reuse `"{PYTHON}" "{SCRIPTS}/x_cli.py"`" → `references/meta_principles.md` §2.
 - How to write (give reasons, prefer multiple choice, length matched to complexity, confirm section by section, go back when needed): `references/meta_principles.md` §1.
 
 ### Phase 4 — 8-principle review + size

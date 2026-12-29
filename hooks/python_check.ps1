@@ -2,6 +2,8 @@
 # Prints nothing when all is well and always exits 0. Same rules and wording as hooks/python_check.sh
 $ErrorActionPreference = 'Continue'
 try {
+    # The agent reads the pipe as UTF-8; Windows PowerShell would send the OEM code page
+    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
     $projectopsHome = if ($env:PROJECTOPS_HOME) { $env:PROJECTOPS_HOME } else { Join-Path $HOME '.projectops' }
     if (Test-Path (Join-Path $projectopsHome 'config/python-check.off')) { exit 0 }
     $minimum = (Get-Content (Join-Path $PSScriptRoot '../src/core/python-minimum.txt') -TotalCount 1).Trim()
@@ -36,7 +38,8 @@ try {
     $line = "$(Get-Date -Format 'yyyy-MM-dd') $state"
     if ((Test-Path $told) -and (Get-Content $told -TotalCount 1) -eq $line) { exit 0 }
     New-Item -ItemType Directory -Force (Split-Path $told) -ErrorAction SilentlyContinue | Out-Null
-    Set-Content $told $line -ErrorAction SilentlyContinue
+    # LF, so hooks/python_check.sh reads the same record
+    try { [System.IO.File]::WriteAllText($told, "$line`n") } catch { }
 
     Write-Output "[projectops] Python $minimum or newer is needed: projectops skills (issues, commits, reports, reviews, app launching) cannot run on this computer yet. Found: $found."
     if (Get-Command winget -CommandType Application -ErrorAction SilentlyContinue) {

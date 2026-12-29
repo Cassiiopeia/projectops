@@ -19,7 +19,7 @@ Talk to the user in the user's language (or the configured `language` preference
 
 ## Calling the CLI
 
-`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py commit <subcommand> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/commit_cli.py` for this entry point.
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py commit <subcommand> [args]` (Windows: `python`). Later blocks write `"{PYTHON}" "{SCRIPTS}/commit_cli.py"` for this entry point.
 If that file is missing or answers `scripts_not_found`, find the scripts with the fallback block in `../references/script-invocation.md` §Fallback lookup block (`SKILL=pro-commit`) and call `commit_cli.py` directly.
 `{PROJECT_ROOT}` is the git root (`git rev-parse --show-toplevel`).
 

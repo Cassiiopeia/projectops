@@ -29,7 +29,7 @@ where you stumbled. **If you do not record them, next time you have to find them
 If you only know coordinates and pitfalls, you only see as far as "the screen appeared". **You must know this app's rules to recognize violations.**
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py note constraint \
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" note constraint \
   --text "Do not use warning colors for failures or errors" \
   --check "Violation if red text or Icons.error is on screen" --root {PROJECT_ROOT}
 ```
@@ -55,24 +55,24 @@ Tool usage (browser login method, recording commands, etc.) belongs to `pro-laun
 
 ```bash
 # summary (5 constraints and 5 pitfalls, 120 chars per item). Everything: --all
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py note show --root {PROJECT_ROOT}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" note show --root {PROJECT_ROOT}
 
 # clues that identify the screen and tap targets — elements first; ratios only for screens with an empty element tree (Flutter canvas, maps)
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py note screen --name Login --anchor "Sign in to get started" \
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" note screen --name Login --anchor "Sign in to get started" \
       --target "Google=text:Continue with Google" "Close=desc:Close" "MapPin=at:0.5,0.3725" \
       --screen-size 1080x2400 --root {PROJECT_ROOT}
 
 # result of tapping that target with app tap --shot — ok if screen_changed is true, fail if not_found or false
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py note screen --name Login --target Google --result ok --root {PROJECT_ROOT}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" note screen --name Login --target Google --result ok --root {PROJECT_ROOT}
 
 # where you stumbled
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py note pitfall --text "The consent list needs 3-4 swipes to reach the end" --scope project --root {PROJECT_ROOT}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" note pitfall --text "The consent list needs 3-4 swipes to reach the end" --scope project --root {PROJECT_ROOT}
 
 # you hit an existing pitfall or rule again (ok) or it was wrong (fail) — the number is the index from note show
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py note pitfall --index 3 --result fail --root {PROJECT_ROOT}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" note pitfall --index 3 --result fail --root {PROJECT_ROOT}
 
 # this run's result
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py note run --name social-signup --text "Pass — 2 bugs found" --root {PROJECT_ROOT}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" note run --name social-signup --text "Pass — 2 bugs found" --root {PROJECT_ROOT}
 ```
 
 `--target` format: `label=text:text` · `label=id:resource-id` · `label=desc:description` (if the same text appears more than once, append `|index=1`) ·
@@ -99,8 +99,8 @@ Earlier, `flutter` and `platform` pitfalls were also stored in the repo. `note t
 It only moves; it does not delete.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py note tidy --root {PROJECT_ROOT}           # plan
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/e2e_cli.py note tidy --apply --root {PROJECT_ROOT}   # actually move
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" note tidy --root {PROJECT_ROOT}           # plan
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/e2e_cli.py" note tidy --apply --root {PROJECT_ROOT}   # actually move
 ```
 
 | Result field | Meaning |

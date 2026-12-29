@@ -54,7 +54,7 @@ Read `decision`, then put what was shown into `alternatives` with `"source": "mo
 ## 0. Settings: decide once, automatic afterwards
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/ui_design_cli.py config show --root {PROJECT_ROOT}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/ui_design_cli.py" config show --root {PROJECT_ROOT}
 ```
 
 `resolved` shows three items. Ask only about those in `missing`, **one at a time**, with the recommended option first.
@@ -66,7 +66,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/ui_design_cli.py config show --root {P
 | Confirm before posting | Confirm by default | Approval gate branch C on the first post |
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/ui_design_cli.py config set --root {PROJECT_ROOT} --destination issue --designer {id}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/ui_design_cli.py" config set --root {PROJECT_ROOT} --destination issue --designer {id}
 #   --scope default      : default for all repos ("from now on, everywhere")    --auto-approve true : "post without asking next time"
 ```
 
@@ -78,12 +78,12 @@ Decide whether it is implemented (implemented / partial / not yet), and if there
 From the 5 axes (data · input · environment · person · display), pick **only the states that apply to that screen**. Order: `../references/states-and-capture.md`.
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py get-output-path --skill ui-design --title "{screen name}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" get-output-path --skill ui-design --title "{screen name}"
 source "{env_file value}"          # $SHOT_DIR · $RUN_DIR · $DEV
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py device acquire --platform ios --purpose "design request {screen}"   # borrow a device for an app · device release when done
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py app shot --device "$DEV" --out 01_current --clean-status
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/ui_design_cli.py ascii --spec '{"title":"…","rows":["…","---"],"width":24}'
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/ui_design_cli.py copy-lint --file {board data.json} --banned "kid,device,server"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" device acquire --platform ios --purpose "design request {screen}"   # borrow a device for an app · device release when done
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" app shot --device "$DEV" --out 01_current --clean-status
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/ui_design_cli.py" ascii --spec '{"title":"…","rows":["…","---"],"width":24}'
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/ui_design_cli.py" copy-lint --file {board data.json} --banned "kid,device,server"
 ```
 
 Capture order is **code render → real device / browser → ASCII**. Alternatives, copy (`current → 2–3 candidates → reason`), UI elements (what the repo already has first) and
@@ -94,8 +94,8 @@ must-keep rules (brand specs, design principles, agreed exceptions in code comme
 Write everything you collected into one **data JSON** and assemble it (image paths relative to the data file).
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/ui_design_cli.py get-output-path --title "{screen name}"   # same title as the captures
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/ui_design_cli.py board --data {run_dir}/board_data.json --out {run_dir}/board --png
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/ui_design_cli.py" get-output-path --title "{screen name}"   # same title as the captures
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/ui_design_cli.py" board --data {run_dir}/board_data.json --out {run_dir}/board --png
 #   --md : also writes brief.md    --strict : stops with ok:false if preflight items remain (right before publishing)
 ```
 
@@ -130,10 +130,10 @@ For `html`, give the path of `board/board.html`; for `markdown`, `board/brief.md
 For `issue`, **images first** (if you post the body first, a post without images goes out):
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {GITHUB}/github_cli.py upload-image {owner} {repo} {run_dir}/board/*.png --prefix brief > {run_dir}/uploads.json
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/ui_design_cli.py rewrite-images --md "{body .md path}" --uploads {run_dir}/uploads.json   # → <body>.issue.md
-PYTHONIOENCODING=utf-8 {PYTHON} {GITHUB}/github_cli.py create-issue {owner} {repo} "{title}" "{<body>.issue.md path}" "{labels}" --assignees "{designer}"
-PYTHONIOENCODING=utf-8 {PYTHON} {GITHUB}/github_cli.py add-comment {owner} {repo} {implementation issue} "{link comment .md}"   # link it with the implementation issue both ways
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{GITHUB}/github_cli.py" upload-image {owner} {repo} {run_dir}/board/*.png --prefix brief > {run_dir}/uploads.json
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/ui_design_cli.py" rewrite-images --md "{body .md path}" --uploads {run_dir}/uploads.json   # → <body>.issue.md
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{GITHUB}/github_cli.py" create-issue {owner} {repo} "{title}" "{<body>.issue.md path}" "{labels}" --assignees "{designer}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{GITHUB}/github_cli.py" add-comment {owner} {repo} {implementation issue} "{link comment .md}"   # link it with the implementation issue both ways
 ```
 
 Match the body to the repo's design request template (🖌️ Request · 🎯 Expected result · 📋 References · 💡 Additional requests · 🙋 Assignees, or the Korean template's equivalents), using the same

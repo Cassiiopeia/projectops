@@ -53,6 +53,7 @@ fi
 told="$(date +%Y-%m-%d) $state"
 previous=
 [ -f "$home/work/python-check/told" ] && read -r previous < "$home/work/python-check/told"
+previous=${previous%"$carriage_return"}
 [ "$previous" = "$told" ] && exit 0
 mkdir -p "$home/work/python-check" 2>/dev/null && printf '%s\n' "$told" 2>/dev/null > "$home/work/python-check/told"
 

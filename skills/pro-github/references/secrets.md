@@ -2,7 +2,7 @@
 
 > When to read: for requests such as "is store deploy ready?", "which secrets are missing?", "update the BACKEND_ENV_FILE secret", "change the secret", "upload the env file as a secret", "register an Actions secret" (Korean: "secret 업데이트해줘", "secret 바꿔줘", "환경변수 secret 올려줘", "Actions secret 등록해줘").
 
-Commands have the form `PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py secrets <list|set> ...` (SKILL.md "Find the scripts").
+Commands have the form `PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" secrets <list|set> ...` (SKILL.md "Find the scripts").
 
 ## Automatic lookup
 
@@ -14,7 +14,7 @@ Even if the user does not name the secret or give a value, the skill looks first
 - Not given → list the current repo's secrets and offer numbered choices
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py secrets list {owner} {repo}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" secrets list {owner} {repo}
 ```
 
 **Step 2: decide the secret value**
@@ -36,7 +36,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py secrets list {owner} {re
 Pass the value through the `SECRET_VALUE` environment variable. A multi-line `.env` is preserved without argument escaping. `secrets set` encrypts it with the GitHub public key via PyNaCl, then PUTs it. If PyNaCl is not installed, it tries to install it; if that fails, it returns JSON with `code:"pynacl_missing"`.
 
 ```bash
-SECRET_VALUE="{secret_value}" PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py secrets set {owner} {repo} {secret_name}
+SECRET_VALUE="{secret_value}" PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" secrets set {owner} {repo} {secret_name}
 ```
 
 ## Store and deploy readiness (read-only)
@@ -44,7 +44,7 @@ SECRET_VALUE="{secret_value}" PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_c
 Answers "can these workflows deploy?" without reading any value: it reads the local checkout's installed workflows and compares them with the repo's registered secret and variable names (plus organization secret names when GitHub shares them).
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/github_cli.py secrets check {owner} {repo} --project-root "{PROJECT_ROOT}"
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/github_cli.py" secrets check {owner} {repo} --project-root "{PROJECT_ROOT}"
 ```
 
 Output (shortened): `{"ok": true, "verdict": "missing", "summary": "owner/repo: 3 of 9 workflow(s) are missing secrets or files; wizards to run: iOS TestFlight wizard", "workflows": [{"file": "PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml", "status": "missing", "trigger": {"push_branches": ["deploy"]}, "missing_required": [{"secrets": ["APPLE_CERTIFICATE_BASE64"], "wizards": ["flutter-testflight"]}], "missing_files": [{"path": "ios/ExportOptions.plist"}]}], "wizards": [{"id": "flutter-testflight", "web_page": "...", "guide": "https://...", "missing_secrets": [...], "missing_files": [...]}], "project_findings": [...]}`

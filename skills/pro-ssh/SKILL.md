@@ -19,7 +19,7 @@ Talk to the user in the user's language (or the configured `language` preference
 - Use it for: checking server status, logs and files, post-deploy server checks, "go into the server and do ~".
 - **Do not use it for**: Synology DSM reverse proxy and domain setup → `pro-synology-expose` (in the optional projectops-extras plugin).
 
-`{SCRIPTS}` is pro-launch's `scripts/` (how to find it: `../pro-launch/SKILL.md`). Calls are `{PYTHON} {SCRIPTS}/launch_cli.py …`.
+`{SCRIPTS}` is pro-launch's `scripts/` (how to find it: `../pro-launch/SKILL.md`). Calls are `"{PYTHON}" "{SCRIPTS}/launch_cli.py" …`.
 
 ## Workflow
 
@@ -57,10 +57,10 @@ If the user did not choose a command, the agent picks one that fits the goal and
 | No saving · password | `ssh --host H --port P --user U --password-env VAR --command '…'` (**never put the password on the command line**: the permission classifier blocks it and it stays in logs) |
 | No saving · PEM key | `ssh --host H --port P --user U --key-path ~/k.pem --command '…'` |
 | Try a saved server with a different port or account | `ssh --cred <server> --port 2022 --command '…'` (values given directly win) |
-| Save a new server | Ask whether it may be saved, and let the user type the password themselves: `! {PYTHON} {SCRIPTS}/launch_cli.py cred set --name <server> --prompt --json '{"kind":"ssh","host":…,"port":…,"user":…,"use_when":…,"scope":…}'` (do not put the password in `--json`). For key auth, put `key_path` in `--json` without `--prompt` |
+| Save a new server | Ask whether it may be saved, and let the user type the password themselves: `! "{PYTHON}" "{SCRIPTS}/launch_cli.py" cred set --name <server> --prompt --json '{"kind":"ssh","host":…,"port":…,"user":…,"use_when":…,"scope":…}'` (do not put the password in `--json`). For key auth, put `key_path` in `--json` without `--prompt` |
 | Import servers from the old `ssh` section | Check the list with `cred import-ssh --dry-run` → run without it (copies the values too) → after confirming connections, `--prune` |
 | Logs · DB | `logs --cred …` · `db --cred …` (`../pro-launch/references/server.md`) |
-| **Windows host: PowerShell or Python script** (anything with quotes, pipes, `$`, Korean text, or more than one line) | `{PYTHON} {SSH_SCRIPTS}/windows_script.py run --cred <server> --file check.py` (or `.ps1`; inline: `--lang python --code '…'`). See below |
+| **Windows host: PowerShell or Python script** (anything with quotes, pipes, `$`, Korean text, or more than one line) | `"{PYTHON}" "{SSH_SCRIPTS}/windows_script.py" run --cred <server> --file check.py` (or `.ps1`; inline: `--lang python --code '…'`). See below |
 
 - **Reading result codes**: `remote_exit_nonzero` means the connection worked and the remote command ended non-zero (no grep match, etc.; do not suspect the connection details). `auth_failed`, `connect_failed` and `host_key_*` are connection failures. On Windows (cmd) servers, commands joined with `&` keep only the last exit code, so call each step separately or wrap them in PowerShell.
 - **Windows scripts: do not hand-quote `powershell -Command "…"` or `python -c "…"`.** cmd and PowerShell 5.1 strip the inner quotes. `windows_script.py run` (#1189) sends the script as one `powershell -EncodedCommand <base64>` command, which works whether the host's default shell is cmd or PowerShell, then calls `launch_cli.py ssh` and returns its JSON plus `language`, `mode`, `steps`.

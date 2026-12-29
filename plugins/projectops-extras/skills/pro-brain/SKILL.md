@@ -34,7 +34,7 @@ for a database password, change it on the server), then store the new one with `
 
 ## Calling the CLI
 
-`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py brain <command> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/brain_cli.py` for this entry point.
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py brain <command> [args]` (Windows: `python`). Later blocks write `"{PYTHON}" "{SCRIPTS}/brain_cli.py"` for this entry point.
 If that file is missing or answers `scripts_not_found` or `bad_args`, find the scripts with the block in `../references/script-invocation.md` §Fallback lookup block (extras) (`SKILL=pro-brain`) and call `brain_cli.py` directly.
 Output is always JSON (`ok`, `code`, `summary`, `next`). Only `setup --apply --yes`, `connect --apply --yes`,
 `connect --team --apply --yes` and `write` change anything (`doctor` only saves its last-run log, no secrets).
@@ -53,7 +53,7 @@ Output is always JSON (`ok`, `code`, `summary`, `next`). Only `setup --apply --y
 ### 1. Status
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py status
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" status
 ```
 
 | `code` / field | Do |
@@ -69,7 +69,7 @@ PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py status
 ### 2. Onboarding (once per repo, at most three questions; re-run any time to change)
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py setup
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" setup
 ```
 
 It reads the repo and returns `questions` (each with `recommended`), `target_options`, `block`, `block_diff` and `version_yml_diff`. Ask only the questions it returns, in the user's language, recommended answer first (all in one dialog when possible), then apply with `setup --apply --yes ...`. **Read `references/onboarding.md` before asking or applying**: the questions, the destinations table, the apply flags, tokens, `connect`, `connect --team` and `install`. Never edit anything before the answer. Commit `version.yml` and a tracked rule file together with the work via `pro-commit`.
@@ -87,7 +87,7 @@ a feature and how it works); skip only trivial ones.
 ### 4. Collect the metadata
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py collect [--issue N | --change-set | --commits a,b,c] \
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" collect [--issue N | --change-set | --commits a,b,c] \
   [--base SHA --head SHA] [--branch NAME] [--pr-number N --pr-url URL] [--merge-commit SHA] \
   [--deploy-target server,play --deploy-version X.Y.Z] [--capture-mode manual] [--title-hint "few words"]
 ```
@@ -105,7 +105,7 @@ only your errors. Right before saving, run the self-review in `../references/sen
 ### 6. Write it to the destinations
 
 ```bash
-PYTHONIOENCODING=utf-8 {PYTHON} {SCRIPTS}/brain_cli.py write --note FILE [--note FILE2] [--to all|repo|local|team|remote:NAME]
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{SCRIPTS}/brain_cli.py" write --note FILE [--note FILE2] [--to all|repo|local|team|remote:NAME]
 ```
 
 The same note goes to every chosen destination; a re-run updates in place (slug `pro-brain/<project>/<id>`, page revision

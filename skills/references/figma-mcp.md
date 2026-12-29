@@ -302,10 +302,10 @@ The counting tools are in `pro-figma`'s scripts. **Call the script, not the skil
 
 ```bash
 # List every element, effect, and style in the dump (the response file from ②) — resolves references and splits shadow layers
-PYTHONIOENCODING=utf-8 {PYTHON} {FIGMA_SCRIPTS}/figma_cli.py coverage --dump {dump file} --node {node id}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{FIGMA_SCRIPTS}/figma_cli.py" coverage --dump {dump file} --node {node id}
 
 # Group the assets to download and build the nodes[] to pass straight to download_figma_images
-PYTHONIOENCODING=utf-8 {PYTHON} {FIGMA_SCRIPTS}/figma_cli.py assets --dump {dump file} --node {node id}
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{FIGMA_SCRIPTS}/figma_cli.py" assets --dump {dump file} --node {node id}
 ```
 
 | Caller | What it uses it for |

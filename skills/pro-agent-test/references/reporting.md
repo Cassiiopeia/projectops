@@ -110,7 +110,7 @@ Shrink first. An issue does not need the original resolution.
 
 ```bash
 # uses whichever of Pillow → sips (macOS) → ffmpeg is available (pro-launch).
-PYTHONIOENCODING=utf-8 {PYTHON} {LAUNCH}/launch_cli.py shrink {screenshots...} --max-side 700
+PYTHONIOENCODING=utf-8 "{PYTHON}" "{LAUNCH}/launch_cli.py" shrink {screenshots...} --max-side 700
 ```
 
 > `sips` exists only on macOS. Do not call it directly; use the script above — calling it directly fails on other people's Linux

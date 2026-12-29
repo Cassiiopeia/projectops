@@ -9,7 +9,7 @@ test suites, deploys, sleeps and polling never run inside your turn. Start the j
 command. Anything over about a minute runs as the job below; end your turn and it wakes you.
 
 ```bash
-{PYTHON} {SCRIPTS}/orchestra_cli.py wait --for "<command>" [--label L] [--task tN] [--timeout-min M] [--kill-after M]
+"{PYTHON}" "{SCRIPTS}/orchestra_cli.py" wait --for "<command>" [--label L] [--task tN] [--timeout-min M] [--kill-after M]
 ```
 
 It returns at once. When the job ends, the agent that started it is woken once with the exit code, the time and the log

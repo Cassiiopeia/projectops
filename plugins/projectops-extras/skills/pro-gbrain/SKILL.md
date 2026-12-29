@@ -45,7 +45,7 @@ A leaked database password is rotated by the brain admin on the server.
 
 ## Calling the CLI
 
-`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py gbrain <command> [args]` (Windows: `python`). Later blocks write `{PYTHON} {SCRIPTS}/gbrain_cli.py` for this entry point.
+`PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py gbrain <command> [args]` (Windows: `python`). Later blocks write `"{PYTHON}" "{SCRIPTS}/gbrain_cli.py"` for this entry point.
 If that file is missing or answers `scripts_not_found` or `bad_args`, find the scripts with the block in `../references/script-invocation.md` §Fallback lookup block (extras) (`SKILL=pro-gbrain`) and call `gbrain_cli.py` directly.
 
 Output is always JSON (`ok`, `code`, `summary`, `next`). Decide by `code`, follow `next`.

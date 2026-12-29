@@ -201,13 +201,13 @@ Covers developer.apple.com/account, App Store Connect and Apple Account pages. M
 | After | "Trust this browser?" → `login_policy` `trust_device`. With `ask`, ask the user |
 
 ```bash
-{PYTHON} {SCRIPTS}/launch_cli.py web open --headed --url https://developer.apple.com/account
-{PYTHON} {SCRIPTS}/launch_cli.py web inspect --frame Widget --role input
-{PYTHON} {SCRIPTS}/launch_cli.py web type --frame Widget --ref 1 --cred <apple-cred> --cred-field account
-{PYTHON} {SCRIPTS}/launch_cli.py web type --frame Widget --ref 2 --cred <apple-cred>
-{PYTHON} {SCRIPTS}/launch_cli.py web inspect --frame Widget --role button       # ref of "Continue" / "Sign In"
-{PYTHON} {SCRIPTS}/launch_cli.py web click --frame Widget --ref <button>          # frame_content_changed: true when the step moved
-{PYTHON} {SCRIPTS}/launch_cli.py web text --frame Widget                          # two-factor page? go to the desktop part
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web open --headed --url https://developer.apple.com/account
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web inspect --frame Widget --role input
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web type --frame Widget --ref 1 --cred <apple-cred> --cred-field account
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web type --frame Widget --ref 2 --cred <apple-cred>
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web inspect --frame Widget --role button       # ref of "Continue" / "Sign In"
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web click --frame Widget --ref <button>          # frame_content_changed: true when the step moved
+"{PYTHON}" "{SCRIPTS}/launch_cli.py" web text --frame Widget                          # two-factor page? go to the desktop part
 ```
 
 ### Desktop part — the code arrives on this Mac
