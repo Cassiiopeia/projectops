@@ -56,6 +56,11 @@
 # ===================================================================
 
 name: PROJECT-Flutter-iOS-Test-TestFlight
+# Ends with the PR or issue number: PROJECT-iOS-RERUN comments there
+run-name: >-
+  ${{ github.event_name == 'repository_dispatch'
+      && format('TEST TESTFLIGHT {0} (#{1})', github.event.client_payload.branch_name, github.event.client_payload.pr_number)
+      || format('TEST TESTFLIGHT {0}', github.ref_name) }}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'repository_dispatch' && github.event.client_payload.branch_name || github.ref }}
@@ -330,7 +335,7 @@ jobs:
   # ===================================================================
   prepare-test-build:
     name: Prepare test build
-    runs-on: ${{ github.event.inputs.runner || vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
+    runs-on: ${{ github.event.inputs.runner || (vars.IOS_FALLBACK_RUNNER && vars.IOS_FALLBACK_XCODE && contains(fromJSON('["2","4","6","8"]'), github.run_attempt) && vars.IOS_FALLBACK_RUNNER) || vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
     defaults:
       run:
         shell: bash
@@ -422,7 +427,7 @@ jobs:
       - name: Select Xcode version
         working-directory: ${{ github.workspace }}
         env:
-          XCODE_VERSION: ${{ github.event.inputs.xcode_version || env.XCODE_VERSION || vars.XCODE_VERSION }}
+          XCODE_VERSION: ${{ github.event.inputs.xcode_version || (!github.event.inputs.runner && vars.IOS_FALLBACK_RUNNER && contains(fromJSON('["2","4","6","8"]'), github.run_attempt) && vars.IOS_FALLBACK_XCODE) || env.XCODE_VERSION || vars.XCODE_VERSION }}
         run: python3 .github/scripts/select_xcode.py select --apply
 
       - name: Create .env file
@@ -760,7 +765,7 @@ jobs:
   #   ios_release.py handles archive through upload: deciding the number, verifying bundle numbers and retrying.
   build-upload-ios-test:
     name: iOS test build and TestFlight upload
-    runs-on: ${{ github.event.inputs.runner || vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
+    runs-on: ${{ github.event.inputs.runner || (vars.IOS_FALLBACK_RUNNER && vars.IOS_FALLBACK_XCODE && contains(fromJSON('["2","4","6","8"]'), github.run_attempt) && vars.IOS_FALLBACK_RUNNER) || vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
     defaults:
       run:
         shell: bash
@@ -888,7 +893,7 @@ jobs:
       - name: Select Xcode version
         working-directory: ${{ github.workspace }}
         env:
-          XCODE_VERSION: ${{ github.event.inputs.xcode_version || env.XCODE_VERSION || vars.XCODE_VERSION }}
+          XCODE_VERSION: ${{ github.event.inputs.xcode_version || (!github.event.inputs.runner && vars.IOS_FALLBACK_RUNNER && contains(fromJSON('["2","4","6","8"]'), github.run_attempt) && vars.IOS_FALLBACK_XCODE) || env.XCODE_VERSION || vars.XCODE_VERSION }}
         run: python3 .github/scripts/select_xcode.py select --apply
 
       - name: Install iOS device platform
@@ -1516,25 +1521,3 @@ jobs:
             });
 
             console.log('🚫 Progress updated: cancelled');
-
-  # A job that got no runner fails with nothing in its log: this says what to run instead
-  runner-help:
-    name: Explain a missing runner
-    needs: [prepare-test-build, build-upload-ios-test]
-    if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-      checks: read
-    steps:
-      - name: Checkout scripts
-        uses: actions/checkout@v7
-        with:
-          sparse-checkout: .github/scripts
-
-      - name: Explain
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 .github/scripts/ios_runner_help.py

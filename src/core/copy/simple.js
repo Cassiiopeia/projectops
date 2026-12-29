@@ -49,6 +49,8 @@ export function copyScripts(tempDir, targetRoot = ".") {
     "asc_client.py",
     // Says what to run when an iOS job got no runner.
     "ios_runner_help.py",
+    // Lowest Xcode per date for iOS uploads, read by ios_runner_help.py.
+    "ios_upload_requirements.json",
     // Whether App Store screenshots changed (by checksum); app Fastfiles that upload pictures call it.
     "ios_screenshots.py",
     // iOS version pre-check, upload rejection classification, retries from archive to upload.
