@@ -355,7 +355,7 @@ rows = page.locator("table tr")
 
 - It uses the same connection and re-installation as other actions (console hook · stealth · viewport · response rewriting). The result is `result` (a string if it cannot be converted to JSON); `print` goes to `stdout`.
 - An exception gives `script_failed` + the first error line. Past the limit (`--timeout`, default 60 seconds) it stops the run with `script_timeout`. The browser stays usable.
-- Secret values of saved credentials are masked as `***` in result · error · stdout. In a read-only session it does not run without `--confirm-mutating`.
+- Secret values of saved credentials are masked as `***` in result · error · stdout. In a read-only session it does not run without `--confirm-mutating`, even when the snippet only reads; read there with `web text` (`--selector`, `--grep`), `web inspect` or `web find` instead.
 - During the run it measures browser memory (renderers included) every 2 seconds. Past the limit (default 32768MB, `--memory-limit-mb` or
   `PRO_LAUNCH_BROWSER_MEMORY_LIMIT_MB`) it stops the snippet, **shuts the browser down**, and returns `browser_memory_exceeded`
   (`rss_megabytes` · `limit_megabytes` · `browser_closed`). To continue, run `web open` (same profile, so the login stays).

@@ -91,7 +91,8 @@ def execute(args, state: dict, state_file) -> int:
     if state.get("readonly") and not args.confirm_mutating:
         return out({"ok": False, "code": "mutating_blocked", "action": "script",
                     "error": "Did not run the snippet: read-only session (cannot tell what it would change)",
-                    "next": "If the snippet only reads, tell the user and add --confirm-mutating"})
+                    "next": "To only read, use web text [--selector CSS] [--grep TEXT] or web inspect (no confirmation needed). "
+                            "If the snippet itself must run, tell the user and add --confirm-mutating"})
     request = json.dumps({"state": state, "code": code, "timeout_seconds": args.timeout,
                           "capture_requests": bool(args.capture_requests)})
     secrets = saved_secret_values()
