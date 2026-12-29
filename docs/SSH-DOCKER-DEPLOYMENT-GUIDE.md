@@ -529,10 +529,10 @@ Error: tree connect failed: NT_STATUS_BAD_NETWORK_NAME
 
 #### 헬스체크 실패
 ```
-Error: Health check timeout after 60 seconds
+❌ Log pattern not matched: could not find the application start log
 ```
 **해결**:
-1. 애플리케이션 기동 시간 확인 (60초 이상 필요 시 MAX_RETRIES 증가)
+1. 애플리케이션 기동 시간 확인 (기본값은 최대 120초 대기, 더 필요하면 `HEALTHCHECK_MAX_RETRIES` 증가)
 2. 헬스체크 엔드포인트 확인 (`/actuator/health` 또는 `/`)
 3. 컨테이너 로그 확인: `docker logs {container_name}`
 
