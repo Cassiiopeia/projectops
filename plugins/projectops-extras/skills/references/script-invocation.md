@@ -24,7 +24,7 @@ Every skill calls its CLI through one fixed entry point (#942):
 PYTHONIOENCODING=utf-8 python3 ~/.projectops/bin/projectops_cli.py <skill> <subcommand> [args]
 ```
 
-On Windows use `python` instead of `python3`. `<skill>` is the skill name without `pro-`
+On Windows use `python` instead of `python3`, or `py -3` when only the launcher is on PATH. `<skill>` is the skill name without `pro-`
 (github · commit · report · review · testcase · changelog-deploy · init-worktree · figma · agent-test · ui-design ·
 presentation · oss-consult · launch · image · code-consult; from the optional `projectops-extras` plugin: usage-guard ·
 disk-cleanup · remote-link · brain · gbrain · skill-bug · orchestra). The entry point finds the newest installed script and passes the arguments through.
@@ -46,6 +46,7 @@ per skill run and write the printed paths into later calls as values: `PYTHONIOE
 ```bash
 PROJECT_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(sys.version_info < (3, 9))" 2>/dev/null && echo "$_path" && break; done)
+[ -z "$PYTHON" ] && PYTHON=$(py -3 -c "import sys; sys.version_info >= (3, 9) and print(sys.executable)" 2>/dev/null | tr -d '\r')   # Windows with only the py launcher
 [ -z "$PYTHON" ] && { echo "Python 3.9 or newer not found. Tell the user in their language and install only after they agree (macOS: brew install python | Windows: winget install -e --id Python.Python.3.13 | Linux: sudo apt-get install -y python3 | https://www.python.org/downloads/), then run this again."; exit 1; }
 SKILL=<skill>; ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 [ -d "$ROOT/skills/$SKILL/scripts" ] || for B in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR/plugins/cache"} ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
@@ -68,6 +69,7 @@ for that (installed before plugin 4.132.2) still answers `bad_args`, which is a 
 
 ```bash
 PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) || continue; "$_path" -c "import sys; sys.exit(sys.version_info < (3, 9))" 2>/dev/null && echo "$_path" && break; done)
+[ -z "$PYTHON" ] && PYTHON=$(py -3 -c "import sys; sys.version_info >= (3, 9) and print(sys.executable)" 2>/dev/null | tr -d '\r')   # Windows with only the py launcher
 [ -z "$PYTHON" ] && { echo "Python 3.9 or newer not found. Tell the user in their language and install only after they agree (macOS: brew install python | Windows: winget install -e --id Python.Python.3.13 | Linux: sudo apt-get install -y python3 | https://www.python.org/downloads/), then run this again."; exit 1; }
 SKILL=<skill>; ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 SCRIPTS="$ROOT/plugins/projectops-extras/skills/$SKILL/scripts"
