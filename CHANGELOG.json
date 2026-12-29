@@ -1,14 +1,36 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-29T01:56:13Z",
-    "currentVersion": "4.220.1",
+    "lastUpdated": "2026-12-29T03:14:59Z",
+    "currentVersion": "4.220.2",
     "projectType": "basic",
-    "totalReleases": 671,
+    "totalReleases": 672,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.220.2",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-29",
+      "pr_number": 2478,
+      "raw_summary": "## Release notes\n\n* Bug fixes\n  * `launch device release` no longer uninstalls apps from a physical iPhone, and neither does the next `device acquire`. The installed builds stay, with their data, and are listed; `--remove-app <bundle id>` removes only the ones you name. A build replaced since it was installed is never removed.\n  * A test build left on the phone now blocks another session from installing the same bundle id until you remove it by name or use a different suffix.\n  * `web close` names the sites whose sign-in may be asked again, because the browser drops session cookies when it closes. It explains this and does not keep the sign-in.\n  * A refused `web script` in a read-only session now names the commands that read without confirmation (`web text`, `web inspect`).",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "`launch device release` no longer uninstalls apps from a physical iPhone, and neither does the next `device acquire`. The installed builds stay, with their data, and are listed; `--remove-app <bundle id>` removes only the ones you name. A build replaced since it was installed is never removed.",
+            "A test build left on the phone now blocks another session from installing the same bundle id until you remove it by name or use a different suffix.",
+            "`web close` names the sites whose sign-in may be asked again, because the browser drops session cookies when it closes. It explains this and does not keep the sign-in.",
+            "A refused `web script` in a read-only session now names the commands that read without confirmation (`web text`, `web inspect`)."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.220.1",
       "project_type": "basic",

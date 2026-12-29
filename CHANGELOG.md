@@ -1,7 +1,19 @@
 # Changelog
 
-**Current version:** 4.220.1  
-**Last updated:** 2026-12-29T01:56:13Z  
+**Current version:** 4.220.2  
+**Last updated:** 2026-12-29T03:14:59Z  
+
+---
+
+## [4.220.2] - 2026-12-29
+
+**PR:** #2478  
+
+**Bug fixes**
+- `launch device release` no longer uninstalls apps from a physical iPhone, and neither does the next `device acquire`. The installed builds stay, with their data, and are listed; `--remove-app <bundle id>` removes only the ones you name. A build replaced since it was installed is never removed.
+- A test build left on the phone now blocks another session from installing the same bundle id until you remove it by name or use a different suffix.
+- `web close` names the sites whose sign-in may be asked again, because the browser drops session cookies when it closes. It explains this and does not keep the sign-in.
+- A refused `web script` in a read-only session now names the commands that read without confirmation (`web text`, `web inspect`).
 
 ---
 
