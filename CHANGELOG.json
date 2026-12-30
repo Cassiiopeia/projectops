@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-29T03:52:42Z",
-    "currentVersion": "4.221.0",
+    "lastUpdated": "2026-12-30T08:52:51Z",
+    "currentVersion": "4.221.1",
     "projectType": "basic",
-    "totalReleases": 673,
+    "totalReleases": 674,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.221.1",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-30",
+      "pr_number": 2488,
+      "raw_summary": "## Release notes\n\n* Bug fixes\n  * Traefik zero-downtime deploys (Spring, Python, React) could delete the container that was serving when Docker did not answer a state or list query. The deploy now stops before removing anything, and the running container keeps serving.\n  * A previous container that becomes healthy again during a deploy is taken out of routing before it is stopped.",
+      "parsed_changes": {
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Traefik zero-downtime deploys (Spring, Python, React) could delete the container that was serving when Docker did not answer a state or list query. The deploy now stops before removing anything, and the running container keeps serving.",
+            "A previous container that becomes healthy again during a deploy is taken out of routing before it is stopped."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.221.0",
       "project_type": "basic",

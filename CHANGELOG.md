@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.221.0  
-**Last updated:** 2026-12-29T03:52:42Z  
+**Current version:** 4.221.1  
+**Last updated:** 2026-12-30T08:52:51Z  
+
+---
+
+## [4.221.1] - 2026-12-30
+
+**PR:** #2488  
+
+**Bug fixes**
+- Traefik zero-downtime deploys (Spring, Python, React) could delete the container that was serving when Docker did not answer a state or list query. The deploy now stops before removing anything, and the running container keeps serving.
+- A previous container that becomes healthy again during a deploy is taken out of routing before it is stopped.
 
 ---
 
