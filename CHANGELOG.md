@@ -1,7 +1,17 @@
 # Changelog
 
-**Current version:** 4.221.1  
-**Last updated:** 2026-12-30T08:52:51Z  
+**Current version:** 4.221.2  
+**Last updated:** 2026-12-30T09:10:31Z  
+
+---
+
+## [4.221.2] - 2026-12-30
+
+**PR:** #2491  
+
+**Bug fixes**
+- Nginx zero-downtime deploys (Spring) could delete the container that was serving when the active port could not be read from the nginx config, which happened on every run with mawk, the default awk on Debian and Ubuntu. The deploy now stops before removing anything.
+- The deploy removes the previous container only after the config points at the new port. A `server_name` line the deploy cannot rewrite now fails the deploy instead of reporting success.
 
 ---
 
