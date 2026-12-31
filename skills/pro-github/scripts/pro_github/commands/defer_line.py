@@ -41,7 +41,7 @@ def follow_up_body(parent: dict, number: int, line, reason: str) -> str:
 
 
 def _deferred_reason(args, api, pat, lines) -> str | None:
-    """The reason the newest result comment gives for this line ("Deferred: ..."), when --reason is not given"""
+    """The reason the newest result comment repeating this line gives ("Deferred: ..."), when --reason is not given"""
     comments = api.get_issue_comments(args.owner, args.repo, args.number, pat)
     row = review_done_when(lines, comments)["lines"][args.line - 1]
     return row.get("deferred_reason")
@@ -66,7 +66,7 @@ def cmd_defer_line(args, api) -> int:
     except GitHubAPIError as error:
         return api_error(error)
     if not reason:
-        return _bad("missing_reason", "give --reason, or mark the line \"Deferred: <reason>\" in the newest result comment")
+        return _bad("missing_reason", "give --reason, or mark the line \"Deferred: <reason>\" in a result comment")
 
     body_lines = (parent.get("body") or "").replace("\r\n", "\n").split("\n")
     # Same parse as above, so --line N marks the Nth line even when another line has the same text
@@ -122,7 +122,7 @@ def _configure_defer_line(parser) -> None:
     parser.add_argument("number", type=int)
     parser.add_argument("--line", type=int, required=True, help="the \"Done when\" line number, from 1 (issue-proof lists them)")
     parser.add_argument("--reason", default=None,
-                        help="why it cannot be done here (default: the line's \"Deferred: ...\" in the newest result comment)")
+                        help="why it cannot be done here (default: the line's \"Deferred: ...\" in the newest result comment repeating it)")
     parser.add_argument("--title", default=None, help="follow-up title (default: the line text, follow-up of the parent)")
     parser.add_argument("--dry-run", action="store_true", help="show the follow-up and the parent edit, change nothing")
 
