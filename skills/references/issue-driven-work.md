@@ -40,7 +40,7 @@ Korean, same order: heading `완료 조건`, `(증거: 화면, 영상, 로그, �
 
 A named proof counts only in a **result comment**: the `pro-report` comment, or one whose first line or a heading says result, evidence, proof or verification (or their Korean words), or one that repeats the lines under a `Done when` heading with at least one ticked. So a mockup or a "before" picture never closes an issue.
 
-Repeat the lines there as checkboxes: the newest result comment that does so decides. `- [ ]` is not done; `- [x]` is done when the named proof is found. A line it does not repeat is missing in `block`, a hint in `warn`.
+Repeat the lines there as checkboxes: for each line the newest result comment that repeats it decides, so lines may be split over several comments. `- [ ]` is not done; `- [x]` is done when the named proof is found. A line it does not repeat is missing in `block`, a hint in `warn`.
 
 | Kind | At the start | Proof at the end |
 |---|---|---|
@@ -63,9 +63,9 @@ Repeat the lines there as checkboxes: the newest result comment that does so dec
 | State | When | Effect on `finish-issue --outcome done` |
 |---|---|---|
 | `proven` | its named proof is in a result comment (and it is ticked when it names none), or `(proof: none, reason)` | may close |
-| `missing` | unticked, its named proof not found, or not repeated in the newest result comment (at `warn` such a line still counts as proven when every proof it names is found) | refuses with `lines_missing`, changes nothing, at `warn` and `block` |
-| `deferred` | the newest result comment repeats it as `- [ ] <line> — Deferred: <reason>` | keeps the issue open: `status: in progress`, `kept_open_deferred`, the lines and reasons in `summary` |
-| `moved` | the issue line ends with `— Moved to #N`, or the newest result comment says `Moved to #N` on it | may close |
+| `missing` | unticked, its named proof not found, or not repeated in any result comment (at `warn` such a line still counts as proven when every proof it names is found) | refuses with `lines_missing`, changes nothing, at `warn` and `block` |
+| `deferred` | the newest result comment that repeats it does so as `- [ ] <line> — Deferred: <reason>` | keeps the issue open: `status: in progress`, `kept_open_deferred`, the lines and reasons in `summary` |
+| `moved` | the issue line ends with `— Moved to #N`, or the newest result comment that repeats it says `Moved to #N` on it | may close |
 
 ```
 ## Result
