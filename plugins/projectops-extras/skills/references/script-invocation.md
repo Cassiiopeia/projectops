@@ -49,7 +49,7 @@ PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) ||
 [ -z "$PYTHON" ] && PYTHON=$(py -3 -c "import sys; sys.version_info >= (3, 9) and print(sys.executable.replace(chr(92), chr(47)))" 2>/dev/null | tr -d '\r')   # Windows with only the py launcher
 [ -z "$PYTHON" ] && { echo "Python 3.9 or newer not found. Tell the user in their language and install only after they agree (macOS: brew install python | Windows: winget install -e --id Python.Python.3.13 | Linux: sudo apt-get install -y python3 | https://www.python.org/downloads/), then run this again."; exit 1; }
 SKILL=<skill>; ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-[ -d "$ROOT/skills/$SKILL/scripts" ] || for B in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR/plugins/cache"} ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
+[ -d "$ROOT/skills/$SKILL/scripts" ] || for B in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR/plugins/cache"} ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.gemini/config/plugins ~/.qwen/extensions ~/.copilot/installed-plugins ~/.pi/agent/git; do
   H=$(find "$B" -maxdepth 8 -type d -path "*/projectops/*skills/$SKILL/scripts" 2>/dev/null | grep -v "\.tmp~" | sort -V | tail -1)
   [ -n "$H" ] && { ROOT="${H%/skills/$SKILL/scripts}"; break; }
 done
@@ -73,7 +73,7 @@ PYTHON=$(for _py in python3 python; do _path=$(command -v "$_py" 2>/dev/null) ||
 [ -z "$PYTHON" ] && { echo "Python 3.9 or newer not found. Tell the user in their language and install only after they agree (macOS: brew install python | Windows: winget install -e --id Python.Python.3.13 | Linux: sudo apt-get install -y python3 | https://www.python.org/downloads/), then run this again."; exit 1; }
 SKILL=<skill>; ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 SCRIPTS="$ROOT/plugins/projectops-extras/skills/$SKILL/scripts"
-[ -d "$SCRIPTS" ] || for B in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR/plugins/cache"} ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.pi/agent/git; do
+[ -d "$SCRIPTS" ] || for B in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR/plugins/cache"} ~/.claude/plugins/cache ~/.codex/plugins/cache ~/.gemini/extensions ~/.gemini/config/plugins ~/.qwen/extensions ~/.copilot/installed-plugins ~/.pi/agent/git; do
   H=$(find "$B" -maxdepth 8 -type d -path "*/projectops-extras/*skills/$SKILL/scripts" 2>/dev/null | grep -v "\.tmp~" | sort -V | tail -1)
   [ -n "$H" ] && { SCRIPTS="$H"; break; }
 done
@@ -116,6 +116,9 @@ this is the only shape that needs changing.
 | `~/.claude/plugins/cache/{marketplace}/projectops/{version}/` | Claude Code | yes |
 | `~/.codex/plugins/cache/{marketplace}/projectops/{version}/` | Codex | yes |
 | `~/.gemini/extensions/projectops/` | Gemini | no |
+| `~/.gemini/config/plugins/projectops/` | Antigravity | no |
+| `~/.qwen/extensions/projectops/` | Qwen Code | no |
+| `~/.copilot/installed-plugins/{marketplace}/projectops/` | GitHub Copilot CLI | no |
 | `~/.pi/agent/git/github.com/{owner}/projectops/` | pi | no |
 
 **Check harnesses one at a time with `for`; do not list them on one line (#542 — never revert this).**
