@@ -1,14 +1,47 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-30T09:10:31Z",
-    "currentVersion": "4.221.2",
+    "lastUpdated": "2026-12-31T02:30:21Z",
+    "currentVersion": "4.221.3",
     "projectType": "basic",
-    "totalReleases": 675,
+    "totalReleases": 676,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.221.3",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2026-12-31",
+      "pr_number": 2500,
+      "raw_summary": "## Release notes\n\n**New features**\n- The install guides give Antigravity and GitHub Copilot CLI their own plugin commands, and the site no longer sends any tool to `npx skills add`, which is currently blocked by a skills.sh audit.\n\n**Bug fixes**\n- After a plugin install with Antigravity, GitHub Copilot CLI or Qwen Code, the first run answered `scripts_not_found`. Their plugin folders are now searched.\n- `finish-issue` reported \"Done when\" lines as missing when the result checklist was split over several comments. Each line is now decided by the newest result comment that repeats it.\n\n**Improvements**\n- `pro-orchestra` deletes build output only inside a task's worktree or temp folder.\n- `pro-desktop-control` and `pro-skill-bug` state more plainly when they ask you first. Their behavior is unchanged.",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "The install guides give Antigravity and GitHub Copilot CLI their own plugin commands, and the site no longer sends any tool to `npx skills add`, which is currently blocked by a skills.sh audit."
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "After a plugin install with Antigravity, GitHub Copilot CLI or Qwen Code, the first run answered `scripts_not_found`. Their plugin folders are now searched.",
+            "`finish-issue` reported \"Done when\" lines as missing when the result checklist was split over several comments. Each line is now decided by the newest result comment that repeats it."
+          ]
+        },
+        "improvements": {
+          "title": "Improvements",
+          "items": [
+            "`pro-orchestra` deletes build output only inside a task's worktree or temp folder.",
+            "`pro-desktop-control` and `pro-skill-bug` state more plainly when they ask you first. Their behavior is unchanged."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.221.2",
       "project_type": "basic",

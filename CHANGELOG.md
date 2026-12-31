@@ -1,7 +1,24 @@
 # Changelog
 
-**Current version:** 4.221.2  
-**Last updated:** 2026-12-30T09:10:31Z  
+**Current version:** 4.221.3  
+**Last updated:** 2026-12-31T02:30:21Z  
+
+---
+
+## [4.221.3] - 2026-12-31
+
+**PR:** #2500  
+
+**New features**
+- The install guides give Antigravity and GitHub Copilot CLI their own plugin commands, and the site no longer sends any tool to `npx skills add`, which is currently blocked by a skills.sh audit.
+
+**Bug fixes**
+- After a plugin install with Antigravity, GitHub Copilot CLI or Qwen Code, the first run answered `scripts_not_found`. Their plugin folders are now searched.
+- `finish-issue` reported "Done when" lines as missing when the result checklist was split over several comments. Each line is now decided by the newest result comment that repeats it.
+
+**Improvements**
+- `pro-orchestra` deletes build output only inside a task's worktree or temp folder.
+- `pro-desktop-control` and `pro-skill-bug` state more plainly when they ask you first. Their behavior is unchanged.
 
 ---
 
