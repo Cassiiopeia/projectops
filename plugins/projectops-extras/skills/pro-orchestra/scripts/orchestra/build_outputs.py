@@ -39,11 +39,23 @@ def removable(run: Path, only_task_id: str | None = None) -> list:
     return sorted(found.values(), key=lambda entry: -entry["bytes"])
 
 
-def remove(entries: list) -> list:
-    """The entries that are gone now; a link is never followed"""
+def _is_in_range(run: Path, entry: dict) -> bool:
+    """A build output folder inside the task's worktree or its temp folder, the only places removable() looks"""
+    path = Path(os.path.realpath(entry["path"]))
+    task = next((task for task in ledger.list_tasks(run) if task["id"] == entry.get("task_id")), None)
+    if task is None or path.name not in BUILD_FOLDER_NAMES:
+        return False
+    tops = (worktree_of(run, task), Path(os.path.realpath(TEMP_ROOT / str(task["id"]))))
+    return any(top is not None and top in path.parents for top in tops)
+
+
+def remove(run: Path, entries: list) -> list:
+    """The entries that are gone now; a link is never followed, a path out of range is left alone"""
     done = []
     for entry in entries:
         path = Path(entry["path"])
+        if not _is_in_range(run, entry):
+            continue
         if path.is_dir() and not path.is_symlink():
             try:
                 reclaim.remove_path(path)
