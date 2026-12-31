@@ -320,19 +320,22 @@ def review_done_when(lines: list[DoneLine], comments: Iterable[dict], is_strict:
 
     Named proof counts in result comments only; the same proof elsewhere is reported as seen, not counted.
     A line that names no proof needs a tick, and also default_proofs when given (a UI issue wants a picture or video).
-    The newest result comment that repeats lines as checkboxes decides what is done: unticked is missing,
-    a line it does not repeat is missing when strict and a hint otherwise. A "Moved to #N" marker (body or that comment)
-    makes a line moved, a "Deferred: <reason>" marker in that comment makes it deferred; neither is counted as missing.
+    Result comments repeat lines as checkboxes, and for each line the newest one that repeats it decides: unticked is
+    missing; a line none repeats is missing when strict and a hint otherwise. A "Moved to #N" marker (body or that item)
+    makes a line moved, a "Deferred: <reason>" marker in that item makes it deferred; neither is counted as missing.
     is_proof_waived ("Evidence: none — reason" on the issue) waives named proofs, never an unticked line
     """
     usable = [comment for comment in comments if comment.get("body") and not is_helper_comment(comment["body"])]
     results = [comment for comment in usable if is_result_comment(comment["body"])]
     deciding, ticks, marks = None, {}, {}
-    for comment in reversed(results):
-        ticks, marks = _ticks_of(lines, comment["body"])
-        if ticks:
+    for comment in results:
+        repeated, repeated_marks = _ticks_of(lines, comment["body"])
+        for number, is_ticked in repeated.items():
+            ticks[number] = is_ticked
+            marks.pop(number, None)
+        marks.update(repeated_marks)
+        if repeated:
             deciding = comment.get("url")
-            break
 
     rows, missing, unticked, hints = [], [], [], []
     for number, line in enumerate(lines, start=1):
@@ -367,13 +370,13 @@ def review_done_when(lines: list[DoneLine], comments: Iterable[dict], is_strict:
 
         if ticks.get(number) is False:
             row["status"] = "missing"
-            unticked.append(f"line {number}: unticked in the newest result comment")
+            unticked.append(f"line {number}: unticked in the newest result comment that repeats it")
         elif line.waived_reason:
             row["status"] = "waived"
             row["waived_reason"] = line.waived_reason
         elif deciding and number not in ticks:
             row["status"] = "missing" if is_strict else "not_matched"
-            note = f"line {number}: not matched in the newest result comment"
+            note = f"line {number}: not matched in any result comment"
             (unticked if is_strict else hints).append(note)
         elif lacking:
             row["status"] = "missing"
@@ -382,7 +385,7 @@ def review_done_when(lines: list[DoneLine], comments: Iterable[dict], is_strict:
             # No named proof and no tick: evidence elsewhere on the issue says nothing about this line
             if row["status"] == "unchecked":
                 unticked.append(f"line {number}: no proof named and not ticked in a result comment")
-        # Not matched in the newest result comment still counts as proven when it names proofs and all are found
+        # Not matched in any result comment still counts as proven when it names proofs and all are found
         is_proven = row["status"] in ("found", "waived") or (row["status"] == "not_matched" and proofs and not lacking)
         row["state"] = "proven" if is_proven else "missing"
         missing += lacking
