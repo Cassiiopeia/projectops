@@ -10,10 +10,10 @@ const FEEDBACK_MILLISECONDS = 2500
 const TOOL_COMMANDS = [
   { name: 'Claude Code', command: `claude plugin marketplace add ${REPO}\nclaude plugin install projectops@projectops-marketplace --scope user` },
   { name: 'Codex', command: `codex plugin marketplace add ${REPO}\ncodex plugin add projectops@projectops` },
-  { name: 'Antigravity', command: `npx skills add ${REPO} -g -a antigravity` },
+  { name: 'Antigravity', command: `agy plugin install https://github.com/${REPO}` },
   { name: 'Gemini CLI', command: `gemini extensions install https://github.com/${REPO}` },
-  { name: 'Cursor', command: `npx skills add ${REPO} -g -a cursor` },
-  { name: 'GitHub Copilot', command: `npx skills add ${REPO} -g -a github-copilot` },
+  { name: 'Cursor', command: `${PROJECT_COMMAND} --mode skills` },
+  { name: 'GitHub Copilot', command: `copilot plugin marketplace add ${REPO}\ncopilot plugin install projectops@projectops-marketplace` },
   { name: 'omp', command: `omp plugin marketplace add ${REPO}\nomp plugin install projectops@projectops-marketplace` },
   { name: 'pi', command: `pi install git:github.com/${REPO}` },
   { name: 'Qwen Code', command: `qwen extensions install ${REPO}:projectops` },

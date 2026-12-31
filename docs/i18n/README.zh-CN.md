@@ -132,6 +132,11 @@ omp plugin install projectops@projectops-marketplace
 # 设计与规划技能 (brainstorming, writing-plans)
 omp plugin marketplace add obra/superpowers
 omp plugin install superpowers@superpowers-dev
+# Antigravity CLI
+agy plugin install https://github.com/Cassiiopeia/projectops
+# GitHub Copilot CLI
+copilot plugin marketplace add Cassiiopeia/projectops
+copilot plugin install projectops@projectops-marketplace
 # Cursor、GitHub Copilot 和完整菜单
 npx projectops --mode skills
 ```

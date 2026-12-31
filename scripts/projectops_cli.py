@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 # Stable entry point content revision: overwrite only when higher than the installed one (+1 when this file, SKILL_CLIS or EXTRAS_SKILL_CLIS changes, otherwise new skills get bad_args)
-RESOLVER_REVISION = 17
+RESOLVER_REVISION = 18
 STABLE_ENTRYPOINT_NAME = "projectops_cli.py"
 STABLE_ENTRYPOINT_MODE = 0o755
 SKILLS_ROOT_ENV = "PROJECTOPS_SKILLS_ROOT"
@@ -70,7 +70,8 @@ EXTRAS_INSTALL_COMMAND = "claude plugin install projectops-extras@projectops-mar
 _VERSIONED_CACHE_GLOBS = (".claude*/plugins/cache", ".codex/plugins/cache")
 _OMP_CACHE_ROOT_PARTS = (".omp", "plugins", "cache", "plugins")
 _OMP_PLUGIN_CACHE_PREFIX = "projectops-marketplace___"
-_UNVERSIONED_BASES = (".cursor/skills", ".copilot/skills", ".gemini/extensions", ".pi/agent/git")
+_UNVERSIONED_BASES = (".cursor/skills", ".copilot/skills", ".gemini/extensions", ".pi/agent/git",
+                      ".gemini/config/plugins", ".qwen/extensions", ".copilot/installed-plugins")
 _UNVERSIONED_WALK_MAX_DEPTH = 6
 # Whole folder name: a half-written update folder (4.167.3.tmp~741b6e92) is not a version
 _SEMVER_PATTERN = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$")

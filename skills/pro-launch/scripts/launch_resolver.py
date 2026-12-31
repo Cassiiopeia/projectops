@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 # Fixed entry point content revision: overwrite only when higher than the installed one (+1 when editing this file — otherwise it does not spread)
-RESOLVER_REVISION = 5
+RESOLVER_REVISION = 6
 STABLE_ENTRYPOINT_NAME = "launch_cli.py"
 SCRIPTS_OVERRIDE_ENV = "PROJECTOPS_LAUNCH_SCRIPTS"
 # Overridden Claude Code config folder (e.g. ~/.claude-b) — installs also live under its plugins/cache
@@ -33,7 +33,8 @@ STABLE_ENTRYPOINT_MODE = 0o755
 # The ~/.claude* glob catches ~/.claude itself and config folders like ~/.claude-b
 _VERSIONED_CACHE_GLOBS = (".claude*/plugins/cache", ".codex/plugins/cache")
 # Installs without a version folder (best effort — folder layout differs per install tool)
-_UNVERSIONED_BASES = (".cursor/skills", ".copilot/skills", ".gemini/extensions", ".pi/agent/git")
+_UNVERSIONED_BASES = (".cursor/skills", ".copilot/skills", ".gemini/extensions", ".pi/agent/git",
+                      ".gemini/config/plugins", ".qwen/extensions", ".copilot/installed-plugins")
 _SKILL_SCRIPTS_PARTS = ("skills", "pro-launch", "scripts")
 _UNVERSIONED_WALK_MAX_DEPTH = 6
 # Whole folder name: a half-written update folder (4.167.3.tmp~741b6e92) is not a version
