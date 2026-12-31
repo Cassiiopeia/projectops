@@ -39,7 +39,7 @@ def cmd_clean_builds(args) -> dict:
     def execute(context: RunContext) -> dict:
         entries = build_outputs.removable(context.run)
         if args.is_apply:
-            entries = build_outputs.remove(entries)
+            entries = build_outputs.remove(context.run, entries)
         megabytes = reclaim.megabytes(sum(entry["bytes"] for entry in entries))
         verb = "removed" if args.is_apply else "can be removed"
         return {"ok": True, "code": "removed" if args.is_apply else "dry_run", "entries": entries,
