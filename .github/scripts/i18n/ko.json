@@ -139,6 +139,7 @@
   "ios_runner.stop.submitted": "다시 시도하지 않습니다. App Store Connect 에 버전 {version} 이(가) 이미 공개됐거나 심사 중입니다.",
   "ios_runner.stop.old_xcode": "다시 시도하지 않습니다. 대체 Xcode {xcode} 로는 더 올릴 수 없습니다(Xcode {major} 이상 필요). {source}",
   "ios_runner.next": "할 일: 나중에 Actions > Run workflow 로 {workflow} 를 다시 실행하거나, Apple 이 아직 받는 동안 러너 {runner}, Xcode {xcode} 로 실행하세요.",
+  "ios_runner.next_latest": "할 일: 나중에 Actions > Run workflow 로 {workflow} 를 다시 실행하세요(Xcode 27 러너에서 빌드).",
   "ios_release.no_reason": "업로드 실패 (사유를 로그에서 찾지 못함)",
   "ios_release.precheck.fallback": "ASC 조회 불가: {why} (version.yml 버전으로 진행)",
   "ios_release.asc.no_credentials": "ASC 인증 정보 없음",

@@ -1,5 +1,5 @@
 # ===================================================================
-# iOS rerun — a release or test build whose job got no runner is run again (default once)
+# iOS rerun — a release or test build whose job got no runner is run again (default five times, then the fallback)
 # ===================================================================
 #
 # A job that waits for a macOS runner and gets none is cancelled before its first step, and the release stays half done.
@@ -38,8 +38,8 @@ jobs:
 
       - name: Rerun or say why
         env:
-          IOS_RUNNER_MAX_ATTEMPTS: ${{ vars.IOS_RUNNER_MAX_ATTEMPTS }}  # total attempts, default 2, at most 8
-          IOS_FALLBACK_RUNNER: ${{ vars.IOS_FALLBACK_RUNNER }}  # e.g. macos-26, used on even attempts
+          IOS_RUNNER_MAX_ATTEMPTS: ${{ vars.IOS_RUNNER_MAX_ATTEMPTS }}  # total attempts, default 6, at most 8
+          IOS_FALLBACK_RUNNER: ${{ vars.IOS_FALLBACK_RUNNER }}  # e.g. macos-26, used on the last attempt only
           IOS_FALLBACK_XCODE: ${{ vars.IOS_FALLBACK_XCODE }}  # e.g. 26.6, needed with the runner
           IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}

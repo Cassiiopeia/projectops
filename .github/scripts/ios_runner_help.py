@@ -7,12 +7,12 @@ Without --rerun (kept for workflows that still call it from the failed run itsel
 With --rerun (from a workflow_run workflow, RUN_ID and RUN_ATTEMPT set) it reruns the failed jobs when every one of them
 got no runner: such a job ran no step, so nothing was built or uploaded. It stops after IOS_RUNNER_MAX_ATTEMPTS, when a
 newer run or submission would be overtaken, or when the fallback Xcode can no longer upload; it says why on the PR or
-issue of the run. Even attempts use IOS_FALLBACK_RUNNER and IOS_FALLBACK_XCODE when both are set (see the workflows).
+issue of the run. Only the last attempt uses IOS_FALLBACK_RUNNER and IOS_FALLBACK_XCODE, and only when both are set
+(see the workflows): waiting in the queue for a runner costs nothing and spaces the earlier attempts.
 """
 from __future__ import annotations
 
 import base64
-import datetime
 import json
 import os
 import re
@@ -23,15 +23,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from i18n.messages import t as message  # noqa: E402
+from select_xcode import too_old_xcode  # noqa: E402
 
 NOT_ACQUIRED = "not acquired by Runner"
 # The pair that worked when xcode-27 gave no runner
 FALLBACK_RUNNER = "macos-26"
 FALLBACK_XCODE = "26.6"
-# Attempts in total (the first run included). The default reruns once
-DEFAULT_MAX_ATTEMPTS = 2
+# Attempts in total (the first run included); the last one is the fallback. The workflows repeat this default
+DEFAULT_MAX_ATTEMPTS = 6
 MAX_ATTEMPTS_LIMIT = 8
-REQUIREMENTS_PATH = Path(__file__).resolve().parent / "ios_upload_requirements.json"
 # Run names of test builds end with the PR or issue number
 RUN_NAME_NUMBER = re.compile(r"\(#(\d+)\)\s*$")
 
@@ -76,18 +76,6 @@ def fallback_pair() -> tuple[str, str] | None:
     runner = os.environ.get("IOS_FALLBACK_RUNNER", "").strip()
     xcode = os.environ.get("IOS_FALLBACK_XCODE", "").strip()
     return (runner, xcode) if runner and xcode else None
-
-
-def too_old_xcode(xcode: str, today: datetime.date | None = None) -> dict | None:
-    """The upload requirement in effect today that the given Xcode does not meet, else None"""
-    today = today or datetime.date.today()
-    rows = json.loads(REQUIREMENTS_PATH.read_text(encoding="utf-8"))["xcode_minimum"]
-    current = [row for row in rows if datetime.date.fromisoformat(row["from"]) <= today]
-    if not current:
-        return None
-    row = max(current, key=lambda each: each["from"])
-    major = xcode.split(".", 1)[0]
-    return row if major.isdigit() and int(major) < row["major"] else None
 
 
 def newer_run(repository: str, run: dict) -> dict | None:
@@ -174,7 +162,7 @@ def stop_reason(repository: str, run: dict, attempt: int) -> str | None:
     if reached:
         return message("ios_runner.stop.submitted", version=reached)
     pair = fallback_pair()
-    next_is_fallback = pair is not None and (attempt + 1) % 2 == 0
+    next_is_fallback = pair is not None and attempt + 1 >= max_attempts()
     if next_is_fallback:
         row = too_old_xcode(pair[1])
         if row:
@@ -196,11 +184,15 @@ def rerun_without_runner() -> int:
         reason = stop_reason(repository, run, attempt)
         if reason:
             workflow_file = run["path"].rsplit("/", 1)[-1]
-            lines += [reason, message("ios_runner.next", workflow=workflow_file, runner=FALLBACK_RUNNER, xcode=FALLBACK_XCODE)]
+            if too_old_xcode(FALLBACK_XCODE):
+                next_step = message("ios_runner.next_latest", workflow=workflow_file)
+            else:
+                next_step = message("ios_runner.next", workflow=workflow_file, runner=FALLBACK_RUNNER, xcode=FALLBACK_XCODE)
+            lines += [reason, next_step]
             report(repository, run, lines, is_final=True)
             return 0
         pair = fallback_pair()
-        runner = pair[0] if pair and (attempt + 1) % 2 == 0 else message("ios_runner.same_runner")
+        runner = pair[0] if pair and attempt + 1 >= max_attempts() else message("ios_runner.same_runner")
         lines.append(message("ios_runner.retry", attempt=attempt + 1, total=max_attempts(), runner=runner))
         post(f"/repos/{repository}/actions/runs/{run_id}/rerun-failed-jobs")
         report(repository, run, lines, is_final=False)
@@ -210,6 +202,9 @@ def rerun_without_runner() -> int:
 
 
 def advice(jobs: list[str], workflow_file: str, ref: str) -> str:
+    if too_old_xcode(FALLBACK_XCODE):
+        return (f"No runner was given to: {', '.join(jobs)}. Nothing is wrong with the code. Run it again later:\n"
+                f"  gh workflow run {workflow_file} --ref {ref}")
     return (f"No runner was given to: {', '.join(jobs)}. Nothing is wrong with the code. Run it again on another runner:\n"
             f"  gh workflow run {workflow_file} --ref {ref} -f runner={FALLBACK_RUNNER} -f xcode_version={FALLBACK_XCODE}\n"
             f"or Actions > this workflow > Run workflow, runner = {FALLBACK_RUNNER}, xcode_version = {FALLBACK_XCODE}.\n"

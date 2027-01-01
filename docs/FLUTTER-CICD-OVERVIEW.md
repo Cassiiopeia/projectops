@@ -129,7 +129,7 @@ projectops의 Flutter CI/CD 시스템은 **마법사 도구**와 **GitHub Action
 | `PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml` | iOS TestFlight 배포 | main push |
 | `PROJECT-FLUTTER-IOS-ASC-STATUS.yaml` | App Store Connect 버전 상태와 최근 빌드 번호 조회 (조회 전용, 리눅스 러너) | 수동 실행 |
 | `PROJECT-FLUTTER-IOS-STORE-QUEUE.yaml` | 앞선 심사가 끝나면 대기열의 가장 최신 iOS 빌드를 App Store 심사에 제출 (아래 "심사 중인 버전" 참고) | 예약(보통 몇 시간 간격, 비공개 레포는 3시간 예약), 수동 |
-| `PROJECT-FLUTTER-IOS-RERUN.yaml` | macOS 러너를 받지 못해 취소된 iOS 작업을 다시 실행하고 PR·이슈에 사유를 남김 (기본 총 2회, 레포 변수 `IOS_RUNNER_MAX_ATTEMPTS` 최대 8, `IOS_FALLBACK_RUNNER`·`IOS_FALLBACK_XCODE` 를 둘 다 두면 짝수 번째 시도에 사용. 다른 이유의 실패가 있거나 더 새 실행·제출이 있으면 안 함) | iOS 워크플로 종료 시 |
+| `PROJECT-FLUTTER-IOS-RERUN.yaml` | macOS 러너를 받지 못해 취소된 iOS 작업을 다시 실행하고 PR·이슈에 사유를 남김 (기본 총 6회, 레포 변수 `IOS_RUNNER_MAX_ATTEMPTS` 최대 8, `IOS_FALLBACK_RUNNER`·`IOS_FALLBACK_XCODE` 를 둘 다 두면 마지막 시도에만 사용. 2027-03-15 부터는 Xcode 26 업로드를 거부. 다른 이유의 실패가 있거나 더 새 실행·제출이 있으면 안 함) | iOS 워크플로 종료 시 |
 | `PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml` | Android Play Store 내부 테스트 배포 | main push |
 | `PROJECT-FLUTTER-ANDROID-FIREBASE-CICD.yaml` | Firebase App Distribution 배포 | main push |
 | `PROJECT-FLUTTER-ANDROID-SELFHOSTED-CICD.yaml` | 자체 서버(SMB) APK 배포 | main push |
