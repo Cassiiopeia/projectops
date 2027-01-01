@@ -139,6 +139,7 @@
   "ios_runner.stop.submitted": "Not retried: App Store Connect already has version {version} released or in review.",
   "ios_runner.stop.old_xcode": "Not retried: the fallback Xcode {xcode} can no longer upload (Xcode {major} or later). {source}",
   "ios_runner.next": "What to do: run {workflow} again later from Actions > Run workflow, or with runner {runner} and Xcode {xcode} while Apple still accepts it.",
+  "ios_runner.next_latest": "What to do: run {workflow} again later from Actions > Run workflow (it builds on the Xcode 27 runner).",
   "ios_release.no_reason": "Upload failed (no reason found in the log)",
   "ios_release.precheck.fallback": "App Store Connect lookup unavailable: {why} (continuing with the version.yml version)",
   "ios_release.asc.no_credentials": "No App Store Connect credentials",

@@ -206,7 +206,7 @@ jobs:
   # @release-gate
   prepare-build:
     name: Set up and prepare
-    runs-on: ${{ github.event.inputs.runner || (vars.IOS_FALLBACK_RUNNER && vars.IOS_FALLBACK_XCODE && contains(fromJSON('["2","4","6","8"]'), github.run_attempt) && vars.IOS_FALLBACK_RUNNER) || vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
+    runs-on: ${{ github.event.inputs.runner || (vars.IOS_FALLBACK_RUNNER && vars.IOS_FALLBACK_XCODE && github.run_attempt > 1 && fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6') > 1 && (github.run_attempt >= 8 || github.run_attempt >= fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6')) && vars.IOS_FALLBACK_RUNNER) || vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
     defaults:
       run:
         shell: bash
@@ -283,8 +283,8 @@ jobs:
       - name: Select Xcode version
         working-directory: ${{ github.workspace }}
         env:
-          XCODE_VERSION: ${{ github.event.inputs.xcode_version || (!github.event.inputs.runner && vars.IOS_FALLBACK_RUNNER && contains(fromJSON('["2","4","6","8"]'), github.run_attempt) && vars.IOS_FALLBACK_XCODE) || env.XCODE_VERSION || vars.XCODE_VERSION }}
-        run: python3 .github/scripts/select_xcode.py select --apply
+          XCODE_VERSION: ${{ github.event.inputs.xcode_version || (!github.event.inputs.runner && vars.IOS_FALLBACK_RUNNER && github.run_attempt > 1 && fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6') > 1 && (github.run_attempt >= 8 || github.run_attempt >= fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6')) && vars.IOS_FALLBACK_XCODE) || env.XCODE_VERSION || vars.XCODE_VERSION }}
+        run: python3 .github/scripts/select_xcode.py select --apply --for-upload
 
       - name: Create .env file
         env:
@@ -436,7 +436,7 @@ jobs:
   # A rejected number requires redoing everything from the archive, so build and deploy share one job (#643).
   build-upload-ios:
     name: iOS build and TestFlight upload
-    runs-on: ${{ github.event.inputs.runner || (vars.IOS_FALLBACK_RUNNER && vars.IOS_FALLBACK_XCODE && contains(fromJSON('["2","4","6","8"]'), github.run_attempt) && vars.IOS_FALLBACK_RUNNER) || vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
+    runs-on: ${{ github.event.inputs.runner || (vars.IOS_FALLBACK_RUNNER && vars.IOS_FALLBACK_XCODE && github.run_attempt > 1 && fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6') > 1 && (github.run_attempt >= 8 || github.run_attempt >= fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6')) && vars.IOS_FALLBACK_RUNNER) || vars.IOS_RUNNER || 'xcode-27' }}  # iOS 27 SDK runner (ITMS-90725); repo variable IOS_RUNNER=macos-26 keeps Xcode 26
     defaults:
       run:
         shell: bash
@@ -460,13 +460,24 @@ jobs:
           ref: ${{ needs.prepare-build.outputs.commit_sha }}
           fetch-depth: 0
 
+      # A retried run may have waited while a newer version went out: upload nothing then
+      - name: Stop a retried run that a newer version passed
+        if: github.run_attempt != '1'
+        working-directory: ${{ github.workspace }}
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/scripts/store_build_guard.py superseded "$BRANCH_NAME"
+          if grep -qx 'superseded=true' "$GITHUB_OUTPUT"; then exit 1; fi
+
       # Empty = latest stable Xcode on the runner; if the pinned version is missing on the runner, print the installed list and fail (#758)
       # Can also be pinned with the repo variable XCODE_VERSION (kept across template updates)
       - name: Select Xcode version
         working-directory: ${{ github.workspace }}
         env:
-          XCODE_VERSION: ${{ github.event.inputs.xcode_version || (!github.event.inputs.runner && vars.IOS_FALLBACK_RUNNER && contains(fromJSON('["2","4","6","8"]'), github.run_attempt) && vars.IOS_FALLBACK_XCODE) || env.XCODE_VERSION || vars.XCODE_VERSION }}
-        run: python3 .github/scripts/select_xcode.py select --apply
+          XCODE_VERSION: ${{ github.event.inputs.xcode_version || (!github.event.inputs.runner && vars.IOS_FALLBACK_RUNNER && github.run_attempt > 1 && fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6') > 1 && (github.run_attempt >= 8 || github.run_attempt >= fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6')) && vars.IOS_FALLBACK_XCODE) || env.XCODE_VERSION || vars.XCODE_VERSION }}
+        run: python3 .github/scripts/select_xcode.py select --apply --for-upload
 
       - name: Install iOS device platform
         env:

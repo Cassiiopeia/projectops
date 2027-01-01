@@ -22,6 +22,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import plistlib
@@ -31,6 +32,8 @@ import sys
 from pathlib import Path
 
 DEFAULT_APPLICATIONS_DIR = "/Applications"
+# Lowest Xcode per date that App Store Connect accepts
+REQUIREMENTS_PATH = Path(__file__).resolve().parent / "ios_upload_requirements.json"
 # Xcode_26.6.app, Xcode_26.0.1.app — names with only digits are stable versions (Xcode_26.1_beta_2.app is excluded from auto-selection)
 _APP_NAME_RE = re.compile(r"^Xcode_(?P<version>.+)\.app$")
 _STABLE_VERSION_RE = re.compile(r"^\d+(\.\d+)*$")
@@ -153,6 +156,38 @@ def check_sdk_requirement(version: str, plist_path: Path) -> dict:
     return {"verdict": "ok", "is_blocking": False, "summary": f"Xcode {version} meets the App Store SDK requirement."}
 
 
+def too_old_xcode(xcode: str, today: datetime.date | None = None) -> dict | None:
+    """The upload requirement in effect today that the given Xcode does not meet, else None"""
+    today = today or datetime.date.today()
+    rows = json.loads(REQUIREMENTS_PATH.read_text(encoding="utf-8"))["xcode_minimum"]
+    current = [row for row in rows if datetime.date.fromisoformat(row["from"]) <= today]
+    if not current:
+        return None
+    row = max(current, key=lambda each: each["from"])
+    major = xcode.split(".", 1)[0]
+    return row if major.isdigit() and int(major) < row["major"] else None
+
+
+def sdk_version(developer_dir: str) -> str:
+    """iOS SDK of the selected Xcode, "unknown" when xcrun cannot say"""
+    try:
+        done = subprocess.run(["xcrun", "--sdk", "iphoneos", "--show-sdk-version"], capture_output=True, text=True,
+                              env={**os.environ, "DEVELOPER_DIR": developer_dir}, timeout=60, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    return done.stdout.strip() or "unknown"
+
+
+def upload_summary(version: str, sdk: str) -> list[str]:
+    """Run summary lines of an upload build: what built the app, and a warning for an old SDK"""
+    lines = [f"**Built with Xcode {version}, iOS SDK {sdk}**"]
+    major = _version_key(version)[0] if _STABLE_VERSION_RE.match(version) else REQUIRED_XCODE_MAJOR
+    if major < REQUIRED_XCODE_MAJOR:
+        lines.append(f"> ⚠️ iOS {major} SDK build: App Store Connect will send the ITMS-90725 warning mail "
+                     f"(required from {REQUIRED_SDK_DEADLINE}).")
+    return lines
+
+
 def _append(path_env: str, lines: list[str]) -> None:
     path = os.environ.get(path_env)
     if not path:
@@ -170,6 +205,13 @@ def command_select(args: argparse.Namespace) -> int:
         print(json.dumps(result, ensure_ascii=False))
         return 1
 
+    refused = too_old_xcode(result["version"]) if args.for_upload else None
+    if refused:
+        print(f"::error title=Upload would be refused::Xcode {result['version']} is older than Xcode {refused['major']}, "
+              f"which App Store uploads need from {refused['from']}. Nothing was built. Run it again on the Xcode 27 runner "
+              f"(no runner input, no XCODE_VERSION pin). {refused['source']}")
+        return 1
+
     # Record in the job env so later steps see the same Xcode (xcode-select alone does not propagate to subprocesses)
     _append("GITHUB_ENV", [
         f"XCODE_SELECTED_VERSION={result['version']}",
@@ -183,6 +225,8 @@ def command_select(args: argparse.Namespace) -> int:
     # App Store SDK rule (warn below Xcode 27, stop a UIScene-less app on 27+)
     requirement = check_sdk_requirement(result["version"], Path(args.app_root) / FLUTTER_INFO_PLIST)
     result["sdk_requirement"] = requirement
+    if args.for_upload:
+        _append("GITHUB_STEP_SUMMARY", upload_summary(result["version"], sdk_version(result["developer_dir"])))
     if requirement["verdict"] == "sdk_too_old":
         print(f"::warning title=iOS SDK deadline::{requirement['summary']}")
     elif requirement["is_blocking"]:
@@ -238,6 +282,7 @@ def main(argv: list[str] | None = None) -> int:
     select = sub.add_parser("select", help="pick the Xcode to use (XCODE_VERSION env pins, empty = latest)")
     select.add_argument("--applications-dir", default=DEFAULT_APPLICATIONS_DIR)
     select.add_argument("--pinned", default=None, help="overrides the XCODE_VERSION env")
+    select.add_argument("--for-upload", action="store_true", help="the build goes to App Store Connect")
     select.add_argument("--apply", action="store_true", help="run sudo xcode-select -s on the result")
     select.add_argument("--app-root", default=os.environ.get("APP_ROOT", "."),
                         help="Flutter project root for the UIScene check (default: $APP_ROOT)")
