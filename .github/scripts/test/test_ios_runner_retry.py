@@ -1,6 +1,7 @@
 """iOS runner retry: Xcode 27 first, the old SDK only on the last attempt and never after the cutoff (stdlib + pytest)."""
 import datetime
 import glob
+import re
 import sys
 from pathlib import Path
 
@@ -64,12 +65,33 @@ def test_old_sdk_build_is_named_in_the_summary():
     assert "ITMS-90725" not in "\n".join(select_xcode.upload_summary("27.0", "27.0"))
 
 
-def test_workflows_use_the_same_default_and_no_even_attempt_rule():
-    """The workflows choose the fallback runner on the same attempt number as the script"""
-    rule = f"github.run_attempt >= fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '{helper.DEFAULT_MAX_ATTEMPTS}')"
-    texts = [Path(path).read_text(encoding="utf-8")
-             for path in glob.glob(str(ROOT / ".github/workflows/project-types/**/*IOS*TESTFLIGHT.yaml"), recursive=True)]
-    assert len(texts) == 3
-    for text in texts:
-        assert rule in text
+def workflow_conditions() -> list[str]:
+    """Every fallback condition written in the iOS upload workflows"""
+    paths = glob.glob(str(ROOT / ".github/workflows/project-types/**/*IOS*TESTFLIGHT.yaml"), recursive=True)
+    assert len(paths) == 3
+    found = []
+    for path in paths:
+        text = Path(path).read_text(encoding="utf-8")
         assert '["2","4","6","8"]' not in text
+        found += re.findall(r"github\.run_attempt > 1 && .*?\)\)(?= && vars\.IOS_FALLBACK)", text)
+    assert found
+    return found
+
+
+def is_fallback_in_workflow(condition: str, attempt: int, variable: str) -> bool:
+    """The Actions expression, evaluated in Python (numbers only)"""
+    code = condition.replace("fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6')", str(int(variable or helper.DEFAULT_MAX_ATTEMPTS)))
+    code = code.replace("github.run_attempt", str(attempt)).replace("&&", "and").replace("||", "or")
+    return bool(eval(code, {"__builtins__": {}}))
+
+
+@pytest.mark.parametrize("variable", ["", "1", "2", "6", "8", "20"])
+def test_workflows_and_script_agree_on_the_fallback_attempt(monkeypatch, variable):
+    """Same last attempt on both sides: never the first, never past the cap, none when retries are off"""
+    if variable:
+        monkeypatch.setenv("IOS_RUNNER_MAX_ATTEMPTS", variable)
+    last = helper.max_attempts()
+    for condition in set(workflow_conditions()):
+        for attempt in range(1, 10):
+            expected = last > 1 and attempt >= last
+            assert is_fallback_in_workflow(condition, attempt, variable) is expected, (attempt, variable)

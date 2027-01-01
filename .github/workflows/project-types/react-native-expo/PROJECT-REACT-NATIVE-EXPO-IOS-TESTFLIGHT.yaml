@@ -149,7 +149,7 @@ jobs:
     needs: superseded-check
     if: needs.superseded-check.outputs.superseded != 'true'
     name: iOS build and TestFlight upload
-    runs-on: ${{ github.event.inputs.runner || (vars.IOS_FALLBACK_RUNNER && vars.IOS_FALLBACK_XCODE && github.run_attempt >= fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6') && vars.IOS_FALLBACK_RUNNER) || vars.IOS_RUNNER || 'xcode-27' }}
+    runs-on: ${{ github.event.inputs.runner || (vars.IOS_FALLBACK_RUNNER && vars.IOS_FALLBACK_XCODE && github.run_attempt > 1 && fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6') > 1 && (github.run_attempt >= 8 || github.run_attempt >= fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6')) && vars.IOS_FALLBACK_RUNNER) || vars.IOS_RUNNER || 'xcode-27' }}
     timeout-minutes: 120
     defaults:
       run:
@@ -273,7 +273,7 @@ jobs:
       # Before prebuild ios/ does not exist, so the UIScene check is skipped; Expo's template handles the lifecycle
       - name: Select Xcode version
         env:
-          XCODE_VERSION: ${{ github.event.inputs.xcode_version || (!github.event.inputs.runner && vars.IOS_FALLBACK_RUNNER && github.run_attempt >= fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6') && vars.IOS_FALLBACK_XCODE) || env.XCODE_VERSION || vars.XCODE_VERSION }}
+          XCODE_VERSION: ${{ github.event.inputs.xcode_version || (!github.event.inputs.runner && vars.IOS_FALLBACK_RUNNER && github.run_attempt > 1 && fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6') > 1 && (github.run_attempt >= 8 || github.run_attempt >= fromJSON(vars.IOS_RUNNER_MAX_ATTEMPTS || '6')) && vars.IOS_FALLBACK_XCODE) || env.XCODE_VERSION || vars.XCODE_VERSION }}
         run: python3 .github/scripts/select_xcode.py select --apply --for-upload --app-root "$APP_ROOT"
 
       - name: Install iOS device platform
