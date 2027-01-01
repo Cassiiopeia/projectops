@@ -1,14 +1,41 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-31T02:30:21Z",
-    "currentVersion": "4.221.3",
+    "lastUpdated": "2027-01-01T06:21:09Z",
+    "currentVersion": "4.222.0",
     "projectType": "basic",
-    "totalReleases": 676,
+    "totalReleases": 677,
     "projectTypes": [
       "basic"
     ]
   },
   "releases": [
+    {
+      "version": "4.222.0",
+      "project_type": "basic",
+      "project_types": [
+        "basic"
+      ],
+      "date": "2027-01-01",
+      "pr_number": 2507,
+      "raw_summary": "## Release notes\n\n**New features**\n- An iOS release that gets no Xcode 27 runner now tries again up to 6 times before falling back to the iOS 26 SDK runner, and only the last attempt uses the fallback.\n- The run summary shows which Xcode and iOS SDK built the app, with a warning when the build will draw the ITMS-90725 mail.\n- From 2027-03-15 an upload built with Xcode 26 is stopped with the reason before it is built.\n\n**Bug fixes**\n- Rerunning a failed job (a release gate, for example) moved the next build to the old SDK runner, because the fallback was chosen on every even attempt. It no longer does.",
+      "parsed_changes": {
+        "new_features": {
+          "title": "New features",
+          "items": [
+            "An iOS release that gets no Xcode 27 runner now tries again up to 6 times before falling back to the iOS 26 SDK runner, and only the last attempt uses the fallback.",
+            "The run summary shows which Xcode and iOS SDK built the app, with a warning when the build will draw the ITMS-90725 mail.",
+            "From 2027-03-15 an upload built with Xcode 26 is stopped with the reason before it is built."
+          ]
+        },
+        "bug_fixes": {
+          "title": "Bug fixes",
+          "items": [
+            "Rerunning a failed job (a release gate, for example) moved the next build to the old SDK runner, because the fallback was chosen on every even attempt. It no longer does."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "4.221.3",
       "project_type": "basic",

@@ -1,7 +1,21 @@
 # Changelog
 
-**Current version:** 4.221.3  
-**Last updated:** 2026-12-31T02:30:21Z  
+**Current version:** 4.222.0  
+**Last updated:** 2027-01-01T06:21:09Z  
+
+---
+
+## [4.222.0] - 2027-01-01
+
+**PR:** #2507  
+
+**New features**
+- An iOS release that gets no Xcode 27 runner now tries again up to 6 times before falling back to the iOS 26 SDK runner, and only the last attempt uses the fallback.
+- The run summary shows which Xcode and iOS SDK built the app, with a warning when the build will draw the ITMS-90725 mail.
+- From 2027-03-15 an upload built with Xcode 26 is stopped with the reason before it is built.
+
+**Bug fixes**
+- Rerunning a failed job (a release gate, for example) moved the next build to the old SDK runner, because the fallback was chosen on every even attempt. It no longer does.
 
 ---
 
